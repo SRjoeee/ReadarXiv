@@ -126,30 +126,34 @@ describe('a conditional a paper’s macro stands for is read as decided only whe
   })
 })
 
-// The review round's case and the line's own (F4's E5 carries them, on content of our own): e-TeX's \unless inverts the test it
-// stands before, written or a paper's macro meaning one; a written \if of two equal letters sets its first branch; and a written
-// conditional whose branch TeX sets calls a paper's macro meaning a conditional counts that one as TeX does, not by its name.
-describe('\\unless, equal letters and a call in the branch TeX sets: the branch TeX prints, never the one it skips', () => {
+// The review round's case and the line's own (F4's E5 carries them, on content of our own): e-TeX's \unless before a conditional,
+// written or a paper's macro meaning one, takes no shortcut past its first branch and is read as every \unless is, not taken
+// (the #457 review's reading); a written \if of two equal letters sets its first branch; and a written conditional whose branch
+// TeX sets calls a paper's macro meaning a conditional counts that one as TeX does, not by its name.
+describe('\\unless, equal letters and a call in the branch TeX sets: never the branch TeX skips', () => {
   const ALIASES = '\\def\\no{\\iffalse}\\def\\yes{\\iftrue}\n'
   for (const [shape, body] of [
     [
       'a paper’s macro meaning \\iffalse',
-      '\\unless\\no Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi',
+      '\\unless\\no Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
     ],
-    ['a written \\iffalse', '\\unless\\iffalse Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi'],
+    [
+      'a written \\iffalse',
+      '\\unless\\iffalse Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
     [
       'a paper’s macro meaning \\iftrue',
-      '\\unless\\yes Our skipped prose of a branch.\\else Our taken prose of a branch.\\fi',
+      '\\unless\\yes Our skipped prose of a branch.\\else Our printed prose of a branch.\\fi',
     ],
     [
       'a written \\if of two letters that differ',
-      '\\unless\\if ab Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi',
+      '\\unless\\if ab Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
     ],
   ] as const)
-    it(`under \\unless, ${shape}: the branch TeX sets is walked, the other is no unit’s`, () => {
+    it(`under \\unless, ${shape}: never the branch TeX skips, neither branch text (the #457 review’s reading)`, () => {
       const r = paperOf(`Our first words of ours.\n\n${body}\n\nOur last words.`, ALIASES)
       expect(r.prose).not.toContain('skipped prose')
-      expect(r.prose).toContain('taken prose of a branch')
+      expect(r.prose).not.toContain('printed prose')
       expect(r.prose).toContain('last words')
     })
   it('a written \\if of two equal letters sets its first branch, not its \\else', () => {

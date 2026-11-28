@@ -4860,14 +4860,11 @@ const skipsFirst = (name: string, called: string, s: string, i: number, end: num
     (called === 'if' &&
       /^[ \t]*\n?[ \t]*[A-Za-z]{2}/.test(s.slice(end, end + 8)) &&
       conditionalValue('if', s, end) === false))
-/** a conditional's value as the walk reads it where its own text decides it (conditionalValue), e-TeX's \\unless before it
- *  inverting it; \\ifmmode in the walk's text, never math, false (TeX in text mode takes its \\else), under \\unless TeX's
- *  conservative reading, null: neither branch text */
-const walkedValue = (name: string, s: string, end: number, unless: boolean, ctx: Pick<Ctx, 'letters'>) => {
-  if (name === 'ifmmode' && ctx.letters !== false) return unless ? null : false
-  const v = conditionalValue(name, s, end)
-  return v === null ? null : v !== unless
-}
+/** a conditional's value as the walk reads it where its own text decides it (conditionalValue), \\ifmmode in the walk's text,
+ *  never math, false (TeX in text mode takes its \\else); under e-TeX's \\unless, which inverts the test, null: TeX's
+ *  conservative reading, neither branch text (the #457 review's), never the branch TeX skips */
+const walkedValue = (name: string, s: string, end: number, unless: boolean, ctx: Pick<Ctx, 'letters'>) =>
+  unless ? null : name === 'ifmmode' && ctx.letters !== false ? false : conditionalValue(name, s, end)
 /** where the tokens of the tests conditionalValue reads end (the then branch begins there): \\if's and \\ifx's two
  *  characters; any other's at its name */
 /** whether s[from, to) holds what branchEnd cannot scan as TeX would: \\verb or inline code, a verbatim-like environment,
