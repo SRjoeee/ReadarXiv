@@ -44,6 +44,9 @@ export type Target = {
   single?: boolean
   /** a word TeX set as written whose annotations name one target (lay/links.ts): one link over its whole drawing */
   word?: boolean
+  /** the member's text, not an element (lay/links.ts, a link over a bare word of it): each annotation over its own characters
+   *  where they stand in the text's drawn characters exactly once, as whole words; else none (placeText) */
+  bare?: boolean
   gap?: ReadonlySet<string> | null
   segs?: readonly (readonly number[])[] | null
   draw?: 'text' | 'crop' | 'pair' | 'whole' | null
@@ -269,6 +272,9 @@ type Tok = {
   k?: number
   ph?: unknown
   st?: { link?: unknown }
+  /** a crop's link group (breaker/tokens.ts Token.link) */
+  link?: unknown
+  label?: true
 }
 type LinkRecord = {
   boxes: number[]
@@ -367,7 +373,7 @@ function rangeRecord(entries: readonly D[], lines: readonly RunLine[], edge: Edg
     if (p && spacedApart(p, e, lines)) name += ' '
     name += e.ch
   })
-  return { page, li: lineOf[0]!, x: boxes[0]![0]!, boxes: boxes.flat(), name: collapse(name) }
+  return { page, li: lineOf[0]!, x: boxes[0]![0]!, boxes: boxes.flat(), lineOf, name: collapse(name) }
 }
 
 function placeText(
@@ -380,13 +386,17 @@ function placeText(
   tried: Tried[],
   budget: { left: number },
 ) {
+  // (the characters searched: an element's drawn as text, or, for the member's text (`bare`), every character of its text the
+  // drawing sets, no element's and no label's; an annotation of the text not found among them is dropped as no tier took it)
+  const mine = (t: Tok) => (to.bare ? t.ph === undefined && !t.label : t.k === to.k && t.ph !== undefined)
+  const lost = to.bare ? 'unmatched' : 'unplaced'
   const Dc: D[] = []
   lines.forEach(({ line, runs }, li) => {
     for (const run of runs) {
       if ('crop' in run) continue
       for (const [n, at] of run.items) {
         const t = tokOf(line, n)
-        if (t.space || t.crop || t.k !== to.k || typeof t.s !== 'string' || t.ph === undefined) continue
+        if (t.space || t.crop || typeof t.s !== 'string' || !mine(t)) continue
         let o = at
         for (const ch of t.s) {
           Dc.push({ ch, li, run, at: o, end: o + ch.length, n })
@@ -396,7 +406,7 @@ function placeText(
     }
   })
   if (!Dc.length) {
-    for (const c of annots) tried.push({ q: c.q, i: c.a.i, why: 'unplaced' })
+    for (const c of annots) tried.push({ q: c.q, i: c.a.i, why: lost })
     return
   }
   const ownOf = (c: Cand) => (c.a.ov ? [...c.a.ov] : c.a.g2.ch)
@@ -422,6 +432,20 @@ function placeText(
   }
   const isLetter = (j: number) => j >= 0 && j < Dc.length && LETTER.test(Dc[j]!.ch)
   const missed: Group['annots'] = []
+  // (the member's text: two of its annotations whose characters are the same text are not told apart, and neither is placed)
+  const keyOf = (c: Cand) => {
+    const { mode, A } = formOf(ownOf(c))
+    return `${mode}|${A.s}`
+  }
+  const shared = new Set<string>()
+  if (to.bare) {
+    const seen = new Set<string>()
+    for (const c of sorted) {
+      const k = keyOf(c)
+      if (seen.has(k)) shared.add(k)
+      seen.add(k)
+    }
+  }
   sorted.forEach((c, n) => {
     const own = ownOf(c),
       { mode, A } = formOf(own)
@@ -429,13 +453,18 @@ function placeText(
     const prev = found.at(-1),
       next = sorted[n + 1]
     const nextS = next && sameTarget(next.a, c.a) ? formOf(ownOf(next)) : null
-    let s0 = -1
-    if (A.s) {
-      let u = Fm.at.findIndex((j) => j >= from)
+    // (one search for both: its occurrences as whole words (a letter beside one only where the drawing spaces them apart, or
+    // where an annotation of the same target found beside it makes one word of them, a link TeX broke at a hyphen). In an element
+    // the first after the one found before it, its order on A; in the member's text, whose translation sets its words in its own
+    // order, the only one in all of it, else none: there, where its characters stand twice, which is its own is not known)
+    const start = to.bare ? 0 : from
+    const at: number[] = []
+    if (A.s && !shared.has(keyOf(c))) {
+      let u = Fm.at.findIndex((j) => j >= start)
       if (u < 0) u = Fm.s.length
-      for (let at = Fm.s.indexOf(A.s, u); at >= 0; at = Fm.s.indexOf(A.s, at + 1)) {
-        const ds = Fm.at[at]!,
-          de = Fm.at[at + A.s.length - 1]!
+      for (let x = Fm.s.indexOf(A.s, u); x >= 0; x = Fm.s.indexOf(A.s, x + 1)) {
+        const ds = Fm.at[x]!,
+          de = Fm.at[x + A.s.length - 1]!
         const leftOk =
           mode !== 'letters' ||
           !isLetter(ds - 1) ||
@@ -445,13 +474,14 @@ function placeText(
           mode !== 'letters' ||
           !isLetter(de + 1) ||
           spacedApart(Dc[de]!, Dc[de + 1]!, lines) ||
-          (nextS?.mode === 'letters' && Fm.s.startsWith(nextS.A.s, at + A.s.length))
+          (nextS?.mode === 'letters' && Fm.s.startsWith(nextS.A.s, x + A.s.length))
         if (leftOk && rightOk) {
-          s0 = at
-          break
+          at.push(x)
+          if (!to.bare || at.length > 1) break
         }
       }
     }
+    const s0 = to.bare ? (at.length === 1 ? at[0]! : -1) : (at[0] ?? -1)
     if (s0 < 0) {
       missed.push(c)
       return
@@ -463,7 +493,7 @@ function placeText(
       last = ink.findLastIndex((ch) => LETTER.test(ch))
     if (mode === 'letters') {
       for (let j = last + 1; j < ink.length && de + 1 < Dc.length && Dc[de + 1]!.ch === ink[j]; j++) de++
-      for (let j = first - 1; j >= 0 && ds - 1 >= 0 && Dc[ds - 1]!.ch === ink[j] && ds - 1 >= from; j--) ds--
+      for (let j = first - 1; j >= 0 && ds - 1 >= 0 && Dc[ds - 1]!.ch === ink[j] && ds - 1 >= start; j--) ds--
     }
     found.push({ c, ds, de })
     from = de + 1
@@ -481,9 +511,10 @@ function placeText(
     placeRanges([{ ds: 0, de: Dc.length - 1, annots: missed }], Dc, lines, edge, band, records, tried)
     return
   }
-  for (const c of missed) tried.push({ q: c.q, i: c.a.i, why: 'unplaced' })
+  for (const c of missed) tried.push({ q: c.q, i: c.a.i, why: lost })
   const merged: { ds: number; de: number; annots: Group['annots'] }[] = []
-  for (const f of found) {
+  // (in the drawing's order: the member's text's are found wherever the translation sets them, an element's in their order)
+  for (const f of to.bare ? [...found].sort((a, b) => a.ds - b.ds) : found) {
     const prev = merged.at(-1)
     if (prev && prev.de + 1 === f.ds && sameTarget(prev.annots[0]!.a, f.c.a) && sameBorder(prev.annots[0]!.a, f.c.a)) {
       prev.de = f.de
@@ -629,6 +660,7 @@ function placePair(
   lines: readonly RunLine[],
   edge: Edge,
   band: Band,
+  scale: number,
   records: Placed[],
   tried: Tried[],
   budget: { left: number },
@@ -648,17 +680,35 @@ function placePair(
       }
     }
   })
+  // (a group's elements drawn as crops are of its drawing too (their tokens carry the group, breaker/tokens.ts Token.link):
+  // each crop's drawn box on its line, as placeCrop draws it, its text the element's; a journal's volume and pages \href set
+  // round two numbers, both drawn as A's ink, was a group drawn with nothing of it found, its link dropped)
+  const cropsOf: { li: number; n: number; box: number[]; text: string }[] = []
+  if (to.draw === 'pair')
+    lines.forEach(({ line }, li) => {
+      line.items.forEach((it, n) => {
+        const t = it.t as Tok
+        if (!t.crop || t.link !== to.pair) return
+        const r = t.crop,
+          cr = r.crop
+        const Y = (y: number) =>
+          line.baseline + (y - r.baseline) * ((line.seg as { scale?: number } | undefined)?.scale ?? scale)
+        const box = [it.x!, Y(cr[1]!), it.x! + it.w, Y(cr[3]!)]
+        if (sound4(box) && box.every(Number.isFinite)) cropsOf.push({ li, n, box, text: r.text ?? '' })
+      })
+    })
   if (annots.some((c) => !sameBorder(c.a, annots[0]!.a))) {
     for (const c of annots) tried.push({ q: c.q, i: c.a.i, why: 'ambiguous' })
     return
   }
-  budget.left -= Dc.length * (annots.length + 1)
+  budget.left -= (Dc.length + cropsOf.length) * (annots.length + 1)
   if (budget.left < 0) {
     for (const c of annots) tried.push({ q: c.q, i: c.a.i, why: 'unplaced' })
     return
   }
-  const r = rangeRecord(Dc, lines, edge, band)
-  if (!r) {
+  const text = Dc.length ? rangeRecord(Dc, lines, edge, band) : null
+  const r = cropsOf.length ? withCrops(to.pair, text, cropsOf, lines) : text
+  if ((Dc.length && !text) || !r) {
     for (const c of annots) tried.push({ q: c.q, i: c.a.i, why: 'unplaced' })
     return
   }
@@ -673,6 +723,55 @@ function placePair(
     rec: recordOf(annots[0]!.a, boxes, name),
     sources: { annots: annots.map((c) => [c.q, c.a.i]), tier: annots[0]!.tier },
   })
+}
+
+/** a group's record with its crops: on the page its first item is drawn on (its text's range's, else its first crop's), each line's
+ *  box the union of its text's and its crops' there, the lines in their order; its name its items' texts in their order on each
+ *  line, a space where the drawing sets one between them */
+function withCrops(
+  group: unknown,
+  text: ReturnType<typeof rangeRecord>,
+  crops: readonly { li: number; n: number; box: number[]; text: string }[],
+  lines: readonly RunLine[],
+) {
+  const first = text ? text.lineOf[0]! : crops[0]!.li
+  const page = text ? text.page : lines[first]!.line.page
+  const byLine = new Map<number, number[]>()
+  text?.lineOf.forEach((li, j) => {
+    byLine.set(li, text.boxes.slice(4 * j, 4 * j + 4))
+  })
+  const on = crops.filter((c) => lines[c.li]!.line.page === page)
+  for (const c of on) {
+    const b = byLine.get(c.li)
+    byLine.set(
+      c.li,
+      b
+        ? [
+            Math.min(b[0]!, c.box[0]!),
+            Math.min(b[1]!, c.box[1]!),
+            Math.max(b[2]!, c.box[2]!),
+            Math.max(b[3]!, c.box[3]!),
+          ]
+        : [...c.box],
+    )
+  }
+  const lis = [...byLine.keys()].sort((a, b) => a - b)
+  if (!lis.length) return null
+  const boxes = lis.flatMap((li) => byLine.get(li)!)
+  // (the name: on each line its group's tokens drawn, text and crops, in their order; a space token between two of them a space)
+  const cropAt = new Map(on.map((c) => [`${c.li}|${c.n}`, c.text]))
+  let name = ''
+  for (const li of lis) {
+    lines[li]!.line.items.forEach((it, n) => {
+      const t = it.t as Tok
+      const crop = cropAt.get(`${li}|${n}`)
+      if (crop !== undefined) name += crop
+      else if (t.space) name += ' '
+      else if (!t.crop && typeof t.s === 'string' && t.st?.link === group) name += t.s
+    })
+    name += ' '
+  }
+  return { page, li: lis[0]!, x: boxes[0]!, boxes, name: collapse(name) }
 }
 
 /**
@@ -705,7 +804,8 @@ export function placeUnit({
       continue
     }
     if (to.draw === 'crop') placeCrop(to, annots, lines, scale, records, tried)
-    else if (to.draw === 'pair' || to.draw === 'whole') placePair(to, annots, lines, edge, band, records, tried, budget)
+    else if (to.draw === 'pair' || to.draw === 'whole')
+      placePair(to, annots, lines, edge, band, scale, records, tried, budget)
     else placeText(to, annots, lines, edge, band, records, tried, budget)
   }
   return { records, tried }
