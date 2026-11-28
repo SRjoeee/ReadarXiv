@@ -6,8 +6,8 @@
 // for it. Read and written as io.ts reads and writes a bundle's object: canonical JSON in UTF-8, its digest its name, checked
 // in the same order before it is parsed (the digest, the size bound, the values and depth, UTF-8, JSON, the schema).
 //
-// And the one reading of a reference's own text, its label apart (moved from the reader's preview, which shows it on the
-// card): the tie rule reads the same text the card shows, so that what the rule matched is what a reader sees.
+// And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
+// the same text the card shows, so that what the rule matched is what a reader sees.
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'

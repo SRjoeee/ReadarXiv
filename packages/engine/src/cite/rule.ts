@@ -19,7 +19,7 @@
 // Candidates for a title are found through an index of the references' words (the title's rarest word's references): the
 // comparisons are not records times references.
 import type { Part, Piece, Placed, Unit } from '@readarxiv/format'
-import { type Cite, referenceText } from '@readarxiv/format/cites'
+import { Cite, referenceText } from '@readarxiv/format/cites'
 import { displaySurnameOf, fold, standsIn, surnameOf } from './fold.ts'
 import { idsIn } from './ids.ts'
 import { recordIdsOf, type S2Record, s2IdOf } from './s2.ts'
@@ -140,15 +140,17 @@ export interface Tie {
   by: 'id' | 'title'
 }
 
-/** the longest abstract a card holds, characters: one longer is left out, never cut (format's Cite) */
-const ABSTRACT_MAX = 12_000
+/** whether a value is one format's Cite holds in that field (the file's one statement of its bounds: an abstract past it is
+ *  left out, never cut; a title or a count past it is a tie the card cannot show) */
+const fits = (k: 'title' | 'count' | 'year' | 'arxiv' | 'doi' | 'abstract', v: unknown): boolean =>
+  Cite.shape[k].safeParse(v).success
 const titleOf = (r: S2Record): string => (r.title ?? '').replace(/\s+/g, ' ').trim()
 const abstractOf = (r: S2Record): string | null =>
-  r.abstract && r.abstract.trim() !== '' && r.abstract.length <= ABSTRACT_MAX ? r.abstract : null
+  r.abstract && r.abstract.trim() !== '' && fits('abstract', r.abstract) ? r.abstract : null
 const shownAuthorsOf = (r: S2Record): string[] =>
   (r.authors ?? [])
     .map((a) => (a.name ? displaySurnameOf(a.name) : null))
-    .filter((s): s is string => s !== null && s.length <= 100)
+    .filter((s): s is string => s !== null && Cite.shape.authors.element.safeParse(s).success)
     .slice(0, 3)
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
   const l = m.get(k)
@@ -207,8 +209,8 @@ export function tiesOf(
     return s.some((x) => standsIn(x, texts[f]!))
   }
   const shown = (i: number): boolean => {
-    const t = titleOf(records[i]!)
-    return t.length >= 1 && t.length <= 1000 && shownAuthorsOf(records[i]!).length > 0
+    const r = records[i]!
+    return fits('title', titleOf(r)) && fits('count', (r.authors ?? []).length) && shownAuthorsOf(r).length > 0
   }
   const ties: Tie[] = []
   const tiedRef = new Set<number>()
@@ -300,15 +302,14 @@ export function tiesOf(
 function citeOf(unit: string, r: S2Record, by: Tie['by']): Cite {
   const { arxiv, doi } = recordIdsOf(r)
   const abstract = abstractOf(r)
-  const year = typeof r.year === 'number' && r.year >= 1000 && r.year <= 9999 ? r.year : null
   return {
     unit,
     title: titleOf(r),
     authors: shownAuthorsOf(r),
-    count: Math.min((r.authors ?? []).length, 100_000),
-    year,
-    arxiv: arxiv !== null && arxiv.length <= 40 ? arxiv : null,
-    doi: doi !== null && doi.length <= 300 ? doi : null,
+    count: (r.authors ?? []).length,
+    year: r.year !== undefined && fits('year', r.year) ? r.year : null,
+    arxiv: fits('arxiv', arxiv) ? arxiv : null,
+    doi: fits('doi', doi) ? doi : null,
     abstract,
     from: ['s2', 's2', 's2', abstract !== null ? 's2' : null],
     by,
