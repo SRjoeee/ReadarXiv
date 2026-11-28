@@ -1970,8 +1970,12 @@ the highlight's layer, outside the dark filter (the left's links keep their colo
   design §3.7, L3): the right's laid links, PDF.js's links on the left and on a right page not laid (both link services'
   `goToDestination` and `goToPage` handed to it: `panes.ts` `routeInPaper`), Enter on one, a page typed in the pill and a
   contents entry. It moves the pane it was made on, the other following where the sync is on (today's rule, the lead's ruling
-  6), 72 CSS px of room above a destination's point (56 narrow) [start]; it lands with the band (§17, "The landing") and is one
-  entry of the way back (below). The pill's arrows turn a page as a scroll does and are no jump.
+  6), 72 CSS px of room above a destination's point (56 narrow) [start], taken from the point's own place before the
+  browser's clamp (`panes.ts` `pointTop`): at the paper's end the point already stands lower in the view, and the view moves
+  only for the room it lacks, never the point past the view's foot; it lands with the band (§17, "The landing") and is one
+  entry of the way back (below), gone from at the place of the pane it moves (`reading(side)`: with the sync off, a page
+  typed in one pane's pill, or a contents entry moving the pane read, is gone back from in that pane, the other left as it
+  stands). The pill's arrows turn a page as a scroll does and are no jump.
 - **The way back.** One capsule, 回到原处 (UI.md S-R-29, `chrome/BackCapsule.tsx`), while a jump can be gone back from: at the
   document area's foot centre side by side, the first segment of the pane's pill with one pane shown; its press goes back one
   jump, and so do the browser's Back (where the host gives history) and the reader scrolling back to the place it left, which
@@ -14836,7 +14840,7 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
 - **Keeping** (`keep.ts`): a click or Enter on a crop keeps it where it stands (a dialog named by its label), lifted then
   settled in 240 ms; its round × shown on hover and on the keyboard's focus; Esc closes the preview first, then the kept
-  panel; one at a time. **One rule for where it may be** (`panel.ts` `placeKept`): whole inside the reader's window, 8 px
+  panel, whose focus goes back to its link as a closed preview's does, opening no preview by it; one at a time. **One rule for where it may be** (`panel.ts` `placeKept`): whole inside the reader's window, 8 px
   from its sides and foot, under the toolbar's 52 px; a drag, the arrows (16 px), its zoom and its rim all pass through it,
   and nothing else moves it. A resize of the reader's window applies it again in the resize's own turn (before the frame the new
   window is drawn in: the drag guide of Chrome's Modern Web Guidance asks for the re-clamp after a viewport change; the
@@ -14924,10 +14928,12 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
   modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
   over an 8 % dim, the same content, one row of buttons: the search (UI.md S-R-31, only once `SEARCH_URL` is set) then the
-  go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap.
+  go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap, and so does one whose sheet has
+  nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link.
 - **To assistive technology** a preview is a tooltip of its link: `role="tooltip"`, the link `aria-describedby` it while it is
   open, never `aria-expanded`, the focus never moved by its showing; Tab from the link goes into it, past its last stop to the
-  next link (closing it), Shift+Tab back. A crop is `role="img"` named by its label (UI.md S-R-33).
+  next link (closing it), or at a pane's last link back on that link with the browser's own Tab going on from it to what
+  follows, Shift+Tab back. A crop is `role="img"` named by its label (UI.md S-R-33).
 - **The jump** lands lit by the target the head states (session/one-jump.ts, §17.10): the unit it names (a reference, a note,
   a heading) or its box (a float, a display); nothing lit where the head states none.
 - **A zoom gesture over a preview surface** (a card, a crop, a kept panel, the sheet) never zooms the browser's page: a wheel

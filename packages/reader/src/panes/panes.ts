@@ -228,8 +228,9 @@ export interface Panes {
     place: { page: number; at: number; side: Side },
     box?: { page: number; box: [number, number, number, number] } | null,
   ): boolean
-  /** where the reader is reading: the page at the reading line of the pane read and how far down it, and that pane */
-  reading(): { page: number; at: number; side: Side } | null
+  /** where the reader is reading: the page at the reading line of the pane read and how far down it, and that pane; `side`,
+   *  that pane's place instead where it is shown (a jump's origin is the place of the pane it moves) */
+  reading(side?: Side): { page: number; at: number; side: Side } | null
   /** the reader put back at a place read before (a language switch keeps it) */
   putAt(place: { page: number; at: number }): void
   pageOf(side: Side): number
@@ -526,6 +527,13 @@ export function createPanes(o: PanesOptions): Panes {
     const div = pageDiv(s, n)
     if (!div) return null
     return div.offsetTop + div.clientTop + (div.offsetParent === s.stack ? s.stack.offsetTop + s.stack.clientTop : 0)
+  }
+  /** where a destination's point `y` (PDF units) of page n stands in pane s's scroll, as a jump puts it at the view's top (the
+   *  right's `jump`, PDF.js's scrollPageIntoView on the left: the page's top, then the point, never above the page) */
+  function pointTop(s: PaneSide, n: number, y: number): number | null {
+    const top = pageTop(s, n),
+      vp = s === R ? right.viewport(n) : viewer.getPageView(n - 1)?.viewport
+    return top == null || !vp ? null : top + Math.max(0, vp.convertToViewportPoint(0, y)[1] as number)
   }
   const pageHeight = (s: PaneSide, n: number) => pageDiv(s, n)?.offsetHeight ?? 0
   function pageAt(s: PaneSide, y: number): number {
@@ -1669,7 +1677,12 @@ export function createPanes(o: PanesOptions): Panes {
             : kind === 'FitR'
               ? t.dest[5]
               : null
-      if (typeof y === 'number' && x.room > 0) s.container.scrollTop = Math.max(0, s.container.scrollTop - x.room)
+      // (taken from the point's own place, which the jump put at the view's top where the paper lets it, the browser's clamp
+      // after: at the paper's end the point already stands lower, and the view moves only for what room it lacks)
+      if (typeof y === 'number' && x.room > 0) {
+        const at = pointTop(s, t.page, y)
+        s.container.scrollTop = Math.max(0, (at ?? s.container.scrollTop) - x.room)
+      }
     },
     goToPlace(place) {
       if (disposed || !laid) return
@@ -1702,9 +1715,10 @@ export function createPanes(o: PanesOptions): Panes {
       if (top == null || !h) return false
       return Math.abs(top + place.at * h - (t + vh * readingLine)) < vh / 4
     },
-    reading() {
+    reading(side) {
       if (!laid) return null
-      const s = readSide()
+      const want = side === 'left' ? L : side === 'right' ? R : null
+      const s = want && shown(want) ? want : readSide()
       const p = readingPlace(s)
       return p.page ? { page: p.page, at: p.at, side: s.name } : null
     },

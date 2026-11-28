@@ -127,8 +127,15 @@ export interface PreviewDeps {
 }
 /** the kept panel's controller, as the previews hand it a crop */
 export interface KeepHost {
-  /** the crop `pv` kept where it stands (its link's element for the focus's return); `byKey`: Enter, the panel takes the focus */
-  keep(pv: HTMLElement, content: PreviewContent, link: HTMLElement, byKey: boolean): void
+  /** the crop `pv` kept where it stands (its link's element for the focus's return); `byKey`: Enter, the panel takes the focus;
+   *  `back`: how the focus goes back to the link on its close (the previews' own quiet focus: no preview opened by it) */
+  keep(
+    pv: HTMLElement,
+    content: PreviewContent,
+    link: HTMLElement,
+    byKey: boolean,
+    back: (el: HTMLElement) => void,
+  ): void
   /** Esc: the kept panel closed where one stands; false where none */
   esc(): boolean
   dispose(): void
@@ -438,7 +445,7 @@ export function createPreviews(d: PreviewDeps): Previews {
       cur = null
       inside = false
       clock.clear(hideT)
-      d.keep.keep(el, c.content, c.link.el, (e as MouseEvent).detail === 0)
+      d.keep.keep(el, c.content, c.link.el, (e as MouseEvent).detail === 0, refocus)
     })
   }
 
@@ -533,23 +540,27 @@ export function createPreviews(d: PreviewDeps): Previews {
       return
     }
     if (!a || !pv.contains(a)) return
-    e.preventDefault()
     if (e.shiftKey) {
+      e.preventDefault()
       refocus(link)
       return
     }
     const stops = [...pv.querySelectorAll<HTMLElement>(STOPS)]
     const i = stops.indexOf(a as HTMLElement)
     if (i >= 0 && i < stops.length - 1) {
+      e.preventDefault()
       stops[i + 1]!.focus()
       return
     }
-    // (past its last stop: the next link of the pane, the preview closed)
+    // (past its last stop: the next link of the pane, the preview closed; at the pane's last link, the browser's own Tab
+    // from that link, to what follows it)
     const all = [...panes.containerOf(cur.link.side).querySelectorAll<HTMLElement>(LINK_SELECTOR)]
     const next = all[all.indexOf(link) + 1]
     hide()
-    if (next) next.focus()
-    else refocus(link)
+    if (next) {
+      e.preventDefault()
+      next.focus()
+    } else refocus(link)
   })
   // (a tap on a narrow screen opens the sheet of a link with a target, before the link's own click jumps; a link with none jumps)
   on(

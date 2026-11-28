@@ -129,7 +129,14 @@ export function createKeep(o: {
   const { clock } = o
   const area = o.area ?? (() => ({ width: window.innerWidth, height: window.innerHeight }))
   const reduced = o.reduced ?? (() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  let kept: { el: HTMLElement; link: HTMLElement; off: AbortController; zoom: Zoom | null } | null = null
+  let kept: {
+    el: HTMLElement
+    link: HTMLElement
+    /** the focus given back to its link as the previews give it (no preview opened by it) */
+    back: (el: HTMLElement) => void
+    off: AbortController
+    zoom: Zoom | null
+  } | null = null
 
   /** its size now: its image's and its padding where it zooms, else as laid out */
   const sizeOf = (el: HTMLElement, zm: Zoom | null): Size => {
@@ -521,7 +528,7 @@ export function createKeep(o: {
 
   function drop(back: boolean) {
     if (!kept) return
-    const { el, link, off, zoom } = kept
+    const { el, link, back: focusBack, off, zoom } = kept
     kept = null
     off.abort()
     if (zoom) stop(zoom)
@@ -531,7 +538,7 @@ export function createKeep(o: {
       el.remove()
       release(el)
     }, OUT_MS)
-    if (back && hadFocus && link.isConnected) link.focus({ preventScroll: true })
+    if (back && hadFocus && link.isConnected) focusBack(link)
   }
   function stop(zm: Zoom) {
     clock.cancel(zm.anim)
@@ -543,7 +550,7 @@ export function createKeep(o: {
     zm.unrim?.()
   }
   return {
-    keep(pv, content: PreviewContent, link, byKey) {
+    keep(pv, content: PreviewContent, link, byKey, back) {
       drop(false)
       const off = new AbortController()
       const signal = off.signal
@@ -565,7 +572,7 @@ export function createKeep(o: {
       x.append(xIcon())
       x.addEventListener('click', () => drop(true), { signal })
       pv.append(x)
-      kept = { el: pv, link, off, zoom }
+      kept = { el: pv, link, back, off, zoom }
       // (a drag anywhere on it but its controls and its rim: grabbed, lifted in the hand, through the one rule; touch: one finger
       // moves it, two zoom its image by their spread about their midpoint)
       let from: { x: number; y: number; left: number; top: number; id: number } | null = null

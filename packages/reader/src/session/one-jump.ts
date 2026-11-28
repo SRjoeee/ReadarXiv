@@ -32,8 +32,8 @@ export interface JumpPanes {
   goTo(t: { page: number; dest: unknown[] }, o: { side: PlaceSide; keyboard: boolean; room: number }): void
   goToPage(side: PlaceSide, n: number): void
   goToRect(r: [number, number, number, number, number]): void
-  /** the reading place now (null before the panes are laid out) */
-  reading(): Place | null
+  /** the reading place now (null before the panes are laid out); `side`, that pane's place where it is shown */
+  reading(side?: PlaceSide): Place | null
   /** a place read before gone back to, on its pane (the other following where the sync is on) */
   goToPlace(p: Place): void
   /** whether a place, or its light's box, is in view */
@@ -118,7 +118,8 @@ export function createOneJump(d: {
       if (!at) return
       const q = d.panes()
       if (!q) return
-      run({ place: q.reading(), light: leftLight(o.origin) }, () => {
+      // (gone from: the place of the pane the jump moves, the other left as it stands where the panes go apart)
+      run({ place: q.reading(o.side), light: leftLight(o.origin) }, () => {
         q.goTo(at, { side: o.side, keyboard: o.keyboard, room: d.narrow() ? ROOM_NARROW : ROOM_WIDE })
         if (o.keyboard && o.side === 'right') q.focusPage('right', at.page)
         // (the target the head states: the unit it names (a reference, a note, a heading), else its box; none stated, nothing)
@@ -132,7 +133,7 @@ export function createOneJump(d: {
     page(side, n) {
       const p = d.panes()
       if (!p) return
-      run({ place: p.reading(), light: null }, () => {
+      run({ place: p.reading(side), light: null }, () => {
         p.goToPage(side, n)
         return null
       })

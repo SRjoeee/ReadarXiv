@@ -62,7 +62,11 @@ export function createSheet(o: {
         .content({ link, target, sheet: true, max: { width: w - 32 - 24, height: h * 0.52 }, signal: ac.signal })
         .then((c) => {
           if (current !== mine || !c) {
-            if (current === mine) current = null
+            // (nothing to show for a tap still standing: it jumps as the go-to button does, never a dead link)
+            if (current === mine) {
+              current = null
+              o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
+            }
             return
           }
           dialog.setAttribute('aria-label', c.label)
