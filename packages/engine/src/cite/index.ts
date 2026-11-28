@@ -8,6 +8,7 @@ export {
   CITE_RULE,
   CITE_RULE_DIGEST,
   type CiteCounts,
+  type CiteRecord,
   citesOf,
   type Fate,
   isReference,

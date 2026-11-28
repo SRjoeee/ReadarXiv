@@ -4,7 +4,10 @@
 (`@readarxiv/engine/cite` `citesOf`; link previews, phase 2) on the product's own reference text: the bundles the prepare
 makes. It asks Semantic Scholar exactly as our server asks it (the engine's fields, ids and limits: a paper's `/references`,
 then the batch of the ids no record of it carries), ties with the rule, and reports. Not shipped. Its test is
-`tests/lab/cites-passmark.test.ts` (a stand-in of the API on the loopback, a fake key, bundles of its own).
+`tests/lab/cites-passmark.test.ts` (a stand-in of the API on the loopback, a fake key, bundles of its own). It asks arXiv's
+API nothing and keeps no answer of arXiv's: the rule reads every provider's records in one call (since `CITE_RULE` 3), and
+its reading of two providers' records together is held by its own tests and golden (`packages/engine/tests/cite/`), while
+this run measures it on Semantic Scholar's records alone.
 
 Only the maintainer runs it with a key. Without `--key-file` it makes no request at all: it reads the cache and the seed
 alone, and a paper whose answers are not all there is listed `missing`.

@@ -2,7 +2,15 @@
 // to one, else the title standing in exactly one reference that no other record's title claims, and in both a surname of the
 // record standing in the reference; a doubt ties nothing. References and records of our own.
 import { describe, expect, it } from 'vitest'
-import { citesOf, namedNotIn, type Reference, type S2Record, s2IdOf, tiesOf } from '../../src/cite/index.ts'
+import {
+  type CiteRecord,
+  citesOf,
+  namedNotIn,
+  type Reference,
+  type S2Record,
+  s2IdOf,
+  tiesOf,
+} from '../../src/cite/index.ts'
 
 let n = 0
 const unitOf = (i: number) => i.toString(16).padStart(64, '0')
@@ -325,38 +333,181 @@ describe('what a tie gives', () => {
   })
 })
 
-describe('the provider of the records', () => {
-  // (arXiv's API answers an id with its own entry, read in a record's shape: paperId `ARXIV:<id>`, the id its one external id)
-  const arxivRec = (id: string, title: string, authors: string[], abstract: string | null) =>
-    rec(title, authors, { paperId: `ARXIV:${id}`, externalIds: { ArXiv: id }, venue: null, abstract })
+describe('the providers of the records: one decision over all of them', () => {
+  // (arXiv's API answers an id with its own entry, read in a record's shape: paperId `ARXIV:<id>`, the id its one external id,
+  // its provider `from: 'arxiv'`; a record naming no provider is Semantic Scholar's. One call reads every provider's records:
+  // the same work from two providers is one candidate with two sources, and different works claiming one reference tie
+  // nothing, so that two providers are never two chances)
+  const arxivRec = (id: string, title: string, authors: string[], abstract: string | null): CiteRecord => ({
+    ...rec(title, authors, { paperId: `ARXIV:${id}`, externalIds: { ArXiv: id }, venue: null, abstract }),
+    from: 'arxiv',
+  })
   it('each field of a tie is the provider’s that gave its record', () => {
     const r = ref('A. Alder. Quiet rooms. arXiv:2004.00021.', { arxiv: ['2004.00021'] })
     const a = arxivRec('2004.00021', 'Quiet Rooms', ['Ann Alder'], 'Quiet rooms, of our own: $x^2$ in them.')
-    expect(citesOf([r], [a], { from: 'arxiv' }).cites).toMatchObject([
+    expect(citesOf([r], [a]).cites).toMatchObject([
       { unit: r.unit, by: 'id', arxiv: '2004.00021', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] },
     ])
-    expect(citesOf([r], [{ ...a, abstract: null }], { from: 'arxiv' }).cites[0]!.from).toEqual([
-      'arxiv',
-      'arxiv',
-      'arxiv',
-      null,
-    ])
-    // (Semantic Scholar's where none is named: the provider the rule was first written for)
-    expect(citesOf([r], [a]).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
-    expect(citesOf([r], [a], { from: 's2' }).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
+    expect(citesOf([r], [{ ...a, abstract: null }]).cites[0]!.from).toEqual(['arxiv', 'arxiv', 'arxiv', null])
+    // (Semantic Scholar's where the record names none: the provider the rule was first written for)
+    const { from: _, ...unnamed } = a
+    expect(citesOf([r], [unnamed]).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
+    expect(citesOf([r], [{ ...a, from: 's2' }]).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
   })
-  it('an arXiv record is tied by its id under the guard of any id tie', () => {
+  it('an arXiv record alone is tied by its id under the guard of any id tie', () => {
     // (the surname: an id pair whose record's authors stand nowhere in the reference ties nothing by id)
     const r = ref('A. Alder. Quiet rooms. arXiv:2004.00022.', { arxiv: ['2004.00022'] })
     const other = arxivRec('2004.00022', 'Loud Halls', ['Cy Cedar'], 'Of halls.')
-    expect(citesOf([r], [other], { from: 'arxiv' }).cites).toEqual([])
-    expect(citesOf([r], [other], { from: 'arxiv' }).counts.surnameFailed).toBe(1)
+    expect(citesOf([r], [other]).cites).toEqual([])
+    expect(citesOf([r], [other]).counts.surnameFailed).toBe(1)
     // (one to one: an id two references name ties neither by id)
     const b = ref('A. Alder. Quiet rooms again. arXiv:2004.00022.', { arxiv: ['2004.00022'] })
     const own = arxivRec('2004.00022', 'An Unprinted Title', ['Ann Alder'], 'Of rooms.')
-    expect(citesOf([r, b], [own], { from: 'arxiv' }).counts.byId).toBe(0)
+    expect(citesOf([r], [own]).cites).toMatchObject([{ by: 'id', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] }])
+    expect(citesOf([r, b], [own]).counts.byId).toBe(0)
     // (withheld: by its id)
-    expect(citesOf([r], [own], { from: 'arxiv', withheld: new Set(['ARXIV:2004.00022']) }).cites).toEqual([])
+    expect(citesOf([r], [own], { withheld: new Set(['ARXIV:2004.00022']) }).cites).toEqual([])
+  })
+
+  // (a reference printing a title and another paper's arXiv id, that paper sharing a surname with it)
+  const ofCork = () =>
+    ref('A. Aspen, B. Briar and C. Cork. Warm doors in cold rooms. Journal of Rooms 7 (2014) 12. arXiv:1401.00007.', {
+      arxiv: ['1401.00007'],
+    })
+  const s2OfTheId = () => rec('Cold Halls of the Second Era', ['C. Cork', 'B. Briar'], { arxiv: '1401.00007' })
+  const arxivOfTheId = () =>
+    arxivRec('1401.00007', 'Cold Halls of the Second Era', ['Cy Cork', 'Bo Briar'], 'Of halls.')
+  it('a reference its words refuse on Semantic Scholar’s records is not tied by arXiv’s record of its printed id', () => {
+    // (Semantic Scholar's answer holds the id's record and the printed title's; arXiv's, the id's: a join of two calls tied
+    // arXiv's record, another paper's card)
+    const r = ofCork()
+    const own = rec('Warm Doors in Cold Rooms', ['A. Aspen', 'B. Briar', 'C. Cork'], { doi: '10.1000/aspen.6' })
+    const out = citesOf([r], [s2OfTheId(), own, arxivOfTheId()])
+    expect(out.cites).toEqual([])
+    expect(out.counts).toMatchObject({ byId: 0, byTitle: 0, contradicted: 1, joined: 1 })
+    // (whatever order the records come in)
+    expect(citesOf([r], [arxivOfTheId(), own, s2OfTheId()]).cites).toEqual([])
+  })
+  it('the mirror: a reference its words refuse on arXiv’s records is not tied by Semantic Scholar’s record of its id', () => {
+    // (arXiv's answer holds the id's record and the printed title's; Semantic Scholar's, the id's: a join of two calls tied
+    // Semantic Scholar's record)
+    const r = ofCork()
+    const own = arxivRec('1401.00008', 'Warm Doors in Cold Rooms', ['Ann Aspen', 'Bo Briar', 'Cy Cork'], 'Of doors.')
+    const out = citesOf([r], [s2OfTheId(), arxivOfTheId(), own])
+    expect(out.cites).toEqual([])
+    expect(out.counts).toMatchObject({ byId: 0, byTitle: 0, contradicted: 1, joined: 1 })
+  })
+  it('the same work from both providers is one tie: Semantic Scholar’s fields, arXiv’s abstract where it has none', () => {
+    const r = ref('O. Olive and P. Poplar. Lanterns for long halls. arXiv:2101.00051.', { arxiv: ['2101.00051'] })
+    const s2 = rec('Lanterns for Long Halls', ['Oda Olive', 'P. Poplar'], {
+      arxiv: '2101.00051',
+      abstract: null,
+      year: 2022,
+    })
+    const ax = arxivRec(
+      '2101.00051',
+      'Lanterns for long  halls',
+      ['O. Olive', 'Pia Poplar', 'Q. Quince'],
+      'Of $x$ lanterns.',
+    )
+    const out = citesOf([r], [s2, ax])
+    expect(out.cites).toEqual([
+      {
+        unit: r.unit,
+        title: 'Lanterns for Long Halls',
+        authors: ['Olive', 'Poplar'],
+        count: 2,
+        year: 2022,
+        arxiv: '2101.00051',
+        doi: null,
+        abstract: 'Of $x$ lanterns.',
+        from: ['s2', 's2', 's2', 'arxiv'],
+        by: 'id',
+      },
+    ])
+    expect(out.counts).toMatchObject({ byId: 1, joined: 1, lent: 1, withAbstract: 1 })
+    // (Semantic Scholar's abstract first where both hold one, whatever order the records come in)
+    expect(citesOf([r], [ax, { ...s2, abstract: 'Of lanterns, plain.' }]).cites).toMatchObject([
+      { abstract: 'Of lanterns, plain.', from: ['s2', 's2', 's2', 's2'] },
+    ])
+    // (and by its title, both sources' title standing, where the reference names no id)
+    const t = ref('O. Olive and P. Poplar. Lanterns for long halls. Rooms, 2022.')
+    expect(citesOf([t], [s2, ax]).cites).toMatchObject([
+      { unit: t.unit, by: 'title', from: ['s2', 's2', 's2', 'arxiv'] },
+    ])
+  })
+  it('the same work under two titles: arXiv’s abstract is not lent to a title it does not bear', () => {
+    const r = ref('O. Olive. Lanterns for long halls: a core approach. arXiv:2101.00052.', { arxiv: ['2101.00052'] })
+    const s2 = rec('Lanterns for Long Halls: A Core Approach', ['Oda Olive'], { arxiv: '2101.00052', abstract: null })
+    const ax = arxivRec('2101.00052', 'A Lantern Approach to Hall Lighting', ['Oda Olive'], 'Of an older title.')
+    expect(citesOf([r], [s2, ax]).cites).toMatchObject([
+      { title: 'Lanterns for Long Halls: A Core Approach', abstract: null, from: ['s2', 's2', 's2', null], by: 'id' },
+    ])
+  })
+  it('the same work by its title and a surname where the ids say nothing: one candidate', () => {
+    const r = ref('I. Ivy. Folding paper lanterns. arXiv:1701.00053.', { arxiv: ['1701.00053'] })
+    const s2 = rec('Folding Paper Lanterns', ['Ida Ivy'], { doi: '10.1000/lantern.53', abstract: null })
+    const ax = arxivRec('1701.00053', 'Folding paper lanterns', ['I. Ivy'], 'Of folds.')
+    expect(citesOf([r], [s2, ax]).cites).toMatchObject([
+      { doi: '10.1000/lantern.53', abstract: 'Of folds.', from: ['s2', 's2', 's2', 'arxiv'] },
+    ])
+  })
+  it('an id shared outranks a title shared: arXiv’s record joins the record of its id', () => {
+    // (Semantic Scholar holding two records of one work, its preprint's and its published one's of the same title)
+    const r = ref('I. Ivy. Folding paper lanterns. Lantern Letters, 2017. arXiv:1701.00054.', { arxiv: ['1701.00054'] })
+    const preprint = rec('Folding Paper Lanterns', ['Ida Ivy'], { arxiv: '1701.00054', abstract: null })
+    const published = rec('Folding Paper Lanterns', ['Ida Ivy'], { doi: '10.1000/lantern.54', abstract: null })
+    const ax = arxivRec('1701.00054', 'Folding Paper Lanterns', ['Ida Ivy'], 'Of folds.')
+    expect(citesOf([r], [preprint, published, ax]).cites).toMatchObject([
+      { arxiv: '1701.00054', abstract: 'Of folds.', from: ['s2', 's2', 's2', 'arxiv'], by: 'id' },
+    ])
+  })
+  it('two arXiv ids are two works, whatever their titles: the reference’s own id picks its own', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00055.', { arxiv: ['2004.00055'] })
+    const s2 = rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00054' })
+    const ax = arxivRec('2004.00055', 'Quiet Rooms', ['Ann Alder'], 'Of rooms.')
+    expect(citesOf([r], [s2, ax]).cites).toMatchObject([
+      { arxiv: '2004.00055', by: 'id', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] },
+    ])
+  })
+  it('different works of one title, from two providers, claiming one reference tie nothing', () => {
+    const r = ref('S. Larch and V. Thorn. Convex shapes. Oak Press, 2004.')
+    const s2 = rec('Convex Shapes', ['S. Larch', 'V. Thorn'], { doi: '10.1000/oak.2004' })
+    const ax = arxivRec('2301.00056', 'Convex shapes', ['E. Quill'], 'Of shapes.')
+    const out = citesOf([r], [s2, ax])
+    expect(out.cites).toEqual([])
+    expect(out.counts).toMatchObject({ claimedTwice: 1, joined: 0 })
+  })
+  it('Semantic Scholar’s reading of a reference it matched to no paper refuses nothing arXiv’s record of that work claims', () => {
+    const r = ref('I. Ivy. Folding paper lanterns. Lantern Letters, 2017.')
+    const stub = rec('Folding paper lanterns', ['I. Ivy'], { paperId: null, externalIds: null, abstract: null })
+    const ax = arxivRec('1701.00057', 'Folding Paper Lanterns', ['Ida Ivy'], 'Of folds.')
+    expect(citesOf([r], [stub, ax]).cites).toMatchObject([
+      { title: 'Folding Paper Lanterns', by: 'title', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] },
+    ])
+  })
+  it('a record the withheld list names keeps every provider’s record of its work out', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00058.', { arxiv: ['2004.00058'] })
+    const s2 = rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00058' })
+    const ax = arxivRec('2004.00058', 'Quiet Rooms', ['Ann Alder'], 'Of rooms.')
+    const out = citesOf([r], [s2, ax], { withheld: new Set([s2.paperId!]) })
+    expect(out.cites).toEqual([])
+    expect(out.counts.withheld).toBe(2)
+  })
+  it('two records of one provider are never one candidate', () => {
+    // (Semantic Scholar's two records carrying one id stay two, as before; arXiv's entry met twice is the entry met before)
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00059.', { arxiv: ['2004.00059'] })
+    const twice = [
+      rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00059' }),
+      rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00059' }),
+    ]
+    expect(citesOf([r], twice).cites).toEqual([])
+    const ax = arxivRec('2004.00059', 'Quiet Rooms', ['Ann Alder'], 'Of rooms.')
+    expect(citesOf([r], [ax, { ...ax }]).cites).toMatchObject([
+      { by: 'id', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] },
+    ])
+    // (and arXiv's record of the same work as two of them joins neither: three claimants, nothing tied)
+    expect(citesOf([r], [...twice, ax]).cites).toEqual([])
   })
 })
 

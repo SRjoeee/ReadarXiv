@@ -1,8 +1,9 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 48 references and their records, all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 60 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
-  "000000000000000000000000000000000000000f"
+  "000000000000000000000000000000000000000f",
+  "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
  ],
  "refs": [
   {
@@ -202,6 +203,54 @@
   {
    "unit": "0000000000000000000000000000000000000000000000000000000000000030",
    "text": "B. Beech. Quiet doors. Rooms, 2003."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000031",
+   "text": "W. Wren, F. Finch and H. Heron. Copper kettles on slow fires. Journal of Kitchens 3 (2016) 5. arXiv:2105.00049."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000032",
+   "text": "L. Lark, P. Plover and R. Rook. Linen sails for river barges. Journal of Rivers 9 (2017) 2. arXiv:2105.00050."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000033",
+   "text": "S. Swift. Woollen quilts for cold attics. arXiv:2105.00051."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000034",
+   "text": "T. Teal. Hemp ropes in salt air. arXiv:2105.00052."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000035",
+   "text": "E. Egret and K. Kestrel. Brass lanterns for narrow stairs. arXiv:2105.00053."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000036",
+   "text": "O. Osprey. Clay ovens of the valley. arXiv:2105.00054."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000037",
+   "text": "P. Petrel. Velvet curtains for quiet theatres: a study. arXiv:2105.00055."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000038",
+   "text": "R. Robin. Paper kites over green hills. arXiv:2105.00056."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000039",
+   "text": "S. Starling. Wooden bowls of the forest. arXiv:2105.00057."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003a",
+   "text": "C. Cormorant and D. Dunlin. Silver spoons. Spoon Press, 2008."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003b",
+   "text": "N. Nightjar. Stone fountains in walled gardens. Garden Letters, 2019."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003c",
+   "text": "Q. Quail. Bronze gongs at dawn. arXiv:2105.00060."
   }
  ],
  "records": [
@@ -1120,6 +1169,459 @@
      "name": "Ann Ash"
     }
    ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002f",
+   "title": "Iron Bells of the Northern Coast",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1046,
+    "ArXiv": "2105.00049"
+   },
+   "abstract": "An abstract of our own for Iron Bells of the Northern Coast.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "H. Heron"
+    },
+    {
+     "authorId": null,
+     "name": "F. Finch"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000030",
+   "title": "Copper Kettles on Slow Fires",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1047,
+    "DOI": "10.1000/kettles.3"
+   },
+   "abstract": "An abstract of our own for Copper Kettles on Slow Fires.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "W. Wren"
+    },
+    {
+     "authorId": null,
+     "name": "F. Finch"
+    },
+    {
+     "authorId": null,
+     "name": "H. Heron"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00049",
+   "title": "Iron Bells of the Northern Coast",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00049"
+   },
+   "abstract": "An arXiv abstract of our own for Iron Bells of the Northern Coast, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Hal Heron"
+    },
+    {
+     "authorId": null,
+     "name": "Fay Finch"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000031",
+   "title": "Tin Clocks of the Western Ports",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1048,
+    "ArXiv": "2105.00050"
+   },
+   "abstract": "An abstract of our own for Tin Clocks of the Western Ports.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "R. Rook"
+    },
+    {
+     "authorId": null,
+     "name": "P. Plover"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00050",
+   "title": "Tin Clocks of the Western Ports",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00050"
+   },
+   "abstract": "An arXiv abstract of our own for Tin Clocks of the Western Ports, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ray Rook"
+    },
+    {
+     "authorId": null,
+     "name": "Pat Plover"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "ARXIV:2105.00150",
+   "title": "Linen Sails for River Barges",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00150"
+   },
+   "abstract": "An arXiv abstract of our own for Linen Sails for River Barges, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Lee Lark"
+    },
+    {
+     "authorId": null,
+     "name": "Pat Plover"
+    },
+    {
+     "authorId": null,
+     "name": "Ray Rook"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "ARXIV:2105.00051",
+   "title": "A Quilt Measure for Attics",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00051"
+   },
+   "abstract": "An arXiv abstract of our own for A Quilt Measure for Attics, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Sam Swift"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "ARXIV:2105.00052",
+   "title": "Glass Floats of the Harbour",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00052"
+   },
+   "abstract": "An arXiv abstract of our own for Glass Floats of the Harbour, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Cy Crane"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000032",
+   "title": "Brass Lanterns for Narrow Stairs",
+   "year": 2022,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1049,
+    "ArXiv": "2105.00053"
+   },
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "E. Egret"
+    },
+    {
+     "authorId": null,
+     "name": "K. Kestrel"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00053",
+   "title": "Brass lanterns for narrow  stairs",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00053"
+   },
+   "abstract": "An arXiv abstract of our own for Brass lanterns for narrow  stairs, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Eve Egret"
+    },
+    {
+     "authorId": null,
+     "name": "Kit Kestrel"
+    },
+    {
+     "authorId": null,
+     "name": "M. Merlin"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000033",
+   "title": "Clay Ovens of the Valley",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1050,
+    "ArXiv": "2105.00054"
+   },
+   "abstract": "An abstract of our own for Clay Ovens of the Valley.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "O. Osprey"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00054",
+   "title": "Clay Ovens of the Valley",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00054"
+   },
+   "abstract": "An arXiv abstract of our own for Clay Ovens of the Valley, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Oli Osprey"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000034",
+   "title": "Velvet Curtains for Quiet Theatres: A Study",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1051,
+    "ArXiv": "2105.00055"
+   },
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "P. Petrel"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00055",
+   "title": "A Curtain Study of Theatre Quiet",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00055"
+   },
+   "abstract": "An arXiv abstract of our own for A Curtain Study of Theatre Quiet, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Pia Petrel"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000035",
+   "title": "Paper Kites over Green Hills",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1052,
+    "DOI": "10.1000/kites.56"
+   },
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "R. Robin"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00056",
+   "title": "Paper kites over green hills",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00056"
+   },
+   "abstract": "An arXiv abstract of our own for Paper kites over green hills, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ros Robin"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000036",
+   "title": "Wooden Bowls of the Forest",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1053,
+    "ArXiv": "2105.00157"
+   },
+   "abstract": "An abstract of our own for Wooden Bowls of the Forest.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "S. Starling"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00057",
+   "title": "Wooden Bowls of the Forest",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00057"
+   },
+   "abstract": "An arXiv abstract of our own for Wooden Bowls of the Forest, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Sue Starling"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000037",
+   "title": "Silver Spoons",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1054,
+    "DOI": "10.1000/spoons.2008"
+   },
+   "abstract": "An abstract of our own for Silver Spoons.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "C. Cormorant"
+    },
+    {
+     "authorId": null,
+     "name": "D. Dunlin"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00058",
+   "title": "Silver spoons",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00058"
+   },
+   "abstract": "An arXiv abstract of our own for Silver spoons, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "G. Gannet"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": null,
+   "title": "Stone fountains in walled gardens",
+   "year": 2020,
+   "venue": "",
+   "externalIds": null,
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "N. Nightjar"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00059",
+   "title": "Stone Fountains in Walled Gardens",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00059"
+   },
+   "abstract": "An arXiv abstract of our own for Stone Fountains in Walled Gardens, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ned Nightjar"
+    }
+   ],
+   "from": "arxiv"
+  },
+  {
+   "paperId": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+   "title": "Bronze Gongs at Dawn",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1055,
+    "ArXiv": "2105.00060"
+   },
+   "abstract": "An abstract of our own for Bronze Gongs at Dawn.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Q. Quail"
+    }
+   ]
+  },
+  {
+   "paperId": "ARXIV:2105.00060",
+   "title": "Bronze Gongs at Dawn",
+   "year": 2021,
+   "venue": null,
+   "externalIds": {
+    "ArXiv": "2105.00060"
+   },
+   "abstract": "An arXiv abstract of our own for Bronze Gongs at Dawn, with $x$ in it.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Quin Quail"
+    }
+   ],
+   "from": "arxiv"
   }
  ]
 }

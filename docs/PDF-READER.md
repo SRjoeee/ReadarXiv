@@ -14728,24 +14728,37 @@ field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `
 identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
 4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
 
-**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 2, held by its golden's digest): pure, no clock, no network; a
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 3, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
 entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
-those its text, its elements' and groups' TeX and its links' addresses name. A record is one entry of a provider's answer
-(arXiv's read in the same shape, its paperId `ARXIV:<id>`); one call of the rule is one provider's, which every field it ties
-names. A record the withheld list names is dropped; one with no paperId (Semantic Scholar's reading of a reference it matched
-to no paper) is never tied and still takes part in every guard. (1) Id pairs, one to one: a record whose ids exactly one
-reference names, that reference's ids carried by that record alone, tied where a surname of the record stands in the
-reference's text (whole words, in the fold: NFKD, marks dropped, lower case, every run of other characters one space); a pair
-whose surname fails goes on to (2). The reference's own printed words outrank its printed id: where the words (the title
-stage below run over every record and every reference, no id read) tie the reference to another record, or the id's record
-to another reference, and the id's record's title does not stand in the reference, its two pieces of evidence disagree, and
-nothing the rule holds tells a misprinted id (another work, often of the same authors) from another version's record of the
-same work, or from a name the words took for a title (a collaboration's, printed where the authors are): the reference ties
-nothing and its card is its own text, and the id's record goes on to (2) (since `CITE_RULE` 2). (2) Titles, over what (1)
-left: a record whose title stands in exactly one reference that no other record's title claims, then the same surname test.
-Candidates for a title come from an index of the references' words (its rarest word's), so the work is not records times
-references (600 by 600: under 50,000 comparisons). Measured over the research's saved answers of 148 papers with no key (the
+those its text, its elements' and groups' TeX and its links' addresses name. A record is one entry of a provider's answer,
+its provider its own `from` (Semantic Scholar's where it names none; arXiv's read in the same shape, its paperId
+`ARXIV:<id>`), and one call of the rule reads every provider's records together (since `CITE_RULE` 3: called once a provider
+with the two joined, a reference the rule refused on one provider's records, its printed id another paper's, was filled by
+the other provider's record of that id: two providers were two chances). The candidates: each of Semantic Scholar's records
+one; each of arXiv's joined to the one candidate that is the same work, where no other of arXiv's records is the same work as
+it, else a candidate of its own. The same work: the same arXiv id or DOI; else, where they hold no two ids of one kind (two
+arXiv ids, two DOIs: two works), the same title in the fold and a surname in common; an id in common outranks a title in
+common. Two records of one provider are never one candidate. A candidate carries its records' ids, titles and surnames, and
+every guard below reads candidates, so that two different works claiming one reference are two claimants and tie nothing. A
+record the withheld list names is dropped, and with it every other provider's record of its work; one with no paperId
+(Semantic Scholar's reading of a reference it matched to no paper) is never tied and still takes part in every guard. (1) Id
+pairs, one to one: a candidate whose ids exactly one reference names, that reference's ids carried by that candidate alone,
+tied where a surname of the candidate stands in the reference's text (whole words, in the fold: NFKD, marks dropped, lower
+case, every run of other characters one space); a pair whose surname fails goes on to (2). The reference's own printed words
+outrank its printed id: where the words (the title stage below run over every candidate and every reference, no id read) tie
+the reference to another candidate, or the id's candidate to another reference, and no title of the id's candidate stands in
+the reference, its two pieces of evidence disagree, and nothing the rule holds tells a misprinted id (another work, often of
+the same authors) from another version's record of the same work, or from a name the words took for a title (a
+collaboration's, printed where the authors are): the reference ties nothing and its card is its own text, and the id's
+candidate goes on to (2) (since `CITE_RULE` 2). (2) Titles, over what (1) left: a candidate one of whose titles stands in
+exactly one reference that no other candidate's titles claim, then the same surname test. A tie's card shows its candidate's
+first record, Semantic Scholar's before arXiv's, with a paperId and a card to show (its title, authors, year and ids), and its
+abstract, else the abstract of another provider's record of the candidate under the same title in the fold (another version's
+abstract is not lent to a title it does not bear; where both hold one, Semantic Scholar's: plain text, where arXiv's is its
+authors' own with their TeX). The references a title can stand in come from an index of the references' words (its rarest
+word's), and another provider's record of the same work from an index of the candidates' ids and titles, so the work is not
+records times references (600 by 600: under 50,000 comparisons). Measured over the research's saved answers of 148 papers with no key (the
 pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,429 references of 106 papers with a reference
 target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the id truth, every one-to-one id pair tied again
 with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a reference whose own printed id is another
@@ -14761,6 +14774,9 @@ otherwise with the ids hidden, each read (none a card the files show for the id'
 nothing the rule holds: an id whose record is another work sharing a surname with the reference where no record's title
 stands in it (the words say nothing: 514 id ties of the run are believed on their id and a surname alone), and a reference
 printing no title and no id tied by title to a record whose title is a name it prints (none among the run's title ties).
+`CITE_RULE` 3 over the same kept answers (Semantic Scholar's alone: the run keeps no answer of arXiv's) ties every reference
+as 2 did (0 of 4,838 ties changed); its reading of two providers' records together is held by its tests and its golden's
+rows 49 to 60.
 
 **In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
 document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked
