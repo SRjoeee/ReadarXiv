@@ -339,3 +339,23 @@ describe("the second review round's cases: TeX's order, the prose kept, every \\
     expect(closesOf('Words before the formula\n\\begin{equation} x = y. \\end{equation}\nand words after it.', '')).toBeUndefined()
   })
 })
+
+// The review round of F4's PR-4 (Devin's and Codex's probes, on content of our own): a definition inside a group the environment
+// holds is undone where the group ends, as TeX undoes it; and what a closer sets before its \end through a command that prints no
+// letter (the role table's: `\vspace{1ex}`, `\label{…}`) is no prose of the environment.
+describe("the review round of the kernel's symbols: a group's definition undone, a closer's non-printing commands", () => {
+  const THM = '\\newtheorem{thm}{Theorem}\n'
+  const kinds = (body: string, preamble: string) => read(body, preamble).map((u) => [u.kind, u.text])
+  for (const inner of ['{\\renewcommand{\\ee}{E}y}', '{\\def\\ee{X}}'])
+    it(`a closer redefined inside a group the display holds closes it where TeX closes it (${inner})`, () => {
+      const units = kinds(`Words before the formula\n\\begin{equation} x=${inner} \\ee\nand words after it.\n\nThe next paragraph.`, '\\newcommand{\\ee}{\\end{equation}}\n')
+      expect(units.map(([, t]) => t)).toContain('The next paragraph.')
+    })
+  for (const closer of ['\\vspace{1ex}\\end{thm}', '\\label{thm:main}\\end{thm}'])
+    it(`a theorem's closer that sets no letter before its \\end closes it (${closer})`, () => {
+      expect(kinds('\\begin{thm} Every graph here is fine.\n\\ethm\nThen the text goes on.', `${THM}\\newcommand{\\ethm}{${closer}}\n`)).toEqual([
+        ['theorem', 'Every graph here is fine.'],
+        ['para', 'Then the text goes on.'],
+      ])
+    })
+})

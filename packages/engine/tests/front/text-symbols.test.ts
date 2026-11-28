@@ -181,3 +181,19 @@ describe("a unit's letters are counted on its decoded text", () => {
     expect(cells.map(said)).toEqual(['Our method'])
   })
 })
+
+describe("the review round: a paper's definition of a kernel name in any file of its own keeps it the paper's macro", () => {
+  const units = (files: Record<string, string>) =>
+    openPaper(new Map(Object.entries(files).map(([k, v]) => [k, enc(v)] as [string, Uint8Array]))).units.map((u) => ({ kind: u.kind, pieces: u.pieces as Piece[] }))
+  it('a definition file the preamble inputs (`\\input{custom.def}`)', () => {
+    const us = units({ 'main.tex': '\\documentclass{article}\n\\input{custom.def}\n\\begin{document}\nThe index \\i runs over every row of the table.\n\\end{document}\n', 'custom.def': '\\def\\i{\\textit{i}}\n' })
+    expect(us.flatMap(phs)).toContain('\\i')
+  })
+  it("the job's .bbl, which redefines it in its head", () => {
+    const us = units({
+      'main.tex': '\\documentclass{article}\n\\begin{document}\nSome text.\n\\bibliography{refs}\n\\end{document}\n',
+      'main.bbl': '\\begin{thebibliography}{9}\n\\renewcommand{\\i}{\\textit{i}}\n\\bibitem{a} A. Author, The index \\i of a table, 2020.\n\\end{thebibliography}\n',
+    })
+    expect(us.filter((u) => u.kind === 'reference').flatMap(phs)).toContain('\\i')
+  })
+})

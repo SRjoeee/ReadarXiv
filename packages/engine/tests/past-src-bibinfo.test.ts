@@ -187,3 +187,19 @@ describe('a definition in the branch of an undefined-test TeX does not run is no
     }
   })
 })
+
+// The review round of F4's PR-4 (Devin's probes): `\ifx\bibinfo\relax` is true where \bibinfo means \relax, never where it is
+// undefined (only `\csname bibinfo\endcsname` makes an undefined name \relax); and a definition of another command in a branch of
+// an undefined-test runs where that branch runs.
+describe('the review round: a direct \\relax test, a helper in a branch', () => {
+  it('`\\ifx\\bibinfo\\relax` with \\bibinfo undefined takes its \\else', () => {
+    const ps = bblPieces('', '\\ifx\\bibinfo\\relax \\def\\bibinfo#1#2{#1}\\else \\def\\bibinfo#1#2{#2}\\fi')
+    expect(textOf(ps)).toContain('Ann Lee')
+    expect(textOf(ps)).not.toContain('author')
+  })
+  it('a command defined in both branches of a test of another, undefined command: the branch TeX takes defines it', () => {
+    const ps = bblPieces('', '\\@ifundefined{bibhelper}{\\def\\bibinfo#1#2{#2}}{\\def\\bibinfo#1#2{#1}}')
+    expect(ps.filter((p) => p.startsWith('[\\bibinfo'))).toEqual(PAIRS)
+    expect(textOf(ps)).toContain('Ann Lee')
+  })
+})
