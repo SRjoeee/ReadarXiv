@@ -196,3 +196,116 @@ describe('an \\href group whose content is elements drawn as crops is drawn, and
     expect(b[2]).toBeCloseTo(crops[1]!.x + crops[1]!.w, 6)
   })
 })
+
+describe('the bare tier against the review of #707 (each red before its fix)', () => {
+  it('tells apart two links whose characters differ only by punctuation (2.1 and 21: Codex, Devin)', () => {
+    const { p, fates } = lay(
+      member(),
+      [
+        bare('2.1', 'https://example.org/t-2.1', [150, 685, 170, 696]),
+        bare('21', 'https://example.org/t-21', [180, 685, 200, 696]),
+      ],
+      [{ t: 'text', s: 'Siehe 2.1 und 21 dort.' }],
+    )
+    expect(fates).toEqual(['text', 'text'])
+    expect(under(p).sort()).toEqual(
+      [
+        ['https://example.org/t-2.1', '2.1'],
+        ['https://example.org/t-21', '21'],
+      ].sort(),
+    )
+  })
+  it('never lays a bare link over another target’s link group drawing the same text (Devin)', () => {
+    const m = member({ spans: [['1', { cmd: 'href', to: { url: 'https://example.org/publisher' } }]] })
+    const pub: Link = { box: [72, 685, 140, 696], to: { url: 'https://example.org/publisher' }, owner: [0, ''] }
+    const { p, fates } = lay(
+      m,
+      [pub, bare('arXiv:2600.00011', ARXIV, [150, 673, 230, 684])],
+      [
+        { t: 'text', s: 'Verlag: ' },
+        { t: 'span', id: '1', content: [{ t: 'text', s: 'arXiv:2600.00011' }] },
+        { t: 'text', s: ', 2017.' },
+      ],
+    )
+    expect(fates).toEqual(['pair', 'unmatched'])
+    expect(p.links.map(([, to]) => to)).toEqual([{ url: 'https://example.org/publisher' }])
+  })
+  it('never lays a bare link over characters something else is drawn between (a crop inside the name: Devin)', () => {
+    const m = member({
+      kind: 'author',
+      els: [['1', { kind: 'num', mark: 1, text: '1', ink: [[1, 92, 703, 95, 707, 700]] }]],
+    })
+    const link = bare('AnnLee', 'https://orcid.org/0000-0000-0000-0001', [72, 697, 110, 708])
+    const { p, fates } = lay(
+      m,
+      [link],
+      [
+        { t: 'text', s: 'Ann' },
+        { t: 'el', id: '1' },
+        { t: 'text', s: ' Lee' },
+      ],
+      rulesFor('de', { leave: [] }),
+    )
+    expect([fates, p.links]).toEqual([['unmatched'], []])
+  })
+  it('never lays a link over the end of a longer number (2.1 is not the tail of 3.2.1: Devin)', () => {
+    const link = bare('2.1', 'https://example.org/t-2.1', [150, 685, 170, 696])
+    const { p, fates } = lay(member(), [link], [{ t: 'text', s: 'Wie Abschnitt 3.2.1 zeigt.' }])
+    expect([fates, p.links]).toEqual([['unmatched'], []])
+  })
+  it('lays a link group whose text and crops fall on two lines one box a line, each over its own items (Devin)', () => {
+    const ads = 'https://example.org/abs/2021J.505.5957'
+    const m = member({
+      lines: [
+        [1, 0, 72, 140, 700, 707, 698, 72, 140, 0, 10],
+        [1, 0, 72, 140, 688, 695, 686, 72, 140, 0, 10],
+      ],
+      els: [
+        ['13', { kind: 'number', ink: [[1, 203, 685, 219, 693, 686]] }],
+        ['15', { kind: 'number', ink: [[1, 221, 685, 239, 693, 686]] }],
+      ],
+      spans: [['12', { cmd: 'href', to: { url: ads } }]],
+    })
+    const link: Link = { box: [100, 684, 240, 708], to: { url: ads }, owner: [0, ''], text: 'Zeitschrift505,5957' }
+    const { p, fates } = lay(
+      m,
+      [link],
+      [
+        { t: 'text', s: 'Baum H. ' },
+        {
+          t: 'span',
+          id: '12',
+          content: [
+            { t: 'text', s: 'Zeitschrift ' },
+            { t: 'el', id: '13' },
+            { t: 'text', s: ' ' },
+            { t: 'el', id: '15' },
+          ],
+        },
+      ],
+    )
+    expect(fates).toEqual(['pair'])
+    // (the lines that draw the group's items, each with the left and right edges of those items)
+    const laid = p.members[0]!
+    const f = laid.fit!.size
+    const rows = laid.lines
+      .map(([y, , , it]) => {
+        const xs = it.flatMap((x) =>
+          'src' in x && x.piece !== 'label'
+            ? [x.x, x.x + (x as unknown as { w: number }).w]
+            : 'face' in x && x.s.trim() === 'Zeitschrift'
+              ? [x.x, x.x + 11 * 0.5 * f]
+              : [],
+        )
+        return xs.length ? { y, x0: Math.min(...xs), x1: Math.max(...xs) } : null
+      })
+      .filter((r) => r !== null)
+    expect(rows.length).toBe(2)
+    expect(p.links).toHaveLength(2)
+    p.links.forEach(([b], j) => {
+      expect(b[0]).toBeCloseTo(rows[j]!.x0, 1)
+      expect(b[2]).toBeGreaterThanOrEqual(rows[j]!.x1 - 0.5)
+      expect(b[1] < rows[j]!.y && b[3] > rows[j]!.y).toBe(true)
+    })
+  })
+})
