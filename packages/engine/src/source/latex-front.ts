@@ -3794,8 +3794,10 @@ function eventsOf(s: string, ctx: Ctx) {
 /** a text's definitions (eventsOf) in the order they stand, read once a text */
 const SORTED_EVENTS = new WeakMap<ReturnType<typeof eventsOf>, [number, { made: Made[]; local: boolean }][]>()
 function sortedEvents(events: ReturnType<typeof eventsOf>) {
-  let out = SORTED_EVENTS.get(events)
-  if (!out) SORTED_EVENTS.set(events, (out = [...events].sort((a, b) => a[0] - b[0])))
+  const known = SORTED_EVENTS.get(events)
+  if (known) return known
+  const out = [...events].sort((a, b) => a[0] - b[0])
+  SORTED_EVENTS.set(events, out)
   return out
 }
 /** the definition at s[at] the walk meets, put in force (eventsOf; applyMade) */
@@ -4608,14 +4610,14 @@ function conditionalAt(
   end: number,
   to: number,
   ifs: ReadonlySet<string>,
-  expands?: { then?: (name: string) => boolean; else?: (name: string) => boolean },
+  expands?: { first?: (name: string) => boolean; second?: (name: string) => boolean },
 ): Branches | null {
-  const first = branchEnd(s, end, to, ifs, { expands: expands?.then })
+  const first = branchEnd(s, end, to, ifs, { expands: expands?.first })
   if (first < 0) return null
   const firstName = commandBefore(s, first)
   if (firstName === 'or') return null
   if (firstName === 'fi') return { thenFrom: end, thenTo: first - 3, elseFrom: -1, elseTo: -1, end: first }
-  const fi = branchEnd(s, first, to, ifs, { toFi: true, expands: expands?.else })
+  const fi = branchEnd(s, first, to, ifs, { toFi: true, expands: expands?.second })
   return fi < 0 ? null : { thenFrom: end, thenTo: first - 5, elseFrom: first, elseTo: fi - 3, end: fi }
 }
 /**
@@ -4627,7 +4629,7 @@ function conditionalAt(
  */
 function liveConditionalAt(s: string, end: number, to: number, value: boolean, ctx: Ctx): Branches | null {
   const expands = (name: string) => conditionalMeaning(name, ctx) !== null
-  const c = conditionalAt(s, end, to, ctx.ifs, value ? { then: expands } : { else: expands })
+  const c = conditionalAt(s, end, to, ctx.ifs, value ? { first: expands } : { second: expands })
   if (!c) return null
   const [from, upto] = value ? [c.thenFrom, c.thenTo] : [c.elseFrom, c.elseTo]
   // (a call inside a written conditional of that branch is expanded only where TeX sets its branch, which the scan does not read)
