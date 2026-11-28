@@ -3788,6 +3788,14 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 133: lane f4-g (on rebuild/v2 at a61643972, fix phase F4's PR-4), no field added (FORMAT 1); TRANSLATE_VERSION stays 11;
+  LAYOUT 50 (today's layout maker reads the source reader's units: one gate-pack paper's reference holds `\DJ`, the pack made
+  again, `3e817795`); the marks digest moves (the source reader and its generated table are inside the compile closure), a marked
+  request only for a paper holding a kernel symbol. Units (§18.124): the kernel's declared text symbols read as characters of
+  their unit's text where the paper does not define them, their units' ids new; the source reader's review debts, none of which
+  moves a unit on either corpus. Over the lab's 245 papers 10 papers and 94 units move by ids alone (no state, no line, no text
+  item of a compile); over the 599, 36 units of 23 papers move by ids and 4 more are drawn (a dotless i's name, curly quotation
+  marks), none lost, no cause rising.
 - 132: lanes f4-b to f4-e (on rebuild/v2 at b7feb4d49, fix phase F4's PR-3), no field added (FORMAT 1); TRANSLATE_VERSION
   stays 11; LAYOUT 49 (today's layout maker calls the marking, which reads a name of its no-ink lists the paper defines by TeX's
   answer: the gate pack made again, `1de42f44`); the marks digest moves (LAYOUT_TEX: every marked request). Units and parts
@@ -11008,8 +11016,16 @@ is read as before):
 - **A display's close by a macro** is recorded only where the closing is no written `\end`, the complete command (`closedAt`): a
   closer named `\endeq` was taken for the written one.
 
-What moves: the units holding a symbol now text, and those the review debts' readings cut otherwise, take new ids and are asked
-again (PIPELINE 133); the marked compile's TeX moves for the papers whose marking reads such a placeholder.
+What moves: the units holding a kernel symbol the source reader now reads as a character take new ids and are asked again
+(PIPELINE 133); the marked request and the probe move for the papers holding one (its placeholder's marks and its ink sample
+gone), among them papers whose symbol stands in the `.bbl` BibTeX writes at the first compile, which a reading of the source alone
+does not see. Over the lab's 245 papers 10 papers move, 94 units take new ids, every one holding such a symbol (`\textyen` 80 of
+one paper's, `\i` 6, `\textmu` 3, `\textquoteright` 2, `\texttimes` 2, `\textpm` 1, a reference's `\DJ` 1); no unit's state moves,
+none is lost, and every text item of every compile made again stands where it stood (141,072 items on 21 page sets). Over the
+599, 24 papers' requests move (one of them refused at both), 36 units take new ids, 4 units are drawn that the line left the
+original's (a Turkish name's dotless i, 3 of them; a pair of curly quotation marks), none is lost and no cause rises. The
+review debts move no unit on either corpus: each is counted 0 where its shape stands. One gate-pack paper's reference holds
+`\DJ`: its layout and base page move, LAYOUT 50, the pack made again (`3e817795`).
 
 ## 19. The engine's contract
 
