@@ -2,8 +2,9 @@
 // and the translating marks. Scoped to a reader's root (`.axt-reader`, the element openReader is given), not <html>, so that
 // two readers on one page each style their own. A mark is read where its writer puts it (docs/PDF-READER.md §4.3): the reader's
 // own marks of its root (`data-axt-pdf-mode`, `data-axt-narrow`, `data-axt-swapped`: panes.ts; `data-axt-layer-text`: the
-// composer) on the root, the marks it writes inside (`data-axt-scaling` on a stack, `data-axt-turn`, …) under it, and the
-// appearance's, which the reader does not write, on the root or on any element above it (DIMMED): the chrome writes it on
+// composer; `data-axt-resizing`, while a kept panel's rim is dragged: preview/keep.ts) on the root, the marks it writes inside
+// (`data-axt-scaling` on a stack, `data-axt-turn`, …) under it, and the appearance's, which the reader does not write, on the
+// root or on any element above it (DIMMED): the chrome writes it on
 // <html> (chrome/appearance.ts) whichever element a host made the root (both hosts: <body>), a host with no chrome may write
 // it on the root itself. PDF.js's viewer sheet is linked beside it (kit.ts `sheet`).
 
@@ -113,6 +114,27 @@ ${DIMMED} .axt-pv[data-axt-kind="crop"], ${DIMMED} .axt-pv-paper { background: r
 .axt-reader .axt-pv-kept[data-axt-chip="live"] .axt-pv-chip { color: var(--axt-pv-ink); }
 .axt-reader .axt-pv-kept[data-axt-chip="awake"] .axt-pv-chip { background: var(--axt-pv-surface); -webkit-backdrop-filter: var(--axt-pv-blur); backdrop-filter: var(--axt-pv-blur); box-shadow: var(--axt-pv-shadow); color: var(--axt-pv-ink-2); cursor: pointer; }
 @media (hover: hover) { .axt-reader .axt-pv-kept[data-axt-chip="awake"] .axt-pv-chip:hover { color: var(--axt-pv-ink); } }
+/* its rim (the approved ninth prototype, keep.ts): where a drag resizes it; no handle is drawn, the system's resize cursor is the
+   affordance. Each edge a band 8 px outside and 4 px inside, each corner a 14 px square 10 px outside and 4 px inside, ending 2 px
+   short of the × and the chip (6 px in), whose own hit areas reach only 2 px towards the panel's edges (8 towards its middle), so
+   that a press at a corner or an edge never closes the panel or resets it. While a drag there runs its cursor holds over the whole
+   reader (data-axt-resizing on the reader's root, written by keep.ts) */
+.axt-reader .axt-pv-rim { position: absolute; z-index: 1; }
+.axt-reader .axt-pv-rim[data-axt-edge="n"] { top: -8px; left: 4px; right: 4px; height: 12px; cursor: ns-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="s"] { bottom: -8px; left: 4px; right: 4px; height: 12px; cursor: ns-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="e"] { right: -8px; top: 4px; bottom: 4px; width: 12px; cursor: ew-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="w"] { left: -8px; top: 4px; bottom: 4px; width: 12px; cursor: ew-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="nw"] { top: -10px; left: -10px; width: 14px; height: 14px; cursor: nwse-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="se"] { bottom: -10px; right: -10px; width: 14px; height: 14px; cursor: nwse-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="ne"] { top: -10px; right: -10px; width: 14px; height: 14px; cursor: nesw-resize; }
+.axt-reader .axt-pv-rim[data-axt-edge="sw"] { bottom: -10px; left: -10px; width: 14px; height: 14px; cursor: nesw-resize; }
+.axt-reader .axt-pv-kept .axt-pv-x, .axt-reader .axt-pv-kept .axt-pv-chip { z-index: 2; }
+.axt-reader .axt-pv-kept .axt-pv-x::before { inset: -2px -2px -8px -8px; }
+.axt-reader .axt-pv-kept .axt-pv-chip::before { inset: -2px -8px -8px -2px; }
+.axt-reader[data-axt-resizing="ns-resize"], .axt-reader[data-axt-resizing="ns-resize"] * { cursor: ns-resize !important; }
+.axt-reader[data-axt-resizing="ew-resize"], .axt-reader[data-axt-resizing="ew-resize"] * { cursor: ew-resize !important; }
+.axt-reader[data-axt-resizing="nwse-resize"], .axt-reader[data-axt-resizing="nwse-resize"] * { cursor: nwse-resize !important; }
+.axt-reader[data-axt-resizing="nesw-resize"], .axt-reader[data-axt-resizing="nesw-resize"] * { cursor: nesw-resize !important; }
 /* narrow, or no hover: the sheet from the bottom, a native modal dialog over an 8 % dim (30 % dark) */
 .axt-reader .axt-sheet { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 80%; margin: 0; display: flex; flex-direction: column; border: 0; border-radius: 28px 28px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; animation: axt-sheet-in 240ms var(--axt-pv-ease); }
 .axt-reader .axt-sheet:not([open]) { display: none; }

@@ -1,14 +1,18 @@
-// Where a kept panel may be and how large it may grow (preview/panel.ts; the approved prototype's eighth pass, `placeKept`,
-// `maxScale`, `softTarget`, `panelApply`): one rule for its place, whoever moves it (a drag, the arrows, a zoom): whole inside the
-// reader's window, 8 px from its sides and foot, under the toolbar (52 px); its size from the one it opened at to the smaller of
-// 300 % and the size at which it fits that rule's room; a gesture slowed over the last stretch before a bound and stopped there
-// (plainly stopped under reduced motion); a zoom about the pointer: the pointer's place in the image stays under the pointer.
+// Where a kept panel may be and how large or small it may be (preview/panel.ts; the approved prototype's ninth pass,
+// `placeKept`, `minScale`, `maxScale`, `softTarget`, `panelApply`): one rule for its place, whoever moves it (a drag, the arrows,
+// a zoom, its rim): whole inside the reader's window, 8 px from its sides and foot, under the toolbar (52 px), its top-right (the
+// ×'s) kept inside where it is larger than the room; its size from the least (the smaller of the one it opened at and the one at
+// which its shorter side is 96 px) to the smaller of 300 % and the size at which it fits that rule's room; a gesture slowed over
+// the last stretch before either bound and stopped there (plainly stopped under reduced motion); a zoom about the pointer: the
+// pointer's place in the image stays under the pointer.
 import { describe, expect, it } from 'vitest'
 import {
   ease,
   KEEP_EDGE,
   KEEP_TOP,
   KEPT_MOST,
+  LEAST_SIDE,
+  leastScale,
   mostScale,
   PANEL_PAD,
   placeKept,
@@ -28,22 +32,53 @@ describe('the one rule for where a kept panel may be', () => {
       top: 900 - 200 - KEEP_EDGE,
     })
   })
+  it('wider or taller than the room (a window smaller than the panel at its least): its top-right corner, the ×’s, kept inside', () => {
+    const small = { width: 120, height: 150 }
+    expect(placeKept({ width: 122, height: 96, left: 30, top: 60 }, small)).toEqual({
+      left: 120 - 122 - KEEP_EDGE,
+      top: KEEP_TOP,
+    })
+  })
 })
 
 describe('how large a kept panel may grow', () => {
   it('the most is where it meets the window less the rule’s margins and its padding, under 300 %', () => {
     // (its image 400 x 300 at 100 %: room 1400 - 16 - 20 across, 900 - 52 - 8 - 20 down, a pixel a segment for rounding)
-    expect(mostScale({ s0: 1, extent: { width: 400, height: 300 }, segs: 1, area })).toBeCloseTo(819 / 300, 6)
+    expect(mostScale({ floor: 1, extent: { width: 400, height: 300 }, segs: 1, area })).toBeCloseTo(819 / 300, 6)
     expect(PANEL_PAD).toBe(10)
   })
   it('300 % binds where the window has more room (a large window, a small note)', () => {
-    expect(mostScale({ s0: 1, extent: { width: 200, height: 60 }, segs: 1, area: { width: 2560, height: 1440 } })).toBe(
-      KEPT_MOST,
-    )
+    expect(
+      mostScale({ floor: 1, extent: { width: 200, height: 60 }, segs: 1, area: { width: 2560, height: 1440 } }),
+    ).toBe(KEPT_MOST)
     expect(KEPT_MOST).toBe(3)
   })
-  it('never less than the size it opened at (there the gesture does nothing)', () => {
-    expect(mostScale({ s0: 1.2, extent: { width: 1200, height: 700 }, segs: 2, area })).toBe(1.2)
+  it('never less than its floor: the size it opened at when kept, the least on a resize of the window', () => {
+    expect(mostScale({ floor: 1.2, extent: { width: 1200, height: 700 }, segs: 2, area })).toBe(1.2)
+    // (a window smaller than the panel: what fits, down to the floor and no lower)
+    const small = { width: 400, height: 360 }
+    expect(mostScale({ floor: 0.25, extent: { width: 400, height: 300 }, segs: 1, area: small })).toBeCloseTo(
+      363 / 400,
+      9,
+    )
+    expect(
+      mostScale({ floor: 0.25, extent: { width: 400, height: 300 }, segs: 1, area: { width: 120, height: 150 } }),
+    ).toBe(0.25)
+  })
+})
+
+describe('how small a kept panel may go (the approved ninth prototype, `minScale`)', () => {
+  it('the least: the size at which its shorter side, its padding included, is 96 px', () => {
+    expect(LEAST_SIDE).toBe(96)
+    // (a figure 400 x 300 at 100 %: its image's shorter side 76 px, 96 with the padding; opened at 80 %)
+    expect(leastScale({ s0: 0.8, extent: { width: 400, height: 300 } })).toBeCloseTo(76 / 300, 9)
+    // (a table, wide: its height the shorter side; a section's window, tall: its width)
+    expect(leastScale({ s0: 0.87, extent: { width: 500, height: 180 } })).toBeCloseTo(76 / 180, 9)
+    expect(leastScale({ s0: 0.87, extent: { width: 480, height: 900 } })).toBeCloseTo(76 / 480, 9)
+  })
+  it('a strip already under it (a note): its opening size is its least', () => {
+    // (a note 600 x 40 at 90 %: its panel 56 px tall)
+    expect(leastScale({ s0: 0.9, extent: { width: 600, height: 40 } })).toBe(0.9)
   })
 })
 
