@@ -50,6 +50,8 @@ function testClock() {
   return { clock, pass }
 }
 
+/** a plain focus given back to a kept panel's link (the previews give their quiet one) */
+const focusBack = (el: HTMLElement) => el.focus()
 const words = {
   keep: (l: string) => `${l}: keep`,
   close: (l: string) => `Close ${l}`,
@@ -126,7 +128,7 @@ function setUp(
   link.href = '#x'
   document.body.append(link)
   const k = createKeep({ clock, words: () => words, area: () => area, reduced: () => !!o.reduced })
-  k.keep(pv, content, link, false)
+  k.keep(pv, content, link, false, focusBack)
   const kv = () => pv.querySelector<HTMLElement>('.axt-pv-kv')!
   const chip = () => pv.querySelector<HTMLButtonElement>('button.axt-pv-chip')!
   const size = () => ({ width: Number.parseFloat(kv().style.width), height: Number.parseFloat(kv().style.height) })

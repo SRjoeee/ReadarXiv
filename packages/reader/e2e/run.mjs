@@ -8884,7 +8884,49 @@ await check(
 )
 
 await check(
-  'previews: no way back without a jump: a page opened, scrolled, left alone and reloaded holds no reader state on its history entry and shows no capsule',
+  'previews: a jump’s room above its point is taken where the paper lets it: a point at the last page’s foot lands inside the view on either pane (s5-links)',
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 1 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), indexOf['s5-links'].original)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      const got = []
+      for (const side of ['left', 'right'])
+        got.push(
+          await page.evaluate(async (side) => {
+            const p = window.__h.panes
+            const n = 6,
+              y = 10
+            p.goTo({ page: n, dest: [null, { name: 'XYZ' }, 72, y, null] }, { side, keyboard: false, room: 72 })
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+            const c = p.containerOf(side),
+              el = p.pageElement(side, n),
+              b = el && p.boxOf(side, n, [72, y, 72, y])
+            if (!el || !b) return { side, none: true }
+            const at = el.getBoundingClientRect().top + el.clientTop + b.top - c.getBoundingClientRect().top
+            return {
+              side,
+              at: Math.round(at),
+              view: c.clientHeight,
+              top: c.scrollTop,
+              max: c.scrollHeight - c.clientHeight,
+            }
+          }, side),
+        )
+      assert(
+        got.every((g) => !g.none && g.at >= 0 && g.at <= g.view),
+        `a point at the paper's end out of view: ${JSON.stringify(got)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return got
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: no way back without a jump:a page opened, scrolled, left alone and reloaded holds no reader state on its history entry and shows no capsule',
   async () => {
     const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
     try {

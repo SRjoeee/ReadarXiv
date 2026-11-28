@@ -35,7 +35,7 @@ const clock: Clock = {
 const CITE: Target = ['"cite.a"', 'reference', 1, 2, [72, 100, 300, 120]]
 const FIG: Target = ['"figure.1"', 'float', 1, 3, [72, 400, 540, 700]]
 
-function setUp() {
+function setUp(o: { empty?: boolean } = {}) {
   const root = document.createElement('div')
   const pane = document.createElement('div')
   const page = document.createElement('div')
@@ -53,6 +53,7 @@ function setUp() {
   const jumps: unknown[] = []
   const targets = new Map([CITE, FIG].map((t) => [t[0], t] as const))
   const content = async ({ target }: { target: Target }) => {
+    if (o.empty) return null
     const el = document.createElement('div')
     el.textContent = target[0]
     return {
@@ -100,6 +101,14 @@ describe('the sheet', () => {
     expect(d.getAttribute('closedby')).toBe('any')
     expect(d.getAttribute('aria-label')).toBe(R.preview.figure('1'))
     expect(t.jumps).toEqual([])
+  })
+  it('a tap whose sheet has nothing to show (its crop cannot be drawn) jumps as the go-to button does: never a dead link', async () => {
+    const t = setUp({ empty: true })
+    const e = tap(t.fig)
+    expect(e.defaultPrevented).toBe(true)
+    await settle()
+    expect(t.root.querySelector('dialog.axt-sheet')).toBeNull()
+    expect(t.jumps).toEqual([{ side: 'left', dest: '"figure.1"', keyboard: false, origin: null }])
   })
   it('a float’s sheet has the go-to button alone; it jumps and closes it', async () => {
     const t = setUp()
