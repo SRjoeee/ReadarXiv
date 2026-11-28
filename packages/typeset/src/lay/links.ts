@@ -471,10 +471,9 @@ export function linksOf(
       }
       // (what no tier took, over a bare word of the member's text (no element owns its glyphs, no group of the member draws it:
       // an annotation the PDF holds that no command of the source writes, arXiv's over an `arXiv:<id>` set in a bibliography's
-      // \em, the owner's report of 2026-11-29; a class's ORCID link over an author's name), its own characters
-      // stated (Link.text): over them where they stand in the member's drawn text exactly once, as whole words, by placeText's
-      // own search (`bare`), on whichever page of the member the translation sets them; nowhere, more than once, or the same
-      // text as another such annotation's: dropped, as before)
+      // \em, a class's ORCID link over an author's name), its own characters stated (Link.text): over them where they stand
+      // in the member's drawn text exactly once, as whole words, by placeText's own search (`bare`), on whichever page of the
+      // member the translation sets them; nowhere, more than once, or the same text as another such annotation's: dropped)
       const loose = text.filter((i) => !took.has(i) && !!list[i]!.text)
       if (loose.length)
         groups.push({ to: { draw: 'text', bare: true }, annots: loose.map((i) => ({ ...annot(i), tier: 'bare' })) })
@@ -505,7 +504,7 @@ export function linksOf(
     ]
     const drawOf = new Map(groups.flatMap((g) => g.annots.map((c) => [c.a.i, g.to.draw as LinkFate] as const)))
     const groupOf = new Map(groups.flatMap((g, n) => g.annots.map((c) => [c.a.i, n] as const)))
-    // (a bare word's annotation whose characters were not found once is no tier's: dropped as unmatched, as before)
+    // (a bare word's annotation whose characters are not found once is no tier's: dropped as unmatched)
     for (const t of placed.flatMap((x) => x.tried)) fate(t.i, t.why === 'unmatched' ? 'unmatched' : 'unplaced')
     const records = placed
       .flatMap((x) => x.records)
