@@ -10968,14 +10968,19 @@ has made them its own as often as not). It is now the kernel's own statement:
 - **A letter of its word, a character of the text.** A name whose character is a letter by Unicode's general category L
   (`LETTER_COMMANDS`, no longer a list of eleven) is a letter of the word it stands in, TeX's skipped spaces and an empty group
   ending it with it (`P\i nar`, `P{\i}nar`, `Ka\c{c}\i nkaya` are Pınar, Kaçınkaya); any other is a character of the text
-  where the table's characters are (`TEXT_CHARACTERS`: `5\textmu m`, `3\texttimes 3`). One table serves every reader of a
-  placeholder that is one (`source/text-symbols.ts` `TEXT_SYMBOLS`): the ownership, the marking's `READS_NOTHING` and probe, the
-  instrument's drawing, and now the letters rule (`locate/place.ts`, which read a copy of it).
+  where the table's characters are (`TEXT_CHARACTERS`: `5\textmu m`, `3\texttimes 3`), both read from `SOURCE_SYMBOLS`, the
+  kernel's names and the old table.
 - **By the definition in force.** Where the paper's own files define a name in any way the reader reads (`\renewcommand`, `\def`,
   `\let`, and now LaTeX's own text-command declarers `\DeclareTextCommand`, `\DeclareTextSymbol`, `\ProvideTextCommand` and
   their defaults), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
   The reader does not follow which definition is in force where (one in a group, a branch, after the call); a package of the
-  tree that redefines a kernel symbol is not seen.
+  tree that redefines a kernel symbol is not seen. The readers of a placeholder (the ownership, the marking's `READS_NOTHING`
+  and probe, the instrument's drawing, the letters rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
+  the paper's definitions unknown to them: their table is the old one, unchanged, and holds no kernel name. Put in it, a paper's
+  own `\i` was no longer asked of TeX, and the layer would have drawn ı where TeX set the paper's coloured i (one paper of the
+  245, its probe moved: the first source measure); so a kernel name the source reader leaves a placeholder (the paper's own, or
+  a sign before a unit's first word) is read as before by every other reader. The letters rule reads that table (`locate/place.ts`
+  read a copy of it, `source/tables.ts`, which now holds the generated table).
 
 **The source reader's review debts**, each its reviewer's probe as its test, each on the safe side (what cannot be read whole
 is read as before):

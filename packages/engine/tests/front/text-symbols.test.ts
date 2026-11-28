@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
-import { TEXT_CHARACTERS } from '../../src/source/latex-front.ts'
+import { inkSamples } from '../../src/marks/marks.ts'
+import { SOURCE_SYMBOLS, TEXT_CHARACTERS } from '../../src/source/latex-front.ts'
 import { KERNEL_TEXT_SYMBOLS } from '../../src/source/tables.ts'
-import { TEXT_SYMBOLS } from '../../src/source/text-symbols.ts'
+import { symbolText, TEXT_SYMBOLS } from '../../src/source/text-symbols.ts'
 
 // today's 53 entries, as the table held them before the kernel's declarations were read (kept as they are)
 const TODAY: Readonly<Record<string, string>> = {
@@ -46,12 +47,12 @@ const one = (body: string, preamble = '') => unitsOf(body, preamble)[0]!
 
 describe("the front end's whole table of text symbols is text inside a unit (F9 (d))", () => {
   it("is one list with the table: every entry but `\\_` (the identifier rule's) and the kernel's letters (letters of their word, by Unicode's general category L)", () => {
-    const letters = Object.entries(TEXT_SYMBOLS)
+    const letters = Object.entries(SOURCE_SYMBOLS)
       .filter(([k, c]) => /^\\[A-Za-z]+$/.test(k) && /^\p{L}$/u.test(c))
       .map(([k]) => k.slice(1))
     expect(letters.filter((n) => Object.hasOwn(TODAY, `\\${n}`)).sort()).toEqual(['AA', 'AE', 'L', 'O', 'OE', 'aa', 'ae', 'l', 'o', 'oe', 'ss'])
-    expect([...TEXT_CHARACTERS.keys(), ...letters, '_'].map((n) => `\\${n}`).sort()).toEqual(Object.keys(TEXT_SYMBOLS).sort())
-    for (const [n, c] of TEXT_CHARACTERS) expect(TEXT_SYMBOLS[`\\${n}`], n).toBe(c)
+    expect([...TEXT_CHARACTERS.keys(), ...letters, '_'].map((n) => `\\${n}`).sort()).toEqual(Object.keys(SOURCE_SYMBOLS).sort())
+    for (const [n, c] of TEXT_CHARACTERS) expect(SOURCE_SYMBOLS[`\\${n}`], n).toBe(c)
   })
   it('inside the text each is its character, TeX\'s skipped space after a control word with it', () => {
     const u = one('See \\S 3 at 20\\textdegree C on black hole\\textendash{}galaxy pairs\\dots{} as noted.')
@@ -151,6 +152,13 @@ describe("the kernel's text symbols, read from the encodings, by the definition 
       expect(phs(u), preamble).toEqual(['\\i'])
       expect(said(u), preamble).not.toContain('ı')
     }
+    // (the readers of a placeholder read it by its source alone, the paper's definitions unknown to them: no kernel name is a
+    // symbol of theirs, so the paper's own \i is asked of TeX, marked and drawn as the paper's macro, as before)
+    expect(symbolText('\\i')).toBeNull()
+    const own = openPaper(
+      new Map([['main.tex', enc('\\documentclass{article}\n\\renewcommand{\\i}{\\textit{i}}\n\\begin{document}\nThe index \\i runs over every row.\n\\end{document}\n')]]),
+    )
+    expect(inkSamples(own.units).some((x) => x.startsWith('\\i'))).toBe(true)
   })
   it("\\l and \\L stay today's entries, letters of their word: OT1 declares them a command, so the generator does not hold them", () => {
     expect(KERNEL_TEXT_SYMBOLS).not.toHaveProperty('\\l')
@@ -159,9 +167,10 @@ describe("the kernel's text symbols, read from the encodings, by the definition 
     const u = one('We thank \\L ukasz and Micha\\l{} for their reading.')
     expect(said(u)).toBe('We thank Łukasz and Michał for their reading.')
   })
-  it("today's entries are kept as they are, and agree with the generated table wherever it holds them", () => {
+  it("today's entries are kept as they are, the placeholders' table, and agree with the generated table wherever it holds them", () => {
     for (const [k, c] of Object.entries(KERNEL_TEXT_SYMBOLS)) if (Object.hasOwn(TODAY, k)) expect(c, k).toBe(TODAY[k])
-    for (const [k, c] of Object.entries(TODAY)) expect(TEXT_SYMBOLS[k], k).toBe(c)
+    expect(TEXT_SYMBOLS).toEqual(TODAY)
+    for (const [k, c] of Object.entries(TODAY)) expect(SOURCE_SYMBOLS[k], k).toBe(c)
     expect(KERNEL_TEXT_SYMBOLS['\\i']).toBe('ı')
   })
 })

@@ -25,6 +25,7 @@ import {
   paramsOf,
   readArgs,
 } from './arg-roles.ts'
+import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
 import { DECLARATION_WORDS, selectsArgument } from './tex-kernel.ts'
 import type { Arg as RoleArg, ArgPaper, KeySet, Params } from './arg-roles.ts'
@@ -1109,11 +1110,20 @@ function accentLetter(
   const letter = arg && (arg.base + mark).normalize('NFC')
   return letter && SETTABLE.has(letter) ? { letter, end: arg.end } : null
 }
-/** the kernel's letters (TEXT_SYMBOLS whose character is a letter by Unicode's general category L: \\o, \\ss, \\ae, \\l of Latin
- *  scripts, the dotless \\i and \\j, T1's \\DJ and \\th, TS1's \\textmu), each the one letter it sets, a letter of its word. Where
- *  the paper defines one itself it is the paper's macro (ownLetters): a coloured italic index `\\i` no ı */
+/** the text symbols the source reader reads as characters of a unit's text, each the one character it sets: the kernel's
+ *  declared text symbols (tables.ts KERNEL_TEXT_SYMBOLS, generated from the pinned trees' encodings and defaults, held to them by
+ *  the release check's `text-symbols`: the dotless \\i and \\j, T1's \\DJ and \\th, TS1's \\textmu and \\texttimes) and the table every
+ *  reader of a placeholder reads (text-symbols.ts TEXT_SYMBOLS, whose character stands where both hold a name: they agree), each
+ *  only where the paper does not define it (ownLetters): there it is the paper's macro, a placeholder every reader reads as
+ *  before (a kernel name, as no symbol), a coloured italic index `\\i` no ı */
+export const SOURCE_SYMBOLS: Readonly<Record<string, string>> = Object.freeze({
+  ...KERNEL_TEXT_SYMBOLS,
+  ...TEXT_SYMBOLS,
+})
+/** the kernel's letters (SOURCE_SYMBOLS whose character is a letter by Unicode's general category L: \\o, \\ss, \\ae, \\l of Latin
+ *  scripts, the dotless \\i and \\j, T1's \\DJ and \\th, TS1's \\textmu), each the one letter it sets, a letter of its word */
 const LETTER_COMMANDS: ReadonlyMap<string, string> = new Map(
-  Object.entries(TEXT_SYMBOLS)
+  Object.entries(SOURCE_SYMBOLS)
     .filter(([k, c]) => /^\\[A-Za-z]+$/.test(k) && /^\p{L}$/u.test(c))
     .map(([k, c]) => [k.slice(1), c]),
 )
@@ -1143,14 +1153,14 @@ function letterCommand(
   return e <= to ? { letter, end: e } : null
 }
 /** the text symbols TeX sets as one character of the text, by name, its character: the front end's own table of them
- *  (text-symbols.ts TEXT_SYMBOLS: the kernel's and textcomp's, each the one character it sets in every encoding), taken whole,
+ *  (SOURCE_SYMBOLS: the kernel's declared ones and text-symbols.ts TEXT_SYMBOLS, each the one character it sets), taken whole,
  *  so that no list of ours grows apart from it (eleven of its symbols were read so, the rest left placeholders: markers that cut
  *  "don\\textquotesingle t", "hole\\textendash{}galaxy", F9 (d)); but `\\_`, which the identifier rule reads (keepIdentifiers), and
  *  the kernel's letters, letters of their word (LETTER_COMMANDS) */
 export const TEXT_CHARACTERS: ReadonlyMap<string, string> = new Map(
-  Object.keys(TEXT_SYMBOLS)
+  Object.keys(SOURCE_SYMBOLS)
     .filter((k) => k !== '\\_' && !LETTER_COMMANDS.has(k.slice(1)))
-    .map((k) => [k.slice(1), TEXT_SYMBOLS[k]!]),
+    .map((k) => [k.slice(1), SOURCE_SYMBOLS[k]!]),
 )
 /** the characters LaTeX's footnote symbols set in text, as the table holds them (latex.ltx's \\@fnsymbol: \\textasteriskcentered,
  *  \\textdagger, \\textdaggerdbl, \\textsection, \\textparagraph, \\textbardbl; the table's four): a note's mark where it stands as
