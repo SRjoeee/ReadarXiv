@@ -458,6 +458,31 @@ function placeText(
     // the first after the one found before it, its order on A; in the member's text, whose translation sets its words in its own
     // order, the only one in all of it, else none: there, where its characters stand twice, which is its own is not known)
     const start = to.bare ? 0 : from
+    // (an occurrence's drawn characters, its letters' run with the ink it begins or ends with as its own does)
+    const ink = own.filter((ch) => INK.test(ch))
+    const first = ink.findIndex((ch) => LETTER.test(ch)),
+      last = ink.findLastIndex((ch) => LETTER.test(ch))
+    const rangeOf = (x: number) => {
+      let ds = Fm.at[x]!,
+        de = Fm.at[x + A.s.length - 1]!
+      if (mode === 'letters') {
+        for (let j = last + 1; j < ink.length && de + 1 < Dc.length && Dc[de + 1]!.ch === ink[j]; j++) de++
+        for (let j = first - 1; j >= 0 && ds - 1 >= 0 && Dc[ds - 1]!.ch === ink[j] && ds - 1 >= start; j--) ds--
+      }
+      return { ds, de }
+    }
+    // (in the member's text, whose search runs over all of it, an occurrence is its own characters in their order, white space
+    // aside: letters and digits alone would find "2.1" in the "21" of "3.21")
+    const ownInk = normed(own, INK).s
+    const exact = (x: number) => {
+      const { ds, de } = rangeOf(x)
+      return (
+        normed(
+          Dc.slice(ds, de + 1).map((e) => e.ch),
+          INK,
+        ).s === ownInk
+      )
+    }
     const at: number[] = []
     if (A.s && !shared.has(keyOf(c))) {
       let u = Fm.at.findIndex((j) => j >= start)
@@ -475,7 +500,7 @@ function placeText(
           !isLetter(de + 1) ||
           spacedApart(Dc[de]!, Dc[de + 1]!, lines) ||
           (nextS?.mode === 'letters' && Fm.s.startsWith(nextS.A.s, x + A.s.length))
-        if (leftOk && rightOk) {
+        if (leftOk && rightOk && (!to.bare || exact(x))) {
           at.push(x)
           if (!to.bare || at.length > 1) break
         }
@@ -486,15 +511,7 @@ function placeText(
       missed.push(c)
       return
     }
-    let ds = Fm.at[s0]!,
-      de = Fm.at[s0 + A.s.length - 1]!
-    const ink = own.filter((ch) => INK.test(ch))
-    const first = ink.findIndex((ch) => LETTER.test(ch)),
-      last = ink.findLastIndex((ch) => LETTER.test(ch))
-    if (mode === 'letters') {
-      for (let j = last + 1; j < ink.length && de + 1 < Dc.length && Dc[de + 1]!.ch === ink[j]; j++) de++
-      for (let j = first - 1; j >= 0 && ds - 1 >= 0 && Dc[ds - 1]!.ch === ink[j] && ds - 1 >= start; j--) ds--
-    }
+    const { ds, de } = rangeOf(s0)
     found.push({ c, ds, de })
     from = de + 1
   })
