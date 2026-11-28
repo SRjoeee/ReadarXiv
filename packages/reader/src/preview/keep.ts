@@ -9,15 +9,21 @@
 // dialog named by its label, its × named to close it (UI.md S-R-32).
 // Its own zoom (docs/PDF-READER.md §20.7): a zoom gesture on it (zoom-gesture.ts: Ctrl
 // and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two touch pointers) zooms its image about the pointer,
-// never the browser's page, between the size it opened at and its most (panel.ts mostScale), the image always whole; the keys
-// + and - by the panes' tenth, 0 back. While a gesture runs its drawing is scaled (a transform, on the compositor); settled, the
-// crop is drawn again at that scale (the content's own `zoom.draw`: the left's arXiv drawing, the right's page through the
-// stack's one read, its box drawn anew at the device's pixels past the pane's own), swapped in with one replaceChildren in the
-// box the bitmap was scaled in, and the drawing it replaces is let go. Its percentage (UI.md S-R-34, the chip) at the top-left,
-// opposite the ×: `data-axt-chip` none | live (a zoom running: digits at full ink, no pointer events) | ghost (glass: for
-// CHIP_AFTER_MS after a zoom, and while the size is not the opening one and the pointer or the keyboard's focus is on the panel)
-// | awake (the pointer within WAKE_PX of it, or the keyboard on it: the ×'s own dress, pressable); a press returns it to the size
-// it opened at in RESET_MS. Where it opened at its most a gesture does nothing and no chip shows.
+// never the browser's page, both ways about the size it opened at (its default), between its least and its most (panel.ts
+// leastScale, mostScale), the image always whole; the keys + and - by the panes' tenth, 0 back to the default. Its rim resizes
+// it: a drag (mouse or pen, the primary button: not a touch target) on a band straddling an edge, or on a square at a corner,
+// scales its image by the change the pointer asks along that axis (a corner: the larger of the two), the opposite corner held
+// or the opposite edge's midpoint, within the same bounds, through the one rule; the system's resize cursor its only affordance,
+// held over the whole reader while the drag runs (`data-axt-resizing` on the reader's root). While a gesture or a resize runs
+// its drawing is scaled (a transform, on the compositor); settled, the crop is drawn again at that scale (the content's own
+// `zoom.draw`: the left's arXiv drawing, the right's page through the stack's one read, its box drawn anew at the device's
+// pixels past the pane's own; never more pixels than the size shown), swapped in with one replaceChildren in the box the bitmap
+// was scaled in, and the drawing it replaces is let go. Its percentage (UI.md S-R-34, the chip) at the top-left, opposite the ×:
+// `data-axt-chip` none | live (a zoom running: digits at full ink, no pointer events) | ghost (glass: for CHIP_AFTER_MS after a
+// zoom, and while the size is not the default and the pointer or the keyboard's focus is on the panel) | awake (the pointer
+// within WAKE_PX of it, never from the rim, or the keyboard on it: the ×'s own dress, pressable); a press returns it to the
+// default in RESET_MS. A window too small for the default holds it at its most, which is its default there. Where the least is
+// the most a gesture does nothing and no chip shows.
 import type { Clock } from '../stack/clock.ts'
 import { isZoomWheel, readGestureZoom, zoomFactor } from '../zoom-gesture.ts'
 import {
@@ -26,10 +32,13 @@ import {
   INERT,
   KEEP_STEP,
   KEPT_STEP,
+  leastScale,
   mostScale,
   PANEL_PAD,
   placeKept,
   RESET_MS,
+  resizeAbout,
+  rimScale,
   SETTLE_MS,
   type Size,
   STEP_MS,
@@ -66,15 +75,30 @@ function release(el: Element | null) {
   }
 }
 const pct = (s: number) => `${Math.round(s * 100)}%`
+/** the rim's zones (its edges and its corners) and the system's cursor of each [approved, P9 app.js:1190 RIM_CURSOR] */
+const RIM: Record<string, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+}
 
 type Chip = 'none' | 'live' | 'ghost' | 'awake'
 interface Zoom {
   z: NonNullable<PreviewContent['zoom']>
-  /** the least (the size it opened at), the most, the scale now, the scale its crop is drawn at */
+  /** the default (the size it opened at), the least, the most, the scale now, the scale its crop is drawn at */
   s0: number
+  min: number
   max: number
   s: number
   drawn: number
+  /** a drag on its rim running, and what ends it (the panel closed under it) */
+  resizing: boolean
+  unrim: (() => void) | null
   kv: HTMLElement
   crop: HTMLElement
   chip: HTMLButtonElement
@@ -129,8 +153,10 @@ export function createKeep(o: {
   })
 
   // ---------------------------------------------------------------- the zoom
-  const inert = (zm: Zoom) => zm.max <= zm.s0 * INERT
-  const zoomed = (zm: Zoom) => Math.abs(zm.s / zm.s0 - 1) > INERT - 1
+  const inert = (zm: Zoom) => zm.max <= zm.min * INERT
+  /** its default as the window allows it: the size it opened at, or its most where a smaller window holds less */
+  const home = (zm: Zoom) => Math.min(zm.s0, zm.max)
+  const zoomed = (zm: Zoom) => Math.abs(zm.s / home(zm) - 1) > INERT - 1
   function chipState(el: HTMLElement, zm: Zoom) {
     let kbd = false
     try {
@@ -144,23 +170,30 @@ export function createKeep(o: {
       s = zm.near || (kbd && document.activeElement === zm.chip) ? 'awake' : 'ghost'
     if (el.dataset.axtChip !== s) el.dataset.axtChip = s
   }
-  /** its image at scale `s2` about the window's point (x, y): the bitmap scaled, the place through the one rule */
-  function apply(el: HTMLElement, zm: Zoom, s2: number, x: number, y: number) {
-    const from = zm.z.size(zm.s),
-      to = zm.z.size(s2)
-    const p = zoomAbout({ left: zm.left, top: zm.top, pointer: { x, y }, from, to })
+  /** its image at scale `s2` with the panel asked to stand at (left, top): the bitmap scaled, the place through the one rule */
+  function setAt(el: HTMLElement, zm: Zoom, s2: number, left: number, top: number) {
+    const to = zm.z.size(s2)
     zm.s = s2
     zm.kv.style.width = `${to.width}px`
     zm.kv.style.height = `${to.height}px`
     zm.crop.style.transform = Math.abs(s2 / zm.drawn - 1) < 1e-9 ? '' : `scale(${s2 / zm.drawn})`
-    put(el, zm, p.left, p.top)
+    put(el, zm, left, top)
+    mark(el, zm)
+  }
+  /** its percentage now, a Tab stop only away from the default */
+  function mark(el: HTMLElement, zm: Zoom) {
     const z = zoomed(zm)
-    zm.chip.textContent = pct(s2)
+    zm.chip.textContent = pct(zm.s)
     zm.chip.tabIndex = z ? 0 : -1
     if (z) zm.chip.removeAttribute('aria-hidden')
     else zm.chip.setAttribute('aria-hidden', 'true')
     if (!z && document.activeElement === zm.chip) el.focus({ preventScroll: true })
     chipState(el, zm)
+  }
+  /** its image at scale `s2` about the window's point (x, y) */
+  function apply(el: HTMLElement, zm: Zoom, s2: number, x: number, y: number) {
+    const p = zoomAbout({ left: zm.left, top: zm.top, pointer: { x, y }, from: zm.z.size(zm.s), to: zm.z.size(s2) })
+    setAt(el, zm, s2, p.left, p.top)
   }
   /** the crop drawn again at the scale it settled at; the drawing it replaces let go. Where it cannot be drawn now it keeps the
    *  scaled drawing, and the next settle asks again (nothing remembered) */
@@ -211,7 +244,7 @@ export function createKeep(o: {
     }, CHIP_AFTER_MS)
     redraw(zm)
   }
-  const soft = (zm: Zoom, f: number) => softScale({ s: zm.s, f, lo: zm.s0, hi: zm.max, reduced: reduced() })
+  const soft = (zm: Zoom, f: number) => softScale({ s: zm.s, f, lo: zm.min, hi: zm.max, reduced: reduced() })
   /** the script's motion to `target` in `ms` about `anchor()` (a point of the window), then drawn again */
   function animate(el: HTMLElement, zm: Zoom, target: number, ms: number, anchor: () => [number, number]) {
     clock.cancel(zm.anim)
@@ -245,7 +278,7 @@ export function createKeep(o: {
   const corner = (zm: Zoom): [number, number] => [zm.left + PANEL_PAD, zm.top + PANEL_PAD]
   function step(el: HTMLElement, zm: Zoom, f: number) {
     if (inert(zm)) return
-    const target = Math.min(zm.max, Math.max(zm.s0, zm.s * f))
+    const target = Math.min(zm.max, Math.max(zm.min, zm.s * f))
     // (a key's step is a zoom too: the chip live through its motion, then its while)
     begin(el, zm)
     zm.after = false
@@ -265,14 +298,15 @@ export function createKeep(o: {
   function reset(el: HTMLElement, zm: Zoom) {
     clock.clear(zm.chipT)
     zm.after = false
-    animate(el, zm, zm.s0, reduced() ? 0 : RESET_MS, () => corner(zm))
+    animate(el, zm, home(zm), reduced() ? 0 : RESET_MS, () => corner(zm))
   }
-  /** the reader's window resized: its most the new window's, a size past it brought down to it at once (about its image's
-   *  top-left corner, as the chip's return shrinks) and drawn again once the window has stood SETTLE_MS; its place through the
-   *  one rule (the drag guide's re-clamp after a viewport change). Never grown, never moved where it still fits */
+  /** the reader's window resized: its most the new window's, down to its least (a window smaller than the panel brings it down
+   *  to what fits), a size past it brought down to it at once (about its image's top-left corner, as the chip's return shrinks)
+   *  and drawn again once the window has stood SETTLE_MS; its place through the one rule (the drag guide's re-clamp after a
+   *  viewport change), its × inside. Never grown, never moved where it still fits */
   function refit(el: HTMLElement, zm: Zoom | null) {
     if (zm) {
-      zm.max = mostScale({ s0: zm.s0, extent: zm.z.extent, segs: zm.z.segs, area: area() })
+      zm.max = mostScale({ floor: zm.min, extent: zm.z.extent, segs: zm.z.segs, area: area() })
       if (zm.s > zm.max) {
         clock.cancel(zm.anim)
         zm.anim = 0
@@ -289,6 +323,75 @@ export function createKeep(o: {
     }
     const p = zm ? { left: zm.left, top: zm.top } : at(el)
     put(el, zm, p.left, p.top)
+    // (its default as the new window allows it: the chip may now show, or no longer)
+    if (zm) mark(el, zm)
+  }
+
+  /** a zone of its rim (`edge`: n, s, e, w, nw, ne, sw, se): a drag there resizes it, the pointer captured for the drag */
+  function rimOf(el: HTMLElement, zm: Zoom, edge: string, signal: AbortSignal): HTMLElement {
+    const rim = document.createElement('div')
+    rim.className = 'axt-pv-rim'
+    rim.dataset.axtEdge = edge
+    rim.setAttribute('aria-hidden', 'true')
+    rim.addEventListener(
+      'pointerdown',
+      (e) => {
+        // (mouse and pen, the primary button: the rim is not a touch target in this pass, and a touch on it does nothing)
+        if (e.pointerType === 'touch' || e.button !== 0 || zm.resizing) return
+        e.preventDefault()
+        e.stopPropagation()
+        clock.cancel(zm.anim)
+        zm.anim = 0
+        const img = zm.z.size(zm.s)
+        const from = { width: img.width + 2 * PANEL_PAD, height: img.height + 2 * PANEL_PAD }
+        const o = { left: zm.left, top: zm.top, s: zm.s, x: e.clientX, y: e.clientY, id: e.pointerId }
+        try {
+          rim.setPointerCapture(e.pointerId)
+        } catch {
+          /* a pointer the browser no longer tracks */
+        }
+        const root = el.closest<HTMLElement>('.axt-reader') ?? document.documentElement
+        root.dataset.axtResizing = RIM[edge]
+        zm.resizing = true
+        let moved = false
+        const ac = new AbortController()
+        const done = () => {
+          ac.abort()
+          zm.unrim = null
+          zm.resizing = false
+          delete root.dataset.axtResizing
+        }
+        rim.addEventListener(
+          'pointermove',
+          (ev) => {
+            if (ev.pointerId !== o.id) return
+            const dx = ev.clientX - o.x,
+              dy = ev.clientY - o.y
+            if (!moved && Math.hypot(dx, dy) < 1) return
+            if (!moved) {
+              moved = true
+              begin(el, zm)
+            }
+            const s2 = Math.min(zm.max, Math.max(zm.min, rimScale({ edge, s: o.s, img, dx, dy })))
+            const i2 = zm.z.size(s2)
+            const to = { width: i2.width + 2 * PANEL_PAD, height: i2.height + 2 * PANEL_PAD }
+            const p = resizeAbout({ edge, left: o.left, top: o.top, from, to })
+            setAt(el, zm, s2, p.left, p.top)
+          },
+          { signal: ac.signal },
+        )
+        const up = (ev: PointerEvent) => {
+          if (ev.pointerId !== o.id) return
+          done()
+          if (moved) end(el, zm)
+        }
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+          rim.addEventListener(type, up, { signal: ac.signal })
+        zm.unrim = done
+      },
+      { signal },
+    )
+    return rim
   }
 
   /** the zoom of a kept crop: its image in a box of its own size, the chip, the gestures, the keys */
@@ -314,9 +417,12 @@ export function createKeep(o: {
     const zm: Zoom = {
       z,
       s0: z.scale,
-      max: mostScale({ s0: z.scale, extent: z.extent, segs: z.segs, area: area() }),
+      min: leastScale({ s0: z.scale, extent: z.extent }),
+      max: mostScale({ floor: z.scale, extent: z.extent, segs: z.segs, area: area() }),
       s: z.scale,
       drawn: z.scale,
+      resizing: false,
+      unrim: null,
       kv,
       crop,
       chip,
@@ -353,7 +459,8 @@ export function createKeep(o: {
     el.addEventListener('pointerenter', hover(true), opt)
     el.addEventListener('pointermove', hover(true), opt)
     el.addEventListener('pointerleave', hover(false), opt)
-    // (the pointer's approach to the chip: within WAKE_PX of its box)
+    // (the pointer's approach to the chip: within WAKE_PX of its box; on the rim, or while a drag there runs, the pointer is
+    // resizing, not reaching for the chip)
     document.addEventListener(
       'pointermove',
       (e) => {
@@ -361,7 +468,8 @@ export function createKeep(o: {
         const r = chip.getBoundingClientRect()
         const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right),
           dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)
-        const near = Math.hypot(dx, dy) <= WAKE_PX
+        const near =
+          Math.hypot(dx, dy) <= WAKE_PX && !zm.resizing && !(e.target as Element | null)?.closest?.('.axt-pv-rim')
         if (near !== zm.near) {
           zm.near = near
           chipState(el, zm)
@@ -407,6 +515,7 @@ export function createKeep(o: {
       signal,
     )
     el.append(chip)
+    for (const edge of Object.keys(RIM)) el.append(rimOf(el, zm, edge, signal))
     return zm
   }
 
@@ -431,6 +540,7 @@ export function createKeep(o: {
     clock.clear(zm.chipT)
     clock.clear(zm.fitT)
     zm.redraw?.abort()
+    zm.unrim?.()
   }
   return {
     keep(pv, content: PreviewContent, link, byKey) {
@@ -456,8 +566,8 @@ export function createKeep(o: {
       x.addEventListener('click', () => drop(true), { signal })
       pv.append(x)
       kept = { el: pv, link, off, zoom }
-      // (a drag anywhere on it but its controls: grabbed, lifted in the hand, through the one rule; touch: one finger moves it,
-      // two zoom its image by their spread about their midpoint)
+      // (a drag anywhere on it but its controls and its rim: grabbed, lifted in the hand, through the one rule; touch: one finger
+      // moves it, two zoom its image by their spread about their midpoint)
       let from: { x: number; y: number; left: number; top: number; id: number } | null = null
       const touches = new Map<number, { x: number; y: number }>()
       let spread = 0
@@ -475,7 +585,7 @@ export function createKeep(o: {
       pv.addEventListener(
         'pointerdown',
         (e) => {
-          if ((e.target as Element).closest?.('.axt-pv-x, .axt-pv-chip')) return
+          if ((e.target as Element).closest?.('.axt-pv-x, .axt-pv-chip, .axt-pv-rim')) return
           if (e.pointerType === 'touch') {
             touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
             if (touches.size === 2) {

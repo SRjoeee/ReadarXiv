@@ -14575,27 +14575,39 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **Keeping** (`keep.ts`): a click or Enter on a crop keeps it where it stands (a dialog named by its label), lifted then
   settled in 240 ms; its round × shown on hover and on the keyboard's focus; Esc closes the preview first, then the kept
   panel; one at a time. **One rule for where it may be** (`panel.ts` `placeKept`): whole inside the reader's window, 8 px
-  from its sides and foot, under the toolbar's 52 px; a drag, the arrows (16 px) and its zoom all pass through it, and
-  nothing else moves it. A resize of the reader's window applies it again in the resize's own turn (before the frame the new
+  from its sides and foot, under the toolbar's 52 px; a drag, the arrows (16 px), its zoom and its rim all pass through it,
+  and nothing else moves it. A resize of the reader's window applies it again in the resize's own turn (before the frame the new
   window is drawn in: the drag guide of Chrome's Modern Web Guidance asks for the re-clamp after a viewport change; the
-  approved prototype never resized): the panel's most is the new window's, a size past it is brought down to it at once about
-  its image's top-left corner and drawn again once the window has stood 150 ms, and its place is clamped; where it still fits
-  nothing moves or grows, and the window growing back moves nothing. Its least is still the size it opened at, so a window
-  smaller than that size cannot hold it whole: the rule then keeps its top-left inside and its × may stand past the window's
-  right edge (Esc still closes it). Not decided here: whether such a panel may go under its opening size.
+  approved prototype never resized): the panel's most is the new window's, down to its least (a window smaller than the panel
+  brings it down to what fits, under its default: the lead's ruling, 2026-11-28), a size past it is brought down to it at once
+  about its image's top-left corner and drawn again once the window has stood 150 ms, and its place is clamped; where it still
+  fits nothing moves or grows, and the window growing back moves nothing. Where even its least is larger than the room, the
+  rule keeps its top-right corner inside (its right edge and its top), so that its × is always in reach. Its default there
+  is its most (`home`: the smaller of the size it opened at and the most): the chip shows only off it and 0 and the chip's
+  press go to it, since a press that could not reach the opening size would do nothing; the window grown back makes the
+  opening size its default again, and the chip offers it.
 - **A kept panel's own zoom** (the owner's approved eighth prototype, 2026-11-28: no scrolling inside the panel, one plain
   limit on its size, its place its natural behaviour): a zoom gesture with the pointer on it (§6.8's one reading,
   `zoom-gesture.ts`: Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's `gesturestart`/`gesturechange`/`gestureend`;
-  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page. From
-  the size it opened at (the least) to the smaller of 300 % (`KEPT_MOST`, the prototype's value; the panes' own bounds are
-  25 % to 400 % by a step and 10 % to 2,500 % by a pinch, so it is the panel's own token) and the size at which it fits the
-  rule's room less its 10 px padding (the most); its image always whole, nothing scrolling inside it. Over the last 15 % before
-  either end a gesture slows to a quarter of its speed and stops there; no bounce (a plain stop under reduced motion). Where it
-  opens at its most (a small display with the panes at 300 %), a gesture does nothing and no percentage shows. Keys on the
-  focused panel: + and − by the panes' tenth in 120 ms about its centre, 0 back to its opening size. While a gesture runs its
+  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page, both
+  ways about the size it opened at, its **default** (the owner's approved ninth prototype, 2026-11-28: before it the opening
+  size was the least). From its **least**, the smaller of the default and the size at which its shorter side, its padding
+  included, is 96 px (`LEAST_SIDE`, `leastScale`: the × and the chip never meet and the image is still an image; a note's strip
+  already under it has its opening size as its least), to the smaller of 300 % (`KEPT_MOST`, the prototype's value; the panes'
+  own bounds are 25 % to 400 % by a step and 10 % to 2,500 % by a pinch, so it is the panel's own token) and the size at which
+  it fits the rule's room less its 10 px padding (the most); its image always whole, nothing scrolling inside it. At 1,400 x
+  900 (the harness, s5-links, each opened at the panes' 80 %): the right's and the left's figure 34 % to 300 %, the left's table
+  67 % to 300 %, the right's section window 37 % to 217 % (the width), its display 80 % (a strip of 32 px) to 300 %, its note
+  80 % (30 px) to 282 % (the width). Over the last 15 % before either end a gesture slows to a quarter of its speed
+  and stops there; no bounce (a plain stop under reduced motion). Only Ctrl makes a wheel a zoom here as on the panes (§6.8;
+  the prototype's ⌘ with the wheel is not taken). Where its least is its most (a strip under 96 px that opened at its most:
+  a small display with the panes at 300 %), a gesture does nothing either way and no percentage shows. Keys on the focused
+  panel: + and − by the panes' tenth in 120 ms about its centre, both ways, 0 back to its default. While a gesture runs its
   drawing is scaled (a transform on the crop, from its top-left corner); 150 ms after its last event (a wheel's end) it is
   drawn again at the settled scale by the same segments (`zoom.draw`: the left's arXiv drawing, a fresh PDF.js render at that
-  scale where the left's canvas is not fine enough; the right's laid page through the stack's `read`, `composer.region`), the
+  scale where the left's canvas is not fine enough; the right's laid page through the stack's `read`, `composer.region`; under
+  the default as over it, never more pixels than the size shown: the left's canvas is the region's size times the device's
+  pixels, the right's copy cut at the smaller of its drawing's pixels and the scale's), the
   drawing it replaces let go at once (its canvases emptied), as is the panel's on closing. A drawing that cannot be had keeps
   the scaled one and is asked again at the next settle. The drawing replaces the scaled one with no frame between: it is made
   whole off the document (its canvases drawn, its SVG copied), then put in the image's box, whose size is already the settled
@@ -14619,14 +14631,31 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   PDF.js's cap on iOS and Android is 5,242,880, which a whole iPad window at 2x (1,366 x 1,024: a panel of 5.0 million at
   most) stays under. The keep's budget (§11.8) bounds drawings kept off the view and does not count a panel on the screen; no
   budget is raised. Not measured: the sheet's crop drawn anew on the right.
+- **Its rim** (`keep.ts` `rimOf`, the owner's approved ninth prototype, 2026-11-28): the panel's border is a resize zone, no
+  handle drawn (the prototype's corner grip stays out: the owner approved it without), the system's cursors the affordance
+  (`ew-resize`, `ns-resize`, `nwse-resize` at the top-left and the bottom-right, `nesw-resize` at the others). Each edge a band
+  8 px outside and 4 px inside, each corner a 14 px square, 10 px outside and 4 px inside, so that a corner ends 2 px short of
+  the × and the chip (6 px in), whose own hit areas reach only 2 px towards the panel's edges (8 px towards its middle): a
+  press anywhere from 8 px outside to 3 px inside a top corner reaches the rim alone, never closes the panel nor resets it.
+  A drag there (mouse and pen, the primary button: the rim is not a touch target in this pass, and a touch on it does nothing;
+  one finger elsewhere moves the panel, two zoom it) resizes it, its pointer captured, from its first pixel of movement: the
+  image's proportions always kept (one scale), the size following the pointer along the dragged axis (a corner: the larger
+  of its two proportional changes), clamped to the least and the most; a corner drag keeps the opposite corner where it is,
+  an edge drag the opposite edge's midpoint (`resizeAbout`, `rimScale`), the result through `placeKept`. Inside the band a
+  drag never moves the panel; inside the panel it moves it as before. A resize is a zoom: the chip live while it runs, the
+  bitmap scaled, the crop drawn again on release (or a lost capture), as a gesture's settle. While it runs its cursor holds
+  over the whole reader (`data-axt-resizing` on the reader's root, the prototype's rule: one style pass of the reader as it
+  starts and as it ends: 6.5 ms on and 2.1 ms off over s5-links at 1x, the harness's reading) and the chip does not wake while the pointer is on the rim. Nothing of it
+  reaches the page: its press's default is prevented (no selection), no pane scrolls.
 - **Its percentage** (UI.md S-R-34, never shown as words): a chip at the top-left, 6 px in, opposite the × (which is unchanged),
   24 px high, at least 46 px wide (as wide as 000 %, tabular digits, 11 px / 500). It exists only while a zoom runs and 1.2 s
-  after, or while the size is not the opening one and the pointer (or the keyboard's focus) is on the panel; three states on
+  after, or while the size is not the default (under it as over it) and the pointer (or the keyboard's focus) is on the panel; three states on
   `data-axt-chip`: **live** while a zoom runs (the digits at full ink, no pointer events), **ghost** (glass: the chrome's
   raised ground at 40 % over a 0.5 px blur, no hairline, no shadow, the digits at 70 % of the ink: what is under it softened
   and still there), **awake** within 28 px of it or on the keyboard's focus (the ×'s own dress: the surface, its blur and
-  shadow, pointer cursor; in 120 ms, at once under reduced motion). A press returns the panel to its opening size in 240 ms on
-  the layer's curve, shrinking towards the chip's corner; then no chip. A Tab stop only while the size is not the opening one.
+  shadow, pointer cursor; in 120 ms, at once under reduced motion; never from the rim). A press returns the panel to its
+  default in 240 ms on the layer's curve, about the chip's corner; then no chip. A Tab stop only while the size is not the
+  default.
   Tokens `--axt-pv-raised`, `--axt-pv-glass`, `--axt-pv-glass-blur`, `--axt-pv-ghost-ink`, `--axt-pv-wake`; forced colours:
   `Canvas` with a `CanvasText` border.
 - **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's

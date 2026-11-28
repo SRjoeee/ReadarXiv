@@ -1,10 +1,12 @@
-// A kept panel's own zoom and its percentage (preview/keep.ts; the approved prototype's eighth pass): a zoom gesture on a kept
-// panel (Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two touch pointers) zooms its image about the
-// pointer, never the browser's page, from the size it opened at to its most (preview/panel.ts), its image always whole; the
-// bitmap scaled while the gesture runs, the crop drawn again at the settled scale; the keys +, - and 0; the percentage chip at the
-// top-left: live while a zoom runs, then glass (ghost) for 1.2 s and while the size is not the opening one and the pointer is on
-// the panel, awake within 28 px of it or on the keyboard's focus; a press returns the panel to its opening size. Where the
-// opening size is already the most, a gesture does nothing and no chip shows. Over stand-ins, the clock run by hand.
+// A kept panel's own zoom, its rim and its percentage (preview/keep.ts; the approved prototype's ninth pass): a zoom gesture on a
+// kept panel (Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two touch pointers) zooms its image
+// about the pointer, never the browser's page, both ways about the size it opened at (its default) between its least and its
+// most (preview/panel.ts), its image always whole; a drag on its rim (mouse and pen) resizes it, one scale, the opposite corner or
+// the opposite edge's midpoint held; the bitmap scaled while the gesture runs, the crop drawn again at the settled scale; the keys
+// +, - and 0; the percentage chip at the top-left: live while a zoom runs, then glass (ghost) for 1.2 s and while the size is not
+// the default and the pointer is on the panel, awake within 28 px of it (never from the rim) or on the keyboard's focus; a press
+// returns the panel to its default. Where the least is the most, a gesture does nothing and no chip shows. Over stand-ins, the
+// clock run by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createKeep } from '../../src/preview/keep.ts'
 import { KEEP_EDGE, KEEP_TOP, mostScale, PANEL_PAD, SETTLE_MS } from '../../src/preview/panel.ts'
@@ -102,7 +104,11 @@ function setUp(
   const crop = cropAt(s0, w, h)
   button.append(crop)
   pv.append(button)
-  document.body.append(pv)
+  // (the reader's root, which holds the previews' layer)
+  const root = document.createElement('div')
+  root.className = 'axt-reader'
+  root.append(pv)
+  document.body.append(root)
   const content: PreviewContent = {
     el: button,
     kind: 'crop',
@@ -139,7 +145,41 @@ function setUp(
   }
   const key = (k2: string, on: Element = pv) =>
     on.dispatchEvent(new KeyboardEvent('keydown', { key: k2, bubbles: true, cancelable: true }))
-  return { k, pv, kv, chip, size, at, wheel, key, pass, draw, link }
+  const rim = (edge: string) => pv.querySelector<HTMLElement>(`.axt-pv-rim[data-axt-edge="${edge}"]`)!
+  /** a pointer's event of `type` (`kind`: mouse, pen, touch) at (x, y) on `on` */
+  const point = (on: Element, type: string, x: number, y: number, kind = 'mouse', id = 7) => {
+    const e = new PointerEvent(type, {
+      pointerId: id,
+      pointerType: kind,
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    })
+    on.dispatchEvent(e)
+    return e
+  }
+  /** a drag on `on` from (500, 500) by (dx, dy), in `steps` moves; `up` false leaves it held */
+  const drag = (on: Element, dx: number, dy: number, o: { kind?: string; steps?: number; up?: boolean } = {}) => {
+    const steps = o.steps ?? 3
+    const down = point(on, 'pointerdown', 500, 500, o.kind)
+    for (let i = 1; i <= steps; i++) point(on, 'pointermove', 500 + (dx * i) / steps, 500 + (dy * i) / steps, o.kind)
+    if (o.up !== false) point(on, 'pointerup', 500 + dx, 500 + dy, o.kind)
+    return down
+  }
+  /** the panel's box: its place and its image with its padding */
+  const box = () => {
+    const p = at(),
+      s = size()
+    return {
+      left: p.left,
+      top: p.top,
+      right: p.left + s.width + 2 * PANEL_PAD,
+      bottom: p.top + s.height + 2 * PANEL_PAD,
+    }
+  }
+  return { k, pv, root, kv, chip, size, at, wheel, key, pass, draw, link, rim, point, drag, box }
 }
 
 afterEach(() => {
@@ -188,7 +228,7 @@ describe('a kept panel’s own zoom', () => {
     expect(old.width).toBe(0)
     expect(t.pv.querySelectorAll('canvas')).toHaveLength(1)
   })
-  it('from the size it opened at to 300 % (a large room): it stops at each end', async () => {
+  it('a small crop (its panel under 96 px tall): from the size it opened at, its least, to 300 % (a large room): it stops at each end', async () => {
     const t = setUp({ w: 100, h: 50 })
     for (let i = 0; i < 80; i++) {
       t.wheel(200, 260)
@@ -226,18 +266,37 @@ describe('a kept panel’s own zoom', () => {
       document.body.innerHTML = ''
     }
   })
-  it('where the size it opened at is already the most, a gesture does nothing, is still kept from the page, and no chip shows', async () => {
-    // (its image as wide as the room across: 1400 - 16 - 20, less a pixel)
+  it('where the size it opened at is already the most, it grows no more and still goes down', async () => {
+    // (its image as wide as the room across: 1400 - 16 - 20, less a pixel; its panel 120 px tall, over the least's 96)
     const t = setUp({ w: 1363, h: 100 })
     const before = t.size()
     const e = t.wheel(300, 260)
     await t.pass(400)
     expect(e.defaultPrevented).toBe(true)
     expect(t.size()).toEqual(before)
-    expect(t.pv.dataset.axtChip).toBe('none')
     t.key('+')
     await t.pass(400)
     expect(t.size()).toEqual(before)
+    t.wheel(300, 260, 40)
+    await t.pass(400)
+    expect(t.size().width).toBeLessThan(before.width)
+  })
+  it('where its least is its most (a strip under 96 px that opened at its most), a gesture does nothing, is still kept from the page, and no chip shows', async () => {
+    // (its image as wide as the room across, its panel 50 px tall)
+    const t = setUp({ w: 1363, h: 30 })
+    const before = t.size()
+    for (const dy of [-40, 40]) {
+      const e = t.wheel(300, 260, dy)
+      await t.pass(400)
+      expect(e.defaultPrevented).toBe(true)
+      expect(t.size()).toEqual(before)
+      expect(t.pv.dataset.axtChip).toBe('none')
+    }
+    for (const k of ['+', '-']) {
+      t.key(k)
+      await t.pass(400)
+      expect(t.size()).toEqual(before)
+    }
     expect(t.draw).not.toHaveBeenCalled()
   })
   it('a wheel without Ctrl is no zoom', async () => {
@@ -412,7 +471,7 @@ describe('a kept panel when the reader’s window is resized (the one rule appli
     area.width = 500
     area.height = 400
     resize()
-    const most = mostScale({ s0: 1, extent: { width: 200, height: 100 }, segs: 1, area })
+    const most = mostScale({ floor: 0.76, extent: { width: 200, height: 100 }, segs: 1, area })
     expect(most).toBeLessThan(3)
     const s = { width: Math.ceil(200 * most - 1e-9), height: Math.ceil(100 * most - 1e-9) }
     expect(t.size()).toEqual(s)
@@ -445,6 +504,42 @@ describe('a kept panel when the reader’s window is resized (the one rule appli
     expect(t.size()).toEqual(s)
     expect(t.draw).not.toHaveBeenCalled()
   })
+  it('a window smaller than its default: brought down to what fits, under the default, to its least at the lowest, its × always inside the window; grown back, nothing grows, and the chip and 0 offer the default again', async () => {
+    const area = { ...AREA }
+    // (its image 400 x 300 at 100 %, its box 420 x 320 at 100, 200; its least 76 / 300, where its panel is 96 px tall)
+    const t = setUp({ area, w: 400, h: 300 })
+    t.pv.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    area.width = 400
+    area.height = 360
+    resize()
+    const s1 = { width: 363, height: Math.ceil((300 * 363) / 400 - 1e-9) }
+    expect(t.size()).toEqual(s1)
+    expect(whole(t.at(), s1, area)).toBe(true)
+    // (its default as this window allows it: no chip, and 0 has nowhere to go)
+    expect(t.pv.dataset.axtChip).toBe('none')
+    t.key('0')
+    await t.pass(400)
+    expect(t.size()).toEqual(s1)
+    // (a window under its least: the least, its top-right corner, the ×'s, inside, its top under the toolbar)
+    area.width = 120
+    area.height = 150
+    resize()
+    expect(t.size()).toEqual({ width: 102, height: 76 })
+    const p = t.at()
+    expect(p.left + 102 + 2 * PANEL_PAD - 6).toBeLessThanOrEqual(area.width)
+    expect(p.left + 102 + 2 * PANEL_PAD - 6 - 24).toBeGreaterThanOrEqual(0)
+    expect(p.top).toBe(KEEP_TOP)
+    // (grown back: nothing grows; the chip shows under the default, 0 returns it)
+    area.width = 1400
+    area.height = 900
+    resize()
+    await t.pass(400)
+    expect(t.size()).toEqual({ width: 102, height: 76 })
+    expect(t.pv.dataset.axtChip).toBe('ghost')
+    t.key('0')
+    await t.pass(400)
+    expect(t.size()).toEqual({ width: 400, height: 300 })
+  })
   it('closed, it hears no resize: its listener goes with it', async () => {
     const add = vi.spyOn(window, 'addEventListener')
     const t = setUp()
@@ -453,6 +548,277 @@ describe('a kept panel when the reader’s window is resized (the one rule appli
     expect(signal?.aborted).toBe(false)
     expect(t.k.esc()).toBe(true)
     expect(signal?.aborted).toBe(true)
+  })
+})
+
+describe('both ways about its default (the approved ninth prototype)', () => {
+  // (its image 200 x 100 at 100 %, its default: its least 76 / 100, where its panel is 96 px tall)
+  it('a zoom out goes under the size it opened at, down to its least, where its panel’s shorter side is 96 px, and stops there', async () => {
+    const t = setUp()
+    for (let i = 0; i < 40; i++) {
+      t.wheel(210, 260, 40)
+      await t.pass(16)
+    }
+    expect(t.size()).toEqual({ width: 152, height: 76 })
+    expect(t.chip().textContent).toBe('76%')
+    const b = t.box()
+    expect(Math.min(b.right - b.left, b.bottom - b.top)).toBe(96)
+  })
+  it('settled under its default, drawn again at its smaller size: no more pixels held than shown, the drawing it replaced let go', async () => {
+    const t = setUp()
+    const old = t.pv.querySelector('canvas')!
+    t.wheel(210, 260, 40)
+    await t.pass(16)
+    await t.pass(200)
+    expect(t.draw).toHaveBeenCalledTimes(1)
+    expect(t.draw.mock.calls[0]![0]).toBeCloseTo(Math.exp(-0.1), 6)
+    const now = [...t.pv.querySelectorAll('canvas')]
+    expect(now).toHaveLength(1)
+    expect([now[0]!.width, now[0]!.height]).toEqual([t.size().width, t.size().height])
+    expect(old.width).toBe(0)
+  })
+  it('- steps under the default; there the chip shows (glass on the panel, a Tab stop); its press and 0 return the default', async () => {
+    const t = setUp()
+    t.key('-')
+    await t.pass(2000)
+    expect(t.size().width).toBe(182)
+    expect(t.pv.dataset.axtChip).toBe('none')
+    t.pv.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    expect(t.pv.dataset.axtChip).toBe('ghost')
+    expect(t.chip().tabIndex).toBe(0)
+    t.chip().click()
+    await t.pass(400)
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+    expect(t.pv.dataset.axtChip).toBe('none')
+    t.key('-')
+    await t.pass(200)
+    t.key('-')
+    await t.pass(200)
+    expect(t.size().width).toBe(Math.ceil(200 / 1.21 - 1e-9))
+    t.key('0')
+    await t.pass(400)
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+  })
+  it('WebKit’s gesture and two touch pointers go under the default too', async () => {
+    const t = setUp()
+    const ev = (type: string, scale: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true })
+      Object.assign(e, { scale, clientX: 210, clientY: 260 })
+      t.kv().dispatchEvent(e)
+    }
+    ev('gesturestart', 1)
+    ev('gesturechange', 0.9)
+    expect(t.size().width).toBe(180)
+    ev('gestureend', 0.9)
+    await t.pass(400)
+    const p = (type: string, id: number, x: number) =>
+      t.kv().dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: id,
+          pointerType: 'touch',
+          clientX: x,
+          clientY: 250,
+          bubbles: true,
+          button: 0,
+        }),
+      )
+    p('pointerdown', 1, 150)
+    p('pointerdown', 2, 250)
+    p('pointermove', 2, 240)
+    expect(t.size().width).toBe(162)
+    p('pointerup', 2, 240)
+    p('pointerup', 1, 150)
+  })
+  it('the soft stop at the least too: slowed over its last stretch; under reduced motion a plain stop', async () => {
+    for (const reduced of [false, true]) {
+      const t = setUp({ reduced })
+      // (three notches out from 100 %, e^-0.3 = 74 % asked, past the least's 76 %: the third slowed to 77.6 %, or stopped at 76 %)
+      for (let i = 0; i < 3; i++) {
+        t.wheel(210, 260, 40)
+        await t.pass(16)
+      }
+      expect(t.size().width).toBe(reduced ? 152 : 156)
+      document.body.innerHTML = ''
+    }
+  })
+})
+
+describe('its rim: a drag on its border resizes it (the approved ninth prototype)', () => {
+  it('eight zones (four edges, four corners), hidden from assistive technology', () => {
+    const t = setUp()
+    const rims = [...t.pv.querySelectorAll<HTMLElement>('.axt-pv-rim')]
+    expect(rims.map((r) => r.dataset.axtEdge).sort()).toEqual(['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w'])
+    for (const r of rims) expect(r.getAttribute('aria-hidden')).toBe('true')
+  })
+  // (the panel at 100, 200: its box 220 x 120, 320 x 320 its bottom-right; its image 200 x 100 at 100 %. A corner dragged by 44
+  // across and 10 down asks 1.22 and 1.1: the larger, 1.22, an image of 244 x 122, a box of 264 x 142)
+  type B = ReturnType<ReturnType<typeof setUp>['box']>
+  const CORNERS: [string, number, number, (b: B) => [number, number]][] = [
+    ['se', 44, 10, (b) => [b.left, b.top]],
+    ['nw', -44, -10, (b) => [b.right, b.bottom]],
+    ['ne', 44, -10, (b) => [b.left, b.bottom]],
+    ['sw', -44, 10, (b) => [b.right, b.top]],
+  ]
+  for (const [edge, dx, dy, fixed] of CORNERS)
+    it(`a drag on the ${edge} corner: the larger of its two proportional changes, the opposite corner held to a pixel, the proportions kept`, () => {
+      const t = setUp()
+      const before = fixed(t.box())
+      const down = t.drag(t.rim(edge), dx, dy)
+      expect(down.defaultPrevented).toBe(true)
+      expect(t.size()).toEqual({ width: 244, height: 122 })
+      const after = fixed(t.box())
+      expect(Math.abs(after[0] - before[0])).toBeLessThanOrEqual(1)
+      expect(Math.abs(after[1] - before[1])).toBeLessThanOrEqual(1)
+    })
+  // (an edge: the size follows the pointer along its axis; across 44 asks 1.22, down 50 asks 1.5: 300 x 150, a box of 320 x 170)
+  const EDGES: [string, number, number, { width: number; height: number }, (b: B) => [number, number]][] = [
+    ['e', 44, 30, { width: 244, height: 122 }, (b) => [b.left, (b.top + b.bottom) / 2]],
+    ['w', -44, 30, { width: 244, height: 122 }, (b) => [b.right, (b.top + b.bottom) / 2]],
+    ['n', 30, -50, { width: 300, height: 150 }, (b) => [(b.left + b.right) / 2, b.bottom]],
+    ['s', 30, 50, { width: 300, height: 150 }, (b) => [(b.left + b.right) / 2, b.top]],
+  ]
+  for (const [edge, dx, dy, to, fixed] of EDGES)
+    it(`a drag on the ${edge} edge: its size follows the pointer along its axis, the opposite edge’s midpoint held to a pixel`, () => {
+      const t = setUp()
+      const b0 = t.box(),
+        before = fixed(b0)
+      t.drag(t.rim(edge), dx, dy)
+      expect(t.size()).toEqual(to)
+      const b1 = t.box(),
+        after = fixed(b1)
+      expect(Math.abs(after[0] - before[0])).toBeLessThanOrEqual(1)
+      expect(Math.abs(after[1] - before[1])).toBeLessThanOrEqual(1)
+      if (edge === 'e' || edge === 'w') expect(b1.right - b1.left - (b0.right - b0.left)).toBe(Math.abs(dx))
+      else expect(b1.bottom - b1.top - (b0.bottom - b0.top)).toBe(Math.abs(dy))
+    })
+  it('clamped to its most and to its least by a drag, the opposite corner held', () => {
+    const t = setUp()
+    t.drag(t.rim('se'), 3000, 3000)
+    expect(t.size()).toEqual({ width: 600, height: 300 })
+    expect(t.chip().textContent).toBe('300%')
+    expect(t.at()).toEqual({ left: 100, top: 200 })
+    t.drag(t.rim('se'), -3000, -3000)
+    expect(t.size()).toEqual({ width: 152, height: 76 })
+    expect(t.chip().textContent).toBe('76%')
+    expect(t.at()).toEqual({ left: 100, top: 200 })
+  })
+  it('a drag in a band never moves it (across an edge’s axis: nothing); a drag inside it moves it, never resizes it', () => {
+    const t = setUp()
+    t.drag(t.rim('e'), 0, 80)
+    expect(t.at()).toEqual({ left: 100, top: 200 })
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+    t.drag(t.kv(), 30, 40)
+    expect(t.at()).toEqual({ left: 130, top: 240 })
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+  })
+  it('a resize is a zoom: the chip live and the bitmap scaled while it runs; released, drawn again at its size, the chip glass', async () => {
+    const t = setUp()
+    t.drag(t.rim('se'), 44, 0, { up: false })
+    expect(t.pv.dataset.axtChip).toBe('live')
+    expect(t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform).toMatch(/^scale\(1\.22/)
+    expect(t.draw).not.toHaveBeenCalled()
+    t.point(t.rim('se'), 'pointerup', 544, 500)
+    await t.pass(16)
+    expect(t.draw).toHaveBeenCalledTimes(1)
+    expect(t.draw.mock.calls[0]![0]).toBeCloseTo(1.22, 9)
+    expect(t.pv.dataset.axtChip).toBe('ghost')
+  })
+  it('its cursor held on the reader’s root while it runs; let go on release, and on a lost capture, after which it resizes no more', () => {
+    const t = setUp()
+    t.drag(t.rim('ne'), 10, -10, { up: false })
+    expect(t.root.dataset.axtResizing).toBe('nesw-resize')
+    t.point(t.rim('ne'), 'lostpointercapture', 510, 490)
+    expect(t.root.dataset.axtResizing).toBeUndefined()
+    const s = t.size()
+    t.point(t.rim('ne'), 'pointermove', 600, 400)
+    expect(t.size()).toEqual(s)
+    for (const [edge, cursor] of [
+      ['n', 'ns-resize'],
+      ['s', 'ns-resize'],
+      ['e', 'ew-resize'],
+      ['w', 'ew-resize'],
+      ['nw', 'nwse-resize'],
+      ['se', 'nwse-resize'],
+      ['ne', 'nesw-resize'],
+      ['sw', 'nesw-resize'],
+    ]) {
+      t.drag(t.rim(edge!), 4, 4, { up: false })
+      expect(t.root.dataset.axtResizing).toBe(cursor)
+      t.point(t.rim(edge!), 'pointerup', 504, 504)
+      expect(t.root.dataset.axtResizing).toBeUndefined()
+    }
+  })
+  it('not a touch target in this pass: a touch on the rim neither resizes nor moves it, nor does a secondary button; a pen resizes as a mouse does', () => {
+    const t = setUp()
+    t.drag(t.rim('se'), 44, 10, { kind: 'touch' })
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+    expect(t.at()).toEqual({ left: 100, top: 200 })
+    t.rim('se').dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerId: 3,
+        pointerType: 'mouse',
+        clientX: 500,
+        clientY: 500,
+        button: 2,
+        bubbles: true,
+      }),
+    )
+    t.point(t.rim('se'), 'pointermove', 544, 510, 'mouse', 3)
+    expect(t.size()).toEqual({ width: 200, height: 100 })
+    t.point(t.rim('se'), 'pointerup', 544, 510, 'mouse', 3)
+    t.drag(t.rim('se'), 44, 10, { kind: 'pen' })
+    expect(t.size()).toEqual({ width: 244, height: 122 })
+  })
+  it('the chip does not wake while the pointer is on the rim beside it', async () => {
+    const t = setUp()
+    t.key('-')
+    await t.pass(2000)
+    t.pv.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    expect(t.pv.dataset.axtChip).toBe('ghost')
+    vi.spyOn(t.chip(), 'getBoundingClientRect').mockReturnValue({
+      left: 106,
+      top: 206,
+      right: 152,
+      bottom: 230,
+      width: 46,
+      height: 24,
+      x: 106,
+      y: 206,
+      toJSON: () => ({}),
+    } as DOMRect)
+    t.point(t.rim('nw'), 'pointermove', 100, 200)
+    expect(t.pv.dataset.axtChip).toBe('ghost')
+    t.point(t.kv(), 'pointermove', 112, 212)
+    expect(t.pv.dataset.axtChip).toBe('awake')
+  })
+})
+
+describe('the rim’s zones and the controls’ hit areas (the prototype’s values)', () => {
+  it('each edge a band 8 px outside and 4 px inside, each corner a 14 px square 10 px outside and 4 px inside, the system’s cursors', () => {
+    const rule = (edge: string) =>
+      new RegExp(`\\.axt-pv-rim\\[data-axt-edge="${edge}"\\] \\{([^}]*)\\}`).exec(READER_CSS)?.[1] ?? ''
+    expect(rule('n')).toBe(' top: -8px; left: 4px; right: 4px; height: 12px; cursor: ns-resize; ')
+    expect(rule('s')).toBe(' bottom: -8px; left: 4px; right: 4px; height: 12px; cursor: ns-resize; ')
+    expect(rule('e')).toBe(' right: -8px; top: 4px; bottom: 4px; width: 12px; cursor: ew-resize; ')
+    expect(rule('w')).toBe(' left: -8px; top: 4px; bottom: 4px; width: 12px; cursor: ew-resize; ')
+    expect(rule('nw')).toBe(' top: -10px; left: -10px; width: 14px; height: 14px; cursor: nwse-resize; ')
+    expect(rule('se')).toBe(' bottom: -10px; right: -10px; width: 14px; height: 14px; cursor: nwse-resize; ')
+    expect(rule('ne')).toBe(' top: -10px; right: -10px; width: 14px; height: 14px; cursor: nesw-resize; ')
+    expect(rule('sw')).toBe(' bottom: -10px; left: -10px; width: 14px; height: 14px; cursor: nesw-resize; ')
+  })
+  it('the close’s and the chip’s hit areas reach 2 px towards the panel’s edges (8 towards its middle), over the rim', () => {
+    expect(READER_CSS).toContain('.axt-reader .axt-pv-kept .axt-pv-x::before { inset: -2px -2px -8px -8px; }')
+    expect(READER_CSS).toContain('.axt-reader .axt-pv-kept .axt-pv-chip::before { inset: -2px -8px -8px -2px; }')
+    expect(READER_CSS).toMatch(/\.axt-pv-rim \{ position: absolute; z-index: 1; \}/)
+    expect(READER_CSS).toContain(
+      '.axt-reader .axt-pv-kept .axt-pv-x, .axt-reader .axt-pv-kept .axt-pv-chip { z-index: 2; }',
+    )
+  })
+  it('while a resize runs, its cursor over the whole reader', () => {
+    for (const c of ['ns-resize', 'ew-resize', 'nwse-resize', 'nesw-resize'])
+      expect(READER_CSS).toContain(
+        `.axt-reader[data-axt-resizing="${c}"], .axt-reader[data-axt-resizing="${c}"] * { cursor: ${c} !important; }`,
+      )
   })
 })
 
