@@ -3801,6 +3801,13 @@ function eventsOf(s: string, ctx: Ctx) {
   }
   return events
 }
+/** whether a definition after an environment's opening may make a boundary macro where none is in force there: its body writes
+ *  \\begin or \\end (a body whose first or last word is a boundary macro needs one in force, or one such a definition makes), or
+ *  it copies a meaning, or its meaning is not read */
+const mayBound = (d: Made) =>
+  typeof d.meaning !== 'object' ||
+  'let' in d.meaning ||
+  /\\(?:begin|end)(?![A-Za-z@])/.test(texUncommented(d.meaning.body))
 /** a text's definitions (eventsOf) in the order they stand, read once a text */
 const SORTED_EVENTS = new WeakMap<ReturnType<typeof eventsOf>, [number, { made: Made[]; local: boolean }][]>()
 function sortedEvents(events: ReturnType<typeof eventsOf>) {
@@ -3866,7 +3873,9 @@ function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number
     names = ctx.meanings ? boundaryNames(ctx.meanings) : null,
     next = events.findIndex(([at]) => at >= from)
   if (next < 0) next = events.length
-  if (!names?.size && next === events.length) return endOfEnv(s, from, env)
+  // (with no boundary in force at the opening, only a definition after it that may make one, a body writing \\begin or \\end or a
+  // \\let, can close the environment by a macro: else TeX's end is the written one, as before)
+  if (!names?.size && !events.slice(next).some(([, e]) => e.made.some(mayBound))) return endOfEnv(s, from, env)
   const re = /\\(?:(begin|end)\s*\{([^{}]+)\}|([A-Za-z@]+))/g
   re.lastIndex = from
   let depth = 1
