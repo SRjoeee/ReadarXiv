@@ -6,8 +6,8 @@
 // skipped, its taken one walked), and no probe asks a sample whose leading macro's meaning opens a conditional it does not
 // close. Content of our own, through the source reader and the marking's samples.
 import { describe, expect, it } from 'vitest'
-import { openPaper, probeFiles } from '../src/compile/live.ts'
-import { aheadSamples, inkSamples, leadSamples } from '../src/marks/marks.ts'
+import { openPaper, originalFiles, probeFiles } from '../src/compile/live.ts'
+import { aheadSamples, inkSamples, LAYOUT_CLASSES, leadSamples } from '../src/marks/marks.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 type Ph = { t: string; s?: string; src?: string }
@@ -123,5 +123,103 @@ describe('a conditional a paper’s macro stands for is read as decided only whe
       '\\newcommand{\\opn}[1][1]{\\ifnum#1=0 }\\title{Our Title}\\author{Ann Ours \\opn[0] and Bob Ours\\fi{} and Cy Ours}\n',
     )
     expect(r.probe).not.toContain('\\opn')
+  })
+})
+
+// The review round's case and the line's own (F4's E5 carries them, on content of our own): e-TeX's \unless before a conditional,
+// written or a paper's macro meaning one, takes no shortcut past its first branch and is read as every \unless is, not taken
+// (the #457 review's reading); a written \if of two equal letters sets its first branch; and a written conditional whose branch
+// TeX sets calls a paper's macro meaning a conditional counts that one as TeX does, not by its name.
+describe('\\unless, equal letters and a call in the branch TeX sets: never the branch TeX skips', () => {
+  const ALIASES = '\\def\\no{\\iffalse}\\def\\yes{\\iftrue}\n'
+  for (const [shape, body] of [
+    [
+      'a paper’s macro meaning \\iffalse',
+      '\\unless\\no Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
+    [
+      'a written \\iffalse',
+      '\\unless\\iffalse Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
+    [
+      'a paper’s macro meaning \\iftrue',
+      '\\unless\\yes Our skipped prose of a branch.\\else Our printed prose of a branch.\\fi',
+    ],
+    [
+      'a written \\if of two letters that differ',
+      '\\unless\\if ab Our printed prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
+  ] as const)
+    it(`under \\unless, ${shape}: never the branch TeX skips, neither branch text (the #457 review’s reading)`, () => {
+      const r = paperOf(`Our first words of ours.\n\n${body}\n\nOur last words.`, ALIASES)
+      expect(r.prose).not.toContain('skipped prose')
+      expect(r.prose).not.toContain('printed prose')
+      expect(r.prose).toContain('last words')
+    })
+  it('a written \\if of two equal letters sets its first branch, not its \\else', () => {
+    const r = paperOf(
+      'Our first words of ours.\n\n\\if aa Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi\n\nOur last words.',
+      '',
+    )
+    expect(r.prose).toContain('taken prose of a branch')
+    expect(r.prose).not.toContain('skipped prose')
+  })
+  it('a written \\if of two letters that differ, the author’s comment, sets its \\else alone (the control)', () => {
+    const r = paperOf('Our first words of ours.\n\n\\if ab Our hidden prose of a passage.\n\\fi\n\nOur last words.', '')
+    expect(r.prose).not.toContain('hidden prose')
+    expect(r.prose).toContain('last words')
+  })
+  it('a written conditional whose branch TeX sets calls a paper’s macro meaning one: its \\else and \\fi are TeX’s', () => {
+    const r = paperOf(
+      'Our first words of ours.\n\n\\iftrue Our outer taken words. \\yes Our inner taken words. \\else Our inner skipped words. \\fi Our outer still taken words. \\else Our outer skipped words. \\fi\n\nOur last words.',
+      ALIASES,
+    )
+    expect(r.prose).toContain('outer taken words')
+    expect(r.prose).toContain('inner taken words')
+    expect(r.prose).toContain('outer still taken words')
+    expect(r.prose).not.toContain('inner skipped words')
+    expect(r.prose).not.toContain('outer skipped words')
+  })
+  it('a written conditional whose skipped branch calls one: not expanded there, the scan’s \\fi is TeX’s (the control)', () => {
+    const r = paperOf(
+      'Our first words of ours.\n\n\\iffalse Our skipped words. \\yes Our inner words. \\fi Our taken words of ours.\n\nOur last words.',
+      ALIASES,
+    )
+    expect(r.prose).not.toContain('skipped words')
+    expect(r.prose).not.toContain('inner words')
+    expect(r.prose).toContain('taken words of ours')
+  })
+})
+
+// The review round of F4's PR-4 (Devin's probes, on content of our own): a written \if of two equal letters with no \else keeps its
+// test out of the text and out of the marks; a written conditional in a branch TeX sets that holds a macro meaning a conditional
+// never lets the branch TeX skips through.
+describe('the review round: a test of two characters, a macro meaning a conditional inside a nested written one', () => {
+  it('a written \\if of two equal letters and no \\else: its letters no prose, its test whole in the marked TeX', () => {
+    const r = paperOf('Our first words of ours.\n\n\\if aa Our printed prose of a branch. \\fi\n\nOur last words.', '')
+    expect(r.prose).toContain('printed prose of a branch')
+    expect(r.prose).not.toMatch(/\baa\b/)
+    const paper = openPaper(
+      new Map([
+        [
+          'main.tex',
+          enc(
+            '\\documentclass{article}\n\\begin{document}\nOur first words of ours.\n\n\\if aa Our printed prose of a branch. \\fi\n\nOur last words.\n\\end{document}\n',
+          ),
+        ],
+      ]),
+    )
+    const marked = new TextDecoder('latin1').decode(
+      [...originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).values()][0],
+    )
+    expect(marked).toMatch(/\\if aa/)
+  })
+  it('a macro meaning a conditional inside a written conditional inside the branch TeX sets: never the branch TeX skips', () => {
+    const r = paperOf(
+      'Our first words of ours.\n\n\\iftrue Our outer words. \\iftrue Our middle words. \\yes Our inner taken words. \\else Our inner skipped words. \\fi Our middle still words. \\fi Our outer still words. \\else Our outer skipped words. \\fi\n\nOur last words.',
+      '\\def\\yes{\\iftrue}\n',
+    )
+    expect(r.prose).not.toContain('outer skipped words')
+    expect(r.prose).not.toContain('inner skipped words')
   })
 })
