@@ -1,6 +1,6 @@
 // A link's target, by its destination (link previews, phase 1; docs/PDF-READER.md §20): the head's `targets`, as the prepare
 // stated them on its own evidence, keyed by the destination as Link.to.dest writes it (PDF.js's dest as JSON: a name
-// `"cite.x"`, or an explicit array). A destination the head does not state has no preview and keeps its jump (the design's L4):
+// `"cite.x"`, or an explicit array). A destination the head does not state has no preview and keeps its jump:
 // nothing is derived or repaired here. Each of the three link sources is read back to that key: a laid link's (compose/links.ts:
 // its href, the key URI-encoded) and PDF.js's own on the left and on a right page not laid (its href, PDF.js's
 // getDestinationHash: `#` and the name or the array's JSON, `escape`d).

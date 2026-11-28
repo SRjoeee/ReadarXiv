@@ -7,7 +7,7 @@
 // query leaves the label out.
 import type { El, Part, Piece, Placed, Unit } from '@readarxiv/format'
 
-/** the search's query at most, characters [start] (open item 4), cut at a word */
+/** the search's query at most, characters [start], cut at a word */
 export const QUERY_MAX = 300
 
 /** the member of a part that places a unit, or null */

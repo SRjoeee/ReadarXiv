@@ -687,9 +687,9 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     }
     return made
   }
-  // ---- the landing: one at a time, its whole LAND_MS from when its target is drawn, whatever the pointer does (the lead's
-  // look at staging, 2026-11-28: drawn at the press, a far target's page drawn later took it away, and the hover lit what slid
-  // under the still pointer instead); the hover lights nothing while it runs, and is asked again once it ends
+  // ---- the landing: one at a time, its whole LAND_MS from when its target is drawn, whatever the pointer does (begun at the
+  // press, a far target's page drawn later would take it away, and the hover would light what slides under the still pointer
+  // instead); the hover lights nothing while it runs, and is asked again once it ends
   let landed: Element[] = []
   let landTimer = 0
   /** how long a landing waits for its target's page to be drawn, ms [start: unmeasured]; past it, nothing is lit */

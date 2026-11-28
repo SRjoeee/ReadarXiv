@@ -1,10 +1,10 @@
-// The preview layer (link previews, phase 1; the design's §3.8, the approved prototype's Popover; docs/PDF-READER.md §20.7): a
+// The preview layer (link previews, phase 1; docs/PDF-READER.md §20.7): a
 // link inside the paper whose destination the head states (preview/targets.ts) shows what it lands on when the reader dwells
 // on it, from the three link sources alike (the left's PDF.js links, the right's on a page not laid, the right's laid links).
 // One layer for every kind, one timing, one placement, one way to close:
 // - shows after DWELL_MS of the pointer on the link (or the keyboard's focus on it), at once and with no motion within AGAIN_MS
 //   of another; its content asked at the pointer's entry, so that the dwell is its head start; shown once both the dwell has
-//   passed and its content is drawn, while the pointer is still there: no spinner, no time bound (the lead's ruling, item 11);
+//   passed and its content is drawn, while the pointer is still there: no spinner, no time bound;
 // - leaves LINGER_MS after the pointer left both its link and it (a BRIDGE_PX bridge from the link into it), or on Esc, the
 //   focus back on its link without opening it again; never by a scroll: it rides with its link as the pane scrolls, and goes
 //   when its link leaves the pane or it would cross the pane's head or the reader's foot;
@@ -16,7 +16,7 @@
 //   moved by its showing (the Modern Web Guidance audit; its guide `hovercard`); Tab from the link goes into it, Tab past its
 //   last stop to the next link, closing it; Shift+Tab back to the link;
 // - a crop is kept on screen by a click or Enter (preview/keep.ts); on a device with no hover, or a pane narrower than the card
-//   with its margins, a tap opens the preview as a sheet instead (preview/sheet.ts), and a link with no target jumps as today.
+//   with its margins, a tap opens the preview as a sheet instead (preview/sheet.ts), and a link with no target jumps at once.
 // A link whose destination the head does not state shows nothing: its half tint and its jump are the page's, untouched.
 // Placement is this script's own, one path (CSS anchor positioning and interest invokers are under the floors of both hosts).
 import type { Target } from '@readarxiv/format'
@@ -118,7 +118,7 @@ export interface PreviewDeps {
   }): void
   /** an address out of the paper opened in a new tab by the reader's opener */
   open(url: string): void
-  /** whether a tap opens a sheet: a device with no hover, or a pane narrower than the card with its margins (open item 8) */
+  /** whether a tap opens a sheet: a device with no hover, or a pane narrower than the card with its margins */
   narrow(): boolean
   /** a crop kept on screen (preview/keep.ts), where the reader gives one */
   keep?: KeepHost

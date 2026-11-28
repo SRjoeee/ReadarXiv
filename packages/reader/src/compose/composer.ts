@@ -95,6 +95,90 @@ function capOf(kit: Kit, view: Drawn['view']): number {
 function dropAll(el: HTMLElement) {
   for (const c of el.querySelectorAll('canvas')) dropCanvas(c)
 }
+/** what the right draws of page n inside `box` at `scale` (a link preview's copy of a region, Composer.region), copied from
+ *  its drawing `d` read whole (stack.read): its page view's pixels, its crops (their canvas, or while the page is parked off
+ *  the view the copy it keeps of them) and its translation's drawing; with the device pixels across its copy of the page holds
+ *  (`px`), its size (CSS px) and the cap its page view's canvases are drawn under. Null for a page turned by /Rotate or a box
+ *  of no size */
+function regionOf(
+  stack: Stack,
+  kit: Kit,
+  n: number,
+  d: Drawn,
+  box: [number, number, number, number],
+  scale: number,
+): { el: HTMLElement; px: number; size: [number, number]; cap: number } | null {
+  const vp = stack.viewport(n)
+  if (!vp || (((vp.rotation ?? 0) % 360) + 360) % 360) return null
+  const canvas = d.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
+  if (!canvas?.width) return null
+  const [vx0 = 0, , vx1 = 0, vy1 = 0] = vp.viewBox
+  const vy0 = vp.viewBox[1] ?? 0
+  // (the page at the stack's scale now, CSS px a PDF unit; the copy at the scale asked)
+  const u = stack.scale * PDF_TO_CSS,
+    k = scale / stack.scale
+  const pw = (vx1 - vx0) * u,
+    ph = (vy1 - vy0) * u
+  const l = (box[0] - vx0) * u,
+    t = (vy1 - box[3]) * u,
+    w = (box[2] - box[0]) * u,
+    h = (box[3] - box[1]) * u
+  if (!(w > 0 && h > 0 && pw > 0)) return null
+  const el = document.createElement('div')
+  el.className = 'axt-pv-region'
+  el.style.width = `${w * k}px`
+  el.style.height = `${h * k}px`
+  const dpr = globalThis.devicePixelRatio || 1
+  /** a canvas of the page's frame cut to the box, at its own pixels or the device's at the scale asked, whichever is fewer:
+   *  from `src`, which stands at (x, y) on a page-sized grid `gw` device pixels wide */
+  const cut = (src: HTMLCanvasElement, gw: number, x: number, y: number, cls: string) => {
+    const q = gw / pw
+    const out = document.createElement('canvas')
+    out.className = cls
+    out.width = Math.max(1, Math.round(w * Math.min(q, k * dpr)))
+    out.height = Math.max(1, Math.round(h * Math.min(q, k * dpr)))
+    out.getContext('2d')?.drawImage(src, l * q - x, t * q - y, w * q, h * q, 0, 0, out.width, out.height)
+    el.append(out)
+  }
+  cut(canvas, canvas.width, 0, 0, 'axt-pv-page')
+  const over = d.over
+  const crops = over ? cropsNow(over) : null
+  if (crops) cut(crops.src, crops.grid[0], crops.x, crops.y, 'axt-pv-crops')
+  const svg = over?.querySelector<SVGSVGElement>(':scope > svg') ?? null
+  if (svg) {
+    const copy = svg.cloneNode(true) as SVGSVGElement
+    // (the box's own lines alone: a line of the page beyond it is no part of what the crop shows, and would be read as the
+    // preview's text by assistive technology; in the SVG's units, y down from the page's top, a line kept where its band (its
+    // size over its baseline, a third under) meets the box and it begins left of the box's right edge)
+    const top = vy1 - box[3],
+      bottom = vy1 - box[1],
+      left = box[0] - vx0,
+      right = box[2] - vx0
+    for (const t of [...copy.querySelectorAll('text')]) {
+      const span = t.querySelector('tspan')
+      const at = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(t.getAttribute('transform') ?? '')
+      const ys = (span?.getAttribute('y') ?? '').split(/[ ,]+/).map(Number)
+      const xs = (span?.getAttribute('x') ?? '').split(/[ ,]+/).map(Number)
+      const size = Number(span?.getAttribute('font-size')) || 10
+      const y = at ? Number(at[2]) : (ys[0] ?? Number.NaN),
+        x0 = at ? Number(at[1]) : Math.min(...xs),
+        x1 = at ? Number(at[1]) : Math.max(...xs)
+      // (across: where a line ends is known only where each character has its place (dx); a run of one place may reach
+      // any length to its right)
+      const across = x0 <= right && (at || xs.length < 2 || x1 + 2 * size >= left)
+      const meets = y + size / 3 >= top && y - size <= bottom && across
+      if (!(Number.isFinite(y) && meets)) t.remove()
+    }
+    copy.setAttribute('aria-hidden', 'true')
+    copy.style.left = `${-l * k}px`
+    copy.style.top = `${-t * k}px`
+    copy.style.width = `${pw * k}px`
+    copy.style.height = `${ph * k}px`
+    el.append(copy)
+  }
+  const copied = el.querySelector<HTMLCanvasElement>(':scope > canvas.axt-pv-page')
+  return { el, px: copied?.width ?? 0, size: [w * k, h * k], cap: capOf(kit, d.view) }
+}
 
 /** the laid pages a reader keeps, at most (a page's Page is some kilobytes; past it the least recently shown is let go) */
 export const PAGES_KEPT = 600
@@ -909,90 +993,6 @@ export function createComposer(o: ComposerOptions): Composer {
     marks.mark(n, slot, (vp?.viewBox as number[] | undefined) ?? null, vp?.rotation ?? 0, boxes)
   }
 
-  // ---------------------------------------------------------------- a link preview's copy of a region (region)
-  /** what the right draws of page n inside `box` at `scale`, copied from its drawing `d` read whole (stack.read): its page view's
-   *  pixels, its crops (their canvas, or while the page is parked off the view the copy it keeps of them) and its translation's
-   *  drawing; with the device pixels across its copy of the page holds (`px`), its size (CSS px) and the cap its page view's
-   *  canvases are drawn under. Null for a page turned by /Rotate or a box of no size */
-  function regionOf(
-    n: number,
-    d: Drawn,
-    box: [number, number, number, number],
-    scale: number,
-  ): { el: HTMLElement; px: number; size: [number, number]; cap: number } | null {
-    const vp = stack.viewport(n) as unknown as { viewBox: number[]; rotation?: number } | null
-    if (!vp || (((vp.rotation ?? 0) % 360) + 360) % 360) return null
-    const canvas = d.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
-    if (!canvas?.width) return null
-    const [vx0 = 0, , vx1 = 0, vy1 = 0] = vp.viewBox
-    const vy0 = vp.viewBox[1] ?? 0
-    // (the page at the stack's scale now, CSS px a PDF unit; the copy at the scale asked)
-    const u = stack.scale * PDF_TO_CSS,
-      k = scale / stack.scale
-    const pw = (vx1 - vx0) * u,
-      ph = (vy1 - vy0) * u
-    const l = (box[0] - vx0) * u,
-      t = (vy1 - box[3]) * u,
-      w = (box[2] - box[0]) * u,
-      h = (box[3] - box[1]) * u
-    if (!(w > 0 && h > 0 && pw > 0)) return null
-    const el = document.createElement('div')
-    el.className = 'axt-pv-region'
-    el.style.width = `${w * k}px`
-    el.style.height = `${h * k}px`
-    const dpr = globalThis.devicePixelRatio || 1
-    /** a canvas of the page's frame cut to the box, at its own pixels or the device's at the scale asked, whichever is fewer:
-     *  from `src`, which stands at (x, y) on a page-sized grid `gw` device pixels wide */
-    const cut = (src: HTMLCanvasElement, gw: number, x: number, y: number, cls: string) => {
-      const q = gw / pw
-      const out = document.createElement('canvas')
-      out.className = cls
-      out.width = Math.max(1, Math.round(w * Math.min(q, k * dpr)))
-      out.height = Math.max(1, Math.round(h * Math.min(q, k * dpr)))
-      out.getContext('2d')?.drawImage(src, l * q - x, t * q - y, w * q, h * q, 0, 0, out.width, out.height)
-      el.append(out)
-    }
-    cut(canvas, canvas.width, 0, 0, 'axt-pv-page')
-    const over = d.over
-    const crops = over ? cropsNow(over) : null
-    if (crops) cut(crops.src, crops.grid[0], crops.x, crops.y, 'axt-pv-crops')
-    const svg = over?.querySelector<SVGSVGElement>(':scope > svg') ?? null
-    if (svg) {
-      const copy = svg.cloneNode(true) as SVGSVGElement
-      // (the box's own lines alone: a line of the page beyond it is no part of what the crop shows, and would be read as the
-      // preview's text by assistive technology (the lead's look at staging, 2026-11-28); in the SVG's units, y down from the
-      // page's top, a line kept where its band (its size over its baseline, a third under) meets the box and it begins left of
-      // the box's right edge)
-      const top = vy1 - box[3],
-        bottom = vy1 - box[1],
-        left = box[0] - vx0,
-        right = box[2] - vx0
-      for (const t of [...copy.querySelectorAll('text')]) {
-        const span = t.querySelector('tspan')
-        const at = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(t.getAttribute('transform') ?? '')
-        const ys = (span?.getAttribute('y') ?? '').split(/[ ,]+/).map(Number)
-        const xs = (span?.getAttribute('x') ?? '').split(/[ ,]+/).map(Number)
-        const size = Number(span?.getAttribute('font-size')) || 10
-        const y = at ? Number(at[2]) : (ys[0] ?? Number.NaN),
-          x0 = at ? Number(at[1]) : Math.min(...xs),
-          x1 = at ? Number(at[1]) : Math.max(...xs)
-        // (across: where a line ends is known only where each character has its place (dx); a run of one place may reach
-        // any length to its right)
-        const across = x0 <= right && (at || xs.length < 2 || x1 + 2 * size >= left)
-        const meets = y + size / 3 >= top && y - size <= bottom && across
-        if (!(Number.isFinite(y) && meets)) t.remove()
-      }
-      copy.setAttribute('aria-hidden', 'true')
-      copy.style.left = `${-l * k}px`
-      copy.style.top = `${-t * k}px`
-      copy.style.width = `${pw * k}px`
-      copy.style.height = `${ph * k}px`
-      el.append(copy)
-    }
-    const copied = el.querySelector<HTMLCanvasElement>(':scope > canvas.axt-pv-page')
-    return { el, px: copied?.width ?? 0, size: [w * k, h * k], cap: capOf(o.kit, d.view) }
-  }
-
   // ---------------------------------------------------------------- the pages ahead
   let aheadAc: AbortController | null = null,
     aheadDir = 1,
@@ -1298,7 +1298,7 @@ export function createComposer(o: ComposerOptions): Composer {
         const c = commits.get(n)
         if (!c || c.gen !== gen || !shown || signal.aborted || disposed) return null
         const key = keyOf(c)
-        const got = await stack.read(n, key, signal, (d) => regionOf(n, d, box, scale))
+        const got = await stack.read(n, key, signal, (d) => regionOf(stack, o.kit, n, d, box, scale))
         if (signal.aborted) {
           if (got) dropAll(got.el)
           return null

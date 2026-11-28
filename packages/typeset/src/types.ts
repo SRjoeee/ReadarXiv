@@ -206,7 +206,7 @@ export type Laid = {
   }
   /** the union of everything it draws on this page as the painter draws it (lay/extent.ts: each run's ink box, each crop's placed
    *  box; a turned line's along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
-   *  right pane cuts round it (the link previews' L12: the translation's own extent, never only the original's box) */
+   *  right pane cuts round it (the translation's own extent, never only the original's box) */
   extent?: Box
 }
 

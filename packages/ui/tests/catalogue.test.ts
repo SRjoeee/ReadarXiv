@@ -26,18 +26,16 @@ const ADDED: readonly string[] = [
   "R.export.making('α1', 'α2')",
   'R.export.making(3, 7)',
   'R.export.retry',
-  // S-R-29: the way back (link previews, 2026-11-27; zh-CN the owner's approved prototype's, the other four for his approval)
+  // S-R-29: the way back (link previews; UI.md)
   'R.back',
-  // S-R-30 to S-R-33: the link previews' go-to, search, keep and close, and a target's labels (2026-11-28; zh-CN the owner's
-  // approved prototype's but the equation's, the rest for his approval: UI.md lists them)
+  // S-R-30 to S-R-33: the link previews' go-to, search, keep and close, and a target's labels (UI.md)
   'R.preview.go',
   'R.preview.search',
   ...['keep', 'close', 'figure', 'table', 'section', 'note', 'reference', 'equation'].flatMap((k) => [
     `R.preview.${k}('α1')`,
     `R.preview.${k}(3)`,
   ]),
-  // S-R-34: a kept panel's percentage, named to reset its size (2026-11-28; zh-CN the owner's approved prototype's, the rest
-  // for his approval: UI.md lists them)
+  // S-R-34: a kept panel's percentage, named to reset its size (UI.md)
   'R.preview.reset',
 ]
 

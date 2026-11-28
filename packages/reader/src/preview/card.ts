@@ -1,15 +1,15 @@
-// A citation's card, phase 1 (link previews' §3.3-3.5; the approved prototype's compact card with no metadata): the reference's own
+// A citation's card, phase 1 (PDF-READER §20.7; a compact card with no metadata): the reference's own
 // text, in English, in a scroller of the abstract's type (12.5 px / 1.5, the reading ink, no hyphenation, straight quotes set
 // curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position (one fade,
 // --axt-fade: the head fades in as the first line slides under, the foot out as the end nears, neither pops), the keyboard's
 // ring drawn by the frame round the scroller (the mask would cut it); a Tab stop only where it scrolls; giving way to the room
-// down to three lines. Where SEARCH_URL is set (the owner's (b), held until its reach from mainland China is recorded: Q4), one
+// down to three lines. Where SEARCH_URL is set (null until its reach from mainland China is recorded), one
 // quiet link at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener. No title, no quiet line, no abstract in phase 1:
 // the card's column keeps a head slot (empty) for phase 2's title and quiet line, which slot in without a redesign.
 import type { PreviewWords } from './previews.ts'
 
-/** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded
- *  (open item 4, the lead's ruling: behind this one constant) */
+/** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded:
+ *  the search held behind this one constant */
 export const SEARCH_URL: ((query: string) => string) | null = null
 /** the fade's height, px [approved, P5 style.css:56]: 1.6 of the card's lines */
 export const FADE_PX = 20

@@ -1,5 +1,5 @@
-// A crop: a figure, a table, a display, a section's head and first lines, a note, cut from that pane's own page (link previews'
-// §3.2, §4.3; L12). Its region (PDF units on A) is the head's target box, and on a laid right page that box widened by the
+// A crop: a figure, a table, a display, a section's head and first lines, a note, cut from that pane's own page (PDF-READER
+// §20.7). Its region (PDF units on A) is the head's target box, and on a laid right page that box widened by the
 // drawn extent of every member laid there whose lines on A stand inside it (a float's translated caption, its figure texts, a
 // note: what the translation draws, never only the original's box). The left's crop is arXiv's drawing (the left's own canvas
 // where it is drawn, else a fresh drawing of the region); the right's is what that pane draws: a laid page's drawing (the
@@ -31,7 +31,7 @@ export interface Region {
 
 /** a member's lines on a page, each its ink across and its baseline (Line: x0, x1, baseline): where a line stands. Its fonts'
  *  box is no measure of it here: the head states a float's box by its ink, and a caption's last line with no descender has its
- *  baseline on the box's foot and its fonts' box past it (the lead's look at a caption whose translation lost its descenders) */
+ *  baseline on the box's foot and its fonts' box past it (read by its fonts' box, such a caption is left out of its crop) */
 const linesOn = (m: Placed, page: number): Box[] =>
   m.lines.filter((l) => l[0] === page).map((l) => [l[2], l[4], l[3], l[4]] as Box)
 const inside = (a: Box, b: Box) =>

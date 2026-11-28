@@ -128,7 +128,7 @@ export interface PaneJump {
   origin: { side: Side; page: number; box: [number, number, number, number] } | null
 }
 /**
- * A PDF.js link service's jumps inside the paper handed to the reader's one jump instead of moving its pane (the design's L3):
+ * A PDF.js link service's jumps inside the paper handed to the reader's one jump instead of moving its pane (PDF-READER §11.9):
  * a link's destination (`goToDestination`) and a page link (`goToPage`, as a destination of that page's top). `click`: the link
  * clicked for the jump in hand (its pane, its box, whether a pointer made it), read from the click that ran PDF.js's own
  * handler; null where none was clicked. Links out of the paper stay the host's (addLinkAttributes, below)
@@ -397,7 +397,7 @@ export function createPanes(o: PanesOptions): Panes {
     abortSignal: signal,
   } as ConstructorParameters<typeof V.PDFViewer>[0])
   linkService.setViewer(viewer)
-  // a jump inside the paper of either pane's PDF.js links goes through the reader's one jump (the design's L3): the link clicked
+  // a jump inside the paper of either pane's PDF.js links goes through the reader's one jump: the link clicked
   // for it read from the click whose handler PDF.js runs (a capture of each pane's clicks on a link annotation's anchor, read in
   // the same dispatch), its box on its page from where the annotation layer draws it
   if (o.jump) {
@@ -420,8 +420,8 @@ export function createPanes(o: PanesOptions): Panes {
       if (!c || c.s.name !== side) return null
       return { keyboard: c.keyboard, origin: originOf(c.s, c.a) }
     }
-    routeInPaper(linkService as never, 'left', jump, clickOf('left'))
-    routeInPaper(rightLinks as never, 'right', jump, clickOf('right'))
+    routeInPaper(linkService, 'left', jump, clickOf('left'))
+    routeInPaper(rightLinks, 'right', jump, clickOf('right'))
   }
   /** a PDF.js link's box on its page (PDF units), from where its annotation layer draws it; null where it cannot be read */
   function originOf(s: PaneSide, a: Element): PaneJump['origin'] {

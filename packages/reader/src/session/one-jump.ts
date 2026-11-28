@@ -1,17 +1,16 @@
-// One jump for every jump inside the paper (link previews' track A; the design's §3.7, L3; PDF-READER §11.9 "Followed"): a link
+// One jump for every jump inside the paper (PDF-READER §11.9 "Followed"): a link
 // from any of the three link sources (the left's PDF.js links, the right's on a page not laid, the right's laid links), Enter
 // on one, a page typed in the pill, a contents entry. Each moves the pane it was made on (the other following where the sync
-// is on: open item 6, today's rule), lands with the band (the highlight's `land`), and is one entry of the jump stack (the
+// is on), lands with the band (the highlight's `land`), and is one entry of the jump stack (the
 // capsule, the browser's Back where the host gives history, a scroll back spending it). The pill's arrows and a scroll are no
-// jump; a link out of the paper goes out through the host, as before; a destination that resolves to nothing does nothing.
+// jump; a link out of the paper goes out through the host; a destination that resolves to nothing does nothing.
 //
 // What lights: arriving by a link, the target the head states for its destination (Head.targets, the engine's on its own
-// evidence; the lead's ruling of 2026-11-28: a rule of the reader's own lit the entry under the one cited, staging's page 2 of a
-// numbered list), the unit it names where it names one (a reference, a note, a heading: lit whole on both panes, the right as
+// evidence; no rule of the reader's own, which, read off the destination's point, would light the entry under the one cited in
+// a numbered list), the unit it names where it names one (a reference, a note, a heading: lit whole on both panes, the right as
 // drawn), its box else (a float, a display); a destination it states none for, nothing (the room above the point shows the
 // place); a contents entry, its heading's first rectangle; a page typed, nothing. Coming back, the
-// sentence under the link left where the highlight lights one there, else the link's own box, never a whole paragraph (open
-// item 7). A link whose destination the head states (Head.targets, the previews' table) lights that target's own box instead.
+// sentence under the link left where the highlight lights one there, else the link's own box, never a whole paragraph.
 import type { Rect, Jumps, Light, Place, PlaceSide } from './jumps.ts'
 
 /** CSS px left above a target gone to, wide and narrow [start, P5 app.js:457] */

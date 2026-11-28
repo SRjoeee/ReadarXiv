@@ -1,6 +1,6 @@
-// A crop kept on screen (link previews' §3.6; the approved prototype's `keep`, its eighth pass for the zoom): a click or Enter on a
-// figure's, a table's, a display's, a section's or a note's preview keeps it where it stands, the same cut at the same size (the
-// owner's (e), judged on staging). Keeping is felt, not explained: it starts lifted and settles in the capsules' tempo, then
+// A crop kept on screen (PDF-READER §20.7): a click or Enter on a
+// figure's, a table's, a display's, a section's or a note's preview keeps it where it stands, the same cut at the same size.
+// Keeping is felt, not explained: it starts lifted and settles in the capsules' tempo, then
 // looks like any preview. It moves by a drag anywhere on it (grabbed, lifted in the hand) and by the arrows while it has the
 // focus (KEEP_STEP), through the one rule for where it may be (panel.ts placeKept), which a resize of the reader's window
 // applies again (its size brought down to the new window's most where it is past it). Its close is a round ×, shown on hover and

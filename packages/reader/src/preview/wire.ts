@@ -1,7 +1,7 @@
 // The previews made over a reader (link previews, phase 1): what the preview layer reads, from what the reader holds. A chunk of
 // its own, imported once the composer is made (never on the first paint's path). Nothing new is fetched from anywhere but our
 // own storage: a target's page part, which the reader fetches anyway on reaching that page, asked at the pointer's first entry
-// on a link to it (the lead's ruling, item 10: the dwell is its head start; a reader who never hovers costs nothing), and kept
+// on a link to it (the dwell is its head start; a reader who never hovers costs nothing), and kept
 // for the session as every part is.
 //
 // - Targets: the head's (preview/targets.ts), read anew with each head.
@@ -309,7 +309,7 @@ export function wirePreviews(o: WireOptions): Previews {
     words: previewWords,
     jump,
     open: o.open,
-    // (open item 8, the lead's ruling: the sheet where the device has no hover, or where the pane shown is narrower than the
+    // (the sheet where the device has no hover, or where the pane shown is narrower than the
     // card with its margins; the popover everywhere else, at any window width)
     narrow: () => {
       if (hoverless?.matches) return true

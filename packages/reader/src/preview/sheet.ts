@@ -1,12 +1,12 @@
-// A preview as a sheet (link previews' §3.9; the Modern Web Guidance audit's ruling, its guides `light-dismiss-a-dialog` and
-// `dialog`): where the device has no hover, or the pane is narrower than the card with its margins (open item 8), a tap on a link
+// A preview as a sheet (PDF-READER §20.7; Modern Web Guidance's guides `light-dismiss-a-dialog` and `dialog`): where the
+// device has no hover, or the pane is narrower than the card with its margins, a tap on a link
 // with a target opens its preview from the bottom as a native modal dialog (showModal: the focus held in it, the page inert, the
 // system's back gesture and Esc close it; closedby="any" for a tap outside where the browser has it, the guide's pointer-position
 // fallback elsewhere), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
 // the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: the search (UI.md
 // S-R-31: filled, only where the card's search is set) then the go-to button (S-R-30: quiet, always last) for a citation; the
 // go-to button alone for a float, a display, a section or a note. Named by its target's label (never by the bibliography's word
-// for a citation's: the design's §3.13).
+// for a citation's).
 import type { Target } from '@readarxiv/format'
 import type { Side } from '../panes/panes.ts'
 import { keepZoomFromPage } from '../zoom-gesture.ts'

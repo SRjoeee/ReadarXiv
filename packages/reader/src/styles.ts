@@ -101,7 +101,7 @@ ${DIMMED} .axt-pv[data-axt-kind="crop"], ${DIMMED} .axt-pv-paper { background: r
    drawing is scaled from its top-left corner (keep.ts), drawn again once the zoom settles */
 .axt-reader .axt-pv-kv { display: block; overflow: hidden; }
 .axt-reader .axt-pv-kv > .axt-pv-crop { transform-origin: 0 0; }
-/* its percentage, at the top-left opposite the × (the owner's choice, 2026-11-28), as wide as 000 % so that it never changes
+/* its percentage, at the top-left opposite the ×, as wide as 000 % so that it never changes
    width under a pinch; data-axt-chip (keep.ts): none (gone) | live (a zoom running: the digits at full ink, no pointer events) |
    ghost (glass: what is under it softened and still there) | awake (the pointer near or the keyboard on it: the ×'s own dress) */
 .axt-reader .axt-pv-chip { position: absolute; top: 6px; inset-inline-start: 6px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 24px; min-width: 46px; margin: 0; padding: 0 8px; border: 0; border-radius: 999px; font: inherit; font-size: 11px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; cursor: default;
