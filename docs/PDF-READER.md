@@ -14728,7 +14728,7 @@ field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `
 identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
 4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
 
-**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 1, held by its golden's digest): pure, no clock, no network; a
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 2, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
 entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
 those its text, its elements' and groups' TeX and its links' addresses name. A record is one entry of a provider's answer
@@ -14737,15 +14737,30 @@ names. A record the withheld list names is dropped; one with no paperId (Semanti
 to no paper) is never tied and still takes part in every guard. (1) Id pairs, one to one: a record whose ids exactly one
 reference names, that reference's ids carried by that record alone, tied where a surname of the record stands in the
 reference's text (whole words, in the fold: NFKD, marks dropped, lower case, every run of other characters one space); a pair
-whose surname fails goes on to (2). (2) Titles, over what (1) left: a record whose title stands in exactly one reference that
-no other record's title claims, then the same surname test. Candidates for a title come from an index of the references'
-words (its rarest word's), so the work is not records times references (600 by 600: under 50,000 comparisons). Measured over
-the research's saved answers of 148 papers with no key (the pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`):
-4,429 references of 106 papers with a reference target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the
-id truth, every one-to-one id pair tied again with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a
-reference whose own printed id is another paper's (with the ids the rule ties each record by its title to the reference that
-prints it); four different works of the same title as a reference's (a textbook's) not tied, by the surname. The keyed run
-over fresh papers (the plan's pass mark: 0 wrong in the id truth and in a person's read of 100 title ties) is the lead's.
+whose surname fails goes on to (2). The reference's own printed words outrank its printed id: where the words (the title
+stage below run over every record and every reference, no id read) tie the reference to another record, or the id's record
+to another reference, and the id's record's title does not stand in the reference, its two pieces of evidence disagree, and
+nothing the rule holds tells a misprinted id (another work, often of the same authors) from another version's record of the
+same work, or from a name the words took for a title (a collaboration's, printed where the authors are): the reference ties
+nothing and its card is its own text, and the id's record goes on to (2) (since `CITE_RULE` 2). (2) Titles, over what (1)
+left: a record whose title stands in exactly one reference that no other record's title claims, then the same surname test.
+Candidates for a title come from an index of the references' words (its rarest word's), so the work is not records times
+references (600 by 600: under 50,000 comparisons). Measured over the research's saved answers of 148 papers with no key (the
+pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,429 references of 106 papers with a reference
+target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the id truth, every one-to-one id pair tied again
+with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a reference whose own printed id is another
+paper's (with the ids the rule ties each record by its title to the reference that prints it); four different works of the
+same title as a reference's (a textbook's) not tied, by the surname. The keyed run (the plan's pass mark: 193 papers, 145 of
+them with a reference target and an answer, 33 fresh; `CITE_RULE` 2 over its kept answers): 6,060 references tied 4,838
+(2,737 by id, 2,101 by title; 3,745 with an abstract, 61.8 %); 11 id pairs refused as their references' words contradict them,
+each read: one printed DOI another paper's whose authors are among the reference's own (its card would have shown that
+paper's abstract), seven records of the same work under an earlier version's title, a paper's erratum, a book's contents
+record, and a reference printing no title whose words tied a record titled with its collaboration's name (the price: eight
+right cards with an abstract and two without become the reference's text); the id truth 2,826 pairs, 2,114 right, 17 tied
+otherwise with the ids hidden, each read (none a card the files show for the id's record). What stays possible, refused by
+nothing the rule holds: an id whose record is another work sharing a surname with the reference where no record's title
+stands in it (the words say nothing: 514 id ties of the run are believed on their id and a surname alone), and a reference
+printing no title and no id tied by title to a record whose title is a name it prints (none among the run's title ties).
 
 **In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
 document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked

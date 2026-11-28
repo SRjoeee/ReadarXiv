@@ -157,6 +157,96 @@ describe('the id pairs', () => {
   })
 })
 
+describe('the reference’s own words outrank its printed id', () => {
+  // (the words: what the title rule ties with every id hidden, over every record and every reference. Where they tie the
+  // reference to another record, or the id's record to another reference, and the id's record's title does not stand in the
+  // reference, the two pieces of its own evidence disagree, and nothing tells a misprinted id from another version's record or
+  // from a name taken for a title: the reference ties nothing, its card is its own text)
+  const ofCork = () =>
+    ref('A. Aspen, B. Briar and C. Cork. Warm doors in cold rooms. Journal of Rooms 7 (2014) 12. doi:10.1000/cork.7.', {
+      doi: ['10.1000/cork.7'],
+    })
+  const otherWork = () => rec('Cold Halls of the Second Era', ['C. Cork', 'B. Briar'], { doi: '10.1000/cork.7' })
+  it('(a) an id whose record is another work sharing a surname, the printed title’s record in the answer: nothing is tied', () => {
+    const r = ofCork()
+    const own = rec('Warm Doors in Cold Rooms', ['A. Aspen', 'B. Briar', 'C. Cork'], { doi: '10.1000/aspen.6' })
+    const out = citesOf([r], [otherWork(), own])
+    expect(out.cites).toEqual([])
+    expect(out.counts).toMatchObject({ byId: 0, byTitle: 0, contradicted: 1 })
+  })
+  it.fails('(b) the same with the printed title’s record absent is refused (the residue: no evidence the rule holds refuses it)', () => {
+    expect(tied([ofCork()], [otherWork()])).toEqual([])
+  })
+  it('(c) an id whose record is the same work under an older title, the published title’s record present: nothing is tied', () => {
+    // (the cost of the safe side: the same pair of authors' two works, the id of one printed with the title of the other, reads
+    // the same to every field the rule holds)
+    const r = ref(
+      'O. Olive and P. Poplar. Lanterns for long halls: a core approach. arXiv preprint arXiv:2101.00042, 2021.',
+      {
+        arxiv: ['2101.00042'],
+      },
+    )
+    const older = rec('A Lantern Approach to Hall Lighting', ['Oda Olive', 'P. Poplar'], { arxiv: '2101.00042' })
+    const published = rec('Lanterns for Long Halls: A Core Approach', ['Oda Olive', 'P. Poplar'], {
+      externalIds: { CorpusId: 9 },
+      abstract: null,
+    })
+    expect(tied([r], [older, published])).toEqual([])
+    expect(tied([r], [older])).toEqual([[r.unit, 'A Lantern Approach to Hall Lighting', 'id']])
+  })
+  it('(d) a reference printing no title, tied by id, a record titled with the collaboration its authors print: nothing is tied', () => {
+    const r = ref('R. Reed et al. (Lantern Collaboration), Journal of Halls 31, 2207 (2019).', {
+      doi: ['10.1000/halls.31.2207'],
+    })
+    const own = rec('Search for Dark Lanterns', ['R. Reed', 'S. Sage', 'T. Teasel'], {
+      doi: '10.1000/halls.31.2207',
+    })
+    const named = rec('Lantern Collaboration', ['R. Reed', 'S. Sage', 'T. Teasel'], {
+      doi: '10.1000/nucl.2021',
+      abstract: null,
+    })
+    expect(tied([r], [own, named])).toEqual([])
+    expect(tied([r], [own])).toEqual([[r.unit, 'Search for Dark Lanterns', 'id']])
+  })
+  it.fails('(e) the id-less form of (d) is refused (the residue: nothing the rule holds tells a name from a title)', () => {
+    const r = ref('R. Reed et al. (Lantern Collaboration), Journal of Halls 32, 7 (2020).')
+    const named = rec('Lantern Collaboration', ['R. Reed', 'S. Sage', 'T. Teasel'], {
+      externalIds: null,
+      abstract: null,
+    })
+    expect(tied([r], [named])).toEqual([])
+  })
+  it('an id whose record another reference prints the title of ties nothing; that record goes to its own reference', () => {
+    // (the words of the paper's other reference: the misprinted id's record shares a surname with the misprinting reference)
+    const misprinted = ref('J. Chan and Y. Low. Glassnet: windows make strong frames. arXiv:2009.00013, 2021.', {
+      arxiv: ['2009.00013'],
+    })
+    const right = ref('N. Codd, V. Rotem and Y. Low. Lesion maps toward melanoma detection. 2019.')
+    const ofTheId = rec('Lesion Maps Toward Melanoma Detection', ['Nell Codd', 'V. Rotem', 'Y. Low'], {
+      arxiv: '2009.00013',
+    })
+    const out = citesOf([misprinted, right], [ofTheId])
+    expect(out.cites.map((c) => [c.unit, c.by])).toEqual([[right.unit, 'title']])
+    expect(out.counts).toMatchObject({ byId: 0, byTitle: 1, contradicted: 1 })
+  })
+  it('the id tie stands where its record’s title stands in the reference, whatever the words tie it to', () => {
+    // (the other side: the id's record's title is the reference's own words too, so they do not contradict the id)
+    const f = ref('A. Aspen. Quiet doors for small rooms. doi:10.1000/doors.1.', { doi: ['10.1000/doors.1'] })
+    const g = ref('B. Birch. Quiet doors. Rooms, 2003.')
+    const ofTheId = rec('Quiet Doors', ['Ann Aspen'], { doi: '10.1000/doors.1' })
+    const longer = rec('Quiet Doors for Small Rooms', ['Ann Aspen'])
+    const out = citesOf([f, g], [ofTheId, longer])
+    expect(out.cites.map((c) => [c.unit, c.title, c.by])).toEqual([[f.unit, 'Quiet Doors', 'id']])
+    expect(out.counts.contradicted).toBe(0)
+  })
+  it('the id tie stands where the words tie nothing, or tie its own record', () => {
+    const r = ofCork()
+    expect(tied([r], [rec('Unprinted', ['C. Cork'], { doi: '10.1000/cork.7' })])).toEqual([[r.unit, 'Unprinted', 'id']])
+    const own = rec('Warm Doors in Cold Rooms', ['A. Aspen'], { doi: '10.1000/cork.7' })
+    expect(tied([r], [own])).toEqual([[r.unit, 'Warm Doors in Cold Rooms', 'id']])
+  })
+})
+
 describe('Review Focus 4: withheld', () => {
   it('an id the withheld list names is never tied', () => {
     const r = ref('A. Alder. Quiet rooms. arXiv:2004.00015.', { arxiv: ['2004.00015'] })

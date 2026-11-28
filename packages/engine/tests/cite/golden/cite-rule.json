@@ -1,5 +1,5 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 40 references and their records, all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 48 references and their records, all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
   "000000000000000000000000000000000000000f"
@@ -170,6 +170,38 @@
   {
    "unit": "0000000000000000000000000000000000000000000000000000000000000028",
    "text": "K. Kauri. Mismatched ids for rooms. arXiv:2004.00040."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000029",
+   "text": "A. Aspen, B. Briar and C. Cork. Warm doors in cold rooms. Journal of Rooms 7 (2014) 12. doi:10.1000/cork.7."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002a",
+   "text": "O. Olive and P. Poplar. Lanterns for long halls: a core approach. arXiv preprint arXiv:2101.00042, 2021."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002b",
+   "text": "R. Reed et al. (Lantern Collaboration), Journal of Halls 31, 2207 (2019). doi:10.1000/halls.31.2207."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002c",
+   "text": "J. Chen and Y. Lowe. Glassnets: windows make strong frames. arXiv:2009.00044, 2021."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002d",
+   "text": "N. Codd, V. Rotem and Y. Lowe. Lesion atlases toward melanoma detection. 2019."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002e",
+   "text": "D. Dune and E. Eider. Bright stairs in dark towers. Journal of Rooms 8 (2015) 3. doi:10.1000/eider.8."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000002f",
+   "text": "A. Ash. Quiet doors for small rooms. doi:10.1000/doors.1."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000030",
+   "text": "B. Beech. Quiet doors. Rooms, 2003."
   }
  ],
  "records": [
@@ -876,6 +908,216 @@
     {
      "authorId": null,
      "name": "Kim Kauri"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000025",
+   "title": "Cold Halls of the Second Era",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1036,
+    "DOI": "10.1000/cork.7"
+   },
+   "abstract": "An abstract of our own for Cold Halls of the Second Era.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "C. Cork"
+    },
+    {
+     "authorId": null,
+     "name": "B. Briar"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000026",
+   "title": "Warm Doors in Cold Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1037,
+    "DOI": "10.1000/aspen.6"
+   },
+   "abstract": "An abstract of our own for Warm Doors in Cold Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "A. Aspen"
+    },
+    {
+     "authorId": null,
+     "name": "B. Briar"
+    },
+    {
+     "authorId": null,
+     "name": "C. Cork"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000027",
+   "title": "A Lantern Approach to Hall Lighting",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1038,
+    "ArXiv": "2101.00042"
+   },
+   "abstract": "An abstract of our own for A Lantern Approach to Hall Lighting.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Oda Olive"
+    },
+    {
+     "authorId": null,
+     "name": "P. Poplar"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000028",
+   "title": "Lanterns for Long Halls: A Core Approach",
+   "year": 2020,
+   "venue": "",
+   "externalIds": null,
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Oda Olive"
+    },
+    {
+     "authorId": null,
+     "name": "P. Poplar"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000029",
+   "title": "Search for Dark Lanterns",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1040,
+    "DOI": "10.1000/halls.31.2207"
+   },
+   "abstract": "An abstract of our own for Search for Dark Lanterns.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "R. Reed"
+    },
+    {
+     "authorId": null,
+     "name": "S. Sage"
+    },
+    {
+     "authorId": null,
+     "name": "T. Teasel"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002a",
+   "title": "Lantern Collaboration",
+   "year": 2021,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1041,
+    "DOI": "10.1000/nucl.2021"
+   },
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "R. Reed"
+    },
+    {
+     "authorId": null,
+     "name": "S. Sage"
+    },
+    {
+     "authorId": null,
+     "name": "T. Teasel"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002b",
+   "title": "Lesion Atlases Toward Melanoma Detection",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1042,
+    "ArXiv": "2009.00044"
+   },
+   "abstract": "An abstract of our own for Lesion Atlases Toward Melanoma Detection.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Nell Codd"
+    },
+    {
+     "authorId": null,
+     "name": "V. Rotem"
+    },
+    {
+     "authorId": null,
+     "name": "Y. Lowe"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002c",
+   "title": "Narrow Lifts of the First Era",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1043,
+    "DOI": "10.1000/eider.8"
+   },
+   "abstract": "An abstract of our own for Narrow Lifts of the First Era.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "E. Eider"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002d",
+   "title": "Quiet Doors",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1044,
+    "DOI": "10.1000/doors.1"
+   },
+   "abstract": "An abstract of our own for Quiet Doors.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ann Ash"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000002e",
+   "title": "Quiet Doors for Small Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1045
+   },
+   "abstract": "An abstract of our own for Quiet Doors for Small Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ann Ash"
     }
    ]
   }

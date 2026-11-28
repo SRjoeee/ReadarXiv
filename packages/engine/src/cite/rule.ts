@@ -13,6 +13,11 @@
 //     a reference it matched to no paper) is never tied, and takes part in every guard below as any record does.
 //   - (1) Id pairs, one to one: a record whose ids are named by exactly one reference, that reference's ids carried by exactly
 //     that record. A pair is tied where a surname of the record stands in the reference's text; one that fails goes on to (2).
+//     The reference's own printed words outrank its printed id: where the words (the title stage below run over every record
+//     and every reference, no id read) tie the reference to another record, or the id's record to another reference, and the
+//     id's record's title does not stand in the reference, its two pieces of evidence disagree. Nothing the rule holds tells a
+//     misprinted id (another work, often of the same authors) from another version's record of the same work or from a name
+//     the words took for a title, so the reference ties nothing (its card is its own text) and the id's record goes on to (2).
 //   - (2) Titles, over the records and references (1) left: a record whose title stands in exactly one reference, that
 //     reference claimed by no other record's title (both guards decided on the titles alone), then the surname test.
 //   - A tie gives the record's title, white space collapsed, its first three authors' surnames as written and its count, its
@@ -27,9 +32,9 @@ import { idsIn } from './ids.ts'
 import { recordIdsOf, type S2Record, s2IdOf } from './s2.ts'
 
 /** the rule's version: moved whenever what it ties moves, with its golden (tests/cite/golden.test.ts) */
-export const CITE_RULE = 1
+export const CITE_RULE = 2
 /** the SHA-256 of the canonical JSON of what the rule ties over its golden input (tests/cite/golden/cite-rule.json) */
-export const CITE_RULE_DIGEST = '9e01d8237a61c936434a06ef401c5ce3dd0077d3758f5478acc4164d805abffb'
+export const CITE_RULE_DIGEST = '926390dfa9c622717b68c6392460e9c74bca2b640d985ed171857f0ddd80ad93'
 
 /** a reference of the paper: its unit's id, its own text (what its card shows), the arXiv ids and DOIs it names */
 export interface Reference {
@@ -103,9 +108,10 @@ export function namedNotIn(refs: readonly Reference[], records: readonly S2Recor
 }
 
 /** what the rule did, in all: the references and records given, the records with no paperId and those withheld, the ties by id
- *  and by title, the pairs a surname test refused (id pairs and title pairs), the records whose title stands in two references
- *  or more, the references two records' titles or more claim, the ties with an abstract and with neither id, the title
- *  comparisons made */
+ *  and by title, the pairs a surname test refused (id pairs and title pairs), the id pairs the reference's own words
+ *  contradict (each a reference that ties nothing), the records whose title stands in two references or more, the references
+ *  two records' titles or more claim, the ties with an abstract and with neither id, the title comparisons made (the words'
+ *  and the second stage's) */
 export interface CiteCounts {
   references: number
   records: number
@@ -114,6 +120,7 @@ export interface CiteCounts {
   byId: number
   byTitle: number
   surnameFailed: number
+  contradicted: number
   titleShared: number
   claimedTwice: number
   withAbstract: number
@@ -176,6 +183,7 @@ export function tiesOf(
     byId: 0,
     byTitle: 0,
     surnameFailed: 0,
+    contradicted: 0,
     titleShared: 0,
     claimedTwice: 0,
     withAbstract: 0,
@@ -224,6 +232,67 @@ export function tiesOf(
     fates[i] = by
   }
 
+  const titleText = (i: number): string => fold(records[i]!.title ?? '')
+  /** the title stage over the references `open` admits and the records `recs`: a record whose title stands in exactly one of
+   *  those references that no other of those records' titles claims, with a paperId, a card to show and a surname standing in
+   *  it; each other record's fate; the comparisons made. It ties nothing itself: it is read twice (the words, then (2)) */
+  const titles = (open: (f: number) => boolean, recs: readonly number[]) => {
+    // (the candidates of a title: its rarest word's references)
+    const index = new Map<string, number[]>()
+    texts.forEach((t, f) => {
+      if (!open(f)) return
+      for (const w of new Set(t.split(' '))) if (w !== '') push(index, w, f)
+    })
+    let comparisons = 0
+    const claims = new Map<number, number[]>()
+    const claimants = new Map<number, number[]>()
+    for (const i of recs) {
+      const t = titleText(i)
+      const found: number[] = []
+      if (t !== '') {
+        let best: number[] = []
+        let first = true
+        for (const w of new Set(t.split(' '))) {
+          const c = index.get(w) ?? []
+          if (first || c.length < best.length) best = c
+          first = false
+          if (c.length === 0) break
+        }
+        for (const f of best) {
+          comparisons++
+          if (standsIn(t, texts[f]!)) found.push(f)
+        }
+      }
+      claims.set(i, found)
+      // (a claim is a title standing in one reference alone: a title standing in several claims none of them, research [RA]'s
+      // measured guard, align.py rule2)
+      if (found.length === 1) push(claimants, found[0]!, i)
+    }
+    let claimedTwice = 0
+    for (const rs of claimants.values()) if (rs.length > 1) claimedTwice++
+    const pairs: { ref: number; record: number }[] = []
+    const fate = new Map<number, Fate>()
+    for (const [i, found] of claims) {
+      if (found.length === 0) fate.set(i, 'unclaimed')
+      else if (found.length > 1) fate.set(i, 'shared')
+      else {
+        const f = found[0]!
+        if (claimants.get(f)!.length > 1) fate.set(i, 'claimed-twice')
+        else if (records[i]!.paperId === null) fate.set(i, 'stub')
+        else if (!shown(i)) fate.set(i, 'unshown')
+        else if (passes(i, f)) pairs.push({ ref: f, record: i })
+        else fate.set(i, 'surname')
+      }
+    }
+    return { pairs, fate, claimedTwice, comparisons }
+  }
+
+  // the reference's own printed words: what the title stage ties over every record and every reference, no id read
+  const words = titles(() => true, live)
+  const recordOfWords = new Map(words.pairs.map((p) => [p.ref, p.record]))
+  const refOfWords = new Map(words.pairs.map((p) => [p.record, p.ref]))
+  const contradicted = new Set<number>()
+
   // (1) the id pairs, one to one
   const refKeys = refs.map(keysOfRef)
   const naming = new Map<string, number[]>()
@@ -238,59 +307,33 @@ export function tiesOf(
     const f = fs[0]!
     if (once(refKeys[f]!.flatMap((k) => carrying.get(k) ?? [])).length !== 1) continue
     if (records[i]!.paperId === null || !shown(i)) continue
-    if (passes(i, f)) tie(f, i, 'id')
-    else counts.surnameFailed++
+    if (!passes(i, f)) {
+      counts.surnameFailed++
+      continue
+    }
+    // (the words tie the reference to another record, or this record to another reference, and its title is not the
+    // reference's own: the reference ties nothing, the record goes on to (2))
+    const j = recordOfWords.get(f)
+    const g = refOfWords.get(i)
+    if (((j !== undefined && j !== i) || (g !== undefined && g !== f)) && !standsIn(titleText(i), texts[f]!)) {
+      counts.contradicted++
+      contradicted.add(f)
+    } else tie(f, i, 'id')
   }
 
-  // (2) the titles, over what (1) left; the candidates of a title its rarest word's references
-  const index = new Map<string, number[]>()
-  texts.forEach((t, f) => {
-    if (tiedRef.has(f)) return
-    for (const w of new Set(t.split(' '))) if (w !== '') push(index, w, f)
-  })
-  const claims = new Map<number, number[]>()
-  const claimants = new Map<number, number[]>()
-  for (const i of live) {
-    if (tiedRec.has(i)) continue
-    const t = fold(records[i]!.title ?? '')
-    const found: number[] = []
-    if (t !== '') {
-      let best: number[] = []
-      let first = true
-      for (const w of new Set(t.split(' '))) {
-        const c = index.get(w) ?? []
-        if (first || c.length < best.length) best = c
-        first = false
-        if (c.length === 0) break
-      }
-      for (const f of best) {
-        counts.comparisons++
-        if (standsIn(t, texts[f]!)) found.push(f)
-      }
-    }
-    claims.set(i, found)
-    // (a claim is a title standing in one reference alone: a title standing in several claims none of them, research [RA]'s
-    // measured guard, align.py rule2)
-    if (found.length === 1) push(claimants, found[0]!, i)
+  // (2) the titles, over the records and references (1) left
+  const left = titles(
+    (f) => !tiedRef.has(f) && !contradicted.has(f),
+    live.filter((i) => !tiedRec.has(i)),
+  )
+  counts.comparisons = words.comparisons + left.comparisons
+  counts.claimedTwice = left.claimedTwice
+  for (const [i, fate] of left.fate) {
+    fates[i] = fate
+    if (fate === 'shared') counts.titleShared++
+    else if (fate === 'surname') counts.surnameFailed++
   }
-  for (const rs of claimants.values()) if (rs.length > 1) counts.claimedTwice++
-  for (const [i, found] of claims) {
-    if (found.length === 0) fates[i] = 'unclaimed'
-    else if (found.length > 1) {
-      fates[i] = 'shared'
-      counts.titleShared++
-    } else {
-      const f = found[0]!
-      if (claimants.get(f)!.length > 1) fates[i] = 'claimed-twice'
-      else if (records[i]!.paperId === null) fates[i] = 'stub'
-      else if (!shown(i)) fates[i] = 'unshown'
-      else if (passes(i, f)) tie(f, i, 'title')
-      else {
-        fates[i] = 'surname'
-        counts.surnameFailed++
-      }
-    }
-  }
+  for (const p of left.pairs) tie(p.ref, p.record, 'title')
   for (const t of ties) {
     if (t.by === 'id') counts.byId++
     else counts.byTitle++
