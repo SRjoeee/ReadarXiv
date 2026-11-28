@@ -1948,7 +1948,9 @@ the highlight's layer, outside the dark filter (the left's links keep their colo
   its number and title: an ink unit of no placeholder), over the unit's drawing, a box a drawn line, with what it holds besides
   where TeX set it (the entry's number, kept as the original's ink). Before, it was dropped with the ink it erased: the
   translated contents linked nowhere on the right while the left's entries jumped (2610.40645v1 p1, the owner's report of
-  2026-11-01). An annotation no unit took stays over the original's ink where none of it is erased, and is dropped where some is.
+  2026-11-01). On the rebuilt reader one over a bare word of the unit's text, which no group or element takes, is laid over its
+  own characters where the translation draws them once (below). An annotation no unit took stays over the original's ink where
+  none of it is erased, and is dropped where some is.
 - **Placed by shares.** The anchor spans the union of its boxes and each box is a span of it, every size a share of the
   page's frame (or the link's) made once from the place's viewport (its rotation, its box's origin): the links' element is
   laid at the page's size at its scale, the copy's frame (§11.8), never the place's box that PDF.js floors to whole CSS
@@ -1975,9 +1977,10 @@ real door's in `layer-side-door.test.ts`. The rebuilt reader's (`packages/reader
 `Page.links`, `packages/typeset` `lay/links.ts`) are held by its browser check, which lays the CC0 fixtures through the
 reader's own typesetter and judges every part link by its fate (each drawn, an anchor a record; an address out through the
 host, a reference jumped, one no unit owns at its box): `packages/reader/e2e/run.mjs`. The fixtures state each link as
-hyperref sets it (`lab/pdf/reader-fixtures/make.mjs`: an `\href` group, a `\ref` element, a link round a figure), never as an
-annotation over a bare word of a unit's text, which no group or element of the unit takes and the typesetter drops as above
-(`unmatched`, lane laid-links, 2026-11-13).
+hyperref sets it (`lab/pdf/reader-fixtures/make.mjs`: an `\href` group, a `\ref` element, a link round a figure), and one paper
+(`s5-bare`) the shape no command of the source writes, an annotation over a bare word of a unit's text, each of whose fates
+the check names: laid over its own characters found once, dropped where they stand twice or nowhere, two of one paragraph
+each over its own, an author's name with the names option on.
 
 On the rebuilt reader a link over a piece the translation draws as text is laid over its own characters among those drawn
 (`packages/typeset` `emit/links.ts` `placeText`), each drawn line of them a box:
@@ -2002,6 +2005,32 @@ On the rebuilt reader a link over a piece the translation draws as text is laid 
   each is laid over its own and the rest are not. Over the record's 90 pairs, 10 annotations on 5 pages of 2 papers, every
   one laid now, 6 of which today's reader draws over its own "(Fig- ure 2)"; the 6 annotations of references of several
   targets (a `\cref` of two figures) stay unlaid, as on both readers before. No link laid before is lost or moved.
+- **A link over a bare word of the unit's text moves with its own characters** (`lay/links.ts` the bare tier, `emit/links.ts`
+  `placeText` with `Target.bare`). An annotation the PDF holds that no command of the source writes stands over a unit's text
+  with no group or element under it: arXiv's own over an `arXiv:<id>` a bibliography sets in `{\em …}` (the owner's report of
+  2026-11-29: a reference list's identifiers linked on the left, none on the right once the references were translated), a
+  class's ORCID link over an author's name. Where no tier above takes it and the part states its own characters
+  (`Link.text`, the glyphs under it), they are searched by `placeText`'s own search, over the characters the member's text
+  draws (no element's, no label's, no link group's: a group's text is its own link's) instead of an element's: as whole
+  words by Unicode's word boundaries in the text as drawn (UAX #29, the platform's segmentation: "3.2.1" one word, so "2.1"
+  is not its tail; a Han character beside a Latin word a boundary), each occurrence its own characters in their order, white
+  space aside, with nothing else drawn inside it (letters and digits alone, as inside an element, would find "2.1" in the
+  "21" of "3.21"; a crop between "Ann" and "Lee" is not a name), and found exactly once in all of it, wherever the
+  translation sets them (its words in its own order), the link is laid over
+  them, moved; found twice (which is its own is not known), nowhere (the translation wrote it otherwise), or the same text as
+  another such annotation's, it is dropped as before. No box round the whole unit: the original links its word alone. Over
+  the 245 (echo rows, every toggle on) 24 of the 27 so dropped are laid now (14 of one paper's 16 reference identifiers, 10
+  authors' names in 2 papers) and 11 destinations over a figure text's numbers in one paper; the 3 left are two identifiers
+  the source writes with a version the annotation leaves out (`arXiv:<id>v2` under a link over `arXiv:<id>`: its characters
+  end inside a drawn word) and arXiv's margin stamp read as an abstract's text, found nowhere. Over Google's kept rows of 82
+  pairs the 16 identifiers' characters stand once in each row: 14 laid, the same 2 left.
+- **A link group's drawing holds its elements drawn as crops** (`breaker/tokens.ts` a crop's `Token.link`, `placePair`). An
+  `\href` round a journal's volume, year and pages, numbers drawn as A's ink, was a group drawn with nothing of it found: its
+  link dropped where the group held nothing else (26 annotations in 2 papers of the 245, a journal style's references),
+  laid over the group's text alone where it held some (the journal's name without its volume and pages). Each line of a group's
+  drawing is one box over its text and its crops there; over the 245 the 26 are laid and 517 links of 29 papers cover their
+  whole group now (225 of 11 over Google's rows); no link laid before is lost, and nothing else of any page moves (each
+  page's lay but its links equal on all 8,141 pages laid, lane ref-links).
 
 ### 11.10 The extension's run on the layer
 

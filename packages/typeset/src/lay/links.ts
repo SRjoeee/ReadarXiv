@@ -9,7 +9,8 @@
 // - one over a piece of a laid member, moved with what is drawn of it on the page (placeUnit): over a crop of it by the crop's
 //   own map (placeCrop), over the characters it is drawn as (placeText: the whole of them, the part stating no annotation's
 //   characters under it; the annotations of one target over it one link); one over the member's text, over the translation of
-//   its link group (\href, \url, \hyperlink, \hyperref: placePair) of its target, as matchUnit's url and name tiers pair
+//   its link group (\href, \url, \hyperlink, \hyperref: placePair, its text and its elements drawn as crops) of its target, as
+//   matchUnit's url and name tiers pair
 //   them (the target each group's source names, SpanAt.to: the annotations of a target with the groups that name it), then,
 //   for what no target decides, as its order tier does, by kind first (a footnote's mark's with the member's marks, a
 //   citation's with its citations, another destination's with its references and \hyperref groups, each piece that holds none
@@ -20,7 +21,9 @@
 //   groups drawn on the page and its own annotations), else, where the member has no link group drawn, over its whole drawing
 //   where one target's annotations hold every own glyph of it on the page (matchUnit's whole tier, its every own character
 //   under them: as the part states it, Link.whole, by glyph point; a part made before, where each line's ink is inside one of
-//   their boxes, its baseline between their edges). A link the part gives to an element
+//   their boxes, its baseline between their edges); last, one over a bare word of the member's text that no tier took, over its
+//   own characters (Link.text) where they stand in the member's drawn text exactly once, as whole words (placeText, `bare`),
+//   else dropped (nowhere, twice, or the same text as another such annotation's). A link the part gives to an element
 //   that holds on A another of the element's, of another target (a group's link left open round it), is the text's: the
 //   geometry tier gives a piece only a link every character of which is the piece's;
 // - one over a member the entry draws whole on lines of its own, no layout of it made (a figure text, a babel name: DrawnWhole),
@@ -118,6 +121,8 @@ type Tok = {
   k?: number
   ph?: unknown
   st?: { link?: unknown }
+  /** a crop's link group (breaker/tokens.ts Token.link) */
+  link?: unknown
 }
 /** a target as two are compared: an address in the WHATWG URL parser's form (as written where it parses as none),
  *  a destination as stated */
@@ -241,6 +246,8 @@ export function linksOf(
           const id = add(crops, t.crop.k)
           if (id !== null) cropsOn.set(id, (cropsOn.get(id) ?? new Set<number>()).add(line.page))
           else if (t.crop.k === undefined) labelOn.add(line.page)
+          // (an element drawn as a crop inside a link group: the group is drawn on the page, placePair over its crops)
+          if (line.page === page && typeof t.link === 'number') pairs.add(t.link)
         } else if (typeof t.s === 'string' && !t.space) {
           if (t.ph !== undefined) add(texts, t.k)
           if (line.page !== page) continue
@@ -393,7 +400,10 @@ export function linksOf(
       // (the member's annotations over its text in their order on A (inReading), over all its pages: the part holds them on
       // every page of the member, those of its other pages with their page, and the member's lines run over its pages in order;
       // its link groups in their source's order, `groupsOf`)
+      // (the annotations a tier below paired with a group or gave the whole drawing, wherever that is drawn)
+      const took = new Set<number>()
       const pair = (id: number, run: number[], tier: string) => {
+        for (const i of run) took.add(i)
         if (pairs.has(id))
           groups.push({ to: { pair: id, draw: 'pair' }, annots: run.map((i) => ({ ...annot(i), tier })) })
         else for (const i of run) if (!here(i)) fate(i, 'away')
@@ -451,12 +461,22 @@ export function linksOf(
         // citation's in a list of figures' caption copy, the ink unit's link group, F32) leaves the member's own link whole:
         // read across every group, 2307.16209v1's entries lost theirs once their citations' groups were drawn)
         const holding = wholeOf(ours, list, m, page)
-        if (holding)
+        if (holding) {
+          for (const i of holding) took.add(i)
           groups.push({
             to: { draw: 'whole', own: [] },
             annots: holding.map((i) => ({ ...annot(i), tier: 'whole' })),
           })
+        }
       }
+      // (what no tier took, over a bare word of the member's text (no element owns its glyphs, no group of the member draws it:
+      // an annotation the PDF holds that no command of the source writes, arXiv's over an `arXiv:<id>` set in a bibliography's
+      // \em, a class's ORCID link over an author's name), its own characters stated (Link.text): over them where they stand
+      // in the member's drawn text exactly once, as whole words, by placeText's own search (`bare`), on whichever page of the
+      // member the translation sets them; nowhere, more than once, or the same text as another such annotation's: dropped)
+      const loose = text.filter((i) => !took.has(i) && !!list[i]!.text)
+      if (loose.length)
+        groups.push({ to: { draw: 'text', bare: true }, annots: loose.map((i) => ({ ...annot(i), tier: 'bare' })) })
     }
     if (!groups.length) continue
     const edge = (line: LaidLine, run: TextRun, at: number) => runEdge(run, at, line, L, w100)
@@ -484,7 +504,8 @@ export function linksOf(
     ]
     const drawOf = new Map(groups.flatMap((g) => g.annots.map((c) => [c.a.i, g.to.draw as LinkFate] as const)))
     const groupOf = new Map(groups.flatMap((g, n) => g.annots.map((c) => [c.a.i, n] as const)))
-    for (const t of placed.flatMap((x) => x.tried)) fate(t.i, 'unplaced')
+    // (a bare word's annotation whose characters are not found once is no tier's: dropped as unmatched)
+    for (const t of placed.flatMap((x) => x.tried)) fate(t.i, t.why === 'unmatched' ? 'unmatched' : 'unplaced')
     const records = placed
       .flatMap((x) => x.records)
       .map((r, n) => ({ r, n }))
