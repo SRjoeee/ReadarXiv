@@ -17,6 +17,8 @@
 //   node lab/pdf/cites/passmark.mjs --papers=<file: a paper version a line, a label after it optional> --bundles=<dir: <pv>/ as
 //     lab/pdf/prepare-back/run.mjs writes it> --cache=<dir> --out=<dir> [--seed=<dir of saved /references answers, <id>.json>]
 //     [--key-file=<path>] [--api=<url>, default Semantic Scholar's] [--known=<file: a JSON list of {paper, title}>]
+//     [--refs-only: no batch asked or owed, each paper tied from its /references alone, as our server ties a paper whose
+//     batch is owed; the report says so]
 // Writes in --out: report.json (what the cache determines: a second run over the same cache gives it byte for byte), run.json
 // (this run's requests and times), report.md, sample.md, cites/<pv>.json (each paper's citation file as our server would
 // write it). Exit 0 done, 2 a bad command line, 3 stopped at a 429, 4 the key refused.
@@ -181,7 +183,7 @@ function asker({ api, key, cache, deps, log }) {
 
 /** a paper's answers: its /references (the seed's first page, else kept or asked, a page more for each `next`), then the batch
  *  of the ids no record of it carries; `{ missing }` or `{ unanswered }` where a call is not had */
-async function answersOf(id, refs, seed, ask) {
+async function answersOf(id, refs, seed, ask, refsOnly) {
   const records = []
   const from = []
   let at = 0
@@ -216,8 +218,8 @@ async function answersOf(id, refs, seed, ask) {
     offset = p.next
   }
   const named = namedNotIn(refs, records)
-  let batchStatus = null
-  for (let i = 0; i < named.length; i += S2_BATCH_MAX) {
+  let batchStatus = refsOnly && named.length > 0 ? 'skipped' : null
+  for (let i = 0; !refsOnly && i < named.length; i += S2_BATCH_MAX) {
     const ids = named.slice(i, i + S2_BATCH_MAX)
     const k = await ask.kept(`batch/${sha(ids.join('\n')).slice(0, 32)}.json`, 'POST', `/paper/batch?fields=${S2_FIELDS}`, { ids }, (b) => {
       const p = S2Batch.safeParse(b)
@@ -358,7 +360,7 @@ async function paperOf({ pv, label }, o, ask, deps) {
   const target = (b.head.targets ?? []).some((t) => t[1] === 'reference')
   if (!target) return { ...base, status: 'no-target' }
   const refs = referencesOf(b.units, b.parts, b.pages)
-  const a = await answersOf(id, refs, o.seed, ask)
+  const a = await answersOf(id, refs, o.seed, ask, o.refsOnly === true)
   if (a.missing) return { ...base, status: 'missing', call: a.call, references: refs.length }
   if (a.unanswered) return { ...base, status: 'unanswered', call: a.call, references: refs.length }
   const { records, from } = onceEach(a.records, a.from)
@@ -538,7 +540,8 @@ export function papersOf(text) {
 }
 
 /**
- * The run: `o` { papers: [{ pv, label }], bundles, cache, out, seed?, key (null: no request), api, known? (a list) };
+ * The run: `o` { papers: [{ pv, label }], bundles, cache, out, seed?, key (null: no request), api, known? (a list),
+ * refsOnly? (no batch) };
  * `deps` { fetch, now, sleep, timeout, clock, log }. Returns its exit code
  */
 export async function passmark(o, deps) {
@@ -568,6 +571,7 @@ export async function passmark(o, deps) {
     rule: CITE_RULE,
     ruleDigest: CITE_RULE_DIGEST,
     fields: S2_FIELDS,
+    refsOnly: o.refsOnly === true,
     stopped: stop ? { paper: stop.paper, why: stop.why } : null,
     all: totalsOf(papers),
     groups,
@@ -633,6 +637,7 @@ async function main() {
       key,
       api: arg('api') ?? S2_API,
       known,
+      refsOnly: process.argv.includes('--refs-only'),
     },
     realDeps(),
   )

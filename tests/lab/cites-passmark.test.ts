@@ -282,6 +282,20 @@ describe('the pace and the cache', () => {
     expect(seen.map((s) => s.method)).toEqual(['GET', 'POST'])
     expect(seedUsable(lacking)).toBe(false)
   })
+  it('refs alone: the batch is neither asked nor owed, and the report says so', async () => {
+    writeFileSync(join(dirs.seed, '2601.00001.json'), JSON.stringify(answerA))
+    expect(
+      await passmark(
+        { papers: [{ pv: A, label: null }], bundles: dirs.bundles, cache: dirs.cache, out: dirs.out, seed: dirs.seed, key: null, api, refsOnly: true },
+        deps(),
+      ),
+    ).toBe(0)
+    expect(seen).toEqual([])
+    expect(report().refsOnly).toBe(true)
+    expect(paper(A)).toMatchObject({ status: 'done', answers: { seed: true, named: 1, batch: 'skipped' } })
+    // (its DOI reference has no record without the batch)
+    expect(paper(A).counts).toMatchObject({ byId: 2, byTitle: 1 })
+  })
   it('a seed answer that is a failure, or holds no entry, is not used', () => {
     expect(seedUsable({ status: 504, data: [] })).toBe(false)
     expect(seedUsable({ offset: 0, data: [] })).toBe(false)

@@ -34,6 +34,9 @@ node lab/pdf/cites/passmark.mjs --papers=<list> --bundles=<out>/bundles --cache=
   stops it at once (exit 4: the key refused). A 5xx or no answer in 30 s is asked once more 10 s later; then the paper is
   listed `unanswered`, nothing is kept, and the run goes on.
 - **A paper whose head states no reference target** is asked nothing (`no-target`), as our server asks nothing for it.
+- **`--refs-only`**: no batch is asked or owed; each paper is tied from its `/references` alone, as our server ties a paper
+  whose batch is owed (the report says `refsOnly`). A dry run over the seed with no key, comparable with research that read
+  `/references` answers alone.
 
 ## What it writes (`--out`)
 
