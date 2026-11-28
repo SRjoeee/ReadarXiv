@@ -11007,7 +11007,8 @@ is read as before):
   test, one in the other where it was defined; the head's reader took both, the later replacing the first.
 - **The boundary reading in TeX's order inside an environment** (`envEnd`): a call is read by the meanings in force where it
   stands, every definition TeX reads inside the environment before it put in force on a copy (`sortedEvents`); a closer
-  redefined there closes nothing.
+  redefined there closes nothing. Where no boundary macro is in force at the opening and no definition after it may make one
+  (`mayBound`: a body that writes `\begin` or `\end`, a `\let`, a meaning not read), the end is the written one, as before.
 - **A closer that sets prose before its `\end{X}`** (`\newcommand{\finishquote}[1]{#1\end{quote}}`) is no boundary but where X
   is a math environment, whose characters are the formula's (`textBeforeEnd`): the boundary would lose the environment's last
   text. A closer that sets no character of text first (`\qed\end{thm}`, `\nonumber\end{equation}`) closes as before.
