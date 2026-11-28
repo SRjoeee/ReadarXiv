@@ -57,3 +57,19 @@ describe('the extension\'s host gives the reader that history (link previews\' H
     await expect(host.fetch('https://elsewhere.example/x')).rejects.toThrow(TypeError)
   })
 })
+
+describe('the extension\'s host names its reader of a cited paper (link previews, phase 2, open item 9)', () => {
+  it('paperAddress is arXiv\'s PDF page with the reader\'s hash (UI.md S-P-50b), any id form; its fetch reaches no new origin', async () => {
+    const host = extensionHost({
+      api: 'https://readarxiv.com',
+      loopback: false,
+      pdf: (ref) => `https://arxiv.org/pdf/${ref}`,
+      prefs: { read: async () => null, write: async () => {}, watch: () => () => {} } as never,
+      transport: {} as never,
+      paper: '2600.00006v1',
+    })
+    expect(host.paperAddress?.('1607.06450')).toBe('https://arxiv.org/pdf/1607.06450#readarxiv')
+    expect(host.paperAddress?.('hep-th/9901001')).toBe('https://arxiv.org/pdf/hep-th/9901001#readarxiv')
+    await expect(host.fetch('https://api.semanticscholar.org/graph/v1/paper/x')).rejects.toThrow(TypeError)
+  })
+})

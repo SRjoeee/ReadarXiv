@@ -96,9 +96,13 @@ export function hostPrefs(surface: Pick<SurfaceConfig, 'state' | 'subscribe' | '
   }
 }
 
+/** the extension's reader of an arXiv paper (a cited paper's title, link previews phase 2, open item 9): arXiv's PDF page with the
+ *  hash its PDF entry opens the reader with (UI.md S-P-50b) */
+export const paperAddress = (arxivId: string): string => `https://arxiv.org/pdf/${arxivId}#readarxiv`
+
 export function extensionHost(o: { api: string; loopback: boolean; pdf: (ref: string) => string; prefs: PrefStore; transport: TranslationTransport; paper: string; store?: PaperStore | null }): Host {
   // (the page's history, the reader's jumps' to add to: in its own tab and in its frame over arXiv's PDF page alike, history.ts)
-  return { fetch: storedFetch({ fetch: hostFetch(o), store: o.store ?? null, api: o.api }), original: o.pdf, prefs: o.prefs, translate: hostTranslate({ transport: o.transport, paper: o.paper }), history: readerHistory() }
+  return { fetch: storedFetch({ fetch: hostFetch(o), store: o.store ?? null, api: o.api }), original: o.pdf, prefs: o.prefs, translate: hostTranslate({ transport: o.transport, paper: o.paper }), history: readerHistory(), paperAddress }
 }
 
 /** the session of an address that names no paper: nothing to show or load; what the reader chooses written as settings */

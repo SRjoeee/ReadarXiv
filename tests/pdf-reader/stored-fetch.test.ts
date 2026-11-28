@@ -117,6 +117,31 @@ describe('the paper\'s document', () => {
       expect(OpenAnswer.safeParse(await (await open(f, 1)).json()).success).toBe(true)
     }
   })
+  it('a document whose citation file moved under the same catalog is kept again (link previews, phase 2), and the file is kept and answered out of reach as any object', async () => {
+    const body = '{"a":"citation file of our own"}'
+    const file = `/api/v2/o/p/2600_00002v1/0123456789abcdef/${await sha256(body)}`
+    const withCites = (cites: boolean) => {
+      const d = doc(true)
+      return { ...d, rev: cites ? 2 : 1, layer: { ...d.layer!, ...(cites ? { cites: { path: file.slice('/api/v2/o/'.length), sha256: file.slice(-64), bytes: body.length } } : {}) } }
+    }
+    let now = withCites(false)
+    const net = network({
+      '/api/v2/papers/2600_00002v1': () => new Response(JSON.stringify(now), { headers: { 'content-type': 'application/json' } }),
+      [file]: () => new Response(body, { headers: { 'content-type': 'application/octet-stream' } }),
+    })
+    const s = store()
+    const f = storedFetch({ fetch: net.fetch, store: s, api: API })
+    await (await f('/api/v2/papers/2600_00002v1?f=1')).text()
+    await settled()
+    now = withCites(true)
+    await (await f('/api/v2/papers/2600_00002v1?f=1')).text()
+    await (await f(file)).text()
+    await settled()
+    net.down('reject')
+    const kept = (await (await f('/api/v2/papers/2600_00002v1?f=1')).json()) as { layer: { cites?: { path: string } } }
+    expect(kept.layer.cites?.path).toBe(file.slice('/api/v2/o/'.length))
+    expect(await (await f(file)).text()).toBe(body)
+  })
   it('none kept: the failure as it was; the reader\'s own abort is the reader\'s, nothing answered in its place', async () => {
     const net = network({})
     net.down('reject')
