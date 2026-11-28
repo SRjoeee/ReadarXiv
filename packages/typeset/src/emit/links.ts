@@ -5,6 +5,7 @@
 // annotations' kinds and urls (kindOfAnnot, urlOf). The prepare states each annotation's owner (Part.links' `owner`): a
 // member's candidates are the annotations it owns, matched among its pieces.
 // A link no member's drawing takes stays at A's boxes (Page.links), the reader's.
+import { wordSegmenter } from '../breaker/words.ts'
 import type { LaidLine } from '../fit/types.ts'
 import type { LineRun, TextRun } from './display.ts'
 
@@ -388,7 +389,9 @@ function placeText(
 ) {
   // (the characters searched: an element's drawn as text, or, for the member's text (`bare`), every character of its text the
   // drawing sets, no element's and no label's; an annotation of the text not found among them is dropped as no tier took it)
-  const mine = (t: Tok) => (to.bare ? t.ph === undefined && !t.label : t.k === to.k && t.ph !== undefined)
+  // (a link group's text is that group's, never a bare word's: a bare link is not laid over another target's group)
+  const mine = (t: Tok) =>
+    to.bare ? t.ph === undefined && !t.label && t.st?.link === undefined : t.k === to.k && t.ph !== undefined
   const lost = to.bare ? 'unmatched' : 'unplaced'
   const Dc: D[] = []
   lines.forEach(({ line, runs }, li) => {
@@ -433,10 +436,10 @@ function placeText(
   const isLetter = (j: number) => j >= 0 && j < Dc.length && LETTER.test(Dc[j]!.ch)
   const missed: Group['annots'] = []
   // (the member's text: two of its annotations whose characters are the same text are not told apart, and neither is placed)
-  const keyOf = (c: Cand) => {
-    const { mode, A } = formOf(ownOf(c))
-    return `${mode}|${A.s}`
-  }
+  // (their own characters, white space aside: "2.1" and "21" are two texts)
+  const keyOf = (c: Cand) => normed(ownOf(c), INK).s
+  // (the member's text as the drawing sets it: where its words begin and end, and what is drawn between its characters)
+  const drawn = to.bare ? drawnText(Dc, lines) : null
   const shared = new Set<string>()
   if (to.bare) {
     const seen = new Set<string>()
@@ -476,6 +479,8 @@ function placeText(
     const ownInk = normed(own, INK).s
     const exact = (x: number) => {
       const { ds, de } = rangeOf(x)
+      // (nothing else drawn inside it: an element, a crop, a label or a group's text between two of its characters)
+      for (let j = ds + 1; j <= de; j++) if (drawn!.item[j]) return false
       return (
         normed(
           Dc.slice(ds, de + 1).map((e) => e.ch),
@@ -490,16 +495,19 @@ function placeText(
       for (let x = Fm.s.indexOf(A.s, u); x >= 0; x = Fm.s.indexOf(A.s, x + 1)) {
         const ds = Fm.at[x]!,
           de = Fm.at[x + A.s.length - 1]!
-        const leftOk =
-          mode !== 'letters' ||
-          !isLetter(ds - 1) ||
-          spacedApart(Dc[ds - 1]!, Dc[ds]!, lines) ||
-          (prev && prev.de === ds - 1 && sameTarget(prev.c.a, c.a))
-        const rightOk =
-          mode !== 'letters' ||
-          !isLetter(de + 1) ||
-          spacedApart(Dc[de]!, Dc[de + 1]!, lines) ||
-          (nextS?.mode === 'letters' && Fm.s.startsWith(nextS.A.s, x + A.s.length))
+        // (an annotation of the same target found right before it, or starting right after it: TeX's one link split at a line)
+        const joinsPrev = !!prev && prev.de === ds - 1 && sameTarget(prev.c.a, c.a)
+        const joinsNext = nextS?.mode === 'letters' && Fm.s.startsWith(nextS.A.s, x + A.s.length)
+        // (whole words: in the member's text, where Unicode's word boundaries fall in the text as drawn (UAX #29: "3.2.1" one
+        // word, 2.1 not at its tail; a Han character beside a Latin word a boundary); inside an element, and where the
+        // platform has no segmentation, a letter beside it only where the drawing spaces them apart)
+        const r = drawn?.words ? rangeOf(x) : null
+        const leftOk = r
+          ? drawn!.words!.has(drawn!.off[r.ds]!) || joinsPrev
+          : mode !== 'letters' || !isLetter(ds - 1) || spacedApart(Dc[ds - 1]!, Dc[ds]!, lines) || joinsPrev
+        const rightOk = r
+          ? drawn!.words!.has(drawn!.off[r.de]! + Dc[r.de]!.ch.length) || joinsNext
+          : mode !== 'letters' || !isLetter(de + 1) || spacedApart(Dc[de]!, Dc[de + 1]!, lines) || joinsNext
         if (leftOk && rightOk && (!to.bare || exact(x))) {
           at.push(x)
           if (!to.bare || at.length > 1) break
@@ -539,6 +547,46 @@ function placeText(
     } else merged.push({ ds: f.ds, de: f.de, annots: [f.c] })
   }
   placeRanges(merged, Dc, lines, edge, band, records, tried)
+}
+
+/**
+ * The member's text as the drawing sets it, for the bare tier: for each character searched (`Dc`), whether something else is
+ * drawn between it and the one before (`item`: an element, a crop, a label, another group's text), its place in that text
+ * (`off`: white space between two characters a space, anything else drawn there U+FFFC), and the places Unicode's word
+ * boundaries fall in it (`words`, UAX #29 by the platform's segmentation, breaker/words.ts; null where the platform has none)
+ */
+function drawnText(Dc: readonly D[], lines: readonly RunLine[]) {
+  const draws = (t: Tok) => !!t.crop || (typeof t.s === 'string' && t.s !== '' && !t.space)
+  const toks = (li: number, from: number, to?: number) => lines[li]!.line.items.slice(from, to).map((it) => it.t as Tok)
+  const item: boolean[] = [],
+    off: number[] = []
+  let s = ''
+  Dc.forEach((b, j) => {
+    const a = Dc[j - 1]
+    if (a && !(a.li === b.li && a.n === b.n)) {
+      const mid =
+        a.li === b.li
+          ? toks(a.li, a.n + 1, b.n)
+          : [
+              ...toks(a.li, a.n + 1),
+              ...lines.slice(a.li + 1, b.li).flatMap((l) => l.line.items.map((it) => it.t as Tok)),
+              ...toks(b.li, 0, b.n),
+            ]
+      item[j] = mid.some(draws)
+      if (item[j]) s += '￼'
+      else if (a.li !== b.li || mid.length) s += ' '
+    }
+    off[j] = s.length
+    s += b.ch
+  })
+  const seg = wordSegmenter('und')
+  if (!seg) return { item, off, words: null }
+  const words = new Set<number>([0, s.length])
+  for (const w of seg.segment(s)) {
+    words.add(w.index)
+    words.add(w.index + w.segment.length)
+  }
+  return { item, off, words }
 }
 
 /** each range of a piece's drawn characters made a record on each page it is drawn on, its annotations the record's sources */

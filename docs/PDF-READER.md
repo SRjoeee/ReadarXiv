@@ -2011,10 +2011,12 @@ On the rebuilt reader a link over a piece the translation draws as text is laid 
   2026-11-29: a reference list's identifiers linked on the left, none on the right once the references were translated), a
   class's ORCID link over an author's name. Where no tier above takes it and the part states its own characters
   (`Link.text`, the glyphs under it), they are searched by `placeText`'s own search, over the characters the member's text
-  draws (no element's, no label's) instead of an element's: as whole words (a letter beside them only where the drawing
-  spaces them apart), each occurrence its own characters in their order, white space aside (letters and digits alone, as
-  inside an element, would find "2.1" in the "21" of "3.21"), and found exactly once in all of it, wherever the translation
-  sets them (its words in its own order), the link is laid over
+  draws (no element's, no label's, no link group's: a group's text is its own link's) instead of an element's: as whole
+  words by Unicode's word boundaries in the text as drawn (UAX #29, the platform's segmentation: "3.2.1" one word, so "2.1"
+  is not its tail; a Han character beside a Latin word a boundary), each occurrence its own characters in their order, white
+  space aside, with nothing else drawn inside it (letters and digits alone, as inside an element, would find "2.1" in the
+  "21" of "3.21"; a crop between "Ann" and "Lee" is not a name), and found exactly once in all of it, wherever the
+  translation sets them (its words in its own order), the link is laid over
   them, moved; found twice (which is its own is not known), nowhere (the translation wrote it otherwise), or the same text as
   another such annotation's, it is dropped as before. No box round the whole unit: the original links its word alone. Over
   the 245 (echo rows, every toggle on) 24 of the 27 so dropped are laid now (14 of one paper's 16 reference identifiers, 10
