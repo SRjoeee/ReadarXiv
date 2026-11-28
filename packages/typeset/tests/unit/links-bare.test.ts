@@ -104,6 +104,15 @@ describe('a link over a bare word of the member’s text, moved with its own cha
     const { p, fates } = lay(em, [bare('arXiv:2600.0001', ARXIV)], entry(' arXiv:2600.00011'))
     expect([fates, p.links]).toEqual([['unmatched'], []])
   })
+  it('is dropped where the drawn text holds its letters and digits only with other punctuation (2.1 is not the 21 of 3.21)', () => {
+    // (the search compares letters and digits; over the member's whole text the characters found must be its own, in order)
+    const link = bare('2.1', 'https://example.org/theorem-2.1', [150, 685, 170, 696])
+    const { p, fates } = lay(member(), [link], [{ t: 'text', s: 'Wie Satz 3.21 zeigt, folgt es daraus.' }])
+    expect([fates, p.links]).toEqual([['unmatched'], []])
+    const ok = lay(member(), [link], [{ t: 'text', s: 'Wie Satz 2.1 zeigt, folgt es daraus.' }])
+    expect(ok.fates).toEqual(['text'])
+    expect(under(ok.p)).toEqual([['https://example.org/theorem-2.1', '2.1']])
+  })
   it('lays two links of one entry each over its own characters, in whichever order the translation sets them', () => {
     const other = 'http://arxiv.org/abs/2600.00022'
     const { p, fates } = lay(
