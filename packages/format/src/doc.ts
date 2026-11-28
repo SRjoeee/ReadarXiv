@@ -71,8 +71,10 @@ const run = {
  * and wins). `prepare`: the prepare's run, the build that runs it, its stage, the units it has read so far (told as soon as the
  * source is read), and after a paper that cannot be prepared whether arXiv has an HTML version of it. `layer`: what serves (its
  * catalog, its units, its format, its build, and `stale` where another build than the server's made it), null where none
- * serves in a format the reader named. `targets`: the asked target alone, its run, the chain that translates it, the units it
- * was given, its rows so far, how many of its units are done, and the page the reader named (`view`).
+ * serves in a format the reader named; and its citation file (`cites`, the cited papers of its references: `./cites.ts`), where
+ * one serves for this layer, absent where none does (a reader of before strips it). `targets`: the asked target alone, its run,
+ * the chain that translates it, the units it was given, its rows so far, how many of its units are done, and the page the
+ * reader named (`view`).
  */
 export const PaperDoc = z.object({
   v: z.literal(1),
@@ -88,7 +90,9 @@ export const PaperDoc = z.object({
     units: refs,
     html: z.boolean().nullable(),
   }),
-  layer: z.object({ catalog: Ref, units: refs, format: int, build: z.string(), stale: z.boolean() }).nullable(),
+  layer: z
+    .object({ catalog: Ref, units: refs, format: int, build: z.string(), stale: z.boolean(), cites: Ref.optional() })
+    .nullable(),
   targets: z.record(
     z.string(),
     z.object({
