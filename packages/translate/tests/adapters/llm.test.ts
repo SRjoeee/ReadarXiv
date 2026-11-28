@@ -797,6 +797,19 @@ describe('llm: through the chain', () => {
       for (const r of out) expect(r).toEqual({ id: r.id, ok: false, why: { kind: 'unavailable' } })
     })
 
+  it('a key refused at once under a short callMs (3 s), its settlement ending at 1 s: the batch asked again with the next key', async () => {
+    // (the wait's end is a point of the request's time, ahead / 2 before the chain's own timer, not a length from the
+    // wait's start: an early refusal keeps SPEND_MS, or as much of it as the request's time leaves)
+    const clock = fakeClock()
+    const l = lateLedger(clock, 1_000)
+    const f = l.fetchOf(first(keyRefused))
+    const tr = make(f.fetch, { spend: l.spend, clock, limits: { callMs: 3_000 } })
+    const out = await run(tr, clock)
+    expect(l.order.slice(0, 5)).toEqual(['reserve:r1', 'fetch:r1', 'settle:r1', 'settled:r1', 'reserve:r2'])
+    expect(sizes(f)).toEqual([4, 4])
+    expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
+  })
+
   it("a key refused just before the adapter's own timer, its settlement ended after it: no second reserve, the cool-down", async () => {
     const clock = fakeClock()
     const l = lateLedger(clock, LATE)
