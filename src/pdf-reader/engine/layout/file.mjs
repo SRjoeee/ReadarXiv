@@ -255,8 +255,11 @@ export { LayoutRefusal } from './json.mjs'
   lists the paper itself defines by TeX's answer, a row stating it EMPTY where TeX answers it sets no ink (the base record's
   `inkless` naming it) and its marks where TeX answers ink (PDF-READER §18.122), and its marked TeX sets a box's first piece's
   opening point and begins the paragraph a pended opening mark's piece begins (§18.123), so that a file of 48 holds such a
-  paper with no row for those names, read by their spelling, and without those points */
-export const LAYOUT = '49'
+  paper with no row for those names, read by their spelling, and without those points; 50 (with PIPELINE 133): the source reader,
+  which this maker reads, reads the kernel's declared text symbols as characters of their unit's text where the paper does not
+  define them (PDF-READER §18.124), so that a file of 49 holds such a symbol as a placeholder row of its own (a reference's `\DJ`)
+  and its marks round it */
+export const LAYOUT = '50'
 /** the file's schema: 2 holds `names`; 3 `lineskip`; 4 PH_FLAG.JOINED and PH_FLAG.OUTSIDE; 5 a found placeholder's fill, its
  *  row's last number where its glyphs are not black (4 + 6 × n + 1: 0xRRGGBB, or MIXED_FILL), and `colours`, each colour
  *  piece's run's fill [unit, k, 0xRRGGBB], a key the file holds only where it has a row; and, of a maker of 18 on, `unlaid`,
