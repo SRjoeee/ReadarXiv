@@ -205,8 +205,13 @@ describe('the review round: a direct \\relax test, a helper in a branch', () => 
 })
 
 describe('the review round: a direct \\relax test where the command is defined (the control)', () => {
-  it('`\\ifx\\bibinfo\\relax` with \\bibinfo the paper\'s macro: false, its \\else defines it', () => {
-    const t = textOf(bblPieces('\\newcommand{\\bibinfo}[2]{#2}\n', '\\ifx\\bibinfo\\relax \\def\\bibinfo#1#2{#2}\\else \\def\\bibinfo#1#2{#1}\\fi'))
+  it("`\\ifx\\bibinfo\\relax` with \\bibinfo the paper's macro: false, its \\else defines it", () => {
+    const t = textOf(
+      bblPieces(
+        '\\newcommand{\\bibinfo}[2]{#2}\n',
+        '\\ifx\\bibinfo\\relax \\def\\bibinfo#1#2{#2}\\else \\def\\bibinfo#1#2{#1}\\fi',
+      ),
+    )
     expect(t).toContain('author')
     expect(t).not.toContain('Ann Lee')
   })
