@@ -10942,6 +10942,69 @@ reading also moves the units of a paper that comments passages out by a macro of
 the paragraphs around it are cut as TeX sets them; no other rule moves a unit's id, and none moves what a translator is told
 of a unit but those cuts and the grouping primitives' kind (`other`, an element that sets no word).
 
+### 18.124 The kernel's text symbols, read from its own encodings, by the definition in force; the source reader's review debts (the coordinator's ruling D of 2026-11-28, fix phase F4)
+
+A text symbol the source reader's table did not hold, glued inside a word (a dotless `P\i nar`, `\DJ okovi\'c`), was a
+placeholder no mark can stand inside, and its glyph a letter no piece of the unit writes: the unit was refused `text past its
+source` and drawn as the original. The table was kept by hand and left `\i` and `\j` out on purpose (a paper that writes them
+has made them its own as often as not). It is now the kernel's own statement:
+
+- **The table is the kernel's declarations** (`source/tables.ts` `KERNEL_TEXT_SYMBOLS`, written by `lab/source/tables.mjs` from
+  LaTeX's own files in each pinned compile image: `fonttext.ltx`, the encodings it inputs, `omlenc.def`, `omsenc.def`,
+  `ot1enc.def`, `t1enc.def`, `ts1enc.def`, and `tuenc.def` for the Unicode engines, and `latex.ltx`'s defaults). A name is one
+  where every declaration of it in those files is a text symbol (an encoding's `\DeclareTextSymbol`, `\DeclareTextSymbolDefault`,
+  TS1's `\tc@check@symbol`, whose fallback `\tc@subst` sets the same symbol in another family), whatever encoding the paper's
+  text is in, and its character is the one `tuenc.def` states for it (`\DeclareUnicodeSymbol`: the TU encoding's slot is the
+  code point). 112 names: the 22 of the old table that are such, and 90 more (the dotless `\i` and `\j`, T1's `\DJ`, `\dj`,
+  `\th`, `\TH`, `\dh`, `\DH`, `\ng`, `\NG`, the curly quotation marks, guillemets and low quotes, TS1's signs from `\textmu` and
+  `\texttimes` to `\textonehalf`). A name some declaration makes a command or an accent is none: OT1's `\l` and `\L` (a bar laid
+  over a letter), the default `\textvisiblespace` (a drawn box), TS1's `\texteuro` (faked from a C where a family lacks it).
+  The old table's 31 other names (the control symbols, `latex.ltx`'s robust commands such as `\S`, `\dag`, `\dots`, `\pounds`,
+  OT1's composites `\aa`, `\l`) stay as they were (`TODAY_SYMBOLS`); where both hold a name they agree. The release check's
+  `text-symbols` copies the files out of each image (never pulled, no network) and holds `tables.ts` to them: every name and its
+  character, and no other (`tests/lab/text-symbols.test.ts` on declarations of our own). A package's declarations are not read:
+  textgreek's `\textnu` is its own `\DeclareTextGreekSymbol`, a text command that selects a Greek font, not a declared text
+  symbol, so the units at it stay as they were.
+- **A letter of its word, a character of the text.** A name whose character is a letter by Unicode's general category L
+  (`LETTER_COMMANDS`, no longer a list of eleven) is a letter of the word it stands in, TeX's skipped spaces and an empty group
+  ending it with it (`P\i nar`, `P{\i}nar`, `Ka\c{c}\i nkaya` are Pınar, Kaçınkaya); any other is a character of the text
+  where the table's characters are (`TEXT_CHARACTERS`: `5\textmu m`, `3\texttimes 3`). One table serves every reader of a
+  placeholder that is one (`source/text-symbols.ts` `TEXT_SYMBOLS`): the ownership, the marking's `READS_NOTHING` and probe, the
+  instrument's drawing, and now the letters rule (`locate/place.ts`, which read a copy of it).
+- **By the definition in force.** Where the paper's own files define a name in any way the reader reads (`\renewcommand`, `\def`,
+  `\let`, and now LaTeX's own text-command declarers `\DeclareTextCommand`, `\DeclareTextSymbol`, `\ProvideTextCommand` and
+  their defaults), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
+  The reader does not follow which definition is in force where (one in a group, a branch, after the call); a package of the
+  tree that redefines a kernel symbol is not seen.
+
+**The source reader's review debts**, each its reviewer's probe as its test, each on the safe side (what cannot be read whole
+is read as before):
+
+- **e-TeX's `\unless`** inverts the test after it: under it no shortcut skips the first branch (`skipsFirst`), and a test its own
+  text decides is inverted (`walkedValue`: `\unless\iffalse`, a paper's macro meaning one, `\unless\if ab` set their first
+  branch, `\unless\yes` its `\else`); `\unless\ifmmode` stays TeX's conservative reading, neither branch text. A written `\if`
+  of two equal letters sets its first branch; only one of two letters that differ is an author's comment.
+- **A written conditional whose branch TeX sets calls a paper's macro meaning a conditional** counts the conditional it opens,
+  as TeX expands it there (`liveConditionalAt`), where the scan counted conditionals by name and took the inner `\else` and
+  `\fi` for the outer's; only where each such call's conditional is read whole and calls no such macro again, and no other call
+  in that branch opens or closes one; else the scan's reading, as before.
+- **A bibliography head's test that a command is undefined** runs one branch (`undefinedTests`): a definition of the command in
+  `\@ifundefined{x}{…}{…}`'s first group or an `\ifx\x\undefined` test's first branch runs where it was undefined when TeX met the
+  test, one in the other where it was defined; the head's reader took both, the later replacing the first.
+- **The boundary reading in TeX's order inside an environment** (`envEnd`): a call is read by the meanings in force where it
+  stands, every definition TeX reads inside the environment before it put in force on a copy (`sortedEvents`); a closer
+  redefined there closes nothing.
+- **A closer that sets prose before its `\end{X}`** (`\newcommand{\finishquote}[1]{#1\end{quote}}`) is no boundary but where X
+  is a math environment, whose characters are the formula's (`textBeforeEnd`): the boundary would lose the environment's last
+  text. A closer that sets no character of text first (`\qed\end{thm}`, `\nonumber\end{equation}`) closes as before.
+- **A definitions file the preamble inputs twice is read each time** (`preambleMeanings`): TeX executes every `\input`; a class or
+  a package loads once, as LaTeX loads it, and no file is read inside its own reading.
+- **A display's close by a macro** is recorded only where the closing is no written `\end`, the complete command (`closedAt`): a
+  closer named `\endeq` was taken for the written one.
+
+What moves: the units holding a symbol now text, and those the review debts' readings cut otherwise, take new ids and are asked
+again (PIPELINE 133); the marked compile's TeX moves for the papers whose marking reads such a placeholder.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server

@@ -132,10 +132,19 @@ describe('a conditional a paper’s macro stands for is read as decided only whe
 describe('\\unless, equal letters and a call in the branch TeX sets: the branch TeX prints, never the one it skips', () => {
   const ALIASES = '\\def\\no{\\iffalse}\\def\\yes{\\iftrue}\n'
   for (const [shape, body] of [
-    ['a paper’s macro meaning \\iffalse', '\\unless\\no Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi'],
+    [
+      'a paper’s macro meaning \\iffalse',
+      '\\unless\\no Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
     ['a written \\iffalse', '\\unless\\iffalse Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi'],
-    ['a paper’s macro meaning \\iftrue', '\\unless\\yes Our skipped prose of a branch.\\else Our taken prose of a branch.\\fi'],
-    ['a written \\if of two letters that differ', '\\unless\\if ab Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi'],
+    [
+      'a paper’s macro meaning \\iftrue',
+      '\\unless\\yes Our skipped prose of a branch.\\else Our taken prose of a branch.\\fi',
+    ],
+    [
+      'a written \\if of two letters that differ',
+      '\\unless\\if ab Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi',
+    ],
   ] as const)
     it(`under \\unless, ${shape}: the branch TeX sets is walked, the other is no unit’s`, () => {
       const r = paperOf(`Our first words of ours.\n\n${body}\n\nOur last words.`, ALIASES)
@@ -144,7 +153,10 @@ describe('\\unless, equal letters and a call in the branch TeX sets: the branch 
       expect(r.prose).toContain('last words')
     })
   it('a written \\if of two equal letters sets its first branch, not its \\else', () => {
-    const r = paperOf('Our first words of ours.\n\n\\if aa Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi\n\nOur last words.', '')
+    const r = paperOf(
+      'Our first words of ours.\n\n\\if aa Our taken prose of a branch.\\else Our skipped prose of a branch.\\fi\n\nOur last words.',
+      '',
+    )
     expect(r.prose).toContain('taken prose of a branch')
     expect(r.prose).not.toContain('skipped prose')
   })

@@ -172,7 +172,10 @@ describe('a definition in the branch of an undefined-test TeX does not run is no
   it('undefined at the test: the first branch defines it, the second runs not', () => {
     for (const head of [BOTH, IFX]) {
       const ps = bblPieces('', head)
-      expect(ps.filter((p) => p.startsWith('[\\bibinfo')), head).toEqual(PAIRS)
+      expect(
+        ps.filter((p) => p.startsWith('[\\bibinfo')),
+        head,
+      ).toEqual(PAIRS)
       expect(textOf(ps), head).toContain('Ann Lee')
     }
   })

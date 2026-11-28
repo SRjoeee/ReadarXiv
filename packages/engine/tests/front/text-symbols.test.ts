@@ -45,8 +45,11 @@ const phs = (u: { pieces: Piece[] }) => u.pieces.filter((p) => p.t === 'ph').map
 const one = (body: string, preamble = '') => unitsOf(body, preamble)[0]!
 
 describe("the front end's whole table of text symbols is text inside a unit (F9 (d))", () => {
-  it("is one list with the table: every entry but `\\_` (the identifier rule's) and the kernel's letters (letters of their word)", () => {
-    const letters = ['o', 'O', 'ss', 'ae', 'AE', 'oe', 'OE', 'aa', 'AA', 'l', 'L']
+  it("is one list with the table: every entry but `\\_` (the identifier rule's) and the kernel's letters (letters of their word, by Unicode's general category L)", () => {
+    const letters = Object.entries(TEXT_SYMBOLS)
+      .filter(([k, c]) => /^\\[A-Za-z]+$/.test(k) && /^\p{L}$/u.test(c))
+      .map(([k]) => k.slice(1))
+    expect(letters.filter((n) => Object.hasOwn(TODAY, `\\${n}`)).sort()).toEqual(['AA', 'AE', 'L', 'O', 'OE', 'aa', 'ae', 'l', 'o', 'oe', 'ss'])
     expect([...TEXT_CHARACTERS.keys(), ...letters, '_'].map((n) => `\\${n}`).sort()).toEqual(Object.keys(TEXT_SYMBOLS).sort())
     for (const [n, c] of TEXT_CHARACTERS) expect(TEXT_SYMBOLS[`\\${n}`], n).toBe(c)
   })
