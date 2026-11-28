@@ -277,3 +277,65 @@ describe("the review round's cases: a boundary only where TeX executes it, and n
     ).toEqual([{ kind: 'para', text: 'Words before the formula and words after it.', phs: ['\\be\nx = y\n\\ee'] }])
   })
 })
+
+// The second review round's four cases (F4's E5 carries them, each Codex's probe on content of our own): the boundary reading
+// follows TeX's order inside the environment too, keeps the prose a closing macro sets before its \end, reads a definitions
+// file each time the paper inputs it, and takes only the written \end for one.
+describe("the second review round's cases: TeX's order, the prose kept, every \\input read, the written \\end alone", () => {
+  const THM = '\\newtheorem{thm}{Theorem}\n\\newcommand{\\ethm}{\\end{thm}}\n'
+  const kinds = (body: string, preamble: string) => read(body, preamble).map((u) => [u.kind, u.text])
+  it('a closing macro redefined inside the environment before its call closes nothing there', () => {
+    const units = kinds('\\begin{thm} First theorem words. \\renewcommand{\\ethm}{E} \\ethm More theorem words.\n\\end{thm}\nAfter it.', THM)
+    expect(units.filter(([k]) => k === 'theorem').map(([, t]) => t).join(' ')).toContain('More theorem words.')
+    expect(units.filter(([k]) => k === 'para').map(([, t]) => t)).toEqual(['After it.'])
+  })
+  it('a closing macro defined inside the environment before its call closes it there (the control)', () => {
+    expect(kinds('\\begin{thm} First theorem words. \\renewcommand{\\ethm}{\\end{thm}} \\ethm\nAfter it.', '\\newtheorem{thm}{Theorem}\n\\newcommand{\\ethm}{E}\n')).toEqual([
+      ['theorem', 'First theorem words.'],
+      ['para', 'After it.'],
+    ])
+  })
+  it('a closing macro that sets prose of its argument before its \\end keeps that prose in a unit', () => {
+    const units = kinds(
+      '\\begin{quote} First quoted words. \\finishquote{The final quoted sentence.} After the quote.\n\nThe next paragraph.',
+      '\\newcommand{\\finishquote}[1]{#1\\end{quote}}\n',
+    )
+    expect(units.map(([, t]) => t).join(' ')).toContain('The final quoted sentence.')
+  })
+  it("a display's closing macro that sets more of the formula before its \\end closes it, one display (the control)", () => {
+    expect(read('Words before the formula\n\\begin{equation} x = y \\eeq\nand words after it.', '\\newcommand{\\eeq}{\\nonumber\\end{equation}}\n')).toEqual([
+      { kind: 'para', text: 'Words before the formula and words after it.', phs: ['\\begin{equation} x = y \\eeq'] },
+    ])
+  })
+  it("a theorem's closing macro that sets no prose before its \\end closes it (the control: `\\qed\\end{thm}`)", () => {
+    expect(kinds('\\begin{thm} Every graph here is fine.\n\\ethm\nThen the text goes on.', '\\newtheorem{thm}{Theorem}\n\\newcommand{\\ethm}{\\qed\\end{thm}}\n')).toEqual([
+      ['theorem', 'Every graph here is fine.'],
+      ['para', 'Then the text goes on.'],
+    ])
+  })
+  const files = (main: string, more: Record<string, string>) =>
+    openPaper(new Map([['main.tex', enc(main)], ...Object.entries(more).map(([k, v]) => [k, enc(v)] as [string, Uint8Array])]))
+      .units.map((u) => ({ kind: u.kind, text: textOf({ pieces: u.pieces as Piece[] }), phs: (u.pieces as Piece[]).filter((p) => p.t === 'ph').map((p) => p.src) }))
+  const DEFS = '\\def\\be{\\begin{equation}}\n\\def\\ee{\\end{equation}}\n'
+  it('a definitions file the preamble inputs twice is read each time, as TeX executes each \\input', () => {
+    expect(files(doc('Words before \\be x=y \\ee and words after.', '\\input{defs}\n\\def\\be{B}\n\\input{defs}\n'), { 'defs.tex': DEFS })).toEqual([
+      { kind: 'para', text: 'Words before and words after.', phs: ['\\be x=y \\ee'] },
+    ])
+  })
+  it('a package loaded twice is read once, as LaTeX loads it (the control)', () => {
+    const units = files(doc('Words before \\be x=y \\ee and words after.', '\\usepackage{mine}\n\\def\\be{B}\n\\usepackage{mine}\n'), { 'mine.sty': DEFS })
+    expect(units.map((u) => u.phs.join(' '))).not.toContain('\\be x=y \\ee')
+  })
+  type Closing = Piece & { closes?: number }
+  const closesOf = (body: string, preamble: string) =>
+    (openPaper(new Map([['main.tex', enc(doc(body, preamble))]])).units.flatMap((u) => u.pieces as Closing[]).find((p) => p.t === 'ph') as Closing | undefined)?.closes
+  it('a display closed by a macro whose name begins with `end` has its close where that call begins, as one named otherwise', () => {
+    const body = (m: string) => `Words before the formula\n\\begin{equation} x = y. \\${m}\nand words after it.`
+    const by = closesOf(body('ee'), '\\newcommand{\\ee}{\\end{equation}}\n')
+    expect(by).toBeTypeOf('number')
+    expect(closesOf(body('endeq'), '\\newcommand{\\endeq}{\\end{equation}}\n')).toBe(by)
+  })
+  it('a display closed by its written \\end has no close of a macro (the control)', () => {
+    expect(closesOf('Words before the formula\n\\begin{equation} x = y. \\end{equation}\nand words after it.', '')).toBeUndefined()
+  })
+})

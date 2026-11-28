@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { TEXT_CHARACTERS } from '../../src/source/latex-front.ts'
+import { KERNEL_TEXT_SYMBOLS } from '../../src/source/tables.ts'
 import { TEXT_SYMBOLS } from '../../src/source/text-symbols.ts'
+
+// today's 53 entries, as the table held them before the kernel's declarations were read (kept as they are)
+const TODAY: Readonly<Record<string, string>> = {
+  '\\%': '%', '\\&': '&', '\\#': '#', '\\$': '$', '\\_': '_', '\\{': '{', '\\}': '}', '\\textbackslash': '\\', '\\textless': '<',
+  '\\textgreater': '>', '\\textbar': '|', '\\textasciitilde': '~', '\\textasciicircum': '^', '\\textunderscore': '_',
+  '\\textdollar': '$', '\\textbraceleft': '{', '\\textbraceright': '}', '\\textquotesingle': "'", '\\textquotedbl': '"',
+  '\\S': '§', '\\P': '¶', '\\textsection': '§', '\\textparagraph': '¶', '\\dag': '†', '\\ddag': '‡', '\\textdagger': '†',
+  '\\textdaggerdbl': '‡', '\\copyright': '©', '\\textcopyright': '©', '\\textregistered': '®', '\\texttrademark': '™',
+  '\\pounds': '£', '\\textsterling': '£', '\\textdegree': '°', '\\textbullet': '•', '\\textperiodcentered': '·', '\\ldots': '…',
+  '\\dots': '…', '\\textellipsis': '…', '\\textendash': '–', '\\textemdash': '—', '\\o': 'ø', '\\O': 'Ø', '\\ss': 'ß',
+  '\\ae': 'æ', '\\AE': 'Æ', '\\oe': 'œ', '\\OE': 'Œ', '\\aa': 'å', '\\AA': 'Å', '\\l': 'ł', '\\L': 'Ł', '\\slash': '/',
+}
 
 // LaTeX's text symbols are characters of the unit's text (F9 (d)): the front end's whole table of them (TEXT_SYMBOLS), not the
 // eleven it read so before, so that a symbol inside a word or a phrase is no marker that cuts it ("don\textquotesingle t",
@@ -103,6 +116,50 @@ describe("a note's mark right after a word, or alone in a superscript, stays an 
   it('a mark after a space is text: a note key inside a note', () => {
     const u = one('Funded by the agency. \\textdagger Corresponding author of the work.')
     expect(said(u)).toBe('Funded by the agency. †Corresponding author of the work.')
+  })
+})
+
+// The kernel's text symbols (F4's E5): every name LaTeX's kernel declares a text symbol wherever it declares it — in the encodings
+// fonttext.ltx loads (OML, OMS, OT1, T1, TS1; TU for the Unicode engines) and latex.ltx's defaults — is its one character
+// (source/tables.ts, generated from the pinned trees by lab/source/tables.mjs and held to them by the release check's
+// `text-symbols`): a letter (Unicode's general category L) a letter of its word, any other a character of the text. Where the
+// paper defines the name itself it is the paper's macro: a paper's own `\i` (an index set in colour) stays a placeholder. A name
+// some kernel encoding declares otherwise (OT1's `\l`, a bar laid over an l; the default `\textvisiblespace`, a drawn box) is not
+// generated: today's entry, where the table holds one, stays as it is.
+describe("the kernel's text symbols, read from the encodings, by the definition in force (E5)", () => {
+  it('a dotless \\i inside a word is a letter of it, glued or in a group, after an accent too', () => {
+    const u = one('We thank P\\i nar and P{\\i}nar Ka\\c{c}\\i nkaya and Alt\\i nel for their reading.')
+    expect(said(u)).toBe('We thank Pınar and Pınar Kaçınkaya and Altınel for their reading.')
+    expect(phs(u)).toEqual([])
+  })
+  it("T1's letters (\\DJ, \\dj, \\th, \\NG) are letters of their word", () => {
+    const u = one('Players such as \\DJ okovi\\v{c}, \\dj ak, \\th orn and \\NG ole met.', '\\usepackage[T1]{fontenc}')
+    expect(said(u)).toBe('Players such as Đokovič, đak, þorn and Ŋole met.')
+    expect(phs(u)).toEqual([])
+  })
+  it("TS1's signs inside a word or a number are characters of the text", () => {
+    const u = one('A 5\\textmu m film at 3\\texttimes 3 tiles and \\textpm 2 dB of loss.')
+    expect(said(u)).toBe('A 5µm film at 3×3 tiles and ±2 dB of loss.')
+    expect(phs(u)).toEqual([])
+  })
+  it("a paper's own \\i is its macro, not ı (the control)", () => {
+    for (const preamble of ['\\renewcommand{\\i}{\\textit{i}}', '\\def\\i{\\textit{i}}', '\\let\\i\\relax', '\\DeclareTextCommand{\\i}{OT1}{\\textit{i}}']) {
+      const u = one('The index \\i runs over every row of the table.', preamble)
+      expect(phs(u), preamble).toEqual(['\\i'])
+      expect(said(u), preamble).not.toContain('ı')
+    }
+  })
+  it("\\l and \\L stay today's entries, letters of their word: OT1 declares them a command, so the generator does not hold them", () => {
+    expect(KERNEL_TEXT_SYMBOLS).not.toHaveProperty('\\l')
+    expect(KERNEL_TEXT_SYMBOLS).not.toHaveProperty('\\L')
+    expect([TEXT_SYMBOLS['\\l'], TEXT_SYMBOLS['\\L']]).toEqual(['ł', 'Ł'])
+    const u = one('We thank \\L ukasz and Micha\\l{} for their reading.')
+    expect(said(u)).toBe('We thank Łukasz and Michał for their reading.')
+  })
+  it("today's entries are kept as they are, and agree with the generated table wherever it holds them", () => {
+    for (const [k, c] of Object.entries(KERNEL_TEXT_SYMBOLS)) if (Object.hasOwn(TODAY, k)) expect(c, k).toBe(TODAY[k])
+    for (const [k, c] of Object.entries(TODAY)) expect(TEXT_SYMBOLS[k], k).toBe(c)
+    expect(KERNEL_TEXT_SYMBOLS['\\i']).toBe('ı')
   })
 })
 

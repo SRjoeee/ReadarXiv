@@ -162,3 +162,25 @@ describe("a field command's call read by its definition: its arguments, the one 
     expect(textOf(ps)).not.toContain('Ann Lee')
   })
 })
+
+// The review round's case (F4's E5 carries it, Codex's probe on content of our own): a test that the command is undefined runs
+// one of its two branches, the second where the command was defined when TeX met the test; the head's reader took both, the
+// later one replacing the first.
+describe('a definition in the branch of an undefined-test TeX does not run is not in force', () => {
+  const BOTH = '\\@ifundefined{bibinfo}{\\def\\bibinfo#1#2{#2}}{\\def\\bibinfo#1#2{#1}}'
+  const IFX = '\\ifx\\bibinfo\\undefined \\def\\bibinfo#1#2{#2}\\else \\def\\bibinfo#1#2{#1}\\fi'
+  it('undefined at the test: the first branch defines it, the second runs not', () => {
+    for (const head of [BOTH, IFX]) {
+      const ps = bblPieces('', head)
+      expect(ps.filter((p) => p.startsWith('[\\bibinfo')), head).toEqual(PAIRS)
+      expect(textOf(ps), head).toContain('Ann Lee')
+    }
+  })
+  it("defined at the test (the paper's own): the second branch replaces it, the first runs not", () => {
+    for (const head of [BOTH, IFX]) {
+      const t = textOf(bblPieces('\\newcommand{\\bibinfo}[2]{#2}\n', head))
+      expect(t, head).toContain('author')
+      expect(t, head).not.toContain('Ann Lee')
+    }
+  })
+})
