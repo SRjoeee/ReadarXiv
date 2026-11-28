@@ -1,11 +1,17 @@
-// A citation's card, phase 1 (link previews' §3.3-3.5; the approved prototype's compact card with no metadata): the reference's own
-// text, in English, in a scroller of the abstract's type (12.5 px / 1.5, the reading ink, no hyphenation, straight quotes set
-// curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position (one fade,
-// --axt-fade: the head fades in as the first line slides under, the foot out as the end nears, neither pops), the keyboard's
-// ring drawn by the frame round the scroller (the mask would cut it); a Tab stop only where it scrolls; giving way to the room
-// down to three lines. Where SEARCH_URL is set (the owner's (b), held until its reach from mainland China is recorded: Q4), one
-// quiet link at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener. No title, no quiet line, no abstract in phase 1:
-// the card's column keeps a head slot (empty) for phase 2's title and quiet line, which slot in without a redesign.
+// A citation's card (link previews' §3.3-3.5; the approved prototype's compact card). With no cited paper (phase 1's card): the
+// reference's own text, in English, in a scroller of the abstract's type (12.5 px / 1.5, the reading ink, no hyphenation,
+// straight quotes set curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position
+// (one fade, --axt-fade: the head fades in as the first line slides under, the foot out as the end nears, neither pops), the
+// keyboard's ring drawn by the frame round the scroller (the mask would cut it); a Tab stop only where it scrolls; giving way to
+// the room down to three lines. Where SEARCH_URL is set (the owner's (b), held until its reach from mainland China is recorded:
+// Q4), one quiet link at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener.
+// With the cited paper the rule tied to the reference (phase 2: docs/PDF-READER.md §20.8), its head slot holds the title (14 px /
+// 1.3, 600, balanced; the card's one link, ending in the ↗, where the paper has an address; at most two lines, three in the
+// sheet, the ellipsis before the ↗) and the quiet line (authors · year · the identifier, one line: the authors give way, the year
+// and the identifier never; a double click selects the identifier whole), then 7 px, the whole abstract in the same scroller, as
+// the text it is (an arXiv abstract's TeX unrendered: text, never markup); a paper with no abstract is its head alone. All of it
+// English (`lang="en"`), never translated.
+import type { Cite } from '@readarxiv/format/cites'
 import type { PreviewWords } from './previews.ts'
 
 /** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded
@@ -73,18 +79,111 @@ export function scrollerOf(p: HTMLElement): { frame: HTMLElement; scroller: HTML
   }
 }
 
-/** the card of a reference with no metadata: its text, and the search link where one is given */
-export function cardOf(o: { text: string; search: string | null; words: PreviewWords; open?(url: string): void }): {
+/** a cited paper as its card shows it: the title, where it opens (null: no address, open item 3), the quiet line's authors and
+ *  the rest (year and identifier, never cut), the identifier as shown (null: none), the abstract (null: none) */
+export interface CardMeta {
+  title: string
+  href: string | null
+  authors: string
+  rest: string
+  id: string | null
+  abstract: string | null
+}
+
+/** a cite's quiet line (UI.md's Q-1 to Q-5): `authors` the first three surnames, then " +N" for the rest of its count; `rest`
+ *  " · 2016 · arXiv:1607.06450", " · 2015 · doi:10.1038/nature14539" (a DOI alone), " · 2009" (neither id), the year left out
+ *  where unknown; `id` the identifier as it stands in `rest`'s end (an arXiv id first, the paper's own there) */
+export function quietOf(c: Cite): { authors: string; rest: string; id: string | null } {
+  const more = c.count - c.authors.length
+  const authors = c.authors.join(', ') + (more > 0 ? ` +${more}` : '')
+  const id = c.arxiv ? `arXiv:${c.arxiv}` : c.doi ? `doi:${c.doi}` : null
+  const rest = [c.year === null ? null : String(c.year), id]
+    .filter((x) => x !== null)
+    .map((x) => ` · ${x}`)
+    .join('')
+  return { authors, rest, id }
+}
+
+/** where a cite's title goes (L9): an arXiv id to the host's reader of it (`paperAddress`), else arXiv's abstract page; a DOI alone
+ *  to its page at doi.org, each segment of its path percent-encoded; neither: null (open item 3) */
+export function paperHref(c: Cite, paperAddress?: (id: string) => string): string | null {
+  if (c.arxiv) return paperAddress ? paperAddress(c.arxiv) : `https://arxiv.org/abs/${c.arxiv}`
+  if (c.doi) return `https://doi.org/${c.doi.split('/').map(encodeURIComponent).join('/')}`
+  return null
+}
+
+/** a cite as its card shows it */
+export const metaOf = (c: Cite, paperAddress?: (id: string) => string): CardMeta => ({
+  title: c.title,
+  href: paperHref(c, paperAddress),
+  ...quietOf(c),
+  abstract: c.abstract,
+})
+
+/** the title's lines at most [approved, D §3.3]: on the card, and in the sheet */
+const TITLE_LINES = { card: 2, sheet: 3 } as const
+/** a title's line where the computed style gives none, px: 14 px at 1.3 */
+const TITLE_LH = 18.2
+
+/** text ending in the card's glyph: its last word and the glyph never part (P5 app.js:334) */
+function tailed(node: HTMLElement, text: string, arrow: boolean): void {
+  node.replaceChildren()
+  const words = text.trim().split(/\s+/)
+  const last = words.pop() ?? ''
+  if (words.length) node.append(document.createTextNode(`${words.join(' ')} `))
+  const t = document.createElement('span')
+  t.className = 'axt-pv-tail'
+  t.append(document.createTextNode(last))
+  if (arrow) t.append(northEast())
+  node.append(t)
+}
+/** a title held to its lines, cut at a word with the ellipsis before the glyph (CSS line-clamp would cut the glyph: P5
+ *  app.js:344); where it is cut, the whole title is the link's name */
+function clamp(node: HTMLElement, text: string, lines: number, arrow: boolean): void {
+  tailed(node, text, arrow)
+  node.removeAttribute('aria-label')
+  const lh = Number.parseFloat(getComputedStyle(node).lineHeight) || TITLE_LH
+  const max = lh * lines + 2
+  if (node.scrollHeight <= max) return
+  const words = text.trim().split(/\s+/)
+  const cut = (n: number) =>
+    `${words
+      .slice(0, n)
+      .join(' ')
+      .replace(/[,.;:]$/, '')}…`
+  let lo = 1,
+    hi = words.length - 1
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    tailed(node, cut(mid), arrow)
+    if (node.scrollHeight <= max) lo = mid
+    else hi = mid - 1
+  }
+  tailed(node, cut(lo), arrow)
+  if (node.tagName === 'A') node.setAttribute('aria-label', text)
+}
+
+/** the card of a reference: its cited paper's head and abstract where `meta` is given, else its own text and the search link
+ *  where one is given; `sheet`: in the narrow sheet (the title is text there, the sheet's button opens the paper) */
+export function cardOf(o: {
+  text: string
+  search: string | null
+  meta?: CardMeta | null
+  sheet?: boolean
+  words: PreviewWords
+  open?(url: string): void
+}): {
   el: HTMLElement
   described: HTMLElement
   fit(room: number): void
 } {
   const el = document.createElement('div')
   el.className = 'axt-pv-card'
-  // (phase 2's head: the title and the quiet line; empty in phase 1)
+  // (the head: the cited paper's title and quiet line; empty where there is none)
   const head = document.createElement('div')
   head.className = 'axt-pv-head'
-  head.hidden = true
+  head.hidden = !o.meta
+  if (o.meta) return metaCard(el, head, o.meta, o)
   const p = document.createElement('p')
   p.className = 'axt-pv-ref'
   p.lang = 'en'
@@ -115,6 +214,89 @@ export function cardOf(o: { text: string; search: string | null; words: PreviewW
       s.scroller.style.maxHeight = ''
       const over = el.offsetHeight - room
       s.fit(over)
+    },
+  }
+}
+
+/** the card of a cited paper: its head (the title, the quiet line), then its abstract in the scroller where it has one */
+function metaCard(
+  el: HTMLElement,
+  head: HTMLElement,
+  m: CardMeta,
+  o: { sheet?: boolean; open?(url: string): void },
+): { el: HTMLElement; described: HTMLElement; fit(room: number): void } {
+  const href = o.sheet ? null : m.href
+  const title = document.createElement(href ? 'a' : 'p')
+  title.className = 'axt-pv-title'
+  title.lang = 'en'
+  const text = curly(m.title)
+  tailed(title, text, !!href)
+  if (href && title instanceof HTMLAnchorElement) {
+    title.href = href
+    title.target = '_blank'
+    title.rel = 'noopener noreferrer'
+    // (opened by the reader's opener in a new tab; the reader's page never navigates)
+    const go = (e: Event) => {
+      e.preventDefault()
+      o.open?.(href)
+    }
+    title.addEventListener('click', go)
+    title.addEventListener('auxclick', (e) => {
+      if ((e as MouseEvent).button === 1) go(e)
+    })
+  }
+  const by = document.createElement('p')
+  by.className = 'axt-pv-by'
+  by.lang = 'en'
+  const au = document.createElement('span')
+  au.className = 'axt-pv-au'
+  au.textContent = m.authors
+  const rest = document.createElement('span')
+  rest.className = 'axt-pv-rest'
+  if (m.id && m.rest.endsWith(m.id)) {
+    const id = document.createElement('span')
+    id.className = 'axt-pv-aid'
+    id.textContent = m.id
+    rest.append(document.createTextNode(m.rest.slice(0, m.rest.length - m.id.length)), id)
+  } else rest.textContent = m.rest
+  by.append(au, rest)
+  head.append(title, by)
+  el.append(head)
+  // (a double click on the identifier selects it whole, arXiv:1607.06450, not the platform's word under the pointer: the
+  // prototype's one override of the platform, D §3.4)
+  el.addEventListener('dblclick', (e) => {
+    const id = (e.target as Element | null)?.closest?.('.axt-pv-aid')
+    if (!id) return
+    const range = document.createRange()
+    range.selectNodeContents(id)
+    const sel = document.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+  })
+  let s: ReturnType<typeof scrollerOf> | null = null
+  let described: HTMLElement = by
+  if (m.abstract) {
+    const abs = document.createElement('p')
+    abs.className = 'axt-pv-abs'
+    abs.lang = 'en'
+    abs.textContent = curly(m.abstract.replace(/\s+/g, ' ').trim())
+    s = scrollerOf(abs)
+    el.append(s.frame)
+    described = abs
+  }
+  let clamped = false
+  return {
+    el,
+    described,
+    fit(room: number) {
+      // (the title held to its lines once laid out: the card's width does not change while it stands)
+      if (!clamped) {
+        clamped = true
+        clamp(title, text, o.sheet ? TITLE_LINES.sheet : TITLE_LINES.card, !!href)
+      }
+      if (!s) return
+      s.scroller.style.maxHeight = ''
+      s.fit(el.offsetHeight - room)
     },
   }
 }

@@ -14547,12 +14547,14 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   citation's card is anchored to its whole bracket (the links of one owner's one element on the page: `Link.owner` on the left
   and on a right page not laid, `Page.links`' fifth member on a laid one), its bottom at least its line's foot under a raised
   number; moving along the bracket swaps its content in place, with no motion.
-- **The card** (`card.ts`, `reference-text.ts`; phase 1): the reference's own text in English (its unit's text pieces, each
-  element by its copy text as the part states it, never its TeX source; an element of none counted), 12.5 px / 1.5 in the
-  reading ink, seven lines in view and the rest scrolling, each end fading by the scroll's position (20 px), a Tab stop only
-  where it scrolls, giving way to the room down to three lines. Its search link at the foot only once `SEARCH_URL` is set
-  (none in phase 1). Text behaves as text: a selection in it or a drag begun in it keeps it; a press elsewhere clears that
-  selection and lets it go.
+- **The card** (`card.ts`, `reference-text.ts`): where the citation file ties a cited paper to the reference (§20.8), its
+  title (the card's one link, ending in its ↗, where the paper has an address), its quiet line (authors · year · the
+  identifier) and its whole abstract in the scroller below; else (phase 1's card) the reference's own text in English (format's
+  `referenceText`: its unit's text pieces, each element by its copy text as the part states it, never its TeX source; an
+  element of none counted), 12.5 px / 1.5 in the reading ink, seven lines in view and the rest scrolling, each end fading by the
+  scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
+  the foot only once `SEARCH_URL` is set (none yet). Text behaves as text: a selection in it or a drag begun in it keeps it; a
+  press elsewhere clears that selection and lets it go.
 - **A crop** (`crop.ts`): the target's box on A, on a laid right page widened by the drawn extent (`Laid.extent`, §20.6) of each
   member laid there whose every line on A stands inside it (its ink across and its baseline: the head states a float's box by
   its ink, which a caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
@@ -14661,8 +14663,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's
   ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
   modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
-  over an 8 % dim, the same content, one row of buttons: the search (UI.md S-R-31, only once `SEARCH_URL` is set) then the
-  go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap.
+  over an 8 % dim, the same content, one row of buttons: for a citation the cited paper's (UI.md S-R-35, filled, where its
+  cite has an address: it opens where the card's title goes) or else the search (S-R-31, only once `SEARCH_URL` is set), then
+  the go-to button (S-R-30), which jumps and closes it; an arXiv address in the reference list with a card has the paper's
+  alone, and one with none opens its address on the tap. A link with no target jumps on a tap.
 - **To assistive technology** a preview is a tooltip of its link: `role="tooltip"`, the link `aria-describedby` it while it is
   open, never `aria-expanded`, the focus never moved by its showing; Tab from the link goes into it, past its last stop to the
   next link (closing it), Shift+Tab back. A crop is `role="img"` named by its label (UI.md S-R-33).
@@ -14696,4 +14700,5 @@ they are prepared again at this engine).
 Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
 (packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity
 alone; forced colours draw the surfaces as `Canvas` with a `CanvasText` border. Nothing new is fetched but a target page's part
-from our own storage, which the reader fetches anyway on reaching that page, asked at the pointer's first entry on a link to it.
+from our own storage, which the reader fetches anyway on reaching that page, asked at the pointer's first entry on a link to it,
+and once a session the layer's citation file, beside the reference page's part at the first entry on a citation (§20.8).

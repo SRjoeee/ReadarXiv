@@ -27,6 +27,7 @@ const words = {
   reset: 'Reset size',
   go: 'Go to',
   search: 'S',
+  read: 'R',
 }
 afterEach(() => {
   document.body.innerHTML = ''

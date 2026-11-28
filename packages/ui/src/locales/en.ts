@@ -361,6 +361,7 @@ const R: Locale['R'] = {
   preview: {
     go: 'Go to',
     search: 'Search for this paper',
+    read: 'Read the paper',
     keep: label => `${label}: keep on screen`,
     close: label => `Close ${label}`,
     reset: 'Reset size',

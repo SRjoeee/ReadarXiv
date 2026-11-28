@@ -3,10 +3,12 @@
 // with a target opens its preview from the bottom as a native modal dialog (showModal: the focus held in it, the page inert, the
 // system's back gesture and Esc close it; closedby="any" for a tap outside where the browser has it, the guide's pointer-position
 // fallback elsewhere), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
-// the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: the search (UI.md
-// S-R-31: filled, only where the card's search is set) then the go-to button (S-R-30: quiet, always last) for a citation; the
-// go-to button alone for a float, a display, a section or a note. Named by its target's label (never by the bibliography's word
-// for a citation's: the design's §3.13).
+// the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: for a citation the
+// cited paper's (UI.md S-R-35: filled, first, where its cite has an address) or else the search (S-R-31: filled, only where the
+// card's search is set), then the go-to button (S-R-30: quiet, always last); the go-to button alone for a float, a display, a
+// section or a note; the paper's alone for an arXiv address in the reference list (it has no place in the paper to go to), whose
+// tap opens the address itself where it has no card (the tap was the sheet's). Named by its target's label (never by the
+// bibliography's word for a citation's: the design's §3.13).
 import type { Target } from '@readarxiv/format'
 import type { Side } from '../panes/panes.ts'
 import { keepZoomFromPage } from '../zoom-gesture.ts'
@@ -62,7 +64,11 @@ export function createSheet(o: {
         .content({ link, target, sheet: true, max: { width: w - 32 - 24, height: h * 0.52 }, signal: ac.signal })
         .then((c) => {
           if (current !== mine || !c) {
-            if (current === mine) current = null
+            if (current === mine) {
+              current = null
+              // (a link out with no card: its tap opens it, as a link out's does)
+              if (link.url) o.open(link.url)
+            }
             return
           }
           dialog.setAttribute('aria-label', c.label)
@@ -81,16 +87,23 @@ export function createSheet(o: {
             acts.append(b)
           }
           const words = o.words()
-          const url = target[1] === 'reference' ? o.search(target, link) : null
-          if (url)
+          const read = c.href
+          const url = read === undefined && target[1] === 'reference' ? o.search(target, link) : null
+          if (read)
+            button(words.read, true, () => {
+              close()
+              o.open(read)
+            })
+          else if (url)
             button(words.search, true, () => {
               close()
               o.open(url)
             })
-          button(words.go, false, () => {
-            close()
-            o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
-          })
+          if (!link.url)
+            button(words.go, false, () => {
+              close()
+              o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
+            })
           dialog.append(body, acts)
           o.root.append(dialog)
           dialog.addEventListener('close', () => {

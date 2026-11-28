@@ -39,6 +39,9 @@ const ADDED: readonly string[] = [
   // S-R-34: a kept panel's percentage, named to reset its size (2026-11-28; zh-CN the owner's approved prototype's, the rest
   // for his approval: UI.md lists them)
   'R.preview.reset',
+  // S-R-35: the narrow sheet's button for a cited paper with an address (link previews, phase 2; 2026-11-29: every pack's
+  // words the owner approved in the plan's strings' table)
+  'R.preview.read',
 ]
 
 describe('the string catalogue', () => {

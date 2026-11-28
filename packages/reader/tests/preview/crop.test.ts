@@ -92,6 +92,7 @@ describe('cropContent', () => {
     reset: 'Reset size',
     go: 'Go to',
     search: 'S',
+    read: 'R',
   }
   const stand = (o: { laid: Page | null; region: HTMLElement | null; original: HTMLElement | null }) => {
     const lay = vi.fn(async (_n: number, _signal: AbortSignal) => o.laid)

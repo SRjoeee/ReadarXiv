@@ -56,6 +56,7 @@ const words = {
   reset: 'Reset size',
   go: 'Go to',
   search: 'S',
+  read: 'R',
 }
 const AREA = { width: 1400, height: 900 }
 

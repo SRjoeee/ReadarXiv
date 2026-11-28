@@ -414,6 +414,7 @@ const R = {
   preview: {
     go: '前往', // S-R-30
     search: '搜索这篇论文', // S-R-31
+    read: '阅读全文', // S-R-35
     keep: (label: string): string => `${label}：留在屏幕上`, // S-R-32
     close: (label: string): string => `关闭${label}`, // S-R-32
     reset: '恢复原始大小', // S-R-34: the kept panel's percentage, named for what its press does
