@@ -5,11 +5,11 @@
 //
 // Settle, then go on. Whatever a request came to (its units read, a refusal, a reply not readable, no answer), its
 // settlement is waited for before anything follows it: its units are yielded, its fault thrown, the batch asked again,
-// only once the ledger has taken the settlement, it has failed, or `settleMs` has passed (SPEND_MS, and never past the
-// chain's own timer); the call's abort alone ends the wait sooner. So the chain's next request for these units (a retry, a
-// half, a re-ask) is reserved after the ledger has heard of the last one, and no answer from the ledger holds nothing for
-// long. A settlement that fails or does not answer in time is not told again: the ledger keeps the reservation as it holds
-// it (reserved at its worst case until its window ends, the safe side).
+// only once the ledger has taken the settlement, it has failed, or SPEND_MS has passed, and never past the request's last
+// moment (half of this adapter's timer's lead before the chain's own timer) or the call's abort. So the chain's next
+// request for these units (a retry, a half, a re-ask) is reserved after the ledger has heard of the last one, and no
+// answer from the ledger holds nothing for long. A settlement that fails or does not answer in time is not told again:
+// the ledger keeps the reservation as it holds it (reserved at its worst case until its window ends, the safe side).
 //
 // Requests multiply where layers retry. A request that is sent and gets no answer is sent at most twice: each such fault
 // carries `tries: 2`, and this adapter's own timer ends the wait before the chain's (`callMs`), whether or not the host's
@@ -192,12 +192,9 @@ export function llm(o: LlmOptions): Translator {
   /** a pause the chain's last translator does not wait out (chain.ts patienceOf: ATTEMPTS tries of its `callMs`), so its
    *  units come back unavailable rather than asked again one at a time */
   const pastPatience = ATTEMPTS * limits.callMs + 1
-  /** how long before the chain's `callMs` this adapter's own timer ends a request */
+  /** how long before the chain's `callMs` this adapter's own timer ends a request; a settlement is waited for no later
+   *  than half of it before, so never past the chain's own timer, whose fault is worth three tries */
   const ahead = Math.min(AHEAD_MS, limits.callMs / 2)
-  /** a settlement is waited for this long at most: the spend port's bound, and never past the chain's own timer (a wait
-   *  begins at the latest when this adapter's own timer ends the request, `ahead` before the chain's, and ends half of it
-   *  before), whose fault is worth three tries */
-  const settleMs = Math.min(SPEND_MS, ahead / 2)
   /** the ledger told: true once it has taken the settlement, false where it failed (never rejects) */
   const settle = (id: string, outcome: Settlement): Promise<boolean> =>
     Promise.resolve()
@@ -206,16 +203,17 @@ export function llm(o: LlmOptions): Translator {
         () => true,
         () => false,
       )
-  /** settle, then go on: a reservation's one settlement, waited for until it ends, `settleMs` passes or the call aborts
-   *  (not this adapter's own timer: a request it ended is settled too); true only where the ledger took it. A settlement
-   *  that fails or does not answer in time is not told again: the ledger keeps the reservation as it holds it */
-  async function settled(id: string, outcome: Settlement, signal: Signal): Promise<boolean> {
+  /** settle, then go on: a reservation's one settlement, waited for until it ends, SPEND_MS passes or `last` aborts (the
+   *  call's abort, or the request's last moment; not this adapter's own timer: a request it ended is settled too); true
+   *  only where the ledger took it. A settlement that fails or does not answer in time is not told again: the ledger
+   *  keeps the reservation as it holds it */
+  async function settled(id: string, outcome: Settlement, last: Signal): Promise<boolean> {
     const wait = controller()
-    const aborted = whenAborted(signal)
+    const aborted = whenAborted(last)
     try {
       return await Promise.race([
         settle(id, outcome),
-        clock.sleep(settleMs, wait.signal).then(() => false),
+        clock.sleep(SPEND_MS, wait.signal).then(() => false),
         aborted.done.then(() => false),
       ])
     } finally {
@@ -274,17 +272,25 @@ export function llm(o: LlmOptions): Translator {
       const maxTokens = maxTokensOf(wires.reduce((n, w) => n + w.length, 0))
       const body = bodyOf(o.entry, { system, units: wires.map((text, i) => ({ id: String(i), text })), maxTokens })
       const ask = { inTokens: utf8Length(body), maxTokens, hash: sha256Hex(body) }
-      // the request's own signal: the call's, or this adapter's timer, before the chain's
+      // the request's own signal: the call's, or this adapter's timer, before the chain's; and the last moment a
+      // settlement is waited for: the call's abort, or half of the timer's lead before the chain's own timer
       const own = controller()
-      const forward = () => own.abort()
+      const last = controller()
+      const forward = () => {
+        own.abort()
+        last.abort()
+      }
       signal.addEventListener('abort', forward, { once: true })
-      if (signal.aborted) own.abort()
+      if (signal.aborted) forward()
       const timer = controller()
       let timedOut = false
       void clock.sleep(limits.callMs - ahead, timer.signal).then(() => {
         if (timer.signal.aborted) return
         timedOut = true
         own.abort()
+      })
+      void clock.sleep(limits.callMs - ahead / 2, timer.signal).then(() => {
+        if (!timer.signal.aborted) last.abort()
       })
       /** the fault of a wait the signal ended: the call's abort, or this adapter's timer */
       const ended = (what: string): Fault =>
@@ -381,7 +387,7 @@ export function llm(o: LlmOptions): Translator {
           }
           // settle, then go on: nothing follows a request (its units, its fault, the chain's next request, this batch
           // asked again) before its settlement has ended
-          const taken = await settled(ticket.id, done.outcome, signal)
+          const taken = await settled(ticket.id, done.outcome, last.signal)
           if (signal.aborted) throw new Fault('abort', 'aborted', 'llm: aborted')
           if ('units' in done) {
             for (let i = 0; i < wires.length; i++) {

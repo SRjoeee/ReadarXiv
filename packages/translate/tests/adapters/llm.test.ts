@@ -781,8 +781,8 @@ describe('llm: through the chain', () => {
     expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
   })
 
-  // (the adapter's own timer ends a request `ahead` = min(5 s, callMs / 2) before the chain's; a settlement after it is
-  // waited at most min(SPEND_MS, ahead / 2), so the chain's own timer, whose fault is worth three tries, never decides)
+  // (the adapter's own timer ends a request `ahead` = min(5 s, callMs / 2) before the chain's; a settlement is waited for
+  // no later than ahead / 2 before it, so the chain's own timer, whose fault is worth three tries, never decides)
   for (const [callMs, waited] of [
     [3_000, 750],
     [LLM_LIMITS.callMs, SPEND_MS],
