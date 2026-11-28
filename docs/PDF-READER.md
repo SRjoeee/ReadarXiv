@@ -14702,3 +14702,92 @@ Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `
 alone; forced colours draw the surfaces as `Canvas` with a `CanvasText` border. Nothing new is fetched but a target page's part
 from our own storage, which the reader fetches anyway on reaching that page, asked at the pointer's first entry on a link to it,
 and once a session the layer's citation file, beside the reference page's part at the first entry on a citation (§20.8).
+
+### 20.8 A citation's cited paper
+
+Link previews, phase 2: a citation's card shows the cited paper's title, its quiet line (authors · year · the identifier) and
+its whole abstract, wherever a rule ties that paper to the reference for sure; everywhere else it is §20.7's card, the
+reference's own text. Nothing is generated (no model, never Semantic Scholar's `tldr`), and no reader's browser ever calls a
+provider: our server asks, stores and ties; the reader fetches one small file of our own.
+
+**The arrangement.** Our server (the website's cites attempt, private) asks for a paper version's references after its
+prepare: Semantic Scholar's Academic Graph (`/paper/ARXIV:<id>/references`, then `/paper/batch` for the ids the references
+name that its answer lacks, the fields `@readarxiv/engine/cite` `S2_FIELDS` names) and arXiv's API for every arXiv id the
+references name, each provider independently of the other (arXiv's part needs no key or answer of Semantic Scholar's). The
+answers are stored once a paper version, internal and never served. The file is made from whatever answers are in hand and
+made again as each arrives: one object a prepare, in the prepare's directory, named by its SHA-256 and served as every object
+of it is (immutable), deleted with that directory. The paper's document names it, `layer.cites` (a `Ref`; format's
+`PaperDoc`, `v: 1`: a reader of before strips it), only where it is of the layer that serves and of the rule the deploy ties
+by; else it names none, and every card is §20.7's.
+
+**The file** (`@readarxiv/format/cites`, `CITES_FORMAT` 1): per reference unit tied, ascending, once each, its `Cite`: the
+title as the record writes it, the first three authors' surnames as written and their count, the year, the arXiv id (no
+version), the DOI, the abstract where it has one of at most 12,000 characters (one longer is left out, never cut), each
+field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `title`); when each provider was asked
+(`asked`, null for one not asked, of which then no field may stand: a file of arXiv's answer alone has `s2` null); the
+identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
+4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
+
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 1, held by its golden's digest): pure, no clock, no network; a
+doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
+entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
+those its text, its elements' and groups' TeX and its links' addresses name. A record is one entry of a provider's answer
+(arXiv's read in the same shape, its paperId `ARXIV:<id>`); one call of the rule is one provider's, which every field it ties
+names. A record the withheld list names is dropped; one with no paperId (Semantic Scholar's reading of a reference it matched
+to no paper) is never tied and still takes part in every guard. (1) Id pairs, one to one: a record whose ids exactly one
+reference names, that reference's ids carried by that record alone, tied where a surname of the record stands in the
+reference's text (whole words, in the fold: NFKD, marks dropped, lower case, every run of other characters one space); a pair
+whose surname fails goes on to (2). (2) Titles, over what (1) left: a record whose title stands in exactly one reference that
+no other record's title claims, then the same surname test. Candidates for a title come from an index of the references'
+words (its rarest word's), so the work is not records times references (600 by 600: under 50,000 comparisons). Measured over
+the research's saved answers of 148 papers with no key (the pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`):
+4,429 references of 106 papers with a reference target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the
+id truth, every one-to-one id pair tied again with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a
+reference whose own printed id is another paper's (with the ids the rule ties each record by its title to the reference that
+prints it); four different works of the same title as a reference's (a textbook's) not tied, by the surname. The keyed run
+over fresh papers (the plan's pass mark: 0 wrong in the id truth and in a person's read of 100 title ties) is the lead's.
+
+**In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
+document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked
+again). At the first entry (the pointer or the keyboard's focus) on a citation of the session the file is asked, beside the
+reference page's part, through the reader's own client (bounded by the length the document names, held to its digest), parsed
+once, its cites by unit in a map; a fetch that failed is forgotten and asked again at the next entry, never by a timer; bytes
+that do not read as the file are none. A reader who never hovers a citation fetches nothing. A card waits for the file at most
+`CITE_WAIT_MS` (400 ms) from the pointer's entry once its part is in hand, then shows the reference's own text, which stands:
+a card is never swapped by the file's late arrival, and the next show of the link uses it. What the card shows:
+
+| The file | The reference's entry | The card |
+|---|---|---|
+| none named, not in hand by the wait, or one that does not read | — | §20.7's: the reference's own text |
+| in hand | absent | §20.7's |
+| in hand | present, with an abstract | the title (the one link, ending in its ↗), the quiet line, the abstract in the scroller (seven lines, the rest scrolling, the fade) |
+| in hand | present, no abstract | the title and the quiet line alone |
+| in hand | present, neither an arXiv id nor a DOI | the title as plain text (no ↗, no link), the quiet line authors · year, the abstract |
+
+The title is 14 px / 1.3, weight 600, balanced, at most two lines on the card and three in the sheet, cut at a word with the
+ellipsis before its ↗ where it is longer (the approved prototype's way: CSS's line clamp would cut the glyph; the whole title
+is then the link's accessible name); 2 px; the quiet line, 12 px / 1.35 in the second ink, one line, tabular figures, its
+authors' side giving way with an ellipsis, the year and the identifier never cut (`Ba, Kiros, Hinton · 2016 ·
+arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
+on the identifier selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
+(`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
+are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`: the
+website's `/abs/<id>`, the extension's arXiv PDF page with `#readarxiv`; a host that gives none, arXiv's abstract page), or to
+a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is
+described by the abstract where there is one, else by the quiet line. The narrow sheet's first and filled button for a cite
+with an address is UI.md S-R-35 (it opens where the title goes; the title is text there), the go-to button last. An arXiv
+abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
+by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version); its click opens the address as any link out; its sheet
+has the paper's button alone, and with no card its tap opens the address. Any other address, or a reference with no cite, has
+no preview.
+
+**The extension** keeps the file as any object of the prepare's directory, and keeps the paper's document again when its
+file moves under the same catalog (`src/pdf-reader/host/stored-fetch.ts`: a kept paper opened offline keeps its cards' cited
+papers). Its privacy policy names the files of the papers a paper cites among what it downloads (`PRIVACY.md`); nothing new is
+sent, and its fetch reaches no new origin.
+
+**What it costs, measured.** The reader: one request a session, only at a hover over a citation (the harness's `cites:`
+checks: none at open, none at a crop's hover, one over a sweep of every citation on both panes, nothing from any other
+origin). The file: the fixture's 2,940 bytes (three cites); over the dry run's 101 files 38 KB raw and 13.7 KB gzip on
+average, 152 KB and 50.7 KB at most. The tie: 144 ms over the 148 papers, 9 ms the largest. Not measured: the time from a
+layer to its file on our server, which the website's record states.
