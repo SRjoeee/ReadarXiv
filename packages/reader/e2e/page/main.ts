@@ -1271,9 +1271,9 @@ const h = {
   },
   /** what the reader's own typesetter made of page n's links (`layer`'s `typeset`): its part's links, each with its fate
    *  (packages/typeset lay/links.ts LinkFate: what became of it), from page n laid again by layPage as typesetLay lays it (the
-   *  rows' target's rules, the toggles' none left, the served Metrics and patterns) over the rows given; that lay's Page.links
-   *  and the committed page's, which are to be the same */
-  linkFatesOf(n: number) {
+   *  rows' target's rules, what the toggles `classes` leave (the defaults where none are given), the served Metrics and patterns)
+   *  over the rows given; that lay's Page.links and the committed page's, which are to be the same */
+  linkFatesOf(n: number, classes: Parameters<typeof leftKinds>[0] = null) {
     const part = h.parts.get(n)
     const served = h.served
     const rows = h.rows
@@ -1283,7 +1283,7 @@ const h = {
     const hyph: Record<string, unknown> = {}
     for (const l of rulesFor(tag).patterns) hyph[l] = served.hyphNow(l) ?? null
     const fates: string[] = []
-    const again = layPage(part, rows, rulesFor(tag, { leave: leftKinds(null) }, hyph), served.metrics, {
+    const again = layPage(part, rows, rulesFor(tag, { leave: leftKinds(classes) }, hyph), served.metrics, {
       linkFates: fates as never,
     })
     return {
