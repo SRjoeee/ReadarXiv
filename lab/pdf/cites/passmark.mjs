@@ -369,6 +369,8 @@ async function paperOf({ pv, label }, o, ask, deps) {
   const tieMs = deps.clock() - t0
   const { ties, fates } = tiesOf(refs, records)
   const tiedRef = new Map(ties.map((t) => [t.ref, t.record]))
+  const tieOfRef = new Map(ties.map((t) => [t.ref, t]))
+  const tieOfRecord = new Map(ties.map((t) => [t.record, t]))
   const truth = idTruthOf(refs, records)
   const inTruth = { refs: new Set(truth.pairsList.map((p) => p[0])), records: new Set(truth.pairsList.map((p) => p[1])) }
   const fillerYield = refs.filter((f, i) => f.arxiv.length > 0 && !(tiedRef.has(i) && records[tiedRef.get(i)].abstract)).length
@@ -403,6 +405,15 @@ async function paperOf({ pv, label }, o, ask, deps) {
       record: recordOut(records[w.record]),
       recordTiedTo: w.recordTiedTo === null ? null : { unit: refs[w.recordTiedTo].unit, text: refs[w.recordTiedTo].text },
       refTiedTo: w.refTiedTo === null ? null : recordOut(records[w.refTiedTo]),
+      // (what the product's rule, the ids visible, made of the reference and of its id's record: the ties a person reads)
+      product: {
+        reference: tieOfRef.has(w.ref)
+          ? { by: tieOfRef.get(w.ref).by, own: tieOfRef.get(w.ref).record === w.record, record: recordOut(records[tieOfRef.get(w.ref).record]) }
+          : null,
+        record: tieOfRecord.has(w.record)
+          ? { by: tieOfRecord.get(w.record).by, unit: refs[tieOfRecord.get(w.record).ref].unit, text: refs[tieOfRecord.get(w.record).ref].text }
+          : null,
+      },
     })),
     tieMs,
     file,
@@ -414,7 +425,7 @@ async function paperOf({ pv, label }, o, ask, deps) {
   }
 }
 
-const COUNT_KEYS = ['references', 'records', 'stubs', 'withheld', 'byId', 'byTitle', 'surnameFailed', 'titleShared', 'claimedTwice', 'withAbstract', 'noId', 'comparisons']
+const COUNT_KEYS = ['references', 'records', 'stubs', 'withheld', 'byId', 'byTitle', 'surnameFailed', 'contradicted', 'titleShared', 'claimedTwice', 'withAbstract', 'noId', 'comparisons']
 
 /** the totals over a group of papers */
 function totalsOf(papers) {
@@ -477,6 +488,13 @@ function knownOf(cases, done) {
 }
 
 const pct = (x) => (x === null ? '–' : `${(x * 100).toFixed(1)} %`)
+/** what the product's rule made of a wrong of the id truth, in words */
+function productOf(w) {
+  const r = w.product.reference
+  const ref = r ? `the reference tied by ${r.by} to ${r.own ? "its id's record" : `“${r.record.title}”`}` : 'the reference tied to nothing'
+  const rec = w.product.record ? `; its id's record tied by ${w.product.record.by} to: ${w.product.record.text}` : ''
+  return `${ref}${rec}`
+}
 
 function markdownOf(report, run) {
   const L = []
@@ -490,7 +508,7 @@ function markdownOf(report, run) {
     L.push(`| ${g} | ${x.papers} | ${x.done} | ${x.noTarget} | ${x.missing} | ${x.unanswered} | ${x.withEntries} | ${x.counts.references} | ${x.counts.byId} | ${x.counts.byTitle} | ${x.counts.withAbstract} | ${pct(x.coverage)} | ${x.counts.noId} | ${x.fillerYield} | ${x.batchYield} | ${x.idTruth.pairs} | ${x.idTruth.correct} | ${x.idTruth.wrong} | ${nt} |`)
   }
   L.push('', `Not tied in the id truth, by class: ${JSON.stringify(t.idTruth.notTied)}.`)
-  L.push(`Guards: surname failed ${t.counts.surnameFailed}, title shared ${t.counts.titleShared}, claimed twice ${t.counts.claimedTwice}; stubs ${t.counts.stubs}; comparisons ${t.counts.comparisons}.`)
+  L.push(`Guards: surname failed ${t.counts.surnameFailed}, contradicted by the reference's own words ${t.counts.contradicted}, title shared ${t.counts.titleShared}, claimed twice ${t.counts.claimedTwice}; stubs ${t.counts.stubs}; comparisons ${t.counts.comparisons}.`)
   if (t.bytes) L.push(`Files: ${t.bytes.files}; raw ${t.bytes.rawMean} B mean, ${t.bytes.rawMax} B max; gzip ${t.bytes.gzipMean} B mean, ${t.bytes.gzipMax} B max.`)
   L.push(`This run: ${run.requests.length} requests (${JSON.stringify(run.byStatus)}), ${run.ms} ms; the ties ${run.tieMs} ms in all, ${run.tieMsMax} ms at most.`, '')
   L.push(`## Every wrong of the id truth (${report.wrong.length})`, '')
@@ -499,6 +517,15 @@ function markdownOf(report, run) {
     L.push(`  - its id's record: ${w.record.title} · ${w.record.authors.slice(0, 3).join(', ')} · ${w.record.year ?? '–'} · ${JSON.stringify(w.record.ids)}`)
     if (w.recordTiedTo) L.push(`  - that record tied (ids hidden) to: ${w.recordTiedTo.text}`)
     if (w.refTiedTo) L.push(`  - the reference tied (ids hidden) to: ${w.refTiedTo.title} · ${w.refTiedTo.authors.slice(0, 3).join(', ')}`)
+    L.push(`  - the product (ids visible): ${productOf(w)}`)
+  }
+  const listed = report.wrong.filter((w) => w.product.reference !== null)
+  L.push('', `## The product's ties where the id's record and the words' record differ (${listed.length} of the ${report.wrong.length} pairs above)`, '')
+  L.push("Each is a card the product's files show for a reference whose printed id and printed words name two records: a person reads every one.", '')
+  for (const w of listed) {
+    const r = w.product.reference
+    L.push(`- ${w.paper} \`${w.unit.slice(0, 12)}\`: ${w.text}`)
+    L.push(`  - tied by ${r.by}${r.own ? " to its id's record" : ''}: ${r.record.title} · ${r.record.authors.slice(0, 3).join(', ')} · ${r.record.year ?? '–'} · ${JSON.stringify(r.record.ids)}`)
   }
   L.push('', `## Known cases (${report.known.length})`, '')
   for (const k of report.known) {
@@ -567,7 +594,7 @@ export async function passmark(o, deps) {
   const groups = {}
   for (const l of [...new Set(papers.map((p) => p.label).filter((l) => l !== null))].sort()) groups[l] = totalsOf(papers.filter((p) => p.label === l))
   const report = {
-    format: 'readarxiv/cites-passmark 1',
+    format: 'readarxiv/cites-passmark 2',
     rule: CITE_RULE,
     ruleDigest: CITE_RULE_DIGEST,
     fields: S2_FIELDS,
@@ -576,6 +603,12 @@ export async function passmark(o, deps) {
     all: totalsOf(papers),
     groups,
     wrong: done.flatMap((p) => p.wrongs),
+    // (of the id truth's wrongs, the references the product's files tie all the same, and those tied to their id's record)
+    productDiffers: {
+      pairs: sum(done.map((p) => p.wrongs.length)),
+      tied: sum(done.map((p) => p.wrongs.filter((w) => w.product.reference !== null).length)),
+      tiedToTheIdsRecord: sum(done.map((p) => p.wrongs.filter((w) => w.product.reference?.own === true).length)),
+    },
     known: knownOf(o.known ?? [], done),
     sample: { pool: pool.length, drawn: sample.length, seed: SAMPLE_SEED },
     papers: papers.map(({ tieMs, file, pool: _, refs, records, ties, fatesList, wrongs, ...p }) => p),

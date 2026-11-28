@@ -61,13 +61,14 @@ const batchA = [record({ paperId: 'a2', title: 'Notes on Hollow Beams', authors:
 const paperB = [
   unit('F. Fir. Cold starts for warm rooms. arXiv:2002.00001.'),
   unit('G. Gum. A paper nobody indexed. arXiv:2002.00002.'),
-  // (a misprinted id: the title of one paper, the id of another, whose title another reference prints)
+  // (a misprinted id: the title of one paper, the id of another, whose title another reference prints; that other paper
+  // shares an author with the misprinting reference, so the surname alone would believe the id)
   unit('J. Chan and Y. Low. Glassnet: windows make strong frames. arXiv:2002.00013.'),
   unit('N. Codd. Lesion maps toward detection. 2019.'),
 ]
 const answerB = refsAnswer([
   { paperId: 'b1', title: 'Cold Starts for Warm Rooms', authors: ['Fay Fir'], arxiv: '2002.00001' },
-  { paperId: 'b3', title: 'Lesion Maps Toward Detection', authors: ['Nell Codd'], arxiv: '2002.00013' },
+  { paperId: 'b3', title: 'Lesion Maps Toward Detection', authors: ['Nell Codd', 'Y. Low'], arxiv: '2002.00013' },
 ])
 const batchB = [null]
 
@@ -366,6 +367,17 @@ describe('the report', () => {
         recordTiedTo: { text: 'N. Codd. Lesion maps toward detection. 2019.' },
       },
     ])
+    // (what the product's files make of it, the ids visible: the reference's printed words contradict its id, so it ties
+    // nothing, and the id's record goes to the reference that prints its title; listed for a person's read)
+    expect(report().wrong[0].product).toEqual({
+      reference: null,
+      record: { by: 'title', unit: paperB[3]!.id, text: 'N. Codd. Lesion maps toward detection. 2019.' },
+    })
+    expect(paper(B).counts.contradicted).toBe(1)
+    expect(report().productDiffers).toEqual({ pairs: 1, tied: 0, tiedToTheIdsRecord: 0 })
+    const md = readFileSync(join(dirs.out, 'report.md'), 'utf8')
+    expect(md).toContain("the product (ids visible): the reference tied to nothing; its id's record tied by title to: N. Codd.")
+    expect(md).toContain("## The product's ties where the id's record and the words' record differ (0 of the 1 pairs above)")
     // (the rule given no id at all)
     const refs = [{ unit: '1'.padStart(64, '0'), text: 'A. Alder. Untitled. arXiv:2001.00001.', arxiv: ['2001.00001'], doi: [] }]
     const truth = idTruthOf(refs, [record({ paperId: 'x', title: 'Never Printed', authors: ['Ann Alder'], arxiv: '2001.00001' })])
