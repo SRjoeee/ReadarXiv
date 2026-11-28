@@ -194,7 +194,8 @@ for (const [name, f] of Object.entries(fixtures)) {
   // (each fixture its own paper: the stand-in routes a paper's original and objects by its id, so two fixtures of one id
   // would be served each other's bytes)
   const twin = Object.entries(indexOf).find(([, x]) => x.seg === seg)
-  if (twin) throw new Error(`fixtures ${twin[0]} and ${name} state the same paper ${seg}: give each its own id (make.mjs)`)
+  if (twin)
+    throw new Error(`fixtures ${twin[0]} and ${name} state the same paper ${seg}: give each its own id (make.mjs)`)
   objects.set(`/api/v2/o/arxiv/${seg}.pdf`, f.pdf)
   for (const file of readdirSync(f.bundle))
     if (/^[0-9a-f]{64}\./.test(file)) objects.set(`/api/v2/o/p/${seg}/fx/${file.split('.')[0]}`, join(f.bundle, file))
