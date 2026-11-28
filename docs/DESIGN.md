@@ -607,14 +607,18 @@ another letter), a reply under 0.2 of a source of 200 characters or more refused
 Anthropic's Messages API or the OpenAI chat form, as the model entry names, with the paper's title and abstract as context
 not to be translated (context rule v1, `llm-shapes.ts`). It names no gateway and holds no key: the host gives the URL, a
 fetch that adds its headers, and a spend port its ledger answers; a request is reserved before it is sent (no answer, no
-request) and settled once (`unsent` for a ticket granted after the adapter stopped waiting for it), and one with no answer
-is sent at most twice: the adapter's own timer ends the wait before the chain's, whether or not the host's transport heeds
-the abort. A refusal the ledger acts on (slow, spent, a key) is asked again, the batch whole, once the ledger has taken its
-settlement (a ledger asked before then would answer the refused key again), through the ledger, which picks another key or
-holds it: at most two requests a `send`, never one a unit; a second such refusal, a hold, or a settlement not taken within
-the spend port's bound (`SPEND_MS`) or before the adapter's own timer ends the request is a pause past the chain's
-patience (never a timeout, which the chain would ask again), so the units come back unavailable and the host asks them
-again in whole batches. The model's own refusal (Anthropic's stop reason `refusal`; a 403 OpenRouter's body says is a moderation or a
+request) and settled once (`unsent` for a ticket granted after the adapter stopped waiting for it). Nothing follows a
+request before its settlement has ended, whatever it came to: its units, its fault, and so the chain's next request for
+its units (a retry, a half, a re-ask) is reserved after the ledger has heard of it. The wait ends when the ledger has
+taken the settlement or it failed, at the spend port's bound (`SPEND_MS`, and never past the chain's own timer), or at
+the call's abort; a settlement not answered is not told again (the ledger keeps the reservation at its worst case until
+its window ends, the safe side). One with no answer is sent at most twice: the adapter's own timer ends the wait before
+the chain's, whether or not the host's transport heeds the abort. A refusal the ledger acts on (slow, spent, a key) is
+asked again, the batch whole, once the ledger has taken its settlement (a ledger asked before then would answer the
+refused key again), through the ledger, which picks another key or holds it: at most two requests a `send`, never one a
+unit; a second such refusal, a hold, a settlement not taken, or one taken after the adapter's own timer ended the request
+is a pause past the chain's patience (never a timeout, which the chain would ask again), so the units come back
+unavailable and the host asks them again in whole batches. The model's own refusal (Anthropic's stop reason `refusal`; a 403 OpenRouter's body says is a moderation or a
 content policy's) is split like a request too large, and the lone unit so refused passes to the next translator (with none
 after it, the chain's runs floor asks the model again for the unit's stretches). A provider's 403 is the key's only where
 its body names an authentication or permission error, so one flagged text never disables a key; a 200 whose body holds

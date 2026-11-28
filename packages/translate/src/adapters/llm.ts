@@ -3,28 +3,28 @@
 // it answers from its ledger. Every request is reserved before it is sent and settled once after; no answer from the
 // port is no request. The request shapes are llm-shapes.ts's, the wire llm-wire.ts's, a refusal read by refusals.ts.
 //
+// Settle, then go on. Whatever a request came to (its units read, a refusal, a reply not readable, no answer), its
+// settlement is waited for before anything follows it: its units are yielded, its fault thrown, the batch asked again,
+// only once the ledger has taken the settlement, it has failed, or SPEND_MS has passed, and never past the request's last
+// moment (half of this adapter's timer's lead before the chain's own timer) or the call's abort. So the chain's next
+// request for these units (a retry, a half, a re-ask) is reserved after the ledger has heard of the last one, and no
+// answer from the ledger holds nothing for long. A settlement that fails or does not answer in time is not told again:
+// the ledger keeps the reservation as it holds it (reserved at its worst case until its window ends, the safe side).
+//
 // Requests multiply where layers retry. A request that is sent and gets no answer is sent at most twice: each such fault
 // carries `tries: 2`, and this adapter's own timer ends the wait before the chain's (`callMs`), whether or not the host's
 // transport heeds the abort, so the chain's own timeout (3 tries) never decides. A refusal the ledger acts on (slow,
-// spent, a key) is asked again, the batch whole, once the ledger has taken its settlement (within SPEND_MS), through the
-// ledger, which picks another key or holds it: at most two requests a `send`, never one a unit. A second such refusal, the
-// ledger's hold, or a settlement not taken in time (SPEND_MS, or before this adapter's own timer ends the request) is a
-// pause past the chain's patience, so the units come back unavailable and the host asks them again in whole batches.
+// spent, a key) is asked again, the batch whole, once the ledger has taken its settlement, through the ledger, which
+// picks another key or holds it: at most two requests a `send`, never one a unit. A second such refusal, the ledger's
+// hold, a settlement not taken in time, or one taken after this adapter's own timer ended the request is a pause past the
+// chain's patience, so the units come back unavailable and the host asks them again in whole batches.
 //
 // The identity names who answers, not the route: the entry's `provider`, `upstream`, `shape` and `model` are hashed, the
 // URL is not. The URL is the host's (its account and its gateway's names, which no identity of this repository holds, and
 // a route's rename must not ask every row again); a deployment that answers otherwise under the same model name is
 // another `provider`, a custom provider's name, never the same name pointed elsewhere.
 import { ATTEMPTS, realClock } from '../chain.ts'
-import {
-  Fault,
-  type Clock,
-  type Fetch,
-  type FetchReply,
-  type Limits,
-  type Signal,
-  type Translator,
-} from '../contract.ts'
+import { Fault, type Clock, type Fetch, type Limits, type Signal, type Translator } from '../contract.ts'
 import { bodyShapeOf, type Refusal, refusalOf } from '../refusals.ts'
 import { sha256Hex } from '../sha256.ts'
 import {
@@ -79,6 +79,9 @@ export const SPEND_DOWN_MS = 60_000
 const AHEAD_MS = 5_000
 /** requests a `send` makes at most: one, and one more, the batch whole, after a refusal the ledger now knows */
 const REQUESTS = 2
+/** what one request came to: what its reservation is settled with, then its units read or its fault (`again`: a refusal
+ *  the ledger acts on, the batch asked again once the ledger has taken it) */
+type Attempt = { outcome: Settlement } & ({ units: ReadonlyMap<string, string> } | { fault: Fault; again?: true })
 
 /** a value as JSON with its objects' keys sorted: two entries that differ only in a key's order are one */
 const canonical = (v: unknown): unknown =>
@@ -189,33 +192,34 @@ export function llm(o: LlmOptions): Translator {
   /** a pause the chain's last translator does not wait out (chain.ts patienceOf: ATTEMPTS tries of its `callMs`), so its
    *  units come back unavailable rather than asked again one at a time */
   const pastPatience = ATTEMPTS * limits.callMs + 1
-  /** settled once; resolves true once the ledger has taken it, false where it failed (never rejects). Waited on only before
-   *  a refused batch is asked again: the ledger answers that reserve from what it knows, the refusal too */
-  const settler = (id: string) => {
-    let done = false
-    return (outcome: Settlement): Promise<boolean> => {
-      if (done) return Promise.resolve(false)
-      done = true
-      return Promise.resolve()
-        .then(() => o.spend.settle(id, outcome))
-        .then(
-          () => true,
-          () => false,
-        )
-    }
-  }
-  /** a settlement's end within SPEND_MS, or before the signal aborts: true only where the ledger took it */
-  async function taken(settled: Promise<boolean>, signal: Signal): Promise<boolean> {
+  /** how long before the chain's `callMs` this adapter's own timer ends a request; a settlement is waited for no later
+   *  than half of it before, so never past the chain's own timer, whose fault is worth three tries */
+  const ahead = Math.min(AHEAD_MS, limits.callMs / 2)
+  /** the ledger told: true once it has taken the settlement, false where it failed (never rejects) */
+  const settle = (id: string, outcome: Settlement): Promise<boolean> =>
+    Promise.resolve()
+      .then(() => o.spend.settle(id, outcome))
+      .then(
+        () => true,
+        () => false,
+      )
+  /** settle, then go on: a reservation's one settlement, waited for until it ends, SPEND_MS passes or `last` aborts (the
+   *  call's abort, or the request's last moment; not this adapter's own timer: a request it ended is settled too); true
+   *  only where the ledger took it. A settlement that fails or does not answer in time is not told again: the ledger
+   *  keeps the reservation as it holds it */
+  async function settled(id: string, outcome: Settlement, last: Signal): Promise<boolean> {
     const wait = controller()
-    const aborted = whenAborted(signal)
-    const got = await Promise.race([
-      settled,
-      clock.sleep(SPEND_MS, wait.signal).then(() => false),
-      aborted.done.then(() => false),
-    ])
-    wait.abort()
-    aborted.off()
-    return got
+    const aborted = whenAborted(last)
+    try {
+      return await Promise.race([
+        settle(id, outcome),
+        clock.sleep(SPEND_MS, wait.signal).then(() => false),
+        aborted.done.then(() => false),
+      ])
+    } finally {
+      wait.abort()
+      aborted.off()
+    }
   }
 
   /** the spend port's answer within SPEND_MS: a ticket, or a Fault (held: a pause past the chain's patience; no answer: no
@@ -243,7 +247,7 @@ export function llm(o: LlmOptions): Translator {
     }
     // (a ticket that comes after the wait is held by nobody: given back unsent as it arrives)
     if ('late' in got)
-      void asked.then((v) => (isTicket(v) ? settler(v.id)({ unsent: true }) : undefined)).catch(() => {})
+      void asked.then((v) => (isTicket(v) ? settle(v.id, { unsent: true }) : undefined)).catch(() => {})
     if (signal.aborted) throw new Fault('abort', 'aborted', 'llm: aborted')
     throw new Fault('cool', 'rate', 'llm: no answer from the ledger', { retryAfterMs: SPEND_DOWN_MS })
   }
@@ -268,23 +272,95 @@ export function llm(o: LlmOptions): Translator {
       const maxTokens = maxTokensOf(wires.reduce((n, w) => n + w.length, 0))
       const body = bodyOf(o.entry, { system, units: wires.map((text, i) => ({ id: String(i), text })), maxTokens })
       const ask = { inTokens: utf8Length(body), maxTokens, hash: sha256Hex(body) }
-      // the request's own signal: the call's, or this adapter's timer, before the chain's
+      // the request's own signal: the call's, or this adapter's timer, before the chain's; and the last moment a
+      // settlement is waited for: the call's abort, or half of the timer's lead before the chain's own timer
       const own = controller()
-      const forward = () => own.abort()
+      const last = controller()
+      const forward = () => {
+        own.abort()
+        last.abort()
+      }
       signal.addEventListener('abort', forward, { once: true })
-      if (signal.aborted) own.abort()
+      if (signal.aborted) forward()
       const timer = controller()
       let timedOut = false
-      void clock.sleep(limits.callMs - Math.min(AHEAD_MS, limits.callMs / 2), timer.signal).then(() => {
+      void clock.sleep(limits.callMs - ahead, timer.signal).then(() => {
         if (timer.signal.aborted) return
         timedOut = true
         own.abort()
+      })
+      void clock.sleep(limits.callMs - ahead / 2, timer.signal).then(() => {
+        if (!timer.signal.aborted) last.abort()
       })
       /** the fault of a wait the signal ended: the call's abort, or this adapter's timer */
       const ended = (what: string): Fault =>
         signal.aborted
           ? new Fault('abort', 'aborted', 'llm: aborted')
           : new Fault('again', 'timeout', `llm: ${what} within ${limits.callMs} ms`, { tries: 2 })
+      /** one request under its ticket, and what its reservation is settled with; never settles anything itself */
+      const attempt = async (ticket: Ticket): Promise<Attempt> => {
+        const got = await until(
+          o.fetch(o.url, {
+            method: 'POST',
+            headers: { ...headersOf(shape), ...ticket.headers },
+            body,
+            signal: own.signal,
+          }),
+          own.signal,
+        )
+        const read = got && (await until(got.v.text(), own.signal))
+        if (!got || !read) throw ended('no answer')
+        const reply = got.v
+        const text = read.v
+        const status = reply.ok ? errorStatusOf(text, reply.status) : reply.status
+        if (status !== null) {
+          const refusal = refusalOf({
+            status,
+            body: text,
+            retryAfter: reply.headers.get('retry-after'),
+            now: clock.now(),
+          })
+          const outcome = { refusal }
+          const what = `llm: ${reply.status}${status !== reply.status ? ` (${status})` : ''} ${refusal.class} (${refusal.who}${refusal.code ? ` ${refusal.code}` : ''}) ${bodyShapeOf(text)}`
+          switch (refusal.class) {
+            case 'slow':
+            case 'spent':
+            case 'key':
+              // (asked again, the batch whole, once the ledger has taken the refusal: it gives another key or holds. Not
+              // taken, it would answer the refused key again: no request, the cool-down, never `again`, which the chain
+              // would ask again)
+              return {
+                outcome,
+                again: true,
+                fault: new Fault('cool', 'rate', what, {
+                  retryAfterMs: Math.max(refusal.retryAfterMs ?? 0, pastPatience),
+                }),
+              }
+            case 'request':
+              return { outcome, fault: new Fault('off', 'model', what) }
+            case 'ours':
+              return { outcome, fault: new Fault('off', 'no-key', what) }
+            case 'size':
+            case 'content':
+              return { outcome, fault: new Fault('pass', 'too-large', what) }
+            default:
+              return { outcome, fault: new Fault('again', 'network', what, { tries: 2 }) }
+          }
+        }
+        const r = replyOf(shape, text)
+        const outcome: Settlement = r.usage ? { usage: r.usage, upstream: r.upstream } : { unknown: true }
+        if (r.stop === 'length')
+          return { outcome, fault: new Fault('pass', 'too-large', 'llm: the reply stopped at its token limit') }
+        // (the model declined the text: split like a request too large, so a lone unit so refused is passed on)
+        if (r.stop === 'refusal')
+          return { outcome, fault: new Fault('pass', 'too-large', 'llm: the model refused the text') }
+        if (!r.units)
+          return {
+            outcome,
+            fault: new Fault('again', 'malformed', `llm: no units in the reply ${bodyShapeOf(text)}`, { tries: 2 }),
+          }
+        return { outcome, units: r.units }
+      }
       try {
         for (let sent = 1; ; sent++) {
           let ticket: Ticket
@@ -294,79 +370,34 @@ export function llm(o: LlmOptions): Translator {
             if (signal.aborted || timedOut) throw ended('no answer from the ledger')
             throw e
           }
-          const settle = settler(ticket.id)
-          let reply: FetchReply
-          let text: string
+          let done: Attempt
           try {
-            const got = await until(
-              o.fetch(o.url, {
-                method: 'POST',
-                headers: { ...headersOf(shape), ...ticket.headers },
-                body,
-                signal: own.signal,
-              }),
-              own.signal,
-            )
-            const read = got && (await until(got.v.text(), own.signal))
-            if (!got || !read) throw ended('no answer')
-            reply = got.v
-            text = read.v
+            done = await attempt(ticket)
           } catch (e) {
             // (it may have reached the model: its reservation is kept whole until its window ends)
-            settle({ unknown: true })
-            if (e instanceof Fault) throw e
-            if (signal.aborted || timedOut) throw ended('no answer')
-            throw new Fault('again', 'network', 'llm: the request failed', { tries: 2 })
-          }
-          const status = reply.ok ? errorStatusOf(text, reply.status) : reply.status
-          if (status !== null) {
-            const refusal = refusalOf({
-              status,
-              body: text,
-              retryAfter: reply.headers.get('retry-after'),
-              now: clock.now(),
-            })
-            const settled = settle({ refusal })
-            const what = `llm: ${reply.status}${status !== reply.status ? ` (${status})` : ''} ${refusal.class} (${refusal.who}${refusal.code ? ` ${refusal.code}` : ''}) ${bodyShapeOf(text)}`
-            switch (refusal.class) {
-              case 'slow':
-              case 'spent':
-              case 'key': {
-                // (asked again, the batch whole, once the ledger has taken the refusal: it gives another key or holds.
-                // A ledger that has not taken it within SPEND_MS, or before this adapter's own timer, would answer the
-                // refused key again: no request, the cool-down, never `again`, which the chain would ask again)
-                if (sent < REQUESTS) {
-                  const known = await taken(settled, own.signal)
-                  if (signal.aborted) throw new Fault('abort', 'aborted', 'llm: aborted')
-                  if (known) continue
-                }
-                throw new Fault('cool', 'rate', what, {
-                  retryAfterMs: Math.max(refusal.retryAfterMs ?? 0, pastPatience),
-                })
-              }
-              case 'request':
-                throw new Fault('off', 'model', what)
-              case 'ours':
-                throw new Fault('off', 'no-key', what)
-              case 'size':
-              case 'content':
-                throw new Fault('pass', 'too-large', what)
-              default:
-                throw new Fault('again', 'network', what, { tries: 2 })
+            done = {
+              outcome: { unknown: true },
+              fault:
+                e instanceof Fault
+                  ? e
+                  : signal.aborted || timedOut
+                    ? ended('no answer')
+                    : new Fault('again', 'network', 'llm: the request failed', { tries: 2 }),
             }
           }
-          const r = replyOf(shape, text)
-          settle(r.usage ? { usage: r.usage, upstream: r.upstream } : { unknown: true })
-          if (r.stop === 'length') throw new Fault('pass', 'too-large', 'llm: the reply stopped at its token limit')
-          // (the model declined the text: split like a request too large, so a lone unit so refused is passed on)
-          if (r.stop === 'refusal') throw new Fault('pass', 'too-large', 'llm: the model refused the text')
-          if (!r.units)
-            throw new Fault('again', 'malformed', `llm: no units in the reply ${bodyShapeOf(text)}`, { tries: 2 })
-          for (let i = 0; i < wires.length; i++) {
-            const said = r.units.get(String(i))
-            if (said !== undefined) yield [i, said] as const
+          // settle, then go on: nothing follows a request (its units, its fault, the chain's next request, this batch
+          // asked again) before its settlement has ended
+          const taken = await settled(ticket.id, done.outcome, last.signal)
+          if (signal.aborted) throw new Fault('abort', 'aborted', 'llm: aborted')
+          if ('units' in done) {
+            for (let i = 0; i < wires.length; i++) {
+              const said = done.units.get(String(i))
+              if (said !== undefined) yield [i, said] as const
+            }
+            return
           }
-          return
+          if (done.again && taken && sent < REQUESTS && !own.signal.aborted) continue
+          throw done.fault
         }
       } finally {
         timer.abort()
