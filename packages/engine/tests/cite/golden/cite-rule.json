@@ -1,0 +1,883 @@
+{
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 40 references and their records, all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "withheld": [
+  "ARXIV:2004.00015",
+  "000000000000000000000000000000000000000f"
+ ],
+ "refs": [
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000001",
+   "text": "A. Alder and B. Birch. Quiet lattices in warm rooms. arXiv:2001.00001v2, 2020."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000002",
+   "text": "C. Cedar. Notes on hollow beams. Journal of Beams 4 (2019) 1-9. doi:10.1000/Beams.4."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000003",
+   "text": "D. Dogwood. A printed title unlike the record. https://doi.org/10.48550/arXiv.2002.00003."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000004",
+   "text": "E. Elm. Strings in a box. Preprint, arXiv:hep-th/9901004."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000005",
+   "text": "F. Fir. Cold starts for warm rooms. Online.",
+   "urls": [
+    "https://arxiv.org/abs/2003.00005"
+   ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000006",
+   "text": "G. Gum and H. Hazel. Slow light through thin glass. In Proceedings of Rooms, 2018."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000007",
+   "text": "I. Ivy. Folding paper lanterns. Lantern Letters, 2017."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000008",
+   "text": "S. Larch and V. Thorn. Convex shapes. Oak Press, 2004."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000009",
+   "text": "J. Juniper. Hollow flow. In Rooms, 2001."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000a",
+   "text": "K. Kapok. Hollow flow, revisited. In Rooms, 2002."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000b",
+   "text": "P. Gardner and M. Wilde. Using quiet halls to model gestures and events. Rooms, 2012."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000c",
+   "text": "L. Linden. Tables of small numbers. Number Press, 1999."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000d",
+   "text": "J. Chan, Y. Low, and Q. Yew. Glassnet: windows make strong frames for room segmentation. arXiv preprint arXiv:2009.00013, 2021."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000e",
+   "text": "N. Codd and V. Rotem. Lesion maps toward melanoma detection 2018: a challenge of the skin collaboration. 2019."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000000f",
+   "text": "M. Maple. Rooms one. arXiv:2004.00012."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000010",
+   "text": "M. Maple. Rooms one, second part. arXiv:2004.00012."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000011",
+   "text": "N. Nutmeg. A withdrawn abstract. arXiv:2004.00015."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000012",
+   "text": "O. Oak. Another withdrawn one. Rooms, 2015."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000013",
+   "text": "Quiet manuals for rooms. Rooms Inc., 2010."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000014",
+   "text": "P. Pine. A long abstract. arXiv:2004.00017."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000015",
+   "text": "M. L. King Jr., F. C. van den Berg, A. Lovelace and others. Quiet lattices of the second kind. 2020."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000016",
+   "text": "Q. Quince. Rooms without a name. arXiv:2004.00022."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000017",
+   "text": "R. Rowan. Quiet doors. arXiv:2004.00023."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000018",
+   "text": "S. Sumac. Rooms. arXiv:2004.00024, doi:10.1000/sumac."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000019",
+   "text": "J. Ortega-Gomez and A. Prado. A virtual pilot agent for rooms. Pilots 10, 2023."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001a",
+   "text": "T. Teak. On Zenon’s paradox of rooms. Rooms, 1990."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001b",
+   "text": "U. Ulmo. Équations naïves des pièces. Revue, 2011."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001c",
+   "text": "V. Vine. Progressive rooms via optimal doors. 2024."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001d",
+   "text": "W. Willow. Rooms with no abstract. Rooms, 2009."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001e",
+   "text": "X. Xylo. Kites. Kite Press, 2005."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000001f",
+   "text": "Rooms Team. The rooms technical report. 2025."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000020",
+   "text": "A. Wang, B. Li, C. Zhang. Quiet graphs at scale. 2023."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000021",
+   "text": "D. Wang. Loud graphs at scale. 2022."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000022",
+   "text": "E. Ebony. Old style ids.",
+   "urls": [
+    "https://arxiv.org/abs/math.AG/0211159"
+   ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000023",
+   "text": "F. Fig. Versions of rooms. arXiv:2004.00035."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000024",
+   "text": "G. Gale. Punctuated rooms. doi:10.1000/punct)."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000025",
+   "text": "H. Holly. Ancient rooms. 0999."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000026",
+   "text": "I. Iroko. A paper nobody indexed. 2026."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000027",
+   "text": "J. Jacaranda. The l1 rooms. 2021."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000028",
+   "text": "K. Kauri. Mismatched ids for rooms. arXiv:2004.00040."
+  }
+ ],
+ "records": [
+  {
+   "paperId": "0000000000000000000000000000000000000001",
+   "title": "Quiet Lattices in Warm Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1000,
+    "ArXiv": "2001.00001"
+   },
+   "abstract": "An abstract of our own for Quiet Lattices in Warm Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ann Alder"
+    },
+    {
+     "authorId": null,
+     "name": "Bo Birch"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000002",
+   "title": "Notes on Hollow Beams",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1001,
+    "DOI": "10.1000/BEAMS.4"
+   },
+   "abstract": "An abstract of our own for Notes on Hollow Beams.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Cy Cedar"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000003",
+   "title": "A Record Title the Reference Never Prints",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1002,
+    "ArXiv": "2002.00003"
+   },
+   "abstract": "An abstract of our own for A Record Title the Reference Never Prints.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Di Dogwood"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000004",
+   "title": "Strings in a Box",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1003,
+    "ArXiv": "hep-th/9901004"
+   },
+   "abstract": "An abstract of our own for Strings in a Box.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "E. Elm"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000005",
+   "title": "Cold Starts for Warm Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1004,
+    "ArXiv": "2003.00005"
+   },
+   "abstract": "An abstract of our own for Cold Starts for Warm Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Fay Fir"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000006",
+   "title": "Slow light through thin glass",
+   "year": 2020,
+   "venue": "",
+   "externalIds": null,
+   "abstract": "An abstract of our own for Slow light through thin glass.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Gus Gum"
+    },
+    {
+     "authorId": null,
+     "name": "Hal Hazel"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000007",
+   "title": "Folding Paper Lanterns",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1006,
+    "DOI": "10.1000/lantern"
+   },
+   "abstract": "An abstract of our own for Folding Paper Lanterns.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ida Ivy"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000008",
+   "title": "Convex Shapes",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1007
+   },
+   "abstract": "An abstract of our own for Convex Shapes.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "E. Quill"
+    },
+    {
+     "authorId": null,
+     "name": "R. Hazelnut"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000009",
+   "title": "Hollow Flow",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1008
+   },
+   "abstract": "An abstract of our own for Hollow Flow.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Jo Juniper"
+    },
+    {
+     "authorId": null,
+     "name": "Ka Kapok"
+    }
+   ]
+  },
+  {
+   "paperId": null,
+   "title": "Gestures",
+   "year": null,
+   "venue": "",
+   "externalIds": null,
+   "abstract": null,
+   "authors": []
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000a",
+   "title": "Using quiet halls to model gestures and events",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1009
+   },
+   "abstract": "An abstract of our own for Using quiet halls to model gestures and events.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "P. Gardner"
+    },
+    {
+     "authorId": null,
+     "name": "M. Wilde"
+    }
+   ]
+  },
+  {
+   "paperId": null,
+   "title": "Tables of small numbers",
+   "year": 2020,
+   "venue": "",
+   "externalIds": null,
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "L. Linden"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000b",
+   "title": "Lesion Maps Toward Melanoma Detection 2018: A Challenge of the Skin Collaboration",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1010,
+    "ArXiv": "2009.00013"
+   },
+   "abstract": "An abstract of our own for Lesion Maps Toward Melanoma Detection 2018: A Challenge of the Skin Collaboration.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Nell Codd"
+    },
+    {
+     "authorId": null,
+     "name": "V. Rotem"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000c",
+   "title": "Glassnet: Windows Make Strong Frames for Room Segmentation",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1011,
+    "ArXiv": "2009.00014"
+   },
+   "abstract": "An abstract of our own for Glassnet: Windows Make Strong Frames for Room Segmentation.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Jin Chan"
+    },
+    {
+     "authorId": null,
+     "name": "Yan Low"
+    },
+    {
+     "authorId": null,
+     "name": "Qi Yew"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000d",
+   "title": "Rooms one",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1012,
+    "ArXiv": "2004.00012"
+   },
+   "abstract": "An abstract of our own for Rooms one.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Mo Maple"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000e",
+   "title": "A Withdrawn Abstract",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1013,
+    "ArXiv": "2004.00015"
+   },
+   "abstract": "An abstract of our own for A Withdrawn Abstract.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ned Nutmeg"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000000f",
+   "title": "Another Withdrawn One",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1014
+   },
+   "abstract": "An abstract of our own for Another Withdrawn One.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Olga Oak"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000010",
+   "title": "Quiet Manuals for Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1015
+   },
+   "abstract": "An abstract of our own for Quiet Manuals for Rooms.",
+   "authors": []
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000011",
+   "title": "A Long Abstract",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1016,
+    "ArXiv": "2004.00017"
+   },
+   "abstract": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Pia Pine"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000012",
+   "title": "Quiet Lattices of the Second Kind",
+   "year": null,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1017
+   },
+   "abstract": "An abstract of our own for Quiet Lattices of the Second Kind.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Martin Luther King Jr."
+    },
+    {
+     "authorId": null,
+     "name": "F. C. van den Berg"
+    },
+    {
+     "authorId": null,
+     "name": "Lovelace, Ada"
+    },
+    {
+     "authorId": null,
+     "name": "Dee Fourth"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000013",
+   "title": "Something Else Entirely",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1018,
+    "ArXiv": "2004.00022"
+   },
+   "abstract": "An abstract of our own for Something Else Entirely.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Z. Zeta"
+    }
+   ]
+  },
+  {
+   "paperId": "ffffffffffffffffffffffffffffffffffffffff",
+   "title": "Quiet Doors",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1019,
+    "ArXiv": "2004.00023"
+   },
+   "abstract": "An abstract of our own for Quiet Doors.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ray Rowan"
+    }
+   ]
+  },
+  {
+   "paperId": "ffffffffffffffffffffffffffffffffffffffff",
+   "title": "Quiet Doors",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1019,
+    "DOI": "10.1000/doors"
+   },
+   "abstract": "An abstract of our own for Quiet Doors.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ray Rowan"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000014",
+   "title": "One of Two",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1019,
+    "ArXiv": "2004.00024"
+   },
+   "abstract": "An abstract of our own for One of Two.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Sal Sumac"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000015",
+   "title": "Two of Two",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1020,
+    "DOI": "10.1000/sumac"
+   },
+   "abstract": "An abstract of our own for Two of Two.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Sal Sumac"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000016",
+   "title": "A virtual pilot agent for rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1021,
+    "DOI": "10.1000/aero"
+   },
+   "abstract": "An abstract of our own for A virtual pilot agent for rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "J. Ortega-Gomez"
+    },
+    {
+     "authorId": null,
+     "name": "A. Prado"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000017",
+   "title": "On Zenons paradox of rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1022
+   },
+   "abstract": "An abstract of our own for On Zenons paradox of rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Tom Teak"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000018",
+   "title": "Equations naives des pieces",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1023
+   },
+   "abstract": "An abstract of our own for Equations naives des pieces.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ugo Ulmo"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000019",
+   "title": "Optimal Door Up-Scaling",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1024
+   },
+   "abstract": "An abstract of our own for Optimal Door Up-Scaling.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Val Vine"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001a",
+   "title": "Rooms with No Abstract",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1025
+   },
+   "abstract": null,
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Wu Willow"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001b",
+   "title": "Kites",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1026
+   },
+   "abstract": "An abstract of our own for Kites.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Xi Xylo"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001c",
+   "title": "The Rooms Technical Report",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1027,
+    "ArXiv": "2004.00031"
+   },
+   "abstract": "An abstract of our own for The Rooms Technical Report.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Lin Moss"
+    },
+    {
+     "authorId": null,
+     "name": "Kai Moss"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001d",
+   "title": "Quiet Graphs at Scale",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1028
+   },
+   "abstract": "An abstract of our own for Quiet Graphs at Scale.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ai Wang"
+    },
+    {
+     "authorId": null,
+     "name": "Bo Li"
+    },
+    {
+     "authorId": null,
+     "name": "Ce Zhang"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001e",
+   "title": "Loud Graphs at Scale",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1029
+   },
+   "abstract": "An abstract of our own for Loud Graphs at Scale.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Dan Wang"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000001f",
+   "title": "Old Style Ids",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1030,
+    "ArXiv": "math.AG/0211159"
+   },
+   "abstract": "An abstract of our own for Old Style Ids.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Eve Ebony"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000020",
+   "title": "Versions of Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1031,
+    "ArXiv": "2004.00035v3"
+   },
+   "abstract": "An abstract of our own for Versions of Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Fred Fig"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000021",
+   "title": "Punctuated Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1032,
+    "DOI": "10.1000/punct"
+   },
+   "abstract": "An abstract of our own for Punctuated Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Gil Gale"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000022",
+   "title": "Ancient Rooms",
+   "year": 999,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1033
+   },
+   "abstract": "An abstract of our own for Ancient Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Hu Holly"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000023",
+   "title": "The $\\ell_1$ Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1034
+   },
+   "abstract": "An abstract of our own for The $\\ell_1$ Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Jay Jacaranda"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000024",
+   "title": "Mismatched Ids for Rooms",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1035,
+    "ArXiv": "2004.00041"
+   },
+   "abstract": "An abstract of our own for Mismatched Ids for Rooms.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Kim Kauri"
+    }
+   ]
+  }
+ ]
+}

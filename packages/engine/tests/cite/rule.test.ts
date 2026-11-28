@@ -1,0 +1,259 @@
+// The rule that ties a cited paper to its reference (`@readarxiv/engine/cite` citesOf; link previews' D §6.3): an id pair, one
+// to one, else the title standing in exactly one reference that no other record's title claims, and in both a surname of the
+// record standing in the reference; a doubt ties nothing. References and records of our own.
+import { describe, expect, it } from 'vitest'
+import { citesOf, namedNotIn, type Reference, type S2Record, s2IdOf, tiesOf } from '../../src/cite/index.ts'
+
+let n = 0
+const unitOf = (i: number) => i.toString(16).padStart(64, '0')
+const ref = (text: string, o: Partial<Reference> = {}): Reference => ({
+  unit: unitOf(++n),
+  text,
+  arxiv: [],
+  doi: [],
+  ...o,
+})
+const rec = (
+  title: string | null,
+  authors: string[],
+  o: Partial<S2Record> & { arxiv?: string; doi?: string } = {},
+): S2Record => {
+  const { arxiv, doi, ...rest } = o
+  const externalIds: Record<string, string | number> = { CorpusId: 7 }
+  if (arxiv) externalIds.ArXiv = arxiv
+  if (doi) externalIds.DOI = doi
+  return {
+    paperId: `p${++n}`,
+    title,
+    year: 2020,
+    venue: '',
+    externalIds,
+    abstract: 'An abstract of our own.',
+    authors: authors.map((name) => ({ authorId: null, name })),
+    ...rest,
+  }
+}
+const tied = (refs: Reference[], records: S2Record[], withheld?: Set<string>) =>
+  citesOf(refs, records, withheld ? { withheld } : {}).cites.map((c) => [c.unit, c.title, c.by])
+
+describe('Review Focus 1: a reference naming no id', () => {
+  it('a reference naming no id is tied by its title and a surname, never by its title alone', () => {
+    const r = ref('A. Alder and B. Birch. Quiet lattices in warm rooms. Journal of Rooms, 2020.')
+    expect(tied([r], [rec('Quiet Lattices in Warm Rooms', ['Ann Alder', 'Bo Birch'], { externalIds: null })])).toEqual([
+      [r.unit, 'Quiet Lattices in Warm Rooms', 'title'],
+    ])
+    expect(tied([r], [rec('Quiet Lattices in Warm Rooms', ['Cy Cedar'])])).toEqual([])
+  })
+  it('a different work of the same title, no author of it in the reference, is not tied', () => {
+    const r = ref('S. Larch and V. Thorn. Convex shapes. Oak Press, 2004.')
+    const other = rec('Convex Shapes', ['E. Quill', 'R. Hazel'])
+    const out = citesOf([r], [other])
+    expect(out.cites).toEqual([])
+    expect(out.counts.surnameFailed).toBe(1)
+  })
+})
+
+describe('Review Focus 2: one title, two references; two records, one reference', () => {
+  it('a title standing in two references ties neither', () => {
+    const a = ref('A. Alder. Hollow flow. In Rooms, 2001.')
+    const b = ref('B. Birch. Hollow flow, revisited. In Rooms, 2002.')
+    const out = citesOf([a, b], [rec('Hollow Flow', ['Ann Alder', 'Bo Birch'])])
+    expect(out.cites).toEqual([])
+    expect(out.counts.titleShared).toBe(1)
+  })
+  it('two records claiming one reference tie neither', () => {
+    const r = ref('P. Gardner and M. Wilde. Using quiet halls to model gestures and events. Rooms, 2012.')
+    const out = citesOf(
+      [r],
+      [rec('Gestures', ['Gardner']), rec('Using quiet halls to model gestures and events', ['P. Gardner', 'M. Wilde'])],
+    )
+    expect(out.cites).toEqual([])
+    expect(out.counts.claimedTwice).toBe(1)
+  })
+  it('a title standing in several references claims none of them', () => {
+    // (research [RA]'s measured guard: a claim is a title standing in one reference alone)
+    const a = ref('I. Ivy. Folding paper lanterns. Lantern Letters, 2017.')
+    const b = ref('X. Xylo. Lanterns of the north. 2005.')
+    const out = citesOf([a, b], [rec('Lanterns', ['Ida Ivy', 'Xi Xylo']), rec('Folding Paper Lanterns', ['Ida Ivy'])])
+    expect(out.cites.map((c) => [c.unit, c.title])).toEqual([[a.unit, 'Folding Paper Lanterns']])
+    expect(out.counts).toMatchObject({ titleShared: 1, claimedTwice: 0 })
+  })
+  it('a record with no paperId is never tied, and still refuses a reference it claims', () => {
+    const r = ref('P. Gardner and M. Wilde. Using quiet halls to model gestures and events. Rooms, 2012.')
+    const stub = rec('Gestures', ['Gardner'], { paperId: null, externalIds: null })
+    const real = rec('Using quiet halls to model gestures and events', ['P. Gardner', 'M. Wilde'])
+    expect(tied([r], [stub])).toEqual([])
+    expect(tied([r], [stub, real])).toEqual([])
+    expect(tied([r], [real])).toEqual([[r.unit, 'Using quiet halls to model gestures and events', 'title']])
+    expect(citesOf([r], [stub, real]).counts.stubs).toBe(1)
+  })
+})
+
+describe('the id pairs', () => {
+  it('an id pair ties where a surname stands, whatever its title', () => {
+    const r = ref('A. Alder. Untitled note. arXiv:2001.00001.', { arxiv: ['2001.00001'] })
+    expect(tied([r], [rec('A Title the Reference Never Prints', ['Ann Alder'], { arxiv: '2001.00001' })])).toEqual([
+      [r.unit, 'A Title the Reference Never Prints', 'id'],
+    ])
+    const d = ref('A. Alder. Untitled note. doi:10.1000/abc.', { doi: ['10.1000/abc'] })
+    expect(tied([d], [rec('Another Title', ['Ann Alder'], { doi: '10.1000/ABC' })])).toEqual([
+      [d.unit, 'Another Title', 'id'],
+    ])
+    // (arXiv's own DOI on the record is its arXiv id)
+    const x = ref('A. Alder. Note. arXiv:2001.00002.', { arxiv: ['2001.00002'] })
+    expect(tied([x], [rec('Yet Another', ['Ann Alder'], { doi: '10.48550/arXiv.2001.00002' })])).toEqual([
+      [x.unit, 'Yet Another', 'id'],
+    ])
+  })
+  it('an id pair failing the surname test goes on to the titles', () => {
+    // (a reference that prints one paper's title with another's id: the record of that id goes to the reference that prints
+    // its title, and the reference takes the record of its title)
+    const misprinted = ref(
+      'J. Chan, Y. Low, and Q. Yew. Glassnet: windows make strong frames for room segmentation. arXiv preprint arXiv:2009.00013, 2021.',
+      { arxiv: ['2009.00013'] },
+    )
+    const right = ref(
+      'N. Codd and V. Rotem. Lesion maps toward melanoma detection 2018: a challenge of the skin collaboration. 2019.',
+    )
+    const ofTheId = rec(
+      'Lesion Maps Toward Melanoma Detection 2018: A Challenge of the Skin Collaboration',
+      ['Nell Codd', 'V. Rotem'],
+      {
+        arxiv: '2009.00013',
+      },
+    )
+    const ofTheTitle = rec('Glassnet: Windows Make Strong Frames for Room Segmentation', ['Jin Chan', 'Yan Low'], {
+      arxiv: '2009.00014',
+    })
+    const out = citesOf([misprinted, right], [ofTheId, ofTheTitle])
+    expect(out.cites.map((c) => [c.unit, c.arxiv, c.by])).toEqual([
+      [misprinted.unit, '2009.00014', 'title'],
+      [right.unit, '2009.00013', 'title'],
+    ])
+    expect(out.counts).toMatchObject({ byId: 0, byTitle: 2, surnameFailed: 1 })
+  })
+  it('an id named by two references ties neither by id', () => {
+    const a = ref('A. Alder. Rooms one. arXiv:2004.00012.', { arxiv: ['2004.00012'] })
+    const b = ref('A. Alder. Rooms two. arXiv:2004.00012.', { arxiv: ['2004.00012'] })
+    expect(citesOf([a, b], [rec('Unprinted', ['Ann Alder'], { arxiv: '2004.00012' })]).counts.byId).toBe(0)
+    // (and the title decides where it stands in one)
+    expect(tied([a, b], [rec('Rooms two', ['Ann Alder'], { arxiv: '2004.00012' })])).toEqual([
+      [b.unit, 'Rooms two', 'title'],
+    ])
+  })
+  it('a reference whose ids name two records ties neither by id', () => {
+    const r = ref('A. Alder. Rooms. arXiv:2004.00013, doi:10.1000/r.', { arxiv: ['2004.00013'], doi: ['10.1000/r'] })
+    const out = citesOf(
+      [r],
+      [rec('One', ['Ann Alder'], { arxiv: '2004.00013' }), rec('Two', ['Ann Alder'], { doi: '10.1000/r' })],
+    )
+    expect(out.cites).toEqual([])
+  })
+  it('one record twice (its paperId twice) is one record', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00014.', { arxiv: ['2004.00014'] })
+    const a = rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00014', paperId: 'same' })
+    const b = rec('Quiet Rooms', ['Ann Alder'], { doi: '10.1000/q', paperId: 'same' })
+    expect(tied([r], [a, b])).toEqual([[r.unit, 'Quiet Rooms', 'id']])
+  })
+})
+
+describe('Review Focus 4: withheld', () => {
+  it('an id the withheld list names is never tied', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00015.', { arxiv: ['2004.00015'] })
+    const a = rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00015' })
+    expect(tied([r], [a], new Set([s2IdOf({ arxiv: '2004.00015' })]))).toEqual([])
+    expect(tied([r], [a], new Set([a.paperId!]))).toEqual([])
+    expect(tied([r], [rec('Quiet Rooms', ['Ann Alder'], { doi: '10.1000/W' })], new Set(['DOI:10.1000/w']))).toEqual([])
+    expect(citesOf([r], [a], { withheld: new Set([a.paperId!]) }).counts.withheld).toBe(1)
+    expect(tied([r], [a], new Set(['ARXIV:2004.00016']))).toEqual([[r.unit, 'Quiet Rooms', 'id']])
+  })
+})
+
+describe('Review Focus 5: the work is bounded by an index', () => {
+  it('600 references and 600 records tie in under 50,000 title comparisons', () => {
+    const word = (i: number) => `w${i.toString(36)}q`
+    const refs = Array.from({ length: 600 }, (_, i) =>
+      ref(`A. Alder${i} and B. Birch. On the ${word(i)} of quiet rooms and lattices. Journal of Rooms, 2020.`),
+    )
+    const records = Array.from({ length: 600 }, (_, i) =>
+      rec(`On the ${word(i)} of quiet rooms and lattices`, [`Ann Alder${i}`]),
+    )
+    const out = citesOf(refs, records)
+    expect(out.cites).toHaveLength(600)
+    expect(out.counts.comparisons).toBeLessThan(50_000)
+  })
+})
+
+describe('what a tie gives', () => {
+  it('a record with no author is not tied', () => {
+    const r = ref('Quiet lattices in warm rooms. Rooms, 2020.')
+    expect(tied([r], [rec('Quiet Lattices in Warm Rooms', [])])).toEqual([])
+    expect(tied([r], [rec('Quiet Lattices in Warm Rooms', [], { authors: undefined })])).toEqual([])
+  })
+  it('an abstract of 12,001 characters is left out, the tie kept', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00017.', { arxiv: ['2004.00017'] })
+    const [c] = citesOf(
+      [r],
+      [rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00017', abstract: 'x'.repeat(12_001) })],
+    ).cites
+    expect([c!.abstract, c!.from]).toEqual([null, ['s2', 's2', 's2', null]])
+    const [d] = citesOf(
+      [r],
+      [rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00017', abstract: 'x'.repeat(12_000) })],
+    ).cites
+    expect([d!.abstract?.length, d!.from]).toEqual([12_000, ['s2', 's2', 's2', 's2']])
+  })
+  it('a record with neither id is tied by title and counted noId', () => {
+    const r = ref('A. Alder. Quiet lattices in warm rooms. Rooms, 2020.')
+    const out = citesOf([r], [rec('Quiet  Lattices in\nWarm Rooms', ['Ann Alder'], { externalIds: { CorpusId: 3 } })])
+    expect(out.cites).toMatchObject([{ title: 'Quiet Lattices in Warm Rooms', arxiv: null, doi: null, by: 'title' }])
+    expect(out.counts).toMatchObject({ noId: 1, byTitle: 1, withAbstract: 1 })
+  })
+  it('the first three surnames as written, and how many in all; the year where it is one', () => {
+    const r = ref('M. L. King Jr., F. C. van den Berg, A. Lovelace and others. Quiet lattices in warm rooms. 2020.')
+    const [c] = citesOf(
+      [r],
+      [
+        rec(
+          'Quiet Lattices in Warm Rooms',
+          ['Martin Luther King Jr.', 'F. C. van den Berg', 'Lovelace, Ada', 'Dee Fourth', 'E. Fifth'],
+          {
+            year: null,
+          },
+        ),
+      ],
+    ).cites
+    expect([c!.authors, c!.count, c!.year]).toEqual([['King', 'Berg', 'Lovelace'], 5, null])
+  })
+  it('the same input gives the same output, sorted by unit', () => {
+    const a = ref('A. Alder. Rooms of one. 2020.')
+    const b = ref('B. Birch. Rooms of two. 2020.')
+    const records = [rec('Rooms of two', ['Bo Birch']), rec('Rooms of one', ['Ann Alder'])]
+    const x = citesOf([b, a], records)
+    expect(x.cites.map((c) => c.unit)).toEqual([a.unit, b.unit])
+    expect(citesOf([b, a], records)).toEqual(x)
+  })
+})
+
+describe('what the batch asks', () => {
+  it('the ids the references name that no record carries, as the batch takes them', () => {
+    const a = ref('A.', { arxiv: ['2001.00001', 'hep-th/9901001'], doi: ['10.1000/a'] })
+    const b = ref('B.', { doi: ['10.1000/b', '10.1000/a'] })
+    expect(
+      namedNotIn([a, b], [rec('x', ['A'], { arxiv: '2001.00001' }), rec('y', ['B'], { doi: '10.1000/B' })]),
+    ).toEqual(['ARXIV:hep-th/9901001', 'DOI:10.1000/a'])
+    expect(s2IdOf({ doi: '10.1000/a' })).toBe('DOI:10.1000/a')
+  })
+})
+
+describe('tiesOf: what became of each record', () => {
+  it('names each record’s fate', () => {
+    const r = ref('A. Alder. Quiet rooms. 2020.')
+    const s = ref('B. Birch. Hollow flow. 2021. C. Cedar. Hollow flow. 2022.')
+    const { fates } = tiesOf(
+      [r, s],
+      [rec('Quiet Rooms', ['Ann Alder']), rec('Unprinted', ['X']), rec('Quiet Rooms', ['Z. Other']), rec(null, ['Y'])],
+    )
+    expect(fates).toEqual(['claimed-twice', 'unclaimed', 'claimed-twice', 'unclaimed'])
+  })
+})

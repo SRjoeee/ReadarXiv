@@ -27,7 +27,8 @@ again in the translation.
 | `@readarxiv/reader` (`packages/reader`) | The bilingual reader: the session, the panes and page stack, composing, the highlight, the chrome | `openReader` (`packages/reader/src/reader.ts`), `openSession`, `mountChrome`, the `Host` it runs in; what a host's page does before the reader's code has loaded, `@readarxiv/reader/early` (`firstAsk`, `themeOf`, `dimmed`: no package reached); the PDF download's module, loaded on the press, `loadExport` (`packages/reader/src/export/`) | format, typeset, text, ui, engine (the download's module alone, `packages/reader/src/export/` and its tests, `scripts/check-boundary.mjs` `PACKAGE_WITHIN`: the engine's object layer, section writer and walk) |
 
 The directions point one way, and `scripts/check-boundary.mjs` holds them (its table `PACKAGES`; it runs in `pnpm lint`): a
-package imports another only through its entry, `@readarxiv/<name>`, never a deep or a relative path into it; no package
+package imports another only through its entry, `@readarxiv/<name>`, or a second entry that package's manifest exports (never
+the engine's `./today/…` transition paths), never a deep or a relative path into it; no package
 imports the extension's `src/`, its aliases, `wxt` or a virtual module; a directory under `packages/` that `PACKAGES` does not
 list fails; and no package holds a hand-written declaration file. The moved front half, the modules of `source/`, `marks/`,
 `own/`, `compile/` and `instrument/`, is TypeScript (typed in place, its importers naming each module). Each package
