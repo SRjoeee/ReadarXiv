@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url'
 import { deflateSync, inflateSync } from 'node:zlib'
 import * as PL from '@cantoo/pdf-lib'
 import { ROLE, prepareBack, readPdf, unitId } from '@readarxiv/engine'
+import { CITE_RULE, citesOf, referencesOf } from '@readarxiv/engine/cite'
+import { CITES_FORMAT, writeCites } from '@readarxiv/format/cites'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -80,6 +82,18 @@ const PAPERS = {
   // display's raised over its first baseline, a float's at its top (hypcap))
   's5-links': {
     id: '2600.00006', version: 1,
+    // (its citation file, cites.json (link previews, phase 2): records of our own, in Semantic Scholar's answer's shape, tied to
+    // the bibliography's units by the engine's own rule, so that the rule's output is what the cards show: [1] by its title, with
+    // an arXiv id and an abstract of some 25 lines; [2] a DOI alone and no abstract; [3] neither id, its title long enough to be
+    // cut, five authors, an abstract with an arXiv author's TeX and an address no line can hold whole; [4] no record, untied)
+    cites: {
+      asked: 1_764_000_000_000,
+      records: [
+        { paperId: 'fx-1', title: 'A Study of Reading in Two Languages', year: 2020, externalIds: { ArXiv: '2001.00001' }, authors: [{ name: 'Ada Author' }, { name: 'Ben Writer' }], abstract: `We study ${words(288, 5)}.` },
+        { paperId: 'fx-2', title: 'Figures, Tables and Where They Stand: A Measure of the Page', year: 2021, externalIds: { DOI: '10.5555/fx.2021.2' }, authors: [{ name: 'Cy Reader' }], abstract: null },
+        { paperId: 'fx-3', title: 'Lines, Columns and the Paragraphs Between Them, with a Long Title that Runs over More than One Line of the Bibliography', year: 2019, externalIds: { CorpusId: 3 }, authors: [{ name: 'Dee Typesetter' }, { name: 'Eli Printer' }, { name: 'Fay Binder' }, { name: 'Gus Folder' }, { name: 'Hal Stitcher' }], abstract: `Lines of $\\mathcal{O}(n \\log n)$ cost, ${words(40, 9)}, at https://example.invalid/an/address/of/our/own/that/runs/on/without/a/single/place/to/break/it.` },
+      ],
+    },
     note: 'Its links inside the paper name destinations the head states as targets (link previews: a citation, a figure, a table, a section, a display, a note), one to a theorem it states none of, and one out of the paper. Six pages: the table and the theorem on the second, a second figure on the fifth, the bibliography on the last (entry [3] long enough that its card scrolls). Links to each kind stand on the page of their target, on the page next to it and several pages from it (page 1, page 2, page 5 and the last), so that a preview is shown with its target in view, near and far (its drawing parked off the view, or never drawn).',
     // (TeX's text frame of each page, its block's foot under the note, and its body bracketed (`bs<n>`..`be<n>`) as the page
     // builder broke it: a heading's window that passes the foot runs on to the next page's body)
@@ -572,8 +586,25 @@ async function make(name, paper) {
   })
   const dump = { format: 'readarxiv-baseline/reader 1', paper: { id: paper.id, version: paper.version, pages: paper.pages.length }, target: 'de', translation: { from: 'reader-fixtures', count: rows.length }, config: { lay: 'reader-fixtures greedy breaker over Helvetica' }, units: dumpUnits, left: [], notLaid, figures: [], names: [] }
   writeFileSync(join(dir, 'de.reader.json'), `${JSON.stringify(dump)}\n`)
+  // (its citation file: the engine's rule over the bundle's reference units and the paper's own records, written as our server
+  // writes it, named in the reader harness's document)
+  let cites = null
+  if (paper.cites) {
+    const units = head.units.flatMap(d => JSON.parse(readFileSync(join(dir, 'bundle', `${d}.units`), 'utf8')).units)
+    const parts = new Map(), pages = new Map()
+    head.parts.forEach((d, i) => {
+      if (!d) return
+      const part = JSON.parse(readFileSync(join(dir, 'bundle', `${d}.part`), 'utf8'))
+      parts.set(i + 1, part)
+      for (const flow of part.flows) for (const m of flow) if (typeof m.text === 'string') pages.set(m.text, [...(pages.get(m.text) ?? []), i + 1])
+    })
+    const tied = citesOf(referencesOf(units, parts, pages), paper.cites.records)
+    const file = writeCites({ format: CITES_FORMAT, paper: `${paper.id}v${paper.version}`, asked: { s2: paper.cites.asked, arxiv: null }, rule: `${CITE_RULE}.00000000`, cites: tied.cites })
+    writeFileSync(join(dir, 'cites.json'), file.bytes)
+    cites = { tied: tied.cites.length, byTitle: tied.counts.byTitle, digest: file.digest.slice(0, 12), bytes: file.bytes.length }
+  }
   writeFileSync(join(dir, 'README.md'), `# ${name}\n\nA paper of our own (CC0 1.0), made by \`lab/pdf/reader-fixtures/make.mjs\`: \`arxiv.pdf\` the stand-in of arXiv's PDF,\n\`bundle/\` lane L1's back half over it (head, units, parts, add-on), \`de.rows.json\` its translation (its words written\nbackwards), \`de.reader.json\` that translation laid, in the baseline's reader-dump format. Remake: \`node --import tsx\nlab/pdf/reader-fixtures/make.mjs\`.\n${paper.note ? `\n${paper.note}` : ''}`)
-  return { name, pages: paper.pages.length, units: ins.units.length, located: tally.located, wrap: tally.wrap, laid: dumpUnits.length, notLaid: notLaid.length, bytes: written.bytes.length, sha: sha(written.bytes).slice(0, 12) }
+  return { name, ...(cites ? { cites } : {}), pages: paper.pages.length, units: ins.units.length, located: tally.located, wrap: tally.wrap, laid: dumpUnits.length, notLaid: notLaid.length, bytes: written.bytes.length, sha: sha(written.bytes).slice(0, 12) }
 }
 
 const check = process.argv.includes('--check')
