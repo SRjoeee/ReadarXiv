@@ -6,7 +6,9 @@
 //     the head states a reference target for (locate/targets.ts). Its text is its own text over every member that places it
 //     (format's referenceText: what its card shows); its ids are those its text, its elements' and groups' TeX and its links'
 //     addresses name (ids.ts).
-//   - A record is one entry of Semantic Scholar's answers. One whose paperId, arXiv id or DOI the withheld set names is
+//   - A record is one entry of a provider's answers (Semantic Scholar's; arXiv's, read in the same shape: its paperId
+//     `ARXIV:<id>`, the id its one external id), each call of the rule one provider's, which every field it ties names
+//     (`from`). One whose paperId, arXiv id or DOI the withheld set names is
 //     dropped first; a paperId met again is the record met before. A record with no paperId (Semantic Scholar's own reading of
 //     a reference it matched to no paper) is never tied, and takes part in every guard below as any record does.
 //   - (1) Id pairs, one to one: a record whose ids are named by exactly one reference, that reference's ids carried by exactly
@@ -19,7 +21,7 @@
 // Candidates for a title are found through an index of the references' words (the title's rarest word's references): the
 // comparisons are not records times references.
 import type { Part, Piece, Placed, Unit } from '@readarxiv/format'
-import { Cite, referenceText } from '@readarxiv/format/cites'
+import { Cite, type CiteSource, referenceText } from '@readarxiv/format/cites'
 import { displaySurnameOf, fold, standsIn, surnameOf } from './fold.ts'
 import { idsIn } from './ids.ts'
 import { recordIdsOf, type S2Record, s2IdOf } from './s2.ts'
@@ -298,8 +300,8 @@ export function tiesOf(
   return { ties, fates, counts }
 }
 
-/** a tie as its card shows it (format's Cite) */
-function citeOf(unit: string, r: S2Record, by: Tie['by']): Cite {
+/** a tie as its card shows it (format's Cite), each field its record's provider's */
+function citeOf(unit: string, r: S2Record, by: Tie['by'], from: CiteSource): Cite {
   const { arxiv, doi } = recordIdsOf(r)
   const abstract = abstractOf(r)
   return {
@@ -311,20 +313,22 @@ function citeOf(unit: string, r: S2Record, by: Tie['by']): Cite {
     arxiv: fits('arxiv', arxiv) ? arxiv : null,
     doi: fits('doi', doi) ? doi : null,
     abstract,
-    from: ['s2', 's2', 's2', abstract !== null ? 's2' : null],
+    from: [from, from, from, abstract !== null ? from : null],
     by,
   }
 }
 
-/** the rule (D §6.3, [RA] "With the surname rule"): pure; the same input gives the same output, sorted by unit */
+/** the rule (D §6.3, [RA] "With the surname rule") over one provider's records (`from`, Semantic Scholar's where none is
+ *  named): pure; the same input gives the same output, sorted by unit */
 export function citesOf(
   refs: readonly Reference[],
   records: readonly S2Record[],
-  o: { withheld?: ReadonlySet<string> } = {},
+  o: { withheld?: ReadonlySet<string>; from?: CiteSource } = {},
 ): { cites: Cite[]; counts: CiteCounts } {
   const { ties, counts } = tiesOf(refs, records, o)
+  const from = o.from ?? 's2'
   const cites = ties
-    .map((t) => citeOf(refs[t.ref]!.unit, records[t.record]!, t.by))
+    .map((t) => citeOf(refs[t.ref]!.unit, records[t.record]!, t.by, from))
     .sort((a, b) => (a.unit < b.unit ? -1 : a.unit > b.unit ? 1 : 0))
   return { cites, counts }
 }

@@ -17,7 +17,7 @@ import { type El, Id, type Part, type Piece, type Placed, type Unit } from './sc
 export const CITES_FORMAT = 1
 const time = z.number().int().nonnegative()
 
-/** who gave a field: Semantic Scholar's Academic Graph (`s2`), arXiv's API (`arxiv`, phase 2's W5 alone) */
+/** who gave a field: Semantic Scholar's Academic Graph (`s2`), arXiv's API (`arxiv`); each asked independently of the other */
 export const CiteSource = z.enum(['s2', 'arxiv'])
 /** a cited paper tied to one reference unit by the rule (`@readarxiv/engine/cite` citesOf): what its card shows */
 export const Cite = z
@@ -49,8 +49,8 @@ export const Cites = z
     format: z.literal(CITES_FORMAT),
     /** the paper version whose references these are: `2401.01234v2` */
     paper: z.string().max(40),
-    /** when each provider was last asked for this paper version (ms since the epoch; arxiv null: not asked) */
-    asked: z.object({ s2: time, arxiv: time.nullable() }),
+    /** when each provider was last asked for this paper version (ms since the epoch; null: not asked, so no field is its) */
+    asked: z.object({ s2: time.nullable(), arxiv: time.nullable() }),
     /** the identity of the rule and the withheld list that tied them (the website's ruleOf) */
     rule: z.string().min(1).max(64),
     /** by unit, ascending, each unit once */
@@ -60,6 +60,15 @@ export const Cites = z
     message: 'by unit, ascending, each unit once',
     path: ['cites'],
   })
+  .refine(
+    (f) =>
+      (f.asked.s2 !== null || f.asked.arxiv !== null) &&
+      f.cites.every((c) => c.from.every((s) => s === null || f.asked[s] !== null)),
+    {
+      message: 'a provider asked, and every field of a provider asked',
+      path: ['asked'],
+    },
+  )
 export type CiteSource = z.infer<typeof CiteSource>
 export type Cite = z.infer<typeof Cite>
 export type Cites = z.infer<typeof Cites>

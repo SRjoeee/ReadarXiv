@@ -61,6 +61,27 @@ describe('the citation file', () => {
     // (canonical: keys sorted, no spacing)
     expect(new TextDecoder().decode(bytes).startsWith('{"asked":{"arxiv":null,"s2":')).toBe(true)
   })
+  it('a file of arXiv’s answer alone reads: Semantic Scholar not asked', () => {
+    const f = file(
+      [
+        cite(hex('a'), { from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] }),
+        cite(hex('b'), { abstract: null, from: ['arxiv', 'arxiv', 'arxiv', null] }),
+      ],
+      { asked: { s2: null, arxiv: 1_764_000_000_000 } },
+    )
+    const { bytes, digest } = writeCites(f)
+    expect(readCites(bytes, digest)).toEqual(f)
+  })
+  it('a field of a provider the file says was not asked is refused', () => {
+    // (a provider's null ask is its absence from the file: no field of it can stand there)
+    const s2Alone = { asked: { s2: 1_764_000_000_000, arxiv: null } }
+    refused(raw(file([cite(hex('a'), { from: ['s2', 's2', 's2', 'arxiv'] })], s2Alone)), 'schema')
+    const arxivAlone = { asked: { s2: null, arxiv: 1_764_000_000_000 } }
+    refused(raw(file([cite(hex('a'))], arxivAlone)), 'schema')
+    expect(() => writeCites(file([cite(hex('a'))], arxivAlone))).toThrow(FormatError)
+    // (and a file asked of neither holds nothing anyone gave)
+    refused(raw(file([], { asked: { s2: null, arxiv: null } })), 'schema')
+  })
   it('a digest that is not its bytes is refused', () => {
     const { bytes } = writeCites(file([cite(hex('a'))]))
     try {

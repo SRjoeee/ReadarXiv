@@ -235,6 +235,41 @@ describe('what a tie gives', () => {
   })
 })
 
+describe('the provider of the records', () => {
+  // (arXiv's API answers an id with its own entry, read in a record's shape: paperId `ARXIV:<id>`, the id its one external id)
+  const arxivRec = (id: string, title: string, authors: string[], abstract: string | null) =>
+    rec(title, authors, { paperId: `ARXIV:${id}`, externalIds: { ArXiv: id }, venue: null, abstract })
+  it('each field of a tie is the provider’s that gave its record', () => {
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00021.', { arxiv: ['2004.00021'] })
+    const a = arxivRec('2004.00021', 'Quiet Rooms', ['Ann Alder'], 'Quiet rooms, of our own: $x^2$ in them.')
+    expect(citesOf([r], [a], { from: 'arxiv' }).cites).toMatchObject([
+      { unit: r.unit, by: 'id', arxiv: '2004.00021', from: ['arxiv', 'arxiv', 'arxiv', 'arxiv'] },
+    ])
+    expect(citesOf([r], [{ ...a, abstract: null }], { from: 'arxiv' }).cites[0]!.from).toEqual([
+      'arxiv',
+      'arxiv',
+      'arxiv',
+      null,
+    ])
+    // (Semantic Scholar's where none is named: the provider the rule was first written for)
+    expect(citesOf([r], [a]).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
+    expect(citesOf([r], [a], { from: 's2' }).cites[0]!.from).toEqual(['s2', 's2', 's2', 's2'])
+  })
+  it('an arXiv record is tied by its id under the guard of any id tie', () => {
+    // (the surname: an id pair whose record's authors stand nowhere in the reference ties nothing by id)
+    const r = ref('A. Alder. Quiet rooms. arXiv:2004.00022.', { arxiv: ['2004.00022'] })
+    const other = arxivRec('2004.00022', 'Loud Halls', ['Cy Cedar'], 'Of halls.')
+    expect(citesOf([r], [other], { from: 'arxiv' }).cites).toEqual([])
+    expect(citesOf([r], [other], { from: 'arxiv' }).counts.surnameFailed).toBe(1)
+    // (one to one: an id two references name ties neither by id)
+    const b = ref('A. Alder. Quiet rooms again. arXiv:2004.00022.', { arxiv: ['2004.00022'] })
+    const own = arxivRec('2004.00022', 'An Unprinted Title', ['Ann Alder'], 'Of rooms.')
+    expect(citesOf([r, b], [own], { from: 'arxiv' }).counts.byId).toBe(0)
+    // (withheld: by its id)
+    expect(citesOf([r], [own], { from: 'arxiv', withheld: new Set(['ARXIV:2004.00022']) }).cites).toEqual([])
+  })
+})
+
 describe('what the batch asks', () => {
   it('the ids the references name that no record carries, as the batch takes them', () => {
     const a = ref('A.', { arxiv: ['2001.00001', 'hep-th/9901001'], doi: ['10.1000/a'] })
