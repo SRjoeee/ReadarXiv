@@ -86,6 +86,9 @@ export type Token = {
   tight?: true
   keep?: true
   crop?: Record<string, unknown>
+  /** a crop set inside a link group (\href, \url, \hyperlink, \hyperref): the group's id, as a text token's `st.link` states
+   *  it, so that the group's drawing holds its elements drawn as crops (lay/links.ts, emit/links.ts placePair) */
+  link?: unknown
   cw?: number
   sup?: true
   ph?: string
@@ -1069,7 +1072,8 @@ export function tokens(i: TokensInput): Tokens {
           (tokens.length > 0 && !lastIsSpace() && (!!r.mark || !(n === 0 && ecglue)))
         if (n === 0) noBreakNext = false
         const c = q.crop as number[]
-        tokens.push({ crop: q, cw: c[2]! - c[0]!, glue, w100: 0 })
+        const link = style().link
+        tokens.push({ crop: q, cw: c[2]! - c[0]!, glue, w100: 0, ...(link !== undefined ? { link } : {}) })
       }
       return
     }

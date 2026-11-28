@@ -1611,6 +1611,40 @@ await check(
   },
 )
 await check(
+  "compose: links over bare words of a unit's text through the reader's own typesetter (no group, no element: a PDF's annotation no command of the source writes), each over its own characters where they stand in the drawn text once, as whole words, dropped where they stand twice or nowhere; two of one paragraph each over its own; an author's name with the names option on (s5-bare, PDF-READER §11.9)",
+  async () => {
+    if (!siteHas) return { skipped: siteNone }
+    const ON = { figures: true, tables: true, heads: true, references: true, names: true }
+    const { page, context, errors } = await newPage()
+    await page.evaluate((u) => window.__h.open(u), indexOf['s5-bare'].original)
+    await page.evaluate((c) => window.__h.layer('s5-bare', { typeset: true, classes: c }), ON)
+    await laidShown(page, 1)
+    const f = await page.evaluate(([n, c]) => window.__h.linkFatesOf(n, c), [1, ON])
+    const anchors = await page.evaluate((n) => window.__h.linksOf(n), 1)
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    // (each link's fate by its address, and the name its anchor carries: the characters drawn under it)
+    const want = [
+      ['https://example.invalid/abs/2600.00007', 'text', 'id:2600.00007'],
+      ['https://example.invalid/abs/2600.00008', 'unmatched', null],
+      ['https://example.invalid/abs/2600.00009', 'text', 'id:2600.00009'],
+      ['https://example.invalid/abs/2600.00010', 'text', 'id:2600.00010'],
+      ['https://example.invalid/handle', 'unmatched', null],
+      ['https://example.invalid/orcid/ann-lee', 'text', 'Lee'],
+    ]
+    const got = (f?.links ?? [])
+      .map((l) => [l.to.url, l.fate, anchors.find((a) => a.href === l.to.url)?.name ?? null])
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    assert(JSON.stringify(got) === JSON.stringify(want), `fates and names ${JSON.stringify(got)}`)
+    assert(
+      JSON.stringify(f.laid) === JSON.stringify(f.committed),
+      `the fates' lay ${JSON.stringify(f.laid)} is not the committed ${JSON.stringify(f.committed)}`,
+    )
+    assert(anchors.length === 4 && f.committed.length === 4, `${anchors.length} anchors, ${f.committed.length} records`)
+    return { fates: got.map(([, x]) => x), anchors: anchors.length }
+  },
+)
+await check(
   "compose: a note the source ties to the author block follows the names option through the reader's own typesetter: off as printed, on its variant with the block's name, never its own row; off and on again the same two drawings (s4-author, ICML's footnote shape; the owner's ruling of 2026-11-13, PDF-READER §18.71)",
   async () => {
     if (!siteHas) return { skipped: siteNone }

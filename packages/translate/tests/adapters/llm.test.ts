@@ -547,7 +547,8 @@ describe('llm: through the chain', () => {
     })().catch((e) => e)
     await new Promise((r) => setTimeout(r, 0))
     await clock.advance(4_500)
-    await clock.advance(500)
+    // (the settlement waited SPEND_MS from the refusal, past the adapter's own timer at 5 s, which does not end it)
+    await clock.advance(SPEND_MS)
     expect(await p).toMatchObject({ remedy: 'cool', code: 'rate', retryAfterMs: ATTEMPTS * 10_000 + 1 })
     expect(order).toEqual(['reserve:bad', 'fetch:bad', 'settle-start'])
   })
@@ -651,6 +652,176 @@ describe('llm: through the chain', () => {
     })().catch((e) => e)
     expect(err).toMatchObject({ remedy: 'pass', code: 'too-large' })
     expect(spend.settles[0]?.outcome).toMatchObject({ refusal: { class: 'content', who: 'provider' } })
+  })
+
+  // ---- settle, then go on: whatever a request came to, its settlement ends before anything follows it
+
+  /** a ledger whose settlement ends `late` ms after it is asked (on the fake clock), never, or by failing at once. Every
+   *  reserve, request and settlement is written into `order` by its reservation, `at` holds when each happened, `open` the
+   *  settlements not ended, and `early` each reserve asked while one was open */
+  const lateLedger = (clock: ReturnType<typeof fakeClock>, late: number | 'never' | 'rejects') => {
+    const order: string[] = []
+    const at: Record<string, number> = {}
+    const open = new Set<string>()
+    const early: string[] = []
+    let n = 0
+    const note = (what: string) => {
+      order.push(what)
+      at[what] = clock.now()
+    }
+    const spend: Spend = {
+      async reserve() {
+        const id = `r${++n}`
+        if (open.size) early.push(id)
+        note(`reserve:${id}`)
+        return { ok: true, id, headers: { 'x-ticket': id } }
+      },
+      async settle(id) {
+        note(`settle:${id}`)
+        if (late === 'rejects') throw new Error('the ledger failed to write')
+        open.add(id)
+        if (late === 'never') return new Promise<void>(() => {})
+        await clock.sleep(late, NEVER)
+        open.delete(id)
+        note(`settled:${id}`)
+      },
+    }
+    const fetchOf = (answer: (url: string, init: FetchInit, n: number) => Scripted) =>
+      scriptedFetch((url, init, k) => {
+        note(`fetch:${init.headers['x-ticket']}`)
+        return answer(url, init, k)
+      })
+    const settled = () => order.filter((s) => s.startsWith('settle:')).map((s) => s.slice('settle:'.length))
+    return { order, at, open, early, spend, fetchOf, settled }
+  }
+  /** a settlement's lateness: past the chain's first backoff (500 ms at its random's 0.5), within SPEND_MS */
+  const LATE = (SPEND_MS * 3) / 4
+  /** the first request answered so, every later one echoed */
+  const first =
+    (a: Scripted | ((init: FetchInit) => Scripted)) =>
+    (url: string, init: FetchInit, n: number): Scripted =>
+      n > 1 ? echo(url, init) : typeof a === 'function' ? a(init) : a
+  const moderated: Scripted = {
+    status: 403,
+    body: JSON.stringify({ error: { code: 403, message: 'x', metadata: { reasons: ['r'], flagged_input: '…' } } }),
+  }
+  const paths: [string, Scripted | ((init: FetchInit) => Scripted), number[]][] = [
+    ['a key refused (401): asked again in the send', keyRefused, [4, 4]],
+    [
+      'slowed (429): asked again in the send',
+      { status: 429, body: '{"error":{"code":429,"message":"x"}}', headers: { 'retry-after': '30' } },
+      [4, 4],
+    ],
+    ['unclear (418): asked again by the chain', { status: 418, body: '' }, [4, 4]],
+    ['down (529): asked again by the chain', { status: 529, body: '' }, [4, 4]],
+    ['a transport error: asked again by the chain', { network: true }, [4, 4]],
+    ['a reply not readable: asked again by the chain', { status: 200, body: 'nope' }, [4, 4]],
+    ['too large (413): halved by the chain', { status: 413, body: '' }, [4, 2, 2]],
+    ["the content's (a moderation 403): halved by the chain", moderated, [4, 2, 2]],
+    ["the model's own refusal: halved by the chain", modelRefusal, [4, 2, 2]],
+    ['stopped at max_tokens: halved by the chain', reply([{ id: '0', text: 'Wir' }], 'max_tokens'), [4, 2, 2]],
+    ['a reply short of a unit: the rest asked again', (init) => reply(unitsOf(init).slice(0, 3)), [4, 1]],
+    [
+      "a unit's tag lost: asked alone",
+      (init) => reply(unitsOf(init).map((u) => ({ id: u.id, text: u.text.replace('<m1/>', '') }))),
+      [4, 1],
+    ],
+  ]
+  for (const [name, answer, requests] of paths)
+    it(`${name}: no reserve before the last settlement ended, none left open when the call returns`, async () => {
+      const clock = fakeClock()
+      const l = lateLedger(clock, LATE)
+      const f = l.fetchOf(first(answer))
+      const tr = make(f.fetch, { spend: l.spend, clock })
+      const out = await run(tr, clock)
+      const openAtEnd = [...l.open]
+      expect.soft(l.early, 'reserves asked while a settlement was open').toEqual([])
+      expect.soft(openAtEnd, 'settlements open when the call returned').toEqual([])
+      expect(sizes(f)).toEqual(requests)
+      expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
+      expect(l.settled()).toEqual(f.requests.map((_, i) => `r${i + 1}`))
+    })
+
+  it('a reply read: settled, then its units, then the return', async () => {
+    const clock = fakeClock({ auto: false })
+    const l = lateLedger(clock, LATE)
+    const f = l.fetchOf(echo)
+    const p = (async () => {
+      for await (const [i] of make(f.fetch, { spend: l.spend, clock }).send(['a', 'b'], { target: 'zh-Hans' }, NEVER))
+        l.order.push(`unit:${i}`)
+      l.order.push('return')
+    })()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(l.order).toEqual(['reserve:r1', 'fetch:r1', 'settle:r1'])
+    await clock.advance(LATE)
+    await p
+    expect(l.order).toEqual(['reserve:r1', 'fetch:r1', 'settle:r1', 'settled:r1', 'unit:0', 'unit:1', 'return'])
+  })
+
+  it('a settlement that never ends holds the translator SPEND_MS, then it goes on; the ledger is told once', async () => {
+    const clock = fakeClock()
+    const l = lateLedger(clock, 'never')
+    const f = l.fetchOf(first({ network: true }))
+    const tr = make(f.fetch, { spend: l.spend, clock })
+    const out = await run(tr, clock)
+    // (SPEND_MS for the settlement, then the chain's first backoff)
+    expect(l.at['reserve:r2']).toBe((l.at['settle:r1'] as number) + SPEND_MS + 500)
+    expect(l.settled()).toEqual(['r1', 'r2'])
+    expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
+  })
+
+  it('a settlement that fails ends the wait at once', async () => {
+    const clock = fakeClock()
+    const l = lateLedger(clock, 'rejects')
+    const f = l.fetchOf(first({ network: true }))
+    const tr = make(f.fetch, { spend: l.spend, clock })
+    const out = await run(tr, clock)
+    expect(l.at['reserve:r2']).toBe((l.at['settle:r1'] as number) + 500)
+    expect(l.settled()).toEqual(['r1', 'r2'])
+    expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
+  })
+
+  // (the adapter's own timer ends a request `ahead` = min(5 s, callMs / 2) before the chain's; a settlement is waited for
+  // no later than ahead / 2 before it, so the chain's own timer, whose fault is worth three tries, never decides)
+  for (const [callMs, waited] of [
+    [3_000, 750],
+    [LLM_LIMITS.callMs, SPEND_MS],
+  ] as const)
+    it(`a request with no answer, its settlement never ending, callMs ${callMs}: waited ${waited} ms, still sent at most twice`, async () => {
+      const clock = fakeClock()
+      const l = lateLedger(clock, 'never')
+      const f = l.fetchOf(() => ({ hang: true }))
+      const out = await run(make(f.fetch, { spend: l.spend, clock, limits: { callMs } }), clock)
+      expect(f.requests).toHaveLength(2)
+      expect(l.at['reserve:r2']).toBe((l.at['settle:r1'] as number) + waited + 500)
+      for (const r of out) expect(r).toEqual({ id: r.id, ok: false, why: { kind: 'unavailable' } })
+    })
+
+  it('a key refused at once under a short callMs (3 s), its settlement ending at 1 s: the batch asked again with the next key', async () => {
+    // (the wait's end is a point of the request's time, ahead / 2 before the chain's own timer, not a length from the
+    // wait's start: an early refusal keeps SPEND_MS, or as much of it as the request's time leaves)
+    const clock = fakeClock()
+    const l = lateLedger(clock, 1_000)
+    const f = l.fetchOf(first(keyRefused))
+    const tr = make(f.fetch, { spend: l.spend, clock, limits: { callMs: 3_000 } })
+    const out = await run(tr, clock)
+    expect(l.order.slice(0, 5)).toEqual(['reserve:r1', 'fetch:r1', 'settle:r1', 'settled:r1', 'reserve:r2'])
+    expect(sizes(f)).toEqual([4, 4])
+    expect(out.map((r) => r.ok && r.by)).toEqual(units.map(() => tr.identity))
+  })
+
+  it("a key refused just before the adapter's own timer, its settlement ended after it: no second reserve, the cool-down", async () => {
+    const clock = fakeClock()
+    const l = lateLedger(clock, LATE)
+    const inner = l.fetchOf(() => keyRefused)
+    const fetch: Fetch = async (url, init) => {
+      await clock.sleep(4_500, NEVER)
+      return inner.fetch(url, init)
+    }
+    const out = await run(make(fetch, { spend: l.spend, clock, limits: { callMs: 10_000 } }), clock)
+    expect(l.order).toEqual(['reserve:r1', 'fetch:r1', 'settle:r1', 'settled:r1'])
+    for (const r of out)
+      expect(r).toEqual({ id: r.id, ok: false, why: { kind: 'unavailable', retryAfterMs: ATTEMPTS * 10_000 + 1 } })
   })
 })
 

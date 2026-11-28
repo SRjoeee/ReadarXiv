@@ -216,7 +216,7 @@ window the coordinator gives.
 - **Adds to full**: `display-wide` (the display gate over every pair of the stored rows, about 2.5 hours of browser slots,
   overnight, once per candidate; **a cut-over blocker**); the prepare's pixel proofs on every page (poppler); the reader's canvas
   on spike S1c's papers (Chromium's software 2D canvas, every draw call rasterised as it is made, no stand-in for a reader
-  change; each paper's split residue held to its record, `canvas.json`); today's engine's speed check; `babel-names` and `csquotes-styles` (each pinned compile image's TeX
+  change; each paper's split residue held to its record, `canvas.json`); today's engine's speed check; `babel-names`, `csquotes-styles` and `text-symbols` (each pinned compile image's TeX
   Live, the docker slot, the images already local, never pulled); `face-files` (the lab's 83 face files, fontTools); the online
   scripts (`pnpm build:staging`, then `e2e`, `e2e:pdf`, `e2e:floating`, `e2e:popup`, `e2e:layout`, `e2e:local-endpoint`,
   `e2e:image`) and the live placeholder run, each under the project's User-Agent and never against our production server
