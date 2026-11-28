@@ -10980,7 +10980,8 @@ has made them its own as often as not). It is now the kernel's own statement:
   kernel's names and the old table.
 - **By the definition in force.** Where the paper's own files define a name in any way the reader reads (`\renewcommand`, `\def`,
   `\let`, and now LaTeX's own text-command declarers `\DeclareTextCommand`, `\DeclareTextSymbol`, `\ProvideTextCommand` and
-  their defaults), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
+  their defaults), in any text file of its own (its TeX, a definition file it inputs, its `.bbl`; a file holding a NUL byte is
+  none), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
   The reader does not follow which definition is in force where (one in a group, a branch, after the call); a package of the
   tree that redefines a kernel symbol is not seen. The readers of a placeholder (the ownership, the marking's `READS_NOTHING`
   and probe, the instrument's drawing, the letters rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
@@ -10997,21 +10998,28 @@ is read as before):
   written or a paper's macro meaning it, took the shortcut and walked the `\else` TeX skips as text), and the conditional is read
   as every one under `\unless` is (`walkedValue`, the #457 review's reading): not taken, neither branch text, so that the branch
   TeX prints stays the original's and the one it skips is never translated. A written `\if` of two equal letters sets its first
-  branch; only one of two letters that differ is an author's comment.
+  branch; only one of two letters that differ is an author's comment. A test of two characters its own text decides (`\if aa`,
+  `\ifx`'s) is no text of the branch and gets no mark between itself and the conditional: read whole, its test a placeholder.
 - **A written conditional whose branch TeX sets calls a paper's macro meaning a conditional** counts the conditional it opens,
   as TeX expands it there (`liveConditionalAt`), where the scan counted conditionals by name and took the inner `\else` and
-  `\fi` for the outer's; only where each such call's conditional is read whole and calls no such macro again, and no other call
-  in that branch opens or closes one; else the scan's reading, as before.
-- **A bibliography head's test that a command is undefined** runs one branch (`undefinedTests`): a definition of the command in
-  `\@ifundefined{x}{…}{…}`'s first group or an `\ifx\x\undefined` test's first branch runs where it was undefined when TeX met the
-  test, one in the other where it was defined; the head's reader took both, the later replacing the first.
+  `\fi` for the outer's; each conditional inside that branch, written or a call, read so in turn (`setsWhole`): the branch it sets
+  again, the one it skips calling no such macro, one its text does not decide calling none; no other call in it opening or
+  closing one; else the scan's reading, as before.
+- **A bibliography head's test that a command is undefined** runs one branch (`undefinedTests`): a definition in
+  `\@ifundefined{x}{…}{…}`'s first group or an `\ifx\x\undefined` test's first branch, of x or of any other command, runs where x
+  was undefined when TeX met the test, one in the other where it was defined; the head's reader took both, the later replacing
+  the first. A direct `\ifx\x\relax` is true only where x means `\relax`, which no undefined name does unless a `\csname` made it
+  so: decided only where x is defined (false), else read as before.
 - **The boundary reading in TeX's order inside an environment** (`envEnd`): a call is read by the meanings in force where it
   stands, every definition TeX reads inside the environment before it put in force on a copy (`sortedEvents`); a closer
-  redefined there closes nothing. Where no boundary macro is in force at the opening and no definition after it may make one
+  redefined there closes nothing, and one redefined inside a group or an environment that ends before the call is TeX's
+  original again there (`scopeEnds`). Where no boundary macro is in force at the opening and no definition after it may make one
   (`mayBound`: a body that writes `\begin` or `\end`, a `\let`, a meaning not read), the end is the written one, as before.
 - **A closer that sets prose before its `\end{X}`** (`\newcommand{\finishquote}[1]{#1\end{quote}}`) is no boundary but where X
   is a math environment, whose characters are the formula's (`textBeforeEnd`): the boundary would lose the environment's last
-  text. A closer that sets no character of text first (`\qed\end{thm}`, `\nonumber\end{equation}`) closes as before.
+  text. A closer that sets no character of text first closes as before: a control word's own name (`\qed\end{thm}`), and a call
+  the role table proves sets no letter, with its arguments (`setsCharacters`, arg-roles' `textless`: `\vspace{1ex}`,
+  `\label{thm:main}`, `\nonumber`).
 - **A definitions file the preamble inputs twice is read each time** (`preambleMeanings`): TeX executes every `\input`; a class or
   a package loads once, as LaTeX loads it, and no file is read inside its own reading.
 - **A display's close by a macro** is recorded only where the closing is no written `\end`, the complete command (`closedAt`): a

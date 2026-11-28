@@ -24,6 +24,7 @@ import {
   paperParams,
   paramsOf,
   readArgs,
+  textless,
 } from './arg-roles.ts'
 import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
@@ -3772,9 +3773,28 @@ function bodyBoundary(
  *  formula's, inside its placeholder. Prose before another environment's end is that environment's last text, which a boundary
  *  would lose (`\\newcommand{\\finishquote}[1]{#1\\end{quote}}`): the call is read as before */
 const textBeforeEnd = (before: string, env: string, ctx: Pick<Ctx, 'displayEnvs'>) =>
-  !/[^\s{}]/.test(before.replace(/\\(?:[A-Za-z@]+\*?|[^A-Za-z@])/g, '')) ||
-  MATH_ENVS.test(env) ||
-  ctx.displayEnvs.has(env)
+  !setsCharacters(before) || MATH_ENVS.test(env) || ctx.displayEnvs.has(env)
+/** whether tokens set characters of text: any character but a brace's and white space, past every call the role table proves
+ *  sets no letters with its arguments (arg-roles.ts textless: `\\vspace{1ex}`, `\\label{thm:main}`) and every other control
+ *  sequence's own name (`\\qed`; `\\textbf{X}` sets X) */
+function setsCharacters(t: string): boolean {
+  let rest = ''
+  for (let k = 0; k < t.length; ) {
+    if (t[k] !== '\\') {
+      rest += t[k++]
+      continue
+    }
+    const c = commandAt(t, k)
+    let e = c.end
+    for (let k0 = skipSpaces(t, e); t[k0] === '{' || t[k0] === '['; k0 = skipSpaces(t, e)) {
+      const g = t[k0] === '{' ? matchGroup(t, k0) : matchGroup(t, k0, '[', ']')
+      if (g < 0) break
+      e = g
+    }
+    k = /^[A-Za-z@]/.test(c.name) && textless(t.slice(k, e)) ? e : c.end
+  }
+  return /[^\s{}]/.test(rest)
+}
 /**
  * A call at s[i] of the paper's macro `name` (its name ending at `end`) as the boundary it stands for, by its meaning in force
  * there (Ctx.meanings) and its arguments as TeX takes them (meaningCall): a Boundary; null where it stands for none; undefined
@@ -3800,6 +3820,24 @@ function eventsOf(s: string, ctx: Ctx) {
     ctx.meaningEvents.set(s, events)
   }
   return events
+}
+/** whether the group or the environment a definition at s[at] stands in ends before s[upto]: a brace closes one opened before
+ *  it, or an \\end closes an environment begun before it (a comment's and an escaped brace none), where TeX undoes what it made */
+function scopeEnds(s: string, at: number, upto: number): boolean {
+  let depth = 0,
+    envs = 0
+  for (let k = at; k < upto; k++) {
+    const c = s[k]
+    if (c === '%') k = skipComment(s, k)
+    else if (c === '\\') {
+      const w = /^\\(begin|end)(?![A-Za-z@])/.exec(s.slice(k, k + 6))
+      if (w?.[1] === 'begin') envs++
+      else if (w?.[1] === 'end' && --envs < 0) return true
+      k++
+    } else if (c === '{') depth++
+    else if (c === '}' && --depth < 0) return true
+  }
+  return false
 }
 /** whether a definition after an environment's opening may make a boundary macro where none is in force there: its body writes
  *  \\begin or \\end (a body whose first or last word is a boundary macro needs one in force, or one such a definition makes), or
@@ -3868,33 +3906,39 @@ function actedOn(s: string, ctx: Ctx): Set<number> {
  * force (a copy of them: the walk puts them in force itself where it walks)
  */
 function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number] {
-  const events = ctx.meanings ? sortedEvents(eventsOf(s, ctx)) : []
-  let local = ctx,
-    names = ctx.meanings ? boundaryNames(ctx.meanings) : null,
-    next = events.findIndex(([at]) => at >= from)
-  if (next < 0) next = events.length
+  const events = ctx.meanings ? sortedEvents(eventsOf(s, ctx)) : [],
+    names = ctx.meanings ? boundaryNames(ctx.meanings) : null
+  let first = events.findIndex(([at]) => at >= from)
+  if (first < 0) first = events.length
   // (with no boundary in force at the opening, only a definition after it that may make one, a body writing \\begin or \\end or a
   // \\let, can close the environment by a macro: else TeX's end is the written one, as before)
-  if (!names?.size && !events.slice(next).some(([, e]) => e.made.some(mayBound))) return endOfEnv(s, from, env)
+  if (!names?.size && !events.slice(first).some(([, e]) => e.made.some(mayBound))) return endOfEnv(s, from, env)
   const re = /\\(?:(begin|end)\s*\{([^{}]+)\}|([A-Za-z@]+))/g
   re.lastIndex = from
-  let depth = 1
+  let depth = 1,
+    upto = first
   for (let m = re.exec(s); m; m = re.exec(s)) {
     if (inComment(s, m.index)) continue
-    for (; next < events.length && events[next]![0] < m.index; next++) {
-      if (local === ctx) local = { ...ctx, meanings: new Map(ctx.meanings) }
-      applyMade(local.meanings!, events[next]![1].made, events[next]![1].local)
-      names = null
-    }
-    names ??= boundaryNames(local.meanings!)
     if (m[1]) {
       if (m[2]!.trim() !== env) continue
       if (m[1] === 'begin') depth++
       else if (--depth === 0) return [m.index, m.index + m[0].length]
       continue
     }
+    while (upto < events.length && events[upto]![0] < m.index) upto++
+    // (the meanings in force at the call: those at the opening, and each definition between that TeX has not undone by the call,
+    // one made inside a group or an environment that ends before it passed over: scopeEnds)
+    const name = m[3]!,
+      made = events.slice(first, upto).some(([, e]) => e.made.some((d) => d.name === name))
+    const between =
+      made || ctx.meanings?.get(name) !== undefined
+        ? events.slice(first, upto).filter(([at]) => !scopeEnds(s, at, m!.index))
+        : []
+    const local = between.length ? { ...ctx, meanings: new Map(ctx.meanings) } : ctx
+    for (const [, e] of between) applyMade(local.meanings!, e.made, e.local)
+    if (!(between.length ? boundaryNames(local.meanings!) : names!).has(name)) continue
     // (a call TeX executes there: none in a definition's body, a branch it skips, \\verb, an operand: actedOn, executedAt)
-    if (!names.has(m[3]!) || !actedOn(s, ctx).has(m.index) || !executedAt(s, m.index)) continue
+    if (!actedOn(s, ctx).has(m.index) || !executedAt(s, m.index)) continue
     const b = boundaryAt(s, m.index + m[0].length, m[3]!, s.length, local)
     if (!b || b.env !== env) continue
     if (b.side === 'begin') depth++
@@ -4649,10 +4693,13 @@ function conditionalAt(
 function liveConditionalAt(s: string, end: number, to: number, value: boolean, ctx: Ctx): Branches | null {
   const expands = (name: string) => conditionalMeaning(name, ctx) !== null
   const c = conditionalAt(s, end, to, ctx.ifs, value ? { first: expands } : { second: expands })
-  if (!c) return null
-  const [from, upto] = value ? [c.thenFrom, c.thenTo] : [c.elseFrom, c.elseTo]
-  // (a call inside a written conditional of that branch is expanded only where TeX sets its branch, which the scan does not read)
-  let depth = 0
+  return c && setsWhole(s, value ? c.thenFrom : c.elseFrom, value ? c.thenTo : c.elseTo, ctx, expands) ? c : null
+}
+/** whether s[from, upto), a branch TeX sets, counts its conditionals as the scan counted them (liveConditionalAt): each one in it,
+ *  written or a call of a macro meaning one, read whole, the branch it sets so again and the one it skips calling no macro meaning a
+ *  conditional (TeX expands none there), one its own text does not decide calling none at all; no other call whose meaning opens or
+ *  closes a conditional */
+function setsWhole(s: string, from: number, upto: number, ctx: Ctx, expands: (name: string) => boolean): boolean {
   for (let k = from; k >= 0 && k < upto; k++) {
     if (s[k] === '%') {
       k = skipComment(s, k)
@@ -4660,17 +4707,32 @@ function liveConditionalAt(s: string, end: number, to: number, value: boolean, c
     }
     if (s[k] !== '\\') continue
     const cmd = commandAt(s, k)
-    if (isConditional(cmd.name, ctx.ifs)) depth++
-    else if (cmd.name === 'fi') depth--
-    const inner = expands(cmd.name) && depth === 0 ? conditionalAt(s, cmd.end, upto, ctx.ifs) : null
-    if (inner && !callsConditional(s, cmd.end, inner.end, ctx)) {
-      k = inner.end - 1
+    const w = isConditional(cmd.name, ctx.ifs) ? cmd.name : conditionalMeaning(cmd.name, ctx)
+    if (w === null) {
+      if (callsConditional(s, k, cmd.end, ctx)) return false
+      k = cmd.end - 1
       continue
     }
-    if (expands(cmd.name) || callsConditional(s, k, cmd.end, ctx)) return null
-    k = cmd.end - 1
+    const v = unlessBefore(s, k) ? null : conditionalValue(w, s, cmd.end)
+    const inner = conditionalAt(
+      s,
+      cmd.end,
+      upto,
+      ctx.ifs,
+      v === null ? undefined : v ? { first: expands } : { second: expands },
+    )
+    if (!inner) return false
+    const live: [number, number] = v ? [inner.thenFrom, inner.thenTo] : [inner.elseFrom, inner.elseTo],
+      dead: [number, number] = v ? [inner.elseFrom, inner.elseTo] : [inner.thenFrom, inner.thenTo]
+    if (
+      v === null
+        ? callsConditional(s, cmd.end, inner.end, ctx)
+        : !setsWhole(s, live[0], live[1], ctx, expands) || (dead[0] >= 0 && callsConditional(s, dead[0], dead[1], ctx))
+    )
+      return false
+    k = inner.end - 1
   }
-  return c
+  return true
 }
 /**
  * The letter an \\ifmmode at s[i] sets in a paragraph's text (`end` past its name), where its \\else branch is one letter alone
@@ -6086,12 +6148,14 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
               : [-1, -1]
         // (\\ifmmode's first branch is math, never text, whatever it holds: only its \\else is walked)
         const mathFirst = name === 'ifmmode' && ctx.letters !== false
+        // (or its test holds characters of its own, \\if's and \\ifx's two: no text, never a mark between them and the test)
         const dead =
           value === null
             ? true
-            : value
-              ? c.elseFrom >= 0 && wordsIn(s, c.elseFrom, c.elseTo)
-              : mathFirst || wordsIn(s, c.thenFrom, c.thenTo)
+            : testEnd(name, s, end) > end ||
+              (value
+                ? c.elseFrom >= 0 && wordsIn(s, c.elseFrom, c.elseTo)
+                : mathFirst || wordsIn(s, c.thenFrom, c.thenTo))
         if (dead) {
           const block = holdsBlock(s.slice(c.thenFrom, c.end))
           endText()
@@ -7602,7 +7666,9 @@ function bibDefinitions(head: string, defined: ReadonlyMap<string, unknown> = ne
       e = t[k] === '{' ? matchGroup(t, k) : -1
     for (const x of tests) if (x.at < m.index && !was.has(x.at)) was.set(x.at, out.has(x.name) || defined.has(x.name))
     const within = ([from, to]: readonly [number, number]) => from <= m.index && m.index < to
-    const test = tests.findLast((x) => x.name === name && x.branches.some(within))
+    // (the innermost test whose branch holds it, whatever command it defines; a direct \\ifx\\x\\relax decided only where x is
+    // defined, which no \\relax is: undefined, x is no \\relax either unless a \\csname made it one, which the head does not say)
+    const test = tests.findLast((x) => x.branches.some(within) && (!x.relax || was.get(x.at)))
     if (test && within(test.branches[0]!) === was.get(test.at)) continue
     const unlessDefined =
       m[1] === 'provide' || m[1] === 'new' || (m[6] !== undefined && UNDEFINED_TEST(name).test(t.slice(0, m.index)))
@@ -7619,7 +7685,7 @@ function bibDefinitions(head: string, defined: ReadonlyMap<string, unknown> = ne
  *  where it stands and its branches as TeX takes them: the first, run where the command is undefined, and the other (none where
  *  the test has no second): `\\@ifundefined{name}{…}{…}`'s two groups, an \\ifx test's branches before and after its \\else */
 function undefinedTests(t: string) {
-  const out: { name: string; at: number; branches: (readonly [number, number])[] }[] = []
+  const out: { name: string; at: number; branches: (readonly [number, number])[]; relax?: true }[] = []
   const re =
     /\\@ifundefined\s*\{\s*([A-Za-z@]+)\s*\}|(?:\\expandafter\s*\\ifx\s*\\csname\s*([A-Za-z@]+)\s*\\endcsname|\\ifx\s*\\([A-Za-z@]+)(?![A-Za-z@]))\s*\\(?:undefined|@undefined|relax)(?![A-Za-z@])/g
   for (const m of t.matchAll(re)) {
@@ -7648,6 +7714,7 @@ function undefinedTests(t: string) {
       out.push({
         name: (m[2] ?? m[3])!,
         at: m.index,
+        ...(m[3] && /\\relax\s*$/.test(m[0]) ? { relax: true as const } : {}),
         branches:
           c.elseFrom >= 0
             ? [
@@ -8543,7 +8610,15 @@ function readProject(
     fits: [],
     lineEnvs,
     ownAccents: ownAccents(ownTexts),
-    ownLetters: ownLetters(ownTexts),
+    // (every text file of the paper's, a definition file it inputs or its .bbl as well as its TeX: a kernel name it defines in
+    // any of them is its own; a file holding a NUL byte is no text TeX reads)
+    ownLetters: ownLetters([
+      ...ownTexts,
+      ...fsys
+        .list()
+        .filter((f) => !own.some((x) => x.file === f) && fsys.read(f)?.indexOf(0) === -1)
+        .map(sourceText),
+    ]),
     macros,
     parNames: parNamesOf(ownTexts, { ifs, ifValues: proven }, macros),
     envMacros,
