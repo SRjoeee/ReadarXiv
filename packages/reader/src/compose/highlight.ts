@@ -22,7 +22,7 @@
 // leading across it, and hit where it is painted; a level box over it would stand over its neighbours (a label set at 30° about
 // twice its height).
 //
-// The selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"; the owner's approval of 2026-11-30): its text
+// The selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"): its text
 // layer's own paint is transparent (styles.ts) and the selection is painted here, in this layer, from the laid lines: one band a
 // line from its first selected character to its last (rangeBands), merged across the line's spans and what stands between
 // them, at the line's band; a span the layer keeps as the page's own (a heading's number, a reference) by its own boxes, as
@@ -75,7 +75,7 @@ export interface Highlight {
 /** a laid line's band over and under its baseline, shares of its size (its largest run on the baseline, else its largest run):
  *  a CJK face's em box over it (the typesetter's tokenBand: 0.88), the text layer's descent under it (0.2, the share of a span's
  *  height laidText gives PDF.js under its baseline: a Latin face's descenders), so that a line of either script or of both is one
- *  band of one height. The look the owner approved on 2026-11-30 (the selection's prototype, lane sel-look's shots) */
+ *  band of one height: the selection's look docs/PDF-READER.md §11.11 states */
 export const BAND_OVER = 0.88
 export const BAND_UNDER = 0.2
 /** where a laid item draws its text: the edge before its UTF-16 unit `u` of its text as text.ts unitsOf counts it, its drawn end
@@ -805,7 +805,7 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
         layer.append(el)
         selEls.set(n, el)
       }
-      Object.assign((el as unknown as HTMLElement).style, {
+      Object.assign(el.style, {
         width: `${f(frame.width)}px`,
         height: `${f(frame.height)}px`,
         scale: `calc(var(--total-scale-factor) / ${panes.scale * (96 / 72)})`,

@@ -241,14 +241,22 @@ export type Owner = [at: number, n: number, ord: number, from: number, len: numb
 
 /** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place;
  *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
- *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept) */
+ *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `text`,
+ *  what its layer's spans hold of the Page, for the selection's paint (textLayerOf, layerText) */
 export function laidText(
   content: TextContent,
   page: Page,
   members: Map<number, Placed>,
   faces: Faces,
   measure: Measure,
-): { content: TextContent; dropped: number; inserted: number; translated: number[]; owners: (Owner[] | null)[] } {
+): {
+  content: TextContent
+  dropped: number
+  inserted: number
+  translated: number[]
+  owners: (Owner[] | null)[]
+  text: Omit<LayerText, 'spans'>
+} {
   const laid = new Map<number, Laid>()
   for (const m of page.members) if (m.state === 'laid' && m.off) laid.set(m.ord, m)
   const here = new Map([...members].filter(([ord]) => laid.has(ord)))
@@ -477,6 +485,7 @@ export function laidText(
     inserted,
     translated,
     owners,
+    text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
   }
 }
 

@@ -7115,11 +7115,11 @@ const frames = (page, k = 3) =>
     k,
   )
 /** page-side: the paint of a selection read from two screenshots of a page's slot, before it (`a`) and with it (`b`), decoded in
- *  the page, against the bands the reader drew (CSS px of the slot, `bands`): the device pixels changed outside every band (the
+ *  the page, against the bands the reader drew (CSS px of the slot, `bands`; `slotW` its width): the device pixels changed outside every band (the
  *  browser's own paint, a line-break mark, a band past its line), and those inside that were the paper's white and are now
  *  anything but the one tint (`tint` multiplied into it, within 3 of each channel: a band over a band, a native paint under
  *  ours) */
-async function paintOf([a64, b64, bands, dpr, tint]) {
+async function paintOf([a64, b64, bands, slotW, tint]) {
   const read = async (b64) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
     const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
@@ -7130,6 +7130,8 @@ async function paintOf([a64, b64, bands, dpr, tint]) {
   }
   const A = await read(a64),
     B = await read(b64)
+  // (device pixels a CSS px, as the shot was taken: Playwright's Firefox shoots at one whatever the device's scale)
+  const dpr = A.w / slotW
   const inside = (px, py, m) =>
     bands.some(
       ([x0, y0, x1, y1]) => px >= (x0 - m) * dpr && px < (x1 + m) * dpr && py >= (y0 - m) * dpr && py < (y1 + m) * dpr,
@@ -7204,6 +7206,7 @@ await check(
           const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
           return [p.left - s.left, p.top - s.top]
         })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
       }))
       const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
         x0 + sel.slot[0],
@@ -7216,7 +7219,7 @@ await check(
         a.toString('base64'),
         b.toString('base64'),
         bands,
-        2,
+        sel.slotW,
         [199, 219, 255],
       ])
       // (bands one a line: no two standing on one line, more than half of the lower's height shared up and down; a heading's
@@ -7266,7 +7269,11 @@ await check(
       const before = await page.evaluate(() => (window.__h.highlight.selection?.().ms ?? []).length)
       await page.mouse.move(box[0], box[1])
       await page.mouse.down()
-      await page.mouse.move(box[2], box[3], { steps: 60 })
+      // (60 steps, a frame's time apart: a reading a step, as a reader's drag gives them)
+      for (let i = 1; i <= 60; i++) {
+        await page.mouse.move(box[0] + ((box[2] - box[0]) * i) / 60, box[1] + ((box[3] - box[1]) * i) / 60)
+        await page.waitForTimeout(17)
+      }
       await page.mouse.up()
       await frames(page)
       const ms = await page.evaluate((k) => (window.__h.highlight.selection?.().ms ?? []).slice(k), before)
@@ -7286,7 +7293,7 @@ await check(
       )
       assert(across && panes.includes('1'), `from the left into the right: pages painted ${panes}`)
       assert(!Object.keys(cleared).length, `cleared: ${JSON.stringify(cleared)}`)
-      assert(dragged > 0 && ms.length > 5, `the drag: ${dragged} bands, ${ms.length} readings`)
+      assert(dragged > 0 && ms.length >= 10, `the drag: ${dragged} bands, ${ms.length} readings`)
       return {
         bands: bands.length,
         paint,
@@ -7349,6 +7356,12 @@ await check(
       await page.evaluate(() => getSelection().removeAllRanges())
       const tree = await page.locator('.axt-pane.right .axt-slot[data-page-number="1"]').ariaSnapshot()
       const left = await page.locator('.axt-pane.left .page[data-page-number="1"]').ariaSnapshot()
+      // (AXT_SEL_OUT=<dir>: the snapshots written, the lab's to compare between two trees)
+      if (process.env.AXT_SEL_OUT) {
+        const { writeFileSync } = await import('node:fs')
+        writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-tree.txt`), tree)
+        writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-left.txt`), left)
+      }
       assert(!errors.length, errors.join('; '))
       assert(r.reached === r.links && r.links > 0, `links reached ${r.reached} of ${r.links}`)
       assert(/^\p{L}+$/u.test(dbl.trim()), `a double click selected "${dbl}"`)
@@ -7394,6 +7407,7 @@ await check(
           const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
           return [p.left - s.left, p.top - s.top]
         })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
       }))
       const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
         x0 + sel.slot[0],
@@ -7406,7 +7420,7 @@ await check(
         a.toString('base64'),
         b.toString('base64'),
         bands,
-        2,
+        sel.slotW,
         [199, 219, 255],
       ])
       const r = await page.evaluate(() => {
@@ -7449,6 +7463,89 @@ await check(
         m.chars > 100 && !m.plain && bands.length >= 3 && paint.tinted > 1000 && !paint.outside && !paint.offTint,
         JSON.stringify(facts),
       )
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** page-side: the device pixels two screenshots differ in (decoded in the page), and those of them that took a blue hue */
+async function changedPx([a64, b64]) {
+  const read = async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    return x.getImageData(0, 0, bmp.width, bmp.height).data
+  }
+  const A = await read(a64),
+    B = await read(b64)
+  // (changed; and changed to a hue of the system's selection colour (its blue over its red and green, as forced colours'
+  // Highlight is), what a reader sees as selected)
+  let changed = 0,
+    tinted = 0
+  for (let i = 0; i < A.length; i += 4) {
+    if (![0, 1, 2].some((c) => Math.abs(A[i + c] - B[i + c]) > 8)) continue
+    changed++
+    if (B[i + 2] - Math.max(B[i], B[i + 1]) > 16 && !(A[i + 2] - Math.max(A[i], A[i + 1]) > 16)) tinted++
+  }
+  return { changed, tinted }
+}
+
+await check(
+  "selection: forced colours: a laid page's bands in the system's selection colour, seen; the original's pages, whose PDF.js selection rendering forced colours take away, painted by the browser in it (s1-columns, de; docs/PDF-READER.md §11.11)",
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.emulateMedia({ forcedColors: 'active' })
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const right = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const left = page.locator('.axt-pane.left .page[data-page-number="1"]')
+      const r0 = await right.screenshot({ animations: 'disabled' })
+      const l0 = await left.screenshot({ animations: 'disabled' })
+      await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
+      await frames(page)
+      const fill = await page.evaluate(() => {
+        const p = document.querySelector('.axt-pane.right .axt-sel > path')
+        const probe = document.createElement('div')
+        probe.style.cssText = 'forced-color-adjust: none; color: Highlight'
+        document.body.append(probe)
+        const want = getComputedStyle(probe).color
+        probe.remove()
+        return {
+          fill: p ? getComputedStyle(p).fill : null,
+          want,
+          forced: matchMedia('(forced-colors: active)').matches,
+        }
+      })
+      const r1 = await right.screenshot({ animations: 'disabled' })
+      // (a range inside the left's page 1: its text layer is PDF.js's, marked for its selection rendering)
+      const leftLayer = await page.evaluate(() => {
+        const tl = document.querySelector('.axt-pane.left .page[data-page-number="1"] .textLayer')
+        const spans = [...tl.querySelectorAll('span[role="presentation"]')].filter(
+          (s) => (s.textContent ?? '').length > 8,
+        )
+        const r = document.createRange()
+        r.setStart(spans[0].firstChild, 0)
+        r.setEnd(spans[Math.min(3, spans.length - 1)].firstChild, 4)
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        return { rendering: tl.classList.contains('selectionRendering'), text: getSelection().toString().length }
+      })
+      await frames(page)
+      const l1 = await left.screenshot({ animations: 'disabled' })
+      await page.evaluate(() => getSelection().removeAllRanges())
+      const seenRight = await page.evaluate(changedPx, [r0.toString('base64'), r1.toString('base64')])
+      const seenLeft = await page.evaluate(changedPx, [l0.toString('base64'), l1.toString('base64')])
+      const facts = { fill, seenRight, seenLeft, leftLayer }
+      assert(!errors.length, errors.join('; '))
+      assert(fill.forced && fill.fill === fill.want, JSON.stringify(facts))
+      assert(seenRight.tinted > 1000 && seenLeft.tinted > 1000 && leftLayer.rendering, JSON.stringify(facts))
       return facts
     } finally {
       await context.close()

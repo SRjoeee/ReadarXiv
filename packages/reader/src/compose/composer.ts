@@ -47,7 +47,7 @@ import type { Faces } from './faces.ts'
 import type { Groups } from './groups.ts'
 import { type LinkHooks, linkLayer } from './links.ts'
 import { createMarks, type MarkBox } from './marks.ts'
-import { committed, type Item, type Lay, type Laid, type Page, type Rows } from './page.ts'
+import { committed, type Lay, type Laid, type Page, type Rows } from './page.ts'
 import { membersOnPage } from './turn.ts'
 import {
   askDetail,
@@ -69,7 +69,7 @@ import {
   turned,
   uprightOf,
 } from './paint.ts'
-import { canvasMeasure, edgeAt, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
+import { canvasMeasure, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
 import { ATTRIBUTE, decideOnce } from './text-rendering.ts'
 
 /** a page view's box rounding as PDF.js set it on the page box it drew (--scale-round-x, -y; where it set none, its sheet's
@@ -578,15 +578,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const text = texts.get(n) ?? textContentOf(pdfPage)
     texts.set(n, text)
     const laid = laidText(await text, page, members, faces, measure)
-    // (what its spans hold of the Page, for the selection's paint: highlight.ts)
-    const edge = (it: Item, u: number) => edgeAt(it, u, measure, faces)
-    el.append(
-      await textLayerOf(o.kit, laid.content, at.viewport, o.lang(), laid.translated, {
-        page,
-        owners: laid.owners,
-        edge,
-      }),
-    )
+    el.append(await textLayerOf(o.kit, laid.content, at.viewport, o.lang(), laid.translated, laid.text))
     const links = linkLayer(page, up, o.links, laid.content)
     if (links) el.append(turned(links, at.viewport))
     const tEnd = performance.now()
