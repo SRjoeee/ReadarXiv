@@ -138,18 +138,50 @@ describe('systemOf: context rule v1', () => {
     expect(s).toContain('The input is a JSON object {"units": [{"id": ..., "kind": ..., "text": ...}]}.')
     expect(s).toContain("- Every unit is translated, the paper's title and every heading included.")
     expect(s).toContain(
-      `- A unit of kind "${UNIT_KINDS.author}" is a person's name: write it as Simplified Chinese customarily writes a foreign person's name, in its own script where that is another script than the name's, unchanged where it is the same script.`,
+      `- A unit of kind "${UNIT_KINDS.author}" holds a person's name, or several with the words between them: transliterate each name into the script Simplified Chinese is written in and translate the words between them, its tags kept like every unit's. A name stays as written only where Simplified Chinese is written in the script the name is already written in.`,
     )
     expect(s).toContain(
-      `- A unit of kind "${UNIT_KINDS.affiliation}" is the name of an organisation or a place: write the name Simplified Chinese has for it where it has one, else keep it as written.`,
+      `- A unit of kind "${UNIT_KINDS.affiliation}" holds names of organisations and places with the words around them (a department, an institute, a city, a country): translate the unit, writing each organisation and each place by the name Simplified Chinese has for it. Only a proper name Simplified Chinese has no form for stays as written, and the rest of the unit is translated around it.`,
     )
-    expect(s).toContain(`- A unit of kind "${UNIT_KINDS.inknames}" holds such names: write each as above.`)
-    // (the names sentence of before, scoped to the names inside a unit's text: never read as covering the author block, nor
-    // a title as a name to keep)
     expect(s).toContain(
-      '- Inside every other unit (running text, a heading, a caption, a table cell, a footnote, a bibliography entry), the names of models, datasets, methods, tools and people, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.',
+      `- A unit of kind "${UNIT_KINDS.inknames}" holds authors' names and their affiliations together: each name is written as in a unit of kind "${UNIT_KINDS.author}", each affiliation as in a unit of kind "${UNIT_KINDS.affiliation}", and the rest of its text is translated.`,
+    )
+    // (the names sentence, scoped to the names a unit's text mentions, and by kind: the three kinds above are named out of it,
+    // so that no unit of theirs reads as one whose people's names stay as written)
+    expect(s).toContain(
+      `- In a unit of any kind but "${UNIT_KINDS.author}", "${UNIT_KINDS.affiliation}" and "${UNIT_KINDS.inknames}" (such as "${UNIT_KINDS.para}", "${UNIT_KINDS.heading}", "${UNIT_KINDS.caption}", "${UNIT_KINDS.cell}", "${UNIT_KINDS.footnote}" or "${UNIT_KINDS.reference}") and in one that states no kind, the names of models, datasets, methods, tools and people its text mentions, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.`,
     )
     expect(s).not.toContain('Keep names (models, datasets, methods, tools, people)')
+  })
+  it('the lines of before, each with a second reading, are gone', () => {
+    const s = systemOf('zh-Hans', undefined)
+    // ("customarily" left the target's custom to the model, which kept a Latin name in Latin letters; "its own script" read as
+    // the name's own; "else keep it as written" read as a rule for the whole affiliation unit, which came back as it went:
+    // staging, 2026-11-30)
+    expect(s).not.toContain('customarily')
+    expect(s).not.toContain('its own script')
+    expect(s).not.toContain('else keep it as written')
+    expect(s).not.toContain('Inside every other unit')
+  })
+  it('each kind the prompt names is named as the wire states it, and each of the three has one line of its own', () => {
+    const lines = systemOf('de', undefined).split('\n')
+    const byKind = lines.filter(
+      (l) => l.startsWith('- A unit of kind "') || l.startsWith('- In a unit of any kind but "'),
+    )
+    expect(byKind).toHaveLength(4)
+    // (every quoted word of these lines is a kind's name on the wire)
+    const names = new Set(Object.values(UNIT_KINDS))
+    for (const l of byKind) for (const m of l.matchAll(/"([^"]+)"/g)) expect(names.has(m[1] as string), m[1]).toBe(true)
+    const others = lines.filter((l) => l.startsWith('- In a unit of any kind but "'))
+    expect(others).toHaveLength(1)
+    for (const kind of ['author', 'affiliation', 'inknames'] as const) {
+      expect(
+        lines.filter((l) => l.startsWith(`- A unit of kind "${UNIT_KINDS[kind]}" `)),
+        kind,
+      ).toHaveLength(1)
+      // (and the names sentence names it out)
+      expect(others[0]?.split(' (such as ')[0], kind).toContain(`"${UNIT_KINDS[kind]}"`)
+    }
   })
   it('the target’s own punctuation and typography, one general sentence; a quotation mark never a bare `"`', () => {
     const s = systemOf('de', undefined)
@@ -188,7 +220,8 @@ describe('systemOf: context rule v1', () => {
     expect(s).toContain(JSON.stringify('A "quoted"\nTitle'))
   })
   it('PROMPT_DIGEST is held: a change to the prompt is a new identity, never silent', () => {
-    expect(PROMPT_DIGEST).toBe('fb64777eb9aecbb22d9f09227d3bcd226565ec595bb6967b17624deb4cf175de')
+    // (was fb64777e…, the request by kind of 2026-11-30; moved by the author, affiliation and author block lines read one way)
+    expect(PROMPT_DIGEST).toBe('c84eac0becacb659e866be858528e831caf2a82ae1fe4e54accde4c2907d7500')
   })
 })
 
