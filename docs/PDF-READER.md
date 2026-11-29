@@ -11150,7 +11150,7 @@ pages" now leaves such pages the original's), and both reach TeX papers.
 
 - **Counted** (the lab's lay of every page of 777 bundles, the 245 papers, the 599's 531 with a source and the wrapper; each
   unit's row an echo of its own words, every toggle on, the served faces' measures). Element inks switched off and drawn nowhere:
-  27 at the line (18 in figure texts: 2609.19644v1 12, the wrapper 6; 9 in TeX papers' members, 8 papers: references, paragraphs,
+  27 at the line (18 in figure texts: one paper's included pages 12, the wrapper 6; 9 in TeX papers' members, 8 papers: references, paragraphs,
   an orphan), 0 now. Lines laid over a held stretch on their baseline, by more than half a point: 14 at the line (11 in figure
   texts laid as paragraphs, one on a TeX page's figure; 3 in a TeX paper's paragraph), 0 now. What else moves, the line's bundles
   laid by both typesetters: 23 members of 402,973 (16 of the 245's and the wrapper's, 7 of the 599's), every one a member of the two classes (an element now drawn as its crop, a line now kept
@@ -13675,7 +13675,7 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   Why: the figure reading is made for the words inside a figure; it cannot state a paragraph, a formula or a citation, so its
   reading of a page of prose is wrong by construction (the owner's rule: wrong never, missing acceptable). The price: the
   labels of a figure a page holds alone, with no line of TeX's in its body (a caption elsewhere), stay untranslated, as do the
-  figures' labels of a page our compile never makes (2610.20030v1's supplement, read before by the figure reading, §18.27). A
+  figures' labels of a page our compile never makes (a supplement's, read before by the figure reading, §18.27). A
   page no body is marked on states nothing and is read as before; so is a form in a body that no graphic's marks bracket (a
   picture's, a box saved as a form: TeX's text). The whole paper (`front.ts`): where the source reader states no unit and no
   page of B is TeX's (`setsTextOfItsOwn`), the prepare ends `no-source`, the reader's lasting `unavailable` state and its words

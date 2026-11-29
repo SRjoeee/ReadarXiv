@@ -1144,7 +1144,7 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
 
     it('reads a page of floats TeX added outside its column’s empty body as TeX’s, by the caption it set in a float', () => {
       // (a two-column page of double floats: \@makecol brackets the column's box alone, empty here, and the floats, a figure of an
-      // included PDF and its caption, stand outside it, inside their own marks fs<n>..fe<n> (2608.04183v1 p16's two figures))
+      // included PDF and its caption, stand outside it, inside their own marks fs<n>..fe<n>)
       const caption = 'Figure 3. The second run.'
       const floats: PageSpec = {
         lines: [...PROSE, { text: caption, y: 640 }],

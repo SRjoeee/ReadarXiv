@@ -516,7 +516,7 @@ export function adapt(i: AdaptInput): Adapted {
   // (and a line of the member's own that stays, KEPT, on a text line's baseline and beside it: ink that stays there as a stay's
   // does, which the line's slot keeps off. A figure text laid as a paragraph holds such a stretch of the original's at a line's
   // start, the rest of the line PINNED after it, and the slot of that baseline, the block's measure, laid its line over the
-  // stretch: two texts printed over each other (a wrapper's page 1, 2609.19644v1 p3's figure))
+  // stretch: two texts printed over each other (a wrapper's pages, a TeX page's figure of an embedded text))
   const stays = kind === 'cell' ? [] : (m.room.stays ?? [])
   const keptBeside = (j: number): Stay[] => {
     const l = lines[j]!
