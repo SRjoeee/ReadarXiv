@@ -127,6 +127,39 @@ describe("the reader's PDF.js", () => {
       ['axt-export', true],
     ])
   })
+  it("a worker left to its document's destroy: the role's next ask a new one at once; it ends once that destroy settles, once the role's next document opened, or at the kit's end", async () => {
+    const f = fakeModules(),
+      w = fakeWorker()
+    const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make })
+    const ended = () => w.ports.map((p) => p.ended)
+    // (a destroy that settles: its worker ended then)
+    const first = kit.options('original').worker
+    const settles = Promise.withResolvers<void>()
+    kit.retire('original', settles.promise)
+    expect(kit.options('original').worker).not.toBe(first)
+    expect([ended(), kit.workers]).toEqual([[false, false], 2])
+    settles.resolve()
+    await settles.promise
+    await Promise.resolve()
+    expect([ended(), kit.workers]).toEqual([[true, false], 1])
+    // (a destroy that never settles, as PDF.js's whose worker waits on a range for ever: ended once the role's next document
+    // has opened; another role's opening ends none of it)
+    kit.retire('original', new Promise(() => {}))
+    kit.options('original')
+    kit.opened('composed')
+    expect(ended()).toEqual([true, false, false])
+    kit.opened('original')
+    expect([ended(), kit.workers]).toEqual([[true, true, false], 1])
+    // (and at the kit's end; a destroy that fails ends it too)
+    kit.retire('original', new Promise(() => {}))
+    kit.options('composed')
+    kit.retire('composed', Promise.reject(new Error('no')))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(ended()).toEqual([true, true, false, true])
+    kit.destroy()
+    expect([ended(), kit.workers]).toEqual([[true, true, true, true], 0])
+  })
   it('a text layer cancelled drops its mappings, patched once a class', () => {
     const f = fakeModules()
     forgetCancelledText(f.TextLayerBuilder as never)

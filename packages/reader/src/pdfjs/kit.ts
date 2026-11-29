@@ -53,6 +53,19 @@ export interface Kit {
   /** the worker of `role` let go, once the documents on it are destroyed (a worker destroyed before its handshake reports
    *  "Worker was destroyed", as the website found): the next ask of that role makes a new one */
   release(role: Role): void
+  /**
+   * The worker of `role` left to its document, whose destroy (`destroyed`) is under way: the next ask of that role makes a new
+   * one at once, and this one ends once that destroy settles, once a document of the role has opened on its successor
+   * (`opened`), or at the kit's end, whichever comes first. PDF.js 6.3.289's destroy waits for its worker to end every task,
+   * and a task that waits on a range when the document is destroyed never ends (its ChunkedStreamManager, once aborted,
+   * answers a request in transit as aborted and asks it again of nobody): the destroy then never settles, and a release that
+   * waited on it kept the role's next document from ever opening (docs/PDF-READER.md §11.5)
+   */
+  retire(role: Role, destroyed: Promise<unknown>): void
+  /** a document of `role` opened: the workers of that role left to their documents end now (a destroy still under way then
+   *  waits on a task that never ends; its document's fonts stay in the page's set, PDF.js clearing them once its worker
+   *  answers) */
+  opened(role: Role): void
   /** every worker let go */
   destroy(): void
   /** the workers alive (the probe's) */
@@ -109,7 +122,19 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
   const make = o.makeWorker ?? ((url: string, name: string) => new Worker(url, { type: 'module', name }))
   const script = o.worker ?? 'pdf.worker.min.mjs'
   const workerUrl = /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(script) ? script : `${base}${script}`
-  const workers = new Map<Role, { port: Worker; pdf: Lib.PDFWorker }>()
+  type Held = { port: Worker; pdf: Lib.PDFWorker }
+  const workers = new Map<Role, Held>()
+  /** the workers left to their documents (retire), by role, until each ends */
+  const retired = new Map<Role, Set<Held>>()
+  const end = (w: Held) => {
+    try {
+      w.pdf.destroy()
+    } catch {
+      /* gone already */
+    }
+    // (a port given to PDF.js is the giver's to end: PDFWorker.destroy terminates only a worker it made)
+    w.port.terminate()
+  }
   const workerOf = (role: Role) => {
     let w = workers.get(role)
     if (!w || w.pdf.destroyed) {
@@ -127,14 +152,12 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
   const release = (role: Role) => {
     const w = workers.get(role)
     workers.delete(role)
-    if (!w) return
-    try {
-      w.pdf.destroy()
-    } catch {
-      /* gone already */
-    }
-    // (a port given to PDF.js is the giver's to end: PDFWorker.destroy terminates only a worker it made)
-    w.port.terminate()
+    if (w) end(w)
+  }
+  const opened = (role: Role) => {
+    const set = retired.get(role)
+    retired.delete(role)
+    for (const w of set ?? []) end(w)
   }
   const assets = {
     cMapUrl: `${base}cmaps/`,
@@ -153,11 +176,27 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
     sheet: `${base}pdf_viewer.css`,
     options: (role) => ({ ...assets, worker: workerOf(role) }),
     release,
+    retire(role, destroyed) {
+      const w = workers.get(role)
+      workers.delete(role)
+      if (!w) return
+      const set = retired.get(role) ?? new Set<Held>()
+      retired.set(role, set)
+      set.add(w)
+      const done = () => {
+        if (retired.get(role)?.delete(w)) end(w)
+      }
+      destroyed.then(done, done)
+    },
+    opened,
     destroy() {
       for (const role of [...workers.keys()]) release(role)
+      for (const role of [...retired.keys()]) opened(role)
     },
     get workers() {
-      return workers.size
+      let n = workers.size
+      for (const set of retired.values()) n += set.size
+      return n
     },
   }
 }

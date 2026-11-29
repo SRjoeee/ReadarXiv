@@ -935,6 +935,127 @@ const LONG = { paper: '2600.00090v1', seg: '2600_00090v1' }
     chunks: Math.ceil(original.length / 65536),
   })
 }
+/**
+ * The proven source's paper whose page 2 is read after its document opens (docs/PDF-READER.md §11.5): s1-columns' A, then
+ * bytes of our own to chunk 3, then A's object 10 (page 2's content) again, then bytes of our own to six chunks and a short
+ * seventh, then a cross-reference of the file's own naming that object, its /Prev A's (an incremental update of the file).
+ * PDF.js opens it from its first chunk and its last two (its startxref in the last 1024 bytes), and reads chunk 3 to draw
+ * page 2 alone (LONG's padding after A's end has PDF.js read every chunk back to A's startxref before it opens). Its add-on
+ * s1-columns' with every offset moved by the bytes before it and its /Prev the file's last cross-reference; its head
+ * s1-columns' with the file's facts; its units, parts and rows s1-columns'. `changed`: one byte of our own bytes in chunk 3
+ * changed (the file reads, page 2 the same). Our server's copy (`lateRoute`) holds its whole GET after chunk 2 while
+ * `lateModes.hold` stands, its ranges answered at once
+ */
+const LATE = { paper: '2600.00091v1', seg: '2600_00091v1', at: 3 }
+{
+  const f = fixtures['s1-columns']
+  const s1 = indexOf['s1-columns']
+  const a = readFileSync(f.pdf)
+  const text = a.toString('latin1')
+  const at10 = text.indexOf('\n10 0 obj\n') + 1,
+    at11 = text.indexOf('\n11 0 obj\n') + 1
+  const prevAt = Number(/startxref\n(\d+)\n%%EOF\s*$/.exec(text)?.[1])
+  if (at10 < 1 || at11 <= at10 || !Number.isSafeInteger(prevAt))
+    throw new Error("s1-columns' A: no object 10 before object 11, or no startxref")
+  const ours = (n, from) => {
+    let s = ''
+    for (let k = 0; s.length < n; k++) s += `% bytes of our own ${from}, line ${k}\n`
+    return Buffer.from(s.slice(0, n - 1) + '\n', 'latin1')
+  }
+  const obj10 = a.subarray(at10, at11)
+  const off10 = LATE.at * 65536 + 512
+  const before = Buffer.concat([a, ours(off10 - a.length, 'before page 2')])
+  const total = 6 * 65536 + 1234
+  const tailOf = (xref) =>
+    Buffer.from(
+      `xref\n10 1\n${String(off10).padStart(10, '0')} 00000 n \ntrailer\n<< /Size 14 /Root 2 0 R /Info 3 0 R /Prev ${prevAt} >>\nstartxref\n${xref}\n%%EOF\n`,
+      'latin1',
+    )
+  // (the cross-reference's offset and the file's length both of six digits: the tail's length the same with either)
+  const xrefAt = total - tailOf(total).length
+  const original = Buffer.concat([
+    before,
+    obj10,
+    ours(xrefAt - before.length - obj10.length, 'after page 2'),
+    tailOf(xrefAt),
+  ])
+  if (
+    String(xrefAt).length !== String(total).length ||
+    original.length !== total ||
+    original.indexOf('xref\n10 1\n', xrefAt - 1, 'latin1') !== xrefAt
+  )
+    throw new Error(`LATE's original is ${original.length} bytes, its cross-reference not at ${xrefAt}`)
+  const head = JSON.parse(readFileSync(join(f.bundle, 'head.json'), 'utf8'))
+  const was = readFileSync(join(f.bundle, `${head.addOn.digest}.addon`)).toString('latin1')
+  const shift = original.length - a.length
+  const xrefOf = was.lastIndexOf('\nxref\n')
+  const moved = was.slice(xrefOf).replace(/^(\d{10}) (\d{5}) n/gm, (_, at, gen) => {
+    if (Number(at) < a.length) throw new Error(`s1-columns' add-on names an object of the original's at ${at}`)
+    return `${String(Number(at) + shift).padStart(10, '0')} ${gen} n`
+  })
+  const addOn = Buffer.from(
+    was.slice(0, xrefOf) +
+      moved
+        .replace(/startxref\n(\d+)/, (_, n) => `startxref\n${Number(n) + shift}`)
+        .replace(`/Prev ${prevAt} `, `/Prev ${xrefAt} `),
+    'latin1',
+  )
+  if (!addOn.includes(`/Prev ${xrefAt} `)) throw new Error("s1-columns' add-on: its /Prev not moved")
+  const sha = (b) => createHash('sha256').update(b).digest('hex')
+  const h = write('head', {
+    ...head,
+    paper: { ...head.paper, id: LATE.paper.replace(/v\d+$/, '') },
+    original: { bytes: original.length, sha256: sha(original), chunk: 65536, chunks: chunkDigests(original) },
+    addOn: { digest: sha(addOn), bytes: addOn.length },
+  })
+  const dir = `/api/v2/o/p/${LATE.seg}/fx/`
+  for (const file of readdirSync(f.bundle))
+    if (/^[0-9a-f]{64}\./.test(file)) objects.set(`${dir}${file.split('.')[0]}`, join(f.bundle, file))
+  twinObjects.set(`${dir}${sha(addOn)}`, addOn)
+  twinObjects.set(`${dir}${h.digest}`, Buffer.from(h.bytes))
+  twinObjects.set(`${dir}${s1.source}`, twinObjects.get(`/api/v2/o/p/${s1.seg}/fx/${s1.source}`))
+  const here = (r) => ({ ...r, path: r.path.replace(`p/${s1.seg}/`, `p/${LATE.seg}/`) })
+  const d = docs[s1.seg]
+  docs[LATE.seg] = {
+    ...d,
+    pv: LATE.seg,
+    paper: LATE.paper.replace(/v\d+$/, ''),
+    prepare: { ...d.prepare, units: d.prepare.units.map(here) },
+    layer: {
+      ...d.layer,
+      catalog: { path: `p/${LATE.seg}/fx/${h.digest}`, sha256: h.digest, bytes: h.bytes.length },
+      units: d.layer.units.map(here),
+    },
+  }
+  const changed = Buffer.from(original)
+  changed[LATE.at * 65536 + 100] = (changed[LATE.at * 65536 + 100] ?? 0) ^ 0x01
+  Object.assign(LATE, { original, changed, head: h.digest, chunks: Math.ceil(original.length / 65536) })
+}
+/** what each of LATE's origins serves (`right` or `changed`), and our server's copy's whole GET held after chunk 2 while
+ *  `hold` is a promise (the check's to resolve) */
+const lateModes = { hidden: 'right', ours: 'right', hold: null }
+const lateBytes = (mode) => (mode === 'changed' ? LATE.changed : LATE.original)
+const lateRoute = {
+  prefix: `/api/v2/o/arxiv/${LATE.seg}.pdf`,
+  handle(req, res) {
+    const bytes = lateBytes(lateModes.ours)
+    const hold = lateModes.hold
+    if (!hold || req.headers.range) {
+      answerBytes(req, res, bytes, { type: 'application/pdf' })
+      return true
+    }
+    res.writeHead(200, {
+      'content-type': 'application/pdf',
+      'content-length': bytes.length,
+      'cache-control': 'no-store',
+    })
+    res.write(bytes.subarray(0, LATE.at * 65536))
+    void hold.then(() => {
+      if (!res.destroyed) res.end(bytes.subarray(LATE.at * 65536))
+    })
+    return true
+  },
+}
 /** what each of the proven source's paper's origins serves: its original (`right`), the one changed in chunk 3 or in its last,
  *  or (the hidden origin's whole GET alone) its first three chunks, then the connection cut */
 const longModes = { hidden: 'right', ours: 'right' }
@@ -951,7 +1072,7 @@ const longRoute = {
 const server = await startServer({
   out: join(HERE, '.out'),
   objects,
-  routes: [longRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
+  routes: [longRoute, lateRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
 })
 /**
  * The storage check's second origin (design-reduction 3g(2)): another server of ours on the loopback, at its own port, serving
@@ -1027,6 +1148,10 @@ const hidden = await startServer({
             'access-control-allow-methods': 'GET',
           })
           return res.end()
+        }
+        if (url.pathname === `/h/${LATE.paper}`) {
+          answerBytes(req, res, lateBytes(lateModes.hidden), { type: 'application/pdf', cors: 'hidden' })
+          return true
         }
         if (url.pathname !== `/h/${LONG.paper}`) return false
         const bytes = longBytes(longModes.hidden)
@@ -2518,6 +2643,127 @@ await check(
     } finally {
       delete modes[LONG.seg]
       Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+/** LATE's origins: its hidden origin first, our server's copy second */
+const lateOrigins = () => [
+  { name: 'hidden', url: `${hidden.origin}/h/${LATE.paper}` },
+  { name: 'ours', url: `/api/v2/o/arxiv/${LATE.seg}.pdf` },
+]
+/** waitFor on the first reader, its state, probe and the host's report in the failure's message */
+const waitReader = (page, fn, what, ms = 25_000) =>
+  waitFor(page, fn, undefined, ms).catch(async (e) => {
+    const r = await page.evaluate(() => ({
+      state: window.__h.readers[0].reader.state(),
+      probe: Object.fromEntries(
+        Object.entries(window.__h.readers[0].reader.probe()).filter(
+          ([k]) => k.startsWith('original') || k.startsWith('at.') || ['layer', 'laidPages'].includes(k),
+        ),
+      ),
+      unproven: window.__h.unproven,
+    }))
+    throw new Error(
+      `${what}: ${e.message.split('\n')[0]}: ${JSON.stringify([r.state.original, r.state.layer, r.probe, r.unproven])}`,
+    )
+  })
+/** whether the left's page n is drawn (PDF.js's data-loaded and a canvas in its wrapper) */
+const leftDrawn = (page, n) =>
+  page.evaluate((n) => {
+    const v = document.querySelector(`.axt-pane.left .pdfViewer > .page[data-page-number="${n}"]`)
+    return !!v?.hasAttribute('data-loaded') && !!v.querySelector('.canvasWrapper > canvas')
+  }, n)
+await check(
+  "proven: after a mismatch, the re-open's own once its document is open: no page waits for ever on a source refused for good, the original unavailable; the reader's retry opens a document over a source of its own on both panes, the layer's head read again and laid",
+  async () => {
+    // (chunk 3 not the head's on both origins: the first open's proof refuses it, and the re-open on our server's copy opens
+    // from chunk 0 and the tail while its stream stands after chunk 2; chunk 3 then comes, and is refused, before page 2,
+    // whose content it holds, is drawn)
+    const release = Promise.withResolvers()
+    Object.assign(lateModes, { hidden: 'changed', ours: 'changed', hold: release.promise })
+    const { page, context } = await newPage()
+    try {
+      await page.evaluate(() => {
+        window.__h.unproven.length = 0
+      })
+      await page.evaluate(
+        ([paper, origins]) => window.__h.reader('s1-columns', { host: 'web', paper, origins }),
+        [LATE.paper, lateOrigins()],
+      )
+      await waitReader(
+        page,
+        () => {
+          const o = window.__h.readers[0].reader.state().original
+          return o.s === 'open' && o.ours
+        },
+        'the re-open on our copy open',
+      )
+      release.resolve()
+      await waitReader(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', 'the layer refused')
+      await page.evaluate(() => window.__h.readers[0].reader.do({ do: 'page', side: 'left', page: 2 }))
+      await page.waitForTimeout(3000)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      const page2 = await leftDrawn(page, 2)
+      assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
+      assert(
+        told.length === 1 && told[0].catalog === LATE.head && told[0].chunk === LATE.at,
+        `the host told ${JSON.stringify(told)}`,
+      )
+      assert(
+        st.original.s === 'failed' && st.original.why === 'unreadable',
+        `the original 3 s after its source was refused: ${JSON.stringify(st.original)}; the left's page 2 drawn: ${page2}`,
+      )
+      // the reader's retry, our server's copy right again: a document over a source of its own, on both panes
+      Object.assign(lateModes, { ours: 'right', hold: null })
+      await page.evaluate(() => window.__h.readers[0].reader.do({ do: 'retry' }))
+      await readerLaid(page)
+      await page.evaluate(() => window.__h.readers[0].reader.do({ do: 'page', side: 'left', page: 2 }))
+      await waitFor(
+        page,
+        () => {
+          const v = document.querySelector('.axt-pane.left .pdfViewer > .page[data-page-number="2"]')
+          return !!v?.hasAttribute('data-loaded') && !!v.querySelector('.canvasWrapper > canvas')
+        },
+        undefined,
+        15_000,
+      )
+      const after = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const p = await probe(page)
+      assert(
+        after.original.s === 'open' && after.original.ours && after.layer.s === 'ready' && p.laidPages > 0,
+        `after the retry ${JSON.stringify([after.original, after.layer, p.laidPages])}`,
+      )
+      return { refused: st.original, told: told[0], laid: p.laidPages }
+    } finally {
+      release.resolve()
+      Object.assign(lateModes, { hidden: 'right', ours: 'right', hold: null })
+      await context.close()
+    }
+  },
+)
+await check(
+  "reader: a head the network failed to bring, the layer refused; the reader's retry reads it again from the document held and lays the pages",
+  async () => {
+    const catalog = docs[indexOf['s1-columns'].seg].layer.catalog
+    const { page, context } = await newPage()
+    try {
+      // (the head's object: the network failing its ask and the client's one more, then answered)
+      let asked = 0
+      await context.route(`**/api/v2/o/${catalog.path}`, (route) =>
+        asked++ < 2 ? route.abort('failed') : route.continue(),
+      )
+      await page.evaluate(() => window.__h.reader('s1-columns', { host: 'web' }))
+      await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      const refused = (await page.evaluate(() => window.__h.readers[0].reader.state())).layer
+      assert(refused.why === 'unreachable' && asked === 2, `the layer ${JSON.stringify(refused)}, asked ${asked}`)
+      await page.evaluate(() => window.__h.readers[0].reader.do({ do: 'retry' }))
+      await readerLaid(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      assert(st.layer.s === 'ready' && asked === 3, `after the retry ${JSON.stringify(st.layer)}, asked ${asked}`)
+      return { refused: refused.why, asked, laid: st.layer.laid }
+    } finally {
       await context.close()
     }
   },
