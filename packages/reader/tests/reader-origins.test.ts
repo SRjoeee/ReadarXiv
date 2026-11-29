@@ -164,6 +164,9 @@ async function pass(ms = 0) {
 let digesting = 0
 let digest: { mockRestore(): void } | null = null
 beforeEach(() => {
+  // (a digest of a test before still under way, its teardown past its bound: its head would be read in this test, counted
+  // first in its `heads`; this test refused instead, the cause named)
+  if (digesting !== 0) throw new Error(`${digesting} digests of a test before still under way`)
   made.length = 0
   heads.length = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })

@@ -105,6 +105,9 @@ function scripted(plan: (a: Ask) => Answer) {
 /** the digests under way (crypto.subtle's, off the main thread: no number of turns is known to bring one back) */
 let digesting = 0
 beforeEach(() => {
+  // (a digest of a test before still under way, its teardown past its bound: counted off this test's, it would end this
+  // test's settle early; this test refused instead, the cause named)
+  if (digesting !== 0) throw new Error(`${digesting} digests of a test before still under way`)
   const digest = crypto.subtle.digest.bind(crypto.subtle)
   vi.spyOn(crypto.subtle, 'digest').mockImplementation(((algorithm: AlgorithmIdentifier, data: BufferSource) => {
     digesting++
