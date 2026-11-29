@@ -21,11 +21,19 @@
 // its run's frame) is lit as a band turned with its text about its own centre, padded beside along its run and by half the
 // leading across it, and hit where it is painted; a level box over it would stand over its neighbours (a label set at 30° about
 // twice its height).
+//
+// The selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"; the owner's approval of 2026-11-30): its text
+// layer's own paint is transparent (styles.ts) and the selection is painted here, in this layer, from the laid lines: one band a
+// line from its first selected character to its last (rangeBands), merged across the line's spans and what stands between
+// them, at the line's band; a span the layer keeps as the page's own (a heading's number, a reference) by its own boxes, as
+// PDF.js paints the left's. The selection itself is the browser's, untouched: what is selected, its copy, the keyboard, a screen
+// reader, touch handles.
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
 import type { Composer } from './composer.ts'
 import { LAND_FULL, LAND_MS } from './landing.ts'
-import type { Box, Page } from './page.ts'
+import type { Box, Item, Laid, Page } from './page.ts'
+import { layerText, unitsOf } from './text.ts'
 
 export { LAND_FULL, LAND_MS }
 
@@ -58,7 +66,73 @@ export interface Highlight {
   bands(): Record<Side, number>
   /** the looks made, and their script's time (ms), the probe's */
   costs(): { looks: number; ms: number[] }
+  /** the selection as painted (the probe's): each laid page's boxes in its CSS px at its scale now, upright, and each reading's
+   *  script time (ms) */
+  selection(): { pages: Record<number, Box[]>; ms: number[] }
   dispose(): void
+}
+
+/** a laid line's band over and under its baseline, shares of its size (its largest run on the baseline, else its largest run):
+ *  a CJK face's em box over it (the typesetter's tokenBand: 0.88), the text layer's descent under it (0.2, the share of a span's
+ *  height laidText gives PDF.js under its baseline: a Latin face's descenders), so that a line of either script or of both is one
+ *  band of one height. The look the owner approved on 2026-11-30 (the selection's prototype, lane sel-look's shots) */
+export const BAND_OVER = 0.88
+export const BAND_UNDER = 0.2
+/** where a laid item draws its text: the edge before its UTF-16 unit `u` of its text as text.ts unitsOf counts it, its drawn end
+ *  at its length (text.ts edgeAt over the reader's measure and faces) */
+export type Edge = (it: Item, u: number) => number
+
+/** a laid line's band, PDF units [foot, head]: BAND_UNDER and BAND_OVER of its size; a line of crops alone, their drawn boxes */
+function lineBand(y: number, items: readonly Item[]): [number, number] | null {
+  const runs = items.filter((it): it is Extract<Item, { face: string }> => 'face' in it)
+  const base = runs.filter((it) => !it.rise)
+  const size = Math.max(0, ...(base.length ? base : runs).map((it) => it.size))
+  if (size > 0) return [y - BAND_UNDER * size, y + BAND_OVER * size]
+  let foot = Number.POSITIVE_INFINITY,
+    head = Number.NEGATIVE_INFINITY
+  for (const it of items)
+    if ('src' in it) {
+      foot = Math.min(foot, y + (it.src[2] - it.src[5]) * it.k)
+      head = Math.max(head, y + (it.src[4] - it.src[5]) * it.k)
+    }
+  return head > foot ? [foot, head] : null
+}
+const white = (c: string | undefined) => c !== undefined && /\s/.test(c)
+/**
+ * The bands of a range of a member's laid text on its page, PDF units (y up): its lines' items' texts in order (text.ts unitsOf),
+ * [from, to) of their UTF-16 units. One band a line the range meets, at the line's band (BAND_UNDER, BAND_OVER of its size),
+ * from the left of its first selected character that is not white space to the end of its last one (`edge`: the next
+ * character's place, or its item's drawn end), merged across the line's items and whatever stands between them (a crop inside
+ * the range, the room between two runs). A line set along a direction (a turned figure text) has none here: its text layer's
+ * own boxes paint it. What the selection paints of a laid page, and what a highlight a reader keeps and a find's hit will paint
+ * of a range of a unit's text
+ */
+export function rangeBands(m: Pick<Laid, 'lines'>, from: number, to: number, edge: Edge): Box[] {
+  const out: Box[] = []
+  let at = 0
+  for (const [y, , , items] of m.lines) {
+    let x0 = Number.POSITIVE_INFINITY,
+      x1 = Number.NEGATIVE_INFINITY,
+      turned = false
+    for (const it of items) {
+      const s = unitsOf(it)
+      const lo = Math.max(from, at) - at,
+        hi = Math.min(to, at + s.length) - at
+      at += s.length
+      if (it.dir) turned = true
+      if (turned || hi <= lo) continue
+      let a = lo,
+        b = hi
+      while (a < b && white(s[a])) a++
+      while (b > a && white(s[b - 1])) b--
+      if (b <= a) continue
+      x0 = Math.min(x0, edge(it, a))
+      x1 = Math.max(x1, edge(it, b))
+    }
+    const band = turned || !(x1 > x0) ? null : lineBand(y, items)
+    if (band) out.push([x0, band[0], x1, band[1]])
+  }
+  return out
 }
 
 /** a member's boxes on a pane: per sentence (one entry: lit whole), from the Page (the right's as drawn where its page is
@@ -591,10 +665,155 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
   function paint() {
     for (const side of ['left', 'right'] as const)
       for (const l of layers[side].values())
-        for (const c of [...l.children]) if (!c.classList.contains('axt-land')) c.remove()
+        for (const c of [...l.children])
+          if (!c.classList.contains('axt-land') && !c.classList.contains('axt-sel')) c.remove()
     if (!lit || !on) return
     drawLit(lit, '')
   }
+  // ---- the selection on the laid pages (the file's head): read once a frame of the selection's changes, and as a page is laid or
+  // drawn again (a selection made before a page came near holds it, unchanged); drawn again from what was read at a new scale
+  /** each laid page's selection as last read: its translated lines' bands (PDF units) and its kept spans' boxes (shares of its
+   *  frame, upright: x across its width, y down its height) */
+  let sel = new Map<number, { bands: Box[]; kept: Box[] }>()
+  const selEls = new Map<number, SVGSVGElement>()
+  const selMs: number[] = []
+  let selFrame = 0
+  /** the selection's part on a laid page's text layer: each member's selected range of its laid text, one band a line
+   *  (rangeBands), and the boxes of the kept spans' selected characters */
+  function selectionOn(
+    n: number,
+    tl: HTMLElement,
+    ranges: Range[],
+    was: Box[] | undefined,
+  ): { bands: Box[]; kept: Box[] } | null {
+    const lt = layerText(tl)
+    if (!lt) return null
+    const per = new Map<number, [number, number]>()
+    const keptAt: [Text, number, number][] = []
+    for (const r of ranges) {
+      if (!r.intersectsNode(tl)) continue
+      lt.spans.forEach((span, k) => {
+        const text = span.firstChild
+        if (!(text instanceof Text) || !r.intersectsNode(text)) return
+        const len = text.length
+        const i0 = r.startContainer === text ? r.startOffset : r.comparePoint(text, 0) >= 0 ? 0 : len
+        const i1 = r.endContainer === text ? r.endOffset : r.comparePoint(text, len) <= 0 ? len : 0
+        if (i1 <= i0) return
+        const owners = lt.owners[k]
+        if (!owners) {
+          keptAt.push([text, i0, i1])
+          return
+        }
+        for (const [at, n, ord, from, l] of owners) {
+          const a = Math.max(i0, at),
+            b = Math.min(i1, at + n)
+          if (b <= a) continue
+          const f = from + Math.floor(((a - at) * l) / n),
+            t = from + Math.ceil(((b - at) * l) / n)
+          const p = per.get(ord)
+          per.set(ord, p ? [Math.min(p[0], f), Math.max(p[1], t)] : [f, t])
+        }
+      })
+    }
+    const bands: Box[] = []
+    for (const [ord, [f, t]] of per) {
+      const m = lt.page.members.find((x) => x.ord === ord)
+      if (m) bands.push(...rangeBands(m, f, t, lt.edge))
+    }
+    // (the kept spans' characters by their own boxes, as the browser lays them out, in shares of the layer's box turned back into
+    // the page's own frame; a layer out of layout (a zoom's steps) keeps what was read before)
+    const kept: Box[] = []
+    const R = tl.getBoundingClientRect()
+    if (keptAt.length && !(R.width > 0 && R.height > 0)) kept.push(...(was ?? []))
+    else if (keptAt.length) {
+      const turn = panes.frameOf('right', n)?.turn ?? 0
+      const up = (u: number, v: number): [number, number] =>
+        turn === 90 ? [v, 1 - u] : turn === 180 ? [1 - u, 1 - v] : turn === 270 ? [1 - v, u] : [u, v]
+      const part = document.createRange()
+      for (const [text, i0, i1] of keptAt) {
+        part.setStart(text, i0)
+        part.setEnd(text, i1)
+        for (const c of part.getClientRects()) {
+          if (!(c.width > 0 && c.height > 0)) continue
+          const [p0, q0] = up((c.left - R.left) / R.width, (c.top - R.top) / R.height)
+          const [p1, q1] = up((c.right - R.left) / R.width, (c.bottom - R.top) / R.height)
+          kept.push([Math.min(p0, p1), Math.min(q0, q1), Math.max(p0, p1), Math.max(q0, q1)])
+        }
+      }
+    }
+    return bands.length || kept.length ? { bands, kept } : null
+  }
+  function readSelection() {
+    selFrame = 0
+    if (disposed) return
+    const t0 = performance.now()
+    const s = document.getSelection()
+    const ranges: Range[] = []
+    if (s && !s.isCollapsed) for (let i = 0; i < s.rangeCount; i++) ranges.push(s.getRangeAt(i))
+    const next = new Map<number, { bands: Box[]; kept: Box[] }>()
+    // (the laid pages near the view alone: one far, or another generation's, draws nothing)
+    if (ranges.length)
+      for (let n = 1; n <= panes.right.pages; n++) {
+        if (!panes.right.near(n) || !composer.laid(n) || composer.muted(n)) continue
+        const tl = panes.pageElement('right', n)?.querySelector<HTMLElement>('.axt-over > .textLayer')
+        const got = tl ? selectionOn(n, tl, ranges, sel.get(n)?.kept) : null
+        if (got) next.set(n, got)
+      }
+    sel = next
+    drawSelection()
+    selMs.push(performance.now() - t0)
+    if (selMs.length > 256) selMs.shift()
+  }
+  const selSoon = () => {
+    if (!selFrame && !disposed) selFrame = clock.frame(readSelection)
+  }
+  /** the selection's bands drawn, each laid page's one path in its layer (a union: nothing painted twice), in the page's CSS px at
+   *  the scale it was drawn at, scaled with the page about its origin as the shapes are */
+  function drawSelection() {
+    for (const [n, el] of selEls)
+      if (!sel.has(n)) {
+        el.remove()
+        selEls.delete(n)
+      }
+    for (const [n, { bands, kept }] of sel) {
+      const layer = layerOf('right', n)
+      const frame = panes.frameOf('right', n)
+      if (!layer || !frame) continue
+      if (frame.turn && layer.dataset.axtTurn !== String(frame.turn)) {
+        layer.dataset.axtTurn = String(frame.turn)
+        layer.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${frame.w}px)`)
+        layer.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${frame.h}px)`)
+      }
+      const f = (v: number) => Math.round(v * 100) / 100
+      let d = ''
+      const rect = (x0: number, y0: number, x1: number, y1: number) => {
+        if (x1 > x0 && y1 > y0) d += `M${f(x0)} ${f(y0)}H${f(x1)}V${f(y1)}H${f(x0)}Z`
+      }
+      for (const b of bands) {
+        const r = panes.boxOf('right', n, b, { upright: true })
+        if (r) rect(r.left, r.top, r.left + r.width, r.top + r.height)
+      }
+      for (const [p0, q0, p1, q1] of kept)
+        rect(p0 * frame.width, q0 * frame.height, p1 * frame.width, q1 * frame.height)
+      let el = selEls.get(n)
+      if (!el || el.parentElement !== layer) {
+        el?.remove()
+        el = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        el.setAttribute('class', 'axt-sel')
+        el.setAttribute('aria-hidden', 'true')
+        el.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'))
+        layer.append(el)
+        selEls.set(n, el)
+      }
+      Object.assign((el as unknown as HTMLElement).style, {
+        width: `${f(frame.width)}px`,
+        height: `${f(frame.height)}px`,
+        scale: `calc(var(--total-scale-factor) / ${panes.scale * (96 / 72)})`,
+      })
+      el.firstElementChild?.setAttribute('d', d)
+    }
+  }
+  document.addEventListener('selectionchange', selSoon, { signal: ac.signal })
   /** the shapes of a lit state on both panes, every page that holds its member; `extra`, a class of each shape's beside the
    *  band's (the landing's); the elements made */
   function drawLit(lit: Lit, extra: string): Element[] {
@@ -918,16 +1137,22 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
   }
   // (drawn again at a new scale, and where a page's own redraw took its layer; what is lit drawn again by what replaces it, and
   // the resting pointer asked again)
+  // (the selection drawn again at a new scale from what was read, and read again as a page is drawn or laid)
   const offs = [
-    panes.on('scale', () => paint()),
+    panes.on('scale', () => {
+      paint()
+      drawSelection()
+    }),
     panes.on('drawn', () => {
       if (lit) paint()
       landNow()
+      if (sel.size || !document.getSelection()?.isCollapsed) selSoon()
     }),
     composer.on('laid', () => {
       if (lit) paint()
       landNow()
       lookSoon()
+      if (sel.size || !document.getSelection()?.isCollapsed) selSoon()
     }),
     panes.right.on('shown', () => lookSoon()),
   ]
@@ -959,9 +1184,19 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     },
     bands: () => ({
       left: [...layers.left.values()].reduce((a, l) => a + l.childElementCount, 0),
-      right: [...layers.right.values()].reduce((a, l) => a + l.childElementCount, 0),
+      right: [...layers.right.values()].reduce((a, l) => a + l.querySelectorAll(':scope > :not(.axt-sel)').length, 0),
     }),
     costs: () => ({ looks, ms: costs.slice() }),
+    selection() {
+      const pages: Record<number, Box[]> = {}
+      for (const [n, el] of selEls) {
+        const d = el.firstElementChild?.getAttribute('d') ?? ''
+        pages[n] = [...d.matchAll(/M([\d.-]+) ([\d.-]+)H([\d.-]+)V([\d.-]+)/g)].map(
+          (x) => [Number(x[1]), Number(x[2]), Number(x[3]), Number(x[4])] as Box,
+        )
+      }
+      return { pages, ms: selMs.slice() }
+    },
     dispose() {
       if (disposed) return
       disposed = true
@@ -970,6 +1205,7 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
       for (const f of offs) f()
       clock.clear(missTimer)
       clock.cancel(frame)
+      clock.cancel(selFrame)
       unland()
       for (const side of ['left', 'right'] as const)
         for (const l of layers[side].values()) {

@@ -273,6 +273,20 @@ ${DIMMED} {
 /* over a dimmed page the band is screened, as it is multiplied over a white one (by its layer: a band's own blend mode mixes
    inside the layer alone) */
 ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
+/* the selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"): its text layer's own paint transparent, as
+   PDF.js makes the original's (pdf_viewer.css .selectionRendering), and the reader's bands in the highlight's layer in PDF.js's
+   tint of the original's (pdf_viewer.css .canvasWrapper .selection), one path a page (highlight.ts drawSelection). In forced
+   colours the system's selection colour, at half so the glyphs under it show, as PDF.js's own sheet sets a selection at half */
+.axt-reader .axt-over > .textLayer ::selection { background: transparent; color: transparent; }
+.axt-reader .axt-hl-layer > .axt-sel { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 0 0; pointer-events: none; }
+.axt-reader .axt-sel > path { fill: rgb(0 90 255 / 0.22); }
+@media (forced-colors: active) {
+  .axt-reader .axt-hl-layer > .axt-sel { forced-color-adjust: none; }
+  .axt-reader .axt-sel > path { fill: Highlight; fill-opacity: 0.5; }
+  /* PDF.js's own selection rendering (the original's pages, both panes) paints its wash by a background that forced colours
+     take away, its text layer's native paint transparent: nothing showed. There, the browser's own paint in the system's colour */
+  .axt-reader .textLayer.selectionRendering ::selection { background: color-mix(in srgb, Highlight 50%, transparent); }
+}
 /* "you landed here" (link previews' §3.7): a jump's arrival and its way back, the band itself, full for its first 18 % and then
    fading, opacity alone (nothing moves, so reduced motion has the same); a box of a page rounded as a mark (4 px) */
 .axt-reader .axt-land { animation: axt-land ${LAND_MS}ms cubic-bezier(0.2, 0, 0, 1) forwards; }
