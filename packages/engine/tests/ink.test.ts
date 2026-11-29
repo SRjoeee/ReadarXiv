@@ -1057,8 +1057,8 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     // of text; pdfpages' `\includepdf`, which ships the page out over an empty body, through no `\Gin@setfile`. TeX's head and
     // foot (a running head, a page number) stand round them. The figure reading, made for the words inside a figure, cannot state
     // a paragraph, a formula or a citation: its reading of a page of prose is wrong by construction. Told by TeX's own marks: no
-    // glyph of the bodies TeX shipped on the page (bs<n>..be<n>) but an included graphic's (shown in a form between g<n>a and
-    // g<n>b), level or turned; carried to A by the mapping)
+    // glyph of the page a source unit's, and none in a body or a float TeX shipped (bs<n>..be<n>, fs<n>..fe<n>) but an included
+    // graphic's (shown in a form between g<n>a and g<n>b), level or turned; carried to A by the mapping)
     const para = () => [unitOf('para', 'a paragraph whose word continues on its last line')]
     /** a page of B: TeX's paragraph in its body, a figure's label inside an inclusion between its lines */
     const texPage = (): PageSpec => ({
@@ -1139,6 +1139,46 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       const [level, turned] = figureInk(L)
       expect(level).toBeGreaterThan(30)
       expect(turned).toBe('cell motility'.length)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+
+    it('reads a page of floats TeX added outside its column’s empty body as TeX’s, by the caption it set in a float', () => {
+      // (a two-column page of double floats: \@makecol brackets the column's box alone, empty here, and the floats, a figure of an
+      // included PDF and its caption, stand outside it, inside their own marks fs<n>..fe<n> (2608.04183v1 p16's two figures))
+      const caption = 'Figure 3. The second run.'
+      const floats: PageSpec = {
+        lines: [...PROSE, { text: caption, y: 640 }],
+        points: [
+          ['fs1', 0],
+          ['g2a', 0],
+          ['g2b', N],
+          ['fe1', N + caption.length],
+          ['bs2', N + caption.length],
+          ['be2', N + caption.length],
+        ],
+      }
+      const L = run(floats, 0)
+      expect(figureInk(L, 0)[0]).toBeGreaterThan(30)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+
+    it('reads a page on which a source unit owns a glyph as TeX’s, wherever TeX shipped it (a note outside every body)', () => {
+      const note = 'A note of the paper’s own.'
+      const page: PageSpec = { ...includedPage(), lines: [...includedPage().lines, { text: note, y: 80 }] }
+      const B = docOf([texPage(), page])
+      const { points: _, ...plain } = page
+      const A = docOf([texPage(), plain])
+      const units = [...para(), unitOf('footnote', note)]
+      const L = locate(
+        instrumentOf(B, units, [
+          [0, -1, 0],
+          [-1, -1, -1, -1, 1],
+        ]),
+        A,
+        align(B, A),
+        { pages: rawOf(A) },
+      )
+      expect(figureInk(L)[0]).toBeGreaterThan(30)
       expect(L.stats.made).toMatchObject({ included: 0 })
     })
 
