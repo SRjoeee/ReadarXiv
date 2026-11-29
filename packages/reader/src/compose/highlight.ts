@@ -751,10 +751,11 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     const ranges: Range[] = []
     if (s && !s.isCollapsed) for (let i = 0; i < s.rangeCount; i++) ranges.push(s.getRangeAt(i))
     const next = new Map<number, { bands: Box[]; kept: Box[] }>()
-    // (the laid pages near the view alone: one far, or another generation's, draws nothing)
+    // (the laid pages near the view alone, a far one draws nothing; each from its own layer and the Page that layer was made of,
+    // another generation's drawing still shown too: its layer's native paint is transparent as well)
     if (ranges.length)
       for (let n = 1; n <= panes.right.pages; n++) {
-        if (!panes.right.near(n) || !composer.laid(n) || composer.muted(n)) continue
+        if (!panes.right.near(n)) continue
         const tl = panes.pageElement('right', n)?.querySelector<HTMLElement>('.axt-over > .textLayer')
         const got = tl ? selectionOn(n, tl, ranges, sel.get(n)?.kept) : null
         if (got) next.set(n, got)

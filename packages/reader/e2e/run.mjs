@@ -7283,9 +7283,33 @@ await check(
       await frames(page)
       const ms = await page.evaluate((k) => (window.__h.highlight.selection?.().ms ?? []).slice(k), before)
       const dragged = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      // (a selection from page 1's last translated span into page 2's first: each laid page near painted its part)
+      await page.evaluate(() => window.__h.panes.goToPage('right', 2))
+      await laidShown(page, 2)
+      await page.waitForTimeout(400)
+      const pages = await page.evaluate(() => {
+        const spans = (n) => [
+          ...window.__h.panes.right.page(n).querySelectorAll('.axt-over > .textLayer span[lang="de"]'),
+        ]
+        const a = spans(1).at(-1),
+          b = spans(2)[0]
+        const r = document.createRange()
+        r.setStart(a.firstChild, 0)
+        r.setEnd(b.firstChild, Math.min(3, b.firstChild.length))
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        return [1, 2].filter((n) => window.__h.panes.right.near(n))
+      })
+      await frames(page)
+      const painted = await page.evaluate(() => Object.keys(window.__h.highlight.selection?.().pages ?? {}).map(Number))
+      await page.evaluate(() => getSelection().removeAllRanges())
       ms.sort((x, y) => x - y)
       assert(!errors.length, errors.join('; '))
       assert(sel.native === 'rgba(0, 0, 0, 0)', `the layer's own selection paint ${sel.native}`)
+      assert(
+        pages.includes(2) && pages.every((n) => painted.includes(n)),
+        `across pages: near ${pages}, painted ${painted}`,
+      )
       assert(
         bands.length >= 3 && rows.length === bands.length,
         `bands ${JSON.stringify(bands)} (${made.text.length} chars)`,
@@ -7303,6 +7327,7 @@ await check(
         bands: bands.length,
         paint,
         zoom: Math.round(k * 1000) / 1000,
+        pages: painted,
         drag: { readings: ms.length, p50: ms[ms.length >> 1]?.toFixed(3), max: ms.at(-1)?.toFixed(3) },
       }
     } finally {
