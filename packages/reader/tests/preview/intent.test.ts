@@ -7,7 +7,7 @@
 import type { Target } from '@readarxiv/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Clock } from '../../src/stack/clock.ts'
-import { createPreviews, type PreviewDeps } from '../../src/preview/previews.ts'
+import { createPreviews, type PreviewContent, type PreviewDeps } from '../../src/preview/previews.ts'
 
 function testClock() {
   let now = 0,
@@ -57,7 +57,7 @@ const rect = (left: number, top: number, width: number, height: number): DOMRect
 const FIG: Target = ['"figure.1"', 'float', 1, 3, [72, 400, 540, 700]]
 const SEC: Target = ['"section.2"', 'heading', 1, 5, [72, 100, 540, 260]]
 
-function setUp(o: { narrow?: boolean } = {}) {
+function setUp(o: { narrow?: boolean; contentOf?: (dest: string) => Promise<PreviewContent | null> | undefined } = {}) {
   const root = document.createElement('div')
   document.body.append(root)
   const panes = { left: document.createElement('div'), right: document.createElement('div') }
@@ -106,6 +106,8 @@ function setUp(o: { narrow?: boolean } = {}) {
     content: async ({ target, max }) => {
       built.push(target[0])
       maxes.push(max)
+      const own = o.contentOf?.(target[0])
+      if (own) return own
       const el = document.createElement('div')
       el.className = 'content'
       el.textContent = target[0]
@@ -283,6 +285,45 @@ describe('the preview’s intent', () => {
     await t.pass(300)
     expect(t.fig.hasAttribute('aria-describedby')).toBe(false)
     expect(t.fig.hasAttribute('data-axt-held')).toBe(false)
+  })
+  // (a preview never shows a target other than the link under the pointer: the pointer on a second link whose own preview does
+  // not follow, the first goes as leaving its link set it)
+  for (const [why, refuse] of [
+    ['refused (none can be shown)', () => Promise.resolve(null)],
+    ['failed (its drawing threw)', () => Promise.reject(new Error('no drawing'))],
+  ] as const)
+    it(`another link’s preview goes beside a link whose content is ${why}: 200 ms after its own link was left`, async () => {
+      const t = setUp({ contentOf: (dest) => (dest === '"section.2"' ? refuse() : undefined) })
+      t.over(t.fig)
+      await t.pass(280)
+      expect(t.shown()?.textContent).toBe('"figure.1"')
+      t.out(t.fig, t.sec)
+      t.over(t.sec)
+      await t.pass(199)
+      expect(t.shown()?.textContent).toBe('"figure.1"')
+      await t.pass(1)
+      expect(t.shown()).toBeNull()
+      await t.pass(1000)
+      expect(t.shown()).toBeNull()
+      expect(t.previews.probe()).toMatchObject({ refused: 1, open: 0 })
+    })
+  it('another link’s preview goes beside a link whose content is still coming; that link’s own shows once drawn, at once', async () => {
+    let give: (c: PreviewContent | null) => void = () => {}
+    const t = setUp({
+      contentOf: (dest) => (dest === '"section.2"' ? new Promise((r) => (give = r)) : undefined),
+    })
+    t.over(t.fig)
+    await t.pass(280)
+    t.out(t.fig, t.sec)
+    t.over(t.sec)
+    await t.pass(200)
+    expect(t.shown()).toBeNull()
+    const el = document.createElement('div')
+    el.textContent = '"section.2"'
+    give({ el, kind: 'crop', label: 'Section 2', described: el })
+    await t.pass(0)
+    expect(t.shown()?.textContent).toBe('"section.2"')
+    expect(t.shown()?.hasAttribute('data-axt-quiet')).toBe(true)
   })
   it('one at a time: another link’s preview replaces it', async () => {
     const t = setUp()
