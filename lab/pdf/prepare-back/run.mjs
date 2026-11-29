@@ -281,14 +281,6 @@ order.map(i => [allUnits[i], i]).forEach(([u, i]) => {
   // (a figure's paragraph, F3: `para`, the evidence its lines are joined by ('strong'): stage 1a and the parity read it)
   units.push({ ...base, state, ...(u.figure?.para ? { para: u.figure.para } : {}), ...(why ? { why } : {}), ...(lines.length ? { lines } : {}), ...(elements.length ? { elements } : {}), ...(label ? { label } : {}) })
 })
-if (located) for (const [o, b] of located.born) {
-  const mem = located.members[o]
-  const st = stateOf(mem, addOn)
-  const { pieces } = flatOf(b.content)
-  states[st.drawn ? 'drawn' : 'laid']++
-  dumpOrds.push([ord, mem.ord])
-  units.push({ id: mem.id, ord: ord++, kind: b.kind, text: textOfPieces(pieces), pieces, state: st.drawn ? 'drawn' : 'laid', why: 'born on arXiv\'s page', lines: mem.lines.map(l => ({ page: l[0], x0: l[2], x1: l[3], baseline: l[4], top: l[5], bottom: l[6], size: mem.style.size })) })
-}
 // (--baseline: each unit of the baseline's the candidate does not make, stated as the candidate's, with how a unit made on
 // arXiv's page that stands for it reads there: stated.mjs, the cause the differential's acceptance list reads)
 // A paper the baseline holds no dump of (one the corpus gained after it, as 2402.10294v1: today's prepare cannot be run for
@@ -358,7 +350,7 @@ if (located) {
   mkdirSync(join(OUT, 'ownership'), { recursive: true })
   writeFileSync(join(OUT, 'ownership', `${id}.json`), `${JSON.stringify({ id, ...ownership, byKind, rows: { found: disagreements.filter((d) => !d.carried).map(row), carried: disagreements.filter((d) => d.carried).map(row) } })}\n`)
 }
-console.log(JSON.stringify({ id, refused: refusal, units: units.length, ...states, located: tally?.located.located ?? 0, unlocated: tally?.located.unlocated ?? {}, born: tally?.located.born ?? 0, made: tally?.located.made ?? null, wrap: tally?.wrap ?? null, ownership, silentInk: silentInk.count, ...(proofs ? { proofs: { a: proofs.glyphs.a.failed, c: proofs.glyphs.c.failed, ...(proofs.pixels ? { on: proofs.pixels.onFailed?.length, offOutside: proofs.pixels.offOutside ? Object.fromEntries(Object.entries(proofs.pixels.offOutside).map(([k, v]) => [k, v.length])) : proofs.pixels.refused } : {}) } } : {}), ms: Math.round(performance.now() - t0) }))
+console.log(JSON.stringify({ id, refused: refusal, units: units.length, ...states, located: tally?.located.located ?? 0, unlocated: tally?.located.unlocated ?? {}, made: tally?.located.made ?? null, wrap: tally?.wrap ?? null, ownership, silentInk: silentInk.count, ...(proofs ? { proofs: { a: proofs.glyphs.a.failed, c: proofs.glyphs.c.failed, ...(proofs.pixels ? { on: proofs.pixels.onFailed?.length, offOutside: proofs.pixels.offOutside ? Object.fromEntries(Object.entries(proofs.pixels.offOutside).map(([k, v]) => [k, v.length])) : proofs.pixels.refused } : {}) } } : {}), ms: Math.round(performance.now() - t0) }))
 for (const t of tasks) await t.destroy().catch(() => {})
 // (the gate of a group written as its content (pipeline/instrument.mjs passThroughOf, decided before TeX's paragraph ends are read):
 // a paragraph TeX opened at one has nothing to state it on, so the paper fails, exit 4, its outputs written)

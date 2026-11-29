@@ -20,7 +20,9 @@ const TYPES = {
   '.map': 'application/json',
 }
 
-/** an object's answer to a request: whole, or the range its Range header names (206), with a strong ETag of its bytes */
+/** an object's answer to a request: whole, or the range its Range header names (206), with a strong ETag of its bytes. `cors`:
+ *  open to every origin, its Content-Range, ETag and Content-Length exposed to a page's script (true), or exposed none
+ *  (`hidden`: as arXiv answers a page, which reads the status and the CORS-safelisted headers alone; the headers still sent) */
 export function answerBytes(req, res, bytes, { type = 'application/octet-stream', etag = null, cors = false } = {}) {
   const tag = etag ?? `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`
   // (cross-origin isolated, so that the page may measure its memory, workers included: measureUserAgentSpecificMemory)
@@ -33,11 +35,8 @@ export function answerBytes(req, res, bytes, { type = 'application/octet-stream'
     'cross-origin-embedder-policy': 'require-corp',
     'cross-origin-resource-policy': 'same-origin',
   }
-  if (cors)
-    Object.assign(headers, {
-      'access-control-allow-origin': '*',
-      'access-control-expose-headers': 'content-range, etag, content-length',
-    })
+  if (cors) headers['access-control-allow-origin'] = '*'
+  if (cors === true) headers['access-control-expose-headers'] = 'content-range, etag, content-length'
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')
   if (!m) {
     res.writeHead(200, { ...headers, 'content-length': bytes.length })
@@ -62,7 +61,13 @@ export async function startServer({ out, objects = new Map(), routes = [] }) {
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1')
     counts.set(url.pathname, (counts.get(url.pathname) ?? 0) + 1)
-    log.push({ path: url.pathname, query: url.search, range: req.headers.range ?? null, at: performance.now() })
+    log.push({
+      method: req.method,
+      path: url.pathname,
+      query: url.search,
+      range: req.headers.range ?? null,
+      at: performance.now(),
+    })
     for (const r of routes) if (url.pathname.startsWith(r.prefix) && r.handle(req, res, url) !== false) return
     const obj = objects.get(url.pathname)
     if (obj)

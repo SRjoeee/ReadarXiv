@@ -372,7 +372,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     }
   }
   // ---- Units: every unit of the instrument's but a babel name's word and a unit TeX never set (below), those locate made on A
-  // (its ink units, kept blocks and figure texts), and the units born on A
+  // (its ink units, kept blocks and figure texts)
   const all = located.units ?? ins.units
   // (a unit every member of which the locate left unlocated because TeX set no point of it and it owns no glyph of B
   // (`unlocated: marks`, place.ts: the ownership's why 'marks'): a false branch of a conditional, a class's keywords it never
@@ -410,7 +410,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
       if (named.size > before) grew = true
     }
   }
-  /** the ids asked: of a unit some instance of which TeX set (or another names), and every unit born on A */
+  /** the ids asked: of a unit some instance of which TeX set (or another names) */
   const asked = new Set<string>()
   const seen = new Set<string>()
   const units: Unit[] = []
@@ -432,15 +432,6 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
       ...(!u.kept && bySentence(u.kind, !!u.figure) ? { sentences: true as const } : {}),
       ...(u.kept ? { kept: true as const } : {}),
       ...(u.entry ? { entry: true as const } : {}),
-    })
-  }
-  for (const [ord, b] of located.born) {
-    asked.add(members[ord]!.id)
-    add({
-      id: members[ord]!.id,
-      kind: b.kind,
-      content: b.content,
-      ...(bySentence(b.kind) ? { sentences: true as const } : {}),
     })
   }
   // (the block's names its units hold elsewhere, docs/PDF-READER.md §19.15: each unit's variant right after it, so that a

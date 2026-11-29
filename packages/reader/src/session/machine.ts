@@ -151,7 +151,8 @@ export type LayerRegion =
       composed: Ticket | null
       open: boolean
     }
-  | { s: 'refused'; why: LayerWhy; retryAt: number | null; timer: Ticket | null }
+  /** `catalog`: a `mismatch`'s, the layer it refused (the host's verdict on the original names it: `original.changed`) */
+  | { s: 'refused'; why: LayerWhy; retryAt: number | null; timer: Ticket | null; catalog?: string }
 /** the rows of the target: taken, ended or failed. Their counts are none of the session's: the reader counts the rows it holds
  *  over the units of the layer shown (session/rows.ts viewOf), one statement, which neither our server's per attempt `done` and
  *  `total` nor the rows a source told are */
@@ -254,8 +255,11 @@ export type Input =
   | { i: 'original.opened'; t: Ticket; pages: number; bytes: number }
   | { i: 'original.failed'; t: Ticket; why: OriginalWhy }
   /** the head's chunk digests do not hold the bytes read, or a chunk read again is not the one first read: our copy for both
-   *  panes */
+   *  panes (a host's origins: those after the first) */
   | { i: 'original.mismatch'; t: Ticket }
+  /** the host's server's verdict on a chunk that proved on no origin (Host.unproven): the file was remade after the layer of
+   *  `catalog` was made over it. A layer refused `mismatch` under that catalog is let go, and the original read again */
+  | { i: 'original.changed'; catalog: string }
   | { i: 'paper'; t: Ticket; doc: Doc }
   /** the follow's stream lost, asked again (client.ts onQuiet) */
   | { i: 'link.quiet'; t: Ticket }
@@ -441,16 +445,31 @@ function layerOfDoc(s: State, d: Doc): LayerRegion {
   }
   if (d.layer) return { s: 'refused', why: 'outdated', retryAt: null, timer: null }
   const p = d.prepare
+  // (a layer this tab shows, its composed document open, while the document names none: our server offers no layer it no longer
+  // serves (a build moved, a file remade) and prepares its replacement. Kept until the new catalog lands, while the prepare has
+  // not failed; a failed one is the paper's state, as below. A visit that shows none sees the prepare: PDF-READER §11.5)
+  if (l.s === 'ready' && l.open && p.state !== 'failed') return l
+  return prepareOf(d, l)
+}
+/** the layer of a document that names none, as a visit that shows none sees it: the prepare's (`was`: the layer before, whose
+ *  refusal's timer a failed prepare keeps) */
+function prepareOf(d: Doc, was: LayerRegion): LayerRegion {
+  const p = d.prepare
   if (p.state === 'running') return { s: 'preparing', stage: p.stage, units: p.units }
   if (p.state === 'failed')
     return {
       s: 'refused',
       why: p.why ? PREPARE_WHY[p.why] : 'unreachable',
       retryAt: p.retryAt,
-      timer: l.s === 'refused' ? l.timer : null,
+      timer: was.s === 'refused' ? was.timer : null,
     }
   return { s: 'none' }
 }
+/** a failure of the layer shown (its composed document, its code, an object of it): `refusal`, or, for a layer held while the
+ *  document names none (layerOfDoc), the prepare a visit that shows none sees, its follow going on to the new catalog (its
+ *  objects may be gone with the layer our server no longer offers) */
+const failedOf = (s: State, refusal: LayerRegion): LayerRegion =>
+  s.doc && !s.doc.layer ? prepareOf(s.doc, s.layer) : refusal
 
 /** the rows as a document read for their target states them. Rows that ended are taken again (those held kept, the missing
  *  alone asked: reader.ts rows) for a run our server started again (a retry, a prepare's new units), whether it is heard running
@@ -533,10 +552,12 @@ export function needsOf(s: State): Need[] {
   }
   return out
 }
-/** whether the layer shown is our server's last word on it: ready, of the build our server runs, and no prepare running. A layer
- *  is replaced by a prepare alone: one running (its end writes a layer), or one to come (a stale layer is served while the paper
- *  is prepared again). Rows made here take nothing else of our server: past this, nothing more can come for them */
-const layerFinal = (s: State) => s.layer.s === 'ready' && !s.doc?.layer?.stale && s.doc?.prepare.state !== 'running'
+/** whether the layer shown is our server's last word on it: ready, named by the document, of the build our server runs, and no
+ *  prepare running. A layer is replaced by a prepare alone: one running (its end writes a layer), or one to come (a stale layer
+ *  is served while the paper is prepared again; a layer held while the document names none, layerOfDoc). Rows made here take
+ *  nothing else of our server: past this, nothing more can come for them */
+const layerFinal = (s: State) =>
+  s.layer.s === 'ready' && !!s.doc?.layer && !s.doc.layer.stale && s.doc.prepare.state !== 'running'
 /** whether the open is asked for some need now: one whose wait is over, not yet asked this visit */
 const openWanted = (s: State) => needsOf(s).some((n) => n.at === null && !s.open.asked.includes(n.id))
 /** a 429: our server's time as it names it (a second where it names none), said and the retry's; waited out and asked again
@@ -749,11 +770,34 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'original.mismatch':
       // the tab's bytes are not the layer's: our copy for both panes, once; a second mismatch refuses the layer
       if (s.original.s !== 'failed' && x.t === s.original.t) {
-        if (s.original.pin) s.layer = { s: 'refused', why: 'mismatch', retryAt: null, timer: null }
-        else {
+        if (s.original.pin) {
+          s.layer = {
+            s: 'refused',
+            why: 'mismatch',
+            retryAt: null,
+            timer: null,
+            ...(s.layer.s === 'ready' ? { catalog: s.layer.catalog.sha256 } : {}),
+          }
+          // (its document still opening: its source is refused for good and PDF.js waits for ever for the range it asked, so
+          // the ticket ends, the original unavailable as a failure that is not the network's (the same bytes would be read
+          // again): a retry or the host's verdict that the file was remade opens it again. One already open keeps its pages)
+          if (s.original.s === 'opening') {
+            s.original = { s: 'failed', why: 'unreadable', pin: true, retryAt: null, timer: null, tries: 1 }
+            s.gate = { open: true, timer: null }
+          }
+        } else {
           s.original = { s: 'opening', t: '', pin: true, loaded: 0, total: 0 }
           if (s.layer.s === 'ready') s.layer = { ...s.layer, composed: null, open: false }
         }
+      }
+      break
+    case 'original.changed':
+      // (the file remade: the layer made over the old one let go, the document followed again, the original read again from
+      // every origin, the left taken to show none yet)
+      if (s.layer.s === 'refused' && s.layer.why === 'mismatch' && s.layer.catalog === x.catalog) {
+        s.layer = { s: 'none' }
+        s.original = { s: 'opening', t: '', pin: false, loaded: 0, total: 0 }
+        s.bound = null
       }
       break
     case 'link.quiet':
@@ -844,10 +888,12 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       break
     case 'object.refused':
       if (s.layer.s === 'ready' && (x.digest === s.layer.catalog.sha256 || x.why === 'bad'))
-        s.layer =
+        s.layer = failedOf(
+          s,
           x.why === 'gone'
             ? { s: 'none' }
-            : { s: 'refused', why: x.why === 'network' ? 'unreachable' : 'broken', retryAt: null, timer: null }
+            : { s: 'refused', why: x.why === 'network' ? 'unreachable' : 'broken', retryAt: null, timer: null },
+        )
       break
     case 'code.loaded':
       if (s.layer.s === 'ready' && x.t === s.layer.code) s.layer = { ...s.layer, loaded: true }
@@ -855,7 +901,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'code.failed':
     case 'composed.failed':
       if (s.layer.s === 'ready' && (x.t === s.layer.code || x.t === s.layer.composed))
-        s.layer = { s: 'refused', why: 'broken', retryAt: null, timer: null }
+        s.layer = failedOf(s, { s: 'refused', why: 'broken', retryAt: null, timer: null })
       break
     case 'composed.opened':
       if (s.layer.s === 'ready' && x.t === s.layer.composed) {

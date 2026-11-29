@@ -1,5 +1,6 @@
 // The PDF download from what the open reader holds (reader.ts `export`): the original and the add-on read whole, once each
-// (one ask of each object, never the store's ranges: the file holds every byte of them, PDF-READER §11.12), each held to its
+// (one ask of each object, never the store's ranges: the file holds every byte of them, PDF-READER §11.12), the original
+// through the reader's own source where the host names origins (its proven chunks, the store's first), each held to its
 // digest; every page laid (the composer's layAll: pages not yet laid are laid now, nothing drawn); the slices the pages' runs are
 // drawn in fetched (the browser's cache holds those the page drew) and decoded by the reader's PDF.js; the object layer loaded
 // (@cantoo/pdf-lib, the host's, as PDF.js is); then the file (chain.ts). Its share told as it goes: the bytes to 45 %, the
@@ -15,8 +16,9 @@ import { canvasMeasure, type Measure, offsetsOf } from './measure.ts'
 
 export interface ReaderHandles {
   fetch: (url: string, init?: RequestInit) => Promise<Response>
-  /** the original's and the add-on's addresses (the host's), their sizes and digests (the head's) */
-  original: { url: string; bytes: number; sha256: string }
+  /** the original's and the add-on's addresses (the host's), their sizes and digests (the head's); `read`: the original read
+   *  through the reader's source instead of its address (a host's origins: the proven source's whole, every chunk proven) */
+  original: { url: string; bytes: number; sha256: string; read?: (signal: AbortSignal) => Promise<Uint8Array> }
   addOn: { url: string; bytes: number; sha256: string }
   composer: Composer
   /** the composer's generation at the press: the file is of it, and stops where another comes (composer.ts layAll) */
@@ -56,31 +58,40 @@ export async function fontsOnWorker(
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 const aborted = () => new ExportRefusal('aborted', 'the export was cancelled')
 
-/** an object read whole into `out` at `at` (its share told as it comes), held to its size and its digest */
+/** an object read whole into `out` at `at` (its share told as it comes), held to its size and its digest: by its own `read`
+ *  where it has one, else by a whole GET of its address */
 async function readWhole(
   h: Pick<ReaderHandles, 'fetch'>,
-  o: { url: string; bytes: number; sha256: string },
+  o: ReaderHandles['original'],
   into: { out: Uint8Array<ArrayBuffer>; at: number },
   signal: AbortSignal,
   told: (got: number) => void,
 ): Promise<void> {
-  const r = await h.fetch(o.url, { signal })
-  if (!r.ok || !r.body) throw new Error(`${o.url}: answered ${r.status}`)
   const out = into.out.subarray(into.at, into.at + o.bytes)
   let at = 0
-  const reader = r.body.getReader()
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (at + value.length > out.length) throw new Error(`${o.url}: more than its ${o.bytes} bytes`)
-      out.set(value, at)
-      at += value.length
-      told(value.length)
+  if (o.read) {
+    const bytes = await o.read(signal)
+    if (bytes.length !== out.length) throw new Error(`${o.url}: ${bytes.length} of its ${o.bytes} bytes`)
+    out.set(bytes)
+    at = bytes.length
+    told(bytes.length)
+  } else {
+    const r = await h.fetch(o.url, { signal })
+    if (!r.ok || !r.body) throw new Error(`${o.url}: answered ${r.status}`)
+    const reader = r.body.getReader()
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (at + value.length > out.length) throw new Error(`${o.url}: more than its ${o.bytes} bytes`)
+        out.set(value, at)
+        at += value.length
+        told(value.length)
+      }
+    } catch (e) {
+      reader.cancel().catch(() => {})
+      throw e
     }
-  } catch (e) {
-    reader.cancel().catch(() => {})
-    throw e
   }
   if (at !== out.length) throw new Error(`${o.url}: ${at} of its ${o.bytes} bytes`)
   if (hex(await crypto.subtle.digest('SHA-256', out)) !== o.sha256)

@@ -17,6 +17,8 @@ export {
   type Result,
 } from './reader.ts'
 export type { Side, Zoom } from './panes/panes.ts'
+// the original from a host's origins (Host.origins): an origin, why one was left, what the probe counts of each
+export type { Origin, OriginFault, ProvenCounts } from './bytes/proven.ts'
 // the way back (PDF-READER §11.9): the jump stack's history contract, and a window's history as a host gives it
 export type { Entry as HistoryEntry, HostHistory, Light, Place } from './session/jumps.ts'
 export { type WindowHistory, windowHistory } from './session/window-history.ts'

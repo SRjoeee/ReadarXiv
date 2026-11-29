@@ -21,7 +21,7 @@ export type Place = 'same' | 'shifted' | 'respaced' | 'rebroken'
 
 export interface Member {
   ord: number
-  /** the instrument's unit (-1: born on A) */
+  /** the unit it is: the instrument's, or one locate made on A (Located.units) */
   unit: number
   id: string
   kind: string
@@ -238,8 +238,6 @@ export interface Located {
    *  its ink units, kept blocks and figure texts) */
   units: InstrumentUnit[]
   members: Member[]
-  /** the units born on A (their content, for Units) by member ord */
-  born: Map<number, { kind: string; content: Piece[] }>
   flows: number[][]
   ties: ({ rule: 'cells'; cells: number[][]; head?: 1 } | { rule: 'size'; ords: number[] })[]
   /** the frames of the units whose text TeX set turned (turned-frames.ts): by page and turn, their flows and ties (taken off `flows`
@@ -292,8 +290,6 @@ export interface Located {
     located: number
     unlocated: Record<string, number>
     places: Record<Place, number>
-    born: number
-    bornGlyphs: number
     /** the units made on A (ink.ts), where A's pages were given */
     made?: InkStats
     /** the source units kept as artefacts (Rule 1, PDF-READER §18.22), and whether the paper's body face is one of one pitch */
@@ -388,12 +384,11 @@ interface Pitch {
  * - `displays`, `floatLines`: written by 4 unitsMadeOnA; read by close.
  * - `trailSep`, `runShared`: written by 2 claimTrails; read by 6 lineGeometry.
  * - `pitch`: written by 3 keepArtefacts; read by 4 unitsMadeOnA.
- * - `born`: written by 5 unitsBornOnA; read by 7 sentenceStarts and close.
  * - `flows`, `ties`: written by 13 flowsAndTies; read by 14 rowAligns and close (`flows`), close (`ties`).
  * - `links`: written by 15 linksOnA; read by close.
- * Three fields have several writers, and are named so: `members` (pushed by 1, 4, 5; their glyph and box lists written by
- * the ownership alone, through which 1 placeUnits, 2 claimTrails, 3 keepArtefacts, 4 unitsMadeOnA, 5 unitsBornOnA and 9 endMarks
- * claim; their other facts by the phases after), `units` (written by 3 and 4), `stats` (by 3, 4, 5, 9 and close). The ownership
+ * Three fields have several writers, and are named so: `members` (pushed by 1 and 4; their glyph and box lists written by
+ * the ownership alone, through which 1 placeUnits, 2 claimTrails, 3 keepArtefacts, 4 unitsMadeOnA and 9 endMarks
+ * claim; their other facts by the phases after), `units` (written by 3 and 4), `stats` (by 3, 4, 9 and close). The ownership
  * of A's glyphs is no field: locate makes it and hands each phase the face it may use (ownership.ts).
  */
 export interface Work {
@@ -414,7 +409,6 @@ interface Assigned {
   /** the pieces after an author's name whose ink is the run their first piece holds (trails.ts runOf), by `${unit}|${piece}` */
   runShared: Set<string>
   pitch: Pitch
-  born: Map<number, { kind: string; content: Piece[] }>
   flows: number[][]
   ties: Located['ties']
   links: Located['links']
@@ -554,8 +548,6 @@ export function open(
     located: 0,
     unlocated: {},
     places: { same: 0, shifted: 0, respaced: 0, rebroken: 0 },
-    born: 0,
-    bornGlyphs: 0,
   }
   // (the A pages our compile sets: a page with a glyph paired with B's, or a turned one (setPagesOf))
   const setA = setPagesOf(m)

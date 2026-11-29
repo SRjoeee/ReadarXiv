@@ -18,7 +18,7 @@ import type { Instrument } from './instrument.ts'
 import { type DestPoint, destinationsOf, destKeysOf } from './locate/dests.ts'
 import { type Located, type LocateOptions, locate } from './locate/locate.ts'
 import { isMemoryError } from './memory.ts'
-import { FrontRefusal, INSTRUMENT_OBJECTS, type OriginalFacts, type StoredInstrument, short } from './plan.ts'
+import { INSTRUMENT_OBJECTS, PrepareRefusal, type OriginalFacts, type StoredInstrument, short } from './plan.ts'
 import { type PdfJs, type ReadPage, type Recovered, readPdf } from './read.ts'
 import { type AlignFacts, alignReader, type PdfLib } from './remove.ts'
 import { type AddOn, type WrapPageA, wrap, wrapPageOf } from './wrap/wrap.ts'
@@ -99,6 +99,16 @@ export async function* prepareBack(
   // and nothing of the wrap's or the bundle's holds it. Nulled inside one running function, it would stay reachable)
   const p = await placedOf(ins, original, deps, now)
   const { located, mapping, times } = p
+  // (a paper none of whose pages holds a unit of the source placed on it: its compiled document is not the one arXiv's PDF shows
+  // (a package of two documents no file includes, our compile the one whose path comes first, a template), every unit of it a
+  // content difference, and what a reader would get is every page's text read from its ink with no TeX behind it. Refused as a
+  // paper with no source, as front.ts refuses one whose TeX sets no text of its own: decided here, where the placement is known,
+  // before any object of the bundle is made (PDF-READER §19.12))
+  if (!placesSourceUnit(ins, located))
+    throw new PrepareRefusal(
+      'no-source',
+      "no unit of the source is placed on any page of arXiv's PDF: the document compiled is not the one arXiv's PDF shows",
+    )
   const addOn = await wrap(original, located, p.wrapPages, deps)
   const t4 = now()
   // (what PDF.js recovered from while it read B (the instrument's) and A: the head states it)
@@ -143,6 +153,11 @@ export async function* prepareBack(
     ...(p.pagesA ? { pagesA: p.pagesA } : {}),
   }
 }
+
+/** whether a unit of the source is placed on a page of arXiv's PDF: a member located of one of the instrument's units, no babel
+ *  name's occurrence (a word TeX generates, which says nothing of whose document a page is) */
+const placesSourceUnit = (ins: Instrument, located: Located): boolean =>
+  located.members.some((m) => m.located && m.unit >= 0 && m.unit < ins.units.length && m.name === undefined)
 
 /** arXiv's PDF read once (read.ts) and B's ownership carried onto it (align, locate); what the wrap and the bundle read of it (each
  *  page's wrap facts, the page count), and, kept, its pages. Unless kept, its raw pages are locate's (taken: each let go as its
@@ -302,7 +317,7 @@ export async function prepare(
     })
     return { ok: true, instrument: fronted.instrument, tally }
   } catch (e) {
-    if (e instanceof FrontRefusal) return { ok: false, why: e.why, detail: short(e) }
+    if (e instanceof PrepareRefusal) return { ok: false, why: e.why, detail: short(e) }
     if (isMemoryError(e)) return { ok: false, why: 'too-large', detail: `an allocation failed: ${short(e)}` }
     throw e
   }

@@ -104,8 +104,8 @@ its phases in one order (`packages/engine/src/locate/locate.ts`), and one module
 the only writer of who owns each glyph of A and of the lists each member states its ink in. Locate also makes the units no
 source unit is, of A's glyphs no source unit owns (a running head, text inside a figure: `packages/engine/src/locate/ink.ts`;
 a figure box's flush rows joined into its texts, each list item one, a joined text's room across the box's inside:
-`packages/engine/src/locate/figure-lines.ts`), and the units born on A, of text A prints and B never printed
-(`packages/engine/src/locate/born.ts`); and it states the **flows** (members TeX set on shared lines, laid in order), the
+`packages/engine/src/locate/figure-lines.ts`), none of them of a page on which TeX set no text of its own (a page our compile
+never makes among them: the original's, PDF-READER §19.12); and it states the **flows** (members TeX set on shared lines, laid in order), the
 **ties** (a table's cells; the members of a flow laid at one size; a figure's set, which the lay no longer reads, each figure
 text sized by its own width, `packages/typeset/src/lay/figures.ts`), the links, and the **groups**: per member and page,
 `<ord>.<page>.t` its text, `.e` its travelling
@@ -212,8 +212,13 @@ prepare is the private repository's and not described here.
 **The reader on the website's host.** The same `openReader`, under a `Host` the website gives (in the private repository) with
 no `translate`. Its open names the target; our server translates that target's units with `@readarxiv/translate` and the
 document lists the target's `Rows` objects as they are made (`targets[<target>].rows`), which the reader reads, each held to its
-digest, until the run is done or failed (`packages/reader/src/reader.ts`). Everything else, the session, the composer, the
-typesetter and the painter, is the package's, the same on both hosts.
+digest, until the run is done or failed (`packages/reader/src/reader.ts`). A host whose network cannot see the original's
+Content-Range or ETag (a page's script reading arXiv's PDF across origins) names its origins in order (`Host.origins`), and A is
+read through the proven source (`packages/reader/src/bytes/proven.ts`): one streamed GET of the whole file and one range for its
+tail, failing over to the next origin by one run of chunks, every chunk proven against the head before the composed document
+or the download takes it (before any head, the left pane alone takes them unproven); a chunk that proves on no origin is told
+to the host (`Host.unproven`), whose verdict that the file was remade lets the layer go (docs/PDF-READER.md §11.5). Everything
+else, the session, the composer, the typesetter and the painter, is the package's, the same on both hosts.
 
 ## 4. The invariants, and the gates that hold them
 

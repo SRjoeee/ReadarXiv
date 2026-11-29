@@ -12,9 +12,10 @@
 import { BOUNDS, type Head, type Part, read, type Row, type Target, type Unit, type Units } from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { composedSource } from './bytes/composed.ts'
+import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
 import { openRanged } from './bytes/ranged.ts'
-import { type Fetch, type OriginalSource, rangeSource } from './bytes/source.ts'
-import { CHUNK, chunkStore } from './bytes/store.ts'
+import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource } from './bytes/source.ts'
+import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
 import type { Highlight } from './compose/highlight.ts'
@@ -89,6 +90,13 @@ export interface PrefStore {
 export interface Host {
   fetch: Fetch
   original(ref: string): string
+  /** where arXiv's bytes are read when the host's network cannot see Content-Range or ETag (a page's script across origins):
+   *  its origins in order, read by the proven source (bytes/proven.ts), every chunk proven against the head; none: the
+   *  original at `original(ref)` by ranges, as the extension reads it */
+  origins?(ref: string): readonly Origin[]
+  /** a chunk that proved on no origin, told once a visit with the catalog it was read under: the host's server's verdict
+   *  ('changed': the file was remade; the layer is let go and the document asked again; 'same' or null: nothing) */
+  unproven?(at: { catalog: Ref; chunk: number }): Promise<'changed' | 'same' | null>
   prefs: PrefStore
   /** rows made here: one Result per unit, as each settles, the units in the order they are wanted (the page in view's first, then
    *  ahead before behind); a later call (the units a new reading place waits on) goes first. `context`: the paper's title and
@@ -245,6 +253,70 @@ const detailProbe = (c: Composer | null): Record<string, number> => ({
     Object.entries(c?.details().at(-1) ?? {}).map(([k, v]) => [`detail.${k}`, Math.round(v * 10) / 10]),
   ),
 })
+
+/**
+ * The original's source for one of the session's tickets: a host's origins read by the proven source, every one of them and no
+ * facts (before the head the left pane alone takes its chunks), and after a mismatch (`pin`) those after the first (one origin:
+ * that one again) with the head's facts, whose own mismatch is a chunk that proved on no origin (`unproven`: what it returns
+ * is called once the refusal is told); none, the original at the host's address by ranges, as the extension reads it, and our
+ * copy (`ours`) after a mismatch
+ */
+function originalSourceOf(
+  host: Host,
+  ref: string,
+  o: {
+    pin: boolean
+    head: Head | null
+    ours: string
+    store: ChunkStore
+    signal: AbortSignal
+    keepReading: () => boolean
+    onProgress: (loaded: number) => void
+    refused: (e: RangeRefusal) => void
+    unproven: (e: RangeRefusal) => () => void
+  },
+): { source: OriginalSource; url: string; proven: ProvenSource | null } {
+  const listed = host.origins?.(ref) ?? null
+  const common = {
+    fetch: host.fetch,
+    store: o.store,
+    signal: o.signal,
+    keepReading: o.keepReading,
+    onProgress: o.onProgress,
+  }
+  if (!listed?.length) {
+    const url = o.pin ? o.ours : host.original(ref)
+    return { source: rangeSource({ ...common, url, own: url.startsWith('/'), refused: o.refused }), url, proven: null }
+  }
+  const list = o.pin && listed.length > 1 ? listed.slice(1) : listed
+  const proven = provenSource({
+    ...common,
+    origins: list,
+    facts: o.pin && o.head ? { bytes: o.head.original.bytes, chunks: o.head.original.chunks } : null,
+    refused: (e) => {
+      const tell = e.kind === 'digest' && o.pin ? o.unproven(e) : null
+      o.refused(e)
+      tell?.()
+    },
+  })
+  return { source: proven, url: (list[0] as Origin).url, proven }
+}
+
+/** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
+ *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
+function originCounts(list: readonly ProvenSource[]): Record<string, number | string | null> {
+  const out: Record<string, number | string | null> = {}
+  for (const p of list)
+    for (const [name, c] of Object.entries(p.proven.origins)) {
+      for (const k of ['asks', 'bytes', 'proven'] as const) {
+        const key = `original.${name}.${k}`
+        out[key] = ((out[key] as number | undefined) ?? 0) + c[k]
+      }
+      const left = `original.${name}.left`
+      if (out[left] === undefined || out[left] === null) out[left] = c.left
+    }
+  return out
+}
 
 export function openReader(
   root: HTMLElement,
@@ -642,7 +714,39 @@ export function openReader(
     return asOriginal.size
   }
   // ---- the original's document, the composed one
-  let original: { source: OriginalSource; doc: PDFDocumentProxy | null; url: string } | null = null
+  /** `proven`: the proven source, where the host names origins (its whole read is the download's) */
+  let original: {
+    source: OriginalSource
+    doc: PDFDocumentProxy | null
+    url: string
+    proven: ProvenSource | null
+  } | null = null
+  /** the proven sources of this visit, in order (their counts the probe's), and whether a chunk that proved on no origin was
+   *  told to the host (once a visit) */
+  const provens: ProvenSource[] = []
+  let unprovenTold = false
+  /** a chunk that proved on no origin (the source read after a mismatch refused for its digest): told to the host once a visit,
+   *  with the catalog it was read under; its verdict 'changed' lets that layer go and reads the original again, the head made
+   *  over the old file let go with it (none of its facts proves the file read now) */
+  function tellUnproven(c: Ref | null, e: RangeRefusal) {
+    const ask = host.unproven
+    if (unprovenTold || !ask || !c) return
+    unprovenTold = true
+    void Promise.resolve()
+      .then(() => ask({ catalog: c, chunk: e.chunk ?? 0 }))
+      .then(
+        (verdict) => {
+          // (a verdict on the layer the session still holds refused under that catalog alone: one that comes after a retry
+          // read another catalog leaves that catalog's head, as the session leaves its layer)
+          const l = rt.state.layer
+          if (closed || verdict !== 'changed') return
+          if (l.s !== 'refused' || l.why !== 'mismatch' || l.catalog !== c.sha256) return
+          head = null
+          rt.input({ i: 'original.changed', catalog: c.sha256 })
+        },
+        () => {},
+      )
+  }
   /** the composed document open, with its groups and its own lay: the engine's, made over its parts once its head is read (none
    *  lays nothing). A generation: published whole, by the ticket that made it while it lives, and read only through it */
   let composed: {
@@ -684,43 +788,49 @@ export function openReader(
   let made: Runtime | null = null
   const handlers: Handlers = {
     original(spec, t, emit, signal) {
-      const url = spec.pin
-        ? `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`
-        : host.original(ref)
       let opened = false,
         told1 = -2,
         told2 = -1
-      const source = rangeSource({
-        fetch: host.fetch,
-        url,
-        own: url.startsWith('/'),
+      // (the bytes come in as the progress line shows them: told by hundredths of the file, once its length is known)
+      const onProgress = (loaded: number) => {
+        const total = source.bound?.total ?? 0
+        const at = total ? Math.floor((100 * loaded) / total) : -1
+        if (at === told1 && total === told2) return
+        told1 = at
+        told2 = total
+        emit({ i: 'original.progress', t, loaded, total })
+      }
+      const refused = (e: RangeRefusal) =>
+        emit(
+          e.kind === 'digest'
+            ? { i: 'original.mismatch', t }
+            : {
+                i: 'original.failed',
+                t,
+                // (no such file at its address: the paper is not there, a host's own page to show; ReaderState says it)
+                why: e.kind === 'missing' ? 'not-found' : e.kind === 'bytes' ? 'unreadable' : 'network',
+              },
+        )
+      const { source, url, proven } = originalSourceOf(host, ref, {
+        pin: spec.pin,
+        head,
+        ours: `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`,
         store,
         signal,
         keepReading: () => opened,
-        // (the bytes come in as the progress line shows them: told by hundredths of the file, once its length is known)
-        onProgress: (loaded) => {
-          const total = source.bound?.total ?? 0
-          const at = total ? Math.floor((100 * loaded) / total) : -1
-          if (at === told1 && total === told2) return
-          told1 = at
-          told2 = total
-          emit({ i: 'original.progress', t, loaded, total })
+        onProgress,
+        refused,
+        // (the catalog the chunk was read under, taken before the refusal lets the layer go)
+        unproven: (e) => {
+          const c = catalogOf()
+          return () => tellUnproven(c, e)
         },
-        refused: (e) =>
-          emit(
-            e.kind === 'digest'
-              ? { i: 'original.mismatch', t }
-              : {
-                  i: 'original.failed',
-                  t,
-                  // (no such file at its address: the paper is not there, a host's own page to show; ReaderState says it)
-                  why: e.kind === 'missing' ? 'not-found' : e.kind === 'bytes' ? 'unreadable' : 'network',
-                },
-          ),
       })
-      original = { source, doc: null, url }
-      // (the first range out at once, before PDF.js is in: the open's first read takes it from the store)
-      source.read(0, CHUNK).catch(() => {})
+      if (proven) provens.push(proven)
+      original = { source, doc: null, url, proven }
+      // (the first range out at once, before PDF.js is in: the open's first read takes it from the store; to the file's last
+      // byte where the source knows a length shorter than a chunk, as the open asks it)
+      source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
       let task: ReturnType<typeof openRanged> | null = null
       void ready.then(async (k) => {
         if (signal.aborted) return
@@ -730,7 +840,7 @@ export function openReader(
           if (signal.aborted) return
           opened = true
           if (original?.source === source) original.doc = doc
-          if (head) void source.prove(head.original.chunks)
+          if (head) void source.prove(head.original)
           mark('originalOpen')
           emit({ i: 'original.opened', t, pages: doc.numPages, bytes: source.bound?.total ?? 0 })
           void titleFrom(doc, signal)
@@ -1184,7 +1294,7 @@ export function openReader(
       objectOf(s.layer.catalog).then(
         (b) => {
           head = read('head', b, r.sha256) as Head
-          if (original?.doc) void original.source.prove(head.original.chunks)
+          if (original?.doc) void original.source.prove(head.original)
           rt.input({ i: 'head', digest: r.sha256, head })
         },
         (e) => {
@@ -1405,11 +1515,19 @@ export function openReader(
         throw new Error('no translation to make a file of yet')
       // (the generation the file is of: the reader's at the press, before any wait)
       const gen = cmp.generation()
+      // (a host's origins: the original through the proven source, its chunks proven against the head and the store's first,
+      // no ask of an origin of its own; else its address read whole)
+      const proven = original.proven
       const { exportFromReader } = await import('./export/run.ts')
       return exportFromReader(
         {
           fetch: host.fetch,
-          original: { url: original.url, bytes: h.original.bytes, sha256: h.original.sha256 },
+          original: {
+            url: original.url,
+            bytes: h.original.bytes,
+            sha256: h.original.sha256,
+            ...(proven ? { read: (signal: AbortSignal) => proven.whole(signal) } : {}),
+          },
           addOn: { url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`, bytes: h.addOn.bytes, sha256: h.addOn.digest },
           composer: cmp,
           gen,
@@ -1441,6 +1559,8 @@ export function openReader(
         ...detailProbe(composer),
         lit: highlight?.lit?.id ?? null,
         crashed,
+        // (each origin's asks, bytes, chunks proven and the fault it was left for, over the visit's proven sources)
+        ...originCounts(provens),
         // (the moments, ms from the open; the open itself, ms from performance's origin, to place them on the page's clock)
         'at.open': Math.round(t0),
         ...Object.fromEntries(Object.entries(moments).map(([k, v]) => [`at.${k}`, v])),

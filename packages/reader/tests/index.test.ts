@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { READER_PURPOSE } from '../src/index.ts'
+import { type Origin, type ProvenCounts, READER_PURPOSE } from '../src/index.ts'
 
 describe('@readarxiv/reader', () => {
   it('states what the package is for', () => {
@@ -7,5 +7,11 @@ describe('@readarxiv/reader', () => {
   })
   it('runs in the DOM environment its code needs', () => {
     expect('document' in globalThis).toBe(true)
+  })
+  it("names what a host gives for the original's origins and what it reads of their counts", () => {
+    // (the types a host's code is written against: the typecheck holds them to the package's entry)
+    const origins: Origin[] = [{ name: 'one', url: 'https://one.test/pdf/x' }]
+    const counts: ProvenCounts = { origins: { one: { asks: 2, bytes: 0, proven: 0, left: null } } }
+    expect([origins[0]?.name, counts.origins.one?.asks]).toEqual(['one', 2])
   })
 })

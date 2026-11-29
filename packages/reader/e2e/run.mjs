@@ -492,6 +492,15 @@ const rowsLess = (seg, t, page) => {
   rowsObjects.set(`/api/v2/o/${path}`, bytes)
   return { path, sha256, bytes: bytes.length }
 }
+/** a paper whose layer our server no longer offers (`released`: a release moved its build while a tab showed it): no layer, no
+ *  target's rows, its old prepare done until an open prepares it again, then that prepare running */
+const unoffered = (d, running) => ({
+  ...d,
+  rev: running ? 4 : 3,
+  layer: null,
+  prepare: { ...d.prepare, attempt: 2, state: running ? 'running' : 'done', stage: running ? 'compiling' : null },
+  targets: {},
+})
 /** a paper of a stale layer once opened (as our server treats it): prepared again, the old layer served meanwhile, the target's
  *  work made by the open and not started (none of the wanted units told yet) */
 const staleOpened = (d, target) => ({
@@ -672,6 +681,20 @@ const v2Route = {
           : json(200, { ...d, rev: 2, prepare: { ...d.prepare, state: 'running', stage: 'compiling' } })
       // (a layer made again in a directory of its own once a part of the old one is asked: nothing runs before or after)
       if (m?.kind === 'moved') return json(200, m.switched ? movedDoc(d) : { ...d, rev: 2 })
+      // (the proven source's paper prepared again over its file remade once our server's copy is asked: a layer of its own)
+      if (m?.kind === 'remade') return json(200, m.switched ? LONG.remade : { ...d, rev: 2 })
+      // (a release while a tab shows the layer, once the check says so: no layer offered, the paper prepared again once opened,
+      // `prepareMs` long, then the new build's catalog, a head of parts of its own, and the target's rows)
+      if (m?.kind === 'released') {
+        if (!m.released) return json(200, { ...d, rev: 2 })
+        if (!m.opened || performance.now() - m.opened < m.prepareMs) return json(200, unoffered(d, !!m.opened))
+        return json(200, {
+          ...d,
+          rev: 5,
+          prepare: { ...d.prepare, attempt: 2 },
+          layer: { ...d.layer, catalog: rebuilt[d.pv].catalog },
+        })
+      }
       return json(200, { ...d, rev: 2 })
     }
     if (url.pathname === '/api/v2/open' && req.method === 'POST') {
@@ -704,6 +727,7 @@ const v2Route = {
         }
         if (m) m.opened ??= performance.now()
         if (m?.kind === 'stale') return json(200, { doc: staleOpened(d, ask.target), follow: null })
+        if (m?.kind === 'released') return json(200, { doc: unoffered(d, true), follow: null })
         json(200, {
           doc: {
             ...d,
@@ -833,10 +857,113 @@ const standInRoute = {
     return res.end(STAND_IN_BYTES)
   },
 }
+/**
+ * The proven source's paper (docs/PDF-READER.md §11.5): s1-columns' layer over an original of several chunks, so that its
+ * stream, its tail and a failover between two origins can be seen (every fixture's original is one chunk). Its original is
+ * s1-columns' A followed by bytes of our own, to six chunks and a short seventh (PDF.js finds A's startxref reading back from the
+ * file's end); its add-on s1-columns' with every offset its cross-reference names moved by those bytes (an incremental update's
+ * entries are offsets in the composed file, its objects after the original's last byte; its /Prev is A's own); its head
+ * s1-columns' with the original's facts and the add-on's made anew, a catalog of its own; its units, parts and rows s1-columns'.
+ * `changed`: that original with one byte of chunk 3 changed; `trailer`: with one byte of its last chunk changed (bytes of our
+ * own: the file still reads), whose layer made again is `remade` (a head of its own over that file, the same add-on: the file's
+ * length is the same). Our server's copy at `/api/v2/o/arxiv/<seg>.pdf` (`longRoute`) and the hidden origin (`hidden`) serve
+ * the one `longModes` names
+ */
+const LONG = { paper: '2600.00090v1', seg: '2600_00090v1' }
+{
+  const f = fixtures['s1-columns']
+  const s1 = indexOf['s1-columns']
+  const a = readFileSync(f.pdf)
+  const total = 6 * 65536 + 1234
+  let pad = ''
+  for (let n = 0; a.length + pad.length < total; n++) pad += `% bytes of our own after the original's end, line ${n}\n`
+  const original = Buffer.concat([a, Buffer.from(pad.slice(0, total - a.length), 'latin1')])
+  const head = JSON.parse(readFileSync(join(f.bundle, 'head.json'), 'utf8'))
+  const was = readFileSync(join(f.bundle, `${head.addOn.digest}.addon`)).toString('latin1')
+  const shift = original.length - a.length
+  const xrefAt = was.lastIndexOf('\nxref\n')
+  if (xrefAt < 0 || was.indexOf('\nxref\n') !== xrefAt)
+    throw new Error("s1-columns' add-on is not one section of its own")
+  const moved = was.slice(xrefAt).replace(/^(\d{10}) (\d{5}) n/gm, (_, at, gen) => {
+    if (Number(at) < a.length) throw new Error(`s1-columns' add-on names an object of the original's at ${at}`)
+    return `${String(Number(at) + shift).padStart(10, '0')} ${gen} n`
+  })
+  const addOn = Buffer.from(
+    was.slice(0, xrefAt) + moved.replace(/startxref\n(\d+)/, (_, n) => `startxref\n${Number(n) + shift}`),
+    'latin1',
+  )
+  const sha = (b) => createHash('sha256').update(b).digest('hex')
+  const h = write('head', {
+    ...head,
+    paper: { ...head.paper, id: LONG.paper.replace(/v\d+$/, '') },
+    original: { bytes: original.length, sha256: sha(original), chunk: 65536, chunks: chunkDigests(original) },
+    addOn: { digest: sha(addOn), bytes: addOn.length },
+  })
+  const dir = `/api/v2/o/p/${LONG.seg}/fx/`
+  for (const file of readdirSync(f.bundle))
+    if (/^[0-9a-f]{64}\./.test(file)) objects.set(`${dir}${file.split('.')[0]}`, join(f.bundle, file))
+  twinObjects.set(`${dir}${sha(addOn)}`, addOn)
+  twinObjects.set(`${dir}${h.digest}`, Buffer.from(h.bytes))
+  twinObjects.set(`${dir}${s1.source}`, twinObjects.get(`/api/v2/o/p/${s1.seg}/fx/${s1.source}`))
+  const here = (r) => ({ ...r, path: r.path.replace(`p/${s1.seg}/`, `p/${LONG.seg}/`) })
+  const d = docs[s1.seg]
+  docs[LONG.seg] = {
+    ...d,
+    pv: LONG.seg,
+    paper: LONG.paper.replace(/v\d+$/, ''),
+    prepare: { ...d.prepare, units: d.prepare.units.map(here) },
+    layer: {
+      ...d.layer,
+      catalog: { path: `p/${LONG.seg}/fx/${h.digest}`, sha256: h.digest, bytes: h.bytes.length },
+      units: d.layer.units.map(here),
+    },
+  }
+  const changed = Buffer.from(original)
+  changed[3 * 65536 + 100] = (changed[3 * 65536 + 100] ?? 0) ^ 0x01
+  const trailer = Buffer.from(original)
+  trailer[6 * 65536 + 100] = (trailer[6 * 65536 + 100] ?? 0) ^ 0x01
+  const h2 = write('head', {
+    ...head,
+    paper: { ...head.paper, id: LONG.paper.replace(/v\d+$/, '') },
+    original: { bytes: trailer.length, sha256: sha(trailer), chunk: 65536, chunks: chunkDigests(trailer) },
+    addOn: { digest: sha(addOn), bytes: addOn.length },
+  })
+  twinObjects.set(`${dir}${h2.digest}`, Buffer.from(h2.bytes))
+  const remade = {
+    ...docs[LONG.seg],
+    rev: 3,
+    layer: {
+      ...docs[LONG.seg].layer,
+      catalog: { path: `p/${LONG.seg}/fx/${h2.digest}`, sha256: h2.digest, bytes: h2.bytes.length },
+    },
+  }
+  Object.assign(LONG, {
+    original,
+    changed,
+    trailer,
+    remade,
+    head: h.digest,
+    objects: dir,
+    chunks: Math.ceil(original.length / 65536),
+  })
+}
+/** what each of the proven source's paper's origins serves: its original (`right`), the one changed in chunk 3 or in its last,
+ *  or (the hidden origin's whole GET alone) its first three chunks, then the connection cut */
+const longModes = { hidden: 'right', ours: 'right' }
+const longBytes = (mode) => (mode === 'changed' ? LONG.changed : mode === 'trailer' ? LONG.trailer : LONG.original)
+const longRoute = {
+  prefix: `/api/v2/o/arxiv/${LONG.seg}.pdf`,
+  handle(req, res) {
+    // (the paper's layer made again over the file remade once our server's copy is asked: `remade`)
+    if (modes[LONG.seg]?.kind === 'remade') modes[LONG.seg].switched = true
+    answerBytes(req, res, longBytes(longModes.ours), { type: 'application/pdf' })
+    return true
+  },
+}
 const server = await startServer({
   out: join(HERE, '.out'),
   objects,
-  routes: [fixtureRoute, v2Route, standInRoute, siteRoute],
+  routes: [longRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
 })
 /**
  * The storage check's second origin (design-reduction 3g(2)): another server of ours on the loopback, at its own port, serving
@@ -893,6 +1020,46 @@ const elsewhere = await startServer({
     },
   ],
 })
+/**
+ * The proven source's first origin: another server of ours on the loopback, at its own port, that answers as arXiv answers a
+ * page (measured 2026-11-29: `access-control-allow-origin: *` and no exposed header, so that a page's script reads the status,
+ * Content-Length and Content-Type alone; its Content-Range and ETag sent and hidden), serving the proven source's paper alone,
+ * as `longModes.hidden` says
+ */
+const hidden = await startServer({
+  out: join(HERE, '.out'),
+  routes: [
+    {
+      prefix: '/h/',
+      handle(req, res, url) {
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, {
+            'access-control-allow-origin': '*',
+            'access-control-allow-headers': 'range',
+            'access-control-allow-methods': 'GET',
+          })
+          return res.end()
+        }
+        if (url.pathname !== `/h/${LONG.paper}`) return false
+        const bytes = longBytes(longModes.hidden)
+        // (the whole file asked and the connection cut after its first three chunks: a stream that fails mid-read)
+        if (longModes.hidden === 'cut' && !req.headers.range) {
+          res.writeHead(200, {
+            'content-type': 'application/pdf',
+            'content-length': bytes.length,
+            'cache-control': 'no-store',
+            'access-control-allow-origin': '*',
+          })
+          res.write(bytes.subarray(0, 3 * 65536))
+          setTimeout(() => res.destroy(), 200)
+          return true
+        }
+        answerBytes(req, res, bytes, { type: 'application/pdf', cors: 'hidden' })
+        return true
+      },
+    },
+  ],
+})
 
 const pw = await import('playwright')
 // (AXT_HEADED=1: the browser shown, to watch a check run or hold a page open: AXT_HOLD)
@@ -934,7 +1101,8 @@ async function newPage(o = {}) {
         })
       if (how === 'cut') return route.continue({ headers: { ...req.headers(), 'x-stand-in': 'cut' } })
     }
-    if (url.origin === server.origin || url.origin === elsewhere.origin) return route.continue()
+    if (url.origin === server.origin || url.origin === elsewhere.origin || url.origin === hidden.origin)
+      return route.continue()
     // the stand-in of arXiv's own server: its PDF by ranges, no entity-tag promised
     if (url.origin === 'https://arxiv.org' && url.pathname.startsWith('/pdf/')) {
       const file =
@@ -963,7 +1131,9 @@ async function newPage(o = {}) {
     // the stand-in of arXiv's abstract page (its citation_title) and its HTML version (none: 404)
     if (url.origin === 'https://arxiv.org' && /^\/(abs|html)\//.test(url.pathname)) {
       const id = url.pathname.split('/')[2] ?? ''
-      const known = Object.values(indexOf).some((x) => x.paper.replace(/v\d+$/, '') === id.replace(/v\d+$/, ''))
+      const known = [...Object.values(indexOf).map((x) => x.paper), LONG.paper].some(
+        (p) => p.replace(/v\d+$/, '') === id.replace(/v\d+$/, ''),
+      )
       const headers = { 'access-control-allow-origin': '*', 'content-type': 'text/html' }
       if (url.pathname.startsWith('/html/') || !known) return route.fulfill({ status: 404, headers, body: '' })
       return route.fulfill({
@@ -2167,6 +2337,261 @@ await check(
     return { moments: Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('at.'))), rows: st.rows }
   },
 )
+// ---------------------------------------------------------------- the original from origins that hide Content-Range and ETag
+// (docs/PDF-READER.md §11.5: a host's origins, read by the proven source, every chunk proven against the head before the
+// composed document takes it), on the proven source's paper: its hidden origin first, our server's copy second
+const longOrigins = () => [
+  { name: 'hidden', url: `${hidden.origin}/h/${LONG.paper}` },
+  { name: 'ours', url: `/api/v2/o/arxiv/${LONG.seg}.pdf` },
+]
+/** each origin's asks of the original since `from` (the logs' lengths then), its preflights aside */
+const longMark = () => ({ hidden: hidden.log.length, ours: server.log.length })
+const longAsks = (from) => ({
+  hidden: hidden.log.slice(from.hidden).filter((x) => x.method === 'GET' && x.path === `/h/${LONG.paper}`),
+  ours: server.log.slice(from.ours).filter((x) => x.path === `/api/v2/o/arxiv/${LONG.seg}.pdf`),
+})
+const longTail = `bytes=${5 * 65536}-${LONG.original.length - 1}`
+/** a reader of the proven source's paper over the two origins, the host's verdict on a chunk that proved on none `verdict` */
+const longReader = (page, verdict = 'same') =>
+  page.evaluate(
+    ([paper, origins, verdict]) => window.__h.reader('s1-columns', { host: 'web', paper, origins, verdict }),
+    [LONG.paper, longOrigins(), verdict],
+  )
+await check(
+  'proven: the original from an origin that hides Content-Range and ETag: both panes, every chunk proven, two requests',
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'right' })
+    const { page, context, errors } = await newPage()
+    try {
+      // (what the page's own script reads of the hidden origin's answer: neither header, as of arXiv's)
+      const seen = await page.evaluate(async (u) => {
+        const r = await fetch(u, { headers: { range: 'bytes=0-65535' }, cache: 'no-store' })
+        const out = {
+          status: r.status,
+          range: r.headers.get('content-range'),
+          etag: r.headers.get('etag'),
+          length: r.headers.get('content-length'),
+        }
+        await r.body?.cancel()
+        return out
+      }, longOrigins()[0].url)
+      assert(
+        seen.status === 206 && seen.range === null && seen.etag === null && seen.length === '65536',
+        `the hidden origin's answer as the page reads it: ${JSON.stringify(seen)}`,
+      )
+      const from = longMark()
+      await longReader(page)
+      await readerLaid(page)
+      const p = await probe(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const asks = longAsks(from)
+      assert(!errors.length, errors.join('; '))
+      assert(
+        st.layer.s === 'ready' && st.original.s === 'open' && st.rows.s === 'complete',
+        `state ${JSON.stringify([st.original, st.layer, st.rows])}`,
+      )
+      assert(
+        JSON.stringify(asks.hidden.map((x) => x.range).sort()) === JSON.stringify([longTail, null].sort()),
+        `the hidden origin asked ${JSON.stringify(asks.hidden.map((x) => x.range))}`,
+      )
+      assert(asks.ours.length === 0, `our server's copy asked ${asks.ours.length} times`)
+      assert(
+        p['original.hidden.proven'] === LONG.chunks && p['original.hidden.left'] === null && p['at.composedOpen'] > 0,
+        `the probe ${JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('original') || k.startsWith('at.'))))}`,
+      )
+      return { asks: asks.hidden.length, proven: p['original.hidden.proven'], laid: p.laidPages }
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  'proven: the first origin failing mid-read moves to the second, no unproven byte drawn: one run of the chunks not held',
+  async () => {
+    Object.assign(longModes, { hidden: 'cut', ours: 'right' })
+    const { page, context, errors } = await newPage()
+    // (the browser's own report of the connection this check cuts, at the hidden origin: the fault the check makes)
+    const cut = []
+    page.on('console', (m) => {
+      if (m.type() === 'error' && (m.location()?.url ?? '').startsWith(hidden.origin)) cut.push(m.text())
+    })
+    try {
+      const from = longMark()
+      await longReader(page)
+      await readerLaid(page)
+      const p = await probe(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const asks = longAsks(from)
+      const others = errors.filter((e) => !cut.includes(e))
+      assert(!others.length, others.join('; '))
+      assert(
+        st.layer.s === 'ready' && st.original.s === 'open' && st.rows.s === 'complete',
+        `state ${JSON.stringify([st.original, st.layer, st.rows])}`,
+      )
+      assert(
+        asks.ours.length === 1 && asks.ours[0].range?.startsWith(`bytes=${3 * 65536}-`),
+        `our server's copy asked ${JSON.stringify(asks.ours.map((x) => x.range))}`,
+      )
+      assert(
+        ['network', 'length'].includes(p['original.hidden.left']) &&
+          p['original.hidden.proven'] + p['original.ours.proven'] === LONG.chunks,
+        `the probe ${JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('original'))))}`,
+      )
+      return { left: p['original.hidden.left'], ours: asks.ours[0].range, laid: p.laidPages }
+    } finally {
+      longModes.hidden = 'right'
+      await context.close()
+    }
+  },
+)
+await check(
+  'proven: changed bytes on both origins: no page laid over them, the layer refused, the host told once',
+  async () => {
+    Object.assign(longModes, { hidden: 'changed', ours: 'changed' })
+    const { page, context } = await newPage()
+    try {
+      await page.evaluate(() => {
+        window.__h.unproven.length = 0
+      })
+      await longReader(page)
+      await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      const p = await probe(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
+      assert(p.laidPages === 0 && p['at.composedOpen'] === undefined, `pages laid ${p.laidPages}`)
+      assert(
+        told.length === 1 && told[0].catalog === LONG.head && told[0].chunk === 3,
+        `the host told ${JSON.stringify(told)}`,
+      )
+      return { told: told[0], layer: st.layer.why }
+    } finally {
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  "proven: after a mismatch, a range that fails while PDF.js opens the re-open: the original's pane ends unavailable, never opening for ever, nothing asked again",
+  async () => {
+    // (the file's last chunk not the head's on both origins: the re-open after the mismatch reads it under the head's facts, and
+    // PDF.js, which reads a file's end before it opens, waits for ever for the range of it the source refuses)
+    Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
+    const { page, context } = await newPage()
+    try {
+      await page.evaluate(() => {
+        window.__h.unproven.length = 0
+      })
+      await longReader(page)
+      await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      const from = longMark()
+      await page.waitForTimeout(3000)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      const asks = longAsks(from)
+      assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
+      assert(
+        told.length === 1 && told[0].catalog === LONG.head && told[0].chunk === LONG.chunks - 1,
+        `the host told ${JSON.stringify(told)}`,
+      )
+      assert(st.original.s === 'failed', `the original 3 s after the layer was refused: ${JSON.stringify(st.original)}`)
+      assert(
+        asks.hidden.length + asks.ours.length === 0,
+        `asked again since: ${JSON.stringify({ hidden: asks.hidden.map((x) => x.range), ours: asks.ours.map((x) => x.range) })}`,
+      )
+      return { original: st.original, told: told[0] }
+    } finally {
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  "proven: after a mismatch, the file remade: the host's verdict 'changed' opens the original again from every origin, and the layer made again over it is laid",
+  async () => {
+    Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
+    // (our server prepares the paper again over the file remade once its copy is asked: the document followed after the
+    // verdict names that layer)
+    modes[LONG.seg] = { kind: 'remade' }
+    const { page, context } = await newPage()
+    try {
+      await longReader(page, 'changed')
+      await readerLaid(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      const p = await probe(page)
+      assert(told.length === 1 && told[0].catalog === LONG.head, `the host told ${JSON.stringify(told)}`)
+      assert(
+        st.layer.s === 'ready' && st.original.s === 'open' && !st.original.ours,
+        `state ${JSON.stringify([st.original, st.layer])}`,
+      )
+      assert(p['at.composedOpen'] > 0 && p.laidPages > 0, `pages laid ${p.laidPages}`)
+      return { told: told[0], laid: p.laidPages }
+    } finally {
+      delete modes[LONG.seg]
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  'proven: a first open draws the left before the head; then every chunk held is proven, the composed document opened',
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'right' })
+    const { page, context, errors } = await newPage()
+    try {
+      // (the head held back by our server until the left's page 1 is drawn: the paper being prepared, no head yet)
+      let release = () => {}
+      const held = new Promise((r) => (release = r))
+      await context.route(`**/api/v2/o/p/${LONG.seg}/fx/${LONG.head}`, async (route) => {
+        await held
+        await route.continue()
+      })
+      await longReader(page)
+      await waitFor(page, () => window.__h.readers[0].reader.probe()['at.leftDrawn'] !== undefined, undefined, 25_000)
+      const before = await probe(page)
+      release()
+      await readerLaid(page)
+      const p = await probe(page)
+      assert(!errors.length, errors.join('; '))
+      assert(
+        before['at.composedOpen'] === undefined,
+        `the composed document open before the head: ${JSON.stringify(before)}`,
+      )
+      assert(
+        p['at.leftDrawn'] < p['at.composedOpen'] && p['original.hidden.proven'] === LONG.chunks,
+        `the probe ${JSON.stringify(Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('original') || k.startsWith('at.'))))}`,
+      )
+      return { leftDrawn: p['at.leftDrawn'], composedOpen: p['at.composedOpen'] }
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  "proven: the download through the source: the original's bytes read from its proven chunks, no third request",
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'right' })
+    const { page, context, errors } = await newPage()
+    try {
+      const from = longMark()
+      const r = await page.evaluate(
+        ([origins, objects, head]) => window.__h.provenDownload(origins, { objects, head }),
+        [longOrigins(), LONG.objects, LONG.head],
+      )
+      const asks = longAsks(from)
+      assert(!errors.length, errors.join('; '))
+      assert(r.original && r.pages > 0 && r.before === r.after, `the download read ${JSON.stringify(r)}`)
+      assert(
+        asks.hidden.length === 2 && asks.ours.length === 0,
+        `the origins asked ${JSON.stringify({ hidden: asks.hidden.map((x) => x.range), ours: asks.ours.length })}`,
+      )
+      return { bytes: r.bytes, asks: asks.hidden.length }
+    } finally {
+      await context.close()
+    }
+  },
+)
 /** a fixture's layer as its head names it: its units, the contents' entries the reader's own rule makes of them, and how many
  *  the view counts (those not kept, whose toggle kind the toggles show by default: rows.ts viewOf's rule) */
 function headLayerOf(name) {
@@ -2601,6 +3026,65 @@ await check(
         `a target named: ${JSON.stringify(mine)}`,
       )
       // (the old layer kept while the paper is prepared again: ready from its first document on, never let go)
+      assert(told.join() === 'none,ready', `layer states ${told}`)
+      return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
+    } finally {
+      delete modes[seg]
+    }
+  },
+)
+await check(
+  'reader: a release while the tab shows the layer (our server offers it no more): the page shown again hears no layer, keeps the one it shows while the paper is prepared again, and takes the new catalog when it lands; a new visit sees the prepare',
+  async () => {
+    const seg = indexOf['s2-splits'].seg
+    const m = { kind: 'released', prepareMs: 1500 }
+    modes[seg] = m
+    const from = v2log.length
+    try {
+      const { page, context, errors } = await newPage()
+      await page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await readerLaid(page)
+      // (the release; then the page hidden and shown again: a new follow, as a tab looked at again starts one)
+      m.released = true
+      await page.evaluate(() => {
+        let state = 'hidden'
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+        document.dispatchEvent(new Event('visibilitychange'))
+        state = 'visible'
+        setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 50)
+      })
+      const fresh = [rebuilt[seg].catalog.sha256, ...rebuilt[seg].parts]
+      const t0 = Date.now()
+      for (;;) {
+        const s = await page.evaluate(() => {
+          const marks = window.__h.marks
+          const gen = Math.max(0, ...marks.filter((x) => x.what === 'lay-asked').map((x) => x.gen))
+          return {
+            asked: window.__h.readers[0].asked.map((a) => a.url),
+            lays: marks.filter((x) => x.what === 'lay' && x.gen === gen).map((x) => [x.page, x.members]),
+          }
+        })
+        const unread = fresh.filter((d) => !s.asked.some((u) => u.endsWith(d)))
+        if (!unread.length && s.lays.length && s.lays.every(([n, k]) => k === rebuilt[seg].members[n])) break
+        if (Date.now() - t0 > 25_000)
+          throw new Error(
+            `the new catalog not laid in 25 s: ${JSON.stringify({ unread: unread.length, v2: v2log.slice(from).map((x) => x.what) })}`,
+          )
+        await page.waitForTimeout(50)
+      }
+      const told = await page.evaluate(() => window.__h.readers[0].layers)
+      await context.close()
+      const mine = v2log.slice(from).filter((x) => x.what === 'open' || x.seg === seg)
+      const opens = mine.filter((x) => x.what === 'open')
+      // (a new visit while the paper is prepared again: no layer shown, the prepare)
+      m.opened = performance.now()
+      const next = await newPage()
+      await next.page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await waitFor(next.page, () => window.__h.readers[0].reader.state().layer.s === 'preparing', undefined, 10_000)
+      await next.context.close()
+      assert(!errors.length, errors.join('; '))
+      assert(opens.length === 1 && opens[0].ask.target === 'de', `opens ${JSON.stringify(opens)}`)
+      // (the layer shown kept from its first document on, never let go to the prepare)
       assert(told.join() === 'none,ready', `layer states ${told}`)
       return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
     } finally {
@@ -6742,7 +7226,12 @@ await check(
         const f = elsewhereFiles.get(key)
         out[key] = await page.evaluate(
           ([u, c, unheld, headFirst]) => window.__h.elsewhere(u, c, { unheld, headFirst }),
-          [`${elsewhere.origin}/o/${key}`, f.chunks, SEED === 'digest-unheld', key.startsWith('sample')],
+          [
+            `${elsewhere.origin}/o/${key}`,
+            { bytes: f.bytes.length, chunks: f.chunks },
+            SEED === 'digest-unheld',
+            key.startsWith('sample'),
+          ],
         )
       }
       assert(new URL(elsewhere.origin).port !== new URL(server.origin).port, 'the second origin is ours')
@@ -10094,6 +10583,7 @@ if (process.env.AXT_PUNCT_OUT)
 await browser.close()
 await server.close()
 await elsewhere.close()
+await hidden.close()
 if (violations.length)
   console.log(`FAIL route table: ${violations.length} requests off the fixtures: ${violations.slice(0, 5).join(', ')}`)
 // (a selector's part that names no check is a misspelt or a stale selector, never a pass: run alone it would pass on nothing)

@@ -300,8 +300,9 @@ const rawOf = (doc: Doc): PageInk[] =>
   )
 
 describe('ownership: what locate states', () => {
-  it('finds nothing where a unit has a label and an element, a block is kept and a unit is born on A', () => {
-    // (B's one page: a heading with its number, a paragraph holding a formula, a kept block; A's page 2 is B's none: born)
+  it('finds nothing where a unit has a label and an element, a block is kept and A has a page our compile never makes', () => {
+    // (B's one page: a heading with its number, a paragraph holding a formula, a kept block; A's page 2 is B's none: the
+    // original's, no unit made of it)
     const lines = ['1 Intro', 'see x2 here', 'kept words']
     const B = docOf([{ lines }])
     const A = docOf([{ lines }, { lines: ['a page of its own'] }])
@@ -321,7 +322,6 @@ describe('ownership: what locate states', () => {
       ['heading', true, false, 1, []],
       ['para', true, false, 0, ['1']],
       ['para', true, true, 0, []],
-      ['inkorphan', true, false, 0, []],
     ])
     expect(L.disagreements).toEqual([])
   })

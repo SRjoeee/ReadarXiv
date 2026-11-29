@@ -62,6 +62,77 @@ describe("the PDF download's whole reads, one operation", () => {
   })
 })
 
+describe("the original read through the reader's source (a host's origins: the proven source's chunks)", () => {
+  const handles = (
+    fetch: (url: string, init?: RequestInit) => Promise<Response>,
+    read: (s: AbortSignal) => Promise<Uint8Array>,
+  ) => ({
+    fetch,
+    original: { url: '/orig', bytes: ORIG.length, sha256: sha(ORIG), read },
+    addOn: { url: '/addon', bytes: ADD.length, sha256: sha(ADD) },
+  })
+  it("asks no fetch of the original's address, and still holds the bytes read to its digest", async () => {
+    const asked: string[] = []
+    const fetch = async (url: string) => {
+      asked.push(url)
+      return new Response(url === '/orig' ? ORIG : ADD, { status: 200 })
+    }
+    const out = await readComposed(
+      handles(fetch, async () => ORIG.slice()),
+      new AbortController().signal,
+      () => {},
+    )
+    expect([out.length, out[0], out[ORIG.length]]).toEqual([ORIG.length + ADD.length, 7, 9])
+    expect(asked).toEqual(['/addon'])
+    const wrong = ORIG.map((x) => x ^ 1)
+    await expect(
+      readComposed(
+        handles(fetch, async () => wrong),
+        new AbortController().signal,
+        () => {},
+      ),
+    ).rejects.toThrow(/digest/)
+  })
+  it("a read that rejects lets the add-on's read go, the failure told once both have stopped (#685); an add-on that fails lets the read go", async () => {
+    const log: string[] = []
+    const stalled = async (_: string, init?: RequestInit) =>
+      stalling(ADD.subarray(0, 100), init?.signal ?? undefined, log, 'add-on')
+    const e = await readComposed(
+      handles(stalled, async () => {
+        await new Promise((r) => setTimeout(r, 10))
+        throw new Error('the source refused')
+      }),
+      new AbortController().signal,
+      () => {},
+    ).catch((x: unknown) => {
+      log.push('told')
+      return x
+    })
+    expect(String(e)).toMatch(/refused/)
+    expect(log).toEqual(['add-on let go', 'told'])
+    const log2: string[] = []
+    const e2 = await readComposed(
+      handles(
+        async () => new Response(null, { status: 404 }),
+        (signal) =>
+          new Promise<Uint8Array>((_, reject) =>
+            signal.addEventListener('abort', () => {
+              log2.push('original let go')
+              reject(signal.reason)
+            }),
+          ),
+      ),
+      new AbortController().signal,
+      () => {},
+    ).catch((x: unknown) => {
+      log2.push('told')
+      return x
+    })
+    expect(String(e2)).toMatch(/404/)
+    expect(log2).toEqual(['original let go', 'told'])
+  })
+})
+
 describe("the slices decoded on the export's own PDF.js worker (#686: no global worker, none left behind)", () => {
   const W = new Uint8Array([0x77, 0x4f, 0x46, 0x32, ...new Array(60).fill(0)])
   /** the export's worker as the reader gives it: opened for the decoding, closed after it */
