@@ -442,16 +442,27 @@ function layerOfDoc(s: State, d: Doc): LayerRegion {
   // serves (a build moved, a file remade) and prepares its replacement. Kept until the new catalog lands, while the prepare has
   // not failed; a failed one is the paper's state, as below. A visit that shows none sees the prepare: PDF-READER §11.5)
   if (l.s === 'ready' && l.open && p.state !== 'failed') return l
+  return prepareOf(d, l)
+}
+/** the layer of a document that names none, as a visit that shows none sees it: the prepare's (`was`: the layer before, whose
+ *  refusal's timer a failed prepare keeps) */
+function prepareOf(d: Doc, was: LayerRegion): LayerRegion {
+  const p = d.prepare
   if (p.state === 'running') return { s: 'preparing', stage: p.stage, units: p.units }
   if (p.state === 'failed')
     return {
       s: 'refused',
       why: p.why ? PREPARE_WHY[p.why] : 'unreachable',
       retryAt: p.retryAt,
-      timer: l.s === 'refused' ? l.timer : null,
+      timer: was.s === 'refused' ? was.timer : null,
     }
   return { s: 'none' }
 }
+/** a failure of the layer shown (its composed document, its code, an object of it): `refusal`, or, for a layer held while the
+ *  document names none (layerOfDoc), the prepare a visit that shows none sees, its follow going on to the new catalog (its
+ *  objects may be gone with the layer our server no longer offers) */
+const failedOf = (s: State, refusal: LayerRegion): LayerRegion =>
+  s.doc && !s.doc.layer ? prepareOf(s.doc, s.layer) : refusal
 
 /** the rows as a document read for their target states them. Rows that ended are taken again (those held kept, the missing
  *  alone asked: reader.ts rows) for a run our server started again (a retry, a prepare's new units), whether it is heard running
@@ -870,10 +881,12 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       break
     case 'object.refused':
       if (s.layer.s === 'ready' && (x.digest === s.layer.catalog.sha256 || x.why === 'bad'))
-        s.layer =
+        s.layer = failedOf(
+          s,
           x.why === 'gone'
             ? { s: 'none' }
-            : { s: 'refused', why: x.why === 'network' ? 'unreachable' : 'broken', retryAt: null, timer: null }
+            : { s: 'refused', why: x.why === 'network' ? 'unreachable' : 'broken', retryAt: null, timer: null },
+        )
       break
     case 'code.loaded':
       if (s.layer.s === 'ready' && x.t === s.layer.code) s.layer = { ...s.layer, loaded: true }
@@ -881,7 +894,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'code.failed':
     case 'composed.failed':
       if (s.layer.s === 'ready' && (x.t === s.layer.code || x.t === s.layer.composed))
-        s.layer = { s: 'refused', why: 'broken', retryAt: null, timer: null }
+        s.layer = failedOf(s, { s: 'refused', why: 'broken', retryAt: null, timer: null })
       break
     case 'composed.opened':
       if (s.layer.s === 'ready' && x.t === s.layer.composed) {

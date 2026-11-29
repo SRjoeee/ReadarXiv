@@ -1025,6 +1025,35 @@ describe('the session: a layer shown stays while our server prepares its replace
     expect(holdOf(now.s)).toBeNull()
   })
 
+  it('a layer held that fails (its composed document, its code, an object) is let go to the prepare, and the follow goes on to the new catalog', () => {
+    const fails: ((m: ReturnType<typeof machine>) => Input)[] = [
+      (m) => ({ i: 'composed.failed', t: m.live('composed') }),
+      (m) => ({ i: 'code.failed', t: m.live('code') }),
+      () => ({ i: 'object.refused', digest: CATALOG.sha256, why: 'network' }),
+    ]
+    for (const fail of fails) {
+      const m = shown()
+      m.feed({ i: 'paper', t: m.live('link'), doc: unoffered(2, { state: 'running', stage: 'compiling', attempt: 2 }) })
+      const x = fail(m)
+      m.feed(x)
+      expect([x.i, m.s.layer]).toMatchObject([x.i, { s: 'preparing', stage: 'compiling' }])
+      expect([x.i, m.has('link'), m.has('composed')]).toEqual([x.i, true, false])
+      m.feed({
+        i: 'paper',
+        t: m.live('link'),
+        doc: doc(3, {
+          prepare: prepareOf({ state: 'done', attempt: 2, units: NEW }),
+          layer: layerOf({ catalog: CATALOG2, units: NEW, format: 1, stale: false }),
+        }),
+      })
+      expect([x.i, m.s.layer]).toMatchObject([x.i, { s: 'ready', catalog: CATALOG2 }])
+    }
+    // (a layer our server still names fails as before: refused, a retry asks again)
+    const named = shown()
+    named.feed({ i: 'composed.failed', t: named.live('composed') })
+    expect(named.s.layer).toMatchObject({ s: 'refused', why: 'broken' })
+  })
+
   it('a new visit, or a layer not yet shown, sees the prepare', () => {
     const m = machine()
     m.feed({ i: 'paper', t: m.live('link'), doc: unoffered(1, { state: 'running', stage: 'compiling', attempt: 2 }) })

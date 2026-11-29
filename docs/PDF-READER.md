@@ -1271,8 +1271,11 @@ paper is prepared again, and a page shown again follows anew and hears it. A tab
 open) keeps it, that document and its rows, while the document names none and the prepare runs or is still to come (the open
 asks for it, as for any paper that lacks one), until the new catalog lands, read and laid as any newer catalog is. A prepare
 that has failed lets it go to the state the document says: a refusal of the paper's own (no source, not found, cannot be
-typeset, too large) its screen, a failure for now the bilingual version not to be had now at our server's time. A visit that
-shows no layer, or one whose layer is not yet shown, sees the prepare. Rows made here (the extension's) follow such a layer:
+typeset, too large) its screen, a failure for now the bilingual version not to be had now at our server's time. A layer held
+that fails (its composed document, an add-on range above all, its code, an object of it: our server may have let its objects
+go with it) is let go to the prepare too, never refused, so that the follow goes on to the new catalog (refused, it ended
+the follow, and the replacement waited for a retry: #714's review). A visit that shows no layer, or one whose layer is not
+yet shown, sees the prepare. Rows made here (the extension's) follow such a layer:
 a document that names no layer is no last word of our server's on the one shown.
 
 **The original's bytes from origins** (`bytes/proven.ts`). A host whose network cannot see the original's Content-Range or
