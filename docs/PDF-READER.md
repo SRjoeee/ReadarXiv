@@ -14933,11 +14933,12 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap, and so does one whose sheet has
   nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link. Enter
   on a link is its tap; a jump made from the keyboard (the go-to button pressed by Enter or Space, Enter on a link whose sheet
-  has nothing to show) takes the focus to the page jumped to, as Enter on a link does where no sheet stands. A laid link's hit
-  area is widened there, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint to another link of
-  its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside it on its line,
-  across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area reaches into another
-  link's box at any zoom. Before, a diagonal neighbour set no limit: over 8,141 laid pages of 245 papers at 100 %, 177 pairs of
+  has nothing to show) takes the focus to the page jumped to, as Enter on a link does where no sheet stands. On the reader's
+  narrow layout (`data-axt-narrow`: the chrome's one pane under 840 px; a wide window with no hover opens the sheet and widens
+  nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint
+  to another link of its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside
+  it on its line, across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area
+  reaches into another link's box at any zoom. Before, a diagonal neighbour set no limit: over 8,141 laid pages of 245 papers at 100 %, 177 pairs of
   links on 86 papers where one's widened area reached into the other's box (the two largest 2.94 × 5.34 and 2.96 × 5.27 px),
   none after. Two links whose own boxes overlap have no midpoint between them: the rule keeps neither out of the other there.
 - **To assistive technology** a preview is a tooltip of its link: `role="tooltip"`, the link `aria-describedby` it while it is

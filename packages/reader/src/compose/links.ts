@@ -119,7 +119,7 @@ function placeOf(content: TextContent | null, box: Box): number {
  * diagonally, on the next line: whichever of the two gaps is the larger). Two boxes apart stand apart on that axis, so neither's
  * area passes the midpoint into the other's, at any zoom
  */
-export function hitLimits(b: Box, boxes: readonly Box[]): Record<'l' | 'r' | 't' | 'b', number> {
+function hitLimits(b: Box, boxes: readonly Box[]): Record<'l' | 'r' | 't' | 'b', number> {
   const lim = { l: Infinity, r: Infinity, t: Infinity, b: Infinity }
   for (const c of boxes) {
     if (c === b) continue
