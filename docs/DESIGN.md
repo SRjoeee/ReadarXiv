@@ -648,7 +648,7 @@ no identity here holds, and a route renamed would ask every row again); a deploy
 model name is another `provider`, never the same name pointed elsewhere. `LLM_WIRE_DIGEST` and `PROMPT_DIGEST` are new,
 and no other digest moved; the request by kind (2026-11-30) moved both, and so every model's identity (the staging entry's
 `llm:b759c91127a4414c` to `llm:6fa7b06ca5ba979f`), and nothing the free adapters are sent or read: they read no unit's kind,
-and the free chain's identity stays `064ad25e3aad` (`tests/unit-kinds.test.ts`). `scripts/check-boundary.mjs` refuses a gateway's host or header under `packages/`.
+and the free chain's identity stays `064ad25e3aad` (`packages/translate/tests/unit-kinds.test.ts`). `scripts/check-boundary.mjs` refuses a gateway's host or header under `packages/`.
 
 ### 8.0 Requests run in the background
 
