@@ -13623,10 +13623,12 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   any run (`FIGURE_UNITS_DOC`), so that where the cap falls does not move: past it, as before, the transcripts' heads are the ink
   units' lines.
 - **Which pages** (PIPELINE 134, the coordinator's rulings of 2026-11-29 on a paper whose "source" wraps its own PDF): none of a
-  page on which TeX set no text of its own. That is a fact of the marked compile's marks (`align.ts` `textPagesOfB`): a page of B
-  on which no glyph in a body TeX shipped (`bs<n>`..`be<n>`, POINT_CLASSES' `body`: a column's box, or the text block
-  `\@outputpage` ships) is anything but an included graphic's (shown in a form XObject between a graphic's marks `g<n>a` and
-  `g<n>b`); its head and foot, a running head and a page number, are in no body, nor is a page shipped out over it. Carried to A
+  page on which TeX set text of its own. That is a fact of the marked compile's marks (`align.ts` `textPagesOfB`): a page of B is
+  TeX's where a glyph of it is a source unit's (the marks' owners: a paragraph, a caption, a note, wherever TeX shipped it), or
+  stands in a body or a float TeX shipped (`bs<n>`..`be<n>`, POINT_CLASSES' `body`: a column's box or the text block
+  `\@outputpage` ships; `fs<n>`..`fe<n>`, `float`: a double float and a column's top and bottom floats are added outside the
+  column's box) and is no included graphic's (shown in a form XObject between a graphic's marks `g<n>a` and `g<n>b`); its head
+  and foot, a running head and a page number, are no unit's, body's or float's, nor is a page shipped out over it. Carried to A
   by the mapping (`textPagesOf`): an A page is TeX's where one of its glyphs, level or turned, pairs with one of such a B page;
   a page our compile never makes pairs with none. On every other page the figure reading's input owns every glyph (`ink.ts`
   `INCLUDED`), so no figure text is made there and the page is the original's: a page of the authors' PDF a wrapper includes

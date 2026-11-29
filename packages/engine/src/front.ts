@@ -196,11 +196,11 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     made: { compiler: paper.meta.compiler ?? 'pdflatex', tree: input.tree, front: 'today' },
   }
   const r = await instrumentOf(given)
-  // (a paper in which TeX sets no text of its own: the source reader states no unit, and no body TeX shipped holds a glyph but a
-  // graphic it included (align.ts setsTextOfItsOwn), a "source" that wraps the pages of the authors' PDF. What the back half
+  // (a paper in which TeX sets no text of its own: the source reader states no unit, and no body or float TeX shipped holds a
+  // glyph but a graphic it included (align.ts setsTextOfItsOwn), a "source" that wraps the pages of the authors' PDF. What the back half
   // would make of it is the figure reading's reading of pages of prose, which cannot state their paragraphs, formulas and
   // citations: refused as a paper with no source, its instrument not handed out (PDF-READER §19.12))
-  if (!paper.units.length && !setsTextOfItsOwn(r.instrument.ink))
+  if (!paper.units.length && !setsTextOfItsOwn(r.instrument))
     return {
       ok: false,
       why: 'no-source',

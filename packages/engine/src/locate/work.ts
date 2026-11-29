@@ -559,8 +559,9 @@ export function open(
   }
   // (the A pages our compile sets: a page with a glyph paired with B's, or a turned one (setPagesOf))
   const setA = setPagesOf(m)
-  // (the A pages on which TeX set text of its own: a glyph paired with one of B that TeX set outside every graphic it included)
-  const textA = textPagesOf(B, m)
+  // (the A pages on which TeX set text of its own: a glyph paired with one of a B page that holds a unit's glyph, or one TeX
+  // shipped in a body or a float that is no included graphic's)
+  const textA = textPagesOf(ins, m)
   // (the faces of one pitch, read off A's glyphs (facts.ts fixedFacesOf): what the artefacts read a unit's text by)
   const fixedFaces = fixedFacesOf(inkA.pages.flatMap((pg) => pg.glyphs))
   // (each A page's text frame as TeX shipped it, B's carried onto A by its partners)
