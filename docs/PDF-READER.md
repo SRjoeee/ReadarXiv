@@ -1265,6 +1265,32 @@ lives once its layer is final, and the layer let go is what asks again. A docume
 nothing more. The add-on is not among them yet: read by ranges, a range answered 404 once bytes of it came is the network's
 (`bytes/source.ts`), and the layer is refused `broken`, which a retry asks again.
 
+**The original's bytes from origins** (`bytes/proven.ts`). A host whose network cannot see the original's Content-Range or
+ETag names its origins in order (`Host.origins`): a page's script reading arXiv's PDF across origins, which arXiv answers with
+`access-control-allow-origin: *` and no exposed header, so that a page reads the status, `content-length`, `content-type` and
+`last-modified` alone (measured from a page in Chromium, WebKit and Firefox, 2026-11-29). The reader then reads the original
+through the proven source instead of by ranges: one GET of the whole file read as a stream, and one Range for its last two
+chunks once the length is known: two requests a paper (measured the same day: a range cost 0.34 to 0.56 s whatever its size,
+and one whole GET was faster than the same bytes by ranges). Every 64 KiB chunk is digested as it completes and compared with
+the head's digest before anything takes it. PDF.js is fed as before, by ranges (`openRanged`: `disableStream`,
+`disableAutoFetch`): each range it asks is answered once every chunk it covers has proven, from the store or from the stream,
+and a range ahead of the stream waits for the stream, never asked by range (no burst, no threshold; its cost: a page whose
+objects lie late in a large file, on a slow line, waits for the stream to reach them, which the host's counters weigh). No
+Content-Range and no ETag is read: the length is the head's, or before it the answer's Content-Length or where the body ends.
+Before any head (a first open, the paper being prepared) the left pane alone takes the chunks, arXiv's file as arXiv serves it
+(the lead's ruling 1, 2026-11-29: nothing of ours lies over it); the head proves every chunk held, and another length or one
+chunk that disagrees refuses the source: both panes are opened again on the origins after the first (one origin: that one
+again) with the head's facts, every chunk compared before it is given. The composed document, the download (§11.12) and the
+host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
+rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
+or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
+bytes; the last origin is asked again as a ranged source asks. A chunk that proves on no origin is told to the host once a
+visit with the catalog it was read under (`Host.unproven`): its verdict `changed` (the host's server read that chunk itself and
+found the file remade) lets the layer go, reads the original again from every origin and follows the document again; any
+other verdict leaves the layer refused `mismatch`. The probe counts each origin's asks, bytes, chunks proven and the fault it
+was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by
+ranges as before, our copy after a mismatch.
+
 The extension's reader never comes back from the back-forward cache: it is shown only in a frame over arXiv's PDF page
 (`entrypoints/pdf.content.ts`), and Chrome does not cache a page that embeds an extension's frame. Its reasons, read through
 the DevTools protocol (`Page.backForwardCacheNotUsed`; the page's own `notRestoredReasons` says only `masked` for the frame,
