@@ -74,13 +74,42 @@ describe('U.brackets', () => {
 })
 
 describe('U.leadMark (T11)', () => {
+  // (a mark of no ink: its ink stays, there is none to switch off (`stays`, as the reading states one of no ink))
   const star = reading('$^*$', 'symbol', {
+    stays: true,
     symbol: { leads: true, res: { mode: 'symbol', text: '*', math: true, sup: true } },
   })
   it('keeps a mark the unit starts with that the page shows before its first line', () => {
     expect(run([ph('$^*$', 0), t(' These authors contributed equally.')], [[0, star]]).resolutions.get(0)?.mode).toBe(
       'kept',
     )
+  })
+  it('draws a leading mark whose ink is its element group’s, never keeps it: kept, its ink would go with the group', () => {
+    const inked = reading('$^*$', 'symbol', {
+      symbol: { leads: true, res: { mode: 'symbol', text: '*', math: true, sup: true } },
+      segs: [1, 10, 700, 14, 706, 702],
+    })
+    expect(run([ph('$^*$', 0), t(' These authors contributed equally.')], [[0, inked]]).resolutions.get(0)?.mode).toBe(
+      'symbol',
+    )
+  })
+  it('keeps a placeholder on held lines only where its ink stays; one whose ink is its group’s is drawn', () => {
+    const on = (stays: boolean) =>
+      run(
+        [t('a '), ph('$W$', 1)],
+        [
+          [
+            1,
+            reading('$W$', 'other', {
+              ...(stays ? { stays: true as const } : {}),
+              gap: gap('W', ['1|60,672,84,683']),
+              drawn: { mode: 'crop', text: 'W', page: 1, crop: [60, 672, 84, 683], baseline: 675.5 },
+            }),
+          ],
+        ],
+        { held: ['1|60,672,84,683'] },
+      ).resolutions.get(1)?.mode
+    expect([on(true), on(false)]).toEqual(['kept', 'crop'])
   })
   it('draws it where the translation sets it after its text', () => {
     expect(run([t('Diese Autoren '), ph('$^*$', 1)], [[1, star]]).resolutions.get(1)?.mode).toBe('symbol')
@@ -90,7 +119,9 @@ describe('U.leadMark (T11)', () => {
 describe('U.render', () => {
   it('keeps a placeholder on a display’s lines only once the display is read before it, in the row’s order', () => {
     const disp = reading('\\[x\\]', 'display', { gap: gap('x', ['1|1,1,1,1']), display: ['1|1,1,1,1'] })
+    // (its ink on the display's held rows, which the part states kept there: El.keep, `stays`, locate/facts-pass.ts)
     const num = reading('\\ref{e}', 'num', {
+      stays: true,
       gap: gap('2', ['1|1,1,1,1']),
       drawn: { mode: 'orig-text', text: '2', sup: false },
     })
