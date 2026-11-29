@@ -13683,7 +13683,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   full page of a PDF of text, a page pdfpages' `\includepdf` ships out over an empty body (through no `\Gin@setfile`, so no
   `g<n>a` mark), a page arXiv joins from a top-level file our compile never makes. Its running head and its notes are no unit
   either: their ink stands as arXiv drew it, as every glyph of a page no unit is made on, whatever the heads and notes toggles
-  say. Why: the figure reading is made for the words inside a figure; it cannot state a paragraph, a formula or a citation, so its
+  say. Its running head is still read as a folio's evidence (`ink-units.ts` `folios`: a head's number is a folio where its words
+  recur with another number on another page), so that the head of a page TeX set keeps its folio out whatever page it recurs on
+  (the review round's case: a head whose only other page is one no unit is made on). Why: the figure reading is made for the words inside a figure; it cannot state a paragraph, a formula or a citation, so its
   reading of a page of prose is wrong by construction; and read from the page's ink alone, with no TeX behind it, the ink makers
   cut its prose into paragraphs by a spacing rule (a double-spaced page into fragments of one or two lines), read its tables as
   prose and its bibliography as one unit, and tell its notes and its head by where they stand (the owner's rule: wrong never,

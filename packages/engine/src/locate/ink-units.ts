@@ -982,9 +982,13 @@ export function inkUnitsOf(
     unplaced = null,
     stored = null,
     links = null,
+    heads = null,
   }: {
     units?: readonly TodayUnit[] | null
     from?: number | null
+    /** the running heads of the pages no unit is made on (ink.ts `INCLUDED`), the ledger's lines of class `heads` there: read as a
+     *  folio's evidence alone (`folios`), no unit made of them */
+    heads?: readonly LedgerLine[] | null
     /** the author and affiliation units with no place of their own on A, and the author commands' arguments a macro stores: rule
      *  8's source ties */
     unplaced?: readonly TodayUnit[] | null
@@ -1021,10 +1025,11 @@ export function inkUnitsOf(
   // (a running head's folio: a number at its line's end or start where the line's other words recur on another page with
   // another number there; a number the same wherever they recur, a conference's year, is the head's)
   // (`!`: every ledger line's words read; a line of two words at least, its test; a Map's entry set right before it is read)
+  // (and a head TeX's output routine set on a page no unit is made on, which no unit is: its words still say which numbers recur)
   const numbersAt = new Map<string, Set<string>>()
-  for (const L of ledger.lines ?? []) {
+  for (const L of [...(ledger.lines ?? []), ...(heads ?? [])]) {
     if (L.cls !== 'heads') continue
-    const words = lineWords.get(L)!
+    const words = lineWords.get(L) ?? wordsOf(pages[L.page - 1]?.glyphs ?? [], L.gs, fams, L.tex)
     if (words.length < 2) continue
     for (const [side, w] of [
       ['b', words.at(-1)!],

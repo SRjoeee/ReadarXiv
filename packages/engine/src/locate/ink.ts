@@ -397,13 +397,29 @@ export function inkOf(o: InkInput): {
     for (const t of textAt.values()) if (t.page === i + 1) for (const g of t.claimed) out[g] = figureGroup(t.ks[0]!)
     return out
   })
-  const ledger = ledgerOf(pages, { glyphs: ledgerOwn }, { units, floats: ins.units.map((u) => u.float ?? null) })
+  const floats = ins.units.map((u) => u.float ?? null)
+  const ledger = ledgerOf(pages, { glyphs: ledgerOwn }, { units, floats })
+  // (the running heads of the pages no unit is made on, read by the same ledger over those pages alone, every other page's glyphs
+  // `INCLUDED`: a folio's evidence (ink-units.ts `folios`), the number a head's words recur with on another page, wherever TeX's
+  // output routine set it; no unit is made of them)
+  const heads = o.textA.every(Boolean)
+    ? null
+    : ledgerOf(
+        pages,
+        {
+          glyphs: own.glyphs.map((row, i) =>
+            o.textA[i] ? row.map(() => INCLUDED) : row.map((x) => (x === INCLUDED ? null : x)),
+          ),
+        },
+        { units, floats },
+      ).lines.filter((L) => L.cls === 'heads')
   const ink = inkUnitsOf(pages, ledger, {
     units,
     from: base,
     unplaced,
     stored,
     links: inkLinksOf(o.annotations, pages),
+    heads,
   })
   const namedAt = new Set<string>()
   for (const u of ink)
