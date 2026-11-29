@@ -12,7 +12,7 @@
 // - **Every chunk proven.** Every 64 KiB of a body (the file's last chunk short) is a chunk, digested as it completes, one after
 //   the other in the body's order. With the head's facts a chunk is compared before anything takes it. Before them (a first
 //   open: the paper is being prepared, no head yet) a chunk is held, and a read takes it: the left pane alone, arXiv's file as
-//   arXiv serves it (the lead's ruling 1, 2026-11-29); `prove(facts)` then compares every chunk held, and another length or one
+//   arXiv serves it, nothing of ours over it; `prove(facts)` then compares every chunk held, and another length or one
 //   chunk that disagrees refuses the source (`digest`). No Content-Range and no ETag is read: the length is the head's, or the
 //   answer's Content-Length before it, or where its body ends.
 // - **Origins in order.** An origin is left at its first fault (`OriginFault`): the fetch rejected, nothing for STALL_MS, a

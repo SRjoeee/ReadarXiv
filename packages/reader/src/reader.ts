@@ -15,7 +15,7 @@ import { composedSource } from './bytes/composed.ts'
 import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
 import { openRanged } from './bytes/ranged.ts'
 import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource } from './bytes/source.ts'
-import { CHUNK, chunkStore } from './bytes/store.ts'
+import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
 import type { Highlight } from './compose/highlight.ts'
@@ -250,6 +250,54 @@ const detailProbe = (c: Composer | null): Record<string, number> => ({
     Object.entries(c?.details().at(-1) ?? {}).map(([k, v]) => [`detail.${k}`, Math.round(v * 10) / 10]),
   ),
 })
+
+/**
+ * The original's source for one of the session's tickets: a host's origins read by the proven source, every one of them and no
+ * facts (before the head the left pane alone takes its chunks), and after a mismatch (`pin`) those after the first (one origin:
+ * that one again) with the head's facts, whose own mismatch is a chunk that proved on no origin (`unproven`: what it returns
+ * is called once the refusal is told); none, the original at the host's address by ranges, as the extension reads it, and our
+ * copy (`ours`) after a mismatch
+ */
+function originalSourceOf(
+  host: Host,
+  ref: string,
+  o: {
+    pin: boolean
+    head: Head | null
+    ours: string
+    store: ChunkStore
+    signal: AbortSignal
+    keepReading: () => boolean
+    onProgress: (loaded: number) => void
+    refused: (e: RangeRefusal) => void
+    unproven: (e: RangeRefusal) => () => void
+  },
+): { source: OriginalSource; url: string; proven: ProvenSource | null } {
+  const listed = host.origins?.(ref) ?? null
+  const common = {
+    fetch: host.fetch,
+    store: o.store,
+    signal: o.signal,
+    keepReading: o.keepReading,
+    onProgress: o.onProgress,
+  }
+  if (!listed?.length) {
+    const url = o.pin ? o.ours : host.original(ref)
+    return { source: rangeSource({ ...common, url, own: url.startsWith('/'), refused: o.refused }), url, proven: null }
+  }
+  const list = o.pin && listed.length > 1 ? listed.slice(1) : listed
+  const proven = provenSource({
+    ...common,
+    origins: list,
+    facts: o.pin && o.head ? { bytes: o.head.original.bytes, chunks: o.head.original.chunks } : null,
+    refused: (e) => {
+      const tell = e.kind === 'digest' && o.pin ? o.unproven(e) : null
+      o.refused(e)
+      tell?.()
+    },
+  })
+  return { source: proven, url: (list[0] as Origin).url, proven }
+}
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
  *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
@@ -756,48 +804,22 @@ export function openReader(
                 why: e.kind === 'missing' ? 'not-found' : e.kind === 'bytes' ? 'unreadable' : 'network',
               },
         )
-      // a host's origins: the proven source over all of them, no facts (before the head the left alone takes its chunks);
-      // after a mismatch (`pin`), over those after the first (one origin: that one again), with the head's facts: its own
-      // mismatch is a chunk that proved on no origin, told to the host. None: the original by ranges, as the extension reads it,
-      // our copy after a mismatch
-      const listed = host.origins?.(ref) ?? null
-      let source: OriginalSource
-      let url: string
-      let proven: ProvenSource | null = null
-      if (listed?.length) {
-        const list = spec.pin && listed.length > 1 ? listed.slice(1) : listed
-        url = (list[0] as Origin).url
-        proven = provenSource({
-          fetch: host.fetch,
-          origins: list,
-          facts: spec.pin && head ? { bytes: head.original.bytes, chunks: head.original.chunks } : null,
-          store,
-          signal,
-          keepReading: () => opened,
-          onProgress,
-          refused: (e) => {
-            const c = catalogOf()
-            refused(e)
-            if (e.kind === 'digest' && spec.pin) tellUnproven(c, e)
-          },
-        })
-        provens.push(proven)
-        source = proven
-      } else {
-        url = spec.pin
-          ? `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`
-          : host.original(ref)
-        source = rangeSource({
-          fetch: host.fetch,
-          url,
-          own: url.startsWith('/'),
-          store,
-          signal,
-          keepReading: () => opened,
-          onProgress,
-          refused,
-        })
-      }
+      const { source, url, proven } = originalSourceOf(host, ref, {
+        pin: spec.pin,
+        head,
+        ours: `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`,
+        store,
+        signal,
+        keepReading: () => opened,
+        onProgress,
+        refused,
+        // (the catalog the chunk was read under, taken before the refusal lets the layer go)
+        unproven: (e) => {
+          const c = catalogOf()
+          return () => tellUnproven(c, e)
+        },
+      })
+      if (proven) provens.push(proven)
       original = { source, doc: null, url, proven }
       // (the first range out at once, before PDF.js is in: the open's first read takes it from the store)
       source.read(0, CHUNK).catch(() => {})
