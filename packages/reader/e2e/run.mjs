@@ -7381,6 +7381,102 @@ await check(
 )
 
 await check(
+  "selection: two passages of one paragraph selected as two ranges (Firefox's Ctrl and a drag) painted each by itself, one band each, no device px tinted between them; the copy as the engine gives it (s1-columns, de; docs/PDF-READER.md §11.11)",
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const slot = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const a = await slot.screenshot({ animations: 'disabled' })
+      // (the abstract's first line's characters 4 to 14 and its third line's 3 to 15, two ranges of one selection: the second
+      // line between them, and the rest of the first and the third, not selected)
+      const made = await page.evaluate(() => {
+        const spans = [...window.__h.panes.right.page(1).querySelectorAll('.axt-over > .textLayer span[lang="de"]')]
+        const i = spans.findIndex((s) => (s.textContent ?? '').startsWith('Zur ni owt'))
+        const [p1, p2, p3] = [spans[i], spans[i + 1], spans[i + 2]]
+        const range = (s, a, b) => {
+          const r = document.createRange()
+          r.setStart(s.firstChild, a)
+          r.setEnd(s.firstChild, b)
+          return r
+        }
+        const r1 = range(p1, 4, 14),
+          r2 = range(p3, 3, 15)
+        const sel = getSelection()
+        sel.removeAllRanges()
+        sel.addRange(r1)
+        sel.addRange(r2)
+        const s = window.__h.panes.right.page(1).getBoundingClientRect()
+        const rects = [r1, r2].map((r) => {
+          const c = r.getBoundingClientRect()
+          return [c.left - s.left, c.top - s.top, c.right - s.left, c.bottom - s.top]
+        })
+        return {
+          ranges: sel.rangeCount,
+          passages: [r1.toString(), r2.toString()],
+          between: p2.textContent,
+          copy: sel.toString(),
+          rects,
+        }
+      })
+      if (made.ranges < 2) return { skipped: `the engine keeps ${made.ranges} range a selection` }
+      await frames(page)
+      const sel = await page.evaluate(() => ({
+        pages: window.__h.highlight.selection?.().pages ?? {},
+        slot: (() => {
+          const s = window.__h.panes.right.page(1).getBoundingClientRect()
+          const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
+          return [p.left - s.left, p.top - s.top]
+        })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
+      }))
+      const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
+        x0 + sel.slot[0],
+        y0 + sel.slot[1],
+        x1 + sel.slot[0],
+        y1 + sel.slot[1],
+      ])
+      // (each passage's own band: across, its characters' boxes; up and down, the band the reader drew on its line)
+      const own = made.rects.map(([x0, y0, x1, y1]) => {
+        const b = bands.find((q) => Math.min(q[3], y1) - Math.max(q[1], y0) > 0)
+        return b ? [x0, b[1], x1, b[3]] : null
+      })
+      const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('de-two-ranges', b)
+      const paint = await page.evaluate(paintOf, [
+        a.toString('base64'),
+        b.toString('base64'),
+        own.filter(Boolean),
+        sel.slotW,
+        [199, 219, 255],
+      ])
+      const facts = {
+        ranges: made.ranges,
+        bands: bands.length,
+        own: own.map((o) => !!o),
+        outside: paint.outside,
+        offTint: paint.offTint,
+        tinted: paint.tinted,
+        copy: made.copy,
+      }
+      assert(!errors.length, errors.join('; '))
+      assert(own.every(Boolean) && bands.length === 2, JSON.stringify(facts))
+      assert(paint.outside === 0 && paint.offTint === 0 && paint.tinted > 0, JSON.stringify(facts))
+      assert(
+        made.passages.every((p) => made.copy.includes(p)) && !made.copy.includes(made.between.slice(4, 24)),
+        JSON.stringify(facts),
+      )
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
   'selection: what the paint does not change on a laid page: the copy, the accessibility tree, the spans, the links over the layer, a double and a triple click, the left pane (s1-columns, de; docs/PDF-READER.md §11.11)',
   async () => {
     const { page, context, errors } = await newPage({ dpr: 2 })

@@ -241,8 +241,10 @@ export type Owner = [at: number, n: number, ord: number, from: number, len: numb
 
 /** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place;
  *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
- *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `text`,
- *  what its layer's spans hold of the Page, for the selection's paint (textLayerOf, layerText) */
+ *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `scales`,
+ *  for each text item, the scale across its span's text is laid at (a translated one's: its width over its text's advance by
+ *  `measure`; none for the page's own, PDF.js's); `text`, what its layer's spans hold of the Page, for the selection's paint
+ *  (textLayerOf, layerText) */
 export function laidText(
   content: TextContent,
   page: Page,
@@ -255,6 +257,7 @@ export function laidText(
   inserted: number
   translated: number[]
   owners: (Owner[] | null)[]
+  scales: (number | null)[]
   text: Omit<LayerText, 'spans'>
 } {
   const laid = new Map<number, Laid>()
@@ -358,28 +361,24 @@ export function laidText(
         // (a run's span as wide as the run is drawn (paint.ts svgOf, edgeAt): from its first character's place to its last
         // one's end, its characters' own places where the typesetter gives them (compressed punctuation, a justified line's
         // slack), else its face at its size with its size correction and its tracking after each character, as the layout
-        // measured it (docs/PDF-READER.md §18.48); PDF.js scales the span's text to it)
+        // measured it (docs/PDF-READER.md §18.48); the span's text scaled to it by the same measure (laidText's `scales`)
         const width = edgeAt(it, it.s.length, measure, faces) - it.x
         // (a run set along a direction, a figure text the original sets turned: its matrix turned with it, at its place along its
         // line from the line's origin, so that PDF.js's layer turns its span as it is drawn, selected and copied there)
         const dir = 'dir' in it ? it.dir : undefined
-        // (a span of one UTF-16 unit is scaled to its width by PDF.js only where its matrix is wider across than high, by more
-        // than half again (pdf.mjs 6.3.289 TextLayer #appendText): a run of one character given twice its size across, its
-        // height and direction as they are, so that it too is as wide as it is drawn)
-        const across = it.s.length === 1 ? 2 : 1
         const t: TextItem = {
           str: it.s,
           dir: 'ltr',
           transform: dir
             ? [
-                across * size * dir[0],
-                across * size * dir[1],
+                size * dir[0],
+                size * dir[1],
                 -size * dir[1],
                 size * dir[0],
                 x0 + (it.x - x0) * dir[0],
                 y + (it.x - x0) * dir[1],
               ]
-            : [across * size, 0, 0, size, it.x, y],
+            : [size, 0, 0, size, it.x, y],
           width,
           height: size,
           fontName: font,
@@ -472,11 +471,24 @@ export function laidText(
   const merged = merge(texts, translatedSet, src, TEXT_ITEMS_MAX, own)
   const translated: number[] = []
   const owners: (Owner[] | null)[] = []
+  const scales: (number | null)[] = []
   let k = 0
   for (const e of merged) {
     if (!isText(e)) continue
     if (translatedSet.has(e)) translated.push(k)
     owners.push(own.owners.get(e) ?? null)
+    // (a translated span's scale across: its width over its text's advance in its face at its size (the span's font size is its
+    // matrix's height), by the measure its width is made of, laid out in the text rendering the drawing is: never PDF.js's own
+    // canvas measure, made in a text rendering of its own, which a system that lays a web font out on whole-pixel advances
+    // there sets apart from the span's; docs/PDF-READER.md §11.11)
+    const natural = translatedSet.has(e)
+      ? measure(
+          e.str,
+          styles[e.fontName]?.fontFamily ?? 'sans-serif',
+          Math.hypot(e.transform[2] ?? 0, e.transform[3] ?? 0),
+        )
+      : 0
+    scales.push(natural > 0 && e.str.trim() ? e.width / natural : null)
     k++
   }
   return {
@@ -485,6 +497,7 @@ export function laidText(
     inserted,
     translated,
     owners,
+    scales,
     text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
   }
 }
@@ -615,10 +628,14 @@ function merge(
   return out
 }
 
-/** a canvas measure of a string in a family at a size (PDF units: the size is in them) */
-export function canvasMeasure(): Measure {
+/** a canvas measure of a string in a family at a size (PDF units: the size is in them), laid out in `rendering` (the overlay's
+ *  text rendering, the one the drawing and the text layer are laid out in: text-rendering.ts renderingOf) where the canvas is told
+ *  one (CanvasRenderingContext2D.textRendering); a canvas that cannot be told lays it out in its own (docs/PDF-READER.md §11.11) */
+export function canvasMeasure(rendering: () => CanvasTextRendering = () => 'auto'): Measure {
   const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+  const told = 'textRendering' in ctx
   return (s, family, size) => {
+    if (told) ctx.textRendering = rendering()
     ctx.font = `100px ${family}`
     return (ctx.measureText(s).width / 100) * size
   }
@@ -655,7 +672,8 @@ export const layerText = (layer: Element): LayerText | undefined => layerTexts.g
 
 /** the text layer of a laid page (PDF.js's TextLayerBuilder over the content laidText made): the paper's language on the layer,
  *  the target's on each translated span (`translated`, indices among the text items); `text`, what its spans hold of the Page
- *  (layerText) */
+ *  (layerText); `scales`, the scale across each span's text is laid at where laidText gives one (a translated span's, in place
+ *  of the one PDF.js's own canvas measure gives it) */
 export async function textLayerOf(
   kit: Pick<Kit, 'viewer'>,
   content: TextContent,
@@ -663,6 +681,7 @@ export async function textLayerOf(
   lang: string,
   translated: readonly number[] = [],
   text?: Omit<LayerText, 'spans'>,
+  scales: readonly (number | null)[] = [],
 ): Promise<HTMLElement> {
   let divs: HTMLElement[] | null = null
   // (the builder's text mapping is its highlighter's: the spans, one a text item, in order)
@@ -701,6 +720,11 @@ export async function textLayerOf(
   if (!((vp.rotation ?? 0) % 180)) div.setAttribute('data-axt-frame', '')
   const spans = divs as HTMLElement[] | null
   if (lang && spans) for (const i of translated) if (spans[i]) spans[i].lang = lang
+  // (PDF.js's text layer lays a span out at its --scale-x, pdf_viewer.css)
+  if (spans)
+    scales.forEach((k, i) => {
+      if (k !== null && spans[i]) spans[i].style.setProperty('--scale-x', String(k))
+    })
   if (text && spans) layerTexts.set(div, { ...text, spans })
   cancels.set(div, () => builder.cancel())
   return div

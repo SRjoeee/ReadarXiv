@@ -5,7 +5,7 @@
 import type { Placed } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import type { Faces } from '../src/compose/faces.ts'
-import { BAND_OVER, BAND_UNDER, rangeBands } from '../src/compose/highlight.ts'
+import { BAND_OVER, BAND_UNDER, rangeBands, unionOf } from '../src/compose/highlight.ts'
 import type { Item, Laid, Page } from '../src/compose/page.ts'
 import { edgeAt, laidText, type TextContent } from '../src/compose/text.ts'
 
@@ -47,12 +47,10 @@ const pageOf = (lines: Laid['lines']): Page => ({
 })
 type Out = { str: string; transform: number[]; width: number }
 const textsOf = (c: TextContent) => (c.items as Out[]).filter((x) => typeof x.str === 'string')
-/** where PDF.js's text layer lays a span's characters: its text measured in its face and scaled to its width (one UTF-16 unit
- *  scaled only where its matrix is wider across than high by more than half again: pdf.mjs 6.3.289 TextLayer #appendText) */
-const layerPlace = (t: Out, i: number) => {
-  const scaled =
-    t.str.length > 1 || Math.max(t.transform[0]!, t.transform[3]!) / Math.min(t.transform[0]!, t.transform[3]!) > 1.5
-  const k = scaled ? t.width / measure(t.str, '', t.transform[3]!) : 1
+/** where the text layer lays a translated span's characters: its text laid out in its face at its size, scaled across by the
+ *  scale laidText gives it (`scales`, its index among the text items) */
+const layerPlace = (r: ReturnType<typeof laidText>, t: Out) => (i: number) => {
+  const k = r.scales[textsOf(r.content).indexOf(t)] as number
   return t.transform[4]! + measure(t.str.slice(0, i), '', t.transform[3]!) * k
 }
 
@@ -77,7 +75,7 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
     // (each character where it is drawn but for the share of the slack PDF.js's one scale spreads after it: within the slack of
     // one gap; before, the span ended 10 short and its last character stood 10 left of its glyph)
     for (let i = 0; i < 6; i++)
-      expect(Math.abs(layerPlace(t, i) - 50 - (slack.dx?.[i] as number))).toBeLessThanOrEqual(2)
+      expect(Math.abs(layerPlace(r, t)(i) - 50 - (slack.dx?.[i] as number))).toBeLessThanOrEqual(2)
   })
   it("a run with a compressed mark inside is one span as wide as it is drawn; PDF.js's one scale places what follows the mark", () => {
     const m = placed(1, [[700, 50, 120]])
@@ -93,10 +91,10 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
     // advances, the ones before the comma short of their slack, the ones after it right of their glyphs by what of the
     // comma's compression the slack after it leaves, 2 at most: the run is not cut there, docs/PDF-READER.md §11.11)
     expect(t.map((x) => [x.str, x.transform[4], x.width])).toEqual([[CJK.s, 50, 60]])
-    const off = [...CJK.s].map((_, i) => layerPlace(t[0] as Out, i) - 50 - (CJK.dx?.[i] as number))
+    const off = [...CJK.s].map((_, i) => layerPlace(r, t[0] as Out)(i) - 50 - (CJK.dx?.[i] as number))
     expect(off.map((v) => Math.round(v * 100) / 100)).toEqual([0, -1, -2, 2, 1, 0])
   })
-  it('a run of one character given twice its size across, so that PDF.js scales it to its width; its height its size', () => {
+  it('a run of one character: its matrix its size both ways, its span scaled by the reader as any other', () => {
     const one: Item = { s: '（', x: 80, face: 'cjk', size: 10, dx: [0] }
     const m = placed(1, [[700, 50, 120]])
     const r = laidText(
@@ -107,8 +105,9 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
       measure,
     )
     const t = textsOf(r.content).find((x) => x.str === '（') as Out
-    expect(t.transform).toEqual([20, 0, 0, 10, 80, 700])
+    expect(t.transform).toEqual([10, 0, 0, 10, 80, 700])
     expect(t.width).toBe(10)
+    expect(r.scales[textsOf(r.content).indexOf(t)]).toBe(1)
   })
   it("a space a copy adds after a translated run widens its span by the space's advance: its characters stay on their glyphs", () => {
     const m = placed(1, [
@@ -127,7 +126,35 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
     )
     const t = textsOf(r.content).find((x) => x.str === 'erste ') as Out
     expect(t.width).toBe(30)
-    for (let i = 0; i < 5; i++) expect(layerPlace(t, i)).toBeCloseTo(50 + 5 * i, 9)
+    for (let i = 0; i < 5; i++) expect(layerPlace(r, t)(i)).toBeCloseTo(50 + 5 * i, 9)
+  })
+  it("a translated span is scaled by the reader's own measure, the one its width is measured by: its width over its text's advance in its face at its size; the page's own spans are PDF.js's", () => {
+    // (a run laid at its natural advances: 1; the justified CJK run drawn 70 for its natural 60: 70/60; the page's own: none.
+    // PDF.js's own scale is its canvas's, in a text rendering of its own: on a system that lays a web font out on whole-pixel
+    // advances there, the span stood off its glyphs by the difference, docs/PDF-READER.md §11.11)
+    const m = placed(1, [
+      [700, 50, 300],
+      [688, 50, 300],
+    ])
+    const r = laidText(
+      contentOf([
+        item('Head', 50, 720, 40),
+        OC,
+        item('original one', 50, 700, 100),
+        item('original two', 50, 688, 100),
+        EMC,
+      ]),
+      pageOf([
+        [700, 50, 300, [{ ...CJK, dx: [0, 12, 24, 36, 48, 60] }]],
+        [688, 50, 300, [{ s: 'zweite', x: 50, face: 'sans', size: 10 }]],
+      ]),
+      new Map([[1, m]]),
+      faces,
+      measure,
+    )
+    const strs = textsOf(r.content).map((x) => x.str)
+    expect(strs).toEqual(['Head', CJK.s, 'zweite'])
+    expect(r.scales.map((k) => (k === null ? null : Math.round(k * 1e4) / 1e4))).toEqual([null, 1.1667, 1])
   })
   it("names, for each span, the characters of its member's laid text it holds; none for the page's own", () => {
     const m = placed(1, [[700, 50, 300]])
@@ -207,5 +234,60 @@ describe('the bands of a range of a laid text (highlight.ts rangeBands)', () => 
     ]
     expect(rangeBands({ lines: mixed }, 0, 5, edge)).toEqual([[50, ...band(700).slice(0, 1), 80, band(700)[1]]])
     expect(rangeBands({ lines: mixed }, 5, 7, edge)).toEqual([])
+  })
+})
+
+describe("the stretches a selection holds of a member's laid text (highlight.ts unionOf)", () => {
+  it('keeps two ranges apart, in order; merges only those that overlap or touch; an empty one paints nothing', () => {
+    expect(
+      unionOf([
+        [10, 15],
+        [0, 5],
+      ]),
+    ).toEqual([
+      [0, 5],
+      [10, 15],
+    ])
+    expect(
+      unionOf([
+        [0, 5],
+        [5, 9],
+      ]),
+    ).toEqual([[0, 9]])
+    expect(
+      unionOf([
+        [0, 6],
+        [4, 9],
+        [20, 22],
+      ]),
+    ).toEqual([
+      [0, 9],
+      [20, 22],
+    ])
+    expect(
+      unionOf([
+        [0, 10],
+        [2, 4],
+      ]),
+    ).toEqual([[0, 10]])
+    expect(
+      unionOf([
+        [3, 3],
+        [7, 8],
+      ]),
+    ).toEqual([[7, 8]])
+    expect(unionOf([])).toEqual([])
+  })
+  it("two passages of one line are two bands, the line's characters between them unpainted", () => {
+    const lines: Laid['lines'] = [[700, 50, 150, [{ s: 'abcdefghij', x: 50, face: 'latin', size: 10 }]]]
+    const bands = unionOf([
+      [6, 9],
+      [1, 3],
+    ]).flatMap(([f, t]) => rangeBands({ lines }, f, t, edge))
+    const [foot, head] = [700 - BAND_UNDER * 10, 700 + BAND_OVER * 10]
+    expect(bands).toEqual([
+      [55, foot, 65, head],
+      [80, foot, 95, head],
+    ])
   })
 })

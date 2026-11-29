@@ -2316,30 +2316,46 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   turned-run check).
 - **On the rebuilt reader** (`packages/reader` compose/text.ts `laidText`, `textLayerOf`). The text layer is built as above, by
   PDF.js's own `TextLayerBuilder`, over the composed page's text content with each laid member's items in it; each translated
-  span in its run's own face (`faces.familyOf`, the family the SVG draws the run in; a crop's own text in a generic one).
+  span in its run's own face (`faces.familyOf`, the family the SVG draws the run in; a crop's own text in a generic one), laid
+  out in the text rendering its drawing is (the overlay's, "The layer's text, at the page's weight" above: geometricPrecision
+  unless the reader's probe said `auto`; styles.ts).
   **The width of a translated span** is the width its run is drawn at (`edgeAt`, the typesetter's own rule for what a run draws,
   lay/extent.ts `runFrame`): from its first character's place to its last one's end, its characters' own places (`dx`) where
   the typesetter gives them (a run of single CJK characters: compressed punctuation, a justified line's slack), else its face's
-  advances at its drawn size and its tracking after each character; PDF.js scales the span's text to it. A run of one character
-  is given twice its size across (PDF.js scales a span of one UTF-16 unit only where its matrix is wider across than high by
-  half again, pdf.mjs TextLayer `#appendText`), and a space a copy adds after a translated run (a paragraph's lines joined, two
-  sources apart on a line) widens its span by the space's advance, so that the scale leaves the run's characters on their
-  glyphs. Before, a span was its text's natural advance: over s1-columns laid by the reader's own typesetter in zh (the
+  advances at its drawn size and its tracking after each character, measured in that same text rendering (`canvasMeasure`: the
+  canvas told the overlay's rendering, `CanvasRenderingContext2D.textRendering`, where it can be told one). The span's text is
+  scaled across to that width by the same measure (`laidText`'s `scales`: its width over its text's advance in its face at its
+  size, set as the span's `--scale-x`), not by PDF.js's own canvas measure, which PDF.js makes in a text rendering of its own.
+  One face and one text rendering for the drawing, the span and the measure: Chromium on Linux lays a web font out under `auto`
+  on hinted advances at each layout's own pixel size, and the three had parted there with the face resolved alike in all three
+  (the hosted runner, 2026-11-30, s1-columns in de, whose runs are drawn in the harness's Liberation Sans file: its footnote line
+  at 8 pt drawn 457.2 pt wide; the span's own text 498.9 pt under `auto`, the reader's measure 459.1, PDF.js's 446.5, so the
+  span stood 515.7 pt wide; 370 of 1,496 translated characters more than a quarter of their em from their glyph, up to 55.6 pt,
+  and 212 of them, up to 53.1 pt, on the line's code before the selection's paint; with the one rendering none, up to 0.99 pt,
+  the footnote line's text laid out 456.2 pt at its 8.6 CSS px). PDF.js's own spans on the left are in a generic face of the
+  system's, which that system does not lay out on hinted advances (the runner's own Liberation Sans: 457.2 pt, as drawn), and
+  stay as PDF.js makes them. A space a copy adds after a translated run (a paragraph's lines joined, two sources
+  apart on a line) widens its span by the space's advance, so that the scale leaves the run's characters on their glyphs.
+  Before, a span was its text's natural advance: over s1-columns laid by the reader's own typesetter in zh (the
   harness's served faces), 219 of 657 translated characters stood more than a quarter of their em from their glyph (the
   middle of each character's box in the layer against the middle of the SVG's glyph), up to 31.1 pt, and in de (the
   fixture's dump) 93 of 1,496, up to 4.2 pt, a copy's space squeezing the run it followed; now 60 of 657 (up to 8.8 pt) and 0
-  of 1,496 (0.15 pt), Chromium; WebKit 64 (9.0 pt) and 0 (0.5 pt), Firefox 65 (8.9 pt) and 0 (1.2 pt). The 60 that remain all
-  stand in runs that compress a mark inside them: the one scale of a span sets the characters after the mark at their natural
-  advances. Cutting such a run where its characters' share of the slack changes by more than the painter's precision (0.01) took
+  of 1,496 (0.04 pt), Chromium on macOS; WebKit 64 (9.0 pt) and 0 (0.5 pt), Firefox 65 (8.8 pt) and 0 (0.04 pt). The 60 that
+  remain all stand in runs that compress a mark inside them: the one scale of a span sets the characters after the mark at
+  their natural advances. Cutting such a run where its characters' share of the slack changes by more than the painter's precision (0.01) took
   them to 40 (3.98 pt) but made 181 spans 250 on that page, split the accessibility tree's text there and made a triple click
   select a piece of a run: not built. Where they stand the browser's find marks its hit and a drag's end and touch handles land;
-  what is selected, copied and read is the text's, whatever the places.
+  what is selected, copied and read is the text's, whatever the places. A span's scale is made once, at the scale its layer is
+  made at: a text rendering whose advances move a little with the size the span is laid out at (geometricPrecision on the
+  runner: the footnote line's text 456.2 pt at 8.6 CSS px for its 457.2 drawn) leaves that difference at another zoom.
 - **The selection's paint** (the owner's approval of 2026-11-30, the selection's prototype "P with the width fix"; compose/
   highlight.ts, styles.ts). A laid page's own layer paints no selection (`::selection` transparent on it alone; the original's
   pages are PDF.js's, which paints theirs by its own selection rendering), and the reader paints it in the highlight's layer
   (§17): one band a line from the selection's first character on it to its last, merged across the line's spans and what stands
-  between them (a crop inside the range, the room between two runs), at the line's band, 0.2 of its size under its baseline
-  and 0.88 over it (its largest run on the baseline: the text layer's descent and a CJK face's em box, one height for a line of
+  between them (a crop inside the range, the room between two runs), a selection of several ranges (Firefox's Ctrl and a drag)
+  range by range (each range one stretch of a member's laid text, two made one only where they overlap or touch: `unionOf`, so
+  that the text between two passages is left unpainted as the copy leaves it out), at the line's band, 0.2 of its size under
+  its baseline and 0.88 over it (its largest run on the baseline: the text layer's descent and a CJK face's em box, one height for a line of
   either script or both); a span the layer keeps as the page's own (a heading's number, a reference, a page number) and a run
   set along a direction by their own boxes (`getClientRects`, as PDF.js's DrawLayer paints the left's), all in one path a page,
   so that nothing is painted twice; in PDF.js's own tint of the original's selection, `rgb(0 90 255 / 0.22)`, multiplied into
@@ -2364,7 +2380,9 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   browser's own paint is restored on its layers in that colour at half (`.textLayer.selectionRendering ::selection`). The
   harness's rows (`packages/reader/e2e/run.mjs`, "selection:" and "a translated span as wide"), in Chromium, WebKit and
   Firefox: every changed pixel inside a band, each band's paper the one tint (none twice), the layer's own paint transparent,
-  cleared, a zoom step, the left pane into the right, the drag's cost; the copy (and PDF.js's copy handler's), the accessibility
+  cleared, a zoom step, the left pane into the right, the drag's cost; two passages of one paragraph as two ranges (Firefox:
+  their two bands alone, no device pixel changed between them; one band from the first's start to the second's end before,
+  11,323 device pixels painted between); the copy (and PDF.js's copy handler's), the accessibility
   tree, the spans, the links reached over the layer, a double and a triple click and the left pane as the line before them
   gave (s1-columns in de and in zh); forced colours. Unit rows: `packages/reader/tests/selection.test.ts`.
 - **Not in v1.** Right-to-left targets. Selection on a page turned a quarter (`/Rotate`) is PDF.js's own box and rotation rule,

@@ -303,6 +303,10 @@ ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
 .axt-reader .axt-over > svg { position: absolute; left: 0; top: 0; width: var(--axt-frame-w, 100%); height: var(--axt-frame-h, 100%); overflow: visible; font-synthesis: none; text-rendering: geometricPrecision; -webkit-font-smoothing: auto; -webkit-user-select: none; user-select: none; pointer-events: none; }
 .axt-reader[data-axt-layer-text="auto"] .axt-over > svg { text-rendering: auto; }
 .axt-reader .axt-over > svg text { white-space: pre; fill: #000; }
+/* its text layer laid out in the same text rendering, so that a span's characters advance as their glyphs are drawn (each span
+   scaled across by the reader's measure made in it: text.ts laidText's scales; docs/PDF-READER.md §11.11) */
+.axt-reader .axt-over > .textLayer { text-rendering: geometricPrecision; }
+.axt-reader[data-axt-layer-text="auto"] .axt-over > .textLayer { text-rendering: auto; }
 /* the elements' and labels' crops, cut from the page's crop render: darkened into the page (lightened into a dimmed one, below),
    so that paint order cannot change a pixel;
    in the page view's own frame and box (the frame floored to its rounding, as PDF.js floors the page box; a turned page's

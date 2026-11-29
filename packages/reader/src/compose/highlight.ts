@@ -134,6 +134,19 @@ export function rangeBands(m: Pick<Laid, 'lines'>, from: number, to: number, edg
   }
   return out
 }
+/** the stretches [from, to) of a member's laid text a selection holds, one a range of it (a range is one stretch: from the
+ *  first unit it covers to the last, a crop or the room between runs inside it included), in order, made one only where two
+ *  overlap or touch: a selection of several ranges (Firefox's Ctrl and a drag) is painted range by range, the text between
+ *  them unpainted as it is left out of the copy; an empty one paints nothing */
+export function unionOf(stretches: readonly (readonly [number, number])[]): [number, number][] {
+  const out: [number, number][] = []
+  for (const [f, t] of [...stretches].filter(([f, t]) => t > f).sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1)
+    if (last && f <= last[1]) last[1] = Math.max(last[1], t)
+    else out.push([f, t])
+  }
+  return out
+}
 
 /** a member's boxes on a pane: per sentence (one entry: lit whole), from the Page (the right's as drawn where its page is
  *  committed); and its displays (Laid.lit's `own`, the same on both panes), each a block of its own by its piece */
@@ -689,10 +702,12 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
   ): { bands: Box[]; kept: Box[] } | null {
     const lt = layerText(tl)
     if (!lt) return null
-    const per = new Map<number, [number, number]>()
+    /** each member's stretches, one a range (unionOf) */
+    const per = new Map<number, [number, number][]>()
     const keptAt: [Text, number, number][] = []
     for (const r of ranges) {
       if (!r.intersectsNode(tl)) continue
+      const one = new Map<number, [number, number]>()
       lt.spans.forEach((span, k) => {
         const text = span.firstChild
         if (!(text instanceof Text) || !r.intersectsNode(text)) return
@@ -711,15 +726,16 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
           if (b <= a) continue
           const f = from + Math.floor(((a - at) * l) / n),
             t = from + Math.ceil(((b - at) * l) / n)
-          const p = per.get(ord)
-          per.set(ord, p ? [Math.min(p[0], f), Math.max(p[1], t)] : [f, t])
+          const p = one.get(ord)
+          one.set(ord, p ? [Math.min(p[0], f), Math.max(p[1], t)] : [f, t])
         }
       })
+      for (const [ord, s] of one) per.set(ord, [...(per.get(ord) ?? []), s])
     }
     const bands: Box[] = []
-    for (const [ord, [f, t]] of per) {
+    for (const [ord, stretches] of per) {
       const m = lt.page.members.find((x) => x.ord === ord)
-      if (m) bands.push(...rangeBands(m, f, t, lt.edge))
+      if (m) for (const [f, t] of unionOf(stretches)) bands.push(...rangeBands(m, f, t, lt.edge))
     }
     // (the kept spans' characters by their own boxes, as the browser lays them out, in shares of the layer's box turned back into
     // the page's own frame; a layer out of layout (a zoom's steps) keeps what was read before)
