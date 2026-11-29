@@ -609,11 +609,20 @@ it is in the store key. The text is the tags wire's plan written in typed tags (
 `<s8>…</s8>` styled words: the 11-06 LLM probe's form), read back by number and tolerantly (a space after the bracket,
 capitals, full-width brackets, another letter), a reply under 0.2 of a source of 200 characters or more refused; its
 requests are Anthropic's Messages API or the OpenAI chat form, as the model entry names (`llm-shapes.ts`). The prompt says
-what translating a unit means by its kind: every unit is translated, the paper's title and every heading included; an
-author is a person's name, written as the target customarily writes a foreign person's name (in its own script where that
-is another, unchanged where it is the same); an affiliation is written by the name the target has for the organisation or
-place where it has one, else kept; in every other unit the names of models, datasets, methods, tools and people, acronyms,
-identifiers and code stay as written. It asks for the target's own punctuation marks, quotation marks and spacing, never
+what translating a unit means by its kind, each kind's line with one reading: every unit is translated, the paper's title
+and every heading included; an author unit holds a person's name or several, each transliterated into the script the
+target is written in (the words between them translated), and a name stays as written only where the target is written in
+the script the name already is; an affiliation unit is translated, each organisation and place by the name the target has
+for it, and only a proper name the target has no form for stays as written, the rest translated around it; the author
+block read from ink holds both, each so, and the rest of its text is translated; in a unit of any kind but these three
+(which the line names out) and in one that states no kind, the names of models, datasets, methods, tools and people its
+text mentions, acronyms, identifiers and code stay as written. Each kind is named in a line as the wire states it. The
+lines of before had a second reading each, and a model on staging took it (2026-11-30, haiku-5-5, zh: an author's
+Latin-script name and one of two affiliations came back as they went, the free chain's 0 of each): an author written "as the
+target customarily writes a foreign person's name, in its own script where that is another" left the custom to the model
+(academic Chinese text keeps Latin names) and "its own script" could be the name's; an affiliation "the name of an
+organisation or a place ... else keep it as written" made the unit one name, so a unit with one name the target lacks came
+back whole. It asks for the target's own punctuation marks, quotation marks and spacing, never
 the source's carried over (one sentence, no language named), and never a bare `"` inside a text. The paper's title and
 abstract go as context (context rule v1), quoted and said to be no part of the input: the line of before ("as context, not
 to be translated") was read as an instruction about the title's own unit, which a model on staging answered with its source
@@ -637,9 +646,13 @@ after it, the chain's runs floor asks the model again for the unit's stretches).
 its body names an authentication or permission error, so one flagged text never disables a key; a 200 whose body holds
 only an error (OpenRouter's, after the reply's headers) is classified by that error. A refusal is classified by who
 answered and its code (`refusals.ts`), a key picked by `pick`, a model's check judged by `checkOf` against the free chain
-on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`); beside its pass line the check
-reports, by unit kind, the replies of each side whose text is their source's (`unchanged`), which the pass line does not see
-(a title left in English is an accepted reply). It serves every target the
+on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`). The check reports, by unit
+kind, the replies of each side whose text is their source's and the ids of the model's (`unchanged[kind]`: `of`, `model`,
+`free`, `left`), and its pass line reads them: the model passes where it accepted no fewer units than the free chain AND in
+no kind left more units equal to their source than the free chain did on the same units. An accepted reply may be the
+source itself: a line of acceptance alone passed a model that left the title and the author block untranslated
+(2026-11-29) and one that left an author (2026-11-30); a kind both sides leave alike (a model's name in a table cell)
+passes. It serves every target the
 free adapters name, under the same tags (`LLM_TARGETS`: Microsoft's table and the tags it rewrites, `zh` and `zh-CN`
 Simplified Chinese, `zh-TW` Traditional), each named in English as CLDR names it; a reply whose numbered closers cross is
 unread. Its identity `llm:<16 hex>` hashes what changes the text (`llmIdentityOf`): who answers by the entry's
@@ -647,7 +660,8 @@ unread. Its identity `llm:<16 hex>` hashes what changes the text (`llmIdentityOf
 no identity here holds, and a route renamed would ask every row again); a deployment that answers otherwise under the same
 model name is another `provider`, never the same name pointed elsewhere. `LLM_WIRE_DIGEST` and `PROMPT_DIGEST` are new,
 and no other digest moved; the request by kind (2026-11-30) moved both, and so every model's identity (the staging entry's
-`llm:b759c91127a4414c` to `llm:6fa7b06ca5ba979f`), and nothing the free adapters are sent or read: they read no unit's kind,
+`llm:b759c91127a4414c` to `llm:6fa7b06ca5ba979f`; the lines by kind read one way, the same day, moved `PROMPT_DIGEST`
+alone, to `llm:6faa3a4d275a0960`), and nothing the free adapters are sent or read: they read no unit's kind,
 and the free chain's identity stays `064ad25e3aad` (`packages/translate/tests/unit-kinds.test.ts`). `scripts/check-boundary.mjs` refuses a gateway's host or header under `packages/`.
 
 ### 8.0 Requests run in the background
