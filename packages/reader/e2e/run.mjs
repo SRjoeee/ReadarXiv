@@ -17,7 +17,7 @@
 //   its first widened by 2 pt), i8-reverse (the reading's items reversed before the judge), digest-unheld
 //   (the storage check's range reader never given the head's digests)
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync, inflateSync } from 'node:zlib'
@@ -7162,6 +7162,10 @@ async function paintOf([a64, b64, bands, slotW, tint]) {
   return { outside, offTint, tinted, seen }
 }
 const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+/** a selection check's shot kept where AXT_SEL_OUT names a directory (the lab's comparison of the look; none by default) */
+const selShot = (name, png) => {
+  if (process.env.AXT_SEL_OUT) writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-${name}.png`), png)
+}
 
 await check(
   'compose: a translated span as wide as its run is drawn: every translated character of a laid page within a quarter of its em of its glyph (s1-columns, de; docs/PDF-READER.md §11.11)',
@@ -7215,6 +7219,7 @@ await check(
         y1 + sel.slot[1],
       ])
       const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('de-sel', b)
       const paint = await page.evaluate(paintOf, [
         a.toString('base64'),
         b.toString('base64'),
@@ -7358,7 +7363,6 @@ await check(
       const left = await page.locator('.axt-pane.left .page[data-page-number="1"]').ariaSnapshot()
       // (AXT_SEL_OUT=<dir>: the snapshots written, the lab's to compare between two trees)
       if (process.env.AXT_SEL_OUT) {
-        const { writeFileSync } = await import('node:fs')
         writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-tree.txt`), tree)
         writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-left.txt`), left)
       }
@@ -7416,6 +7420,7 @@ await check(
         y1 + sel.slot[1],
       ])
       const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('zh-sel', b)
       const paint = await page.evaluate(paintOf, [
         a.toString('base64'),
         b.toString('base64'),
@@ -7524,6 +7529,7 @@ await check(
         }
       })
       const r1 = await right.screenshot({ animations: 'disabled' })
+      selShot('forced-right', r1)
       // (a range inside the left's page 1: its text layer is PDF.js's, marked for its selection rendering)
       const leftLayer = await page.evaluate(() => {
         const tl = document.querySelector('.axt-pane.left .page[data-page-number="1"] .textLayer')
@@ -7539,6 +7545,7 @@ await check(
       })
       await frames(page)
       const l1 = await left.screenshot({ animations: 'disabled' })
+      selShot('forced-left', l1)
       await page.evaluate(() => getSelection().removeAllRanges())
       const seenRight = await page.evaluate(changedPx, [r0.toString('base64'), r1.toString('base64')])
       const seenLeft = await page.evaluate(changedPx, [l0.toString('base64'), l1.toString('base64')])

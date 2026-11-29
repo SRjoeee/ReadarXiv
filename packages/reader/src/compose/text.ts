@@ -390,7 +390,7 @@ export function laidText(
         src.set(t, m.ord)
         // (a run set along a direction is the layer's own boxes' to paint, highlight.ts: none of its member's laid text)
         if (!dir) own.owners.set(t, [[0, it.s.length, m.ord, from, it.s.length]])
-        if (face) own.space.set(t, measure(' ', family, size * faceScale(face)))
+        if (face) own.space.set(t, () => measure(' ', family, size * faceScale(face)))
         xs.push(t)
       })
       if (xs.length) out.push({ y, x0, x1, items: xs })
@@ -491,7 +491,7 @@ export function laidText(
 
 /** what laidText knows of its items as it makes them anew: the characters of a member's laid text each holds, and a translated
  *  item's space's advance */
-type Own = { owners: Map<TextItem, Owner[]>; space: Map<TextItem, number> }
+type Own = { owners: Map<TextItem, Owner[]>; space: Map<TextItem, () => number> }
 /** an item with another text or line end (its translation's mark, its source and its characters carried); a space added after
  *  a translated item widens it by the space's advance, so that PDF.js, scaling the span's text to its width, leaves its
  *  characters where they are drawn */
@@ -505,7 +505,7 @@ function withStr(
 ): TextItem {
   const space = own.space.get(it)
   const wider = space !== undefined && str.length > it.str.length && /^\s+$/.test(str.slice(it.str.length))
-  const t = { ...it, str, hasEOL, width: wider ? it.width + space * (str.length - it.str.length) : it.width }
+  const t = { ...it, str, hasEOL, width: wider ? it.width + space() * (str.length - it.str.length) : it.width }
   if (translated.has(it)) translated.add(t)
   const s = src.get(it)
   if (s !== undefined) src.set(t, s)

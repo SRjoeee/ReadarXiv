@@ -56,7 +56,7 @@ const layerPlace = (t: Out, i: number) => {
   return t.transform[4]! + measure(t.str.slice(0, i), '', t.transform[3]!) * k
 }
 
-// (a justified CJK line: 中文，测试。 at 10, its comma compressed to half an em and the line's slack spread, each character at its
+// (a justified CJK line of six characters at 10, its third a comma compressed to half an em and the line's slack spread, each character at its
 // own place; its span's text is the run's, its end the last character's place and its advance)
 const CJK: Item = { s: '中文，测试。', x: 50, face: 'cjk', size: 10, dx: [0, 11, 22, 28, 39, 50] }
 
@@ -89,7 +89,7 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
       measure,
     )
     const t = textsOf(r.content)
-    // (one span from 中's place to 。's end, 60; the comma drawn 6 for its 10: the one scale sets the characters at their natural
+    // (one span from its first character's place to its last one's end, 60; the comma drawn 6 for its 10: the one scale sets the characters at their natural
     // advances, the ones before the comma short of their slack, the ones after it right of their glyphs by what of the
     // comma's compression the slack after it leaves, 2 at most: the run is not cut there, docs/PDF-READER.md §11.11)
     expect(t.map((x) => [x.str, x.transform[4], x.width])).toEqual([[CJK.s, 50, 60]])
@@ -172,11 +172,12 @@ describe('the bands of a range of a laid text (highlight.ts rangeBands)', () => 
   const m = { lines }
   const band = (y: number, s = 10) => [y - BAND_UNDER * s, y + BAND_OVER * s]
   it("is one band a line, from its first selected character's left to its last one's end, across a crop inside it", () => {
-    // ("文，x+y测" on the first line, units 1 to 7: from 文's place to 测's end, the next character's place)
+    // (the first line's units 1 to 7, its second and third characters, the crop and the next run's first: from the second
+    // character's place to that one's end, the next character's place)
     expect(rangeBands(m, 1, 7, edge)).toEqual([[60, ...band(700).slice(0, 1), 120, band(700)[1]]])
   })
   it('runs across lines: each line from its start or to its end, the white space at an end not painted', () => {
-    // (from 试 to the whole of "Transformer " and the crop line's one character)
+    // (from the first line's last character to the whole of "Transformer " and the crop line's one character)
     const b = rangeBands(m, 7, 21, edge)
     expect(b).toEqual([
       [120, band(700)[0], 130, band(700)[1]],

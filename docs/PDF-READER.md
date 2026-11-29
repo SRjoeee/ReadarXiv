@@ -2358,7 +2358,8 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   in WebKit, 0.74 and 1.12 in Firefox. **Forced colours**: the bands in the system's `Highlight` at half (`forced-color-adjust:
   none` on them alone, where the colour is what is shown); and PDF.js's own selection rendering, which paints its wash by a
   background that forced colours take away while its layer's native paint is transparent, showed nothing of a selection on the
-  original's pages (the harness's forced-colours row: 0 pixels of the selection's hue on the left before), so there the
+  original's pages (the harness's forced-colours row: 0 pixels of the selection's hue on the left before in Chromium, none
+  changed in Firefox; WebKit's emulation keeps PDF.js's wash), so there the
   browser's own paint is restored on its layers in that colour at half (`.textLayer.selectionRendering ::selection`). The
   harness's rows (`packages/reader/e2e/run.mjs`, "selection:" and "a translated span as wide"), in Chromium, WebKit and
   Firefox: every changed pixel inside a band, each band's paper the one tint (none twice), the layer's own paint transparent,
