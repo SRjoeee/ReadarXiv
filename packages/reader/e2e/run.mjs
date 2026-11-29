@@ -7649,6 +7649,101 @@ await check(
   },
 )
 
+/** the preview's crop shown, its rows of device pixels as the screen shows them: how many ink pixels each holds (luma under
+ *  128), and its segments' first and last rows */
+async function cropRows(page) {
+  const r = await page.evaluate(() => {
+    const crop = document.querySelector('.axt-pv:not([data-axt-out]) .axt-pv-crop')
+    if (!crop) return null
+    const c = crop.getBoundingClientRect()
+    return {
+      clip: { x: c.x, y: c.y, width: c.width, height: c.height },
+      dpr: devicePixelRatio,
+      segs: [...crop.querySelectorAll('.axt-pv-seg')].map((s) => {
+        const b = s.getBoundingClientRect()
+        return [b.top - c.y, b.bottom - c.y]
+      }),
+    }
+  })
+  if (!r) return null
+  const buf = await page.screenshot({ clip: r.clip })
+  const ink = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    const rows = []
+    for (let y = 0; y < bmp.height; y++) {
+      let on = 0
+      for (let i = y * bmp.width * 4; i < (y + 1) * bmp.width * 4; i += 4)
+        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < 128) on++
+      rows.push(on)
+    }
+    return rows
+  }, buf.toString('base64'))
+  return { ink, segs: r.segs.map(([a, b]) => [Math.round(a * r.dpr), Math.round(b * r.dpr) - 1]) }
+}
+/** the lines of text in rows y0..y1 of a crop, top down: each run of rows holding ink, and its baseline: the lowest of its rows
+ *  that holds a quarter of its fullest row's ink (the foot of its letters, under which only descenders go) */
+function inkLines(ink, y0, y1) {
+  const out = []
+  for (let y = y0; y <= y1; y++) {
+    if (!ink[y]) continue
+    let e = y
+    while (e < y1 && ink[e + 1]) e++
+    const most = Math.max(...ink.slice(y, e + 1))
+    let base = y
+    for (let q = y; q <= e; q++) if (ink[q] >= most / 4) base = q
+    out.push({ top: y, bottom: e, base })
+    y = e
+  }
+  return out
+}
+await check(
+  "previews: a section's window joined over a break, on each pane (s6-seams: a new paragraph under a float TeX set at the next page's top, a paragraph going on over a page break, one going on over a column break): neither part cuts a line at the seam, and the two lines at the seam stand as two lines of one paragraph do in one column, baseline to baseline (the fixture states no paragraph's separation: the lines' own pitch; the owner's report on staging, 2026-11-30: section 5.4's card, its two seam lines over each other and cut, nothing between)",
+  async () => {
+    // (a wide window at 2x: each pane's page, and so each crop, some twice the size it has at 1,400 px, so that a pixel's
+    // rounding is a small part of the pitch read)
+    const { page, context, errors } = await chromeLaid(
+      's6-seams',
+      { ui: 'zh-CN' },
+      { dpr: 2, viewport: { width: 2400, height: 1100 } },
+    )
+    try {
+      const out = {}
+      for (const side of ['left', 'right'])
+        for (const dest of ['section.2', 'section.3', 'section.4']) {
+          await pvHover(page, pvSel(side, dest), 1200)
+          const s = await pvShown(page)
+          assert(s?.kind === 'crop' && s.segs === 2, `${side} ${dest}: ${JSON.stringify(s)}`)
+          const rows = await cropRows(page)
+          const [[a0, a1], [b0, b1]] = rows.segs
+          // (the last line before the seam, the first two after it: the seam's pitch against the part after's own)
+          const before = inkLines(rows.ink, a0, a1).at(-1),
+            [first, second] = inkLines(rows.ink, b0, b1)
+          out[`${side} ${dest}`] = {
+            cutBefore: rows.ink[a1],
+            cutAfter: rows.ink[b0],
+            seam: first.base - before.base,
+            lines: second.base - first.base,
+          }
+        }
+      // (every case read before any is judged: the whole table in a failure's line)
+      const bad = Object.entries(out).filter(([, g]) => g.cutBefore || g.cutAfter || !(Math.abs(g.seam - g.lines) <= 2))
+      assert(
+        !bad.length,
+        `a line cut at the seam (ink pixels in its edge row), or the seam's pitch (device px) not the lines' own: ${JSON.stringify(out)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
 await check(
   'previews: placement under the line, never over the reader’s foot; a bracket of three swaps in place; text selects and holds the card, a press elsewhere lets it go',
   async () => {

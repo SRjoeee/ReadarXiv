@@ -14997,8 +14997,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   (none in phase 1). Text behaves as text: a selection in it or a drag begun in it keeps it; a press elsewhere clears that
   selection and lets it go.
 - **A crop** (`crop.ts`): the target's box on A, on a laid right page widened by the drawn extent (`Laid.extent`, §20.6) of each
-  member laid there whose every line on A stands inside it (its ink across and its baseline: the head states a float's box by
-  its ink, which a caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
+  member laid there whose every line on A stands inside it (where the box is stated to stand across: TeX's measure for it in a
+  heading's window and a display's box, whose across is the measure (§20.3), so that a paragraph whose first letter overhangs
+  the measure, a W, is the window's; its ink in the others; and its baseline: the head states a float's box by its ink, which a
+  caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
   canvas where it is drawn at the crop's scale or finer, else a fresh PDF.js drawing of the region); a laid right page: the
   composer's `region` (its page view's pixels, its crops and its SVG copied), after `lay` lays a page not laid yet. The region is
   read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
@@ -15015,6 +15017,32 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   stood where the 70 % stands, `CROP_FIT_H`); a
   section's window runs on to the next page's head and fades at its foot; a figure, a table or a display never fades. None
   where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
+- **Its seam** (`crop.ts` `regionOf`): a section's window that runs on (the only preview of two parts: every other target is
+  one box on one page, §20.3) is joined as one column would hold it. The rule: each part holds its lines whole as its pane
+  draws them, and the part after stands under the part before at the distance TeX keeps between those two lines in one column.
+  The window's first part stops at TeX's frame foot, which is its last line's baseline (TeX sets a full column's last baseline
+  on its text block's bottom, its depth under it), and its next part begins at its first line's top on A (§20.3); so at the
+  seam the part before runs down to what its lines draw there (the fonts' box of each line of A standing in it; on a laid right
+  page the extent's foot of each member laid there with a line in it, which widens nothing else) and the part after up to
+  what its first lines draw (likewise, the extent's head), the part after widened by the extent of each member laid there
+  wholly in it as the first part is. Between them, the white that leaves the part after's first baseline under the part
+  before's last at TeX's distance between them, read from the lines of A: the pitch of the member going on (`Placed.lead`, its
+  paragraph's \baselineskip), else the separation where the member before ends (`Room.sep`, TeX's \baselineskip and \parskip,
+  natural; its lead where none is stated), less what the two parts hold under and over those two baselines, never under
+  nothing (lines taller than their pitch touch, never overlap). It is the crop's own ground, less the pixel each part holds
+  round it and what the first part's box gained in being rounded up to a whole pixel; a kept panel's image holds it at every
+  scale. Before (the owner's report on staging, 2026-11-30: a section whose heading and first line stand at a page's foot, its
+  text going on under a table at the next page's top), the first part was cut at its last line's baseline and the next at its
+  first line's top on A, with nothing between, so that the two lines at the seam stood over each other, both cut: in that
+  paper's Chinese the translated last line lost the 1.3 of its 10 points under its baseline (its first letter overhung the
+  measure by half a point, a W: its member was not taken as the window's, nor its extent), the next line the 1.9 its
+  translation rises over A's top (the part after was never widened), and the two baselines, which TeX sets 16.4 points apart
+  (the paragraph's separation), stood 6.9 apart, the next line's top on the last one's baseline.
+  The reader's harness, `previews: a section's window joined over a break` (s6-seams: a new paragraph under a float TeX set at
+  the next page's top, a paragraph going on over a page break, one going on over a column break; on both panes): no ink in
+  either part's edge row at the seam, the seam's two baselines the lines' own pitch apart within a device pixel (at 2x: 44 to
+  46 device pixels against 45 and 46 between the part after's own first two lines; before, 31 to 34, the line before the seam
+  cut in all six).
 - **Keeping** (`keep.ts`): a click or Enter on a crop keeps it where it stands (a dialog named by its label), lifted then
   settled in 240 ms; its round × shown on hover and on the keyboard's focus; Esc closes the preview first, then the kept
   panel, whose focus goes back to its link as a closed preview's does, opening no preview by it; one at a time. **One rule for where it may be** (`panel.ts` `placeKept`): whole inside the reader's window, 8 px
