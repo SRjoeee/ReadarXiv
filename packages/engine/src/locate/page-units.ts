@@ -1,14 +1,13 @@
-// Phases 4 and 5 of locate (locate.ts): the units no source unit is, made on A by ink.ts; then the units born on A
-// (born.ts), of the glyphs B never printed that nothing else made a unit of.
+// Phase 4 of locate (locate.ts): the units no source unit is, made on A by ink.ts. No unit is made of the ink of a page on which
+// TeX set no text of its own (align.ts textPagesOf: a page our compile never makes among them), the original's whole
+// (PDF-READER §19.12's "Which pages"); a glyph our compile never printed on a page it sets is arXiv's ink (§18.27). So no unit is
+// born on A of the glyphs B never printed: the units born there (born.ts) went with PIPELINE 135, every one of them on a page
+// our compile never makes.
 // Phase 4, unitsMadeOnA: reads the index, the options' pages, the record's `members`, the ownership (a glyph's owner, whether a
 // source unit has it: phase 1's released units among it) and `pitch` (phase 3's); writes `units` and `members` (each unit made
 // pushed), the ownership (each made unit's ink taken as ink.ts states it, the glyphs a unit that stays the original's holds),
 // `jointPiece`, `displays`, `floatLines`, `stats.made`, and the kind of an author block's member set away from the block.
-// Phase 5, unitsBornOnA: reads the index and the ownership (the glyphs free); writes `members` (each unit born pushed), the
-// ownership (its text taken), `stats.born`, `stats.bornGlyphs`, `born` (assigned: read by phase 7 and close).
-import { type Piece, unitId } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
-import { BORN_KIND, bornOf } from './born.ts'
 import { sourceText } from './facts.ts'
 import { inkOf } from './ink.ts'
 import { SET_AGAIN } from './members.ts'
@@ -144,21 +143,4 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
     }
     stats.made = st
   }
-}
-
-export function unitsBornOnA(w: Work, claims: Claims): void {
-  const { inkA, m, pageA, setA } = w.ix
-  const { members, stats } = w
-  // ---- the units born on A, from the glyphs B never printed
-  const born = new Map<number, { kind: string; content: Piece[] }>()
-  for (const b of bornOf(inkA, m, claims, pageA, setA)) {
-    const mem = empty(w, -1, BORN_KIND, unitId(BORN_KIND, b.content))
-    mem.located = true
-    claims.take(mem, { text: b.glyphs })
-    born.set(mem.ord, { kind: BORN_KIND, content: b.content })
-    members.push(mem)
-    stats.born++
-    stats.bornGlyphs += b.glyphs.length
-  }
-  assign(w, 'born', born)
 }

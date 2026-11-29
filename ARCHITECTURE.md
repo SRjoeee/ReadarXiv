@@ -102,8 +102,8 @@ its phases in one order (`packages/engine/src/locate/locate.ts`), and one module
 the only writer of who owns each glyph of A and of the lists each member states its ink in. Locate also makes the units no
 source unit is, of A's glyphs no source unit owns (a running head, text inside a figure: `packages/engine/src/locate/ink.ts`;
 a figure box's flush rows joined into its texts, each list item one, a joined text's room across the box's inside:
-`packages/engine/src/locate/figure-lines.ts`), and the units born on A, of text A prints and B never printed
-(`packages/engine/src/locate/born.ts`); and it states the **flows** (members TeX set on shared lines, laid in order), the
+`packages/engine/src/locate/figure-lines.ts`), none of them of a page on which TeX set no text of its own (a page our compile
+never makes among them: the original's, PDF-READER §19.12); and it states the **flows** (members TeX set on shared lines, laid in order), the
 **ties** (a table's cells; the members of a flow laid at one size; a figure's set, which the lay no longer reads, each figure
 text sized by its own width, `packages/typeset/src/lay/figures.ts`), the links, and the **groups**: per member and page,
 `<ord>.<page>.t` its text, `.e` its travelling

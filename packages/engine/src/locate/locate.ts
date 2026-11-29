@@ -13,7 +13,8 @@
 //   `same` (every pair within 0.01 pt on its page), `shifted` (each of B's lines moved whole), `respaced`, `rebroken`.
 // - Members: one placement per unit, a babel name's every occurrence its own; then the units no source unit is, made on A by
 //   the ink makers where A's pages are given (ink.ts: ink units, kept blocks, figure texts, of A's glyphs no source unit owns, B's
-//   marks carried onto A); then the units born on A (born.ts) from the glyphs B never printed that no ink maker takes. Flows: members that share a TeX line, consecutive in the stream. Ties: a table's cells; a
+//   marks carried onto A), none on a page on which TeX set no text of its own (a page our compile never makes among them: the
+//   original's, PDF-READER §19.12). Flows: members that share a TeX line, consecutive in the stream. Ties: a table's cells; a
 //   figure's set. Links: A's annotations, each owned by the element or the text its rectangle lies over.
 // - Link previews (docs/PDF-READER.md §20): each float's box on A from its brackets on B (floats.ts), and where each destination
 //   of A's links lands (targets.ts), both read after everything else and changing nothing of it.
@@ -38,7 +39,7 @@ import { placeUnits } from './members.ts'
 import { groupsOf, type Owned, ownershipOf } from './ownership.ts'
 import { sentenceStarts } from './sentences.ts'
 import { targetsOf } from './targets.ts'
-import { unitsBornOnA, unitsMadeOnA } from './page-units.ts'
+import { unitsMadeOnA } from './page-units.ts'
 import { claimTrails } from './trails.ts'
 import { eachBetweenPaired, field, type Located, type LocateOptions, type Member, open, type Work } from './work.ts'
 
@@ -90,8 +91,7 @@ export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions 
   const held = holdTurned(w) // 1b: the units TeX set turned held out of the page's readings, for their frames
   claimTrails(w, claims) // 2
   keepArtefacts(w, claims) // 3
-  unitsMadeOnA(w, claims, o) // 4
-  unitsBornOnA(w, claims) // 5
+  unitsMadeOnA(w, claims, o) // 4 (5, the units born on A, went with PIPELINE 135: page-units.ts)
   lineGeometry(w, claims) // 6: reads an ownership still open
   sentenceStarts(w) // 7
   frameMeasures(w) // 8
@@ -128,7 +128,6 @@ function close(
 ): Located {
   const { ins } = w.ix
   const { units, members, stats, displays, floatLines } = w
-  const born = field(w, 'born')
   const flows = field(w, 'flows')
   const ties = field(w, 'ties')
   const links = field(w, 'links')
@@ -164,7 +163,6 @@ function close(
   return {
     units,
     members,
-    born,
     flows,
     ties,
     frames,

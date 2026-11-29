@@ -70,12 +70,14 @@ const armed = (where: 'list' | 'font', at: number, error: () => Error = v8Failur
 const disarmed = () => Object.assign(fault, { where: null })
 
 const LINES = ['The first line of a unit', 'and its second line', 'Another unit stands here']
-async function pdfOf(lines: string[]): Promise<Uint8Array> {
+/** a page of `lines`, each set in Helvetica (F1), or, from line `second` on, in Times (F2): the font PDF.js translates second */
+async function pdfOf(lines: string[], second = lines.length): Promise<Uint8Array> {
   const doc = await PL.PDFDocument.create()
   const page = doc.addPage([612, 792])
   const font = await doc.embedFont(PL.StandardFonts.Helvetica)
   page.node.setFontDictionary(PL.PDFName.of('F1'), font.ref)
-  page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.stream(lines.map((l, i) => `BT /F1 10 Tf 72 ${700 - 14 * i} Td (${l}) Tj ET`).join('\n'))))
+  if (second < lines.length) page.node.setFontDictionary(PL.PDFName.of('F2'), (await doc.embedFont(PL.StandardFonts.TimesRoman)).ref)
+  page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.stream(lines.map((l, i) => `BT /F${i < second ? 1 : 2} 10 Tf 72 ${700 - 14 * i} Td (${l}) Tj ET`).join('\n'))))
   return doc.save({ useObjectStreams: false })
 }
 /** B is A read as the box reads our final pass (its recoveries the instrument's, as the adapter keeps them) */
@@ -148,13 +150,17 @@ describe('a failure PDF.js\'s worker recovers from while the back half reads A',
     expect(isMemoryError(end)).toBe(true)
   })
   it('any other failure PDF.js recovers from is stated in the head, by document and site, with its first reason; no refusal', async () => {
-    const end = (await endOf(() => armed('list', 4, () => new Error('an operator PDF.js cannot read')))) as { tally: Tally; head: Head }
+    // (the page's list ended at its third line's text (its 14th operation): the first unit read whole and placed, so that the paper
+    // is made, its recovery stated; a page read with no unit of the source placed on any page is refused `no-source`, prepare.ts)
+    const end = (await endOf(() => armed('list', 14, () => new Error('an operator PDF.js cannot read')))) as { tally: Tally; head: Head }
     expect(fault.fired).toBe(1)
     expect(end.head.recovered).toEqual([['A', 'list', 1, 'Error: an operator PDF.js cannot read']])
     expect(end.tally.recovered).toEqual(end.head.recovered)
   })
   it('one met reading B is the instrument\'s, stated as B\'s', async () => {
-    const bytes = await pdfOf(LINES)
+    // (the first font PDF.js translates, the first unit's, read as none on B: the second unit, set in the other font, placed, so
+    // that the paper is made, B's recovery stated)
+    const bytes = await pdfOf(LINES, 2)
     armed('font', 1, () => new Error('a font program PDF.js cannot read'))
     const ins = await instrumentOf(bytes).finally(disarmed)
     const { head } = await run(bytes, ins)

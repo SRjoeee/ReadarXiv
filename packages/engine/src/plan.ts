@@ -27,8 +27,9 @@ export type StoredInstrument = Record<(typeof INSTRUMENT_OBJECTS)[number], Uint8
 /** the paper's own reasons a prepare ends with (the server's words, `@readarxiv/format`'s FAILURE_REASONS) */
 export type PrepareWhy = Extract<FailureReason, 'no-source' | 'too-large' | 'corrupt' | 'no-main' | 'cannot-typeset'>
 
-/** a paper the front half refuses, thrown where the front end cannot read it */
-export class FrontRefusal extends Error {
+/** a paper the prepare refuses, thrown where it is decided: in the front half, where the front end cannot read the paper; in the
+ *  back half, where no unit of the source is placed on any page of arXiv's PDF (prepare.ts prepareBack) */
+export class PrepareRefusal extends Error {
   readonly why: PrepareWhy
   constructor(why: PrepareWhy, message: string) {
     super(message)
@@ -245,9 +246,9 @@ function opened(files: Map<string, Uint8Array>): Paper {
     return openPaper(files)
   } catch (e) {
     if (isMemoryError(e))
-      throw new FrontRefusal('too-large', `an allocation failed opening the paper: ${short(e).slice(0, 200)}`)
-    if (/no main file/.test(short(e))) throw new FrontRefusal('no-main', 'the package has no main TeX file')
-    throw new FrontRefusal('cannot-typeset', `the front end could not read the paper: ${short(e).slice(0, 200)}`)
+      throw new PrepareRefusal('too-large', `an allocation failed opening the paper: ${short(e).slice(0, 200)}`)
+    if (/no main file/.test(short(e))) throw new PrepareRefusal('no-main', 'the package has no main TeX file')
+    throw new PrepareRefusal('cannot-typeset', `the front end could not read the paper: ${short(e).slice(0, 200)}`)
   }
 }
 /** the paper opened again with the job's .bbl (compile/paper.ts madeBibliography's own reopening, its compiler kept) */

@@ -48,11 +48,13 @@ import { type FloatLine, inkLeft, ledgerOf, type TodayPage, type TodayPiece, typ
  *  no figure glyph: never a unit, never sent, erased or lit, the page's ink where it stands */
 const ARXIV_INK = 'a'
 
-/** the owner the figure reading's input gives every glyph, level and turned, of a page on which TeX set no text of its own
- *  (align.ts textPagesOf: a page of a PDF the "source" includes whole, pdfpages' \includepdf, a full page of a PDF of text, a
- *  page arXiv joins from a file our compile never makes): the figure reading, made for the words inside a figure, cannot state
- *  the paragraphs, formulas and citations of a page of prose, so the page is the original's, no figure text made of it, the
- *  labels of a figure that page holds alone among them (PDF-READER §19.12) */
+/** the owner the ink makers' input gives every glyph, level and turned, no source unit owns on a page on which TeX set no text
+ *  of its own (align.ts textPagesOf: a page of a PDF the "source" includes whole, pdfpages' \includepdf, a full page of a PDF of
+ *  text, a page arXiv joins from a file our compile never makes): read from the page's ink alone, its prose is cut by a spacing
+ *  rule, its tables read as prose, its notes and its head by where they stand, and the figure reading, made for the words inside
+ *  a figure, cannot state the paragraphs, formulas and citations of a page of prose; so the page is the original's, no unit of
+ *  any kind made of it (no ink unit, kept block or figure text: its running head, its notes and the labels of a figure that
+ *  page holds alone among them), its ink standing as arXiv drew it (PDF-READER §19.12) */
 const INCLUDED = 'i'
 
 /** a figure text's anchor as an alignment: its start's, its centre's, its end's (Placed.align) */
@@ -97,7 +99,7 @@ export interface InkInput {
   /** the pages of A our compile sets (align.ts setPagesOf): on one, a glyph with no partner on B is arXiv's ink */
   setA: readonly boolean[]
   /** the pages of A on which TeX set text of its own (align.ts textPagesOf): on any other, every glyph is an included file's
-   *  or arXiv's, and no figure text is made of it (`INCLUDED`) */
+   *  or arXiv's, and no unit of any kind is made of it (`INCLUDED`) */
   textA: readonly boolean[]
   /** what the front half reads of an ink unit's pieces (the instrument adapter's classesOf), where it is given */
   classesOf?: ((pieces: TodayPiece[]) => [string, PieceClass][]) | undefined
@@ -174,7 +176,7 @@ export interface InkStats {
   glyphs: number
   /** the figure texts kept as artefacts (InkInput.artefact) */
   code: number
-  /** the pages of A on which TeX set no text of its own (InkInput.textA), none of whose glyphs the figure reading reads */
+  /** the pages of A on which TeX set no text of its own (InkInput.textA), none of whose glyphs the ink makers read */
   included: number
   /** the figure reading's work (figure-lines.ts LinesWork) */
   lines: LinesWork
@@ -230,7 +232,7 @@ export function inkOf(o: InkInput): {
     if (!o.setA[i]) return
     for (let j = 0; j < row.length; j++) if (row[j] === null && turnedForm[i]![j] === null) row[j] = ARXIV_INK
   })
-  // (a page on which TeX set no text of its own: no turned glyph of it a figure glyph either)
+  // (a page on which TeX set no text of its own: no turned glyph of it read by the ink makers, the figure reading among them)
   turnedOwned.forEach((row, i) => {
     if (!o.textA[i]) row.fill(INCLUDED)
   })
@@ -261,9 +263,10 @@ export function inkOf(o: InkInput): {
       }
     : null
   const own: { glyphs: (string | null)[][]; boxes: (string | null)[][] } = {
+    // (a glyph no source unit has, on a page on which TeX set no text of its own: none of the ink makers' to read, `INCLUDED`)
     glyphs: inkA.pages.map((pg, i) =>
       Array.from({ length: pg.glyphs.length }, (_, j): string | null =>
-        o.owned((m.offA[i] as number) + j) ? 'u' : null,
+        o.owned((m.offA[i] as number) + j) ? 'u' : o.textA[i] ? null : INCLUDED,
       ),
     ),
     boxes: inkA.pages.map((pg) => new Array<string | null>(pg.kinds.length).fill(null)),
@@ -339,9 +342,8 @@ export function inkOf(o: InkInput): {
   // (the block's ink is no figure's text, though TeX drew it in the picture its title is in: a framed title box. Nor is arXiv's
   // ink, a level glyph with no partner on B on a page our compile sets; the ledger reads it free: inside a unit our
   // compile set it makes that unit a content difference (locate.ts), and a line of it alone in a form is the class `figures`)
+  // (a page on which TeX set no text of its own: its glyphs `INCLUDED` already, none a figure glyph)
   const figOwn = own.glyphs.map((row, i) => {
-    // (a page on which TeX set no text of its own: no glyph of it a figure glyph)
-    if (!o.textA[i]) return row.map(() => INCLUDED)
     const block = framed?.page === i
     if (!block && !o.setA[i]) return row
     const at = m.offA[i] as number
@@ -395,13 +397,29 @@ export function inkOf(o: InkInput): {
     for (const t of textAt.values()) if (t.page === i + 1) for (const g of t.claimed) out[g] = figureGroup(t.ks[0]!)
     return out
   })
-  const ledger = ledgerOf(pages, { glyphs: ledgerOwn }, { units, floats: ins.units.map((u) => u.float ?? null) })
+  const floats = ins.units.map((u) => u.float ?? null)
+  const ledger = ledgerOf(pages, { glyphs: ledgerOwn }, { units, floats })
+  // (the running heads of the pages no unit is made on, read by the same ledger over those pages alone, every other page's glyphs
+  // `INCLUDED`: a folio's evidence (ink-units.ts `folios`), the number a head's words recur with on another page, wherever TeX's
+  // output routine set it; no unit is made of them)
+  const heads = o.textA.every(Boolean)
+    ? null
+    : ledgerOf(
+        pages,
+        {
+          glyphs: own.glyphs.map((row, i) =>
+            o.textA[i] ? row.map(() => INCLUDED) : row.map((x) => (x === INCLUDED ? null : x)),
+          ),
+        },
+        { units, floats },
+      ).lines.filter((L) => L.cls === 'heads')
   const ink = inkUnitsOf(pages, ledger, {
     units,
     from: base,
     unplaced,
     stored,
     links: inkLinksOf(o.annotations, pages),
+    heads,
   })
   const namedAt = new Set<string>()
   for (const u of ink)

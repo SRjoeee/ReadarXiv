@@ -8,7 +8,7 @@ import type { Piece } from '@readarxiv/format'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type Disagreement, type Index, type Located, type Member, piecesOf } from './work.ts'
 
-/** the table's owner of a glyph no member owns: free (a trail, an end mark or a unit born on A may take it), or held as A's ink
+/** the table's owner of a glyph no member owns: free (a trail or an end mark may take it), or held as A's ink
  *  inside a unit that stays the original's */
 const FREE = -1
 const HELD = -2
@@ -48,7 +48,7 @@ const listsOf = (mem: Member): Lists => mem as unknown as Lists
 export interface Owned {
   /** the member that owns glyph `a` of A, by its ord; -1 where none does (the glyph is free, or held) */
   member(a: number): number
-  /** no member owns it and no unit holds it: what a trail, an end mark or a unit born on A may take */
+  /** no member owns it and no unit holds it: what a trail or an end mark may take */
   free(a: number): boolean
   /** some source unit has it (ink.ts `owned`): a member owns it, a unit that stays the original's holds it, or its partner on
    *  B is a unit's and that unit was not released */

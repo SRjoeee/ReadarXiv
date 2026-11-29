@@ -746,3 +746,99 @@ describe('a paper in which TeX sets no text of its own is refused `no-source`', 
     expect(await run(PAPER, B())).toMatchObject({ ok: true })
   })
 })
+
+describe('a paper none of whose pages holds a placed source unit is refused `no-source`', () => {
+  // (a package whose compiled document is not the one arXiv's PDF shows: two documents no file includes, our compile the one
+  // whose path comes first (a conference's template), arXiv's PDF the other's. No unit of the source is placed on any page of
+  // arXiv's PDF, each a content difference (the template's words against the paper's), and what a reader would get is every
+  // page's text read from its ink with no TeX behind it: refused as a paper with no source, the reader's existing `no-source`,
+  // decided where the placement is known (the back half, once located), no object of a bundle handed out (PDF-READER §19.12))
+  /** a PDF of one page of Helvetica lines, 14 pt apart */
+  const pdfOfLines = async (lines: string[]): Promise<Uint8Array> => {
+    const doc = await PL.PDFDocument.create()
+    const page = doc.addPage([612, 792])
+    const font = await doc.embedFont(PL.StandardFonts.Helvetica)
+    page.node.setFontDictionary(PL.PDFName.of('F1'), font.ref)
+    const content = lines.map((l, i) => `BT /F1 10 Tf 72 ${700 - 14 * i} Td (${l}) Tj ET`).join('\n')
+    page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.stream(content)))
+    return doc.save({ useObjectStreams: false })
+  }
+  /** what a prepare ends with, and the objects it hands out, our final pass `ours`' lines (each two a paragraph), arXiv's `arxiv`'s */
+  const prepared = async (ours: string[], arxiv: string[]) => {
+    const B = (await readPdf(pdfjs, await pdfOfLines(ours), { options: {}, turned: true })).doc
+    const text = (s: string) => [{ t: 'text' as const, s }]
+    const units = [0, 2]
+      .map((i) => text(ours.slice(i, i + 2).join(' ')))
+      .map((c) => ({ id: unitId('para', c), kind: 'para', content: c }))
+    const instrument: Instrument = {
+      ink: B,
+      units,
+      glyphs: B.pages.map((pg) => {
+        const O = ownersOf(pg.glyphs.length)
+        pg.glyphs.forEach((g, j) => {
+          O.unit[j] = g.n < 2 ? 0 : 1
+          O.role[j] = ROLE.text
+        })
+        return O
+      }),
+      boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
+      tex: {},
+      made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
+    }
+    const front: FrontHalf = async (input) => {
+      await input.units([])
+      return { ok: true, instrument, made: null }
+    }
+    const objects: string[] = []
+    const A = await pdfOfLines(arxiv)
+    const end = await prepare(
+      () => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null }),
+      {
+        paper: { id: '2612.99990', version: 1 },
+        made: 'test',
+        tree: { year: '2025', served: ['2023', '2025'], fallback: '2025' },
+        engines: ['pdflatex'],
+        pdfjs,
+        documentOptions: {},
+        PL: PL as never,
+        deflate: (b) => new Uint8Array(deflateSync(b)),
+        inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
+        compile: async () => {
+          throw new Error('no compile')
+        },
+        stage: () => {},
+        units: async () => {},
+        instrument: async () => {},
+        object: async (x) => {
+          objects.push(x.kind)
+        },
+        note: () => {},
+        now: () => performance.now(),
+      },
+      front,
+    )
+    return { end, objects }
+  }
+  const PAPER_LINES = [
+    'The first line of a unit',
+    'and its second line',
+    'Another unit stands here',
+    'with a line of its own',
+  ]
+  const TEMPLATE = [
+    'Formatting instructions for',
+    'the authors of a paper',
+    'Submissions keep the page',
+    'limits the call states',
+  ]
+  test('our compile a template, arXiv’s PDF the paper: no unit of the source placed on any page, refused, nothing handed out', async () => {
+    const { end, objects } = await prepared(TEMPLATE, PAPER_LINES)
+    expect(end).toMatchObject({ ok: false, why: 'no-source' })
+    expect(objects).toEqual([])
+  }, 60_000)
+  test('our compile the paper arXiv’s PDF shows: its units placed, the bundle made as before', async () => {
+    const { end, objects } = await prepared(PAPER_LINES, PAPER_LINES)
+    expect('ok' in end && end.ok).toBe(true)
+    expect(objects).toContain('head')
+  }, 60_000)
+})
