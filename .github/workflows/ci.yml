@@ -117,7 +117,8 @@ jobs:
       - name: Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: harness
-        run: node packages/reader/e2e/run.mjs '--only=probe: the de width|a translated span as wide'
+        run: |
+          node packages/reader/e2e/run.mjs '--only=probe: the de width|a translated span as wide'
 
   # The harness's two show-disturb-show tables of the link previews (gates.mjs `harness-tables`: the checks `reader` skips), each
   # preview kind on each pane shown, disturbed eleven ways and shown again, about 8 to 9 minutes a pane. It holds nothing, as `reader`
