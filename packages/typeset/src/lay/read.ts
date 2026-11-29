@@ -173,8 +173,17 @@ export function tstyleOf(st: Placed['style'], designs: PaperReading['designs']):
   }
 }
 
-/** the unit's lines as the reading keys them: each line's rectangle key, its baseline and page */
-type LineKeys = { key: string; page: number; base: number; top: number; bottom: number; kept: boolean }[]
+/** the unit's lines as the reading keys them: each line's rectangle key, its baseline and page, its ink across (Line x0, x1) */
+type LineKeys = {
+  key: string
+  page: number
+  base: number
+  top: number
+  bottom: number
+  x0: number
+  x1: number
+  kept: boolean
+}[]
 const linesOf = (m: Placed, rects: readonly Rect[]): LineKeys =>
   m.lines.map((l: Line, j) => ({
     key: rectKey(rects[j]!),
@@ -182,19 +191,27 @@ const linesOf = (m: Placed, rects: readonly Rect[]): LineKeys =>
     base: l[4],
     top: Math.max(l[5], rects[j]![4]),
     bottom: Math.min(l[6], rects[j]![2]),
+    x0: l[2],
+    x1: l[3],
     kept: !!(l[9] & KEPT),
   }))
-/** the line an ink box stands on: on its page, its baseline the nearest within the line's band */
+/** the line an ink box stands on: on its page, within the line's band, one whose ink it meets across before one it does not,
+ *  then its baseline the nearest, the first on a tie. Across, as the engine states an element's line (locate/facts-pass.ts, El.keep
+ *  where that line is held): a held stretch of the original's on the same baseline, before the line TeX set the element on, tied
+ *  with it by the baseline alone, took it first, and the element read as kept on the held line (PDF-READER §18.99) */
 function lineOfInk(L: LineKeys, k: readonly number[], kept: boolean | null = null): string | null {
   let best: string | null = null,
-    d = Number.POSITIVE_INFINITY
+    d = Number.POSITIVE_INFINITY,
+    met = false
   for (const l of L) {
     if (l.page !== k[0] || (kept !== null && l.kept !== kept)) continue
     if (k[4]! < l.bottom - 0.5 || k[2]! > l.top + 0.5) continue
+    const across = Math.min(k[3]!, l.x1) > Math.max(k[1]!, l.x0)
     const e = Math.abs(l.base - k[5]!)
-    if (e < d) {
+    if ((across && !met) || (across === met && e < d)) {
       d = e
       best = l.key
+      met = across
     }
   }
   return best
@@ -262,6 +279,7 @@ function readingsOf(
         src: '\\footnotemark',
         cls: 'num',
         nested: true,
+        stays: true,
         fixed: nestedEl?.text === '' ? { mode: 'none', text: '', proof: true, empty: true } : null,
         inked: false,
         symbol: null,
@@ -393,6 +411,9 @@ function readingsOf(
     readings.set(k, {
       src: nested ? '\\footnotemark' : (p as { src: string }).src,
       cls,
+      // (its ink stays where TeX set it whatever the Page turns off: the part states it kept there, in no group (El.keep), or it
+      // has none; any other element's ink is its member's element group's, off where an element of the member is drawn anew)
+      ...(el?.keep || !ink.length ? { stays: true as const } : {}),
       ...(nested ? { nested: true as const } : {}),
       ...(el?.unknown ? { unknown: true as const } : {}),
       fixed,

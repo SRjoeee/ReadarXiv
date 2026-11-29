@@ -15,7 +15,7 @@ import { type NumberCrop, numberCrop } from '../fit/numbered.ts'
 import type { FitBlock, FitParams, Stay, Tokens } from '../fit/types.ts'
 import type { Row, RowLine, RunRow } from '../shared/row-start.ts'
 import type { RuleParams } from '../types.ts'
-import { blocks as blocksOf, type LineInfo, measureOf, ONE_EDGE } from '../unit/blocks.ts'
+import { blocks as blocksOf, type LineInfo, measureOf, ON_BASE, ONE_EDGE } from '../unit/blocks.ts'
 import type { Breaks } from '../unit/breaks.ts'
 import {
   carriedCrop,
@@ -513,15 +513,31 @@ export function adapt(i: AdaptInput): Adapted {
   // part made before its end mark was stated, El.end): on the block that holds
   // the line it stood beside, on that line's side of it, which every slot of the block reaching it keeps off (B.slots), a line
   // borrowed under it too. Not a cell's: its room is its walls')
+  // (and a line of the member's own that stays, KEPT, on a text line's baseline and beside it: ink that stays there as a stay's
+  // does, which the line's slot keeps off. A figure text laid as a paragraph holds such a stretch of the original's at a line's
+  // start, the rest of the line PINNED after it, and the slot of that baseline, the block's measure, laid its line over the
+  // stretch: two texts printed over each other (a wrapper's pages, a TeX page's figure of an embedded text))
   const stays = kind === 'cell' ? [] : (m.room.stays ?? [])
-  const stayOf = (j: number) =>
-    stays
+  const keptBeside = (j: number): Stay[] => {
+    const l = lines[j]!
+    if (kind === 'cell' || l[9] & KEPT) return []
+    return lines.flatMap((k, i): Stay[] => {
+      if (i === j || !(k[9] & KEPT) || k[0] !== l[0] || Math.abs(k[4] - l[4]) >= ON_BASE) return []
+      if (k[2] < l[3] && k[3] > l[2]) return []
+      const right = k[2] >= l[3]
+      return [{ right, x0: k[2], y0: k[6], x1: k[3], y1: k[5], gap: right ? k[2] - l[3] : l[2] - k[3] }]
+    })
+  }
+  const stayOf = (j: number) => [
+    ...stays
       .filter((k) => k[0] === j)
       .map((k): Stay => {
         const right = k[1] >= lines[j]![3]
         return { right, x0: k[1], y0: k[2], x1: k[3], y1: k[4], gap: right ? k[1] - lines[j]![3] : lines[j]![2] - k[3] }
-      })
-  if (stays.length)
+      }),
+    ...keptBeside(j),
+  ]
+  if (stays.length || lines.some((l) => l[9] & KEPT))
     for (const b of blocks) {
       const own = b.rects.flatMap((r) => {
         const j = (lineInfo.get(rectKey(r as Rect)) ?? lineInfo.get(rectKeyNoX0(r as Rect)))?.j

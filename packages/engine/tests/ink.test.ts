@@ -1036,31 +1036,218 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     expect(L.born.size).toBe(0)
   })
 
-  it('reads a figure’s text on a page our compile sets none of as it reads it (a second file arXiv compiles, 2610.20030v1)', () => {
+  it('makes no figure text on a page our compile sets none of: TeX set no text of its own there (a second file arXiv compiles, 2610.20030v1)', () => {
     // (2610.20030v1's source names two top-level files (00README.json): arXiv compiles both and joins them, our compile is the
-    // first's, 8 pages. On pages 9 to 12, which our compile never makes, nothing tells who set the ink: the figure reading reads
-    // them as it did, its axis titles figure texts)
+    // first's, 8 pages. Pages 9 to 12 our compile never makes: no glyph of theirs has a partner on B, so TeX set no text of its
+    // own on them, and the page is the original's (PDF-READER §19.12): its axis titles no figure texts, flat or turned)
     const lines = ['a paragraph whose word', 'continues on its last line']
     const B = docOf([{ lines }])
     const ins = instrumentOf(B, [unitOf('para', 'a paragraph whose word continues on its last line')], [[0, 0]])
     const A = docOf([{ lines }, { lines: [{ text: 'target area', y: 640, form: true }] }])
     A.pages[1]!.turned = turnedRun('cell motility', 60, 400, A.pages[1]!.glyphs.length, true)
     const L = locate(ins, A, align(B, A), { pages: rawOf(A) })
-    expect(
-      L.members
-        .filter((m) => m.figure)
-        .map((m) => m.plain)
-        .sort(),
-    ).toEqual(['cell motility', 'target area'])
+    expect(L.members.filter((m) => m.figure)).toEqual([])
+    expect(L.groups[1]!.glyphs.every((g) => g === null)).toBe(true)
+    expect(L.groups[1]!.turned.every((g) => g === null)).toBe(true)
+    expect(L.stats.made).toMatchObject({ figures: 0, included: 1 })
   })
 
-  describe('on a page our compile sets none of, text inside a form has one maker: the figure reading', () => {
+  describe('a page on which TeX set no text of its own is the original’s: no figure text is made from it', () => {
+    // (a "source" that wraps the authors' own PDF, `\includegraphics[page=n]{paper.pdf}` a page; a float of a full page of a PDF
+    // of text; pdfpages' `\includepdf`, which ships the page out over an empty body, through no `\Gin@setfile`. TeX's head and
+    // foot (a running head, a page number) stand round them. The figure reading, made for the words inside a figure, cannot state
+    // a paragraph, a formula or a citation: its reading of a page of prose is wrong by construction. Told by TeX's own marks: no
+    // glyph of the page a source unit's, and none in a body or a float TeX shipped (bs<n>..be<n>, fs<n>..fe<n>) but an included
+    // graphic's (shown in a form between g<n>a and g<n>b), level or turned; carried to A by the mapping)
+    const para = () => [unitOf('para', 'a paragraph whose word continues on its last line')]
+    /** a page of B: TeX's paragraph in its body, a figure's label inside an inclusion between its lines */
+    const texPage = (): PageSpec => ({
+      lines: [
+        'a paragraph whose word',
+        { text: 'Loss', y: 640, form: true },
+        { text: 'continues on its last line', y: 600 },
+      ],
+      points: [
+        ['bs1', 0],
+        ['g1a', 22],
+        ['g1b', 26],
+        ['be1', 52],
+      ],
+    })
+    const PROSE = [
+      { text: 'Results of the second run', y: 700, form: true },
+      { text: 'are shown in this table', y: 688, form: true },
+    ]
+    const N = PROSE.reduce((k, l) => k + l.text.length, 0)
+    /** a page of B whose body is an included page: a running head TeX set over it, two lines of prose another program set shown
+     *  in the form TeX included between g2a and g2b (with a turned title), the page number TeX set under it; `body`, a line TeX
+     *  set in the body after the inclusion (a caption) */
+    const includedPage = (body?: string): PageSpec => ({
+      lines: [
+        { text: 'Running head', y: 760 },
+        ...PROSE,
+        ...(body ? [{ text: body, y: 640 }] : []),
+        { text: '2', x: 300, y: 60 },
+      ],
+      points: [
+        ['bs2', 12],
+        ['g2a', 12],
+        ['g2b', 12 + N],
+        ['be2', 12 + N + (body?.length ?? 0)],
+      ],
+    })
+    /** B and A of TeX's page and `second` (B's marks, A's none), the turned title at the inclusion's start on both */
+    const run = (second: PageSpec, at = 12) => {
+      const B = docOf([texPage(), second])
+      const { points: _, ...plain } = second
+      const A = docOf([texPage(), plain])
+      for (const D of [B, A]) D.pages[1]!.turned = turnedRun('cell motility', 60, 400, at, true)
+      const ins = instrumentOf(B, para(), [[0, -1, 0], second.lines.map(() => -1)])
+      return locate(ins, A, align(B, A), { pages: rawOf(A) })
+    }
+    /** the second page's prose glyphs (level) that are a figure text's, and its turned title's */
+    const figureInk = (L: ReturnType<typeof run>, from = 12) => {
+      const fig = new Set(L.members.filter((m) => m.figure).map((m) => m.ord))
+      const of = (g: string | null) => g !== null && fig.has(Number(g.split('.')[0]))
+      return [L.groups[1]!.glyphs.slice(from, from + N).filter(of).length, L.groups[1]!.turned.filter(of).length]
+    }
+
+    it('makes none of an included page’s prose and turned title, its head and foot TeX’s; the figure on a page TeX set text on stays', () => {
+      const L = run(includedPage())
+      expect(L.members.filter((m) => m.figure).map((m) => m.plain)).toEqual(['Loss'])
+      expect(figureInk(L)).toEqual([0, 0])
+      expect(L.groups[1]!.turned.every((g) => g === null)).toBe(true)
+      expect(L.stats.made).toMatchObject({ figures: 1, included: 1 })
+    })
+
+    it('makes none of a page pdfpages ships out over an empty body, through no graphic’s marks', () => {
+      const pdfpages: PageSpec = {
+        lines: PROSE,
+        points: [
+          ['bs2', N],
+          ['be2', N],
+        ],
+      }
+      const L = run(pdfpages, 0)
+      expect(L.members.filter((m) => m.figure).map((m) => m.plain)).toEqual(['Loss'])
+      expect(figureInk(L, 0)).toEqual([0, 0])
+      expect(L.stats.made).toMatchObject({ included: 1 })
+    })
+
+    it('reads the figure texts of a page whose body holds a line TeX set (a caption), as it reads them', () => {
+      const L = run(includedPage('Table 2. The second run.'))
+      const [level, turned] = figureInk(L)
+      expect(level).toBeGreaterThan(30)
+      expect(turned).toBe('cell motility'.length)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+
+    it('reads a page of floats TeX added outside its column’s empty body as TeX’s, by the caption it set in a float', () => {
+      // (a two-column page of double floats: \@makecol brackets the column's box alone, empty here, and the floats, a figure of an
+      // included PDF and its caption, stand outside it, inside their own marks fs<n>..fe<n>)
+      const caption = 'Figure 3. The second run.'
+      const floats: PageSpec = {
+        lines: [...PROSE, { text: caption, y: 640 }],
+        points: [
+          ['fs1', 0],
+          ['g2a', 0],
+          ['g2b', N],
+          ['fe1', N + caption.length],
+          ['bs2', N + caption.length],
+          ['be2', N + caption.length],
+        ],
+      }
+      const L = run(floats, 0)
+      expect(figureInk(L, 0)[0]).toBeGreaterThan(30)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+
+    it('reads a page on which a source unit owns a glyph as TeX’s, wherever TeX shipped it (a note outside every body)', () => {
+      const note = 'A note of the paper’s own.'
+      const page: PageSpec = { ...includedPage(), lines: [...includedPage().lines, { text: note, y: 80 }] }
+      const B = docOf([texPage(), page])
+      const { points: _, ...plain } = page
+      const A = docOf([texPage(), plain])
+      const units = [...para(), unitOf('footnote', note)]
+      const L = locate(
+        instrumentOf(B, units, [
+          [0, -1, 0],
+          [-1, -1, -1, -1, 1],
+        ]),
+        A,
+        align(B, A),
+        { pages: rawOf(A) },
+      )
+      expect(figureInk(L)[0]).toBeGreaterThan(30)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+
+    it('reads a glyph TeX shows in a form in its body outside every inclusion’s marks as TeX’s own (a box saved as a form)', () => {
+      // (the marks are TeX's one statement that it included a file: a form XObject no mark brackets, a picture's or a saved box's,
+      // is TeX's text, and the page is read as before)
+      const saved = includedPage()
+      saved.points = saved.points!.filter(([n]) => !/^g/.test(n))
+      const [level, turned] = figureInk(run(saved))
+      expect(level).toBeGreaterThan(30)
+      expect(turned).toBe('cell motility'.length)
+    })
+
+    it('carries TeX’s text to the page of A its own glyphs land on, not to one its included graphic’s glyphs land on', () => {
+      // (the two paginated otherwise: arXiv's page 1 ends with a caption, its page 2 the included PDF alone; our compile set the
+      // caption on page 2 above the inclusion. Page 2 of B is TeX's by its caption, which lands on A's page 1; its included
+      // glyphs land on A's page 2, which holds no glyph TeX set)
+      const caption = 'Figure 2. The included run.'
+      const B = docOf([
+        {
+          lines: ['a paragraph whose word', 'continues on its last line'],
+          points: [
+            ['bs1', 0],
+            ['be1', 48],
+          ],
+        },
+        {
+          lines: [{ text: caption, y: 720 }, ...PROSE],
+          points: [
+            ['bs2', 0],
+            ['g2a', caption.length],
+            ['g2b', caption.length + N],
+            ['be2', caption.length + N],
+          ],
+        },
+      ])
+      const A = docOf([
+        { lines: ['a paragraph whose word', 'continues on its last line', { text: caption, y: 600 }] },
+        { lines: PROSE },
+      ])
+      const units = [...para(), unitOf('caption', caption)]
+      const L = locate(
+        instrumentOf(B, units, [
+          [0, 0],
+          [1, -1, -1],
+        ]),
+        A,
+        align(B, A),
+        { pages: rawOf(A) },
+      )
+      expect(L.groups[1]!.glyphs.slice(0, N).some((g) => g !== null)).toBe(false)
+      expect(L.stats.made).toMatchObject({ included: 1 })
+    })
+
+    it('reads a page on which no body is marked as before: TeX stated nothing of it', () => {
+      const bare = includedPage()
+      delete bare.points
+      const L = run(bare)
+      expect(figureInk(L)[0]).toBeGreaterThan(30)
+      expect(L.stats.made).toMatchObject({ included: 0 })
+    })
+  })
+
+  describe('on a page our compile sets none of, text inside a form has no maker: the original’s ink', () => {
     // (a supplement's page arXiv compiles and our compile never makes: its figure's form holds a row of axis numbers set wide
     // apart and, under them, an axis title whose last word is a symbol with a subscript; outside the form, the figure's caption.
-    // The figure reading makes the title a figure text, its symbol an element, and refuses the numbers (a number is no word).
-    // Born of the glyphs it refused, the row and the title's symbol were one unit, cut by a unit's own line rule: the numbers'
-    // places lost, the symbol moved into the row, and the title left the original's though its row held a translation, its
-    // element's glyphs in the born unit's group and none in its own)
+    // TeX set no text of its own on the page, so the figure reading reads nothing of it (§19.12). Born of the glyphs it left, the
+    // row and the title's symbol were one unit, cut by a unit's own line rule (the numbers' places lost, the symbol moved into the
+    // row): a glyph a form shows is born nowhere)
     const lines = ['a paragraph whose word', 'continues on its last line']
     const para = () => [unitOf('para', 'a paragraph whose word continues on its last line')]
     /** the figure's lines: the numbers at 8 pt, 40 pt apart (a gap of 3.2 of their size), the title under them */
@@ -1095,20 +1282,15 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       expect(L.born.size).toBe(0)
     })
 
-    it('lays a figure text the figure reading makes there with its element: the symbol in the title’s own element group', () => {
-      const { L, g, groupOf } = unset()
-      const title = L.members.find((m) => m.figure && m.unit >= 0)
-      expect(title).toMatchObject({ located: true, figure: true, kind: 'inkfigures' })
-      const content = L.units[title!.unit]!.content
-      expect(content.map((p) => p.t)).toEqual(['text', 'el'])
-      expect(content[0]).toEqual(text('grain size '))
-      const els = [...title!.els.values()].flat()
-      expect(els.map((a) => g(a).u).join('')).toBe('s0')
-      // (its text in its text group, its element in its element group, both a figure's: what the reader turns off when it draws
-      // the title's translation and the element's crop; a group the add-on does not hold leaves the title the original's)
-      for (const a of title!.text) expect(groupOf(a)).toBe(`${title!.ord}.2.t`)
-      for (const a of els) expect(groupOf(a)).toBe(`${title!.ord}.2.e`)
-      expect(L.figureGroups.has(`${title!.ord}.2.e`)).toBe(true)
+    it('makes no figure text of the title there, nor a unit of its symbol: every glyph its form shows in no group', () => {
+      const { L, at, g, groupOf } = unset()
+      expect(L.members.filter((m) => m.figure)).toEqual([])
+      for (const mem of L.members)
+        for (const a of [...mem.text, ...mem.label, ...[...mem.els.values()].flat()])
+          if (a >= at) expect(g(a).form).toBe(false)
+      L.groups[1]!.glyphs.forEach((_, j) => {
+        if (g(at + j).form) expect(groupOf(at + j)).toBeNull()
+      })
     })
 
     it('still makes the glyphs outside any form there a unit: the caption, an ink unit `inkorphan`', () => {
