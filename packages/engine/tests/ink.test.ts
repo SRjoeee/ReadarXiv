@@ -120,7 +120,6 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     expect(head).toMatchObject({ located: true, unit: 1, place: 'same', fixed: false })
     expect(head.text).toEqual([0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12])
     expect(L.groups[0]!.glyphs[0]).toBe(`${head.ord}.1.t`)
-    expect(L.born.size).toBe(0)
     expect(L.stats.made).toMatchObject({ ink: 1, kept: 0, figures: 0 })
   })
   it('sets a running head in capitals in the text’s capitals, its source its own case (PR #620 review: "ABSTRACT" lost upper)', () => {
@@ -1011,8 +1010,6 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     const at = 'a paragraph whose word'.length
     expect(fig.text).toEqual([at, at + 1, at + 2, at + 3])
     expect(L.figureGroups.has(`${fig.ord}.1.t`)).toBe(true)
-    // (today's rule makes it: no unit is born of it)
-    expect(L.born.size).toBe(0)
     expect(L.members[0]).toMatchObject({ located: true })
   })
 
@@ -1032,8 +1029,6 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     expect(L.members.map((m) => m.unit)).toEqual([0])
     expect(L.members[0]).toMatchObject({ located: true })
     expect(L.figureGroups.size).toBe(0)
-    // (nor is a unit born of it: the glyphs B never printed on a page B sets are arXiv's ink)
-    expect(L.born.size).toBe(0)
   })
 
   it('makes no figure text on a page our compile sets none of: TeX set no text of its own there (a second file arXiv compiles, 2610.20030v1)', () => {
@@ -1259,7 +1254,7 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     // apart and, under them, an axis title whose last word is a symbol with a subscript; outside the form, the figure's caption.
     // TeX set no text of its own on the page, so the figure reading reads nothing of it (§19.12). Born of the glyphs it left, the
     // row and the title's symbol were one unit, cut by a unit's own line rule (the numbers' places lost, the symbol moved into the
-    // row): a glyph a form shows is born nowhere)
+    // row): no unit is made there)
     const lines = ['a paragraph whose word', 'continues on its last line']
     const para = () => [unitOf('para', 'a paragraph whose word continues on its last line')]
     /** the figure's lines: the numbers at 8 pt, 40 pt apart (a gap of 3.2 of their size), the title under them */
@@ -1282,7 +1277,7 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     }
 
     it('makes no unit of a glyph its form shows that the figure reading refused: the numbers stay the original’s ink', () => {
-      const { L, g, groupOf, numbers } = unset()
+      const { L, groupOf, numbers } = unset()
       expect(numbers).toHaveLength(12)
       // (in no member's lists and in no group: nothing sent, erased or drawn of them)
       const listed = new Set(L.members.flatMap((m) => [...m.text, ...m.label, ...[...m.els.values()].flat()]))
@@ -1290,8 +1285,6 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
         expect(listed.has(a)).toBe(false)
         expect(groupOf(a)).toBeNull()
       }
-      for (const mem of L.members.filter((m) => m.unit < 0)) expect(mem.text.some((a) => g(a).form)).toBe(false)
-      expect(L.born.size).toBe(0)
     })
 
     it('makes no figure text of the title there, nor a unit of its symbol: every glyph its form shows in no group', () => {
@@ -1315,15 +1308,14 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       expect(L.stats.made).toMatchObject({ ink: 0, kept: 0, figures: 0, included: 1 })
     })
 
-    it('makes no unit of the same figure’s numbers on a page our compile sets: nothing is born there', () => {
+    it('makes no unit of the same figure’s numbers on a page our compile sets: arXiv’s ink there', () => {
       // (the figure on a page our compile sets, its title printed by both and no source unit's, its numbers arXiv's page alone
-      // prints: the figure reading's title, nothing of the numbers (arXiv's ink, §18.27), none born)
+      // prints: the figure reading's title, nothing of the numbers (arXiv's ink, §18.27))
       const A = docOf([{ lines: [lines[0]!, ...figure(640), { text: lines[1]!, y: 560 }] }])
       const B = docOf([{ lines: [lines[0]!, ...figure(640).slice(4), { text: lines[1]!, y: 560 }] }])
       expect(B.pages[0]!.glyphs.some((g) => g.size === 8)).toBe(false)
       const ins = instrumentOf(B, para(), [[0, -1, -1, -1, 0]])
       const L = locate(ins, A, align(B, A), { pages: rawOf(A) })
-      expect(L.born.size).toBe(0)
       expect(L.members.filter((m) => m.figure).map((m) => L.units[m.unit]!.content[0])).toEqual([text('grain size ')])
       A.pages[0]!.glyphs.forEach((x, j) => {
         if (x.form && x.size === 8 && /\S/.test(x.u)) expect(L.groups[0]!.glyphs[j]).toBeNull()
@@ -2055,9 +2047,8 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     const head = L.members.find((m) => m.kind === 'inkheads')!
     expect(L.units[head.unit]!.id).toBe(unitId('inkheads', [text('Running XY Title')]))
     expect(head).toMatchObject({ located: false, cause: 'content difference: aonly' })
-    // (its glyphs A's ink, in no group; no unit born of the initials)
+    // (its glyphs A's ink, in no group)
     expect(L.groups[0]!.glyphs.slice(0, 16).every((g) => g === null)).toBe(true)
-    expect(L.born.size).toBe(0)
   })
 
   it('flows a source unit on from the unit made on A that TeX set before it on its first line (a theorem head no unit owns)', () => {

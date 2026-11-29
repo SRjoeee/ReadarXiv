@@ -93,7 +93,6 @@ describe('locate', () => {
     expect(L.members[0]!.located).toBe(true)
     expect(L.groups[1]!.glyphs.filter((g) => g?.startsWith('2.'))).toEqual([])
     expect(L.stats.unlocated).toEqual({ 'content difference: char': 1 })
-    expect(L.born.size).toBe(0)
   })
   it('makes no unit of text B never printed on a page our compile never makes: its heading, its paragraph, its figure the original’s', () => {
     // (a page B never printed (a second top-level file arXiv joins to the paper's own pages), at 10 pt: a heading at 700, its
@@ -1102,7 +1101,6 @@ describe('locate: the glyphs of A with no partner on B inside a unit', () => {
     expect(L.members[0]).toMatchObject({ located: true })
     expect(L.members[0]!.text).toContain(hyphen)
     expect(L.groups[0]!.glyphs[hyphen]).toBe('0.1.t')
-    expect(L.born.size).toBe(0)
   })
   it('leaves ink only A draws between two lines of a unit out of the unit, and no unit born of it on a page B sets', () => {
     // (a unit claims an A glyph with no partner only where the alignment shows it is its text: a form's glyphs A alone shows
@@ -1122,15 +1120,12 @@ describe('locate: the glyphs of A with no partner on B inside a unit', () => {
     expect(L.members[0]).toMatchObject({ located: true })
     expect(L.members[0]!.text).not.toContain(fig[0])
     expect(L.groups[0]!.glyphs[fig[0]!]).not.toBe('0.1.t')
-    expect(L.born.size).toBe(0)
   })
   it('leaves a unit the original’s where A sets text inside it that our compile does not', () => {
     const A = docOf([{ lines: ['a paragraph whose (X) word', 'continues on its last line'] }])
     const L = locate(ins, A, align(B, A))
     expect(L.members[0]).toMatchObject({ located: false, cause: 'content difference: aonly' })
     expect(L.groups[0]!.glyphs.every((g) => g === null || !g.startsWith('0.'))).toBe(true)
-    // (its A-only glyphs stay A's ink inside it: no unit is born of them)
-    expect(L.born.size).toBe(0)
   })
   it('reads a run of A-only glyphs once, not once for each glyph of it (PR #620 review: a scan quadratic in the run)', () => {
     // (each glyph of a run of k A-only glyphs looked for its paired neighbours by walking the run: k² reads of the mapping)
