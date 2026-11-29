@@ -1294,7 +1294,12 @@ inside the tail, was refused for the network with the whole read let go, and nev
 that proves on no origin is told to the host once a visit with the catalog it was read under (`Host.unproven`): its verdict
 `changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
 from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
-comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. The progress
+comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. A re-open whose
+document PDF.js is still opening when its own source is so refused ends there, the original unavailable (`unreadable`, asked
+again by a retry or by the verdict `changed`, never by itself: the same bytes would be read): PDF.js, which reads a file's end
+before it opens, waits for ever for a range its source refuses, and the pane stood "opening" for good (#713's review; the
+harness's `proven: after a mismatch, a range that fails while PDF.js opens the re-open`). One already open keeps its pages,
+each of chunks proven. The progress
 the left tells is the file's bytes held, each chunk once; the download reads the store's chunks in flight at a time, so that
 a cancel asks nothing after the window under way. The probe counts each origin's asks, bytes, chunks proven and the fault it
 was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by

@@ -202,14 +202,15 @@ describe('the session: the original', () => {
   it("a file remade (the host's server's verdict on the refused layer's catalog): the layer let go, the original opened unpinned, the document followed again", () => {
     const m = composedNow()
     m.feed({ i: 'original.mismatch', t: m.live('original') })
-    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    const pinned = m.live('original')
+    m.feed({ i: 'original.mismatch', t: pinned })
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
     expect(m.has('link')).toBe(false)
-    const pinned = m.live('original')
+    const failed = m.s.original
     // another catalog's verdict: nothing
     m.feed({ i: 'original.changed', catalog: 'e'.repeat(64) })
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
-    expect(m.live('original')).toBe(pinned)
+    expect(m.s.original).toEqual(failed)
     m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
     expect(m.s.layer).toEqual({ s: 'none' })
     expect(m.s.bound).toBeNull()
@@ -218,6 +219,45 @@ describe('the session: the original', () => {
     expect(m.released).toContain(pinned)
     expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
     expect(m.has('link')).toBe(true)
+  })
+  it("after a mismatch, the re-open's own while PDF.js still opens it (its source refused for good: PDF.js waits for ever for the range it asked): the original unavailable, its ticket let go; the verdict 'changed' or a retry opens it again", () => {
+    const pinnedOpening = () => {
+      const m = composedNow()
+      m.feed({ i: 'original.mismatch', t: m.live('original') })
+      const pinned = m.live('original')
+      m.feed({ i: 'original.mismatch', t: pinned })
+      return { m, pinned }
+    }
+    const { m, pinned } = pinnedOpening()
+    expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
+    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: true, retryAt: null })
+    expect(m.released).toContain(pinned)
+    expect(m.has('original')).toBe(false)
+    // (not asked again by itself: the same bytes would be read)
+    m.at(60_000).feed({ i: 'env.online', on: true })
+    expect(m.has('original')).toBe(false)
+    // (PDF.js's own failure of that document, told after it: its ticket gone, dropped)
+    const dropped = m.dropped
+    m.feed({ i: 'original.failed', t: pinned, why: 'network' })
+    expect(m.dropped).toBe(dropped + 1)
+    // the host's verdict 'changed' (the file remade): the original read again from every origin, the document followed again
+    m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false })
+    expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
+    expect(m.has('link')).toBe(true)
+    // any other verdict: the reader's retry asks both again
+    const other = pinnedOpening().m
+    other.feed({ i: 'cmd.retry' })
+    expect(other.s.original).toMatchObject({ s: 'opening', pin: true })
+    expect(other.has('original')).toBe(true)
+    expect(other.s.layer).toEqual({ s: 'none' })
+    // (a re-open whose document had opened keeps it: its pages are of chunks proven)
+    const open = composedNow()
+    open.feed({ i: 'original.mismatch', t: open.live('original') })
+    const t = open.live('original')
+    open.feed({ i: 'original.opened', t, pages: 4, bytes: 9 }, { i: 'original.mismatch', t })
+    expect(open.s.original).toMatchObject({ s: 'open', pin: true })
+    expect(open.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
   })
   it("a verdict while the layer is not refused for a mismatch: nothing (the host's word is on a refusal alone)", () => {
     const m = composedNow()

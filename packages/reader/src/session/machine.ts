@@ -746,7 +746,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'original.mismatch':
       // the tab's bytes are not the layer's: our copy for both panes, once; a second mismatch refuses the layer
       if (s.original.s !== 'failed' && x.t === s.original.t) {
-        if (s.original.pin)
+        if (s.original.pin) {
           s.layer = {
             s: 'refused',
             why: 'mismatch',
@@ -754,7 +754,14 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
             timer: null,
             ...(s.layer.s === 'ready' ? { catalog: s.layer.catalog.sha256 } : {}),
           }
-        else {
+          // (its document still opening: its source is refused for good and PDF.js waits for ever for the range it asked, so
+          // the ticket ends, the original unavailable as a failure that is not the network's (the same bytes would be read
+          // again): a retry or the host's verdict that the file was remade opens it again. One already open keeps its pages)
+          if (s.original.s === 'opening') {
+            s.original = { s: 'failed', why: 'unreadable', pin: true, retryAt: null, timer: null, tries: 1 }
+            s.gate = { open: true, timer: null }
+          }
+        } else {
           s.original = { s: 'opening', t: '', pin: true, loaded: 0, total: 0 }
           if (s.layer.s === 'ready') s.layer = { ...s.layer, composed: null, open: false }
         }
