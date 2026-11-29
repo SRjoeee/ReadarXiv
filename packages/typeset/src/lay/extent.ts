@@ -97,23 +97,36 @@ function itemBox(it: Item, y: number, lx: number, metrics: Metrics): Box | null 
   ]
 }
 
-/** a laid member's extent on its page, or none (not laid, nothing drawn) */
-export function extentOf(m: Laid, metrics: Metrics): Box | undefined {
+const union = (e: Box | null, b: Box): Box =>
+  e ? [Math.min(e[0], b[0]), Math.min(e[1], b[1]), Math.max(e[2], b[2]), Math.max(e[3], b[3])] : b
+
+/** each laid line's extent on its page, in its member's `lines` order (null: the line draws nothing), or none (not laid): what
+ *  a preview's seam reads of the lines at a page's or a column's break, where the member's one box spans both of its parts */
+export function lineExtentsOf(m: Laid, metrics: Metrics): (Box | null)[] | undefined {
   if (m.state !== 'laid') return undefined
-  let e: Box | null = null
-  for (const [y, lx, , items] of m.lines)
+  return m.lines.map(([y, lx, , items]) => {
+    let e: Box | null = null
     for (const it of items) {
       const b = itemBox(it, y, lx, metrics)
-      if (!b) continue
-      e = e ? [Math.min(e[0], b[0]), Math.min(e[1], b[1]), Math.max(e[2], b[2]), Math.max(e[3], b[3])] : b
+      if (b) e = union(e, b)
     }
+    return e
+  })
+}
+
+/** a laid member's extent on its page, or none (not laid, nothing drawn): its lines' extents' union */
+export function extentOf(m: Laid, metrics: Metrics): Box | undefined {
+  let e: Box | null = null
+  for (const b of lineExtentsOf(m, metrics) ?? []) if (b) e = union(e, b)
   return e ?? undefined
 }
 
-/** each laid member with its extent stated (a member it states none of as it was) */
+/** each laid member with its extent and its lines' extents stated (a member it states none of as it was) */
 export function withExtents(members: readonly Laid[], metrics: Metrics): Laid[] {
   return members.map((m) => {
-    const extent = extentOf(m, metrics)
-    return extent ? { ...m, extent } : m
+    const lineExtents = lineExtentsOf(m, metrics)
+    let extent: Box | null = null
+    for (const b of lineExtents ?? []) if (b) extent = union(extent, b)
+    return extent && lineExtents ? { ...m, extent, lineExtents } : m
   })
 }
