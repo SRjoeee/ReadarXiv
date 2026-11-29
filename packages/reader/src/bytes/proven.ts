@@ -16,12 +16,14 @@
 //   chunk that disagrees refuses the source (`digest`). No Content-Range and no ETag is read: the length is the head's, or the
 //   answer's Content-Length before it, or where its body ends.
 // - **Origins in order.** An origin is left at its first fault (`OriginFault`): the fetch rejected, nothing for STALL_MS, a
-//   status other than 200 to the whole and 206 to a range, a body of another length than the file's or the range's, a chunk that
-//   does not prove. Its requests are let go, and what is not yet held is asked of the next origin as ONE Range, from the first
+//   status other than 200 to the whole and 206 to a range, a body of another length than the file's or the range's (a 416 to a
+//   range is one: the file is shorter than the range's end), a chunk that does not prove. Its requests are let go, and what is
+//   not yet held is asked of the next origin as ONE Range, from the first
 //   chunk not held to the last (the tail's start where the tail is in), each chunk proven as it comes; an origin left is never
 //   asked again by this source. While the browser says it is offline a network failure leaves no origin: the same one is asked
 //   again once it is online. Before any head, a 404 of an origin after the first is "not yet" (the host's own server, whose copy
-//   is not stored yet), asked again after the pause; the first origin's 404 before any byte is the paper not there (`missing`).
+//   is not stored yet), asked again after the pause; the first origin's 404 to the whole file before any byte is the paper not
+//   there (`missing`).
 //   The last origin is asked again as the ranged source asks (RANGE_TRIES, the pause; for as long as an owner that keeps
 //   reading reads), then the source is refused: `digest` where a chunk disagreed there or its file is of another length than
 //   the head's (the chunk named: the host's report reads it), else the network's.
@@ -29,7 +31,9 @@
 //   taken, so that every chunk handed on was proven by the source that read it. One the store let go is asked again of the
 //   origin read now, by one Range for each run of them a read waits on, and compared again (with the head's digest, or with
 //   its first reading).
-// - `whole()` is the file, [0, its length) through the same chunks, once the head's facts are given: the PDF download.
+// - `whole()` is the file, [0, its length) through the same chunks, once the head's facts are given: the PDF download, read the
+//   store's chunks in flight at a time, so that a cancel asks nothing after the window under way.
+// - The progress told is the file's bytes held, each chunk once, never past its length.
 import { CHUNK, rangeOf, TAIL_CHUNKS } from './chunk.ts'
 import {
   browserOnline,
@@ -47,7 +51,7 @@ import {
   type Bound,
   type Timers,
 } from './source.ts'
-import { type ChunkStore, chunkStore } from './store.ts'
+import { CHUNKS_IN_FLIGHT, type ChunkStore, chunkStore } from './store.ts'
 
 /** an origin of the original: the counters' name for it, and its address (absolute, or a path of the host's own server) */
 export interface Origin {
@@ -81,7 +85,8 @@ interface ProvenOptions {
   keepReading?: () => boolean
   /** told once, as the file's length is first learnt (before the head: its answer's Content-Length, or its body's end) */
   onBound?: (b: Bound) => void
-  /** told the bytes received so far, as they come */
+  /** told the bytes of the file held so far, as its chunks come (each chunk once: what a failover or the tail asked again of
+   *  it is no progress), never past its length */
   onProgress?: (loaded: number) => void
   timers?: Timers
   online?: Online
@@ -154,6 +159,8 @@ export function provenSource(o: ProvenOptions): ProvenSource {
   /** the last origin's failures in a row since a chunk came from it; before the head, a later origin's 404s in a row */
   let tries = 0
   let notYet = 0
+  /** the bytes of the chunks held (the progress told) */
+  let held = 0
   const length = Promise.withResolvers<number>()
   length.promise.catch(() => {})
   if (total !== null) length.resolve(total)
@@ -375,8 +382,9 @@ export function provenSource(o: ProvenOptions): ProvenSource {
     if (r.status !== (f.whole ? 200 : 206)) {
       cancel()
       const gone = r.status === 404 || r.status === 410
-      // (before any head: the first origin's 404 before any byte is the paper not there; a later origin's is not yet)
-      if (gone && !facts && f.k === 0 && counts.bytes === 0) {
+      // (before any head: the first origin's 404 to the whole file before any byte is the paper not there; a later origin's is
+      // not yet; a 404 to the tail's range, the whole file answered, is a fault of its origin's)
+      if (gone && !facts && f.k === 0 && f.whole && counts.bytes === 0) {
         refuse('missing', `${origin.name} has no such file (${r.status})`)
         return
       }
@@ -387,6 +395,12 @@ export function provenSource(o: ProvenOptions): ProvenSource {
             stop(g)
           }
         later(f.k, pause(++notYet))
+        return
+      }
+      // (a range out of the origin's file, RFC 9110 §15.5.17: the file is shorter than the range's end, which is inside the
+      // length known, the head's or the first told; whichever of the two answers comes first)
+      if (r.status === 416 && !f.whole) {
+        fault(f, 'length', `a range out of the file (416): it is shorter than the ${total} bytes`, { other: !!facts })
         return
       }
       const passing = r.status >= 500 || r.status === 408 || r.status === 429 || (gone && counts.bytes > 0)
@@ -431,11 +445,6 @@ export function provenSource(o: ProvenOptions): ProvenSource {
       const value = piece.value
       counts.bytes += value.byteLength
       countsOf(f.k).bytes += value.byteLength
-      try {
-        o.onProgress?.(counts.bytes)
-      } catch {
-        /* the listener's own */
-      }
       for (let off = 0; off < value.byteLength; ) {
         const limit = f.end ?? total
         if (limit !== null && f.at >= limit) {
@@ -510,6 +519,13 @@ export function provenSource(o: ProvenOptions): ProvenSource {
       if (!seen.has(i)) {
         seen.set(i, d)
         from.set(i, f.k)
+        // (the file's bytes held so far: a chunk counted once, whatever origin and request brought it, however often)
+        held += bytes.byteLength
+        try {
+          o.onProgress?.(held)
+        } catch {
+          /* the listener's own */
+        }
       }
       if (facts) proveOne(i)
       if (f.k === last) tries = 0
@@ -642,7 +658,15 @@ export function provenSource(o: ProvenOptions): ProvenSource {
       })
       cancelled.catch(() => {})
       await Promise.race([known.promise, cancelled])
-      return Promise.race([read(0, total as number), cancelled])
+      // (read the store's chunks in flight at a time: a cancelled download asks nothing of the file after the window under
+      // way, where the store let its chunks go)
+      const t = total as number
+      const out = new Uint8Array(t)
+      for (let a = 0; a < t; a += CHUNKS_IN_FLIGHT * CHUNK) {
+        if (signal.aborted) throw signal.reason
+        out.set(await Promise.race([read(a, Math.min(t, a + CHUNKS_IN_FLIGHT * CHUNK)), cancelled]), a)
+      }
+      return out
     },
   }
   if (!dead) {

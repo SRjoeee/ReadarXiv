@@ -18,16 +18,24 @@ import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 
 /** each source the reader made, by its factory, with the options it was given */
 const { made } = vi.hoisted(() => ({
-  made: [] as { kind: 'proven' | 'ranged'; options: Record<string, unknown> }[],
+  made: [] as { kind: 'proven' | 'ranged'; options: Record<string, unknown>; reads?: [number, number][] }[],
 }))
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
   ...(await real<object>()),
   loadKit: () => new Promise(() => {}),
 }))
-/** a source that answers no read: its refusal the test's to tell; its counts one ask of each origin it was given */
-const standIn = (origins: readonly Origin[] = []) => ({
-  read: () => new Promise<Uint8Array>(() => {}),
-  bound: null,
+/** a source that answers no read (each one recorded in `reads`): its refusal the test's to tell; its length the facts it was
+ *  given, as the proven source's is; its counts one ask of each origin it was given */
+const standIn = (
+  origins: readonly Origin[] = [],
+  facts: { bytes: number } | null = null,
+  reads: [number, number][] = [],
+) => ({
+  read: (begin: number, end: number) => {
+    reads.push([begin, end])
+    return new Promise<Uint8Array>(() => {})
+  },
+  bound: facts ? { total: facts.bytes, etag: null } : null,
   refusal: null,
   abort() {},
   prove: async () => true,
@@ -42,9 +50,10 @@ const standIn = (origins: readonly Origin[] = []) => ({
 })
 vi.mock('../src/bytes/proven.ts', async (real) => ({
   ...(await real<object>()),
-  provenSource: (options: { origins: readonly Origin[] }) => {
-    made.push({ kind: 'proven', options })
-    return standIn(options.origins)
+  provenSource: (options: { origins: readonly Origin[]; facts?: { bytes: number } | null }) => {
+    const reads: [number, number][] = []
+    made.push({ kind: 'proven', options, reads })
+    return standIn(options.origins, options.facts ?? null, reads)
   },
 }))
 vi.mock('../src/bytes/source.ts', async (real) => ({
@@ -71,11 +80,14 @@ const CATALOG = at(HEAD),
 const ORIGINAL = (read('head', HEAD, CATALOG.sha256) as Head).original
 const ONE: Origin = { name: 'one', url: 'https://one.test/pdf/2600.00001v1' }
 const TWO: Origin = { name: 'two', url: '/two/2600.00001v1.pdf' }
-const docOf = (rev: number): Doc =>
+/** the same head under another catalog: its bytes and a newline (a layer made again) */
+const TWIN = new Uint8Array([...HEAD, 10])
+const TWIN_CATALOG = at(TWIN)
+const docOf = (rev: number, catalog = CATALOG): Doc =>
   paperDoc({
     rev,
     prepare: prepareOf({ state: 'done', units: UNIT_REFS }),
-    layer: layerOf({ catalog: CATALOG, units: UNIT_REFS, stale: false }),
+    layer: layerOf({ catalog, units: UNIT_REFS, stale: false }),
     targets: { de: runOf({ state: 'done', units: UNIT_REFS }) },
   })
 
@@ -83,6 +95,7 @@ const docOf = (rev: number): Doc =>
 function server() {
   const objects = new Map<string, Uint8Array>([
     [CATALOG.path, HEAD],
+    [TWIN_CATALOG.path, TWIN],
     [(UNIT_REFS[0] as { path: string }).path, UNITS],
   ])
   const streams: ReadableStreamDefaultController<Uint8Array>[] = []
@@ -203,6 +216,38 @@ describe("the original from a host's origins: the proven source", () => {
     expect(made[2]?.options).toMatchObject({ origins: [ONE, TWO], facts: null })
     expect(r.state().layer.s).not.toBe('refused')
     expect(s.follows).toBeGreaterThan(follows)
+  })
+
+  it("the first read asked at once ends at the file's last byte: the re-open after a mismatch knows the length of a file shorter than a chunk", async () => {
+    await opened(server(), { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    refuse(0, 0)
+    await pass()
+    expect(ORIGINAL.bytes).toBeLessThan(65536)
+    expect(made.map((x) => x.reads?.[0])).toEqual([
+      [0, 65536],
+      [0, ORIGINAL.bytes],
+    ])
+  })
+
+  it("a verdict that comes after the layer was retried and another catalog read lets that catalog's head stay", async () => {
+    const s = server()
+    let verdict: (v: 'changed') => void = () => {}
+    const unproven = vi.fn(() => new Promise<'changed'>((r) => (verdict = r)))
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven })
+    refuse(0, 2)
+    await pass()
+    refuse(1, 2)
+    await pass()
+    expect(unproven).toHaveBeenCalledTimes(1)
+    // (the reader's retry, and our server's document naming another catalog: its head read)
+    r.do({ do: 'retry' })
+    await pass()
+    s.tell(docOf(2, TWIN_CATALOG))
+    await pass(2000)
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+    verdict('changed')
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
   })
 
   it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer', async () => {

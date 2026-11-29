@@ -1283,11 +1283,14 @@ chunk that disagrees refuses the source: both panes are opened again on the orig
 again) with the head's facts, every chunk compared before it is given. The composed document, the download (§11.12) and the
 host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
 rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
-or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
-bytes; the last origin is asked again as a ranged source asks. A chunk that proves on no origin is told to the host once a
-visit with the catalog it was read under (`Host.unproven`): its verdict `changed` (the host's server read that chunk itself and
-found the file remade) lets the layer go, reads the original again from every origin and follows the document again; any
-other verdict leaves the layer refused `mismatch`. The probe counts each origin's asks, bytes, chunks proven and the fault it
+or the range's, a 416 to a range (a file shorter than the range's end), a chunk that does not prove), and what is not held is
+asked of the next origin as one Range of chunk-aligned bytes; the last origin is asked again as a ranged source asks. A chunk
+that proves on no origin is told to the host once a visit with the catalog it was read under (`Host.unproven`): its verdict
+`changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
+from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
+comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. The progress
+the left tells is the file's bytes held, each chunk once; the download reads the store's chunks in flight at a time, so that
+a cancel asks nothing after the window under way. The probe counts each origin's asks, bytes, chunks proven and the fault it
 was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by
 ranges as before, our copy after a mismatch.
 

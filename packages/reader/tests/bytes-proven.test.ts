@@ -32,7 +32,8 @@ const altered = (i: number, file = FILE) => {
 type Answer =
   | 'reject'
   | { status: number; body?: Uint8Array }
-  | { file: Uint8Array; manual?: boolean; length?: number | null }
+  /** `held`: the answer's head given only once it resolves */
+  | { file: Uint8Array; manual?: boolean; length?: number | null; held?: Promise<void> }
 interface Ask {
   url: string
   /** the Range header as sent, or null */
@@ -72,6 +73,8 @@ function scripted(plan: (a: Ask) => Answer) {
         status: answer.status,
         headers: { ...lie, 'content-length': String(answer.body?.length ?? 0) },
       })
+    if (answer.held) await answer.held
+    if (signal?.aborted) throw signal.reason
     const m = range ? /^bytes=(\d+)-(\d+)$/.exec(range) : null
     if (range && !m) throw new Error(`not a range of bytes: ${range}`)
     const body = m ? answer.file.slice(Number(m[1]), Number(m[2]) + 1) : answer.file
@@ -497,6 +500,76 @@ describe('the proven source: the network, the download, the edges', () => {
     await expect(src.read(0, CHUNK)).rejects.toMatchObject({ kind: 'gone' })
     const other = provenSource({ fetch: scripted(() => ({ file: FILE })).fetch, origins: [ONE], facts: FACTS })
     await expect(other.read(0, FILE.length + 1)).rejects.toMatchObject({ kind: 'bytes' })
+  })
+
+  it("the progress told is the file's bytes held: a failover's bytes and the tail's overlap never count past the file's length", async () => {
+    const net = scripted((a) => (a.url === ONE.url && !a.range ? { file: altered(2) } : { file: FILE }))
+    const told: number[] = []
+    const src = provenSource({ fetch: net.fetch, origins: [ONE, TWO], facts: FACTS, onProgress: (n) => told.push(n) })
+    const reads = everyChunk(src)
+    await settle()
+    allRight(reads)
+    expect(net.of(TWO)).toHaveLength(1)
+    expect(Math.max(...told)).toBe(FILE.length)
+    expect(told.at(-1)).toBe(FILE.length)
+    expect(src.counts.bytes).toBeGreaterThan(FILE.length)
+  })
+
+  it("a 404 to the tail's range is a fault of its origin, never the paper not there", async () => {
+    const net = scripted((a) =>
+      a.url === ONE.url ? (a.range ? { status: 404 } : { file: FILE, manual: true }) : { file: FILE },
+    )
+    const src = provenSource({ fetch: net.fetch, origins: [ONE, TWO] })
+    const c0 = watch(src, 0, CHUNK)
+    await settle()
+    expect(src.refusal).toBeNull()
+    expect(src.proven.origins.one?.left).toBe('status')
+    allRight([c0])
+    expect(net.of(TWO)).toHaveLength(1)
+  })
+
+  it('a 416 to a range is a file shorter than the head names, whichever answer comes first: on the last origin the digest, its chunk named', async () => {
+    // (the file remade four chunks long, the head's seven: its tail's range out of it, answered before the whole GET's head)
+    const SHORT = bytesOf(3 * CHUNK + 500, 4)
+    let go: () => void = () => {}
+    const held = new Promise<void>((r) => (go = r))
+    const net = scripted((a) => (a.range ? { status: 416 } : { file: SHORT, held }))
+    const src = provenSource({ fetch: net.fetch, origins: [ONE], facts: FACTS })
+    const c0 = watch(src, 0, CHUNK)
+    await settle()
+    go()
+    await settle()
+    expect(c0.error).toMatchObject({ kind: 'digest', chunk: 0 })
+    expect(src.proven.origins.one?.left).toBe('length')
+    // (and on an origin before the last: that origin left for its length)
+    const two = scripted((a) =>
+      a.url === ONE.url ? (a.range ? { status: 416 } : { file: SHORT, held }) : { file: FILE },
+    )
+    const next = provenSource({ fetch: two.fetch, origins: [ONE, TWO], facts: FACTS })
+    const reads = everyChunk(next)
+    await settle()
+    allRight(reads)
+    expect(next.proven.origins.one?.left).toBe('length')
+  })
+
+  it('a download cancelled reads no more of the file: the chunks the store let go asked a window at a time, none after the cancel', async () => {
+    const BIG = bytesOf(40 * CHUNK, 8)
+    const facts = { bytes: BIG.length, chunks: chunkDigests(BIG) }
+    const net = scripted((a) => (a.range ? { file: BIG } : { file: BIG, manual: true }))
+    const src = provenSource({ fetch: net.fetch, origins: [ONE], facts, store: chunkStore(3 * CHUNK) })
+    await settle()
+    ;(net.asks[0] as Ask).feed(BIG.length, 16_384)
+    await settle()
+    expect(net.asks).toHaveLength(2)
+    const cancel = new AbortController()
+    const w = src.whole(cancel.signal)
+    w.catch(() => {})
+    await new Promise((r) => setTimeout(r, 0))
+    cancel.abort()
+    await expect(w).rejects.toBeDefined()
+    await settle()
+    const asked = net.asks.slice(2).map((a) => a.range)
+    expect(asked).toEqual([`bytes=0-${16 * CHUNK - 1}`])
   })
 
   it("a read made before the length is known ends at the file's last byte (a file shorter than a chunk)", async () => {

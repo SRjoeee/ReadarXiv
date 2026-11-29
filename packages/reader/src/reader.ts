@@ -733,7 +733,11 @@ export function openReader(
       .then(() => ask({ catalog: c, chunk: e.chunk ?? 0 }))
       .then(
         (verdict) => {
+          // (a verdict on the layer the session still holds refused under that catalog alone: one that comes after a retry
+          // read another catalog leaves that catalog's head, as the session leaves its layer)
+          const l = rt.state.layer
           if (closed || verdict !== 'changed') return
+          if (l.s !== 'refused' || l.why !== 'mismatch' || l.catalog !== c.sha256) return
           head = null
           rt.input({ i: 'original.changed', catalog: c.sha256 })
         },
@@ -821,8 +825,9 @@ export function openReader(
       })
       if (proven) provens.push(proven)
       original = { source, doc: null, url, proven }
-      // (the first range out at once, before PDF.js is in: the open's first read takes it from the store)
-      source.read(0, CHUNK).catch(() => {})
+      // (the first range out at once, before PDF.js is in: the open's first read takes it from the store; to the file's last
+      // byte where the source knows a length shorter than a chunk, as the open asks it)
+      source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
       let task: ReturnType<typeof openRanged> | null = null
       void ready.then(async (k) => {
         if (signal.aborted) return
