@@ -856,7 +856,18 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   once, never a hole of 0.4 s; so does a run's capsule wanted again while it is still leaving (R4, 2026-11-12).
 - **Which refusals last** is one table, the session's (`LASTING`: no source, not found, cannot be prepared, too large, a
   version this reader cannot read); the chrome's is made from it. A layer the reader could not use (an object not its bytes,
-  a layer refused by the side) is passing: a retry asks again.
+  a layer refused by the side) is passing: a retry asks again. The retry reads the layer the document held names again from
+  it (`session/machine.ts` `cmd.retry`), its head asked anew (the reader reads a catalog's head once at a time, not once a
+  visit), and goes on from it: a follow tells no document that is not newer, and our server's record need not change for a
+  refusal that was the tab's own (a mismatch, an object the network failed, a composed document that failed), so a retry that
+  waited for a newer document left the layer at none, and one under a newer document of the same catalog read no head:
+  nothing laid again in either (the harness's `reader: a head the network failed to bring`). A document that names no layer
+  leaves the retry's layer none, the open asking for what the paper lacks. A head read for a catalog the session has let go
+  meanwhile is let go too (never the reader's head, never proven against the original: a late one proved the file shown
+  against a layer no longer held); an object held to its digest that format's read refuses as a head refuses the layer
+  `broken`, which a retry asks again (it stood ready with no head, and no refusal); and a part read after the layer's head
+  was read again places the contents' headings by its catalog (it compared the head object, another after a retry, and a
+  jump went to the heading's page alone).
 - **Failed passages on the website.** A failed passage is a unit of the layer shown that the toggles show translated and
   that holds no translation once the target's run has failed: a row that is none, or no row at all (our server writes no
   row for what a failed attempt did not translate, and an attempt our server ends itself writes none). They are counted over
@@ -1308,11 +1319,20 @@ that proves on no origin is told to the host once a visit with the catalog it wa
 `changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
 from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
 comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. A re-open whose
-document PDF.js is still opening when its own source is so refused ends there, the original unavailable (`unreadable`, asked
-again by a retry or by the verdict `changed`, never by itself: the same bytes would be read): PDF.js, which reads a file's end
-before it opens, waits for ever for a range its source refuses, and the pane stood "opening" for good (#713's review; the
-harness's `proven: after a mismatch, a range that fails while PDF.js opens the re-open`). One already open keeps its pages,
-each of chunks proven. The progress
+own source is so refused ends there, its document let go, the original unavailable (`unreadable`, asked again by a retry or
+by the verdict `changed`, never by itself: the same bytes would be read), whether PDF.js is still opening its document or has
+opened it: PDF.js waits for ever for a range its source refuses, the open of a file's end (the pane stood "opening" for good:
+#713's review; the harness's `proven: after a mismatch, a range that fails while PDF.js opens the re-open`), or, once it is
+open, a page whose chunks it has not read, on both panes (one kept open with its pages left such a page blank for good: the
+harness's `proven: after a mismatch, the re-open's own once its document is open`). A document let go (the original opened
+again, a composed document replaced) is destroyed on a worker left to it (`pdfjs/kit.ts` `retire`), and the next document of
+its role opens on a worker of its own at once: PDF.js 6.3.289's destroy waits for its worker to end every task, and a task
+that waits on a range when its document is destroyed never ends (its ChunkedStreamManager, once aborted, answers a request in
+transit as aborted and asks it again of nobody), so the release that waited on it kept the original opened again after a
+mismatch from ever opening (the same harness check; seen with no range of the reader's unanswered: the range in transit inside
+PDF.js). The worker left ends once that destroy settles, once the next document of its role has opened, or at the reader's
+close; a destroy that never settled leaves that document's fonts in the page's set, PDF.js clearing them once its worker
+answers. The progress
 the left tells is the file's bytes held, each chunk once; the download reads the store's chunks in flight at a time, so that
 a cancel asks nothing after the window under way. The probe counts each origin's asks, bytes, chunks proven and the fault it
 was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by

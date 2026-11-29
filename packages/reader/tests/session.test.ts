@@ -250,14 +250,78 @@ describe('the session: the original', () => {
     other.feed({ i: 'cmd.retry' })
     expect(other.s.original).toMatchObject({ s: 'opening', pin: true })
     expect(other.has('original')).toBe(true)
-    expect(other.s.layer).toEqual({ s: 'none' })
-    // (a re-open whose document had opened keeps it: its pages are of chunks proven)
-    const open = composedNow()
-    open.feed({ i: 'original.mismatch', t: open.live('original') })
-    const t = open.live('original')
-    open.feed({ i: 'original.opened', t, pages: 4, bytes: 9 }, { i: 'original.mismatch', t })
-    expect(open.s.original).toMatchObject({ s: 'open', pin: true })
-    expect(open.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    // (the layer the document held names read again from it: its head asked anew)
+    expect(other.s.layer).toMatchObject({ s: 'ready', catalog: CATALOG, head: null })
+  })
+  it("after a mismatch, the re-open's own once its document has opened (its source refused for good: a page whose chunks PDF.js has not read would wait for ever): the original unavailable, its ticket let go; a retry or the verdict 'changed' opens it again", () => {
+    const pinnedOpen = () => {
+      const m = composedNow()
+      m.feed({ i: 'original.mismatch', t: m.live('original') })
+      const pinned = m.live('original')
+      m.feed({ i: 'original.opened', t: pinned, pages: 4, bytes: 9 })
+      expect(m.s.original).toMatchObject({ s: 'open', pin: true })
+      m.feed({ i: 'original.mismatch', t: pinned })
+      return { m, pinned }
+    }
+    const { m, pinned } = pinnedOpen()
+    expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
+    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: true, retryAt: null })
+    expect(m.released).toContain(pinned)
+    expect(m.has('original')).toBe(false)
+    // (not asked again by itself: the same bytes would be read)
+    m.at(60_000).feed({ i: 'env.online', on: true })
+    expect(m.has('original')).toBe(false)
+    // the reader's retry: both asked again, the original with a ticket of its own
+    m.feed({ i: 'cmd.retry' })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: true })
+    expect(m.live('original')).not.toBe(pinned)
+    expect(m.s.layer).toMatchObject({ s: 'ready', catalog: CATALOG, head: null })
+    // the host's verdict 'changed': the original read again from every origin
+    const other = pinnedOpen().m
+    other.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
+    expect(other.s.original).toMatchObject({ s: 'opening', pin: false })
+    expect([...resources(other.s).values()]).toContainEqual({ slot: 'original', pin: false })
+  })
+  it("the reader's retry of a layer refused for a passing cause, the document held naming it: the layer read again from that document (its head asked again), none waiting for a newer one, which our server need not write", () => {
+    const fails: ((m: ReturnType<typeof machine>) => void)[] = [
+      (m) => {
+        m.feed({ i: 'original.mismatch', t: m.live('original') })
+        m.feed({ i: 'original.mismatch', t: m.live('original') })
+      },
+      (m) => m.feed({ i: 'composed.failed', t: m.live('composed') }),
+      (m) => m.feed({ i: 'object.refused', digest: CATALOG.sha256, why: 'network' }),
+    ]
+    for (const fail of fails) {
+      const m = composedNow()
+      fail(m)
+      const why = m.s.layer.s === 'refused' ? m.s.layer.why : m.s.layer.s
+      expect([why, m.has('link')]).toEqual([why, false])
+      m.feed({ i: 'cmd.retry' })
+      expect([why, m.s.layer]).toMatchObject([why, { s: 'ready', catalog: CATALOG, head: null, composed: null }])
+      // (the code again once the gate is open, then the catalog wanted: its head read anew)
+      m.feed({ i: 'code.loaded', t: m.live('code') })
+      expect([why, wanted(m.s)]).toEqual([why, [CATALOG]])
+      expect([why, m.has('link')]).toEqual([why, true])
+      // a newer document of the same catalog after it keeps that layer
+      m.feed({ i: 'paper', t: m.live('link'), doc: ready(2) })
+      expect([why, m.s.layer]).toMatchObject([why, { s: 'ready', catalog: CATALOG, head: null }])
+    }
+    // (a document that names no layer: the retry's layer is none, the open asking for what the paper lacks)
+    const none = machine()
+    none.feed(
+      { i: 'original.opened', t: none.live('original'), pages: 4, bytes: 9 },
+      { i: 'panes.drawn' },
+      {
+        i: 'paper',
+        t: none.live('link'),
+        doc: doc(1, {
+          prepare: prepareOf({ state: 'failed', why: 'internal', retryAt: null, stage: null, units: [] }),
+        }),
+      },
+    )
+    expect(none.s.layer).toMatchObject({ s: 'refused', why: 'unreachable' })
+    none.feed({ i: 'cmd.retry' })
+    expect(none.s.layer).toEqual({ s: 'none' })
   })
   it("a verdict while the layer is not refused for a mismatch: nothing (the host's word is on a refusal alone)", () => {
     const m = composedNow()
