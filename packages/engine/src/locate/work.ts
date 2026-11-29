@@ -3,7 +3,7 @@
 // the types of what locate states (Member, Located, Place); and the names two or more phase files read.
 import type { El, Ink, Label, Line, LinkBorder, Piece, Room, Style } from '@readarxiv/format'
 import type { Mapping } from '../align/align.ts'
-import { setPagesOf } from '../align/align.ts'
+import { setPagesOf, textPagesOf } from '../align/align.ts'
 import type { Doc, DocGlyph } from '../doc.ts'
 import type { PageInk } from '../ink.ts'
 import type { Instrument, InstrumentUnit, PieceClass, TexFrame } from '../instrument.ts'
@@ -362,6 +362,8 @@ export interface Index {
   readonly turnedOf: ReadonlyMap<number, [number, number][]>
   /** the A pages our compile sets (setPagesOf) */
   readonly setA: readonly boolean[]
+  /** the A pages on which TeX set text of its own (textPagesOf): on any other, no figure text is made (ink.ts) */
+  readonly textA: readonly boolean[]
   /** the faces of one pitch, read off A's glyphs (facts.ts fixedFacesOf) */
   readonly fixedFaces: ReadonlySet<string>
   /** each A page's text frame as TeX shipped it (framesOnA) */
@@ -557,6 +559,9 @@ export function open(
   }
   // (the A pages our compile sets: a page with a glyph paired with B's, or a turned one (setPagesOf))
   const setA = setPagesOf(m)
+  // (the A pages on which TeX set text of its own: a glyph paired with one of a B page that holds a unit's glyph, or one TeX
+  // shipped in a body or a float that is no included graphic's)
+  const textA = textPagesOf(ins, m)
   // (the faces of one pitch, read off A's glyphs (facts.ts fixedFacesOf): what the artefacts read a unit's text by)
   const fixedFaces = fixedFacesOf(inkA.pages.flatMap((pg) => pg.glyphs))
   // (each A page's text frame as TeX shipped it, B's carried onto A by its partners)
@@ -584,6 +589,7 @@ export function open(
       boxesOf,
       turnedOf,
       setA,
+      textA,
       fixedFaces,
       framesA,
       paintedA,

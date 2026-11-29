@@ -48,6 +48,13 @@ import { type FloatLine, inkLeft, ledgerOf, type TodayPage, type TodayPiece, typ
  *  no figure glyph: never a unit, never sent, erased or lit, the page's ink where it stands */
 const ARXIV_INK = 'a'
 
+/** the owner the figure reading's input gives every glyph, level and turned, of a page on which TeX set no text of its own
+ *  (align.ts textPagesOf: a page of a PDF the "source" includes whole, pdfpages' \includepdf, a full page of a PDF of text, a
+ *  page arXiv joins from a file our compile never makes): the figure reading, made for the words inside a figure, cannot state
+ *  the paragraphs, formulas and citations of a page of prose, so the page is the original's, no figure text made of it, the
+ *  labels of a figure that page holds alone among them (PDF-READER §19.12) */
+const INCLUDED = 'i'
+
 /** a figure text's anchor as an alignment: its start's, its centre's, its end's (Placed.align) */
 const ALIGN_OF = { start: 'l', centre: 'c', end: 'r' } as const
 
@@ -89,6 +96,9 @@ export interface InkInput {
   owned: (a: number) => boolean
   /** the pages of A our compile sets (align.ts setPagesOf): on one, a glyph with no partner on B is arXiv's ink */
   setA: readonly boolean[]
+  /** the pages of A on which TeX set text of its own (align.ts textPagesOf): on any other, every glyph is an included file's
+   *  or arXiv's, and no figure text is made of it (`INCLUDED`) */
+  textA: readonly boolean[]
   /** what the front half reads of an ink unit's pieces (the instrument adapter's classesOf), where it is given */
   classesOf?: ((pieces: TodayPiece[]) => [string, PieceClass][]) | undefined
   /** whether glyphs (A's, global; a figure text's turned ones by [page, index]) are an artefact: set wholly in a face of one
@@ -164,6 +174,8 @@ export interface InkStats {
   glyphs: number
   /** the figure texts kept as artefacts (InkInput.artefact) */
   code: number
+  /** the pages of A on which TeX set no text of its own (InkInput.textA), none of whose glyphs the figure reading reads */
+  included: number
   /** the figure reading's work (figure-lines.ts LinesWork) */
   lines: LinesWork
   /** the ledger's counts, stated beside the units and never read by them (PDF-READER §18.45): the orphan letters no unit owns once
@@ -217,6 +229,10 @@ export function inkOf(o: InkInput): {
   turnedOwned.forEach((row, i) => {
     if (!o.setA[i]) return
     for (let j = 0; j < row.length; j++) if (row[j] === null && turnedForm[i]![j] === null) row[j] = ARXIV_INK
+  })
+  // (a page on which TeX set no text of its own: no turned glyph of it a figure glyph either)
+  turnedOwned.forEach((row, i) => {
+    if (!o.textA[i]) row.fill(INCLUDED)
   })
   // (whether a glyph is shown in an included figure, and which: its partner's on B, where it has one, as TeX included it; arXiv's
   // producer may have flattened the figure's form)
@@ -324,6 +340,8 @@ export function inkOf(o: InkInput): {
   // ink, a level glyph with no partner on B on a page our compile sets; the ledger reads it free: inside a unit our
   // compile set it makes that unit a content difference (locate.ts), and a line of it alone in a form is the class `figures`)
   const figOwn = own.glyphs.map((row, i) => {
+    // (a page on which TeX set no text of its own: no glyph of it a figure glyph)
+    if (!o.textA[i]) return row.map(() => INCLUDED)
     const block = framed?.page === i
     if (!block && !o.setA[i]) return row
     const at = m.offA[i] as number
@@ -682,6 +700,7 @@ export function inkOf(o: InkInput): {
       figures: fig.units.length,
       glyphs: made.reduce((n, x) => n + x.text.length + x.ph.length, 0),
       code: made.filter((x) => x.unit.why === 'figure: code').length,
+      included: o.textA.filter((x) => !x).length,
       lines: work,
       ledger: {
         orphanLetters,

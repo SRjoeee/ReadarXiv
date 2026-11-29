@@ -7204,8 +7204,30 @@ await check(
       // (scrolled back to the place left: the entry spent, the capsule gone, nothing moved)
       await page.goBack({ timeout: 1500 }).catch(() => {})
       await page.waitForTimeout(600)
+      // (the Back restores the place cite.c was clicked at, under the pointer left resting there: cite.c's card opens, as any
+      // link's under a resting pointer, and rides over cite.d. The pointer leaves the links first, and cite.d is clicked once its
+      // link is what stands at its centre: a click on that card is the card's, no jump)
+      await page.mouse.move(2, 300)
       const top0 = await page.evaluate(() => document.getElementById('right').scrollTop)
-      const d = await pvCentre(page, pvSel('right', 'cite.d'))
+      const dSel = pvSel('right', 'cite.d')
+      const d = await pvCentre(page, dSel)
+      const bare = await waitFor(
+        page,
+        ([s, x, y]) => document.elementFromPoint(x, y) === document.querySelector(s),
+        [dSel, d.x, d.y],
+        5000,
+      ).then(
+        () => null,
+        () =>
+          page.evaluate(
+            ([x, y]) => ({
+              at: document.elementFromPoint(x, y)?.className ?? null,
+              preview: document.querySelector('.axt-pv:not([data-axt-out])')?.textContent?.slice(0, 40) ?? null,
+            }),
+            [d.x, d.y],
+          ),
+      )
+      assert(!bare, `cite.d covered at its centre ${JSON.stringify(bare)}`)
       await page.mouse.click(d.x, d.y)
       await page.waitForTimeout(800)
       const jumped = await state()
@@ -7269,6 +7291,71 @@ await check(
     } finally {
       await context.close()
     }
+  },
+)
+
+await check(
+  'previews: the keyboard on a narrow or hoverless window: Enter on a link with a target opens its sheet, the go-to button reached by Tab and pressed by Enter jumps and takes the focus to the page jumped to, as Enter on that link does on a wide window',
+  async () => {
+    const out = {},
+      wrong = []
+    for (const [name, page0] of [
+      ['wide', { viewport: { width: 1280, height: 800 } }],
+      ['narrow', { viewport: { width: 390, height: 844 } }],
+      ['no hover', { touch: true, viewport: { width: 1280, height: 800 } }],
+    ]) {
+      out[name] = {}
+      // (links of page 1: to a reference, its entry on page 6 (a card); to the table, on page 2 (a crop). Each on a page of its
+      // own: a jump parks the page jumped from, its links out of the layout until it comes near again)
+      for (const [dest, to] of [
+        ['cite.a', '6'],
+        ['table.1', '2'],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' }, page0)
+        try {
+          const sel = pvSel('right', dest)
+          await pvCentre(page, sel)
+          const at = await page.evaluate((s) => {
+            const a = document.querySelector(s)?.parentElement
+            a?.focus()
+            return document.activeElement === a
+          }, sel)
+          const n0 = await page.evaluate(() => history.state?.axt?.n ?? 0)
+          await page.keyboard.press('Enter')
+          await page.waitForTimeout(600)
+          const sheet = await page.evaluate(() => !!document.querySelector('dialog.axt-sheet[open]'))
+          const onGo = () => page.evaluate(() => !!document.activeElement?.matches?.('dialog.axt-sheet[open] button'))
+          let tabs = 0
+          if (sheet) {
+            while (tabs < 8 && !(await onGo())) {
+              await page.keyboard.press('Tab')
+              tabs++
+            }
+            if (!(await onGo())) wrong.push(`${name}, ${dest}: the go-to button never reached by Tab`)
+            await page.keyboard.press('Enter')
+          }
+          await page.waitForTimeout(900)
+          const after = await page.evaluate(() => ({
+            n: history.state?.axt?.n ?? 0,
+            open: !!document.querySelector('dialog.axt-sheet[open]'),
+            focus: document.activeElement?.closest?.('#right [data-page-number]')?.dataset.pageNumber ?? null,
+            link: !!document.activeElement?.closest?.('a.axt-link'),
+          }))
+          const got = { at, sheet, tabs, ...after, n: after.n - n0 }
+          out[name][dest] = got
+          // (the link focused for the Enter; its sheet on a window with one, none on a wide window)
+          if (!at) wrong.push(`${name}, ${dest}: the link not focused`)
+          if (sheet !== (name !== 'wide')) wrong.push(`${name}, ${dest}: the sheet`)
+          if (got.n !== 1 || after.open) wrong.push(`${name}, ${dest}: the jump`)
+          if (after.focus !== to || after.link) wrong.push(`${name}, ${dest}: the focus after the jump`)
+          assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+    return out
   },
 )
 

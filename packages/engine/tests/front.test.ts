@@ -28,6 +28,8 @@ import { type Instrument, ownersOf, ROLE } from '../src/instrument.ts'
 import type { OriginalFacts, StoredInstrument } from '../src/plan.ts'
 import { type PrepareHost, prepare } from '../src/prepare.ts'
 import { readPdf } from '../src/read.ts'
+import type { Doc } from '../src/doc.ts'
+import { docOf } from './helpers/doc.ts'
 
 const OPTIONS = vi.hoisted(() => ({
   engine: 'pdflatex',
@@ -644,4 +646,103 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     expect(located.options).toHaveLength(1)
     expect(located.options[0]?.classesOf).toBe(classesOf)
   }, 60_000)
+})
+
+describe('a paper in which TeX sets no text of its own is refused `no-source`', () => {
+  // (a "source" that is a wrapper of the authors' own PDF: `\includegraphics[page=n]{paper.pdf}` a page and nothing else. The
+  // source reader states no unit, and every body TeX shipped (its marks bs<n>, be<n>) holds nothing but a graphic it included
+  // (g<n>a, g<n>b: compile/live.ts DRAFT), its page numbers in the foot: what a reader would get is the figure reading's reading
+  // of pages of prose, which it cannot state (paragraphs, formulas, citations), so the paper is refused as one with no source,
+  // the reader's existing `no-source` (PDF-READER §19.12))
+  const WRAPPER =
+    '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\noindent\\includegraphics[page=1]{paper.pdf}\n' +
+    '\\end{document}\n'
+  /** B of one page: its body a page of prose shown in the form TeX included between g1a and g1b, the page number TeX set under
+   *  it (no body's: the foot); `body`, a line TeX set in the body after the inclusion; `marked` false, no body marked */
+  const B = (body = '', marked = true) =>
+    docOf([
+      {
+        lines: [
+          { text: 'An included page of prose', form: true },
+          { text: 'whose lines another program set', form: true },
+          ...(body ? [{ text: body, y: 640 }] : []),
+          { text: '1', x: 300, y: -30 },
+        ],
+        points: marked
+          ? [
+              ['bs1', 0],
+              ['g1a', 0],
+              ['g1b', 56],
+              ['be1', 56 + body.length],
+            ]
+          : [],
+      },
+    ])
+  const run = async (tex: string, ink: Doc) => {
+    vi.mocked(instrumentOf).mockResolvedValueOnce({
+      instrument: {
+        ink,
+        units: [],
+        glyphs: ink.pages.map((pg) => ownersOf(pg.glyphs.length)),
+        boxes: ink.pages.map((pg) => ownersOf(pg.kinds.length)),
+        tex: {},
+        made: { compiler: 'pdflatex', tree: '2025', front: 'today' },
+      },
+      today: null,
+    } as never)
+    return prepareFront({
+      files: new Map([...files({ 'main.tex': tex }), ['paper.pdf', new Uint8Array([37, 80, 68, 70])]]),
+      tree: '2025',
+      original: { pages: 1, day: DAY, banner: '2025' },
+      stored: null,
+      compile: async () => ({ ok: false }),
+      units: async () => {},
+      stage: () => {},
+      note: () => {},
+      engines: ['pdflatex'],
+      pdfjs,
+      documentOptions: {},
+    })
+  }
+  test('the source reader states no unit and TeX set no glyph in a body but the graphics it included: refused, no instrument made', async () => {
+    expect(openPaper(files({ 'main.tex': WRAPPER })).units).toEqual([])
+    const r = await run(WRAPPER, B())
+    expect(r).toMatchObject({ ok: false, why: 'no-source' })
+  })
+  test('a turned page number TeX set after the body’s end, its level count the end’s: no glyph of the body, refused', async () => {
+    // (a turned glyph is placed in the stream by its own box (DocTurned.box) against each point's count of boxes before it: by
+    // its count of level glyphs before it, a glyph right after the body's end mark stands at the mark's own count)
+    const ink = B()
+    const pg = ink.pages[0]!
+    pg.boxes.push(300, 30, 306, 36)
+    pg.kinds.push(-4)
+    for (const pt of pg.points) pt.box = 0
+    pg.turned = [
+      {
+        u: '1',
+        code: 49,
+        base: 'CMR10',
+        n: 9,
+        k: 0,
+        at: 56,
+        box: 0,
+        ox: 300,
+        oy: 30,
+        ex: 300,
+        ey: 36,
+        ux: 0,
+        uy: 1,
+        size: 10,
+        ascent: 0.7,
+        descent: -0.2,
+        form: false,
+      },
+    ]
+    expect(await run(WRAPPER, ink)).toMatchObject({ ok: false, why: 'no-source' })
+  })
+  test('a glyph TeX set in a body (a caption), a page no body is marked on, or a unit of the source: read as before', async () => {
+    expect(await run(WRAPPER, B('Figure 1. A page.'))).toMatchObject({ ok: true })
+    expect(await run(WRAPPER, B('', false))).toMatchObject({ ok: true })
+    expect(await run(PAPER, B())).toMatchObject({ ok: true })
+  })
 })

@@ -21,7 +21,7 @@ import { AUTHOR_KINDS, assign, eachBetweenPaired, field, type LocateOptions, pie
 export const TEXT_NAMES = 'textnames'
 
 export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
-  const { ins, inkA, m, pageA, setA, fixedFaces, gA } = w.ix
+  const { ins, inkA, m, pageA, setA, textA, fixedFaces, gA } = w.ix
   const { members, units, stats, jointPiece, displays, floatLines } = w
   const { artefacts, figureArtefact } = field(w, 'pitch')
   // ---- the units no source unit is, made on A by the ink makers (ink.ts): from A's glyphs no source unit owns after the transfer,
@@ -44,6 +44,7 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
       pageA,
       owned: claims.taken,
       setA,
+      textA,
       classesOf: o.classesOf,
       // (the source unit a glyph of A is: its member's claim, else its partner's owner on B)
       ownerOf: claims.unit,

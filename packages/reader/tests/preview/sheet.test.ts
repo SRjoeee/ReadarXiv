@@ -90,8 +90,9 @@ function setUp(o: { href?: string | null; card?: boolean; empty?: boolean } = {}
   page.append(out)
   return { root, cite: link('"cite.a"'), fig: link('"figure.1"'), thm: link('"theorem.1"'), out, jumps, opened }
 }
-const tap = (a: Element) => {
-  const e = new MouseEvent('click', { bubbles: true, cancelable: true })
+/** a click: a pointer's (detail 1), or Enter's and an assistive technology's (detail 0) */
+const tap = (a: Element, detail = 1) => {
+  const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
   a.dispatchEvent(e)
   return e
 }
@@ -131,6 +132,26 @@ describe('the sheet', () => {
     expect(t.jumps).toHaveLength(1)
     expect(t.jumps[0]).toMatchObject({ side: 'left', dest: '"figure.1"' })
     expect(d.open).toBe(false)
+  })
+  // (a jump made from the keyboard takes the focus with it, as Enter on a link does on a wide window: the jump is told so)
+  it('the go-to button pressed from the keyboard jumps as the keyboard’s; tapped, as the pointer’s', async () => {
+    for (const [detail, keyboard] of [
+      [0, true],
+      [1, false],
+    ] as const) {
+      const t = setUp()
+      tap(t.fig, detail)
+      await settle()
+      tap(t.root.querySelector('dialog.axt-sheet[open] button') as HTMLButtonElement, detail)
+      expect(t.jumps).toEqual([{ side: 'left', dest: '"figure.1"', keyboard, origin: null }])
+      document.body.innerHTML = ''
+    }
+  })
+  it('Enter on a link whose sheet has nothing to show jumps as the keyboard’s', async () => {
+    const t = setUp({ empty: true })
+    tap(t.fig, 0)
+    await settle()
+    expect(t.jumps).toEqual([{ side: 'left', dest: '"figure.1"', keyboard: true, origin: null }])
   })
   it('no search button while SEARCH_URL is null: a citation’s sheet has the go-to button alone too', async () => {
     const t = setUp()
