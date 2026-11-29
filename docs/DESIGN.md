@@ -646,9 +646,13 @@ after it, the chain's runs floor asks the model again for the unit's stretches).
 its body names an authentication or permission error, so one flagged text never disables a key; a 200 whose body holds
 only an error (OpenRouter's, after the reply's headers) is classified by that error. A refusal is classified by who
 answered and its code (`refusals.ts`), a key picked by `pick`, a model's check judged by `checkOf` against the free chain
-on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`); beside its pass line the check
-reports, by unit kind, the replies of each side whose text is their source's (`unchanged`), which the pass line does not see
-(a title left in English is an accepted reply). It serves every target the
+on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`). The check reports, by unit
+kind, the replies of each side whose text is their source's and the ids of the model's (`unchanged[kind]`: `of`, `model`,
+`free`, `left`), and its pass line reads them: the model passes where it accepted no fewer units than the free chain AND in
+no kind left more units equal to their source than the free chain did on the same units. An accepted reply may be the
+source itself: a line of acceptance alone passed a model that left the title and the author block untranslated
+(2026-11-29) and one that left an author (2026-11-30); a kind both sides leave alike (a model's name in a table cell)
+passes. It serves every target the
 free adapters name, under the same tags (`LLM_TARGETS`: Microsoft's table and the tags it rewrites, `zh` and `zh-CN`
 Simplified Chinese, `zh-TW` Traditional), each named in English as CLDR names it; a reply whose numbered closers cross is
 unread. Its identity `llm:<16 hex>` hashes what changes the text (`llmIdentityOf`): who answers by the entry's
