@@ -9,9 +9,11 @@
  * The kernel's and textcomp's text symbols, as LaTeX defines them in every encoding, each the one character it sets
  * (\textquotesingle the straight quote ', \textquotedbl the straight double quote "); and the kernel's letters of Latin
  * scripts (\o, \ss, \ae, \l: latex.ltx and the encodings' own) and \slash (`/` and the permission to break after it), which
- * a paper writes inside a word (`F\o lner`, `and\slash or`), where no mark goes. Not the dotless \i and \j: a paper that
- * writes them in its text has made them its own as often as not (2608.23818's indices, a coloured italic i and j with \xspace),
- * and the table would draw ı and ȷ for them. Each is one character;
+ * a paper writes inside a word (`F\o lner`, `and\slash or`), where no mark goes. Read by every reader of a placeholder by its
+ * source alone, the paper's definitions unknown to it: not the dotless \i and \j, nor the other names the kernel declares a text
+ * symbol (tables.ts KERNEL_TEXT_SYMBOLS), which a paper makes its own as often as not (2608.23818's indices, a coloured italic i
+ * and j with \xspace), where this table would draw ı and ȷ for them: the source reader, which reads the paper's definitions,
+ * reads those as characters where the paper does not define them (latex-front.ts SOURCE_SYMBOLS). Each is one character;
  * most are one glyph in every encoding, but OT1 sets \l, \L, \aa and \AA of two (a bar or a ring over a letter), which a page's
  * text then gives as two characters, not the one: there none is found, and its ink stays the placeholder's (own/own.ts)
  */

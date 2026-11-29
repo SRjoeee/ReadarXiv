@@ -2,7 +2,9 @@
 // loopback with the fixtures' objects, in Chromium behind a route table that answers our server's origin and the stand-in of
 // arXiv's and refuses any other request (a violation fails the run). Each check prints one line; the run exits 1 if any fails.
 //
-//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--skip=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   (--only runs only the checks whose names hold one of its parts, --skip all but those; a part that names no check fails the
+//   run: hosted CI runs the harness as two jobs by one word, --only and --skip of it, lab/release-check/gates.mjs HARNESS_TABLES)
 //   AXT_PAPER=<dir with arxiv.pdf> runs the stack's checks on that paper too (a lab paper, read in place, never copied)
 //   AXT_LINK=<latency ms>,<KB/s> shapes every page's link in Chromium (the first laid page's measurements: the slices of a CJK
 //   target are its last wait); AXT_DELTA_MS the pace of a corpus paper's rows arriving (one delta of DELTAS a step, 1000 ms)
@@ -33,6 +35,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '../../..')
 const argOf = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null
 const only = argOf('only')?.split('|') ?? null
+const skip = argOf('skip')?.split('|') ?? null
+/** each part of --only and --skip, and how many checks' names hold it */
+const named = new Map([...(only ?? []), ...(skip ?? [])].map((p) => [p, 0]))
 const browserName = argOf('browser') ?? 'chromium'
 const SEEDS = ['i2-left', 'i2-neighbour', 'i7-unlit', 'i7-wide', 'i8-reverse', 'digest-unheld']
 const SEED = argOf('seed')
@@ -197,6 +202,11 @@ const bundleOf = {},
 for (const [name, f] of Object.entries(fixtures)) {
   const head = JSON.parse(readFileSync(join(f.bundle, 'head.json'), 'utf8'))
   const seg = `${head.paper.id.replace('.', '_')}v${head.paper.version}`
+  // (each fixture its own paper: the stand-in routes a paper's original and objects by its id, so two fixtures of one id
+  // would be served each other's bytes)
+  const twin = Object.entries(indexOf).find(([, x]) => x.seg === seg)
+  if (twin)
+    throw new Error(`fixtures ${twin[0]} and ${name} state the same paper ${seg}: give each its own id (make.mjs)`)
   objects.set(`/api/v2/o/arxiv/${seg}.pdf`, f.pdf)
   for (const file of readdirSync(f.bundle))
     if (/^[0-9a-f]{64}\./.test(file)) objects.set(`/api/v2/o/p/${seg}/fx/${file.split('.')[0]}`, join(f.bundle, file))
@@ -1013,7 +1023,9 @@ async function processMiB() {
 }
 const results = []
 async function check(name, fn) {
+  for (const [p, n] of named) if (name.includes(p)) named.set(p, n + 1)
   if (only && !only.some((o) => name.includes(o))) return
+  if (skip?.some((o) => name.includes(o))) return
   const t = performance.now()
   try {
     const detail = await fn()
@@ -1620,6 +1632,40 @@ await check(
     )
     assert(external.includes('https://example.invalid/turned'), `a click on it opened ${JSON.stringify(external)}`)
     return { fates: p1.here.map((l) => l.fate), anchors: p1.anchors.length }
+  },
+)
+await check(
+  "compose: links over bare words of a unit's text through the reader's own typesetter (no group, no element: a PDF's annotation no command of the source writes), each over its own characters where they stand in the drawn text once, as whole words, dropped where they stand twice or nowhere; two of one paragraph each over its own; an author's name with the names option on (s5-bare, PDF-READER §11.9)",
+  async () => {
+    if (!siteHas) return { skipped: siteNone }
+    const ON = { figures: true, tables: true, heads: true, references: true, names: true }
+    const { page, context, errors } = await newPage()
+    await page.evaluate((u) => window.__h.open(u), indexOf['s5-bare'].original)
+    await page.evaluate((c) => window.__h.layer('s5-bare', { typeset: true, classes: c }), ON)
+    await laidShown(page, 1)
+    const f = await page.evaluate(([n, c]) => window.__h.linkFatesOf(n, c), [1, ON])
+    const anchors = await page.evaluate((n) => window.__h.linksOf(n), 1)
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    // (each link's fate by its address, and the name its anchor carries: the characters drawn under it)
+    const want = [
+      ['https://example.invalid/abs/2600.00007', 'text', 'id:2600.00007'],
+      ['https://example.invalid/abs/2600.00008', 'unmatched', null],
+      ['https://example.invalid/abs/2600.00009', 'text', 'id:2600.00009'],
+      ['https://example.invalid/abs/2600.00010', 'text', 'id:2600.00010'],
+      ['https://example.invalid/handle', 'unmatched', null],
+      ['https://example.invalid/orcid/ann-lee', 'text', 'Lee'],
+    ]
+    const got = (f?.links ?? [])
+      .map((l) => [l.to.url, l.fate, anchors.find((a) => a.href === l.to.url)?.name ?? null])
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    assert(JSON.stringify(got) === JSON.stringify(want), `fates and names ${JSON.stringify(got)}`)
+    assert(
+      JSON.stringify(f.laid) === JSON.stringify(f.committed),
+      `the fates' lay ${JSON.stringify(f.laid)} is not the committed ${JSON.stringify(f.committed)}`,
+    )
+    assert(anchors.length === 4 && f.committed.length === 4, `${anchors.length} anchors, ${f.committed.length} records`)
+    return { fates: got.map(([, x]) => x), anchors: anchors.length }
   },
 )
 await check(
@@ -9312,7 +9358,49 @@ await check(
 )
 
 await check(
-  'previews: no way back without a jump: a page opened, scrolled, left alone and reloaded holds no reader state on its history entry and shows no capsule',
+  'previews: a jump’s room above its point is taken where the paper lets it: a point at the last page’s foot lands inside the view on either pane (s5-links)',
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 1 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), indexOf['s5-links'].original)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      const got = []
+      for (const side of ['left', 'right'])
+        got.push(
+          await page.evaluate(async (side) => {
+            const p = window.__h.panes
+            const n = 6,
+              y = 10
+            p.goTo({ page: n, dest: [null, { name: 'XYZ' }, 72, y, null] }, { side, keyboard: false, room: 72 })
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+            const c = p.containerOf(side),
+              el = p.pageElement(side, n),
+              b = el && p.boxOf(side, n, [72, y, 72, y])
+            if (!el || !b) return { side, none: true }
+            const at = el.getBoundingClientRect().top + el.clientTop + b.top - c.getBoundingClientRect().top
+            return {
+              side,
+              at: Math.round(at),
+              view: c.clientHeight,
+              top: c.scrollTop,
+              max: c.scrollHeight - c.clientHeight,
+            }
+          }, side),
+        )
+      assert(
+        got.every((g) => !g.none && g.at >= 0 && g.at <= g.view),
+        `a point at the paper's end out of view: ${JSON.stringify(got)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return got
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: no way back without a jump:a page opened, scrolled, left alone and reloaded holds no reader state on its history entry and shows no capsule',
   async () => {
     const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
     try {
@@ -9921,7 +10009,10 @@ await server.close()
 await elsewhere.close()
 if (violations.length)
   console.log(`FAIL route table: ${violations.length} requests off the fixtures: ${violations.slice(0, 5).join(', ')}`)
-const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0)
+// (a selector's part that names no check is a misspelt or a stale selector, never a pass: run alone it would pass on nothing)
+const unnamed = [...named].filter(([, n]) => n === 0).map(([p]) => p)
+if (unnamed.length) console.log(`FAIL selector: no check's name holds ${unnamed.map((p) => `"${p}"`).join(', ')}`)
+const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0) + (unnamed.length ? 1 : 0)
 console.log(
   `${results.length - results.filter((r) => !r.ok).length} of ${results.length} checks passed${violations.length ? ', route table violated' : ''}`,
 )

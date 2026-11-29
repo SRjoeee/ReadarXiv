@@ -1,4 +1,4 @@
-// A window's history as the reader's HostHistory (session/jumps.ts; the design's L2, Q7): the reader's state under one key of
+// A window's history as the reader's HostHistory (session/jumps.ts): the reader's state under one key of
 // `history.state`, the host's own state kept beside it, the address never touched (pushState and replaceState are given no
 // URL, so the document's stays what it is). A host gives it as `Host.history` where its page's history is the reader's to add to
 // (the website's page, the extension's own tab and its frame over arXiv's PDF page: PDF-READER §11.9 "The way back").

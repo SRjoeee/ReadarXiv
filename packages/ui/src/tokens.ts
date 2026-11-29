@@ -56,7 +56,7 @@ export const ROLES = {
     light: '0 0 0 0.5px oklch(0 0 0 / 0.08), 0 12px 32px oklch(0 0 0 / 0.14)',
     dark: '0 0 0 0.5px oklch(1 0 0 / 0.1), 0 14px 36px oklch(0 0 0 / 0.5)',
   },
-  // the link previews' one surface (the approved prototype's, the lead's ruling 9 of 2026-11-27): the preview, the kept panel and
+  // the link previews' one surface: the preview, the kept panel and
   // the sheet float on it; raised above a dimmed page in the dark, never a light surface dimmed. The reading ink of their text
   /** the surface's own colour before its 96 % */
   raised: { light: '$n-0', dark: 'oklch(0.29 0.007 255)' },

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { type Ctx, GATES } from '../../lab/release-check/gates.mjs'
 import { controlsOf } from './workflow-controls'
-import { browserJobs, codeOf, rulesFor } from './workflow-rules'
+import { BROWSER_JOBS, browserJobs, codeOf, rulesFor } from './workflow-rules'
 
 // Every workflow of this repository held to the rules of tests/scripts/workflow-rules.ts (lab/release-check/CI.md, "Security"),
 // read from the files themselves, so that a workflow added later is held to them without a line here. The repository is public:
@@ -84,10 +84,11 @@ describe('the fast tier on GitHub\'s runners (ci.yml)', () => {
     expect(ci).toMatch(/\nconcurrency:\n {2}group: \$\{\{ github\.event_name == 'pull_request' && format\('ci-pr-\{0\}', github\.event\.pull_request\.number\) \|\| format\('ci-run-\{0\}', github\.run_id\) \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/)
   })
 
-  it('has the three jobs, and the two browser jobs hold no secret, variable, token, environment, cache or permission of their own', () => {
-    expect([...jobs.keys()]).toEqual(['check', 'reader', 'extension'])
+  it('has the four jobs, and the three browser jobs hold no secret, variable, token, environment, cache or permission of their own', () => {
+    expect([...jobs.keys()]).toEqual(['check', 'reader', 'reader-tables', 'extension'])
+    expect(BROWSER_JOBS).toEqual(['reader', 'reader-tables', 'extension'])
     expect(browserJobs(ci, 'ci.yml')).toEqual([])
-    for (const job of ['reader', 'extension']) {
+    for (const job of BROWSER_JOBS) {
       const body = jobs.get(job)!
       expect(body, job).toMatch(/\n {4}runs-on: ubuntu-24\.04\n {4}timeout-minutes: \d+\n/)
       // Playwright's browsers at the lockfile's version, installed after the dependencies and before any check
@@ -110,7 +111,7 @@ describe('the fast tier on GitHub\'s runners (ci.yml)', () => {
       }
       const commands = commandOf(g.id)
       expect(commands, g.id).toHaveLength(1)
-      const holder = ['reader', 'extension'].find(job => stepsOf(jobs.get(job)!).some(s => s.startsWith(`name: ${g.id}\n`)))
+      const holder = BROWSER_JOBS.find(job => stepsOf(jobs.get(job)!).some(s => s.startsWith(`name: ${g.id}\n`)))
       expect(holder, g.id).toBeDefined()
       const steps = stepsOf(jobs.get(holder!)!)
       const step = steps.find(s => s.startsWith(`name: ${g.id}\n`))!
@@ -138,5 +139,15 @@ describe('the fast tier on GitHub\'s runners (ci.yml)', () => {
     expect(check.some(s => s.startsWith('name: census\n') && runs(s, 'node lab/release-check/census.mjs --no-today')), 'census').toBe(true)
     ran.push('census')
     expect(ran.sort()).toEqual(fast.map(g => g.id).sort())
+  })
+
+  it("runs the harness's checks in two jobs side by side, each check in exactly one: the tables by one word of their names, the rest by the same word skipped", () => {
+    const [rest] = commandOf('harness'), [tables] = commandOf('harness-tables')
+    const word = /^node packages\/reader\/e2e\/run\.mjs --skip=([a-z]+)$/.exec(rest!)?.[1]
+    expect(word, rest).toBeTruthy()
+    expect(tables).toBe(`node packages/reader/e2e/run.mjs --only=${word}`)
+    // (the job of each part is its own, so that the two run at once)
+    const holderOf = (id: string) => BROWSER_JOBS.filter(job => stepsOf(jobs.get(job)!).some(s => s.startsWith(`name: ${id}\n`)))
+    expect([holderOf('harness'), holderOf('harness-tables')]).toEqual([['reader'], ['reader-tables']])
   })
 })

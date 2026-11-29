@@ -12,7 +12,7 @@ import { memberOf, referenceText as textOf } from '@readarxiv/format/cites'
 
 export { memberOf }
 
-/** the search's query at most, characters [start] (open item 4), cut at a word */
+/** the search's query at most, characters [start], cut at a word */
 export const QUERY_MAX = 300
 
 /** a reference's text in a page's part, its label apart, and how many of its elements stated no text; null where the part places

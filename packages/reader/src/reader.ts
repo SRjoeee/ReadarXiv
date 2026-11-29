@@ -332,7 +332,7 @@ export function openReader(
     goTo: (t, x) => panes?.goTo(t, x),
     goToPage: (side, n) => panes?.goToPage(side, n),
     goToRect: (r) => panes?.goToRect(r),
-    reading: () => panes?.reading() ?? null,
+    reading: (side) => panes?.reading(side) ?? null,
     goToPlace: (pl) => panes?.goToPlace(pl),
     inView: (pl, l: Light) => panes?.inView(pl, l && 'box' in l ? { page: l.page, box: l.box } : null) ?? false,
     focusPage: (side, n) => panes?.focusPage(side, n) ?? false,
@@ -591,7 +591,8 @@ export function openReader(
       r = c.firstRect(id)
     }
     if (closed || !panes) return
-    oneJump.heading(from ? { ...from, side: sideRead() } : null, r, page, c.ordOf(id))
+    // (the place read and its own pane, which the heading's rectangle, or its page, moves: Back gives that pane its place)
+    oneJump.heading(from, r, page, c.ordOf(id))
     const at = r?.[0] ?? page
     if (focus && at && root.ownerDocument.activeElement === holder) panes.focusPage(sideRead(), at)
   }

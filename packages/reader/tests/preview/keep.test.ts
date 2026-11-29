@@ -8,6 +8,8 @@ import type { PreviewContent } from '../../src/preview/previews.ts'
 import type { Clock } from '../../src/stack/clock.ts'
 import { READER_CSS } from '../../src/styles.ts'
 
+/** a plain focus given back to a kept panel's link (the previews give their quiet one) */
+const focusBack = (el: HTMLElement) => el.focus()
 const clock: Clock = {
   now: () => 0,
   later: (f) => {
@@ -58,7 +60,7 @@ describe('keeping a crop', () => {
   it('kept, it is a dialog named by its label, its × named to close it, lifted then settled', () => {
     const k = createKeep({ clock, words: () => words })
     const a = crop('Figure 1')
-    k.keep(a.pv, a.content, a.link, false)
+    k.keep(a.pv, a.content, a.link, false, focusBack)
     expect(a.pv.getAttribute('role')).toBe('dialog')
     expect(a.pv.getAttribute('aria-label')).toBe('Figure 1')
     expect(a.pv.classList.contains('axt-pv-kept')).toBe(true)
@@ -69,15 +71,15 @@ describe('keeping a crop', () => {
     const k = createKeep({ clock, words: () => words })
     const a = crop('Figure 1'),
       b = crop('Table 2')
-    k.keep(a.pv, a.content, a.link, false)
-    k.keep(b.pv, b.content, b.link, false)
+    k.keep(a.pv, a.content, a.link, false, focusBack)
+    k.keep(b.pv, b.content, b.link, false, focusBack)
     expect(document.querySelectorAll('.axt-pv-kept:not([data-axt-out])')).toHaveLength(1)
     expect(a.pv.isConnected && !a.pv.hasAttribute('data-axt-out')).toBe(false)
   })
   it('Enter keeps it and the panel takes the focus; the arrows move it 16 px and it stays under 52 px', () => {
     const k = createKeep({ clock, words: () => words })
     const a = crop('Figure 1', 100, 60)
-    k.keep(a.pv, a.content, a.link, true)
+    k.keep(a.pv, a.content, a.link, true, focusBack)
     expect(document.activeElement).toBe(a.pv)
     a.pv.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(a.pv.style.left).toBe(`${100 + KEEP_STEP}px`)
@@ -90,12 +92,12 @@ describe('keeping a crop', () => {
   it('Esc closes the kept panel and gives the focus back to its link; its × closes it', () => {
     const k = createKeep({ clock, words: () => words })
     const a = crop('Figure 1')
-    k.keep(a.pv, a.content, a.link, true)
+    k.keep(a.pv, a.content, a.link, true, focusBack)
     expect(k.esc()).toBe(true)
     expect(document.activeElement).toBe(a.link)
     expect(k.esc()).toBe(false)
     const b = crop('Table 2')
-    k.keep(b.pv, b.content, b.link, false)
+    k.keep(b.pv, b.content, b.link, false, focusBack)
     b.pv.querySelector<HTMLButtonElement>('.axt-pv-x')!.click()
     expect(b.pv.hasAttribute('data-axt-out') || !b.pv.isConnected).toBe(true)
   })

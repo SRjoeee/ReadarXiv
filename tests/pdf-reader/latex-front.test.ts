@@ -703,9 +703,15 @@ describe('a letter command is the letter itself in its word: TeX\'s skipped spac
     expect(ids('The work of {\\L}ukasz and \\emph{others} matters.')).toEqual(ids('The work of {L}ukasz and \\emph{others} matters.').slice(1))
   })
 
-  it('a placeholder still where the paper defines the command itself, and for the dotless \\i and \\j, which papers make their own', () => {
+  it("a placeholder still where the paper defines the command itself, the dotless \\i and \\j too; the kernel's \\i a letter where it does not (F4's E5)", () => {
     expect(wire(doc('The value \\o{} and \\L{} here.', '\\renewcommand{\\o}{\\omega}\\def\\L{\\mathcal{L}}'))).toEqual(['The value @a# and @b# here.'])
-    expect(wire(doc('The index \\i{} and \\j{} here.'))).toEqual(['The index @a# and @b# here.'])
+    // (the pieces themselves, today's serialize having no answer recorded for a dotless i read as a letter)
+    const pieces = (p: ReturnType<typeof project>) => (p.units as { pieces: { t: string; s?: string; src?: string }[] }[]).flatMap(u => u.pieces)
+    const own = pieces(doc('The index \\i{} and \\j{} here.', '\\renewcommand{\\i}{\\textit{i}}\\def\\j{\\textit{j}}'))
+    expect(own.filter(x => x.t === 'ph').map(x => x.src)).toEqual(['\\i{}', '\\j{}'])
+    const kernel = pieces(doc('We thank P\\i{}nar and P\\i nar here.'))
+    expect(kernel.filter(x => x.t === 'ph')).toEqual([])
+    expect(new TextDecoder().decode(Uint8Array.from([...kernel.map(x => x.s ?? '').join('')].map(c => c.charCodeAt(0) & 0xff))).trim()).toBe('We thank Pınar and Pınar here.')
   })
 
   it('\\ifmmode in a paragraph\'s text is its \\else: REVTeX\'s names, an accent written both ways, one word on the wire (2610.20716v1\'s "Louren ç ç o")', () => {

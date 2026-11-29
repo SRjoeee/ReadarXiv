@@ -15,6 +15,10 @@
 // over the number a `\ref` element sets (a reference, class `num`, command `ref`), which the translation carries as it carries
 // any element; a URI link round a figure's frame, ink no unit owns (`\href` round an `\includegraphics`), which stays at its
 // box. The reader's browser check judges each one's fate as the typesetter lays it (packages/reader/e2e/run.mjs).
+// One paper (`s5-bare`) states the shape a PDF holds that no command of the source writes: an annotation over a bare word of a
+// unit's text (`bare`: no group, no element; arXiv's over an `arXiv:<id>`, a class's ORCID link over an author's name), the
+// translation keeping some words as written (`keep`: an identifier, a name), so that the typesetter finds a link's own
+// characters once, twice or nowhere (PDF-READER §11.9).
 //
 // The translation is the original's words, each written backwards (the same letters: the same width in the same face), with a
 // word put before some units' text so that their elements move; its rows are the translate package's Result shape. The
@@ -81,7 +85,7 @@ const PAPERS = {
   // a bibliography of four entries. Each destination at the point hyperref sets it: a heading's, an entry's, a note's and a
   // display's raised over its first baseline, a float's at its top (hypcap))
   's5-links': {
-    id: '2600.00006', version: 1,
+    id: '2600.00012', version: 1,
     // (its citation file, cites.json (link previews, phase 2): records of our own, in Semantic Scholar's answer's shape, tied to
     // the bibliography's units by the engine's own rule, so that the rule's output is what the cards show: [1] by its title, with
     // an arXiv id and an abstract of some 25 lines; [2] a DOI alone and no abstract; [3] neither id, its title long enough to be
@@ -243,6 +247,22 @@ const PAPERS = {
       ] },
     ],
   },
+  // links over bare words of a unit's text, which the translation keeps (`keep`) or writes otherwise: an author's name (an
+  // ORCID link, the names toggle on), an identifier found once, one standing twice in the text (its link over the first),
+  // a word the translation writes backwards (found nowhere), and an entry of two identifiers each with its own link
+  's5-bare': {
+    id: '2600.00006', version: 1,
+    pages: [
+      { size: [612, 792], blocks: [
+        { u: 'title', kind: 'heading', title: true, font: 'HB', size: 16, x: 72, y: 720, w: 468, text: 'Links over Bare Words' },
+        { u: 'a1', kind: 'author', front: true, size: 11, x: 72, y: 696, w: 468, text: 'Ann Lee', keep: ['Ann', 'Lee'], bare: [{ word: 1, url: 'https://example.invalid/orcid/ann-lee' }] },
+        { u: 'p1', kind: 'para', size: 10, x: 72, y: 664, w: 468, lead: 12, text: `${words(12, 2)} id:2600.00007 ${words(30, 9)}`, keep: ['id:2600.00007'], bare: [{ word: 12, url: 'https://example.invalid/abs/2600.00007' }] },
+        { u: 'p2', kind: 'para', size: 10, x: 72, y: 600, w: 468, lead: 12, text: `${words(8, 4)} id:2600.00008 ${words(10, 11)} id:2600.00008 ${words(16, 5)}`, keep: ['id:2600.00008'], bare: [{ word: 8, url: 'https://example.invalid/abs/2600.00008' }] },
+        { u: 'p3', kind: 'para', size: 10, x: 72, y: 548, w: 468, lead: 12, text: `${words(10, 6)} handle ${words(24, 3)}`, bare: [{ word: 10, url: 'https://example.invalid/handle' }] },
+        { u: 'p4', kind: 'para', size: 10, x: 72, y: 496, w: 468, lead: 12, text: `${words(6, 1)} id:2600.00009 ${words(6, 13)} id:2600.00010 ${words(12, 7)}`, keep: ['id:2600.00009', 'id:2600.00010'], bare: [{ word: 6, url: 'https://example.invalid/abs/2600.00009' }, { word: 13, url: 'https://example.invalid/abs/2600.00010' }] },
+      ] },
+    ],
+  },
 }
 
 /** PDF.js as the maker reads a paper whose pages are turned: each page in its own space, its /Rotate not seen. Lane L1's
@@ -316,7 +336,7 @@ async function write(paper) {
       if (b.stored) { addText(unitOf(b.u, b.kind, { front: true, held: true }), b.text); continue }
       const font = b.font ?? 'H', size = b.size
       // (ink no unit owns: text the class sets of what it stored, which locate makes a unit of)
-      const unit = b.ink ? null : unitOf(b.u, b.kind, { ...(b.title ? { title: true, front: true } : {}), ...(b.front ? { front: true } : {}), ...(b.entry ? { entry: true } : {}), ...(b.float ? { float: b.float } : {}) })
+      const unit = b.ink ? null : unitOf(b.u, b.kind, { ...(b.title ? { title: true, front: true } : {}), ...(b.front ? { front: true } : {}), ...(b.entry ? { entry: true } : {}), ...(b.float ? { float: b.float } : {}), ...(b.keep ? { keep: new Set(b.keep) } : {}) })
       const runIn = b.runIn ? unitOf(b.runIn.u, 'heading') : null
       // the tokens: a label, a run-in head, the words, an element among them
       const toks = []
@@ -330,7 +350,8 @@ async function write(paper) {
         for (const e of b.els ?? []) if (i === e.at) toks.push({ s: e.s, unit, role: 'element', font, el: e })
         // (a \ref: the number it sets, in the text's face, an element of its own)
         if (b.ref && i === b.ref.at) toks.push({ s: b.ref.s, unit, role: 'element', font, el: { ...b.ref, kind: 'ref' }, ref: b.ref })
-        toks.push({ s: w, unit, role: 'text', font, word: i, ...(b.link && i === b.link.word ? { link: b.link.url } : {}) })
+        const bare = b.bare?.find(x => x.word === i)
+        toks.push({ s: w, unit, role: 'text', font, word: i, ...(b.link && i === b.link.word ? { link: b.link.url } : {}), ...(bare ? { bare: bare.url } : {}) })
       })
       // the lines: greedy over the width, each line's tokens left to right
       let line = [], width = 0
@@ -379,6 +400,8 @@ async function write(paper) {
               annots.push([p, [a, y - 2, a + fonts[t.font].widthOfTextAtSize(sub, size), y + size * 0.8], { dest }])
             }
           }
+          // (an annotation over a bare word: no group round it, the word the unit's text)
+          if (t.bare) annots.push([p, [x, y - 2, x + fonts[t.font].widthOfTextAtSize(t.s, size), y + size * 0.8], { url: t.bare }])
           // (an element is its own run, then the text after it a new one)
           if (t.el) flush()
         }
@@ -480,14 +503,14 @@ async function instrumentOf(bytes, written, reading = pdfjs) {
 }
 
 // ---------------------------------------------------------------- the translation and its dump
-const backwards = s => s.split(/(\s+)/).map(w => (/\s/.test(w) ? w : [...w].reverse().join(''))).join('')
-/** the translation of a unit: its text pieces written backwards, its elements where they are, its groups round their text's
- *  translation; a word put first in some units */
-function translationOf(unit, k) {
+const backwards = (s, keep) => s.split(/(\s+)/).map(w => (/\s/.test(w) || keep?.has(w) ? w : [...w].reverse().join(''))).join('')
+/** the translation of a unit: its text pieces written backwards but the words it keeps as written (`keep`: an identifier, a
+ *  name), its elements where they are, its groups round their text's translation; a word put first in some units */
+function translationOf(unit, k, keep) {
   const of = (ps, top) =>
     ps.flatMap((p, i) =>
       p.t === 'text'
-        ? [{ t: 'text', s: (top && i === 0 && k % 3 === 1 ? 'Zur ' : '') + backwards(p.s) }]
+        ? [{ t: 'text', s: (top && i === 0 && k % 3 === 1 ? 'Zur ' : '') + backwards(p.s, keep) }]
         : p.t === 'el'
           ? [{ t: 'el', id: p.id }]
           : p.t === 'span'
@@ -557,7 +580,7 @@ async function make(name, paper) {
   }
   if (!head) throw new Error(`${name}: no head (${JSON.stringify(tally?.wrap)})`)
   // the rows: every unit's translation; the dump: each laid member of each part
-  const rows = ins.units.map((u, k) => ({ id: u.id, ok: true, content: translationOf(u, k), by: 'reader-fixtures' }))
+  const rows = ins.units.map((u, k) => ({ id: u.id, ok: true, content: translationOf(u, k, written.units[k]?.keep), by: 'reader-fixtures' }))
   // (and the units the prepare made beyond the instrument's: an ink unit locate cut, a unit's variant naming the block's person)
   const seen = new Set(rows.map(r => r.id))
   for (const d of head.units)

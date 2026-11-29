@@ -1,10 +1,10 @@
-// A citation's card (link previews' §3.3-3.5; the approved prototype's compact card). With no cited paper (phase 1's card): the
+// A citation's card (PDF-READER §20.7, §20.8; a compact card). With no cited paper (phase 1's card): the
 // reference's own text, in English, in a scroller of the abstract's type (12.5 px / 1.5, the reading ink, no hyphenation,
 // straight quotes set curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position
 // (one fade, --axt-fade: the head fades in as the first line slides under, the foot out as the end nears, neither pops), the
 // keyboard's ring drawn by the frame round the scroller (the mask would cut it); a Tab stop only where it scrolls; giving way to
-// the room down to three lines. Where SEARCH_URL is set (the owner's (b), held until its reach from mainland China is recorded:
-// Q4), one quiet link at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener.
+// the room down to three lines. Where SEARCH_URL is set (null until its reach from mainland China is recorded), one quiet link
+// at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener.
 // With the cited paper the rule tied to the reference (phase 2: docs/PDF-READER.md §20.8), its head slot holds the title (14 px /
 // 1.3, 600, balanced; the card's one link, ending in the ↗, where the paper has an address; at most two lines, three in the
 // sheet, the ellipsis before the ↗) and the quiet line (authors · year · the identifier, one line: the authors give way, the year
@@ -14,8 +14,8 @@
 import type { Cite } from '@readarxiv/format/cites'
 import type { PreviewWords } from './previews.ts'
 
-/** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded
- *  (open item 4, the lead's ruling: behind this one constant) */
+/** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded:
+ *  the search held behind this one constant */
 export const SEARCH_URL: ((query: string) => string) | null = null
 /** the fade's height, px [approved, P5 style.css:56]: 1.6 of the card's lines */
 export const FADE_PX = 20

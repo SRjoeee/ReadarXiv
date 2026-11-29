@@ -1,5 +1,5 @@
-// A preview as a sheet (link previews' §3.9; the Modern Web Guidance audit's ruling, its guides `light-dismiss-a-dialog` and
-// `dialog`): where the device has no hover, or the pane is narrower than the card with its margins (open item 8), a tap on a link
+// A preview as a sheet (PDF-READER §20.7; Modern Web Guidance's guides `light-dismiss-a-dialog` and `dialog`): where the
+// device has no hover, or the pane is narrower than the card with its margins, a tap on a link
 // with a target opens its preview from the bottom as a native modal dialog (showModal: the focus held in it, the page inert, the
 // system's back gesture and Esc close it; closedby="any" for a tap outside where the browser has it, the guide's pointer-position
 // fallback elsewhere), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
@@ -7,8 +7,9 @@
 // cited paper's (UI.md S-R-35: filled, first, where its cite has an address) or else the search (S-R-31: filled, only where the
 // card's search is set), then the go-to button (S-R-30: quiet, always last); the go-to button alone for a float, a display, a
 // section or a note; the paper's alone for an arXiv address in the reference list (it has no place in the paper to go to), whose
-// tap opens the address itself where it has no card (the tap was the sheet's). Named by its target's label (never by the
-// bibliography's word for a citation's: the design's §3.13).
+// tap opens the address itself where it has no card (the tap was the sheet's). A tap whose sheet has nothing to show does what
+// its link does: a link inside the paper jumps as the go-to button would, a link out opens its address; never a dead link.
+// Named by its target's label (never by the bibliography's word for a citation's).
 import type { Target } from '@readarxiv/format'
 import type { Side } from '../panes/panes.ts'
 import { keepZoomFromPage } from '../zoom-gesture.ts'
@@ -64,10 +65,12 @@ export function createSheet(o: {
         .content({ link, target, sheet: true, max: { width: w - 32 - 24, height: h * 0.52 }, signal: ac.signal })
         .then((c) => {
           if (current !== mine || !c) {
+            // (nothing to show for a tap still standing: a link out opens its address, as a link out's tap does; a link inside
+            // the paper jumps as the go-to button does; never a dead link)
             if (current === mine) {
               current = null
-              // (a link out with no card: its tap opens it, as a link out's does)
               if (link.url) o.open(link.url)
+              else o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
             }
             return
           }

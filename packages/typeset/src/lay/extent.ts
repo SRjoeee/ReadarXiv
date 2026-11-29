@@ -1,5 +1,5 @@
 // Laid.extent: what a laid member draws on its page, as one box (the link previews: on the right pane a preview's crop is the
-// translation's own extent, never only the original's box; docs/PDF-READER.md §20, the design's L12). The union, PDF units, of
+// translation's own extent, never only the original's box; docs/PDF-READER.md §20). The union, PDF units, of
 // each item as the reader's painter draws it (packages/reader compose/paint.ts):
 // - a run: from its x to its last advance (its characters' own places `dx` where it has them, the last one's advance after it),
 //   its tracking after each character, or to its ink's right where that is further; over and under its baseline by its ink at
@@ -39,7 +39,7 @@ function runFrame(it: Run, lx: number, metrics: Metrics): [number, number, numbe
     hi += up * OBLIQUE
   }
   // (its line's band at its size, unraised, with its ink)
-  const band = tokenBand({ cls: CJK.test(it.s) ? 'cjk' : 'latin' } as never, { f: it.size }, 0)
+  const band = tokenBand({ cls: CJK.test(it.s) ? 'cjk' : 'latin' }, { f: it.size }, 0)
   return [lo, Math.min(rise - down, band.bottom), hi, Math.max(rise + up, band.top)]
 }
 

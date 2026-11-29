@@ -296,6 +296,32 @@ describe('the way back', () => {
     expect(t.asked.length).toBe(moves)
     expect(t.landed.length).toBe(lands)
   })
+  it('with the panes apart, a page typed in one pane’s pill is gone back from in that pane, the other left as it stands', () => {
+    // (each pane its own place, the right the one read last: the pill typed is the left's)
+    const at: Record<'left' | 'right', Place> = {
+      left: { page: 2, at: 0.3, side: 'left' },
+      right: { page: 4, at: 0.3, side: 'right' },
+    }
+    const panes: JumpPanes = {
+      resolve: async () => null,
+      goTo: () => {},
+      goToPage(side, n) {
+        at[side] = { page: n, at: 0, side }
+      },
+      goToRect: () => {},
+      reading: (side?: 'left' | 'right') => at[side ?? 'right'],
+      goToPlace(p) {
+        at[p.side] = p
+      },
+      inView: () => false,
+      focusPage: () => false,
+    }
+    const one = createOneJump({ panes: () => panes, lights: () => null, jumps: createJumps({}), narrow: () => false })
+    one.page('left', 6)
+    expect(at.left.page).toBe(6)
+    one.back()
+    expect(at).toEqual({ left: { page: 2, at: 0.3, side: 'left' }, right: { page: 4, at: 0.3, side: 'right' } })
+  })
 })
 
 describe('the light on arrival is the head’s stated target, never a rule of the reader’s (the lead’s ruling of 2026-11-28)', () => {

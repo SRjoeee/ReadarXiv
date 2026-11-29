@@ -2,12 +2,12 @@
 // from any of the three link sources, a page typed in the pill, a contents entry) is one entry, and every way back goes back
 // one: the capsule, the browser's Back (where the host gives history), and the reader scrolling back to the place it left,
 // which spends the entry silently so that a later Back never lands somewhere already left. Pure: the places and the lights are
-// the reader's to read and to show; history is the host's (L2), through the HostHistory it gives, and the stack is the
+// the reader's to read and to show; history is the host's, through the HostHistory it gives, and the stack is the
 // reader's alone where it gives none.
 //
 // An entry holds where it lands and what it lights when it is arrived at going forward (`place`, `light`: the target as the
 // jump found it), and, once a jump leaves it, where it was left and what to light coming back to it (`left`). The address is
-// never touched: an entry's place lives in its state alone (the design's Q7), so a reload keeps it (the reader reads the
+// never touched: an entry's place lives in its state alone, so a reload keeps it (the reader reads the
 // current entry at open: `current()`), and a host that rewrites its address keeps the state beside its own.
 
 /** the pane a place is read on */
@@ -36,7 +36,7 @@ export interface Entry {
   /** where a jump left it from and what to light coming back to it; none while no jump has left it */
   left?: { place: Place; light: Light }
 }
-/** history as a host gives it (L2, Q7): the address is never touched; the host's own state is kept beside the reader's */
+/** history as a host gives it: the address is never touched; the host's own state is kept beside the reader's */
 export interface HostHistory {
   /** the current entry's reader state written (replaceState with the host's state and the address kept) */
   mark(entry: Entry): void
