@@ -160,15 +160,36 @@ async function pass(ms = 0) {
     await new Promise<void>((r) => setImmediate(r))
   }
 }
+/** the digests under way: an object is held to its digest, crypto.subtle's, off the main thread */
+let digesting = 0
+let digest: { mockRestore(): void } | null = null
 beforeEach(() => {
   made.length = 0
   heads.length = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  const real = crypto.subtle.digest.bind(crypto.subtle)
+  digest = vi.spyOn(crypto.subtle, 'digest').mockImplementation(((a: AlgorithmIdentifier, d: BufferSource) => {
+    digesting++
+    return real(a, d).finally(() => digesting--)
+  }) as typeof crypto.subtle.digest)
 })
-afterEach(() => {
+/** the reader closed, then every digest it started answered (turns until none is under way, ten in a row, bounded by real
+ *  time): a head it was still reading is read in its own test, never in the next one, whose `heads` it would begin (on the
+ *  line's CI, 2026-11-30, the test before's late head was the first of the two this file's retry test found) */
+afterEach(async () => {
   reader?.close()
   reader = null
-  vi.useRealTimers()
+  try {
+    const end = performance.now() + 3_000
+    for (let quiet = 0; quiet < 10; ) {
+      if (performance.now() > end) throw new Error(`${digesting} digests still under way 3 s after the test`)
+      await new Promise<void>((r) => setImmediate(r))
+      quiet = digesting === 0 ? quiet + 1 : 0
+    }
+  } finally {
+    digest?.mockRestore()
+    vi.useRealTimers()
+  }
 })
 /** whether the reader has read its layer's head (the layer's pages known) */
 const headRead = (r: Reader) => {
@@ -300,6 +321,12 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     s.tell(docOf(2, TWIN_CATALOG))
     await pass(2000)
+    // (waited on, not counted in turns: its object held to its digest; the head held before has the same pages, so the
+    // layer's pages known tell nothing of it)
+    await until(
+      () => heads.includes(TWIN_CATALOG.sha256),
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
     verdict('changed')
     await pass()
@@ -405,10 +432,12 @@ describe("the original from a host's origins: the proven source", () => {
       () => headRead(r) && heads.includes(CATALOG.sha256),
       () => JSON.stringify({ heads, layer: r.state().layer }),
     )
-    // the slow one answered now: the catalog the session let go
+    // the slow one answered now, and read: the catalog the session let go
     s.let(OTHER_CATALOG.path)
-    await pass()
-    await pass()
+    await until(
+      () => heads.includes(OTHER_CATALOG.sha256),
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
     refuse(0, 2)
     await pass()
     expect(made[1]?.options).toMatchObject({
