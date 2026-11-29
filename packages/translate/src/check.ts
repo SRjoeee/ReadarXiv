@@ -2,10 +2,9 @@
 // against the free chain on the same sample. It shows a model keeps the translator's contract; it says nothing about
 // quality. Its pass line reads kinds: it reports, by unit kind, the replies that came back as their source went, the free
 // chain's beside the model's for the same units and the ids of the model's, and a model that leaves more of a kind so
-// than the free chain does not pass: an accepted reply may be the source itself (a title or an author left in English;
-// on 2026-11-29 and 11-30 a line of acceptance alone passed both). The sample is the host's file (papers of mixed
-// licences stay out of this repository); its schema, its digest and the pass line are here. A check is stored with what
-// it ran against, and lapses
+// than the free chain does not pass: an accepted reply may be the source itself (a title or an author left in English),
+// which a line of acceptance alone does not see. The sample is the host's file (papers of mixed licences stay out of this
+// repository); its schema, its digest and the pass line are here. A check is stored with what it ran against, and lapses
 // when the entry, the prompt, the wire or the sample changes: the model's identity holds the first three, the sample's
 // digest the last.
 import { z } from 'zod'
