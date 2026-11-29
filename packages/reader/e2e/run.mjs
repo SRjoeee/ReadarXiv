@@ -2,7 +2,9 @@
 // loopback with the fixtures' objects, in Chromium behind a route table that answers our server's origin and the stand-in of
 // arXiv's and refuses any other request (a violation fails the run). Each check prints one line; the run exits 1 if any fails.
 //
-//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--skip=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   (--only runs only the checks whose names hold one of its parts, --skip all but those; a part that names no check fails the
+//   run: hosted CI runs the harness as two jobs by one word, --only and --skip of it, lab/release-check/gates.mjs HARNESS_TABLES)
 //   AXT_PAPER=<dir with arxiv.pdf> runs the stack's checks on that paper too (a lab paper, read in place, never copied)
 //   AXT_LINK=<latency ms>,<KB/s> shapes every page's link in Chromium (the first laid page's measurements: the slices of a CJK
 //   target are its last wait); AXT_DELTA_MS the pace of a corpus paper's rows arriving (one delta of DELTAS a step, 1000 ms)
@@ -33,6 +35,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '../../..')
 const argOf = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null
 const only = argOf('only')?.split('|') ?? null
+const skip = argOf('skip')?.split('|') ?? null
+/** each part of --only and --skip, and how many checks' names hold it */
+const named = new Map([...(only ?? []), ...(skip ?? [])].map((p) => [p, 0]))
 const browserName = argOf('browser') ?? 'chromium'
 const SEEDS = ['i2-left', 'i2-neighbour', 'i7-unlit', 'i7-wide', 'i8-reverse', 'digest-unheld']
 const SEED = argOf('seed')
@@ -1006,7 +1011,9 @@ async function processMiB() {
 }
 const results = []
 async function check(name, fn) {
+  for (const [p, n] of named) if (name.includes(p)) named.set(p, n + 1)
   if (only && !only.some((o) => name.includes(o))) return
+  if (skip?.some((o) => name.includes(o))) return
   const t = performance.now()
   try {
     const detail = await fn()
@@ -9535,7 +9542,10 @@ await server.close()
 await elsewhere.close()
 if (violations.length)
   console.log(`FAIL route table: ${violations.length} requests off the fixtures: ${violations.slice(0, 5).join(', ')}`)
-const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0)
+// (a selector's part that names no check is a misspelt or a stale selector, never a pass: run alone it would pass on nothing)
+const unnamed = [...named].filter(([, n]) => n === 0).map(([p]) => p)
+if (unnamed.length) console.log(`FAIL selector: no check's name holds ${unnamed.map((p) => `"${p}"`).join(', ')}`)
+const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0) + (unnamed.length ? 1 : 0)
 console.log(
   `${results.length - results.filter((r) => !r.ok).length} of ${results.length} checks passed${violations.length ? ', route table violated' : ''}`,
 )
