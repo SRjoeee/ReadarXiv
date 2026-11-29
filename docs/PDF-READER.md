@@ -5304,10 +5304,11 @@ production's stored rows, never showed it (no row, the original's).
   glyphs, level or turned, has a partner on B, a glyph our compile never printed is arXiv's ink, no text the paper's TeX set:
   never a figure glyph (the figure reading's input gives it the owner `a`), never a unit (none is born of it), so never sent,
   erased or lit; both panes show it where arXiv drew it. "A page our compile sets" is that binary fact of the mapping, never a
-  share of its glyphs. A page our compile sets none of tells nothing of who set its ink and is read as before, the text inside
-  its figures by the figure reading alone, what that reading refuses the original's ink and no unit born of it (§18.102):
-  2610.20030v1's pages 9 to 12, a second top-level file of its source (`supplemental_prl.tex`, its `00README.json`) that arXiv compiles and
-  joins to the first, our compile the first's alone. Read on A glyph by glyph against B, the stamp's rule would have taken
+  share of its glyphs. A page our compile sets none of tells nothing of who set its ink: its text outside forms is born
+  (`born.ts`), and since PIPELINE 134 the figure reading reads none of it, TeX having set no text of its own there (§19.12's
+  "Which pages"); before, it read the text inside its figures, what it refused the original's ink and no unit born of it
+  (§18.102): 2610.20030v1's pages 9 to 12, a second top-level file of its source (`supplemental_prl.tex`, its `00README.json`)
+  that arXiv compiles and joins to the first, our compile the first's alone. Read on A glyph by glyph against B, the stamp's rule would have taken
   that supplement's 62 figure texts with it, real axis titles ("target area", "cell motility", "mean shape index"): the
   evidence of absence is a page our compile sets. The ledger is untouched: it reads no turned glyph, so the stamp is in none
   of its lines before or after and invariant (o) counts none of it; a level glyph of arXiv's ink inside a unit our compile set
@@ -13621,6 +13622,24 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   word and translated ("echo" a word in Japanese); they are code, kept as the paper has it. Such a run is counted under the caps as
   any run (`FIGURE_UNITS_DOC`), so that where the cap falls does not move: past it, as before, the transcripts' heads are the ink
   units' lines.
+- **Which pages** (PIPELINE 134, the coordinator's rulings of 2026-11-29 on a paper whose "source" wraps its own PDF): none of a
+  page on which TeX set no text of its own. That is a fact of the marked compile's marks (`align.ts` `textPagesOfB`): a page of B
+  on which no glyph in a body TeX shipped (`bs<n>`..`be<n>`, POINT_CLASSES' `body`: a column's box, or the text block
+  `\@outputpage` ships) is anything but an included graphic's (shown in a form XObject between a graphic's marks `g<n>a` and
+  `g<n>b`); its head and foot, a running head and a page number, are in no body, nor is a page shipped out over it. Carried to A
+  by the mapping (`textPagesOf`): an A page is TeX's where one of its glyphs, level or turned, pairs with one of such a B page;
+  a page our compile never makes pairs with none. On every other page the figure reading's input owns every glyph (`ink.ts`
+  `INCLUDED`), so no figure text is made there and the page is the original's: a page of the authors' PDF a wrapper includes
+  (`\includegraphics[page=n]`), a float that is a full page of a PDF of text, a page pdfpages' `\includepdf` ships out over an
+  empty body (through no `\Gin@setfile`, so no `g<n>a` mark), a page arXiv joins from a top-level file our compile never makes.
+  Why: the figure reading is made for the words inside a figure; it cannot state a paragraph, a formula or a citation, so its
+  reading of a page of prose is wrong by construction (the owner's rule: wrong never, missing acceptable). The price: the
+  labels of a figure a page holds alone, with no line of TeX's in its body (a caption elsewhere), stay untranslated, as do the
+  figures' labels of a page our compile never makes (2610.20030v1's supplement, read before by the figure reading, §18.27). A
+  page no body is marked on states nothing and is read as before; so is a form in a body that no graphic's marks bracket (a
+  picture's, a box saved as a form: TeX's text). The whole paper (`front.ts`): where the source reader states no unit and no
+  page of B is TeX's (`setsTextOfItsOwn`), the prepare ends `no-source`, the reader's lasting `unavailable` state and its words
+  (R.status.noPdf, "This paper can't be read as a bilingual PDF yet"; §8's "Cannot be had").
 - **Cut** into runs, one a label or a line: in stream order, one family (its font's name past a subset's tag, PIPELINE 69, and
   past its style, neither a math face, PIPELINE 71, below; TeX's own line in a picture over its faces and colours, below),
   size, colour, direction and figure (one form painted, one picture: pageInk's `fid` and `pid`, so that two figures side by side never make one label), in a code region or out of every

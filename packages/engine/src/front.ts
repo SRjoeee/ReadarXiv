@@ -1,7 +1,8 @@
 // The prepare's front half (DESIGN §16, "The prepare's two halves"), which the package's one entry (prepare.ts `prepare`) runs
 // before the back half: the paper opened, its bibliography made where TeX must make it, the source's units handed out before
 // any compile of the marks, the marked compile with its final pass (B), and the instrument stated over B
-// (instrument/instrument.ts instrumentOf); or, given the instrument's five stored objects of a compile of the same original,
+// (instrument/instrument.ts instrumentOf), a paper in which TeX sets no text of its own refused `no-source` there; or, given the
+// instrument's five stored objects of a compile of the same original,
 // the instrument made again from them with no TeX. With what it is given: arXiv's PDF's facts (originalFactsOf) and the TeX
 // tree (treeOf). What decides the five objects a prepare stores is compiled.ts's compiledOf (the paper opened, a stored
 // instrument taken or not, the bibliography, the marked compile with every argument it is given) and plan.ts's (the plan
@@ -19,6 +20,7 @@ import { inMemory } from './source/latex-front.ts'
 import { texLiveOfPdf } from './compile/guard.ts'
 import type { Instrument } from './instrument.ts'
 import { bySentence } from './locate/words.ts'
+import { setsTextOfItsOwn } from './align/align.ts'
 import type { OriginalFacts, PrepareWhy, StoredInstrument } from './plan.ts'
 
 /** a paper refused, with the reason and a line of detail */
@@ -194,6 +196,17 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     made: { compiler: paper.meta.compiler ?? 'pdflatex', tree: input.tree, front: 'today' },
   }
   const r = await instrumentOf(given)
+  // (a paper in which TeX sets no text of its own: the source reader states no unit, and no body TeX shipped holds a glyph but a
+  // graphic it included (align.ts setsTextOfItsOwn), a "source" that wraps the pages of the authors' PDF. What the back half
+  // would make of it is the figure reading's reading of pages of prose, which cannot state their paragraphs, formulas and
+  // citations: refused as a paper with no source, its instrument not handed out (PDF-READER §19.12))
+  if (!paper.units.length && !setsTextOfItsOwn(r.instrument.ink))
+    return {
+      ok: false,
+      why: 'no-source',
+      detail:
+        'TeX sets no text of its own: the source states no unit, and its pages hold nothing but graphics it includes',
+    }
   // (a reduced marked compile's B holds no optional class's points: said in the instrument's `made`, which the head states)
   const instrument = reduced
     ? { ...r.instrument, made: { ...r.instrument.made, reduced: true as const } }

@@ -25,7 +25,7 @@
 //
 // No threshold decides a match: `work` bounds the steps of each LCS (a resource bound; a stretch past it is left unmatched
 // and said so).
-import type { Doc } from '../doc.ts'
+import type { Doc, DocPage } from '../doc.ts'
 import { isImage, isPath } from '../doc.ts'
 import { lcs } from './myers.ts'
 
@@ -131,23 +131,109 @@ function flatOf(doc: Doc, skip: Uint8Array | null): { flat: Flat; offGlobal: Int
   return { flat: f, offGlobal }
 }
 
+/** each graphic TeX included on a page of B, as the graphics hook's marks bracket it (compile/live.ts DRAFT: g<n>a before it, g<n>b
+ *  after it): the counts of the page's glyphs shown before the two */
+function inclusionsOf(pg: DocPage): [number, number][] {
+  const open = new Map<string, number>()
+  const out: [number, number][] = []
+  for (const pt of pg.points) {
+    const a = FRAME_START.exec(pt.name)
+    const b = FRAME_END.exec(pt.name)
+    if (a) open.set(a[1] as string, pt.glyph)
+    else if (b && open.has(b[1] as string)) {
+      out.push([open.get(b[1] as string) as number, pt.glyph])
+      open.delete(b[1] as string)
+    }
+  }
+  return out
+}
+
 /** B's glyphs inside a draft frame: from a page's g<n>a point to its g<n>b, the included figure's own (in its form) aside */
 function framedOf(doc: Doc, offGlobal: Int32Array): Uint8Array {
   const skip = new Uint8Array(offGlobal[doc.pages.length] as number)
   doc.pages.forEach((pg, p) => {
-    const open = new Map<string, number>()
-    for (const pt of pg.points) {
-      const a = FRAME_START.exec(pt.name)
-      const b = FRAME_END.exec(pt.name)
-      if (a) open.set(a[1] as string, pt.glyph)
-      else if (b && open.has(b[1] as string)) {
-        const from = open.get(b[1] as string) as number
-        for (let j = from; j < pt.glyph; j++) if (!pg.glyphs[j]?.form) skip[(offGlobal[p] as number) + j] = 1
-        open.delete(b[1] as string)
-      }
-    }
+    for (const [from, to] of inclusionsOf(pg))
+      for (let j = from; j < to; j++) if (!pg.glyphs[j]?.form) skip[(offGlobal[p] as number) + j] = 1
   })
   return skip
+}
+
+const BODY_START = /^bs(\d+)$/
+const BODY_END = /^be(\d+)$/
+/** each body TeX shipped on a page of B, as its marks bracket it (marks.ts POINT_CLASSES.body: `bs<n>` and `be<n>` round each
+ *  column's box \@makecol makes, or round the text block \@outputpage ships where none was made): the counts of the page's
+ *  glyphs shown before the two. Its head, its foot and a picture it ships out over the page (pdfpages' page, eso-pic's) are in
+ *  no body */
+function bodiesOf(pg: DocPage): [number, number][] {
+  const open = new Map<string, number>()
+  const out: [number, number][] = []
+  for (const pt of pg.points) {
+    const a = BODY_START.exec(pt.name)
+    const b = BODY_END.exec(pt.name)
+    if (a) open.set(a[1] as string, pt.glyph)
+    else if (b && open.has(b[1] as string)) {
+      out.push([open.get(b[1] as string) as number, pt.glyph])
+      open.delete(b[1] as string)
+    }
+  }
+  return out
+}
+
+/**
+ * The pages of B on which TeX set text of its own, by B's page: one of its glyphs, level or turned, stands in a body TeX shipped
+ * (bodiesOf) and is no included graphic's — shown in a form XObject between the two marks of a graphic TeX included
+ * (inclusionsOf), the included file's text; a turned glyph by the level glyphs shown before it (DocTurned.at). A page no body is
+ * marked on states nothing, and is one (read as before). Not one: a page whose body holds the pages of a PDF a "source" wraps
+ * (`\includegraphics[page=n]`), a float of a full page of a PDF of text, or nothing, the included page shipped out over it
+ * (pdfpages' \includepdf); its head and foot (a running head, a page number) are no body's. TeX's marks, never a share of glyphs
+ */
+export function textPagesOfB(B: Doc): boolean[] {
+  return B.pages.map((pg) => {
+    const bodies = bodiesOf(pg)
+    if (!bodies.length) return true
+    const inc = inclusionsOf(pg)
+    const inBody = (k: number, last: boolean) => bodies.some(([a, b]) => k >= a && (last ? k <= b : k < b))
+    const included = (k: number, form: boolean, last: boolean) =>
+      form && inc.some(([a, b]) => k >= a && (last ? k <= b : k < b))
+    return (
+      pg.glyphs.some((g, j) => inBody(j, false) && !included(j, g.form, false)) ||
+      (pg.turned ?? []).some((t) => inBody(t.at, true) && !included(t.at, t.form, true))
+    )
+  })
+}
+
+/** whether TeX set any text of its own in B (textPagesOfB), on any page. None: a "source" that wraps the pages of a PDF, every
+ *  body it shipped an included graphic's (front.ts) */
+export const setsTextOfItsOwn = (B: Doc): boolean => textPagesOfB(B).some(Boolean)
+
+/** the pages of A on which TeX set text of its own, by A's page: one of its glyphs, level or turned, has a partner on a page of B
+ *  on which TeX set text of its own (textPagesOfB). A page our compile never makes (setPagesOf) has none: TeX set nothing there.
+ *  locate/ink.ts reads no figure text on any other (PDF-READER §19.12) */
+export function textPagesOf(B: Doc, m: Mapping): boolean[] {
+  const n = m.offA.length - 1
+  const out = new Array<boolean>(n).fill(false)
+  const textB = textPagesOfB(B)
+  // (A's page of each glyph: the last whose first glyph is at or before it)
+  const pageOfA = (a: number) => {
+    let lo = 0,
+      hi = n - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if ((m.offA[mid] as number) <= a) lo = mid
+      else hi = mid - 1
+    }
+    return lo
+  }
+  B.pages.forEach((pg, p) => {
+    if (!textB[p]) return
+    const off = m.offB[p] as number
+    for (let j = 0; j < pg.glyphs.length; j++) {
+      const a = m.bToA[off + j] as number
+      if (a >= 0) out[pageOfA(a)] = true
+    }
+    for (const ap of m.turnedPage[p] ?? []) if (ap > 0) out[ap - 1] = true
+  })
+  return out
 }
 
 export function align(inkB: Doc, inkA: Doc, o: AlignOptions = {}): Mapping {
