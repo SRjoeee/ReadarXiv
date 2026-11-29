@@ -1192,6 +1192,47 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       expect(turned).toBe('cell motility'.length)
     })
 
+    it('carries TeX’s text to the page of A its own glyphs land on, not to one its included graphic’s glyphs land on', () => {
+      // (the two paginated otherwise: arXiv's page 1 ends with a caption, its page 2 the included PDF alone; our compile set the
+      // caption on page 2 above the inclusion. Page 2 of B is TeX's by its caption, which lands on A's page 1; its included
+      // glyphs land on A's page 2, which holds no glyph TeX set)
+      const caption = 'Figure 2. The included run.'
+      const B = docOf([
+        {
+          lines: ['a paragraph whose word', 'continues on its last line'],
+          points: [
+            ['bs1', 0],
+            ['be1', 48],
+          ],
+        },
+        {
+          lines: [{ text: caption, y: 720 }, ...PROSE],
+          points: [
+            ['bs2', 0],
+            ['g2a', caption.length],
+            ['g2b', caption.length + N],
+            ['be2', caption.length + N],
+          ],
+        },
+      ])
+      const A = docOf([
+        { lines: ['a paragraph whose word', 'continues on its last line', { text: caption, y: 600 }] },
+        { lines: PROSE },
+      ])
+      const units = [...para(), unitOf('caption', caption)]
+      const L = locate(
+        instrumentOf(B, units, [
+          [0, 0],
+          [1, -1, -1],
+        ]),
+        A,
+        align(B, A),
+        { pages: rawOf(A) },
+      )
+      expect(L.groups[1]!.glyphs.slice(0, N).some((g) => g !== null)).toBe(false)
+      expect(L.stats.made).toMatchObject({ included: 1 })
+    })
+
     it('reads a page on which no body is marked as before: TeX stated nothing of it', () => {
       const bare = includedPage()
       delete bare.points

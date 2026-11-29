@@ -709,6 +709,37 @@ describe('a paper in which TeX sets no text of its own is refused `no-source`', 
     const r = await run(WRAPPER, B())
     expect(r).toMatchObject({ ok: false, why: 'no-source' })
   })
+  test('a turned page number TeX set after the body’s end, its level count the end’s: no glyph of the body, refused', async () => {
+    // (a turned glyph is placed in the stream by its own box (DocTurned.box) against each point's count of boxes before it: by
+    // its count of level glyphs before it, a glyph right after the body's end mark stands at the mark's own count)
+    const ink = B()
+    const pg = ink.pages[0]!
+    pg.boxes.push(300, 30, 306, 36)
+    pg.kinds.push(-4)
+    for (const pt of pg.points) pt.box = 0
+    pg.turned = [
+      {
+        u: '1',
+        code: 49,
+        base: 'CMR10',
+        n: 9,
+        k: 0,
+        at: 56,
+        box: 0,
+        ox: 300,
+        oy: 30,
+        ex: 300,
+        ey: 36,
+        ux: 0,
+        uy: 1,
+        size: 10,
+        ascent: 0.7,
+        descent: -0.2,
+        form: false,
+      },
+    ]
+    expect(await run(WRAPPER, ink)).toMatchObject({ ok: false, why: 'no-source' })
+  })
   test('a glyph TeX set in a body (a caption), a page no body is marked on, or a unit of the source: read as before', async () => {
     expect(await run(WRAPPER, B('Figure 1. A page.'))).toMatchObject({ ok: true })
     expect(await run(WRAPPER, B('', false))).toMatchObject({ ok: true })
