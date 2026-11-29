@@ -191,72 +191,15 @@ function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number,
   return out
 }
 
-/** a string's advance in a family at a size (PDF units: the size is in them) */
-export type Measure = (s: string, family: string, size: number) => number
-
-/** a laid item's text as the member's laid text on its page counts it (highlight.ts rangeBands): a run's string, a crop's copy
- *  text, or one character (U+FFFC, the object replacement character) for a crop that has none, so that every crop stands in
- *  the text it is drawn in */
-export const unitsOf = (it: Item): string => it.s || ('src' in it ? '￼' : '')
-
-/**
- * Where a laid item draws its text (paint.ts svgOf), PDF units along its line: the edge before its UTF-16 unit `u`, and its
- * drawn end at `u` its length. A run: its characters' own places `dx` where the typesetter gives them (a run of single
- * characters: compressed punctuation, a justified line's slack), else each advance its face's at its drawn size (faceScale)
- * with its tracking after each character; its end, its last character's place and that character's advance (the typesetter's
- * own rule for what a run draws: lay/extent.ts runFrame). A unit inside a character (a surrogate pair's second) stands at its
- * character's place. A crop: an equal advance across its drawn box, over its text as unitsOf counts it
- */
-export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces, 'familyOf'>): number {
-  if ('src' in it) {
-    const n = unitsOf(it).length
-    return it.x + ((it.src[3] - it.src[1]) * it.k * Math.min(Math.max(u, 0), n)) / n
-  }
-  const s = it.s
-  let v = Math.min(Math.max(u, 0), s.length)
-  const low = (k: number) => {
-    const c = s.charCodeAt(k)
-    return c >= 0xdc00 && c <= 0xdfff
-  }
-  if (v > 0 && v < s.length && low(v)) v--
-  const family = faces.familyOf(it.face),
-    size = it.size * faceScale(it.face),
-    track = it.track ?? 0
-  const before = s.slice(0, v)
-  const cps = [...before].length
-  if (it.dx?.length) {
-    const at = it.dx[cps]
-    if (v < s.length && at !== undefined) return it.x + at
-    const chars = [...s]
-    const last = Math.min(chars.length, it.dx.length) - 1
-    return it.x + (it.dx[last] as number) + measure(chars.slice(last).join(''), family, size) + track
-  }
-  return it.x + measure(before, family, size) + track * cps
-}
-
-/** which characters of a member's laid text on the page a text item's (span's) characters are: from its UTF-16 unit `at`, `n`
- *  of them, member `ord`'s units from `from`, `len` of them (a crop's original text moved where it is drawn holds other
- *  characters than the crop's copy text: one stands for the other, in proportion) */
-export type Owner = [at: number, n: number, ord: number, from: number, len: number]
-
 /** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place;
- *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
- *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `text`,
- *  what its layer's spans hold of the Page, for the selection's paint (textLayerOf, layerText) */
+ *  `translated` the indices (among its text items) of the translation's items, which carry the target's language */
 export function laidText(
   content: TextContent,
   page: Page,
   members: Map<number, Placed>,
   faces: Faces,
-  measure: Measure,
-): {
-  content: TextContent
-  dropped: number
-  inserted: number
-  translated: number[]
-  owners: (Owner[] | null)[]
-  text: Omit<LayerText, 'spans'>
-} {
+  measure: (s: string, family: string, size: number) => number,
+): { content: TextContent; dropped: number; inserted: number; translated: number[] } {
   const laid = new Map<number, Laid>()
   for (const m of page.members) if (m.state === 'laid' && m.off) laid.set(m.ord, m)
   const here = new Map([...members].filter(([ord]) => laid.has(ord)))
@@ -308,22 +251,15 @@ export function laidText(
    *  or the original's text a crop moved there) */
   const translatedSet = new Set<TextItem>()
   const src = new Map<TextItem, number>()
-  /** the characters of its member's laid text each item holds (laidText's `owners`); and a translated item's space's advance
-   *  where a copy's space is added after it (its face's at its drawn size, as its own characters are measured) */
-  const own: Own = { owners: new Map(), space: new Map() }
   /** the parts of a crop cut between two glyphs (a URL broken over lines) that open at the cut, and those that end at it */
   const cutOpens = new Set<TextItem>(),
     cutEnds = new Set<TextItem>()
   type Line = { y: number; x0: number; x1: number; items: TextItem[] }
   const linesOf = (m: Laid): Line[] => {
     const out: Line[] = []
-    /** the member's laid text on the page so far (unitsOf), each item's place in it */
-    let at = 0
     for (const [y, x0, x1, items] of m.lines) {
       const xs: TextItem[] = []
       items.forEach((it: Item) => {
-        const from = at
-        at += unitsOf(it).length
         // (a part of a crop cut between two glyphs, a URL broken over lines: the parts' text read as one, no space where the
         // line breaks between them)
         const cut = 'src' in it ? (it.cut ?? 0) : 0
@@ -334,16 +270,9 @@ export function laidText(
         if ('src' in it) {
           const moved = it.src[0] === page.page ? movedOf(droppedOf.get(m.ord) ?? [], it.src, it.k, it.x, y, cut) : []
           if (moved.length) {
-            // (the crop's characters shared among its moved items in proportion to theirs, in order)
-            const len = unitsOf(it).length
-            const all = moved.reduce((n, t) => n + t.str.length, 0) || 1
-            let c = 0
             for (const t of moved) {
               src.set(t, m.ord)
               mark(t)
-              const a = from + Math.floor((len * c) / all)
-              c += t.str.length
-              own.owners.set(t, [[0, t.str.length, m.ord, a, Math.max(1, from + Math.ceil((len * c) / all) - a)]])
             }
             xs.push(...moved)
             return
@@ -355,31 +284,28 @@ export function laidText(
         const family = face ? faces.familyOf(face) : 'sans-serif'
         const font = `axt-${face ?? 'crop'}`
         styles[font] ??= { fontFamily: family, ascent: 0.8, descent: -0.2, vertical: false }
-        // (a run's span as wide as the run is drawn (paint.ts svgOf, edgeAt): from its first character's place to its last
-        // one's end, its characters' own places where the typesetter gives them (compressed punctuation, a justified line's
-        // slack), else its face at its size with its size correction and its tracking after each character, as the layout
-        // measured it (docs/PDF-READER.md §18.48); PDF.js scales the span's text to it)
-        const width = edgeAt(it, it.s.length, measure, faces) - it.x
+        // (a run's advance as it is drawn (paint.ts svgOf): its face at its size with its size correction, its tracking after each
+        // character, as the layout measured it; docs/PDF-READER.md §18.48)
+        const width =
+          'src' in it
+            ? (it.src[3] - it.src[1]) * it.k
+            : measure(it.s, family, size * faceScale(it.face)) + (it.track ? it.track * [...it.s].length : 0)
         // (a run set along a direction, a figure text the original sets turned: its matrix turned with it, at its place along its
         // line from the line's origin, so that PDF.js's layer turns its span as it is drawn, selected and copied there)
         const dir = 'dir' in it ? it.dir : undefined
-        // (a span of one UTF-16 unit is scaled to its width by PDF.js only where its matrix is wider across than high, by more
-        // than half again (pdf.mjs 6.3.289 TextLayer #appendText): a run of one character given twice its size across, its
-        // height and direction as they are, so that it too is as wide as it is drawn)
-        const across = it.s.length === 1 ? 2 : 1
         const t: TextItem = {
           str: it.s,
           dir: 'ltr',
           transform: dir
             ? [
-                across * size * dir[0],
-                across * size * dir[1],
+                size * dir[0],
+                size * dir[1],
                 -size * dir[1],
                 size * dir[0],
                 x0 + (it.x - x0) * dir[0],
                 y + (it.x - x0) * dir[1],
               ]
-            : [across * size, 0, 0, size, it.x, y],
+            : [size, 0, 0, size, it.x, y],
           width,
           height: size,
           fontName: font,
@@ -388,9 +314,6 @@ export function laidText(
         translatedSet.add(t)
         mark(t)
         src.set(t, m.ord)
-        // (a run set along a direction is the layer's own boxes' to paint, highlight.ts: none of its member's laid text)
-        if (!dir) own.owners.set(t, [[0, it.s.length, m.ord, from, it.s.length]])
-        if (face) own.space.set(t, () => measure(' ', family, size * faceScale(face)))
         xs.push(t)
       })
       if (xs.length) out.push({ y, x0, x1, items: xs })
@@ -404,7 +327,7 @@ export function laidText(
       const ca = a.str.at(-1) ?? '',
         cb = b.str[0] ?? ''
       if (!/\s/.test(ca) && !/\s/.test(cb) && ca !== '-' && !noSpace(ca) && !noSpace(cb))
-        (out[i] as Line).items[(out[i] as Line).items.length - 1] = withStr(a, `${a.str} `, translatedSet, src, own)
+        (out[i] as Line).items[(out[i] as Line).items.length - 1] = withStr(a, `${a.str} `, translatedSet, src)
     }
     return out
   }
@@ -468,15 +391,13 @@ export function laidText(
   // (a member none of whose runs was found in the content: its items at the end, so that its words are read)
   for (const ord of laid.keys()) if (!put.has(ord)) putBlock(ord)
   // ---- the breaks between sources, the page's own pieces merged, the cap
-  const texts = breaks(out, translatedSet, src, own)
-  const merged = merge(texts, translatedSet, src, TEXT_ITEMS_MAX, own)
+  const texts = breaks(out, translatedSet, src)
+  const merged = merge(texts, translatedSet, src, TEXT_ITEMS_MAX)
   const translated: number[] = []
-  const owners: (Owner[] | null)[] = []
   let k = 0
   for (const e of merged) {
     if (!isText(e)) continue
     if (translatedSet.has(e)) translated.push(k)
-    owners.push(own.owners.get(e) ?? null)
     k++
   }
   return {
@@ -484,34 +405,21 @@ export function laidText(
     dropped,
     inserted,
     translated,
-    owners,
-    text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
   }
 }
 
-/** what laidText knows of its items as it makes them anew: the characters of a member's laid text each holds, and a translated
- *  item's space's advance */
-type Own = { owners: Map<TextItem, Owner[]>; space: Map<TextItem, () => number> }
-/** an item with another text or line end (its translation's mark, its source and its characters carried); a space added after
- *  a translated item widens it by the space's advance, so that PDF.js, scaling the span's text to its width, leaves its
- *  characters where they are drawn */
+/** an item with another text or line end (its translation's mark and its source carried) */
 function withStr(
   it: TextItem,
   str: string,
   translated: Set<TextItem>,
   src: Map<TextItem, number>,
-  own: Own,
   hasEOL = it.hasEOL,
 ): TextItem {
-  const space = own.space.get(it)
-  const wider = space !== undefined && str.length > it.str.length && /^\s+$/.test(str.slice(it.str.length))
-  const t = { ...it, str, hasEOL, width: wider ? it.width + space() * (str.length - it.str.length) : it.width }
+  const t = { ...it, str, hasEOL }
   if (translated.has(it)) translated.add(t)
   const s = src.get(it)
   if (s !== undefined) src.set(t, s)
-  const o = own.owners.get(it)
-  if (o) own.owners.set(t, o)
-  if (space !== undefined) own.space.set(t, space)
   return t
 }
 /** between two sources (the original's and a translation's), a line's end where they stand on two lines, a space where they
@@ -519,7 +427,7 @@ function withStr(
  *  first's own direction (a turned figure word's: else two quarter-turned labels whose origins share a page y read as one
  *  line, no space between): the second across it off its baseline is another line, along it past its advance (its
  *  `width`, along its direction) apart on one; two of different directions stand on two lines */
-function breaks(entries: Entry[], translated: Set<TextItem>, src: Map<TextItem, number>, own: Own): Entry[] {
+function breaks(entries: Entry[], translated: Set<TextItem>, src: Map<TextItem, number>): Entry[] {
   const out = entries.slice()
   let prev = -1
   for (let i = 0; i < out.length; i++) {
@@ -538,9 +446,9 @@ function breaks(entries: Entry[], translated: Set<TextItem>, src: Map<TextItem, 
         const along = dx * ux + dy * uy,
           across = dy * ux - dx * uy
         if (Math.abs(ux * vy - uy * vx) > 0.01 || ux * vx + uy * vy < 0 || Math.abs(across) > 0.5 * sz)
-          out[prev] = withStr(a, a.str, translated, src, own, true)
+          out[prev] = withStr(a, a.str, translated, src, true)
         else if (along - a.width > 0.15 * sz && !/\s$/.test(a.str) && !/^\s/.test(e.str))
-          out[prev] = withStr(a, `${a.str} `, translated, src, own)
+          out[prev] = withStr(a, `${a.str} `, translated, src)
       }
     }
     prev = i
@@ -549,13 +457,7 @@ function breaks(entries: Entry[], translated: Set<TextItem>, src: Map<TextItem, 
 }
 /** the page's own items that abut on one baseline at one size made one (a run PDF.js reads in pieces where its font changes);
  *  past `max` items, a line's neighbours merged whatever their gap */
-function merge(
-  entries: Entry[],
-  translated: Set<TextItem>,
-  src: Map<TextItem, number>,
-  max: number,
-  own: Own,
-): Entry[] {
+function merge(entries: Entry[], translated: Set<TextItem>, src: Map<TextItem, number>, max: number): Entry[] {
   const join = (list: Entry[], loose: boolean): Entry[] => {
     const out: Entry[] = []
     for (const e of list) {
@@ -581,22 +483,15 @@ function merge(
           Math.abs((aa as number) - (ba as number)) <= 0.01 * Math.abs((aa as number) || 1)
         const gap = (be as number) - ((ae as number) + a.width)
         if (one && (loose || (!src.has(a) && gap >= -0.1 * sz && gap <= 0.15 * sz))) {
-          const sep = gap > 0.08 * sz && !/\s$/.test(a.str) && !/^\s/.test(e.str) ? ' ' : ''
           const t: TextItem = {
             ...a,
-            str: a.str + sep + e.str,
+            str: a.str + (gap > 0.08 * sz && !/\s$/.test(a.str) && !/^\s/.test(e.str) ? ' ' : '') + e.str,
             width: Math.max(a.width, (be as number) + e.width - (ae as number)),
             hasEOL: e.hasEOL,
           }
           if (translated.has(a)) translated.add(t)
           const s0 = src.get(a)
           if (s0 !== undefined) src.set(t, s0)
-          // (the two items' characters, the second's after the first's and the space between)
-          const oa = own.owners.get(a) ?? [],
-            oe = own.owners.get(e) ?? []
-          const shift = a.str.length + sep.length
-          if (oa.length || oe.length)
-            own.owners.set(t, [...oa, ...oe.map(([at, n, ord, from, len]): Owner => [at + shift, n, ord, from, len])])
           out[out.length - 1] = t
           continue
         }
@@ -616,7 +511,7 @@ function merge(
 }
 
 /** a canvas measure of a string in a family at a size (PDF units: the size is in them) */
-export function canvasMeasure(): Measure {
+export function canvasMeasure(): (s: string, family: string, size: number) => number {
   const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
   return (s, family, size) => {
     ctx.font = `100px ${family}`
@@ -640,29 +535,14 @@ export function releaseText(root: HTMLElement): void {
   }
 }
 
-/** what a laid page's text layer holds, for the selection's paint (highlight.ts): the Page it was made of, its spans (one a text
- *  item, in order: PDF.js's own text mapping), the characters of a member's laid text each holds (laidText's `owners`), and
- *  where a laid item draws its text (edgeAt over the reader's measure and faces) */
-export type LayerText = {
-  page: Page
-  spans: readonly HTMLElement[]
-  owners: readonly (Owner[] | null)[]
-  edge: (it: Item, u: number) => number
-}
-const layerTexts = new WeakMap<HTMLElement, LayerText>()
-/** a laid page's text layer's text (textLayerOf's), or undefined for any other element */
-export const layerText = (layer: Element): LayerText | undefined => layerTexts.get(layer as HTMLElement)
-
 /** the text layer of a laid page (PDF.js's TextLayerBuilder over the content laidText made): the paper's language on the layer,
- *  the target's on each translated span (`translated`, indices among the text items); `text`, what its spans hold of the Page
- *  (layerText) */
+ *  the target's on each translated span (`translated`, indices among the text items) */
 export async function textLayerOf(
   kit: Pick<Kit, 'viewer'>,
   content: TextContent,
   vp: PageViewport,
   lang: string,
   translated: readonly number[] = [],
-  text?: Omit<LayerText, 'spans'>,
 ): Promise<HTMLElement> {
   let divs: HTMLElement[] | null = null
   // (the builder's text mapping is its highlighter's: the spans, one a text item, in order)
@@ -701,7 +581,6 @@ export async function textLayerOf(
   if (!((vp.rotation ?? 0) % 180)) div.setAttribute('data-axt-frame', '')
   const spans = divs as HTMLElement[] | null
   if (lang && spans) for (const i of translated) if (spans[i]) spans[i].lang = lang
-  if (text && spans) layerTexts.set(div, { ...text, spans })
   cancels.set(div, () => builder.cancel())
   return div
 }
