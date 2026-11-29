@@ -9,7 +9,17 @@
 // after the left's first page or 1.5 s), the composed document (the add-on by ranges over the same store, its groups, composing
 // switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the original is asked
 // before openReader returns.
-import { BOUNDS, type Head, type Part, read, type Row, type Target, type Unit, type Units } from '@readarxiv/format'
+import {
+  BOUNDS,
+  FormatError,
+  type Head,
+  type Part,
+  read,
+  type Row,
+  type Target,
+  type Unit,
+  type Units,
+} from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { composedSource } from './bytes/composed.ts'
 import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
@@ -558,8 +568,8 @@ export function openReader(
           })
           const part = read('part', bytes, d) as Part
           // (the contents' headings placed by the part's members on the page, its frames' turned onto it (membersOnPage): the
-          // contents of this head's alone)
-          if (head === h && contents?.place(membersOnPage(part))) outlineSoon()
+          // contents of this layer's alone, by its catalog: its head read again (a retry) is another object of the same)
+          if (catalogOf()?.sha256 === c.sha256 && contents?.place(membersOnPage(part))) outlineSoon()
           return part
         },
       }
@@ -839,6 +849,8 @@ export function openReader(
           const doc = await task.promise
           if (signal.aborted) return
           opened = true
+          // (the worker of an original let go before, still left to its destroy, ends now)
+          k.opened('original')
           if (original?.source === source) original.doc = doc
           if (head) void source.prove(head.original)
           mark('originalOpen')
@@ -856,12 +868,13 @@ export function openReader(
             })
         }
       })
-      return async () => {
+      return () => {
         source.abort()
         if (original?.source === source) original = null
         panes?.drop()
-        await task?.destroy()
-        kit?.release('original')
+        // (its document destroyed on a worker left to it: the original opened again asks a new one at once, never waiting on
+        // that destroy, which PDF.js may never end: kit.ts retire)
+        if (task) kit?.retire('original', task.destroy())
       }
     },
     link(spec, t, emit, signal) {
@@ -1047,6 +1060,7 @@ export function openReader(
         task = openRanged(k.lib as never, src, { options: k.options('composed'), refused: failed })
         try {
           const doc = await task.promise
+          if (!signal.aborted) k.opened('composed')
           const { groupsOf } = await import('./compose/groups.ts')
           const groups = groupsOf(doc)
           await groups.ready
@@ -1066,15 +1080,15 @@ export function openReader(
           if (!signal.aborted) emit({ i: 'composed.failed', t })
         }
       })
-      return async () => {
+      return () => {
         src.abort()
         // (its own generation taken back; never another ticket's)
         if (composed === mine) {
           composed = null
           composer?.setDocuments({ original: original?.doc ?? null, composed: null, groups: null })
         }
-        await task?.destroy()
-        kit?.release('composed')
+        // (destroyed on a worker left to it, as the original's: kit.ts retire)
+        if (task) kit?.retire('composed', task.destroy())
       }
     },
     rows(spec, t, emit, signal) {
@@ -1266,6 +1280,8 @@ export function openReader(
   })
   made = rt
   // ---- the objects wanted (the head), and the view following the state
+  /** the catalogs whose head is being read: one read at a time, while it is under way (a layer of the same catalog ready again
+   *  after a refusal reads its head again: a mark kept for the visit left it with no head for good) */
   const fetching = new Set<string>()
   /** what laying the target reads first, asked ahead (warmTypeset) once a composed translation is to be shown (the display
    *  shows it, the reader sets the target: translationShown), once a target; a visit that shows the original asks none of it */
@@ -1291,19 +1307,35 @@ export function openReader(
     for (const r of wanted(s)) {
       if (s.layer.s !== 'ready' || r.sha256 !== s.layer.catalog.sha256 || fetching.has(r.sha256)) continue
       fetching.add(r.sha256)
-      objectOf(s.layer.catalog).then(
-        (b) => {
-          head = read('head', b, r.sha256) as Head
-          if (original?.doc) void original.source.prove(head.original)
-          rt.input({ i: 'head', digest: r.sha256, head })
-        },
-        (e) => {
-          const why = e instanceof Refused ? (e.why as 'gone' | 'bad' | 'network') : 'network'
-          // (the paper's objects replaced: the document asked again, once a catalog)
-          if (why === 'gone') layerGone(r.sha256)
-          else rt.input({ i: 'object.refused', digest: r.sha256, why })
-        },
-      )
+      // (read, the mark let go: the catalog asked again where a layer of it is ready again with no head, a retry after a
+      // refusal, the verdict 'changed', an object gone; its bytes the object store's, never asked twice. A head read for a
+      // catalog the session has let go meanwhile is let go too: never the reader's head, never proven against)
+      const held = () => rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
+      objectOf(s.layer.catalog)
+        .then((b) => read('head', b, r.sha256) as Head)
+        .then(
+          (h) => {
+            fetching.delete(r.sha256)
+            if (!held()) return
+            head = h
+            if (original?.doc) void original.source.prove(h.original)
+            rt.input({ i: 'head', digest: r.sha256, head: h })
+          },
+          (e) => {
+            fetching.delete(r.sha256)
+            if (!held()) return
+            // (an object held to its digest that format's read refuses is no head: the layer's object not its bytes)
+            const why =
+              e instanceof Refused
+                ? (e.why as 'gone' | 'bad' | 'network')
+                : e instanceof FormatError
+                  ? 'bad'
+                  : 'network'
+            // (the paper's objects replaced: the document asked again, once a catalog)
+            if (why === 'gone') layerGone(r.sha256)
+            else rt.input({ i: 'object.refused', digest: r.sha256, why })
+          },
+        )
     }
     void ready.then(() => {
       // (the display shown: the one chosen, the original where it is held for the visit)

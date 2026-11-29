@@ -48,8 +48,9 @@ export function createRuntime(o: {
   let applying = false
   const pending: Promise<unknown>[] = []
   /** each slot's releases under way: a ticket of the slot is acquired once they have settled, never sleeping on them. A PDF.js
-   *  role's worker goes only after its document's `destroy()` has resolved, and a replacement opened before
-   *  then took the outgoing document's worker, which the release then destroyed under it */
+   *  role's worker went only after its document's `destroy()` had resolved, and a replacement opened before then took the
+   *  outgoing document's worker, which the release then destroyed under it; the reader's documents now leave their worker to
+   *  that destroy and release at once (kit.ts retire: a destroy PDF.js never ends held the next document back for good) */
   const settling = new Map<Spec['slot'], Promise<void>>()
   const emitFor =
     (t: Ticket): Emit =>

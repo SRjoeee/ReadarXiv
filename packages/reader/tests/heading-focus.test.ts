@@ -87,6 +87,8 @@ const at = (b: Uint8Array) => ({ path: `${dir}/${sha(b)}`, sha256: sha(b), bytes
 function server() {
   const objects = new Map(files.map((f) => [`${dir}/${f.slice(0, 64)}`, bytesOf(f)]))
   const held = new Map<string, (() => void) | null>()
+  /** objects answered gone (a 404) once */
+  const goneOnce = new Set<string>()
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null
   const fetch = async (url: string): Promise<Response> => {
     const path = url.split('?')[0] as string
@@ -106,13 +108,14 @@ function server() {
       )
     const key = path.slice('/api/v2/o/'.length)
     const bytes = objects.get(key)
-    if (!bytes) return new Response('', { status: 404 })
+    if (!bytes || goneOnce.delete(key)) return new Response('', { status: 404 })
     if (held.has(key)) await new Promise<void>((go) => held.set(key, go))
     return new Response(bytes.slice(), { status: 200 })
   }
   return {
     fetch,
     hold: (path: string) => held.set(path, null),
+    goneOnce: (path: string) => goneOnce.add(path),
     let(path: string) {
       const go = held.get(path)
       held.delete(path)
@@ -241,5 +244,31 @@ describe('a contents entry gone to with the focus, its page’s part read first'
     expect(asked.filter((a) => a.name === 'goToPlace').map((a) => a.args[0])).toEqual([
       { page: 1, at: 0.4, side: 'right' },
     ])
+  })
+
+  it("after its layer is read again under the same catalog (a part gone, the document told anew), a heading's part read for the jump still places it: the jump lands on the heading", async () => {
+    const s = server()
+    const r = await opened(s)
+    const onPage1 = r.state().view.outline.find((e) => e.page === 1)?.id as number
+    // (page 1's part answered gone: the layer let go, the follow woken, our server's document told again, a newer revision
+    // naming the same catalog, its head read again)
+    s.goneOnce(`${dir}/${head.parts[0]}`)
+    r.do({ do: 'heading', id: onPage1, focus: false })
+    await until(() => r.state().layer.s !== 'ready')
+    const units = files.filter((f) => f.endsWith('.units')).map((f) => at(bytesOf(f)))
+    s.tell(
+      paperDoc({ rev: 2, prepare: prepareOf({ state: 'done', units }), layer: layerOf({ catalog: at(HEAD), units }) }),
+    )
+    await until(() => r.state().layer.s === 'ready')
+    await pass(2000)
+    const from = asked.length
+    r.do({ do: 'heading', id: onPage2(r), focus: false })
+    await until(() => asked.slice(from).some(jump))
+    expect(
+      asked
+        .slice(from)
+        .filter(jump)
+        .map((a) => a.name),
+    ).toEqual(['goToRect'])
   })
 })

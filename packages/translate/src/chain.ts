@@ -1101,7 +1101,13 @@ export function chainOf(ports: Ports = {}): Chain {
     const outs = await Promise.all(
       asked.map((k) => {
         const part = parts[k] as (typeof parts)[number]
-        const unit: UnitIn = { id: `${u.id}~${k}`, content: [{ t: 'text', s: part.text }] }
+        // (of the unit's kind: a translator that reads a kind is told what the stretch is a part of; the free adapters
+        // read none, tests/unit-kinds.test.ts)
+        const unit: UnitIn = {
+          id: `${u.id}~${k}`,
+          ...(u.kind !== undefined ? { kind: u.kind } : {}),
+          content: [{ t: 'text', s: part.text }],
+        }
         return outcomeOf(unit, i, { ...c, runs: false })
       }),
     )

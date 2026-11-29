@@ -778,13 +778,12 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
             timer: null,
             ...(s.layer.s === 'ready' ? { catalog: s.layer.catalog.sha256 } : {}),
           }
-          // (its document still opening: its source is refused for good and PDF.js waits for ever for the range it asked, so
-          // the ticket ends, the original unavailable as a failure that is not the network's (the same bytes would be read
-          // again): a retry or the host's verdict that the file was remade opens it again. One already open keeps its pages)
-          if (s.original.s === 'opening') {
-            s.original = { s: 'failed', why: 'unreadable', pin: true, retryAt: null, timer: null, tries: 1 }
-            s.gate = { open: true, timer: null }
-          }
+          // (its source is refused for good, and PDF.js waits for ever for a range it asks of it: the open itself where its
+          // document is still opening, a page whose chunks it has not read where it is open, on both panes. So the ticket ends,
+          // its document let go, the original unavailable as a failure that is not the network's (the same bytes would be read
+          // again): a retry or the host's verdict that the file was remade opens it again, a document over a source of its own)
+          s.original = { s: 'failed', why: 'unreadable', pin: true, retryAt: null, timer: null, tries: 1 }
+          s.gate = { open: true, timer: null }
         } else {
           s.original = { s: 'opening', t: '', pin: true, loaded: 0, total: 0 }
           if (s.layer.s === 'ready') s.layer = { ...s.layer, composed: null, open: false }
@@ -961,12 +960,15 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       // (never before a named time: retryAt holds)
       if (s.original.s === 'failed' && (s.original.retryAt === null || s.original.retryAt <= s.now))
         s.original = { s: 'opening', t: '', pin: s.original.pin, loaded: 0, total: 0 }
+      // (a passing refusal: the layer the document held names read again from it, its head asked anew, since a follow tells no
+      // document that is not newer and our server's record need not change (the refusal was this tab's: a mismatch, an object
+      // the network failed, a composed document that failed); one that names none, the open asks for what the paper lacks)
       if (
         s.layer.s === 'refused' &&
         !LASTING.has(s.layer.why) &&
         (s.layer.retryAt === null || s.layer.retryAt <= s.now)
       )
-        s.layer = { s: 'none' }
+        s.layer = s.doc?.layer ? layerOfDoc({ ...s, layer: { s: 'none' } }, s.doc) : { s: 'none' }
       // (the reader's retry asks our server again for what the paper still lacks, each need once more)
       s.open = { ...s.open, asked: [] }
       if (s.rows.s === 'failed' && (s.rows.retryAt === null || s.rows.retryAt <= s.now))
