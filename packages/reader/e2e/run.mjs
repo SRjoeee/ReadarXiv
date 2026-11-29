@@ -7337,6 +7337,50 @@ await check(
 )
 
 await check(
+  'selection: a laid page kept off the view and back near has its selection painted again, its drawing the very one kept (s1-columns, de; docs/PDF-READER.md §11.11)',
+  async () => {
+    const { page, context, errors } = await newPage({
+      viewport: { width: 1400, height: 500 },
+      screen: { width: 2560, height: 1600 },
+    })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.evaluate(() => window.__h.panes.zoomTo(2))
+      await page.waitForTimeout(1200)
+      await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
+      await frames(page)
+      const before = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      await page.evaluate(() => {
+        const c = document.querySelector('.axt-pane.right')
+        c.scrollTop = c.scrollHeight
+      })
+      await waitFor(page, () => !window.__h.panes.right.near(1))
+      await page.waitForTimeout(600)
+      await frames(page)
+      const far = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      await page.evaluate(() => {
+        document.querySelector('.axt-pane.right').scrollTop = 0
+      })
+      await waitFor(page, () => window.__h.panes.right.near(1))
+      await page.waitForTimeout(600)
+      await frames(page)
+      const back = await page.evaluate(() => ({
+        bands: (window.__h.highlight.selection?.().pages?.[1] ?? []).length,
+        text: getSelection().toString().length,
+      }))
+      const facts = { before, far, back }
+      assert(!errors.length, errors.join('; '))
+      assert(before >= 3 && back.text > 0 && back.bands === before, JSON.stringify(facts))
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
   'selection: what the paint does not change on a laid page: the copy, the accessibility tree, the spans, the links over the layer, a double and a triple click, the left pane (s1-columns, de; docs/PDF-READER.md §11.11)',
   async () => {
     const { page, context, errors } = await newPage({ dpr: 2 })

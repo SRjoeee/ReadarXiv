@@ -670,8 +670,9 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     if (!lit || !on) return
     drawLit(lit, '')
   }
-  // ---- the selection on the laid pages (the file's head): read once a frame of the selection's changes, and as a page is laid or
-  // drawn again (a selection made before a page came near holds it, unchanged); drawn again from what was read at a new scale
+  // ---- the selection on the laid pages (the file's head): read once a frame of the selection's changes, and as a page is laid,
+  // drawn again or comes near or goes far (a selection made before a page came near holds it, unchanged); drawn again from what
+  // was read at a new scale
   /** each laid page's selection as last read: its translated lines' bands (PDF units) and its kept spans' boxes (shares of its
    *  frame, upright: x across its width, y down its height) */
   let sel = new Map<number, { bands: Box[]; kept: Box[] }>()
@@ -1156,6 +1157,11 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
       if (sel.size || !document.getSelection()?.isCollapsed) selSoon()
     }),
     panes.right.on('shown', () => lookSoon()),
+    // (a page coming near or going far: a drawing kept off the view comes back as it was, told no `drawn` nor `laid`, and its
+    // selection is read again; one gone far is painted no more)
+    panes.right.on('near', () => {
+      if (sel.size || !document.getSelection()?.isCollapsed) selSoon()
+    }),
   ]
   return {
     get lit() {

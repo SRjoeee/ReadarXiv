@@ -2350,8 +2350,9 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   selected, the copy, the keyboard, a screen reader, the touch handles. `rangeBands` (highlight.ts) gives the bands of any
   range of a member's laid text on a page (its lines' items' texts in order, a crop with no copy text one character): the
   selection's, and what a highlight a reader keeps and a find's hit will paint. Read once a frame of the selection's changes
-  (`selectionchange`), as a page is laid or drawn again (a selection made before a page came near holds it, unchanged), and on
-  the laid pages near the view alone; drawn again from what was read at a new scale (a zoom step, a pinch's commit, a resize),
+  (`selectionchange`), as a page is laid or drawn again and as it comes near or goes far (a selection made before a page came
+  near holds it, unchanged; a drawing kept off the view comes back as it was, told neither), and on the laid pages near the view
+  alone; drawn again from what was read at a new scale (a zoom step, a pinch's commit, a resize),
   with the page about its origin as the highlight's shapes; a layer out of layout through a zoom's steps keeps its kept spans'
   boxes read before; a selection across the two panes or across pages paints each laid page's part. Its cost, the reading and
   drawing a frame of a drag over four lines of s1-columns: median 0.17 ms and the largest 0.37 ms in Chromium, 0.76 and 1.24
