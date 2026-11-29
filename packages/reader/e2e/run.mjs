@@ -7361,6 +7361,95 @@ await check('probe: the de width row runs measured (s1-columns, de)', async () =
       )
     }
     m.errors = errors
+    // (the worst span and a body span: their texts' widths, page units, laid out by each path and rendering)
+    m.modes = await page.evaluate(
+      ([n, lang]) => {
+        const slot = window.__h.panes.right.page(n)
+        const tl = slot.querySelector('.axt-over > .textLayer'),
+          svg = slot.querySelector('.axt-over > svg')
+        const R = tl.getBoundingClientRect()
+        const k = svg.viewBox.baseVal.width / R.width
+        const spans = [...tl.querySelectorAll(`span[lang="${lang}"]`)]
+        const pick = [
+          tl.querySelector('[data-probe="s"]'),
+          spans.find((s) => (s.textContent ?? '').startsWith('Zur ni owt')),
+        ]
+        const tsf = Number.parseFloat(getComputedStyle(tl).getPropertyValue('--total-scale-factor')) || null
+        const out = []
+        for (const s of pick) {
+          if (!s) continue
+          const want = (s.textContent ?? '').replace(/\s+$/, '')
+          const t = [...svg.querySelectorAll('tspan')].find((x) => x.textContent?.startsWith(want))
+          const cs = getComputedStyle(s)
+          const em = Number(t?.getAttribute('font-size'))
+          const fam = cs.fontFamily
+          const pxSize = Number.parseFloat(cs.fontSize)
+          const dom = (mode) => {
+            const c = document.createElement('span')
+            c.textContent = want
+            c.style.cssText = `position:absolute;left:0;top:0;white-space:pre;transform:none;font-family:${fam};font-size:${cs.fontSize};text-rendering:${mode}`
+            tl.append(c)
+            const w = c.getBoundingClientRect().width * k
+            c.remove()
+            return Math.round(w * 100) / 100
+          }
+          const svgW = (mode) => {
+            if (!t) return null
+            const was = t.style.textRendering
+            t.style.textRendering = mode
+            const i = t.textContent.indexOf(want)
+            const w = t.getSubStringLength(i, want.length)
+            t.style.textRendering = was
+            return Math.round(w * 100) / 100
+          }
+          const ctx = document.createElement('canvas').getContext('2d')
+          const canvas = (px, mode) => {
+            if (mode && 'textRendering' in ctx) ctx.textRendering = mode
+            ctx.font = `${px}px ${fam}`
+            const w = ctx.measureText(want).width
+            if ('textRendering' in ctx) ctx.textRendering = 'auto'
+            return Math.round(((w / px) * em) * 100) / 100
+          }
+          const dev = pxSize * devicePixelRatio
+          out.push({
+            s: want.slice(0, 14),
+            em,
+            fam,
+            pxSize,
+            scaleX: s.style.getPropertyValue('--scale-x'),
+            rendered: Math.round(s.getBoundingClientRect().width * k * 100) / 100,
+            domAuto: dom('auto'),
+            domGeo: dom('geometricPrecision'),
+            svgGeo: svgW('geometricPrecision'),
+            svgAuto: svgW('auto'),
+            c100auto: canvas(100, 'auto'),
+            c100geo: canvas(100, 'geometricPrecision'),
+            cDevAuto: canvas(dev, 'auto'),
+            cDevGeo: canvas(dev, 'geometricPrecision'),
+            cCssAuto: canvas(pxSize, 'auto'),
+            cCssGeo: canvas(pxSize, 'geometricPrecision'),
+            hasTextRendering: 'textRendering' in ctx,
+          })
+        }
+        return { tsf, k, out }
+      },
+      [1, 'de'],
+    )
+    // (simulations of a fix, in the page as it stands: the layer's text laid out as the drawing is; then each translated span
+    // also at its own width, PDF.js's scale undone)
+    await page.evaluate(() => {
+      window.__h.panes.right.page(1).querySelector('.axt-over > .textLayer').style.textRendering = 'geometricPrecision'
+    })
+    m.geoOnly = await page.evaluate(glyphOffsets, [1, 'de'])
+    await page.evaluate(() => {
+      for (const s of window.__h.panes.right.page(1).querySelectorAll('.axt-over > .textLayer span[lang="de"]'))
+        s.style.setProperty('--scale-x', '1')
+    })
+    m.geoScale1 = await page.evaluate(glyphOffsets, [1, 'de'])
+    await page.evaluate(() => {
+      window.__h.panes.right.page(1).querySelector('.axt-over > .textLayer').style.textRendering = 'auto'
+    })
+    m.autoScale1 = await page.evaluate(glyphOffsets, [1, 'de'])
     return m
   } finally {
     await context.close()
