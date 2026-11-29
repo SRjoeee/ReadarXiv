@@ -5,6 +5,11 @@
 /** PDF.js's own chunk, which every document here is opened with: every range a document asks is whole chunks of it */
 export const CHUNK = 65_536
 
+/** the chunks at a document's end asked beside its first: its trailer and cross-reference (2602.23285v2: its last 2 chunks
+ *  were 3.11 to 3.65 s of a cold visit, one after the other, once its worker had started; the website's measurement). The
+ *  ranged open's (ranged.ts) and the proven source's tail (proven.ts) */
+export const TAIL_CHUNKS = 2
+
 /** the address a range of an object on our server is asked at: its own, with the range in its query (`r=<first>-<last>`) */
 export const chunkUrl = (url: string, begin: number, end: number): string =>
   `${url}${url.includes('?') ? '&' : '?'}r=${begin}-${end - 1}`

@@ -6730,7 +6730,7 @@ await check(
         const f = elsewhereFiles.get(key)
         out[key] = await page.evaluate(
           ([u, c, unheld, headFirst]) => window.__h.elsewhere(u, c, { unheld, headFirst }),
-          [`${elsewhere.origin}/o/${key}`, f.chunks, SEED === 'digest-unheld', key.startsWith('sample')],
+          [`${elsewhere.origin}/o/${key}`, { bytes: f.bytes.length, chunks: f.chunks }, SEED === 'digest-unheld', key.startsWith('sample')],
         )
       }
       assert(new URL(elsewhere.origin).port !== new URL(server.origin).port, 'the second origin is ours')

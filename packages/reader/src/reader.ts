@@ -727,7 +727,7 @@ export function openReader(
           if (signal.aborted) return
           opened = true
           if (original?.source === source) original.doc = doc
-          if (head) void source.prove(head.original.chunks)
+          if (head) void source.prove(head.original)
           mark('originalOpen')
           emit({ i: 'original.opened', t, pages: doc.numPages, bytes: source.bound?.total ?? 0 })
           void titleFrom(doc, signal)
@@ -1175,7 +1175,7 @@ export function openReader(
       objectOf(s.layer.catalog).then(
         (b) => {
           head = read('head', b, r.sha256) as Head
-          if (original?.doc) void original.source.prove(head.original.chunks)
+          if (original?.doc) void original.source.prove(head.original)
           rt.input({ i: 'head', digest: r.sha256, head })
         },
         (e) => {

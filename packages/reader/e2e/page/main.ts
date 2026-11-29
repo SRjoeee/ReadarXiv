@@ -336,7 +336,7 @@ const h = {
     const t0 = performance.now()
     const head = read('head', await bytesOf(`${fx.objects}${fx.head}`), fx.head) as Head
     h.head = head
-    const proved = await (h.source as OriginalSource).prove(head.original.chunks)
+    const proved = await (h.source as OriginalSource).prove(head.original)
     const addOn = rangeSource({ fetch: (u, i) => fetch(u, i), url: `${fx.objects}${head.addOn?.digest}`, own: true })
     const src = composedSource(h.source as OriginalSource, head.original.bytes, addOn, head.addOn?.bytes ?? 0)
     const composed = await openRanged(kit.lib as never, src, { options: kit.options('composed') }).promise
@@ -1137,7 +1137,11 @@ const h = {
    * is read: after the open (the chunks read before it compared then), or before any byte (`headFirst`: every chunk compared
    * as it is given); then every chunk read. What was proven, read, and why the source was refused
    */
-  async elsewhere(url: string, chunks: string, o: { unheld?: boolean; headFirst?: boolean } = {}) {
+  async elsewhere(
+    url: string,
+    facts: { bytes: number; chunks: string },
+    o: { unheld?: boolean; headFirst?: boolean } = {},
+  ) {
     const kit = await loadKit()
     const refused: string[] = []
     // (a source refused while PDF.js opens the document: the open given up there, as the reader's session gives it up)
@@ -1156,7 +1160,7 @@ const h = {
         refuse(e)
       },
     })
-    const first = o.headFirst && !o.unheld ? await source.prove(chunks) : null
+    const first = o.headFirst && !o.unheld ? await source.prove(facts) : null
     const task = openRanged(kit.lib as never, source, { options: kit.options('original') })
     let pages = 0,
       opened: true | string = true
@@ -1166,7 +1170,7 @@ const h = {
       opened = String((e as Error)?.message ?? e).slice(0, 160)
     }
     const readBefore = o.headFirst ? { chunks: 0, proven: 0 } : { ...source.digested }
-    const proved = o.unheld ? null : o.headFirst ? first : await source.prove(chunks)
+    const proved = o.unheld ? null : o.headFirst ? first : await source.prove(facts)
     let read: true | string = true
     const total = source.bound?.total ?? 0
     try {

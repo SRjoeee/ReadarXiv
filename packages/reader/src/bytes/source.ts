@@ -34,12 +34,12 @@ export { chunkUrl }
  *  are its round trip, a lossy one's TCP's backoff, 6.2 to 7 s; the one stall measured that came back lasted 9.5 s) */
 export const STALL_MS = 10_000
 /** how many times a range is asked, at most, where the network fails it, but by an owner that keeps reading */
-const RANGE_TRIES = 2
+export const RANGE_TRIES = 2
 /** the pause before a read the network failed at once is asked again, ms, doubled at each failure, to RETRY_MAX_MS;
  *  unmeasured */
-const RETRY_MS = 1_000
+export const RETRY_MS = 1_000
 /** the longest that pause, ms; unmeasured */
-const RETRY_MAX_MS = 30_000
+export const RETRY_MAX_MS = 30_000
 
 /** why a source is refused: no such object at its address (`missing`: a 404 or a 410 before any byte of it was read, the
  *  paper not there; one after is the network's), its answers not the object (`bytes`), a chunk not the one the head names,
@@ -49,11 +49,14 @@ type RefusalKind = 'missing' | 'bytes' | 'digest' | 'network' | 'gone'
 export class RangeRefusal extends Error {
   readonly kind: RefusalKind
   readonly why: string
-  constructor(kind: RefusalKind, why: string) {
+  /** `digest`: the chunk that did not prove, where the source names one (the proven source's: the host's report names it) */
+  readonly chunk?: number
+  constructor(kind: RefusalKind, why: string, chunk?: number) {
     super(`the object is not read: ${why}`)
     this.name = 'RangeRefusal'
     this.kind = kind
     this.why = why
+    if (chunk !== undefined) this.chunk = chunk
   }
 }
 class Stalled extends Error {}
@@ -65,7 +68,7 @@ export interface Bound {
 }
 
 /** the browser's word on being online, and a wait for it (the reader's Env; the document's by default) */
-interface Online {
+export interface Online {
   now(): boolean
   /** resolves once the browser says it is online, or `signal` aborts */
   wait(signal: AbortSignal): Promise<void>
@@ -78,7 +81,7 @@ export const realTimers: Timers = {
   later: (f, ms) => setTimeout(f, ms),
   clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
 }
-const browserOnline: Online = {
+export const browserOnline: Online = {
   now: () => (globalThis as { navigator?: { onLine?: boolean } }).navigator?.onLine !== false,
   wait: (signal) =>
     new Promise<void>((resolve) => {
@@ -136,10 +139,17 @@ export interface ByteSource {
   abort(): void
 }
 
+/** what the head states of the original the layer was made over (format's `original`): its length and its chunks' digests */
+export interface OriginalFacts {
+  bytes: number
+  chunks: string
+}
+
 export interface OriginalSource extends ByteSource {
-  /** the head's chunk digests: every chunk read before is compared now, every chunk after before it is given. Resolves true
-   *  where every chunk read so far is the one named (false: the source is refused, `digest`) */
-  prove(chunks: string): Promise<boolean>
+  /** the head's facts of the original: every chunk read before is compared now, every chunk after before it is given. Resolves
+   *  true where every chunk read so far is the one named (false: the source is refused, `digest`). The ranged source reads the
+   *  digests alone (its length is the one its answers' Content-Range states); the proven source the length too */
+  prove(facts: OriginalFacts): Promise<boolean>
   /** the chunks read and digested so far, and how many of them were compared with the head's */
   readonly digested: { chunks: number; proven: number }
   /** the asks made and the bytes received (the probe's) */
@@ -152,7 +162,7 @@ const CONTENT_RANGE = /^bytes (\d+)-(\d+)\/(\d+)$/
 const messageOf = (e: unknown): string => String((e as Error)?.message ?? e).slice(0, 300)
 
 /** a chunk's digest as the head writes it: the first 16 bytes of its SHA-256, base64url (22 characters) */
-async function chunkDigest(bytes: Uint8Array): Promise<string> {
+export async function chunkDigest(bytes: Uint8Array): Promise<string> {
   const subtle = (globalThis as { crypto?: Crypto }).crypto?.subtle
   if (subtle) {
     const d = new Uint8Array(await subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
@@ -385,9 +395,9 @@ export function rangeSource(o: SourceOptions): OriginalSource {
       return { chunks: seen.size, proven: proven.size }
     },
     abort: letGo,
-    async prove(c) {
+    async prove(facts) {
       if (dead) return false
-      chunks = c
+      chunks = facts.chunks
       proven.clear()
       try {
         for (const [i, d] of seen) check(i, d)

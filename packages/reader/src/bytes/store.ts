@@ -34,6 +34,9 @@ export interface ChunkStore {
   ): Promise<Uint8Array>
   /** the whole chunks of a read made outside the store (a source's first, before its length and tag were known), kept */
   keep(object: string, total: number, begin: number, bytes: Uint8Array): void
+  /** chunk `i` of `object` where the store holds it, made the most recently read (nothing asked; null where it is not held):
+   *  the store's own buffer, copied by whoever hands it on (the proven source, which asks its chunks itself) */
+  take(object: string, i: number): Uint8Array | null
   /** the bytes held */
   readonly bytes: number
   /** the asks under way */
@@ -146,6 +149,7 @@ export function chunkStore(limit: number = STORE_BYTES): ChunkStore {
       for (let i = c[0]; i < c[1]; i++)
         put(keyOf(object, i), bytes.slice((i - c[0]) * CHUNK, chunkEnd(total, i) - begin))
     },
+    take: (object, i) => take(keyOf(object, i)),
     async read(object, total, begin, end, fetch, signal) {
       const c = chunksOf(total, begin, end)
       if (!c) return within(fetch(begin, end), signal)
