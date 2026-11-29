@@ -1328,6 +1328,50 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     // pages pairs with one of B, so TeX set no text of its own there (align.ts textPagesOf). Read from the page's ink alone, its
     // prose is cut into paragraphs by a spacing rule, its notes and its head by where they stand, with no TeX behind any of it:
     // nothing is made of it, the page the original's (PDF-READER §19.12's "Which pages"))
+    it('still reads the running head of a page no unit is made on as a folio’s evidence: the head of a page TeX set keeps its folio out', () => {
+      // (the review round: a running head's folio is the number at its line's end where its other words recur on another page
+      // with another number (ink-units.ts `folios`). Set 4 pt after the title, whose own word space is 2 pt, nothing else tells it
+      // apart; the head's only other page is an included one, no unit made of it, its head still the evidence that the number is
+      // a folio)
+      const head = (n: string) => [
+        { text: 'Running head', x: 72, y: 760, space: 2 },
+        { text: n, x: 144, y: 760 },
+      ]
+      const texPage: PageSpec = {
+        lines: [...head('1'), { text: 'a paragraph whose word', y: 700 }],
+        points: [
+          ['bs1', 13],
+          ['be1', 35],
+        ],
+      }
+      const N = 'Results of the second run'.length
+      const included: PageSpec = {
+        lines: [...head('2'), { text: 'Results of the second run', y: 700, form: true }],
+        points: [
+          ['bs2', 13],
+          ['g2a', 13],
+          ['g2b', 13 + N],
+          ['be2', 13 + N],
+        ],
+      }
+      const B = docOf([texPage, included])
+      const A = docOf([texPage, included].map(({ points: _, ...plain }) => plain))
+      const ins = instrumentOf(
+        B,
+        [unitOf('para', 'a paragraph whose word')],
+        [
+          [-1, -1, 0],
+          [-1, -1, -1],
+        ],
+      )
+      const L = locate(ins, A, align(B, A), { pages: rawOf(A) })
+      const at = A.pages[0]!.glyphs.length
+      expect(L.members.filter((m) => m.text.some((a) => a >= at))).toEqual([])
+      const heads = L.members.filter((m) => m.kind === 'inkheads').map((m) => L.units[m.unit]!.content)
+      expect(heads).toEqual([[text('Running head')]])
+      expect(L.stats.made).toMatchObject({ included: 1 })
+    })
+
     it('makes nothing of its running head, its heading, its paragraph, its note or its page number', () => {
       const lines = ['a paragraph whose word', 'continues on its last line']
       const B = docOf([{ lines }])
