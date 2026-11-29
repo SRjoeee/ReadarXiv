@@ -1120,6 +1120,18 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       expect(L.stats.made).toMatchObject({ figures: 1, included: 1 })
     })
 
+    it('makes no unit of its running head or its page number either: no unit of any kind is made from the page’s ink', () => {
+      // (the head and the foot are no unit's, body's or float's: TeX's output routine set them round a page of another program's;
+      // the page is the original's whole, the head standing as arXiv drew it, as every glyph of a page no unit is made on)
+      const at = docOf([texPage()]).pages[0]!.glyphs.length
+      const L = run(includedPage())
+      expect(L.members.filter((m) => m.text.some((a) => a >= at) || m.turned.some(([p]) => p === 2))).toEqual([])
+      expect(L.groups[1]!.glyphs.every((x) => x === null)).toBe(true)
+      // (a page TeX set a line of its own on, a caption no unit of the source owns: its ink units made as before)
+      const own = run(includedPage('Table 2. The second run.'))
+      expect(own.members.filter((m) => !m.figure && m.text.some((a) => a >= at)).length).toBeGreaterThan(0)
+    })
+
     it('makes none of a page pdfpages ships out over an empty body, through no graphic’s marks', () => {
       const pdfpages: PageSpec = {
         lines: PROSE,
@@ -1293,14 +1305,14 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       })
     })
 
-    it('still makes the glyphs outside any form there a unit: the caption, an ink unit `inkorphan`', () => {
-      // (the ink makers' (ink.ts), before any unit is born: what they leave of the glyphs outside a form is born, `inkorphan`,
-      // locate.test.ts)
-      const { L, g, groupOf } = unset()
-      const cap = L.members.filter((m) => m.unit >= 0 && L.units[m.unit]!.kind.startsWith('ink') && !m.figure)
-      expect(cap.map((m) => [m.kind, L.units[m.unit]!.content])).toEqual([['inkorphan', [text(caption)]]])
-      expect(cap[0]).toMatchObject({ located: true, figure: false })
-      expect(cap[0]!.text.every((a) => !g(a).form && groupOf(a) === `${cap[0]!.ord}.2.t`)).toBe(true)
+    it('makes no unit of the glyphs outside any form there either: the caption the original’s, the page’s every glyph in no group', () => {
+      // (TeX set no text of its own on the page: no unit of any kind is made from its ink, the ink makers' (ink.ts) nor one born of
+      // it (PDF-READER §19.12's "Which pages"))
+      const { L, at } = unset()
+      expect(L.members.map((m) => m.kind)).toEqual(['para'])
+      expect(L.members.filter((m) => m.text.some((a) => a >= at))).toEqual([])
+      expect(L.groups[1]!.glyphs.every((x) => x === null)).toBe(true)
+      expect(L.stats.made).toMatchObject({ ink: 0, kept: 0, figures: 0, included: 1 })
     })
 
     it('makes no unit of the same figure’s numbers on a page our compile sets: nothing is born there', () => {
@@ -1316,6 +1328,38 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
       A.pages[0]!.glyphs.forEach((x, j) => {
         if (x.form && x.size === 8 && /\S/.test(x.u)) expect(L.groups[0]!.glyphs[j]).toBeNull()
       })
+    })
+  })
+
+  describe('a page our compile never makes is the original’s: no unit of any kind is made from its ink', () => {
+    // (a second top-level file arXiv compiles and joins to the paper's own pages, which our compile never makes: no glyph of its
+    // pages pairs with one of B, so TeX set no text of its own there (align.ts textPagesOf). Read from the page's ink alone, its
+    // prose is cut into paragraphs by a spacing rule, its notes and its head by where they stand, with no TeX behind any of it:
+    // nothing is made of it, the page the original's (PDF-READER §19.12's "Which pages"))
+    it('makes nothing of its running head, its heading, its paragraph, its note or its page number', () => {
+      const lines = ['a paragraph whose word', 'continues on its last line']
+      const B = docOf([{ lines }])
+      const A = docOf([
+        { lines },
+        {
+          lines: [
+            { text: 'Supplementary material', y: 760, size: 8 },
+            { text: 'S1. A section of the supplement', y: 700 },
+            { text: 'Its first paragraph runs over', y: 678 },
+            { text: 'two lines of its own.', y: 666 },
+            { text: '1 A note of the supplement.', y: 90, size: 8 },
+            { text: 'S1', x: 300, y: 60 },
+          ],
+        },
+      ])
+      const L = locate(instrumentOf(B, [unitOf('para', lines.join(' '))], [[0, 0]]), A, align(B, A), {
+        pages: rawOf(A),
+      })
+      const at = A.pages[0]!.glyphs.length
+      expect(L.members.map((m) => [m.kind, m.located])).toEqual([['para', true]])
+      expect(L.members.filter((m) => m.text.some((a) => a >= at))).toEqual([])
+      expect(L.groups[1]!.glyphs.every((x) => x === null)).toBe(true)
+      expect(L.stats.made).toMatchObject({ ink: 0, kept: 0, figures: 0, included: 1 })
     })
   })
 

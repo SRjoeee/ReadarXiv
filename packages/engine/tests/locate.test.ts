@@ -95,16 +95,10 @@ describe('locate', () => {
     expect(L.stats.unlocated).toEqual({ 'content difference: char': 1 })
     expect(L.born.size).toBe(0)
   })
-  it('makes a unit of text B never printed, born on A', () => {
-    const A = docOf([pages[0]!, pages[1]!, { lines: ['a supplement page', 'of its own'] }])
-    const L = locate(ins, A, align(B, A))
-    expect([...L.born.values()].map((b) => b.content)).toEqual([[text('a supplement page of its own')]])
-    expect(L.members.at(-1)).toMatchObject({ kind: 'inkorphan', located: true, unit: -1 })
-  })
-  it('makes two units born on A where a line stands farther under the one before than 1.75 of its size: a heading and its paragraph', () => {
-    // (a page B never printed, at 10 pt: a heading at 700 and its paragraph's two lines at 678 and 666. LaTeX's \section sets
-    // 2.3ex and a \baselineskip between a heading and its paragraph's first line, 22 pt here, past 1.75 sizes (17.5): a block
-    // of its own; the paragraph's second line 12 pt under its first, within them: one block)
+  it('makes no unit of text B never printed on a page our compile never makes: its heading, its paragraph, its figure the original’s', () => {
+    // (a page B never printed (a second top-level file arXiv joins to the paper's own pages), at 10 pt: a heading at 700, its
+    // paragraph's two lines at 678 and 666, and a row of a figure's axis numbers in its form under them. TeX set no text of its own
+    // there (align.ts textPagesOf): no unit of any kind is made from the page's ink, none read off it by a spacing rule)
     const A = docOf([
       pages[0]!,
       pages[1]!,
@@ -113,35 +107,17 @@ describe('locate', () => {
           { text: 'A supplement', y: 700 },
           { text: 'its first line', y: 678 },
           { text: 'and its second', y: 666 },
+          ...['1.0', '2.0', '3.0'].map((t, i) => ({ text: t, x: 100 + 40 * i, y: 640, size: 8, form: true })),
         ],
       },
     ])
     const L = locate(ins, A, align(B, A))
-    expect([...L.born.values()].map((b) => b.content)).toEqual([
-      [text('A supplement')],
-      [text('its first line and its second')],
+    expect(L.members.map((m) => [m.kind, m.located])).toEqual([
+      ['para', true],
+      ['heading', true],
+      ['para', true],
     ])
-    expect(L.members.slice(-2).map((m) => m.kind)).toEqual(['inkorphan', 'inkorphan'])
-  })
-  it('makes no unit born of a glyph shown inside a form: a figure’s text is the figure reading’s alone, the rest born as before', () => {
-    // (a page B never printed: a row of a figure's axis numbers in its form, 40 pt apart, and a line of text outside it under
-    // them; the ink makers not run (no pages given), so that the born maker is all that could take either)
-    const A = docOf([
-      pages[0]!,
-      pages[1]!,
-      {
-        lines: [
-          ...['1.0', '2.0', '3.0'].map((t, i) => ({ text: t, x: 100 + 40 * i, y: 700, size: 8, form: true })),
-          { text: 'a supplement line', x: 100, y: 690 },
-        ],
-      },
-    ])
-    const L = locate(ins, A, align(B, A))
-    expect([...L.born.values()]).toEqual([{ kind: 'inkorphan', content: [text('a supplement line')] }])
-    expect(L.members.at(-1)).toMatchObject({ kind: 'inkorphan', located: true, unit: -1, figure: false })
-    const form = A.pages[2]!.glyphs.flatMap((g, j) => (g.form ? [j] : []))
-    expect(form).toHaveLength(9)
-    for (const j of form) expect(L.groups[2]!.glyphs[j]).toBeNull()
+    expect(L.groups[2]!.glyphs.every((g) => g === null)).toBe(true)
   })
   it('chains members that share a TeX line into one flow', () => {
     const B2 = docOf([{ lines: [{ text: 'Head.', x: 72 }, { text: 'Body runs on', x: 110, y: 700 }, 'and on'] }])
