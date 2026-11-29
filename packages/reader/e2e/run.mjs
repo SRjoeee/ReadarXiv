@@ -480,6 +480,15 @@ const rowsLess = (seg, t, page) => {
   rowsObjects.set(`/api/v2/o/${path}`, bytes)
   return { path, sha256, bytes: bytes.length }
 }
+/** a paper whose layer our server no longer offers (`released`: a release moved its build while a tab showed it): no layer, no
+ *  target's rows, its old prepare done until an open prepares it again, then that prepare running */
+const unoffered = (d, running) => ({
+  ...d,
+  rev: running ? 4 : 3,
+  layer: null,
+  prepare: { ...d.prepare, attempt: 2, state: running ? 'running' : 'done', stage: running ? 'compiling' : null },
+  targets: {},
+})
 /** a paper of a stale layer once opened (as our server treats it): prepared again, the old layer served meanwhile, the target's
  *  work made by the open and not started (none of the wanted units told yet) */
 const staleOpened = (d, target) => ({
@@ -662,6 +671,18 @@ const v2Route = {
       if (m?.kind === 'moved') return json(200, m.switched ? movedDoc(d) : { ...d, rev: 2 })
       // (the proven source's paper prepared again over its file remade once our server's copy is asked: a layer of its own)
       if (m?.kind === 'remade') return json(200, m.switched ? LONG.remade : { ...d, rev: 2 })
+      // (a release while a tab shows the layer, once the check says so: no layer offered, the paper prepared again once opened,
+      // `prepareMs` long, then the new build's catalog, a head of parts of its own, and the target's rows)
+      if (m?.kind === 'released') {
+        if (!m.released) return json(200, { ...d, rev: 2 })
+        if (!m.opened || performance.now() - m.opened < m.prepareMs) return json(200, unoffered(d, !!m.opened))
+        return json(200, {
+          ...d,
+          rev: 5,
+          prepare: { ...d.prepare, attempt: 2 },
+          layer: { ...d.layer, catalog: rebuilt[d.pv].catalog },
+        })
+      }
       return json(200, { ...d, rev: 2 })
     }
     if (url.pathname === '/api/v2/open' && req.method === 'POST') {
@@ -694,6 +715,7 @@ const v2Route = {
         }
         if (m) m.opened ??= performance.now()
         if (m?.kind === 'stale') return json(200, { doc: staleOpened(d, ask.target), follow: null })
+        if (m?.kind === 'released') return json(200, { doc: unoffered(d, true), follow: null })
         json(200, {
           doc: {
             ...d,
@@ -2992,6 +3014,65 @@ await check(
         `a target named: ${JSON.stringify(mine)}`,
       )
       // (the old layer kept while the paper is prepared again: ready from its first document on, never let go)
+      assert(told.join() === 'none,ready', `layer states ${told}`)
+      return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
+    } finally {
+      delete modes[seg]
+    }
+  },
+)
+await check(
+  'reader: a release while the tab shows the layer (our server offers it no more): the page shown again hears no layer, keeps the one it shows while the paper is prepared again, and takes the new catalog when it lands; a new visit sees the prepare',
+  async () => {
+    const seg = indexOf['s2-splits'].seg
+    const m = { kind: 'released', prepareMs: 1500 }
+    modes[seg] = m
+    const from = v2log.length
+    try {
+      const { page, context, errors } = await newPage()
+      await page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await readerLaid(page)
+      // (the release; then the page hidden and shown again: a new follow, as a tab looked at again starts one)
+      m.released = true
+      await page.evaluate(() => {
+        let state = 'hidden'
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+        document.dispatchEvent(new Event('visibilitychange'))
+        state = 'visible'
+        setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 50)
+      })
+      const fresh = [rebuilt[seg].catalog.sha256, ...rebuilt[seg].parts]
+      const t0 = Date.now()
+      for (;;) {
+        const s = await page.evaluate(() => {
+          const marks = window.__h.marks
+          const gen = Math.max(0, ...marks.filter((x) => x.what === 'lay-asked').map((x) => x.gen))
+          return {
+            asked: window.__h.readers[0].asked.map((a) => a.url),
+            lays: marks.filter((x) => x.what === 'lay' && x.gen === gen).map((x) => [x.page, x.members]),
+          }
+        })
+        const unread = fresh.filter((d) => !s.asked.some((u) => u.endsWith(d)))
+        if (!unread.length && s.lays.length && s.lays.every(([n, k]) => k === rebuilt[seg].members[n])) break
+        if (Date.now() - t0 > 25_000)
+          throw new Error(
+            `the new catalog not laid in 25 s: ${JSON.stringify({ unread: unread.length, v2: v2log.slice(from).map((x) => x.what) })}`,
+          )
+        await page.waitForTimeout(50)
+      }
+      const told = await page.evaluate(() => window.__h.readers[0].layers)
+      await context.close()
+      const mine = v2log.slice(from).filter((x) => x.what === 'open' || x.seg === seg)
+      const opens = mine.filter((x) => x.what === 'open')
+      // (a new visit while the paper is prepared again: no layer shown, the prepare)
+      m.opened = performance.now()
+      const next = await newPage()
+      await next.page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await waitFor(next.page, () => window.__h.readers[0].reader.state().layer.s === 'preparing', undefined, 10_000)
+      await next.context.close()
+      assert(!errors.length, errors.join('; '))
+      assert(opens.length === 1 && opens[0].ask.target === 'de', `opens ${JSON.stringify(opens)}`)
+      // (the layer shown kept from its first document on, never let go to the prepare)
       assert(told.join() === 'none,ready', `layer states ${told}`)
       return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
     } finally {

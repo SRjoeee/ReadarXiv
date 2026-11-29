@@ -438,6 +438,10 @@ function layerOfDoc(s: State, d: Doc): LayerRegion {
   }
   if (d.layer) return { s: 'refused', why: 'outdated', retryAt: null, timer: null }
   const p = d.prepare
+  // (a layer this tab shows, its composed document open, while the document names none: our server offers no layer it no longer
+  // serves (a build moved, a file remade) and prepares its replacement. Kept until the new catalog lands, while the prepare has
+  // not failed; a failed one is the paper's state, as below. A visit that shows none sees the prepare: PDF-READER §11.5)
+  if (l.s === 'ready' && l.open && p.state !== 'failed') return l
   if (p.state === 'running') return { s: 'preparing', stage: p.stage, units: p.units }
   if (p.state === 'failed')
     return {
@@ -530,10 +534,12 @@ export function needsOf(s: State): Need[] {
   }
   return out
 }
-/** whether the layer shown is our server's last word on it: ready, of the build our server runs, and no prepare running. A layer
- *  is replaced by a prepare alone: one running (its end writes a layer), or one to come (a stale layer is served while the paper
- *  is prepared again). Rows made here take nothing else of our server: past this, nothing more can come for them */
-const layerFinal = (s: State) => s.layer.s === 'ready' && !s.doc?.layer?.stale && s.doc?.prepare.state !== 'running'
+/** whether the layer shown is our server's last word on it: ready, named by the document, of the build our server runs, and no
+ *  prepare running. A layer is replaced by a prepare alone: one running (its end writes a layer), or one to come (a stale layer
+ *  is served while the paper is prepared again; a layer held while the document names none, layerOfDoc). Rows made here take
+ *  nothing else of our server: past this, nothing more can come for them */
+const layerFinal = (s: State) =>
+  s.layer.s === 'ready' && !!s.doc?.layer && !s.doc.layer.stale && s.doc.prepare.state !== 'running'
 /** whether the open is asked for some need now: one whose wait is over, not yet asked this visit */
 const openWanted = (s: State) => needsOf(s).some((n) => n.at === null && !s.open.asked.includes(n.id))
 /** a 429: our server's time as it names it (a second where it names none), said and the retry's; waited out and asked again

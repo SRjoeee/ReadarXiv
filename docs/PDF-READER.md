@@ -1265,6 +1265,16 @@ lives once its layer is final, and the layer let go is what asks again. A docume
 nothing more. The add-on is not among them yet: read by ranges, a range answered 404 once bytes of it came is the network's
 (`bytes/source.ts`), and the layer is refused `broken`, which a retry asks again.
 
+A layer shown stays while our server prepares its replacement (`session/machine.ts` `layerOfDoc`). Our server offers no layer
+it no longer serves (one of another build than it runs, or made over a file since remade): its document names none while the
+paper is prepared again, and a page shown again follows anew and hears it. A tab whose layer is shown (its composed document
+open) keeps it, that document and its rows, while the document names none and the prepare runs or is still to come (the open
+asks for it, as for any paper that lacks one), until the new catalog lands, read and laid as any newer catalog is. A prepare
+that has failed lets it go to the state the document says: a refusal of the paper's own (no source, not found, cannot be
+typeset, too large) its screen, a failure for now the bilingual version not to be had now at our server's time. A visit that
+shows no layer, or one whose layer is not yet shown, sees the prepare. Rows made here (the extension's) follow such a layer:
+a document that names no layer is no last word of our server's on the one shown.
+
 **The original's bytes from origins** (`bytes/proven.ts`). A host whose network cannot see the original's Content-Range or
 ETag names its origins in order (`Host.origins`): a page's script reading arXiv's PDF across origins, which arXiv answers with
 `access-control-allow-origin: *` and no exposed header, so that a page reads the status, `content-length`, `content-type` and
