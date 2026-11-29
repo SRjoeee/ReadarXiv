@@ -1283,8 +1283,14 @@ chunk that disagrees refuses the source: both panes are opened again on the orig
 again) with the head's facts, every chunk compared before it is given. The composed document, the download (§11.12) and the
 host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
 rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
-or the range's, a 416 to a range (a file shorter than the range's end), a chunk that does not prove), and what is not held is
-asked of the next origin as one Range of chunk-aligned bytes; the last origin is asked again as a ranged source asks. A chunk
+or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
+bytes; the last origin is asked again as a ranged source asks. An answer that shows the file of another length than the one
+known (the head's, or the first told) is never the network's: a range the file ends inside (a 416, a 206 shorter than its
+range, a body with no Content-Length that ends short: RFC 9110 §15.5.17, §14.1.2), a 200 to a range of another Content-Length
+(§14.2), the whole read's own length. The tail's, while the whole read of its origin has not failed, is let go: that read
+says the length, whichever of the two answers comes first, and brings the tail's chunks itself; any other leaves its origin,
+and on the last refuses the source as a chunk that disagrees does, so that the host is told (a file remade shorter, its end
+inside the tail, was refused for the network with the whole read let go, and never reported: #713's review). A chunk
 that proves on no origin is told to the host once a visit with the catalog it was read under (`Host.unproven`): its verdict
 `changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
 from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
