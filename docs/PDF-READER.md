@@ -2438,7 +2438,9 @@ in the page, after the slices' decoding (0.13 to 0.24 s); each file arXiv's size
   lets go). A cancel lets the file go at once, and the next file waits for the cancelled one's work to end (a slice's fetch, its
   decoding). A session that makes no file (the rollback build's, a host not wired: no `exportPdf`) never offers one.
 - **From the reader** (`run.ts`, `Reader.export`, the session's `exportPdf`): the original and the add-on read whole, once
-  each (one ask of each object, never the store's ranges), into one buffer, each held to its digest; every page laid by the
+  each (one ask of each object, never the store's ranges; where the host names origins, the original through the proven
+  source instead, §11.5: its chunks proven against the head, the store's first, no ask of an origin of its own where the store
+  holds them), into one buffer, each held to its digest; every page laid by the
   composer (`layAll`: a page's commit, else its part laid now over the rows as ended, its faces waited for, nothing drawn); the
   slices the runs are drawn in fetched (the browser's cache holds those the page drew); the object layer, `@cantoo/pdf-lib`,
   the host's as PDF.js is (`openReader`'s and `openSession`'s `pdfLib`: the extension gives `() => import('@cantoo/pdf-lib')`;

@@ -1479,11 +1479,19 @@ export function openReader(
         throw new Error('no translation to make a file of yet')
       // (the generation the file is of: the reader's at the press, before any wait)
       const gen = cmp.generation()
+      // (a host's origins: the original through the proven source, its chunks proven against the head and the store's first,
+      // no ask of an origin of its own; else its address read whole)
+      const proven = original.proven
       const { exportFromReader } = await import('./export/run.ts')
       return exportFromReader(
         {
           fetch: host.fetch,
-          original: { url: original.url, bytes: h.original.bytes, sha256: h.original.sha256 },
+          original: {
+            url: original.url,
+            bytes: h.original.bytes,
+            sha256: h.original.sha256,
+            ...(proven ? { read: (signal: AbortSignal) => proven.whole(signal) } : {}),
+          },
           addOn: { url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`, bytes: h.addOn.bytes, sha256: h.addOn.digest },
           composer: cmp,
           gen,
