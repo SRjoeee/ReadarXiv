@@ -287,6 +287,31 @@ describe('regionOf: a section’s window joined over a break', () => {
     // (14.2 less the 2.8 under the last baseline and the 9.8 over the first: 1.6 between)
     expect(r2(r.seam ?? 0)).toBe(1.6)
   })
+  it('the right, the member going on, its translation shorter: the last slot of A it left empty at the foot is no blank line at the seam, the part ending at its last drawn line’s foot (the lead on #718, section 3.2’s card)', () => {
+    const p10 = para10(true)
+    // (A sets two lines on page 3 (112, 100); its translation one there, at 112, and goes on on page 4 at 14.2 a line)
+    const m3 = laidLines(3, 10, [[112, 72, 530, [72, 109.4, 530, 121.6]]])
+    const m4 = laidLines(4, 10, [
+      [720, 72, 530, [72, 717.2, 530, 729.8]],
+      [705.8, 72, 530, [72, 703, 530, 715.6]],
+    ])
+    const r = regionOf(
+      RUNS,
+      'right',
+      at(
+        partsOf(p10, [p10]),
+        new Map([
+          [3, m3],
+          [4, m4],
+        ]),
+      ),
+    )
+    expect(r.box[1]).toBe(109.4)
+    // (14.2 less the 2.6 under 112 and the 9.8 over 720)
+    expect(r2(r.seam ?? 0)).toBe(1.8)
+    // (on the left the slot is A's line, drawn: the part keeps it)
+    expect(regionOf(RUNS, 'left', at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
+  })
   it('a crop that joins nothing has no seam, and its box is the target’s on the left', () => {
     const r = regionOf(FIG, 'left', only(3, null, part))
     expect(r.seam ?? 0).toBe(0)

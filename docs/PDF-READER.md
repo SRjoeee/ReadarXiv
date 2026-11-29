@@ -15037,7 +15037,14 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   ends (`Room.sep`, TeX's \baselineskip and \parskip, natural; its lead where none is stated), from its last baseline on A,
   since the next member's first line stands where A sets it on either pane (the typesetter lays a member from its own first
   line); less what the two parts hold under and over those two baselines, never under
-  nothing (lines taller than their pitch touch, never overlap). It is the crop's own ground, less the pixel each part holds
+  nothing (lines taller than their pitch touch, never overlap). Where the member going on holds the part's lowest line of A
+  and its translation, shorter, left that slot empty (laid on over the break), the slot is its own original, erased, and one
+  column holds no blank line there: on that pane the part ends at the foot of its lowest drawn line (the lead on #718, section
+  3.2's card of the owner's report: its two seam baselines 19.7 points apart against the paragraph's 14.2, now 14.2). The skip
+  TeX sets before a heading run in on a new paragraph after the break (`\paragraph`'s before-skip) is not in the layer: TeX
+  drops it at the break (the member before states no `Room.gap` there) and the heading's unit states none of its own (the
+  same page shows it only over another such heading, in the gap of the member above it), so the seam takes `Room.sep`, its
+  paragraph's \baselineskip and \parskip, and the run-in head stands closer than one column would set it. It is the crop's own ground, less the pixel each part holds
   round it and what the first part's box gained in being rounded up to a whole pixel; a kept panel's image holds it at every
   scale. Before (the owner's report on staging, 2026-11-30: a section whose heading and first line stand at a page's foot, its
   text going on under a table at the next page's top), the first part was cut at its last line's baseline and the next at its

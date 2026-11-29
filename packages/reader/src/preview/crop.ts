@@ -69,7 +69,7 @@ function partOf(
   side: Side,
   at: RegionPage,
   seam: 'foot' | 'head' | null,
-): { box: Box; edge: Edge | null } {
+): { box: Box; edge: Edge | null; low: number; drawnFoot: number } {
   const { laid, part } = at(n)
   let b: Box = [...box] as Box
   const placed = new Map<number, Placed>()
@@ -82,7 +82,10 @@ function partOf(
       const ls = p.lines.filter((l) => l[0] === n)
       if (ls.length && ls.every((l) => inside(placeOf(l, measured), box))) b = union(b, m.extent)
     }
-  if (!seam) return { box: b, edge: null }
+  // (`low`: the lowest baseline of A standing in it; `drawnFoot`: the foot of the lowest line drawn there)
+  let low = Number.POSITIVE_INFINITY,
+    drawnFoot = Number.POSITIVE_INFINITY
+  if (!seam) return { box: b, edge: null, low, drawnFoot }
   const foot = seam === 'foot'
   const beyond = (y: number) => (foot ? y > box[3] + GRID : y < box[1] - GRID)
   let edge: Edge | null = null
@@ -90,6 +93,7 @@ function partOf(
     const ls = m.lines.filter((l) => l[0] === n && inside(placeOf(l, measured), box))
     if (!ls.length) continue
     const a = foot ? Math.min(...ls.map((l) => l[4])) : Math.max(...ls.map((l) => l[4]))
+    low = Math.min(low, ...ls.map((l) => l[4]))
     const lm = laidOf.get(m.ord)
     // (what the member draws at the seam: a laid member its own lines in the part, each by its extent; else A's lines)
     const drawn: [number, number][] =
@@ -102,10 +106,11 @@ function partOf(
     for (const [y, e] of drawn) {
       if (foot) b[1] = Math.min(b[1], e)
       else b[3] = Math.max(b[3], e)
+      drawnFoot = Math.min(drawnFoot, e)
       if (!edge || (foot ? y < edge.y : y > edge.y)) edge = { y, m, a, ys: drawn.map(([q]) => q) }
     }
   }
-  return { box: b, edge }
+  return { box: b, edge, low, drawnFoot }
 }
 
 /** a member's own pitch in a part as its pane draws it: the least distance between two of its baselines there, null where it
@@ -141,10 +146,15 @@ export function regionOf(t: Target, side: Side, at: RegionPage): Region {
     F = after.edge
   if (L && F) {
     const head = after.box[3] - F.y
-    seam =
-      F.m.ord === L.m.ord
-        ? (pitchOf(L.ys) ?? pitchOf(F.ys) ?? L.m.lead) - (L.y - before.box[1]) - head
-        : (L.m.room.sep ?? L.m.lead) - (L.a - before.box[1]) - head
+    const going = F.m.ord === L.m.ord
+    // (the member going on, whose translation left its last slot of A at the part's foot empty (a shorter translation, laid on
+    // over the break): that slot is its own original, erased, and one column holds no blank line there; the part ends at the
+    // foot of its lowest drawn line (the owner's shot of 2026-11-30, section 3.2's card: the lead on #718))
+    if (going && L.a <= before.low + GRID && L.y > L.a + GRID && before.drawnFoot > before.box[1])
+      before.box[1] = before.drawnFoot
+    seam = going
+      ? (pitchOf(L.ys) ?? pitchOf(F.ys) ?? L.m.lead) - (L.y - before.box[1]) - head
+      : (L.m.room.sep ?? L.m.lead) - (L.a - before.box[1]) - head
     seam = Math.max(0, seam)
   }
   return { page, box: before.box, next: [t[5], after.box], seam, fade: true }
