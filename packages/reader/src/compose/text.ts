@@ -479,6 +479,28 @@ export function laidText(
   // ---- the breaks between sources, the page's own pieces merged, the cap
   const texts = breaks(out, translatedSet, src, own)
   const merged = merge(texts, translatedSet, src, TEXT_ITEMS_MAX, own)
+  const { translated, owners, scales, classes } = spansOf(merged, translatedSet, own, measured, measure)
+  return {
+    content: { ...content, items: merged as TextContent['items'], styles: styles as TextContent['styles'] },
+    dropped,
+    inserted,
+    translated,
+    owners,
+    scales,
+    classes,
+    text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
+  }
+}
+
+/** each text item of a laid page's content, as its span is made: whether it is the translation's (its index among the text items
+ *  in `translated`), the characters of a member's laid text it holds, its scale across and its face's class (laidText's) */
+function spansOf(
+  merged: Entry[],
+  translatedSet: Set<TextItem>,
+  own: Own,
+  measured: Record<string, { font: string; cls: string | null }>,
+  measure: Measure,
+): { translated: number[]; owners: (Owner[] | null)[]; scales: (number | null)[]; classes: (string | null)[] } {
   const translated: number[] = []
   const owners: (Owner[] | null)[] = []
   const scales: (number | null)[] = []
@@ -500,16 +522,7 @@ export function laidText(
     classes.push(face?.cls ?? null)
     k++
   }
-  return {
-    content: { ...content, items: merged as TextContent['items'], styles: styles as TextContent['styles'] },
-    dropped,
-    inserted,
-    translated,
-    owners,
-    scales,
-    classes,
-    text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
-  }
+  return { translated, owners, scales, classes }
 }
 
 /** what laidText knows of its items as it makes them anew: the characters of a member's laid text each holds, and a translated
@@ -679,19 +692,18 @@ const layerTexts = new WeakMap<HTMLElement, LayerText>()
 /** a laid page's text layer's text (textLayerOf's), or undefined for any other element */
 export const layerText = (layer: Element): LayerText | undefined => layerTexts.get(layer as HTMLElement)
 
+/** what laidText says of a laid page's spans for its text layer (textLayerOf) */
+export type SpansOf = Partial<Pick<ReturnType<typeof laidText>, 'translated' | 'text' | 'scales' | 'classes'>>
 /** the text layer of a laid page (PDF.js's TextLayerBuilder over the content laidText made): the paper's language on the layer,
- *  the target's on each translated span (`translated`, indices among the text items); `text`, what its spans hold of the Page
- *  (layerText); `scales`, the scale across each span's text is laid at where laidText gives one (a translated span's, in place
- *  of the one PDF.js's own canvas measure gives it); `classes`, a translated run's span's face class (laidText's) */
+ *  and of its spans (laidText's): the target's on each translated span (`translated`, indices among the text items); `text`, what
+ *  its spans hold of the Page (layerText); `scales`, the scale across each span's text is laid at where laidText gives one (a
+ *  translated span's, in place of the one PDF.js's own canvas measure gives it); `classes`, a translated run's span's face class */
 export async function textLayerOf(
   kit: Pick<Kit, 'viewer'>,
   content: TextContent,
   vp: PageViewport,
   lang: string,
-  translated: readonly number[] = [],
-  text?: Omit<LayerText, 'spans'>,
-  scales: readonly (number | null)[] = [],
-  classes: readonly (string | null)[] = [],
+  { translated = [], text, scales = [], classes = [] }: SpansOf = {},
 ): Promise<HTMLElement> {
   let divs: HTMLElement[] | null = null
   // (the builder's text mapping is its highlighter's: the spans, one a text item, in order)
