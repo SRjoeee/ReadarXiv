@@ -39,7 +39,7 @@ import {
   systemOf,
   type Usage,
 } from './llm-shapes.ts'
-import { LLM_WIRE_DIGEST, readTyped, writeTyped } from './llm-wire.ts'
+import { LLM_WIRE_DIGEST, readTyped, readWire, writeUnit } from './llm-wire.ts'
 
 /** what a request may spend, the host's (its ledger): asked before every request, told after */
 export interface Spend {
@@ -259,7 +259,7 @@ export function llm(o: LlmOptions): Translator {
     wire: 'tags',
     limits,
     supports: async (target) => Object.hasOwn(LLM_TARGETS, target),
-    write: (unit) => writeTyped(unit),
+    write: (unit) => writeUnit(unit),
     read: readTyped,
     async *send(wires, call, signal) {
       let system: string
@@ -269,8 +269,15 @@ export function llm(o: LlmOptions): Translator {
       } catch {
         throw new Fault('pass', 'unsupported', `llm: no prompt for ${call.target}`)
       }
-      const maxTokens = maxTokensOf(wires.reduce((n, w) => n + w.length, 0))
-      const body = bodyOf(o.entry, { system, units: wires.map((text, i) => ({ id: String(i), text })), maxTokens })
+      // (each unit as the model reads it, its kind and its text, beside its id: the wire writeUnit wrote; a string it did
+      // not write is no unit of this adapter's, and nothing is sent)
+      const units = wires.map((w, i) => {
+        const u = readWire(w)
+        if (!u) throw new Fault('pass', 'unsupported', 'llm: a wire this adapter did not write')
+        return { id: String(i), ...u }
+      })
+      const maxTokens = maxTokensOf(units.reduce((n, u) => n + u.text.length, 0))
+      const body = bodyOf(o.entry, { system, units, maxTokens })
       const ask = { inTokens: utf8Length(body), maxTokens, hash: sha256Hex(body) }
       // the request's own signal: the call's, or this adapter's timer, before the chain's; and the last moment a
       // settlement is waited for: the call's abort, or half of the timer's lead before the chain's own timer

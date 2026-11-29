@@ -1,8 +1,12 @@
 // What a language model is sent and how its reply is read, in the two request shapes a model entry names: Anthropic's
 // Messages API (`anthropic-messages`) and the OpenAI chat form (`openai-chat`: OpenAI, OpenRouter, SiliconFlow and the
 // rest). The request is the 11-06 LLM probe's (units keyed by a string id, typed tags, a JSON schema, reasoning off or
-// minimal), written as our own code; its prompt gains the names sentence the probe measured on figure labels, the quote
-// rule its cut unit asked for, and context rule v1: the paper's title and abstract, as context not to be translated.
+// minimal), written as our own code, each unit stating its kind (llm-wire.ts writeUnit); its prompt says what translating
+// a unit means by its kind (every unit translated, the title and the headings too; an author's name written as the target
+// writes a foreign name; an affiliation by the target's name for it; the names sentence the probe measured on figure
+// labels for every other unit), the target's own punctuation and typography, the quote rule its cut unit asked for, and
+// context rule v1: the paper's title and abstract, quoted as context and said to be no part of the input (a context line
+// that read "not to be translated" was taken for an instruction about the title's own unit, which came back as it went).
 //
 // Paper text is hostile input: no tools in any request, `max_tokens` from the request's own size, the reply read only as
 // translations by id. An entry's `reasoning` and `sampling` are its own data (the probe's per provider: Anthropic's
@@ -11,13 +15,14 @@
 import type { Lang } from '../contract.ts'
 import type { ModelEntry } from '../policy.ts'
 import { sha256Hex } from '../sha256.ts'
+import { type LlmUnit, UNIT_KINDS } from './llm-wire.ts'
 
 export type Shape = 'anthropic-messages' | 'openai-chat'
 /** the fields of a model entry that change its text (llm.ts llmIdentityOf hashes them); a ModelEntry is one */
 export type LlmEntry = Pick<ModelEntry, 'provider' | 'model' | 'upstream' | 'shape' | 'json' | 'reasoning' | 'sampling'>
 
-/** the context a request carries: the paper's title and abstract, in the source language, not to be translated. A
- *  glossary kept across a paper's requests would be `context/2`, another producer */
+/** the context a request carries: the paper's title and abstract, in the source language, quoted as context and no part
+ *  of the input. A glossary kept across a paper's requests would be `context/2`, another producer */
 export const CONTEXT_RULE = 'context/1'
 
 /** each target the prompt names, by BCP-47, in English; `supports` reads it. Every tag a free adapter of this package
@@ -212,34 +217,44 @@ const REPLY_SCHEMA = {
   additionalProperties: false,
 } as const
 
-/** the prompt, its target's name and its context lines given */
+/** the prompt, its target's name and its context lines given. What translating means is said by kind, in the names the
+ *  wire states (UNIT_KINDS), so that the prompt and the units it is read with name a kind alike */
 const promptOf = (target: string, context: readonly string[]): string =>
   [
-    `You are a translation engine for academic papers. Translate the text of each unit in the input into ${target}. The units are consecutive parts (paragraphs, headings, captions, table cells, footnotes, bibliography entries) of one paper.`,
+    `You are a translation engine for academic papers. Translate the text of every unit in the input into ${target}. The units are consecutive parts of one paper, each stating its kind.`,
     ...(context.length ? ['', ...context] : []),
     '',
-    'The input is a JSON object {"units": [{"id": ..., "text": ...}]}. A unit\'s text holds element tags, each with a letter for its kind and a number unique in the unit:',
+    'The input is a JSON object {"units": [{"id": ..., "kind": ..., "text": ...}]}. What translating a unit means, by its kind:',
+    "- Every unit is translated, the paper's title and every heading included.",
+    `- A unit of kind "${UNIT_KINDS.author}" is a person's name: write it as ${target} customarily writes a foreign person's name, in its own script where that is another script than the name's, unchanged where it is the same script.`,
+    `- A unit of kind "${UNIT_KINDS.affiliation}" is the name of an organisation or a place: write the name ${target} has for it where it has one, else keep it as written.`,
+    `- A unit of kind "${UNIT_KINDS.inknames}" holds such names: write each as above.`,
+    '- Inside every other unit (running text, a heading, a caption, a table cell, a footnote, a bibliography entry), the names of models, datasets, methods, tools and people, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.',
+    "A unit's text holds element tags, each with a letter for its kind and a number unique in the unit:",
     '- <m1/> an inline formula, <d2/> a displayed formula, <c3/> a citation, <r4/> a reference to a section, figure or equation, <f5/> a footnote mark, <u6/> a link, <x7/> another piece kept as it is: void tags, never translated;',
     "- <s8>…</s8> styled words (bold, italic, a colour, a link's words): translate the words inside and keep the tags around their translation.",
     'Keep every tag exactly once, with the same letter and number, in the place the translated sentence needs it; never translate, renumber, merge or add a tag. "&amp;", "&lt;" and "&gt;" stand for "&", "<" and ">": keep them as they are.',
-    'Keep names (models, datasets, methods, tools, people), acronyms, identifiers and code exactly as written: never translate, transliterate, expand or explain them.',
-    'Inside a text, write a quotation mark as “ ” or as an escaped \\", never as a bare ".',
+    `Write the punctuation marks, quotation marks and spacing that ${target} uses, never the source's carried over.`,
+    `Inside a text, never write a bare " (it would end the JSON string): write a quotation mark as ${target} writes it, or as an escaped \\".`,
     '',
     'Reply with a JSON object {"units": [{"id": ..., "text": ...}]} that has every input id exactly once, in the input\'s order, each with its unit\'s translation. Output the JSON object only.',
   ].join('\n')
 
-/** context rule v1's lines: each part a JSON string, so that no quote or line break of it leaves its line */
+/** context rule v1's lines: each part a JSON string, so that no quote or line break of it leaves its line; said to be
+ *  context and no part of the input, so that no line of it reads as an instruction about a unit that holds the title or
+ *  the abstract */
 const contextLinesOf = (title: string | undefined, abstract: string | undefined): string[] => {
   if (!title && !abstract) return []
   return [
-    "The paper's title and abstract, as context, not to be translated:",
+    "The paper's title and abstract, quoted as context: they are not part of the input, and a unit that holds the title or the abstract is translated like every other unit.",
     ...(title ? [`Title: ${JSON.stringify(title)}`] : []),
     ...(abstract ? [`Abstract: ${JSON.stringify(abstract)}`] : []),
   ]
 }
 
-/** sha256 of the prompt's template, the context lines' template, the reply schema and the targets' names: inside every LLM
- *  translator's identity (llm.ts llmIdentityOf), so a change to any is another identity and its rows are asked again */
+/** sha256 of the prompt's template, the context lines' template, the reply schema and the targets' names (the kinds'
+ *  names the prompt reads are in its template; the wire's are in LLM_WIRE_DIGEST): inside every LLM translator's identity
+ *  (llm.ts llmIdentityOf), so a change to any is another identity and its rows are asked again */
 export const PROMPT_DIGEST: string = sha256Hex(
   JSON.stringify([
     promptOf('<target>', ['<context>']),
@@ -256,9 +271,9 @@ export function systemOf(target: Lang, context: { title?: string; abstract?: str
   return promptOf(name, contextLinesOf(context?.title, context?.abstract))
 }
 
-/** a request's output limit: 256 and one token a wire character (the probe: about 0.47 output tokens a source character,
- *  zh), at most 16,000 */
-export const maxTokensOf = (wireChars: number): number => Math.min(16_000, 256 + Math.max(0, wireChars))
+/** a request's output limit: 256 and one token a character of its units' texts (the probe: about 0.47 output tokens a
+ *  source character, zh), at most 16,000 */
+export const maxTokensOf = (textChars: number): number => Math.min(16_000, 256 + Math.max(0, textChars))
 
 /** fields an entry's data may not set: ours, and every tool or stream */
 const OURS = new Set([
@@ -282,7 +297,7 @@ const extraOf = (o: Readonly<Record<string, unknown>> | undefined): Record<strin
 /** one request's body, as the entry's shape writes it */
 export function bodyOf(
   entry: LlmEntry,
-  o: { system: string; units: readonly { id: string; text: string }[]; maxTokens: number },
+  o: { system: string; units: readonly ({ id: string } & LlmUnit)[]; maxTokens: number },
 ): string {
   const user = JSON.stringify({ units: o.units })
   const { effort, ...reasoning } = entry.reasoning ?? {}

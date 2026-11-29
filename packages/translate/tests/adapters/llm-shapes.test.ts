@@ -13,6 +13,7 @@ import {
   replyOf,
   systemOf,
 } from '../../src/adapters/llm-shapes.ts'
+import { UNIT_KINDS } from '../../src/adapters/llm-wire.ts'
 import { MICROSOFT_TARGETS, microsoftServesTarget } from '../../src/adapters/microsoft.ts'
 
 const haiku: LlmEntry = {
@@ -31,7 +32,7 @@ const routed: LlmEntry = {
   reasoning: { reasoning: { enabled: false } },
 }
 const units = [
-  { id: '0', text: 'We have <m1/>.' },
+  { id: '0', kind: 'paragraph', text: 'We have <m1/>.' },
   { id: '1', text: 'See <c1/>.' },
 ]
 const parsed = (entry: LlmEntry, maxTokens = 512) =>
@@ -113,23 +114,51 @@ describe('headersOf', () => {
 })
 
 describe('systemOf: context rule v1', () => {
-  it('the title and abstract as context not to be translated', () => {
+  it('the title and abstract quoted as context: not the input, and no instruction about a unit', () => {
     const s = systemOf('zh-Hans', { title: 'Attention Is All You Need', abstract: 'The dominant …' })
     expect(CONTEXT_RULE).toBe('context/1')
     expect(s).toContain('Attention Is All You Need')
     expect(s).toContain('The dominant …')
-    expect(s).toContain('not to be translated')
+    expect(s).toContain(
+      "The paper's title and abstract, quoted as context: they are not part of the input, and a unit that holds the title or the abstract is translated like every other unit.",
+    )
+    // (the line of before, which a model read as an instruction about the title's own unit and answered with its source)
+    expect(s).not.toContain('not to be translated')
     expect(s).toContain('Simplified Chinese')
   })
-  it('no context, none of it; the probe’s rules and the two added sentences', () => {
+  it('no context, none of it; the probe’s rules', () => {
     const s = systemOf('zh-Hans', undefined)
-    expect(s).not.toContain('not to be translated')
+    expect(s).not.toContain('quoted as context')
     expect(s).not.toContain('Attention')
     expect(s).toContain('<m1/> an inline formula')
-    expect(s).toContain(
-      'Keep names (models, datasets, methods, tools, people), acronyms, identifiers and code exactly as written: never translate, transliterate, expand or explain them.',
-    )
     expect(s).toContain('quotation mark')
+  })
+  it('each unit states its kind; what translating means, by kind, in the prompt’s own words', () => {
+    const s = systemOf('zh-Hans', undefined)
+    expect(s).toContain('The input is a JSON object {"units": [{"id": ..., "kind": ..., "text": ...}]}.')
+    expect(s).toContain("- Every unit is translated, the paper's title and every heading included.")
+    expect(s).toContain(
+      `- A unit of kind "${UNIT_KINDS.author}" is a person's name: write it as Simplified Chinese customarily writes a foreign person's name, in its own script where that is another script than the name's, unchanged where it is the same script.`,
+    )
+    expect(s).toContain(
+      `- A unit of kind "${UNIT_KINDS.affiliation}" is the name of an organisation or a place: write the name Simplified Chinese has for it where it has one, else keep it as written.`,
+    )
+    expect(s).toContain(`- A unit of kind "${UNIT_KINDS.inknames}" holds such names: write each as above.`)
+    // (the names sentence of before, scoped to the names inside a unit's text: never read as covering the author block, nor
+    // a title as a name to keep)
+    expect(s).toContain(
+      '- Inside every other unit (running text, a heading, a caption, a table cell, a footnote, a bibliography entry), the names of models, datasets, methods, tools and people, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.',
+    )
+    expect(s).not.toContain('Keep names (models, datasets, methods, tools, people)')
+  })
+  it('the target’s own punctuation and typography, one general sentence; a quotation mark never a bare `"`', () => {
+    const s = systemOf('de', undefined)
+    expect(s).toContain(
+      "Write the punctuation marks, quotation marks and spacing that German uses, never the source's carried over.",
+    )
+    expect(s).toContain(
+      'Inside a text, never write a bare " (it would end the JSON string): write a quotation mark as German writes it, or as an escaped \\".',
+    )
   })
   it('a target the prompt cannot name throws; every named target is in English', () => {
     expect(() => systemOf('xx', undefined)).toThrow()
@@ -159,7 +188,7 @@ describe('systemOf: context rule v1', () => {
     expect(s).toContain(JSON.stringify('A "quoted"\nTitle'))
   })
   it('PROMPT_DIGEST is held: a change to the prompt is a new identity, never silent', () => {
-    expect(PROMPT_DIGEST).toBe('fe005fe16366a6c6189ab227810f78a1511f97cad1215ec71f4e78fe1573f8da')
+    expect(PROMPT_DIGEST).toBe('fb64777eb9aecbb22d9f09227d3bcd226565ec595bb6967b17624deb4cf175de')
   })
 })
 

@@ -33,7 +33,14 @@ export { type Generation, type ProducerId, producerIdentityOf, producerKindOf } 
 export { select } from './select.ts'
 export { bodyShapeOf, type Refusal as ModelRefusal, type RefusalClass, refusalOf } from './refusals.ts'
 export { type PickState, pick } from './pick.ts'
-export { type CheckSample, CheckSampleSchema, checkAgainstOf, checkOf, sampleDigestOf } from './check.ts'
+export {
+  type CheckSample,
+  CheckSampleSchema,
+  checkAgainstOf,
+  checkOf,
+  sampleDigestOf,
+  type Unchanged,
+} from './check.ts'
 export {
   type Adapter,
   adapterOf,
