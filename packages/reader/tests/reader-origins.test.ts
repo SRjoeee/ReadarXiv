@@ -16,10 +16,22 @@ import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 
-/** each source the reader made, by its factory, with the options it was given */
-const { made } = vi.hoisted(() => ({
+/** each source the reader made, by its factory, with the options it was given; each head the reader read of an object, by
+ *  the catalog's digest */
+const { made, heads } = vi.hoisted(() => ({
   made: [] as { kind: 'proven' | 'ranged'; options: Record<string, unknown>; reads?: [number, number][] }[],
+  heads: [] as string[],
 }))
+vi.mock('@readarxiv/format', async (real) => {
+  const format = await real<typeof import('@readarxiv/format')>()
+  return {
+    ...format,
+    read: ((kind: string, bytes: Uint8Array, digest: string) => {
+      if (kind === 'head') heads.push(digest)
+      return format.read(kind as never, bytes, digest)
+    }) as typeof format.read,
+  }
+})
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
   ...(await real<object>()),
   loadKit: () => new Promise(() => {}),
@@ -129,6 +141,7 @@ async function pass(ms = 0) {
 }
 beforeEach(() => {
   made.length = 0
+  heads.length = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
 afterEach(() => {
@@ -169,6 +182,15 @@ async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}) {
     await pass()
   }
   return r
+}
+/** turns passed until `ok`, bounded by 3 s of real time (an object is held to its digest off the main thread: no number of
+ *  turns bounds it); `said` the state in the failure's message */
+async function until(ok: () => boolean, said: () => string) {
+  const end = performance.now() + 3_000
+  while (!ok()) {
+    if (performance.now() > end) throw new Error(`not so after 3 s: ${said()}`)
+    await pass()
+  }
 }
 /** the refusal of the n-th source made, its chunk `chunk` not the head's */
 function refuse(n: number, chunk: number) {
@@ -260,6 +282,76 @@ describe("the original from a host's origins: the proven source", () => {
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
     verdict('changed')
     await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+  })
+
+  it("a retry of a layer refused for a mismatch, our server's document naming the same catalog: its head read again, the layer's pages known", async () => {
+    const s = server()
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    refuse(0, 2)
+    await pass()
+    refuse(1, 2)
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    expect(heads).toEqual([CATALOG.sha256])
+    r.do({ do: 'retry' })
+    await pass()
+    // (our server's record unchanged: the follow tells the document held again)
+    s.tell(docOf(1))
+    await pass(2000)
+    await until(
+      () => heads.length === 2,
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
+    expect(heads).toEqual([CATALOG.sha256, CATALOG.sha256])
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+  })
+
+  it("a head the network failed to bring, the layer refused, then the reader's retry with the same catalog: the head asked again and read", async () => {
+    const s = server()
+    let failing = 2
+    // (the catalog's object: the network failing it twice, the ask and the one more of client.ts request: Refused 'network')
+    const fetch = async (url: string) => {
+      if (url.split('?')[0] === `/api/v2/o/${CATALOG.path}` && failing > 0) {
+        failing--
+        throw new TypeError('Failed to fetch')
+      }
+      return s.fetch(url)
+    }
+    const r = openReader(document.createElement('div'), {
+      host: {
+        fetch,
+        original: (ref) => `https://arxiv.org/pdf/${ref}`,
+        prefs: {
+          read: async () => ({ ...DEFAULTS, display: 'bilingual', target: 'de' }),
+          write: async () => {},
+          watch: () => () => {},
+        },
+      },
+      paper: '2600.00001v1',
+      visit: { display: 'bilingual', target: 'de' },
+    })
+    reader = r
+    await pass()
+    s.tell(docOf(1))
+    // (the gate's 1.5 s, then the one more ask's pause)
+    await pass(2000)
+    await pass(2000)
+    await until(
+      () => r.state().layer.s === 'refused',
+      () => JSON.stringify(r.state().layer),
+    )
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'unreachable' })
+    expect([failing, heads]).toEqual([0, []])
+    r.do({ do: 'retry' })
+    await pass()
+    s.tell(docOf(2))
+    await pass(2000)
+    await until(
+      () => heads.length === 1,
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
+    expect(heads).toEqual([CATALOG.sha256])
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
   })
 

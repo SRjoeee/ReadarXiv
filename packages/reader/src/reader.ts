@@ -836,6 +836,8 @@ export function openReader(
           const doc = await task.promise
           if (signal.aborted) return
           opened = true
+          // (the worker of an original let go before, still left to its destroy, ends now)
+          k.opened('original')
           if (original?.source === source) original.doc = doc
           if (head) void source.prove(head.original)
           mark('originalOpen')
@@ -853,12 +855,13 @@ export function openReader(
             })
         }
       })
-      return async () => {
+      return () => {
         source.abort()
         if (original?.source === source) original = null
         panes?.drop()
-        await task?.destroy()
-        kit?.release('original')
+        // (its document destroyed on a worker left to it: the original opened again asks a new one at once, never waiting on
+        // that destroy, which PDF.js may never end: kit.ts retire)
+        if (task) kit?.retire('original', task.destroy())
       }
     },
     link(spec, t, emit, signal) {
@@ -1038,6 +1041,7 @@ export function openReader(
         task = openRanged(k.lib as never, src, { options: k.options('composed'), refused: failed })
         try {
           const doc = await task.promise
+          if (!signal.aborted) k.opened('composed')
           const { groupsOf } = await import('./compose/groups.ts')
           const groups = groupsOf(doc)
           await groups.ready
@@ -1057,15 +1061,15 @@ export function openReader(
           if (!signal.aborted) emit({ i: 'composed.failed', t })
         }
       })
-      return async () => {
+      return () => {
         src.abort()
         // (its own generation taken back; never another ticket's)
         if (composed === mine) {
           composed = null
           composer?.setDocuments({ original: original?.doc ?? null, composed: null, groups: null })
         }
-        await task?.destroy()
-        kit?.release('composed')
+        // (destroyed on a worker left to it, as the original's: kit.ts retire)
+        if (task) kit?.retire('composed', task.destroy())
       }
     },
     rows(spec, t, emit, signal) {
@@ -1257,6 +1261,8 @@ export function openReader(
   })
   made = rt
   // ---- the objects wanted (the head), and the view following the state
+  /** the catalogs whose head is being read: one read at a time, while it is under way (a layer of the same catalog ready again
+   *  after a refusal reads its head again: a mark kept for the visit left it with no head for good) */
   const fetching = new Set<string>()
   /** what laying the target reads first, asked ahead (warmTypeset) once a composed translation is to be shown (the display
    *  shows it, the reader sets the target: translationShown), once a target; a visit that shows the original asks none of it */
@@ -1285,10 +1291,14 @@ export function openReader(
       objectOf(s.layer.catalog).then(
         (b) => {
           head = read('head', b, r.sha256) as Head
+          // (read: the catalog asked again where a layer of it is ready again with no head, a retry after a refusal, the
+          // verdict 'changed', an object gone; its bytes the object store's, never asked twice)
+          fetching.delete(r.sha256)
           if (original?.doc) void original.source.prove(head.original)
           rt.input({ i: 'head', digest: r.sha256, head })
         },
         (e) => {
+          fetching.delete(r.sha256)
           const why = e instanceof Refused ? (e.why as 'gone' | 'bad' | 'network') : 'network'
           // (the paper's objects replaced: the document asked again, once a catalog)
           if (why === 'gone') layerGone(r.sha256)
