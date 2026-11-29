@@ -5,7 +5,8 @@
 //
 // What it reads of each element is its reading, whatever the row (`ElementReading`): what the element's facts set it to in
 // each case the row decides. The part states it as the element's El: `fixed` ← El.keep / El.text / an empty El.ink (EMPTY,
-// OUTSIDE, a macro of no ink, a TEXT row); `symbol` ← El.text and El.leads; `gap`, `drawn` ← El.text (drawn as text), El.ink
+// OUTSIDE, a macro of no ink, a TEXT row); `stays` ← El.keep / an empty El.ink (the one element kept where it stands);
+// `symbol` ← El.text and El.leads; `gap`, `drawn` ← El.text (drawn as text), El.ink
 // (as crops), El.style; `inner` ← El.brackets; `display` ← the KEPT lines a display stands on; `cite` ← a citation's learnt
 // text; `segs` ← El.ink. `cls2` (each piece's class) ← El.kind. Nothing here reads a page's characters.
 import { cropFields, cropPartsOfSegments } from './crops.ts'
@@ -55,6 +56,10 @@ export type ElementReading = {
   cls: string
   unknown?: true
   nested?: true
+  /** its ink stays where TeX set it whatever the Page turns off (El.keep: in no group; or it has none): the one element U.render
+   *  may keep where it stands. Any other's ink is its member's element group's, which the Page turns off on a page where any
+   *  element of the member is drawn anew: kept, it would be erased and drawn nowhere */
+  stays?: true
   /** drawn so whatever else: a macro of no ink, TeX's nothing, ink outside the unit, a text row */
   fixed: Res | null
   /** a space TeX set ink for */
@@ -161,7 +166,7 @@ export function elements(i: ElementsInput): Elements {
       const first =
         k === phs[0] && pieces.slice(0, k).every((q) => q.t === 'ph' || !/\S/.test((q as { s?: string }).s ?? ''))
       // (a symbol set as a superscript, a mark, is drawn as its ink where it has one (lay/read.ts readingsOf's `mark`): its crop)
-      if (first && e.symbol!.leads) out.set(k, { mode: 'kept', text: '' })
+      if (first && e.symbol!.leads && e.stays) out.set(k, { mode: 'kept', text: '' })
       else if (e.drawn?.mode === 'crop' && e.gap) {
         gapOf.set(k, e.gap)
         out.set(k, { ...e.drawn })
@@ -191,8 +196,9 @@ export function elements(i: ElementsInput): Elements {
         out.set(k, { mode: g ? 'kept' : 'none', text: '' })
         continue
       }
+      // (kept where it stands only where its ink stays (`stays`): an element whose ink is its element group's is drawn)
       const kept = keep
-      if (g && kept?.length && g.lines.every((l) => kept.includes(l))) {
+      if (g && e.stays && kept?.length && g.lines.every((l) => kept.includes(l))) {
         out.set(k, { mode: 'kept', text: '' })
         continue
       }
