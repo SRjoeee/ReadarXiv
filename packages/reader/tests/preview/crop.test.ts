@@ -153,6 +153,36 @@ const laidOn = (n: number, extents: [number, [number, number, number, number]][]
   })),
   links: [],
 })
+/** page n with member `ord` laid in these lines, each [baseline, x0, x1, its extent], the member's extent their union */
+const laidLines = (
+  n: number,
+  ord: number,
+  lines: [number, number, number, [number, number, number, number]][],
+): Page => {
+  const ext = lines.map(([, , , e]) => e)
+  return {
+    page: n,
+    wait: { rows: [], faces: [] },
+    links: [],
+    members: [
+      {
+        ord,
+        page: n,
+        state: 'laid',
+        off: 1,
+        lines: lines.map(([y, x0, x1]) => [y, x0, x1, []]),
+        lit: { left: [], right: [], own: [] },
+        extent: [
+          Math.min(...ext.map((e) => e[0])),
+          Math.min(...ext.map((e) => e[1])),
+          Math.max(...ext.map((e) => e[2])),
+          Math.max(...ext.map((e) => e[3])),
+        ],
+        lineExtents: ext,
+      },
+    ],
+  }
+}
 const at =
   (parts: Map<number, Part>, laid: Map<number, Page> = new Map()) =>
   (q: number) => ({ laid: laid.get(q) ?? null, part: parts.get(q) ?? null })
@@ -198,12 +228,64 @@ describe('regionOf: a section’s window joined over a break', () => {
     // never less)
     expect(r.seam).toBe(0)
   })
-  it('the right: a member that runs past the part after’s foot lifts its head to what it draws there, and widens nothing else', () => {
+  it('the right: a member that runs past the part after’s foot lifts its head to what its first line draws there, and widens nothing else', () => {
     const p10 = para10(false)
     const p11 = member(11, [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 590, 7.25, 2.08)])
-    const laid = new Map([[4, laidOn(4, [[11, [70, 570, 560, 729.4]]])]])
-    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p11]), laid))
+    const m11 = laidLines(4, 11, [
+      [720, 72, 541, [72, 716, 541, 729.4]],
+      [590, 70, 560, [70, 570, 560, 600]],
+    ])
+    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p11]), new Map([[4, m11]])))
     expect(r.next).toEqual([4, [72, 600, 540, 729.4]])
+  })
+  it('the right, a paragraph going on in the next column of its page: the part after’s head is its first line’s there, never the member’s one box, whose top is its lines in the column before (two reviewers on #718)', () => {
+    // (a heading in the left column, its paragraph to the column's foot and on in the right column under a tall float TeX set at
+    // its top: the paragraph's lines in the left column stand higher than its first in the right)
+    const COL: Target = ['"section.4"', 'heading', 4, 9, [72, 100, 300, 348], 4, [312, 140, 540, 267.25]]
+    const lc = (y: number) => [4, 0, 72, 300, y, y + 7.25, y - 2.08, 72, 300, 0, 10] as Placed['lines'][number]
+    const rc = (y: number) => [4, 1, 312, 540, y, y + 7.25, y - 2.08, 312, 540, 0, 10] as Placed['lines'][number]
+    const h = {
+      ...member(9, [[4, 0, 72, 200, 340, 348, 337.5, 72, 300, 0, 12] as Placed['lines'][number]]),
+      kind: 'heading' as const,
+    }
+    const p = member(10, [lc(320), lc(308), lc(100), rc(260), rc(248)])
+    const parts = new Map<number, Part>([[4, { format: 1, page: 4, paper: { faces: { fonts: [] } }, flows: [[h, p]] }]])
+    // (its laid lines in both columns, each its own extent; the member's one box from 97 to 329)
+    const m10 = laidLines(4, 10, [
+      [320, 72, 300, [72, 317, 300, 329]],
+      [308, 72, 300, [72, 305, 300, 317]],
+      [100, 72, 300, [72, 97, 300, 109]],
+      [260, 312, 540, [312, 257, 540, 270]],
+      [248, 312, 540, [312, 245, 540, 258]],
+    ])
+    const r = regionOf(COL, 'right', at(parts, new Map([[4, m10]])))
+    expect(r.next).toEqual([4, [312, 140, 540, 270]])
+    expect(r.box[1]).toBe(97)
+  })
+  it('the right, the member going on: its own pitch as its translation is laid (the typesetter’s lead over its slots), not its lead on A (a reviewer on #718)', () => {
+    const p10 = para10(true)
+    // (laid at 14.2 a line, wider than A's 12: two lines on page 3, the last on TeX's foot, two on page 4 from its first slot)
+    const m3 = laidLines(3, 10, [
+      [114.2, 72, 530, [72, 111.4, 530, 124]],
+      [100, 72, 530, [72, 97.2, 530, 109.8]],
+    ])
+    const m4 = laidLines(4, 10, [
+      [720, 72, 530, [72, 717.2, 530, 729.8]],
+      [705.8, 72, 530, [72, 703, 530, 715.6]],
+    ])
+    const r = regionOf(
+      RUNS,
+      'right',
+      at(
+        partsOf(p10, [p10]),
+        new Map([
+          [3, m3],
+          [4, m4],
+        ]),
+      ),
+    )
+    // (14.2 less the 2.8 under the last baseline and the 9.8 over the first: 1.6 between)
+    expect(r2(r.seam ?? 0)).toBe(1.6)
   })
   it('a crop that joins nothing has no seam, and its box is the target’s on the left', () => {
     const r = regionOf(FIG, 'left', only(3, null, part))

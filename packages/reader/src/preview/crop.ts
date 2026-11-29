@@ -52,11 +52,16 @@ const union = (a: Box, b: Box): Box => [
 /** what a region reads of page n: its laid Page on the right (null: not laid, or the left) and its part */
 export type RegionPage = (n: number) => { laid: Page | null; part: Part | null }
 
+/** a line at a seam as its pane draws it: its baseline, its member, the member's lowest (highest) baseline of A in the part,
+ *  and the baselines its member draws in the part (a laid member's own lines there; A's where it is drawn as the original) */
+type Edge = { y: number; m: Placed; a: number; ys: number[] }
+
 /** one part of a region (page n, box `box`) as its pane draws it: widened on a laid right page by the extent of each member laid
  *  there whose every line on A on that page stands inside it; at its seam (`seam`: its foot for the part before, its head for the
- *  part after), out to what its lines draw there: the fonts' box of each line of A standing inside it, and on a laid right page
- *  the extent's foot (head) of each member laid there with a line inside it, which runs on past its other edges and widens
- *  nothing else. With the line of A standing lowest in it (its head's: highest) and its member */
+ *  part after), out to what the lines of each member standing in it draw there, each by its own: on a laid right page each
+ *  laid line of the member in the part's across (not past its far edge) by its extent (`Laid.lineExtents`), never the member's
+ *  one box, which spans both columns where it goes on in the next on the same page; else the fonts' box of each of its lines of
+ *  A standing inside it. With the line so drawn standing lowest in it (its head's: highest) */
 function partOf(
   n: number,
   box: Box,
@@ -64,30 +69,53 @@ function partOf(
   side: Side,
   at: RegionPage,
   seam: 'foot' | 'head' | null,
-): { box: Box; edge: { line: ALine; m: Placed } | null } {
+): { box: Box; edge: Edge | null } {
   const { laid, part } = at(n)
   let b: Box = [...box] as Box
   const placed = new Map<number, Placed>()
   for (const flow of part?.flows ?? []) for (const m of flow) placed.set(m.ord, m)
-  let edge: { line: ALine; m: Placed } | null = null
-  if (seam)
-    for (const m of placed.values())
-      for (const l of m.lines) {
-        if (l[0] !== n || !inside(placeOf(l, measured), box)) continue
-        if (seam === 'foot') b[1] = Math.min(b[1], l[6])
-        else b[3] = Math.max(b[3], l[5])
-        if (!edge || (seam === 'foot' ? l[4] < edge.line[4] : l[4] > edge.line[4])) edge = { line: l, m }
-      }
+  const laidOf = new Map((side === 'right' && laid ? laid.members : []).map((m) => [m.ord, m]))
   if (side === 'right' && laid)
     for (const m of laid.members) {
       const p = placed.get(m.ord)
       if (m.state !== 'laid' || !m.extent || !p) continue
-      const ls = p.lines.filter((l) => l[0] === n).map((l) => inside(placeOf(l, measured), box))
-      if (ls.length && ls.every(Boolean)) b = union(b, m.extent)
-      else if (seam === 'foot' && ls.some(Boolean)) b[1] = Math.min(b[1], m.extent[1])
-      else if (seam === 'head' && ls.some(Boolean)) b[3] = Math.max(b[3], m.extent[3])
+      const ls = p.lines.filter((l) => l[0] === n)
+      if (ls.length && ls.every((l) => inside(placeOf(l, measured), box))) b = union(b, m.extent)
     }
+  if (!seam) return { box: b, edge: null }
+  const foot = seam === 'foot'
+  const beyond = (y: number) => (foot ? y > box[3] + GRID : y < box[1] - GRID)
+  let edge: Edge | null = null
+  for (const m of placed.values()) {
+    const ls = m.lines.filter((l) => l[0] === n && inside(placeOf(l, measured), box))
+    if (!ls.length) continue
+    const a = foot ? Math.min(...ls.map((l) => l[4])) : Math.max(...ls.map((l) => l[4]))
+    const lm = laidOf.get(m.ord)
+    // (what the member draws at the seam: a laid member its own lines in the part, each by its extent; else A's lines)
+    const drawn: [number, number][] =
+      lm?.state === 'laid' && lm.lineExtents
+        ? lm.lines.flatMap(([y, x0, x1], i): [number, number][] => {
+            const e = lm.lineExtents?.[i]
+            return e && x1 > box[0] && x0 < box[2] && !beyond(y) ? [[y, foot ? e[1] : e[3]]] : []
+          })
+        : ls.map((l): [number, number] => [l[4], foot ? l[6] : l[5]])
+    for (const [y, e] of drawn) {
+      if (foot) b[1] = Math.min(b[1], e)
+      else b[3] = Math.max(b[3], e)
+      if (!edge || (foot ? y < edge.y : y > edge.y)) edge = { y, m, a, ys: drawn.map(([q]) => q) }
+    }
+  }
   return { box: b, edge }
+}
+
+/** a member's own pitch in a part as its pane draws it: the least distance between two of its baselines there, null where it
+ *  draws one line or none */
+const pitchOf = (ys: number[]): number | null => {
+  const s = [...ys].sort((p, q) => q - p)
+  let d: number | null = null
+  for (let i = 1; i < s.length; i++)
+    if (s[i - 1]! - s[i]! > GRID) d = Math.min(d ?? Number.POSITIVE_INFINITY, s[i - 1]! - s[i]!)
+  return d
 }
 
 /**
@@ -95,9 +123,11 @@ function partOf(
  * the extent of each member laid there whose every line on A on that page stands inside the box (`at`: each page's committed
  * Page on the right, and its part). A heading's window that runs on is joined as one column (docs/PDF-READER.md §20.7, the
  * seam): its part before holds its lines down to what they draw, its part after from what its first lines draw, and between
- * them the white that leaves the part after's first baseline under the part before's last at TeX's distance between them in one
- * column: the pitch of the member going on (Placed.lead), else the separation where its paragraph ends (Room.sep, else its
- * lead), less what the two parts hold under and over those baselines, never under nothing
+ * them the white that leaves the line after the seam under the line before it at the distance one column of that pane would
+ * set between them, less what the two parts hold under and over those two baselines, never under nothing. The member going
+ * on: its own pitch as the pane draws it (a laid member's lines on either side of the seam, else its lead on A). A new
+ * paragraph: the separation where the member before ends (Room.sep, else its lead), from its last baseline on A, since the
+ * next member's first line stands where A sets it on either pane (the typesetter lays a member from its own first line)
  */
 export function regionOf(t: Target, side: Side, at: RegionPage): Region {
   const [, kind, page, , box] = t
@@ -107,10 +137,15 @@ export function regionOf(t: Target, side: Side, at: RegionPage): Region {
   if (!runs) return { page, box: before.box, fade: kind === 'heading' }
   const after = partOf(t[5], t[6], measured, side, at, 'head')
   let seam = 0
-  if (before.edge && after.edge) {
-    const { line: last, m } = before.edge
-    const pitch = after.edge.m.ord === m.ord ? m.lead : (m.room.sep ?? m.lead)
-    seam = Math.max(0, pitch - (last[4] - before.box[1]) - (after.box[3] - after.edge.line[4]))
+  const L = before.edge,
+    F = after.edge
+  if (L && F) {
+    const head = after.box[3] - F.y
+    seam =
+      F.m.ord === L.m.ord
+        ? (pitchOf(L.ys) ?? pitchOf(F.ys) ?? L.m.lead) - (L.y - before.box[1]) - head
+        : (L.m.room.sep ?? L.m.lead) - (L.a - before.box[1]) - head
+    seam = Math.max(0, seam)
   }
   return { page, box: before.box, next: [t[5], after.box], seam, fade: true }
 }

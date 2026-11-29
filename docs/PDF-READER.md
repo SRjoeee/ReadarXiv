@@ -14969,6 +14969,9 @@ Two fields of the typesetter's `Page`, in memory alone (no stored shape, no vers
   each crop's source moved and scaled onto its line; a turned line's along its direction. None for a member not laid or laid
   with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only
   the original's box).
+- `Laid.lineExtents`: each laid line's own extent, in `lines`' order (null for a line that draws nothing), stated with
+  `extent`, which is their union. A preview's seam (§20.7) reads the lines at a page's or a column's break by their own: a
+  paragraph that goes on in the next column on its page is one member there, its one box spanning both columns.
 
 ### 20.7 The previews in the reader
 
@@ -15022,13 +15025,18 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   draws them, and the part after stands under the part before at the distance TeX keeps between those two lines in one column.
   The window's first part stops at TeX's frame foot, which is its last line's baseline (TeX sets a full column's last baseline
   on its text block's bottom, its depth under it), and its next part begins at its first line's top on A (§20.3); so at the
-  seam the part before runs down to what its lines draw there (the fonts' box of each line of A standing in it; on a laid right
-  page the extent's foot of each member laid there with a line in it, which widens nothing else) and the part after up to
-  what its first lines draw (likewise, the extent's head), the part after widened by the extent of each member laid there
-  wholly in it as the first part is. Between them, the white that leaves the part after's first baseline under the part
-  before's last at TeX's distance between them, read from the lines of A: the pitch of the member going on (`Placed.lead`, its
-  paragraph's \baselineskip), else the separation where the member before ends (`Room.sep`, TeX's \baselineskip and \parskip,
-  natural; its lead where none is stated), less what the two parts hold under and over those two baselines, never under
+  seam the part before runs down to what its lines draw there and the part after up to what its first lines draw, each line
+  by its own: on a laid right page each laid line of a member standing in the part, in the part's across, by its extent
+  (`Laid.lineExtents`, §20.6), never the member's one box, which spans both columns where a paragraph goes on in the next
+  column of its page (two reviewers on #718: under a tall float at that column's top it had lifted the part after into the
+  float); elsewhere the fonts' box of each line of A standing in it. The part after is widened by the extent of each member
+  laid wholly in it, as the first part is. Between them, the white that leaves the line after the seam under the line before
+  it at the distance one column of that pane would set: for the member going on, its own pitch as the pane draws it (on the
+  right its laid lines' on either side of the seam, the typesetter laying a translation at a lead wider than A's; else its
+  lines' on A, else `Placed.lead`), from its last drawn baseline; for a new paragraph, the separation where the member before
+  ends (`Room.sep`, TeX's \baselineskip and \parskip, natural; its lead where none is stated), from its last baseline on A,
+  since the next member's first line stands where A sets it on either pane (the typesetter lays a member from its own first
+  line); less what the two parts hold under and over those two baselines, never under
   nothing (lines taller than their pitch touch, never overlap). It is the crop's own ground, less the pixel each part holds
   round it and what the first part's box gained in being rounded up to a whole pixel; a kept panel's image holds it at every
   scale. Before (the owner's report on staging, 2026-11-30: a section whose heading and first line stand at a page's foot, its

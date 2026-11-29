@@ -791,8 +791,8 @@ export function createComposer(o: ComposerOptions): Composer {
     const out = page.members.map((m): Laid => {
       if (m.state !== 'laid' || !m.off || g.holds(m.ord, page.page, m.off)) return m
       unwrapped.add(m.ord)
-      // (the original's: it draws nothing of its own, so it states no extent)
-      const { extent: _e, ...rest } = m
+      // (the original's: it draws nothing of its own, so it states no extent, nor any of its lines')
+      const { extent: _e, lineExtents: _l, ...rest } = m
       return { ...rest, state: 'unwrapped', off: 0, lines: [], lit: { ...m.lit, right: m.lit.left, own: [] } }
     })
     if (!unwrapped.size) return page
