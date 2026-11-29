@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type CiteRecord,
   citesOf,
+  idsIn,
   namedNotIn,
   type Reference,
   type S2Record,
@@ -369,14 +370,14 @@ describe('the providers of the records: one decision over all of them', () => {
     expect(citesOf([r], [own], { withheld: new Set(['ARXIV:2004.00022']) }).cites).toEqual([])
   })
 
-  // (a reference printing a title and another paper's arXiv id, that paper sharing a surname with it)
+  // (a reference printing a title and another paper's arXiv id, that paper sharing a surname with it; the ids four digits
+  // after the point, as arXiv's scheme writes them in 1401)
   const ofCork = () =>
-    ref('A. Aspen, B. Briar and C. Cork. Warm doors in cold rooms. Journal of Rooms 7 (2014) 12. arXiv:1401.00007.', {
-      arxiv: ['1401.00007'],
+    ref('A. Aspen, B. Briar and C. Cork. Warm doors in cold rooms. Journal of Rooms 7 (2014) 12. arXiv:1401.0007.', {
+      arxiv: ['1401.0007'],
     })
-  const s2OfTheId = () => rec('Cold Halls of the Second Era', ['C. Cork', 'B. Briar'], { arxiv: '1401.00007' })
-  const arxivOfTheId = () =>
-    arxivRec('1401.00007', 'Cold Halls of the Second Era', ['Cy Cork', 'Bo Briar'], 'Of halls.')
+  const s2OfTheId = () => rec('Cold Halls of the Second Era', ['C. Cork', 'B. Briar'], { arxiv: '1401.0007' })
+  const arxivOfTheId = () => arxivRec('1401.0007', 'Cold Halls of the Second Era', ['Cy Cork', 'Bo Briar'], 'Of halls.')
   it('a reference its words refuse on Semantic Scholar’s records is not tied by arXiv’s record of its printed id', () => {
     // (Semantic Scholar's answer holds the id's record and the printed title's; arXiv's, the id's: a join of two calls tied
     // arXiv's record, another paper's card)
@@ -392,7 +393,7 @@ describe('the providers of the records: one decision over all of them', () => {
     // (arXiv's answer holds the id's record and the printed title's; Semantic Scholar's, the id's: a join of two calls tied
     // Semantic Scholar's record)
     const r = ofCork()
-    const own = arxivRec('1401.00008', 'Warm Doors in Cold Rooms', ['Ann Aspen', 'Bo Briar', 'Cy Cork'], 'Of doors.')
+    const own = arxivRec('1401.0008', 'Warm Doors in Cold Rooms', ['Ann Aspen', 'Bo Briar', 'Cy Cork'], 'Of doors.')
     const out = citesOf([r], [s2OfTheId(), arxivOfTheId(), own])
     expect(out.cites).toEqual([])
     expect(out.counts).toMatchObject({ byId: 0, byTitle: 0, contradicted: 1, joined: 1 })
@@ -519,6 +520,39 @@ describe('what the batch asks', () => {
       namedNotIn([a, b], [rec('x', ['A'], { arxiv: '2001.00001' }), rec('y', ['B'], { doi: '10.1000/B' })]),
     ).toEqual(['ARXIV:hep-th/9901001', 'DOI:10.1000/a'])
     expect(s2IdOf({ doi: '10.1000/a' })).toBe('DOI:10.1000/a')
+  })
+  it('an old-style id as arXiv writes it (no subject class), and never an id arXiv’s scheme does not define', () => {
+    const text = 'A. Alder. Notes. arXiv:math.AG/0601001, arXiv:1501.0001 and arXiv:1401.00007.'
+    expect(namedNotIn([ref(text, idsIn([text]))], [])).toEqual(['ARXIV:math/0601001'])
+  })
+})
+
+describe('an id as arXiv’s scheme defines it', () => {
+  const printed = (text: string) => ref(text, idsIn([text]))
+  it('a reference printing an old-style id with its subject class pairs by id with the record carrying arXiv’s form', () => {
+    const r = printed('E. Ebony. Lecture course on moduli. arXiv:math.AG/0601001.')
+    const out = citesOf([r], [rec('Spectral Curves over Pale Fields', ['Eve Ebony'], { arxiv: 'math/0601001' })]).cites
+    expect(out).toMatchObject([{ unit: r.unit, by: 'id', arxiv: 'math/0601001' }])
+  })
+  it('and its mirror: a record carrying the subject class, a reference printing arXiv’s form', () => {
+    const r = printed('E. Ebony. Lecture course on moduli. arXiv:math/0601002.')
+    const out = citesOf(
+      [r],
+      [rec('Spectral Curves over Pale Fields', ['Eve Ebony'], { arxiv: 'math.AG/0601002' })],
+    ).cites
+    expect(out).toMatchObject([{ unit: r.unit, by: 'id', arxiv: 'math/0601002' }])
+  })
+  it('an id the scheme does not define pairs with nothing: the printed title’s record ties by its title', () => {
+    const r = printed('V. Vetch. Hollow drums of the marsh. arXiv:1501.0062.')
+    expect(r.arxiv).toEqual([])
+    const out = citesOf(
+      [r],
+      [
+        rec('Hollow Drums of the Marsh', ['Vi Vetch'], { doi: '10.1000/drums' }),
+        rec('Bone Flutes in Still Water', ['Vi Vetch', 'Wil Wade'], { arxiv: '1501.0062' }),
+      ],
+    ).cites
+    expect(out).toMatchObject([{ unit: r.unit, by: 'title', title: 'Hollow Drums of the Marsh', arxiv: null }])
   })
 })
 

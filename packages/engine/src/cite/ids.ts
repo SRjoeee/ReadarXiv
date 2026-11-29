@@ -1,34 +1,60 @@
 // The ids a reference names (link previews' D §6.1 step 1, as research [RA]'s id truth read them): an arXiv identifier after
-// one of its prefixes, by arXiv's own grammar of identifiers (new style `YYMM.NNNNN`, four or five digits after the point since
-// 2015; old style `archive(.SUBJECT)/YYMMNNN`), its version dropped, and never where a digit runs on past it; a DOI by the DOI
-// Handbook's grammar (the directory indicator `10.`, a registrant code of digits, a slash, a suffix of any characters but
-// white space and the delimiters a source or an address puts round it), its trailing sentence punctuation off, lower-cased (DOIs
-// are case-insensitive). A DOI of arXiv's own scheme (`10.48550/arXiv.<id>`, its registrant code arXiv's) is that arXiv id.
+// one of its prefixes, its version dropped, never where a digit runs on past it, and only as arXiv's own documentation of its
+// identifiers defines one (https://info.arxiv.org/help/arxiv_identifier.html): the new style `YYMM.NNNN`, its YYMM a year and a
+// month, its number four digits from 0704 through 1412 and five from 1501 on; the old style `archive.SC/YYMMNNN`, an archive,
+// optionally a period and a subject class, a slash, the year and month and three digits. arXiv writes an old-style id without its
+// subject class (`math/0211159`: the preferred form of https://info.arxiv.org/help/arxiv_identifier_for_services.html, and its
+// records' form), so the class is read and dropped, and a reference printing it pairs with a record of arXiv's form. What the
+// scheme does not define (a number of four digits from 1501 on or five before it, a new-style id before 0704, a month 00 or
+// over 12) is no id: never compared, never asked. A DOI by the DOI Handbook's grammar (the directory indicator `10.`, a
+// registrant code of digits, a slash, a suffix of any characters but white space and the delimiters a source or an address puts
+// round it), its trailing sentence punctuation off, lower-cased (DOIs are case-insensitive). A DOI of arXiv's own scheme
+// (`10.48550/arXiv.<id>`, its registrant code arXiv's) is that arXiv id.
 
 /** where an arXiv id is named: after `arXiv:` (any case, white space allowed after its colon), an arXiv address's `abs/` or
  *  `pdf/` (any host, `abs/` alone too) */
 const ARXIV_PREFIX = /arxiv:\s*|arxiv\.org\/(?:abs|pdf)\/|abs\//gi
-/** an arXiv id at a point: new style, else old style (its archive lower case, its subject class two capitals), a version
- *  after it, and no digit after that */
-const ARXIV_ID = /(\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?\/\d{7})(?:v\d+)?(?!\d)/y
+/** an arXiv id at a point: new style (year, month, number), else old style (its archive lower case, its subject class two
+ *  capitals, read and dropped; year, month, number), a version after it, and no digit after that */
+const ARXIV_ID = /(?:(\d\d)(\d\d)\.(\d{4,5})|([a-z-]+)(?:\.[A-Z]{2})?\/(\d\d)(\d\d)(\d{3}))(?:v\d+)?(?!\d)/y
 const DOI = /10\.\d{4,9}\/[^\s"<>{}]+/g
 const DOI_TAIL = /[.,;:)\]]+$/
 const ARXIV_DOI = /^10\.48550\/arxiv\.(.+)$/i
+
+/** whether the MM of an id's YYMM is a month (arXiv's YYMM: the year's last two digits and the month, 01 to 12) */
+function isMonth(mm: string): boolean {
+  const month = Number(mm)
+  // (January to December)
+  return month >= 1 && month <= 12
+}
+
+/** the id a match of ARXIV_ID names as arXiv writes it, where the scheme defines it; else null */
+function idOfMatch(m: RegExpExecArray): string | null {
+  const [, yy, mm, num, archive, oyy, omm, onum] = m
+  if (archive !== undefined) return isMonth(omm!) ? `${archive}/${oyy}${omm}${onum}` : null
+  if (!isMonth(mm!)) return null
+  const yymm = Number(`${yy}${mm}`)
+  // (the number's digits by the YYMM, arXiv's scheme: four from 0704 through 1412, five from 1501 on, none before 0704)
+  const digits = yymm >= 1501 ? 5 : yymm >= 704 ? 4 : 0
+  return num!.length === digits ? `${yy}${mm}.${num}` : null
+}
 
 /** the arXiv ids named in a text, each once, in the order first named */
 function arxivIdsOf(s: string, into: Set<string>): void {
   for (const m of s.matchAll(ARXIV_PREFIX)) {
     ARXIV_ID.lastIndex = m.index + m[0].length
-    const id = ARXIV_ID.exec(s)
-    if (id) into.add(id[1]!)
+    const at = ARXIV_ID.exec(s)
+    const id = at ? idOfMatch(at) : null
+    if (id) into.add(id)
   }
 }
 
-/** an arXiv id written whole (no prefix), its version dropped; null where it is none */
+/** an arXiv id written whole (no prefix), as arXiv writes it: its version dropped, an old-style id's subject class dropped;
+ *  null where it is none */
 export function arxivIdOf(s: string): string | null {
   ARXIV_ID.lastIndex = 0
   const m = ARXIV_ID.exec(s)
-  return m && m[0].length === s.length ? m[1]! : null
+  return m && m[0].length === s.length ? idOfMatch(m) : null
 }
 
 /** a DOI as the rule compares it: lower-cased; the arXiv id where it is of arXiv's scheme (`{ arxiv }`) */

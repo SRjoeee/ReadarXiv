@@ -1,4 +1,4 @@
-// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 60 references and records of our own (Semantic
+// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 63 references and records of our own (Semantic
 // Scholar's, and arXiv's where a record names `from`), one group a row of the rule (golden/cite-rule.json), as canonical JSON,
 // its SHA-256 the literal CITE_RULE_DIGEST beside CITE_RULE. A change of what the rule ties moves the digest, and the digest
 // moves only with the rule's version: each version's digest is written once in RULES below and never edited, so a new output
@@ -16,6 +16,9 @@ const RULES: Record<number, string> = {
   // (3: every provider's records read at once, the same work of two providers one candidate; rows 49-60 added, rows 1-48 tie
   // what they tied under 2)
   3: '8944f941d72de2d2fb875235b3e59d1b48a97813de402e3341674d9b399ed539',
+  // (4: an arXiv id as arXiv's scheme defines it, an old-style id's subject class dropped, an id the scheme does not define
+  // none; rows 61-63 added; of rows 1-60 only 34's id changes in what it gives, `math/0211159` where it gave the class)
+  4: '979bf8852707bad6218abf97dbcedb8687904367281b90edfdf78a44a1bac134',
 }
 
 type GoldenRef = { unit: string; text: string; urls?: string[] }
@@ -33,7 +36,7 @@ const out = citesOf(refs, golden.records, { withheld: new Set(golden.withheld) }
 
 describe('the rule’s golden', () => {
   it('the rule’s golden output is the one CITE_RULE names', () => {
-    expect(golden.refs).toHaveLength(60)
+    expect(golden.refs).toHaveLength(63)
     const digest = sha256Hex(utf8(canonical(out.cites)))
     expect(digest).toBe(CITE_RULE_DIGEST)
     expect(RULES[CITE_RULE]).toBe(CITE_RULE_DIGEST)
@@ -49,11 +52,13 @@ describe('the rule’s golden', () => {
     // record another reference's id named, 46 the residue: another work's id sharing a surname, its printed title's record
     // absent, 47 an id whose record's title the reference prints; two providers: 51 arXiv's record alone, 53-56 the same
     // work from both (53 arXiv's abstract lent, 54 Semantic Scholar's first, 55 none lent across two titles, 56 the same work
-    // by its title and a surname), 57 two arXiv ids two works, arXiv's the reference's own)
-    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57])
+    // by its title and a surname), 57 two arXiv ids two works, arXiv's the reference's own; an id as arXiv's scheme defines
+    // it: 61 a subject class printed, arXiv's form carried, 63 its mirror)
+    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57, 61, 63])
       expect([n, row(n)?.by]).toEqual([n, 'id'])
-    // (59: Semantic Scholar's reading of the reference, a stub, and arXiv's record of that work: arXiv's)
-    for (const n of [6, 7, 13, 14, 21, 25, 27, 29, 30, 32, 33, 37, 40, 45, 59])
+    // (59: Semantic Scholar's reading of the reference, a stub, and arXiv's record of that work: arXiv's; 62 an id the scheme
+    // does not define, printed and carried by another work: no id, the printed title's record)
+    for (const n of [6, 7, 13, 14, 21, 25, 27, 29, 30, 32, 33, 37, 40, 45, 59, 62])
       expect([n, row(n)?.by]).toEqual([n, 'title'])
     // (8 another work, 9-10 a title in two, 11 claimed twice, 12 a stub, 15-16 an id in two, 17-18 withheld, 19 no author,
     // 22 an id pair whose surname fails, 24 a reference of two records, 26 whole words, 28 another title, 31 a team, 38 no
@@ -78,13 +83,16 @@ describe('the rule’s golden', () => {
     expect(row(21)).toMatchObject({ authors: ['King', 'Berg', 'Lovelace'], count: 4, year: null })
     expect(row(37)?.year).toBeNull()
     expect(row(6)).toMatchObject({ arxiv: null, doi: null })
+    // (an old-style id as arXiv writes it, its subject class dropped)
+    expect([row(34)?.arxiv, row(61)?.arxiv, row(63)?.arxiv]).toEqual(['math/0211159', 'math/0601061', 'cs/0601063'])
+    expect(row(62)).toMatchObject({ title: 'Hollow Drums of the Marsh', arxiv: null, doi: '10.1000/drums.62' })
     expect(out.counts).toMatchObject({
-      references: 60,
-      records: 74,
+      references: 63,
+      records: 78,
       withheld: 4,
       stubs: 3,
-      byId: 18,
-      byTitle: 15,
+      byId: 20,
+      byTitle: 16,
       contradicted: 6,
       joined: 8,
       lent: 2,

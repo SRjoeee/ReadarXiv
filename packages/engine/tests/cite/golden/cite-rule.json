@@ -1,5 +1,5 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 60 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 63 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
   "000000000000000000000000000000000000000f",
@@ -251,6 +251,18 @@
   {
    "unit": "000000000000000000000000000000000000000000000000000000000000003c",
    "text": "Q. Quail. Bronze gongs at dawn. arXiv:2105.00060."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003d",
+   "text": "U. Umber. Lecture course on moduli. arXiv:math.AG/0601061."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003e",
+   "text": "V. Vetch. Hollow drums of the marsh. arXiv:1501.0062."
+  },
+  {
+   "unit": "000000000000000000000000000000000000000000000000000000000000003f",
+   "text": "X. Yarrow. Seminar on automata. arXiv:cs/0601063."
   }
  ],
  "records": [
@@ -1622,6 +1634,78 @@
     }
    ],
    "from": "arxiv"
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000038",
+   "title": "Spectral Curves over Pale Fields",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1055,
+    "ArXiv": "math/0601061"
+   },
+   "abstract": "An abstract of our own for Spectral Curves over Pale Fields.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Una Umber"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000039",
+   "title": "Hollow Drums of the Marsh",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1056,
+    "DOI": "10.1000/drums.62"
+   },
+   "abstract": "An abstract of our own for Hollow Drums of the Marsh.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Vi Vetch"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003a",
+   "title": "Bone Flutes in Still Water",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1057,
+    "ArXiv": "1501.0062"
+   },
+   "abstract": "An abstract of our own for Bone Flutes in Still Water.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Vi Vetch"
+    },
+    {
+     "authorId": null,
+     "name": "Wil Wade"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003b",
+   "title": "Grammars of Small Machines",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1058,
+    "ArXiv": "cs.LG/0601063"
+   },
+   "abstract": "An abstract of our own for Grammars of Small Machines.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Xan Yarrow"
+    }
+   ]
   }
  ]
 }

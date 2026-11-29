@@ -1,9 +1,10 @@
-// What a reference names (`@readarxiv/engine/cite` ids.ts): an arXiv id after its prefixes, an old-style one, arXiv's DOI read
-// as its id, a DOI with its trailing punctuation off; read from the reference's text, its elements' TeX, its groups' opening
-// TeX and the addresses of its links (rule.ts referencesOf). Text of our own.
+// What a reference names (`@readarxiv/engine/cite` ids.ts): an arXiv id after its prefixes, as arXiv's scheme defines it (an
+// old-style one written without its subject class; one the scheme does not define is none), arXiv's DOI read as its id, a DOI
+// with its trailing punctuation off; read from the reference's text, its elements' TeX, its groups' opening TeX and the
+// addresses of its links (rule.ts referencesOf). Text of our own.
 import type { Part, Placed, Unit } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
-import { idsIn, referencesOf } from '../../src/cite/index.ts'
+import { arxivIdOf, doiOf, idsIn, recordIdsOf, referencesOf } from '../../src/cite/index.ts'
 
 const ids = (...s: string[]) => idsIn(s)
 
@@ -14,7 +15,7 @@ describe('the ids a reference names', () => {
     expect(ids('http://arxiv.org/pdf/1706.03762v7.pdf').arxiv).toEqual(['1706.03762'])
     expect(ids('https://export.arxiv.org/abs/2001.00001').arxiv).toEqual(['2001.00001'])
     expect(ids('ARXIV: 2001.00002 [cs.LG]').arxiv).toEqual(['2001.00002'])
-    expect(ids('arXiv:1501.0001').arxiv).toEqual(['1501.0001'])
+    expect(ids('arXiv:1412.0001 and arXiv:0704.0001').arxiv).toEqual(['0704.0001', '1412.0001'])
     expect(ids('arXiv:2001.00003 and arXiv:2001.00003v2; abs/2001.00004').arxiv).toEqual(['2001.00003', '2001.00004'])
   })
   it('a number after no prefix is no id', () => {
@@ -25,9 +26,37 @@ describe('the ids a reference names', () => {
   })
   it('an old-style id', () => {
     expect(ids('arXiv:hep-th/9901001v2').arxiv).toEqual(['hep-th/9901001'])
-    expect(ids('arXiv:math.AG/0211159').arxiv).toEqual(['math.AG/0211159'])
     expect(ids('https://arxiv.org/abs/cond-mat/0102536').arxiv).toEqual(['cond-mat/0102536'])
     expect(ids('arXiv:hep-th/99010012').arxiv).toEqual([])
+  })
+  it('an old-style id’s subject class is read and dropped: the id is the archive, a slash and its seven digits', () => {
+    expect(ids('arXiv:math.AG/0211159').arxiv).toEqual(['math/0211159'])
+    expect(ids('arXiv:math.GT/0309136v2 [math.GT]').arxiv).toEqual(['math/0309136'])
+    expect(ids('https://arxiv.org/abs/cs.LG/0101001').arxiv).toEqual(['cs/0101001'])
+    // (one work, named with its class and without: one id)
+    expect(ids('arXiv:math.AG/0211159; abs/math/0211159').arxiv).toEqual(['math/0211159'])
+    expect(arxivIdOf('math.AG/0211159v1')).toBe('math/0211159')
+    expect(doiOf('10.48550/arXiv.math.AG/0211159')).toEqual({ arxiv: 'math/0211159' })
+  })
+  it('an id arXiv’s scheme does not define is no id', () => {
+    // (four digits after the point from 1501 on, five through 1412)
+    expect(ids('arXiv:1501.0001').arxiv).toEqual([])
+    expect(ids('arXiv:1401.00007').arxiv).toEqual([])
+    expect(ids('arXiv:1501.00001 and arXiv:1412.9999').arxiv).toEqual(['1412.9999', '1501.00001'])
+    // (no month 13 or 00, in either style)
+    expect(ids('arXiv:2013.00001 and arXiv:2000.00001').arxiv).toEqual([])
+    expect(ids('arXiv:hep-th/9913001 and arXiv:hep-th/9900001').arxiv).toEqual([])
+    expect(ids('arXiv:hep-th/9912001').arxiv).toEqual(['hep-th/9912001'])
+    // (the new style from 0704: none before it)
+    expect(ids('arXiv:0703.0001').arxiv).toEqual([])
+    expect(arxivIdOf('1501.0001')).toBeNull()
+    expect(doiOf('10.48550/arXiv.1501.0001')).toEqual({ doi: '10.48550/arxiv.1501.0001' })
+  })
+  it('a record’s ids as the rule compares them: arXiv’s form, none where the scheme defines none', () => {
+    const r = (ArXiv: string) => ({ paperId: 'p', title: 't', externalIds: { ArXiv } })
+    expect(recordIdsOf(r('math.AG/0211159'))).toEqual({ arxiv: 'math/0211159', doi: null })
+    expect(recordIdsOf(r('1501.0001'))).toEqual({ arxiv: null, doi: null })
+    expect(recordIdsOf(r('2013.00001v2'))).toEqual({ arxiv: null, doi: null })
   })
   it('arXiv’s DOI is the arXiv id', () => {
     expect(ids('doi:10.48550/arXiv.2009.00014')).toEqual({ arxiv: ['2009.00014'], doi: [] })

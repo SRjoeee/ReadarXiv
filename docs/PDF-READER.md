@@ -14997,10 +14997,17 @@ field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `
 identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
 4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
 
-**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 3, held by its golden's digest): pure, no clock, no network; a
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 4, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
 entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
-those its text, its elements' and groups' TeX and its links' addresses name. A record is one entry of a provider's answer,
+those its text, its elements' and groups' TeX and its links' addresses name. An arXiv id is one as arXiv's documentation of
+its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
+(since `CITE_RULE` 4): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four digits from 0704 through 1412
+and five from 1501 on; the old style an archive, optionally a period and a subject class, a slash, the year and month and
+three digits, written without the class (`math.AG/0211159` is `math/0211159`, the preferred form of
+https://info.arxiv.org/help/arxiv_identifier_for_services.html and its records' form), so that a reference printing the class
+pairs with a record of arXiv's form. What the scheme does not define (four digits from 1501 on, five before it, the new style
+before 0704, a month 00 or over 12) is no id: never compared, never named to a provider as one to ask. A record is one entry of a provider's answer,
 its provider its own `from` (Semantic Scholar's where it names none; arXiv's read in the same shape, its paperId
 `ARXIV:<id>`), and one call of the rule reads every provider's records together (since `CITE_RULE` 3: called once a provider
 with the two joined, a reference the rule refused on one provider's records, its printed id another paper's, was filled by
@@ -15045,7 +15052,8 @@ stands in it (the words say nothing: 514 id ties of the run are believed on thei
 printing no title and no id tied by title to a record whose title is a name it prints (none among the run's title ties).
 `CITE_RULE` 3 over the same kept answers (Semantic Scholar's alone: the run keeps no answer of arXiv's) ties every reference
 as 2 did (0 of 4,838 ties changed); its reading of two providers' records together is held by its tests and its golden's
-rows 49 to 60.
+rows 49 to 60. `CITE_RULE` 4's ids are held by its golden's rows 34 and 61 to 63 (a subject class printed, a subject class
+carried, an id the scheme does not define printed and carried by another work).
 
 **In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
 document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked
