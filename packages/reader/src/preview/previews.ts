@@ -142,7 +142,8 @@ export interface KeepHost {
 }
 /** the sheet's controller */
 export interface SheetHost {
-  open(link: PreviewLink, target: Target): void
+  /** `keyboard`: the tap was Enter (or an assistive technology's click): a jump it ends in takes the focus with it */
+  open(link: PreviewLink, target: Target, keyboard: boolean): void
   dispose(): void
 }
 export interface Previews {
@@ -282,6 +283,8 @@ export function createPreviews(d: PreviewDeps): Previews {
     return p.top >= pane.top - 1 && p.top + size.height <= pane.bottom - FOOT_PX + 1
   }
   function show(p: Pend, got: { bracket: Bracket; content: PreviewContent }) {
+    // (the entered link's own preview: the dismissal the last one's leaving started is over)
+    clock.clear(hideT)
     const quick = !!pv || clock.now() - lastGone < AGAIN_MS
     // (moving along a citation's bracket: the card stays where it is, its content swapped with no motion)
     if (
@@ -366,14 +369,18 @@ export function createPreviews(d: PreviewDeps): Previews {
   }
   function enter(link: PreviewLink) {
     if (link.el === quiet || dragging) return
-    clock.clear(hideT)
     const target = targetOf(d.targets(), link.dest)
     if (!target) {
       cancelPending()
       if (pv) later()
       return
     }
-    if (pv && cur?.link.el === link.el) return
+    // (the preview shown is this link's: it stays. Another's goes on leaving as its link's leaving set it, until this link's own
+    // replaces it (show): never left beside a link whose own is refused, fails or is still coming)
+    if (pv && cur?.link.el === link.el) {
+      clock.clear(hideT)
+      return
+    }
     if (pend?.link.el === link.el) return
     cancelPending()
     const quick = !!pv || clock.now() - lastGone < AGAIN_MS
@@ -573,7 +580,8 @@ export function createPreviews(d: PreviewDeps): Previews {
       if (!l || !t) return
       e.preventDefault()
       e.stopPropagation()
-      d.sheet.open(l, t)
+      // (a click a pointer did not make: Enter, or an assistive technology's, as the page's own links read it)
+      d.sheet.open(l, t, (e as MouseEvent).detail === 0)
     },
     true,
   )

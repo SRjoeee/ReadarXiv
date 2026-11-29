@@ -14806,8 +14806,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   motion within 400 ms of another; its content asked at the pointer's entry (the dwell its head start), shown once both the dwell
   has passed and the content is drawn, while the pointer is still there, with no spinner and no time bound. It leaves 200 ms
   after the pointer left both the link and it (a 10 px bridge between), or on Esc (the focus back on its link, which opens
-  nothing again). A scroll never closes it: it rides with its link and goes when its link leaves the pane or it would cross the
-  pane's head or the reader's foot. One at a time.
+  nothing again). Another link entered meanwhile stops that leaving only by its own preview replacing it: beside a link whose
+  content is refused, fails or is still coming, a preview never stays (it showed another link's target). A scroll never closes
+  it: it rides with its link and goes when its link leaves the pane or it would cross the pane's head or the reader's foot. One
+  at a time.
 - **Placement** (`place.ts`, the reader's own script, one path): under the link's line, above it where there is no room below;
   12 px inside the pane; never over the reader's 54 px foot (the pills, the way back); its text from the bracket's left. A
   citation's card is anchored to its whole bracket (the links of one owner's one element on the page: `Link.owner` on the left
@@ -14929,7 +14931,16 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
   over an 8 % dim, the same content, one row of buttons: the search (UI.md S-R-31, only once `SEARCH_URL` is set) then the
   go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap, and so does one whose sheet has
-  nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link.
+  nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link. Enter
+  on a link is its tap; a jump made from the keyboard (the go-to button pressed by Enter or Space, Enter on a link whose sheet
+  has nothing to show) takes the focus to the page jumped to, as Enter on a link does where no sheet stands. On the reader's
+  narrow layout (`data-axt-narrow`: the chrome's one pane under 840 px; a wide window with no hover opens the sheet and widens
+  nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint
+  to another link of its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside
+  it on its line, across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area
+  reaches into another link's box at any zoom. Before, a diagonal neighbour set no limit: over 8,141 laid pages of 245 papers at 100 %, 177 pairs of
+  links on 86 papers where one's widened area reached into the other's box (the two largest 2.94 × 5.34 and 2.96 × 5.27 px),
+  none after. Two links whose own boxes overlap have no midpoint between them: the rule keeps neither out of the other there.
 - **To assistive technology** a preview is a tooltip of its link: `role="tooltip"`, the link `aria-describedby` it while it is
   open, never `aria-expanded`, the focus never moved by its showing; Tab from the link goes into it, past its last stop to the
   next link (closing it), or at a pane's last link back on that link with the browser's own Tab going on from it to what

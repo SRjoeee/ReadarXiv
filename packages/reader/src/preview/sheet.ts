@@ -46,7 +46,7 @@ export function createSheet(o: {
     setTimeout(() => c.dialog.remove(), OUT_MS)
   }
   return {
-    open(link, target) {
+    open(link, target, keyboard) {
       close()
       const ac = new AbortController()
       const dialog = document.createElement('dialog')
@@ -62,10 +62,11 @@ export function createSheet(o: {
         .content({ link, target, sheet: true, max: { width: w - 32 - 24, height: h * 0.52 }, signal: ac.signal })
         .then((c) => {
           if (current !== mine || !c) {
-            // (nothing to show for a tap still standing: it jumps as the go-to button does, never a dead link)
+            // (nothing to show for a tap still standing: it jumps as the go-to button does, never a dead link; Enter's jump
+            // takes the focus with it, as Enter on a link does where no sheet stands)
             if (current === mine) {
               current = null
-              o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
+              o.jump({ side: link.side, dest: link.dest, keyboard, origin: null })
             }
             return
           }
@@ -75,7 +76,7 @@ export function createSheet(o: {
           body.append(c.el)
           const acts = document.createElement('div')
           acts.className = 'axt-sheet-acts'
-          const button = (text: string, primary: boolean, f: () => void) => {
+          const button = (text: string, primary: boolean, f: (e: MouseEvent) => void) => {
             const b = document.createElement('button')
             b.type = 'button'
             b.className = 'axt-sheet-go'
@@ -91,9 +92,11 @@ export function createSheet(o: {
               close()
               o.open(url)
             })
-          button(words.go, false, () => {
+          // (pressed by Enter or Space, or an assistive technology's click: the jump takes the focus to the page jumped to, as a
+          // keyboard's jump does from a link; the dialog's close gives it back to the link first)
+          button(words.go, false, (e) => {
             close()
-            o.jump({ side: link.side, dest: link.dest, keyboard: false, origin: null })
+            o.jump({ side: link.side, dest: link.dest, keyboard: e.detail === 0, origin: null })
           })
           dialog.append(body, acts)
           o.root.append(dialog)
