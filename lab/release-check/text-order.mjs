@@ -33,9 +33,9 @@ async function main() {
   const { ruleTag } = await import('../../packages/reader/src/compose/typeset.ts')
   const { leftKinds } = await import('../../packages/reader/src/compose/classes.ts')
   const metrics = servedMetrics()
-  const measure = (s, family, size) => {
+  const measure = (s, font, size) => {
     try {
-      return metrics.advance(`100px ${family}`, size, s)
+      return metrics.advance(font, size, s)
     } catch {
       return 0.5 * size * [...s].length
     }

@@ -25,8 +25,13 @@ const familiesOf = (id) => id.replace(/^.*?[\d.]+px\s+/, '')
  *  canvas measures it (white space between two sources rests on it); none: half an em a character */
 export async function readingOf(content, page, members, measure = null) {
   const { laidText } = await import('../src/compose/text.ts')
-  const faces = { familyOf: (id) => familiesOf(String(id)) }
-  const m = measure ?? ((s, _family, size) => 0.5 * size * [...s].length)
+  // (a run measured in its face's font string at 100 px, as the served faces' fontOf gives it)
+  const faces = {
+    familyOf: (id) => familiesOf(String(id)),
+    fontOf: (id) => String(id).replace(/[\d.]+px\s+/, '100px '),
+    classOf: () => '',
+  }
+  const m = measure ?? ((s, _font, size) => 0.5 * size * [...s].length)
   const laid = laidText(content, page, members, faces, m)
   const items = laid.content.items.filter((e) => typeof e.str === 'string' && e.str !== '')
   return {

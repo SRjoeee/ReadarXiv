@@ -191,8 +191,8 @@ function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number,
   return out
 }
 
-/** a string's advance in a family at a size (PDF units: the size is in them) */
-export type Measure = (s: string, family: string, size: number) => number
+/** a string's advance in a CSS font at 100 px (a run's face's: Faces.fontOf) at a size (PDF units: the size is in them) */
+export type Measure = (s: string, font: string, size: number) => number
 
 /** a laid item's text as the member's laid text on its page counts it (highlight.ts rangeBands): a run's string, a crop's copy
  *  text, or one character (U+FFFC, the object replacement character) for a crop that has none, so that every crop stands in
@@ -207,7 +207,7 @@ export const unitsOf = (it: Item): string => it.s || ('src' in it ? '￼' : '')
  * own rule for what a run draws: lay/extent.ts runFrame). A unit inside a character (a surrogate pair's second) stands at its
  * character's place. A crop: an equal advance across its drawn box, over its text as unitsOf counts it
  */
-export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces, 'familyOf'>): number {
+export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces, 'fontOf'>): number {
   if ('src' in it) {
     const n = unitsOf(it).length
     return it.x + ((it.src[3] - it.src[1]) * it.k * Math.min(Math.max(u, 0), n)) / n
@@ -219,7 +219,7 @@ export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces,
     return c >= 0xdc00 && c <= 0xdfff
   }
   if (v > 0 && v < s.length && low(v)) v--
-  const family = faces.familyOf(it.face),
+  const font = faces.fontOf(it.face),
     size = it.size * faceScale(it.face),
     track = it.track ?? 0
   const before = s.slice(0, v)
@@ -229,9 +229,9 @@ export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces,
     if (v < s.length && at !== undefined) return it.x + at
     const chars = [...s]
     const last = Math.min(chars.length, it.dx.length) - 1
-    return it.x + (it.dx[last] as number) + measure(chars.slice(last).join(''), family, size) + track
+    return it.x + (it.dx[last] as number) + measure(chars.slice(last).join(''), font, size) + track
   }
-  return it.x + measure(before, family, size) + track * cps
+  return it.x + measure(before, font, size) + track * cps
 }
 
 /** which characters of a member's laid text on the page a text item's (span's) characters are: from its UTF-16 unit `at`, `n`
@@ -243,8 +243,9 @@ export type Owner = [at: number, n: number, ord: number, from: number, len: numb
  *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
  *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `scales`,
  *  for each text item, the scale across its span's text is laid at (a translated one's: its width over its text's advance by
- *  `measure`; none for the page's own, PDF.js's); `text`, what its layer's spans hold of the Page, for the selection's paint
- *  (textLayerOf, layerText) */
+ *  `measure`; none for the page's own, PDF.js's); `classes`, a translated run's face's class for its span (its weight, style and
+ *  small capitals as drawn); `text`, what its layer's spans hold of the Page, for the selection's paint (textLayerOf,
+ *  layerText) */
 export function laidText(
   content: TextContent,
   page: Page,
@@ -258,6 +259,7 @@ export function laidText(
   translated: number[]
   owners: (Owner[] | null)[]
   scales: (number | null)[]
+  classes: (string | null)[]
   text: Omit<LayerText, 'spans'>
 } {
   const laid = new Map<number, Laid>()
@@ -267,6 +269,8 @@ export function laidText(
   const styles: Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }> = {
     ...(content.styles as Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }>),
   }
+  /** each translated font name's face: the CSS font its runs are measured in (Faces.fontOf) and the class they are drawn in */
+  const measured: Record<string, { font: string; cls: string | null }> = {}
   // ---- the stream, its runs read: each entry kept, or a run dropped under one member's group that is off
   type Piece = { kind: 'kept'; e: Entry } | { kind: 'run'; ord: number; bit: number; items: TextItem[] }
   const stream: Piece[] = []
@@ -358,6 +362,12 @@ export function laidText(
         const family = face ? faces.familyOf(face) : 'sans-serif'
         const font = `axt-${face ?? 'crop'}`
         styles[font] ??= { fontFamily: family, ascent: 0.8, descent: -0.2, vertical: false }
+        // (the face a run is measured in, its weight, style and small capitals as its class draws it; a crop's own text in the
+        // generic face its span is laid out in)
+        measured[font] ??= {
+          font: face ? faces.fontOf(face) : `100px ${family}`,
+          cls: face ? faces.classOf(face) : null,
+        }
         // (a run's span as wide as the run is drawn (paint.ts svgOf, edgeAt): from its first character's place to its last
         // one's end, its characters' own places where the typesetter gives them (compressed punctuation, a justified line's
         // slack), else its face at its size with its size correction and its tracking after each character, as the layout
@@ -389,7 +399,7 @@ export function laidText(
         src.set(t, m.ord)
         // (a run set along a direction is the layer's own boxes' to paint, highlight.ts: none of its member's laid text)
         if (!dir) own.owners.set(t, [[0, it.s.length, m.ord, from, it.s.length]])
-        if (face) own.space.set(t, () => measure(' ', family, size * faceScale(face)))
+        if (face) own.space.set(t, () => measure(' ', faces.fontOf(face), size * faceScale(face)))
         xs.push(t)
       })
       if (xs.length) out.push({ y, x0, x1, items: xs })
@@ -472,6 +482,7 @@ export function laidText(
   const translated: number[] = []
   const owners: (Owner[] | null)[] = []
   const scales: (number | null)[] = []
+  const classes: (string | null)[] = []
   let k = 0
   for (const e of merged) {
     if (!isText(e)) continue
@@ -481,14 +492,12 @@ export function laidText(
     // matrix's height), by the measure its width is made of, laid out in the text rendering the drawing is: never PDF.js's own
     // canvas measure, made in a text rendering of its own, which a system that lays a web font out on whole-pixel advances
     // there sets apart from the span's; docs/PDF-READER.md §11.11)
-    const natural = translatedSet.has(e)
-      ? measure(
-          e.str,
-          styles[e.fontName]?.fontFamily ?? 'sans-serif',
-          Math.hypot(e.transform[2] ?? 0, e.transform[3] ?? 0),
-        )
-      : 0
+    const face = translatedSet.has(e) ? measured[e.fontName] : undefined
+    const natural = face ? measure(e.str, face.font, Math.hypot(e.transform[2] ?? 0, e.transform[3] ?? 0)) : 0
     scales.push(natural > 0 && e.str.trim() ? e.width / natural : null)
+    // (and its span laid out in the face its run is drawn in: the class's weight, style and small capitals, beside the family
+    // PDF.js gives it)
+    classes.push(face?.cls ?? null)
     k++
   }
   return {
@@ -498,6 +507,7 @@ export function laidText(
     translated,
     owners,
     scales,
+    classes,
     text: { page, owners, edge: (it, u) => edgeAt(it, u, measure, faces) },
   }
 }
@@ -633,10 +643,9 @@ function merge(
  *  one (CanvasRenderingContext2D.textRendering); a canvas that cannot be told lays it out in its own (docs/PDF-READER.md §11.11) */
 export function canvasMeasure(rendering: () => CanvasTextRendering = () => 'auto'): Measure {
   const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
-  const told = 'textRendering' in ctx
-  return (s, family, size) => {
-    if (told) ctx.textRendering = rendering()
-    ctx.font = `100px ${family}`
+  return (s, font, size) => {
+    if ('textRendering' in ctx) ctx.textRendering = rendering()
+    ctx.font = font
     return (ctx.measureText(s).width / 100) * size
   }
 }
@@ -673,7 +682,7 @@ export const layerText = (layer: Element): LayerText | undefined => layerTexts.g
 /** the text layer of a laid page (PDF.js's TextLayerBuilder over the content laidText made): the paper's language on the layer,
  *  the target's on each translated span (`translated`, indices among the text items); `text`, what its spans hold of the Page
  *  (layerText); `scales`, the scale across each span's text is laid at where laidText gives one (a translated span's, in place
- *  of the one PDF.js's own canvas measure gives it) */
+ *  of the one PDF.js's own canvas measure gives it); `classes`, a translated run's span's face class (laidText's) */
 export async function textLayerOf(
   kit: Pick<Kit, 'viewer'>,
   content: TextContent,
@@ -682,6 +691,7 @@ export async function textLayerOf(
   translated: readonly number[] = [],
   text?: Omit<LayerText, 'spans'>,
   scales: readonly (number | null)[] = [],
+  classes: readonly (string | null)[] = [],
 ): Promise<HTMLElement> {
   let divs: HTMLElement[] | null = null
   // (the builder's text mapping is its highlighter's: the spans, one a text item, in order)
@@ -721,10 +731,14 @@ export async function textLayerOf(
   const spans = divs as HTMLElement[] | null
   if (lang && spans) for (const i of translated) if (spans[i]) spans[i].lang = lang
   // (PDF.js's text layer lays a span out at its --scale-x, pdf_viewer.css)
-  if (spans)
+  if (spans) {
     scales.forEach((k, i) => {
       if (k !== null && spans[i]) spans[i].style.setProperty('--scale-x', String(k))
     })
+    classes.forEach((c, i) => {
+      if (c && spans[i]) spans[i].classList.add(c)
+    })
+  }
   if (text && spans) layerTexts.set(div, { ...text, spans })
   cancels.set(div, () => builder.cancel())
   return div

@@ -7187,6 +7187,34 @@ await check(
 )
 
 await check(
+  "compose: a translated span as wide as its run is drawn in the served faces, a bold heading's in its bold face: every translated character of a laid page within a quarter of its em of its glyph (s1-columns laid by the reader's own typesetter in de, the served faces; docs/PDF-READER.md §11.11)",
+  async () => {
+    if (!siteHas) return { skipped: siteNone }
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns', { typeset: true, target: 'de' }))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const m = await page.evaluate(glyphOffsets, [1, 'de'])
+      // (the bold runs drawn: the heading's, whose spans were laid out and measured in the regular face of its family)
+      const bold = await page.evaluate(
+        () =>
+          [...window.__h.panes.right.page(1).querySelectorAll('.axt-over > svg tspan')].filter(
+            (t) => Number(getComputedStyle(t).fontWeight) >= 600,
+          ).length,
+      )
+      assert(!errors.length, errors.join('; '))
+      assert(m.chars > 100 && bold > 0, `characters measured ${JSON.stringify({ ...m, bold })}`)
+      assert(m.far === 0, `characters past a quarter em of their glyph ${JSON.stringify({ ...m, bold })}`)
+      return { ...m, bold }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
   "selection: a laid page's selection painted by the reader, one band a line in the original's tint, the browser's own paint transparent; cleared with it, kept through a zoom step, across pages and panes, its cost (s1-columns, de; docs/PDF-READER.md §11.11)",
   async () => {
     const { page, context, errors } = await newPage({ dpr: 2 })

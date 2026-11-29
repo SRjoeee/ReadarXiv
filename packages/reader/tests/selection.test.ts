@@ -9,7 +9,11 @@ import { BAND_OVER, BAND_UNDER, rangeBands, unionOf } from '../src/compose/highl
 import type { Item, Laid, Page } from '../src/compose/page.ts'
 import { edgeAt, laidText, type TextContent } from '../src/compose/text.ts'
 
-const faces = { familyOf: () => 'serif', classOf: () => 'f' } as unknown as Faces
+const faces = {
+  familyOf: () => 'serif',
+  classOf: (id: string) => `f-${id}`,
+  fontOf: (id: string) => `${id === 'bold' ? 700 : 400} 100px serif`,
+} as unknown as Faces
 /** a measure of our own: a CJK character (and a full-width mark) one em, any other character half an em */
 const measure = (s: string, _f: string, size: number) =>
   [...s].reduce((w, c) => w + ((c.codePointAt(0) ?? 0) >= 0x2e80 ? 1 : 0.5) * size, 0)
@@ -155,6 +159,25 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
     const strs = textsOf(r.content).map((x) => x.str)
     expect(strs).toEqual(['Head', CJK.s, 'zweite'])
     expect(r.scales.map((k) => (k === null ? null : Math.round(k * 1e4) / 1e4))).toEqual([null, 1.1667, 1])
+  })
+  it("a run of a bold face is measured in it and its span drawn in its face's class: its width, its edges and its span's face the drawing's", () => {
+    // (a measure of our own that knows a weight: a bold character 0.6 em, any other half an em)
+    const weighed = (s: string, font: string, size: number) => [...s].length * size * (/^700 /.test(font) ? 0.6 : 0.5)
+    const m = placed(1, [[700, 50, 300]])
+    const head: Item = { s: 'Kopf', x: 50, face: 'bold', size: 10 }
+    const r = laidText(
+      contentOf([OC, item('original', 50, 700, 60), EMC]),
+      pageOf([[700, 50, 300, [head]]]),
+      new Map([[1, m]]),
+      faces,
+      weighed,
+    )
+    const t = textsOf(r.content).find((x) => x.str === 'Kopf') as Out
+    const k = textsOf(r.content).indexOf(t)
+    expect(t.width).toBe(24)
+    expect(r.scales[k]).toBe(1)
+    expect(r.classes[k]).toBe('f-bold')
+    expect(edgeAt(head, 2, weighed, faces)).toBe(62)
   })
   it("names, for each span, the characters of its member's laid text it holds; none for the page's own", () => {
     const m = placed(1, [[700, 50, 300]])

@@ -304,8 +304,12 @@ ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
 .axt-reader[data-axt-layer-text="auto"] .axt-over > svg { text-rendering: auto; }
 .axt-reader .axt-over > svg text { white-space: pre; fill: #000; }
 /* its text layer laid out in the same text rendering, so that a span's characters advance as their glyphs are drawn (each span
-   scaled across by the reader's measure made in it: text.ts laidText's scales; docs/PDF-READER.md §11.11) */
+   scaled across by the reader's measure made in it: text.ts laidText's scales; docs/PDF-READER.md §11.11); a translated span in
+   its run's face's class (its weight, style, small capitals) but at the browser's own spacing of CJK punctuation, which the
+   drawing turns off as the typesetter places each of its characters: the span's one run of text then trims adjacent marks as
+   the typesetter compresses them (s1-columns in zh: 60 characters past a quarter em of their glyph, 82 untrimmed) */
 .axt-reader .axt-over > .textLayer { text-rendering: geometricPrecision; }
+.axt-reader .axt-over > .textLayer > span { text-spacing-trim: normal; }
 .axt-reader[data-axt-layer-text="auto"] .axt-over > .textLayer { text-rendering: auto; }
 /* the elements' and labels' crops, cut from the page's crop render: darkened into the page (lightened into a dimmed one, below),
    so that paint order cannot change a pixel;

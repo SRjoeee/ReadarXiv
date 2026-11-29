@@ -2316,14 +2316,18 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   turned-run check).
 - **On the rebuilt reader** (`packages/reader` compose/text.ts `laidText`, `textLayerOf`). The text layer is built as above, by
   PDF.js's own `TextLayerBuilder`, over the composed page's text content with each laid member's items in it; each translated
-  span in its run's own face (`faces.familyOf`, the family the SVG draws the run in; a crop's own text in a generic one), laid
-  out in the text rendering its drawing is (the overlay's, "The layer's text, at the page's weight" above: geometricPrecision
+  span in its run's own face (`faces.familyOf`, the family the SVG draws the run in, and the class it draws it with, `classOf`:
+  its weight, style and small capitals; a crop's own text in a generic face), laid out in the text rendering its drawing is (the overlay's, "The layer's text, at the page's weight" above: geometricPrecision
   unless the reader's probe said `auto`; styles.ts).
   **The width of a translated span** is the width its run is drawn at (`edgeAt`, the typesetter's own rule for what a run draws,
   lay/extent.ts `runFrame`): from its first character's place to its last one's end, its characters' own places (`dx`) where
   the typesetter gives them (a run of single CJK characters: compressed punctuation, a justified line's slack), else its face's
-  advances at its drawn size and its tracking after each character, measured in that same text rendering (`canvasMeasure`: the
-  canvas told the overlay's rendering, `CanvasRenderingContext2D.textRendering`, where it can be told one). The span's text is
+  advances at its drawn size and its tracking after each character, measured in that same face (`fontOf`: its style, small
+  capitals and weight before its family) and text rendering (`canvasMeasure`: the canvas told the overlay's rendering,
+  `CanvasRenderingContext2D.textRendering`, where it can be told one). A bold heading had been measured, and its span laid out,
+  in its family's regular face: over s1-columns laid in de by the reader's own typesetter in the served faces, 14 of 1,499
+  translated characters more than a quarter em from their glyph, up to 7.3 pt, every one in the heading's bold runs; now none
+  (0.05 pt). The span's text is
   scaled across to that width by the same measure (`laidText`'s `scales`: its width over its text's advance in its face at its
   size, set as the span's `--scale-x`), not by PDF.js's own canvas measure, which PDF.js makes in a text rendering of its own.
   One face and one text rendering for the drawing, the span and the measure: Chromium on Linux lays a web font out under `auto`
@@ -2340,8 +2344,10 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   harness's served faces), 219 of 657 translated characters stood more than a quarter of their em from their glyph (the
   middle of each character's box in the layer against the middle of the SVG's glyph), up to 31.1 pt, and in de (the
   fixture's dump) 93 of 1,496, up to 4.2 pt, a copy's space squeezing the run it followed; now 60 of 657 (up to 8.8 pt) and 0
-  of 1,496 (0.04 pt), Chromium on macOS; WebKit 64 (9.0 pt) and 0 (0.5 pt), Firefox 65 (8.8 pt) and 0 (0.04 pt). The 60 that
-  remain all stand in runs that compress a mark inside them: the one scale of a span sets the characters after the mark at
+  of 1,496 (0.04 pt), Chromium on macOS; WebKit 64 (9.0 pt) and 0 (0.5 pt), Firefox 65 (8.8 pt) and 0 (0.04 pt). A span in its
+  face's class keeps the browser's own spacing of CJK punctuation (`text-spacing-trim: normal`, which the drawing turns off as
+  the typesetter places each of its characters): its one run of text trims adjacent marks as the typesetter compresses them (82
+  of 657 past a quarter em untrimmed, 60 trimmed). Those that remain all stand in runs that compress a mark inside them: the one scale of a span sets the characters after the mark at
   their natural advances. Cutting such a run where its characters' share of the slack changes by more than the painter's precision (0.01) took
   them to 40 (3.98 pt) but made 181 spans 250 on that page, split the accessibility tree's text there and made a triple click
   select a piece of a run: not built. Where they stand the browser's find marks its hit and a drag's end and touch handles land;

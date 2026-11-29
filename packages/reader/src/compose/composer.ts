@@ -579,7 +579,18 @@ export function createComposer(o: ComposerOptions): Composer {
     const text = texts.get(n) ?? textContentOf(pdfPage)
     texts.set(n, text)
     const laid = laidText(await text, page, members, faces, measure)
-    el.append(await textLayerOf(o.kit, laid.content, at.viewport, o.lang(), laid.translated, laid.text, laid.scales))
+    el.append(
+      await textLayerOf(
+        o.kit,
+        laid.content,
+        at.viewport,
+        o.lang(),
+        laid.translated,
+        laid.text,
+        laid.scales,
+        laid.classes,
+      ),
+    )
     const links = linkLayer(page, up, o.links, laid.content)
     if (links) el.append(turned(links, at.viewport))
     const tEnd = performance.now()
