@@ -107,7 +107,7 @@ export function flowsAndTies(w: Work): void {
     const sep = sepOf(lead, b)
     return keptOn(lead.lines.at(-1)!, b, size) ? [sep, 1] : [sep]
   }
-  // (the stream: the instrument's members in its order, and each member made on A (ink.ts, born.ts) where TeX set its text in
+  // (the stream: the instrument's members in its order, and each member made on A (ink.ts) where TeX set its text in
   // it, where B printed that: right before the member whose first glyph on B is the next glyph of its page some member owns
   // after its last, as a name leads the unit after it (leads.ts). amsthm's head no source unit owns, made on A, and its theorem's
   // text after it on the row (2608.25210v2 p4 "Definition 2. Minimal Provenance."): one flow, as a run-in head's and its
@@ -238,7 +238,6 @@ export function flowsAndTies(w: Work): void {
       !!b &&
       !!prev?.located &&
       mem.located &&
-      // (a member born on A, of glyphs B never printed, has no place in TeX's stream to tell its paragraph by)
       mem.unit >= 0 &&
       prev.unit >= 0 &&
       a[0] === b[0] &&

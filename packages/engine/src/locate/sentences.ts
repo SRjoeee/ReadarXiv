@@ -1,19 +1,18 @@
 // Phase 7 of locate (locate.ts): where a sentence may begin on A, for a unit lit by sentence (words.ts).
-// Reads: the index; the record's `members` (their lines and elements, phase 6's), `units`, `born` (phase 5's).
+// Reads: the index; the record's `members` (their lines and elements, phase 6's), `units`.
 // Writes: the members' words, and each word's first glyph on A (Member.wordAt, read by the facts pass's paragraph points).
 import { sourceText } from './facts.ts'
 import { bySentence, elementsOf, wordsOn } from './words.ts'
-import { field, standsOn, type Work } from './work.ts'
+import { standsOn, type Work } from './work.ts'
 
 export function sentenceStarts(w: Work): void {
   const { gA } = w.ix
   const { members, units } = w
-  const born = field(w, 'born')
   // ---- where a sentence may begin: each word of a running unit's projection at its first glyph on A (words.ts), a unit drawn
   // with its own row (no echo of another's, no kept block, no babel name's occurrence, no figure text)
   for (const mem of members) {
     const unit = mem.unit >= 0 ? units[mem.unit] : undefined
-    const content = unit ? unit.content : born.get(mem.ord)?.content
+    const content = unit?.content
     if (!content || !mem.located || !mem.lines.length || mem.fixed || mem.figure || mem.dir || mem.name !== undefined)
       continue
     if (unit?.echo !== undefined || unit?.kept || !bySentence(mem.kind, !!unit?.figure)) continue

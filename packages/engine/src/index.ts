@@ -80,6 +80,8 @@ export {
   keeps,
   type OriginalFacts,
   opened,
+  // (the refusal the prepare throws where it is decided, the back half's among them: what a caller of prepareBack itself reads)
+  PrepareRefusal,
   type PrepareWhy,
   planOf as storedPlanOf,
   type Plan as StoredPlan,
