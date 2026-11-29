@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   check:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -116,11 +117,12 @@ jobs:
       - name: Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: harness
-        run: node packages/reader/e2e/run.mjs --skip=disturb
+        run: node packages/reader/e2e/run.mjs '--only=probe: the de width|a translated span as wide'
 
   # The harness's two show-disturb-show tables of the link previews (gates.mjs `harness-tables`: the checks `reader` skips), each
   # preview kind on each pane shown, disturbed eleven ways and shown again, about 8 to 9 minutes a pane. It holds nothing, as `reader`
   reader-tables:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -142,6 +144,7 @@ jobs:
   # route table that answers every request or fails the run (gates.mjs `e2e:reader`, `e2e:framing`, `e2e:a11y`, `e2e:viewer`,
   # `e2e:registration`). Headless Chromium of Playwright's `chromium` channel, which loads an extension
   extension:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

@@ -1258,6 +1258,7 @@ async function newPage(o = {}) {
     violations.push(`${req.method()} ${url.href}`)
     return route.abort('blockedbyclient')
   })
+  if (o.init) await context.addInitScript(o.init)
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -7185,6 +7186,186 @@ await check(
     }
   },
 )
+
+// PROBE (probe/sel-width-linux, never merged): the de width row's runs measured on the runner
+/** init: the faces' loading and every canvas measure of more than five characters, with the faces loaded at that moment */
+function probeInit() {
+  const log = { fonts: [], measures: [], over: [], t0: performance.now() }
+  window.__probe = log
+  const loaded = () =>
+    [...document.fonts]
+      .filter((f) => f.status === 'loaded')
+      .map((f) => f.family)
+      .join(',')
+  document.fonts.addEventListener('loading', (e) =>
+    log.fonts.push({ at: Math.round(performance.now()), ev: 'loading', f: e.fontfaces.map((f) => f.family) }),
+  )
+  document.fonts.addEventListener('loadingdone', (e) =>
+    log.fonts.push({ at: Math.round(performance.now()), ev: 'done', f: e.fontfaces.map((f) => `${f.family}:${f.status}`) }),
+  )
+  const mt = CanvasRenderingContext2D.prototype.measureText
+  CanvasRenderingContext2D.prototype.measureText = function (s) {
+    const r = mt.call(this, s)
+    if (s.length > 5 && log.measures.length < 6000)
+      log.measures.push({
+        at: Math.round(performance.now()),
+        font: this.font,
+        s,
+        w: r.width,
+        conn: this.canvas.isConnected,
+        lang: this.canvas.lang ?? null,
+        loaded: loaded(),
+      })
+    return r
+  }
+  new MutationObserver((ms) => {
+    for (const m of ms)
+      for (const n of m.addedNodes)
+        if (n.nodeType === 1 && (n.classList.contains('axt-over') || n.classList.contains('textLayer')))
+          log.over.push({ at: Math.round(performance.now()), cls: n.className, loaded: loaded() })
+  }).observe(document, { childList: true, subtree: true })
+}
+/** page-side: each translated span of page n against its drawn run: widths (page units) of the span, the drawn text, the
+ *  measure at lay time (the logged call) and now, the families, the offsets; the worst span's elements marked for the CDP */
+function probeRuns([n, lang]) {
+  const slot = window.__h.panes.right.page(n)
+  const tl = slot.querySelector('.axt-over > .textLayer'),
+    svg = slot.querySelector('.axt-over > svg')
+  const R = tl.getBoundingClientRect()
+  const k = svg.viewBox.baseVal.width / R.width
+  const tspans = [...svg.querySelectorAll('tspan')].filter((t) => t.getNumberOfChars() > 0).map((t) => ({ t, s: t.textContent }))
+  const used = new Set()
+  const range = document.createRange()
+  const cv = document.createElement('canvas').getContext('2d')
+  const measureNow = (s, family, size) => {
+    cv.font = `100px ${family}`
+    return (cv.measureText(s).width / 100) * size
+  }
+  const out = []
+  for (const span of tl.querySelectorAll(`span[lang="${lang}"]`)) {
+    const text = span.firstChild
+    const want = (span.textContent ?? '').replace(/\s+$/, '')
+    if (!text || !want) continue
+    const left = (span.getBoundingClientRect().left - R.left) * k
+    let c = null
+    for (const x of tspans)
+      for (let o = x.s.indexOf(want); o >= 0; o = x.s.indexOf(want, o + 1)) {
+        if (used.has(`${tspans.indexOf(x)}:${o}`)) continue
+        const d = Math.abs(x.t.getStartPositionOfChar(o).x - left)
+        if (!c || d < c.d) c = { t: x.t, o, d, key: `${tspans.indexOf(x)}:${o}`, i: tspans.indexOf(x) }
+      }
+    if (!c) continue
+    used.add(c.key)
+    const em = Number(c.t.getAttribute('font-size'))
+    const fam = getComputedStyle(c.t).fontFamily
+    let far = 0,
+      max = 0,
+      first = null,
+      last = null
+    for (let i = 0; i < want.length; i++) {
+      if (/\s/.test(want[i])) continue
+      range.setStart(text, i)
+      range.setEnd(text, i + 1)
+      const b = range.getBoundingClientRect()
+      const g = c.t.getExtentOfChar(c.o + i)
+      const off = ((b.left + b.right) / 2 - R.left) * k - (g.x + g.width / 2)
+      if (first === null) first = off
+      last = off
+      if (Math.abs(off) > em / 4) far++
+      max = Math.max(max, Math.abs(off))
+    }
+    const runText = c.t.textContent
+    const lay = window.__probe.measures.find((x) => x.font.startsWith('100px') && x.s === runText)
+    const pdfjs = window.__probe.measures.find((x) => !x.font.startsWith('100px') && x.s === span.textContent)
+    out.push({
+      ord: c.t.closest('g')?.dataset.axtOrd,
+      i: c.i,
+      o: c.o,
+      s: want.slice(0, 14),
+      len: want.length,
+      runLen: runText.length,
+      fam,
+      em,
+      spanFam: span.style.fontFamily,
+      spanLeft: Math.round(left * 100) / 100,
+      glyphLeft: Math.round(c.t.getStartPositionOfChar(c.o).x * 100) / 100,
+      spanW: Math.round(span.getBoundingClientRect().width * k * 100) / 100,
+      drawnW: Math.round(c.t.getSubStringLength(c.o, want.length) * 100) / 100,
+      runDrawnW: Math.round(c.t.getComputedTextLength() * 100) / 100,
+      nowW: Math.round(measureNow(want, fam, em) * 100) / 100,
+      layW: lay ? Math.round((lay.w / 100) * em * 100) / 100 : null,
+      layAt: lay?.at ?? null,
+      layLoaded: lay?.loaded ?? null,
+      pdfjs: pdfjs ? { font: pdfjs.font, w: Math.round(pdfjs.w * 100) / 100, lang: pdfjs.lang, at: pdfjs.at } : null,
+      far,
+      max: Math.round(max * 100) / 100,
+      first: first === null ? null : Math.round(first * 100) / 100,
+      last: last === null ? null : Math.round(last * 100) / 100,
+      _t: c.t,
+      _s: span,
+    })
+  }
+  const worst = out.reduce((a, b) => (b.far > (a?.far ?? -1) ? b : a), null)
+  if (worst) {
+    worst._t.setAttribute('data-probe', 't')
+    worst._s.setAttribute('data-probe', 's')
+  }
+  const faces = [...document.fonts].map((f) => `${f.family}:${f.status}`)
+  return {
+    ua: navigator.userAgent,
+    dpr: devicePixelRatio,
+    layerText: document.querySelector('[data-axt-layer-text]')?.getAttribute('data-axt-layer-text') ?? null,
+    rendering: worst ? getComputedStyle(worst._t).textRendering : null,
+    faces,
+    fonts: window.__probe.fonts,
+    over: window.__probe.over,
+    runs: out.map(({ _t, _s, ...r }) => r),
+  }
+}
+await check('probe: the de width row runs measured (s1-columns, de)', async () => {
+  const { page, context, errors } = await newPage({ dpr: 2, init: probeInit })
+  try {
+    await page.evaluate((u) => window.__h.open(u), S1)
+    await page.evaluate(() => window.__h.layer('s1-columns'))
+    await laidShown(page, 1)
+    const m = await page.evaluate(probeRuns, [1, 'de'])
+    if (browserName === 'chromium') {
+      const cdp = await context.newCDPSession(page)
+      await cdp.send('DOM.enable')
+      await cdp.send('CSS.enable')
+      const { root } = await cdp.send('DOM.getDocument', { depth: -1 })
+      const fontsOf = async (sel) => {
+        const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: sel })
+        if (!nodeId) return null
+        return (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts
+      }
+      m.platform = { drawn: await fontsOf('[data-probe="t"]'), span: await fontsOf('[data-probe="s"]') }
+      // (the measure's font: the worst run's text measured now in each family the CDP names, against the lay's own measure)
+      const names = [...new Set([...(m.platform.drawn ?? []), ...(m.platform.span ?? [])].map((f) => f.familyName))]
+      m.byFamily = await page.evaluate(
+        ([names]) => {
+          const t = document.querySelector('[data-probe="t"]')
+          const s = t.textContent
+          const em = Number(t.getAttribute('font-size'))
+          const cv = document.createElement('canvas').getContext('2d')
+          const w = (fam) => {
+            cv.font = `100px ${fam}`
+            return Math.round((cv.measureText(s).width / 100) * em * 100) / 100
+          }
+          const o = { chain: w(getComputedStyle(t).fontFamily) }
+          for (const n of names) o[n] = w(JSON.stringify(n))
+          for (const g of ['serif', 'sans-serif']) o[g] = w(g)
+          return o
+        },
+        [names],
+      )
+    }
+    m.errors = errors
+    return m
+  } finally {
+    await context.close()
+  }
+})
 
 await check(
   "selection: a laid page's selection painted by the reader, one band a line in the original's tint, the browser's own paint transparent; cleared with it, kept through a zoom step, across pages and panes, its cost (s1-columns, de; docs/PDF-READER.md §11.11)",
