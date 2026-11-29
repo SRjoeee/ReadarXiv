@@ -2,6 +2,7 @@
 // but the page's own origin and the stand-in of arXiv's server, which the route table answers.
 import { groupName, groupOf, type Head, type Part, type Placed, read, type Row } from '@readarxiv/format'
 import { composedSource } from '../../src/bytes/composed.ts'
+import { type Origin, provenSource } from '../../src/bytes/proven.ts'
 import { openRanged } from '../../src/bytes/ranged.ts'
 import { type OriginalSource, rangeSource } from '../../src/bytes/source.ts'
 import { chunkStore } from '../../src/bytes/store.ts'
@@ -26,6 +27,7 @@ import { ownedClock } from '../../src/stack/clock.ts'
 import { createScheduler } from '../../src/stack/scheduler.ts'
 import { addSheets } from '../../src/styles.ts'
 import { CATALOGUE_WORDS } from '../../src/compose/words.ts'
+import { readComposed } from '../../src/export/run.ts'
 import { type Engine, openReader, type Reader } from '../../src/reader.ts'
 import { LEGACY } from '../../src/pdfjs/legacy.ts'
 
@@ -1401,6 +1403,56 @@ const h = {
   }[],
   /** the held first layout let go (a reader opened with `holdFirstLay`) */
   releaseLay: null as (() => void) | null,
+  /** each chunk that proved on no origin, as a reader's host was told it (Host.unproven): its catalog's digest and the chunk */
+  unproven: [] as { catalog: string; chunk: number }[],
+  /**
+   * The PDF download's read of the original through the proven source (export/run.ts readComposed, the source's whole), after
+   * the original's document is open over it: `origins` in order, the head's facts and its add-on those of the layer whose
+   * objects lie at `fx.objects` and whose catalog is `fx.head`. The composed bytes read, whether the original's part is the
+   * one the head names, and the source's asks before and after the download
+   */
+  async provenDownload(origins: Origin[], fx: { objects: string; head: string }) {
+    const kit = await loadKit()
+    const head = read('head', await bytesOf(`${fx.objects}${fx.head}`), fx.head) as Head
+    const source = provenSource({
+      fetch: (u, i) => fetch(u, i),
+      origins,
+      facts: { bytes: head.original.bytes, chunks: head.original.chunks },
+      store: chunkStore(),
+    })
+    const task = openRanged(kit.lib as never, source, { options: kit.options('original') })
+    const doc = await task.promise
+    const before = source.counts.asks
+    const addOn = head.addOn as NonNullable<Head['addOn']>
+    const composed = await readComposed(
+      {
+        fetch: (u, i) => fetch(u, i),
+        original: {
+          url: (origins[0] as Origin).url,
+          bytes: head.original.bytes,
+          sha256: head.original.sha256,
+          read: (signal) => source.whole(signal),
+        },
+        addOn: { url: `${fx.objects}${addOn.digest}`, bytes: addOn.bytes, sha256: addOn.digest },
+      },
+      new AbortController().signal,
+      () => {},
+    )
+    const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+    const sha = hex(await crypto.subtle.digest('SHA-256', composed.subarray(0, head.original.bytes)))
+    const out = {
+      pages: doc.numPages,
+      bytes: composed.length,
+      original: sha === head.original.sha256,
+      before,
+      after: source.counts.asks,
+      counts: source.proven.origins,
+    }
+    await task.destroy()
+    source.abort()
+    kit.release('original')
+    return out
+  },
   /**
    * A reader through openReader over fixture `name`, with a fake host: the website's (`web`: our copy of the original, our server's
    * rows) or the extension's (`ext`: arXiv's own PDF, rows made here by a translate that yields the fixture's rows). Every fetch
@@ -1428,6 +1480,10 @@ const h = {
       typeset?: boolean
       /** page 1 laid with runs of three inks (convert.ts inked) */
       inks?: boolean
+      /** the original from these origins, in order (Host.origins: the proven source, docs/PDF-READER.md §11.5); `verdict` the
+       *  host's answer to a chunk that proved on none (Host.unproven), each call recorded in `h.unproven` */
+      origins?: Origin[]
+      verdict?: 'changed' | 'same' | null
     } = {},
   ) {
     const index = (await (await fetch(`/fixtures/${name}/index.json`)).json()) as { paper: string }
@@ -1468,6 +1524,15 @@ const h = {
         write: async () => {},
         watch: () => () => {},
       },
+      ...(o.origins
+        ? {
+            origins: () => o.origins as Origin[],
+            unproven: async (at: { catalog: { sha256: string }; chunk: number }) => {
+              h.unproven.push({ catalog: at.catalog.sha256, chunk: at.chunk })
+              return o.verdict ?? 'same'
+            },
+          }
+        : {}),
       ...(ext
         ? {
             translate: async function* (
