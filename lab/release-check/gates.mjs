@@ -743,6 +743,10 @@ const todayE2e = (script, title) => ({
   },
 })
 const lab = (ctx, ...p) => join(ctx.refactor, ...p)
+/** the word of the harness's check names that its two show-disturb-show tables alone hold ("previews: show, disturb, show again
+ *  on the left pane: …", "… right pane: …"): `harness-tables` runs the checks named by it (`--only`), `harness` every other
+ *  (`--skip`); a selector that names no check fails the harness's run */
+const HARNESS_TABLES = 'disturb'
 /** the five corpus papers the reader package's harness opens (its I8 on the corpus) */
 const HARNESS_PAPERS = ['1512.03385v1', '1706.03762v7', '2609.26457v1', '2307.16209v1', '2610.20030v1']
 /** the twelve corpus pages the harness turns each group off on in the reader's canvas (I2), by a rule: four marks of a page (a
@@ -926,13 +930,16 @@ export const GATES = [
     judge: (ctx, steps) => ({ pass: steps[0].exit === 0, numbers: censusOf(steps[0].text), note: [...steps[0].text.matchAll(/^census-ratchet: (RISE .*)$/gm)].map(m => m[1]).join('; ') || `the census: ${join(ctx.work, 'census', 'census.md')}` }),
   },
   // ---------------------------------------------------------------- reader (hosted CI, every pull request: offline browsers)
+  // (the harness in two gates, each a job of its own on GitHub's runners, run side by side: `harness-tables` the checks whose
+  // names hold HARNESS_TABLES, `harness` every other one, so that each check runs in exactly one of them. Whole, the harness is
+  // about 32 minutes on the maintainer's machine and on a hosted runner alike (157 checks at c1163a436), the two tables about 17)
   {
     id: 'harness',
-    title: "the reader package's browser checks on its own fixtures (packages/reader/e2e/run.mjs)",
+    title: "the reader package's browser checks on its own fixtures (packages/reader/e2e/run.mjs), but the two show-disturb-show tables (`harness-tables`)",
     tier: 'fast',
     stage: 'reader',
     holds: ['I1', 'I2', 'I3', 'I4', 'I8'],
-    steps: ctx => [{ cmd: ['node', 'packages/reader/e2e/run.mjs'], slot: 'e2e', env: { AXT_TIMINGS_OUT: join(ctx.work, 'harness-timings.json') } }],
+    steps: ctx => [{ cmd: ['node', 'packages/reader/e2e/run.mjs', `--skip=${HARNESS_TABLES}`], slot: 'e2e', env: { AXT_TIMINGS_OUT: join(ctx.work, 'harness-timings.json') } }],
     judge: (ctx, steps) => {
       const text = steps[0].text
       const numbers = checksOf(text)
@@ -945,6 +952,15 @@ export const GATES = [
       }
       return { pass: steps[0].exit === 0 && !/route table violated/.test(text), numbers }
     },
+  },
+  {
+    id: 'harness-tables',
+    title: "the reader harness's two show-disturb-show tables of the link previews (packages/reader/e2e/run.mjs, the checks `harness` skips): each kind shown, disturbed and shown again on each pane",
+    tier: 'fast',
+    stage: 'reader',
+    holds: [],
+    steps: () => [{ cmd: ['node', 'packages/reader/e2e/run.mjs', `--only=${HARNESS_TABLES}`], slot: 'e2e' }],
+    judge: (ctx, steps) => ({ pass: steps[0].exit === 0 && !/route table violated/.test(steps[0].text), numbers: checksOf(steps[0].text) }),
   },
   // (a default build carries the rebuilt reader (AXT_READER v2, pdfjs/ at its root), on which tests/e2e/reader.mjs and
   // registration.mjs run the rebuilt reader's checks: today's reader's are the full tier's, on a build of its own, below)

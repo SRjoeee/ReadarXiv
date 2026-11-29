@@ -472,7 +472,8 @@ export async function cropsFor(
  * render of the region its sources span at that resolution, darkened in as the page's crops are. So a crop past the cap is as
  * sharp as the page around it; below the cap there is no detail canvas and none is made. A source region past four times the
  * box's pixels (crops whose sources stand far apart) is rendered crop by crop. Null where no crop meets the area. `told`
- * counts the pixels of the source regions rendered for it (each let go once cut).
+ * counts the pixels of the source regions rendered for it (each let go once cut). `frame` 'area': the canvas the area's own
+ * pixels, its top-left the area's (a link preview's region drawn anew, whose page canvas it lies on pixel for pixel)
  */
 export async function detailCropsFor(
   page: Page,
@@ -482,6 +483,7 @@ export async function detailCropsFor(
   area: DetailArea,
   signal?: AbortSignal,
   told?: { srcPx: number },
+  frame: 'places' | 'area' = 'places',
 ): Promise<HTMLCanvasElement | null> {
   const sx = area.px[0] / area.width,
     sy = area.px[1] / area.height
@@ -507,12 +509,13 @@ export async function detailCropsFor(
   })
   if (!list.length || signal?.aborted) return null
   // (the canvas the box of those crops' places within the area, whole device pixels of the detail's grid: the area's own
-  // pixels are some three screens', most of them no crop's)
+  // pixels are some three screens', most of them no crop's; or the area itself)
   const places = list.map((c) => at(c.at))
-  const ox = Math.max(ax, Math.floor(Math.min(...places.map((r) => r[0])))),
-    oy = Math.max(ay, Math.floor(Math.min(...places.map((r) => r[1]))))
-  const ow = Math.min(ax + aw, Math.ceil(Math.max(...places.map((r) => r[0] + r[2])))) - ox,
-    oh = Math.min(ay + ah, Math.ceil(Math.max(...places.map((r) => r[1] + r[3])))) - oy
+  const onArea = frame === 'area'
+  const ox = onArea ? ax : Math.max(ax, Math.floor(Math.min(...places.map((r) => r[0])))),
+    oy = onArea ? ay : Math.max(ay, Math.floor(Math.min(...places.map((r) => r[1]))))
+  const ow = onArea ? aw : Math.min(ax + aw, Math.ceil(Math.max(...places.map((r) => r[0] + r[2])))) - ox,
+    oh = onArea ? ah : Math.min(ay + ah, Math.ceil(Math.max(...places.map((r) => r[1] + r[3])))) - oy
   if (ow <= 0 || oh <= 0) return null
   const out = document.createElement('canvas')
   out.className = 'axt-crops-detail'
@@ -581,6 +584,76 @@ export async function detailCropsFor(
     }
   }
   return out
+}
+
+/**
+ * A laid page's region drawn anew at a resolution of its own (a link preview's region past what the page's drawing holds): the
+ * page rendered in the configuration its page view draws it in (`laid`: its laid units' groups off) on the box alone (PDF units),
+ * `css` CSS px a PDF unit at `r` device px a CSS px, and the crops whose places meet the box cut on the box's own grid at that
+ * resolution from the crop configuration's render (`crops`; detailCropsFor, its canvas the box's own pixels, lying on the page's
+ * pixel for pixel, its place left to the caller). Its canvases (the page's, then the crops' where any meets the box); null where
+ * `signal` gave it up; it throws where a render fails
+ */
+export async function regionAnew(
+  page: Page,
+  pageOf: (n: number) => Promise<PDFPageProxy>,
+  box: readonly [number, number, number, number],
+  o: {
+    css: number
+    r: number
+    laid: Promise<OptionalContentConfig>
+    crops: Promise<OptionalContentConfig>
+    signal: AbortSignal
+  },
+): Promise<HTMLCanvasElement[] | null> {
+  const { r, signal } = o
+  const pdfPage = await pageOf(page.page)
+  if (signal.aborted) return null
+  const vp = pdfPage.getViewport({ scale: o.css })
+  const [ax, ay] = vp.convertToViewportPoint(box[0], box[3]) as [number, number],
+    [bx, by] = vp.convertToViewportPoint(box[2], box[1]) as [number, number]
+  const area: DetailArea = {
+    left: Math.min(ax, bx),
+    top: Math.min(ay, by),
+    width: Math.abs(bx - ax),
+    height: Math.abs(by - ay),
+    px: [Math.max(1, Math.round(Math.abs(bx - ax) * r)), Math.max(1, Math.round(Math.abs(by - ay) * r))],
+  }
+  const out = document.createElement('canvas')
+  out.width = area.px[0]
+  out.height = area.px[1]
+  const ctx = out.getContext('2d', { alpha: false })
+  if (!ctx) return null
+  const task = pdfPage.render({
+    canvas: out,
+    canvasContext: ctx,
+    viewport: pdfPage.getViewport({ scale: o.css * r }),
+    transform: [1, 0, 0, 1, -area.left * r, -area.top * r],
+    optionalContentConfigPromise: o.laid,
+    annotationMode: 0,
+  } as Parameters<PDFPageProxy['render']>[0])
+  const stop = () => task.cancel()
+  signal.addEventListener('abort', stop, { once: true })
+  let crops: HTMLCanvasElement | null = null
+  try {
+    await task.promise
+    crops = await detailCropsFor(page, pageOf, vp, o.crops, area, signal, undefined, 'area')
+  } catch (e) {
+    dropCanvas(out)
+    if (signal.aborted) return null
+    throw e
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+  if (signal.aborted) {
+    dropCanvas(out)
+    if (crops) dropCanvas(crops)
+    return null
+  }
+  if (!crops) return [out]
+  crops.removeAttribute('style')
+  delete crops.dataset.axtScale
+  return [out, crops]
 }
 
 /** each detail crops' canvas's box in the page view's viewport (CSS px) and its pixels */
@@ -720,6 +793,18 @@ export function cropsBack(over: HTMLElement, grid: readonly [number, number]): b
     h.copy.height = 0
   }
   return true
+}
+/** what a page's crops hold now, to be read (a link preview's copy of a region): the canvas, page-sized; or while the page is
+ *  parked off the view, the copy of its box it keeps (`cropsAway`). The source, the width of the page-sized grid it stands on (its
+ *  device pixels) and where the source's top-left stands on that grid; null where it holds nothing */
+export function cropsNow(
+  over: HTMLElement,
+): { src: HTMLCanvasElement; grid: readonly [number, number]; x: number; y: number } | null {
+  const c = cropsIn(over)
+  if (!c) return null
+  const h = held.get(c)
+  if (h) return h.copy ? { src: h.copy, grid: h.grid, x: h.box.x, y: h.box.y } : null
+  return c.width && c.height ? { src: c, grid: [c.width, c.height], x: 0, y: 0 } : null
 }
 /** the copy of a page's crops let go with its drawing */
 export function cropsFree(over: HTMLElement) {

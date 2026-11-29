@@ -2,7 +2,9 @@
 // loopback with the fixtures' objects, in Chromium behind a route table that answers our server's origin and the stand-in of
 // arXiv's and refuses any other request (a violation fails the run). Each check prints one line; the run exits 1 if any fails.
 //
-//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   node packages/reader/e2e/run.mjs [--only=<part of a name>|…] [--skip=<part of a name>|…] [--browser=chromium|webkit|firefox]
+//   (--only runs only the checks whose names hold one of its parts, --skip all but those; a part that names no check fails the
+//   run: hosted CI runs the harness as two jobs by one word, --only and --skip of it, lab/release-check/gates.mjs HARNESS_TABLES)
 //   AXT_PAPER=<dir with arxiv.pdf> runs the stack's checks on that paper too (a lab paper, read in place, never copied)
 //   AXT_LINK=<latency ms>,<KB/s> shapes every page's link in Chromium (the first laid page's measurements: the slices of a CJK
 //   target are its last wait); AXT_DELTA_MS the pace of a corpus paper's rows arriving (one delta of DELTAS a step, 1000 ms)
@@ -33,6 +35,9 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '../../..')
 const argOf = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null
 const only = argOf('only')?.split('|') ?? null
+const skip = argOf('skip')?.split('|') ?? null
+/** each part of --only and --skip, and how many checks' names hold it */
+const named = new Map([...(only ?? []), ...(skip ?? [])].map((p) => [p, 0]))
 const browserName = argOf('browser') ?? 'chromium'
 const SEEDS = ['i2-left', 'i2-neighbour', 'i7-unlit', 'i7-wide', 'i8-reverse', 'digest-unheld']
 const SEED = argOf('seed')
@@ -191,6 +196,11 @@ const bundleOf = {},
 for (const [name, f] of Object.entries(fixtures)) {
   const head = JSON.parse(readFileSync(join(f.bundle, 'head.json'), 'utf8'))
   const seg = `${head.paper.id.replace('.', '_')}v${head.paper.version}`
+  // (each fixture its own paper: the stand-in routes a paper's original and objects by its id, so two fixtures of one id
+  // would be served each other's bytes)
+  const twin = Object.entries(indexOf).find(([, x]) => x.seg === seg)
+  if (twin)
+    throw new Error(`fixtures ${twin[0]} and ${name} state the same paper ${seg}: give each its own id (make.mjs)`)
   objects.set(`/api/v2/o/arxiv/${seg}.pdf`, f.pdf)
   for (const file of readdirSync(f.bundle))
     if (/^[0-9a-f]{64}\./.test(file)) objects.set(`/api/v2/o/p/${seg}/fx/${file.split('.')[0]}`, join(f.bundle, file))
@@ -887,6 +897,8 @@ async function newPage(o = {}) {
   const context = await browser.newContext({
     viewport: o.viewport ?? { width: 1400, height: 900 },
     ...(o.screen ? { screen: o.screen } : {}),
+    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation)
+    ...(o.touch ? { hasTouch: true, isMobile: true } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
   await context.route('**/*', async (route) => {
@@ -999,7 +1011,9 @@ async function processMiB() {
 }
 const results = []
 async function check(name, fn) {
+  for (const [p, n] of named) if (name.includes(p)) named.set(p, n + 1)
   if (only && !only.some((o) => name.includes(o))) return
+  if (skip?.some((o) => name.includes(o))) return
   const t = performance.now()
   try {
     const detail = await fn()
@@ -5463,6 +5477,105 @@ await check(
     return { kept: a.far.keptPixels, again: a.again.length, zero: b.far.kept }
   },
 )
+await check(
+  'link previews: one answer to whether a page’s drawing can be read (the stack’s read): a parked page read where it stands and left parked; zoomed while parked, read whole (drawn again where the zoom reset it); a budget of 0: drawn for the read, read, then let go; a read given up lets its drawing go; another content’s key: none; the cost of a far read (ms to the read, device pixels held, held after)',
+  async () => {
+    const run = async (keep) => {
+      const { page, context, errors } = await newPage({
+        viewport: { width: 1400, height: 500 },
+        screen: { width: 2560, height: 1600 },
+      })
+      await page.evaluate(([u, k]) => window.__h.open(u, k === null ? {} : { keepPixels: k }), [S1, keep])
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      // (at 2, page 1 goes far once the pane is at its end, as in the check above)
+      await page.evaluate(() => window.__h.panes.zoomTo(2))
+      await page.waitForTimeout(1200)
+      const key = await page.evaluate(() => window.__h.panes.right.showing(1))
+      const end = () =>
+        page.evaluate(() => {
+          const c = document.querySelector('.axt-pane.right')
+          c.scrollTop = c.scrollHeight
+        })
+      await end()
+      await waitFor(page, () => !window.__h.panes.right.near(1))
+      await page.waitForTimeout(300)
+      /** a read of page 1 as a preview makes it: its canvas's pixels, the ms it took, the stack's probe after */
+      const read = (k, abort = false) =>
+        page.evaluate(
+          async ([k, abort]) => {
+            const st = window.__h.panes.right
+            const ac = new AbortController()
+            const t0 = performance.now()
+            const p = st.read(1, k, ac.signal, (d) => {
+              const c = d.view.div.querySelector('.canvasWrapper canvas')
+              return {
+                px: c ? c.width * c.height : 0,
+                over: !!d.over,
+                parked: st.page(1).hasAttribute('data-axt-kept'),
+              }
+            })
+            if (abort) ac.abort()
+            const got = await p
+            const ms = Math.round(performance.now() - t0)
+            await new Promise((r) => setTimeout(r, 300))
+            const probe = st.probe()
+            return {
+              got,
+              ms,
+              after: { kept: probe.kept, keptPixels: probe.keptPixels, views: probe.views, reads: probe.reads },
+              shownKey: st.showing(1),
+              drawing: !!st.page(1).querySelector('.axt-slot-view canvas'),
+            }
+          },
+          [k, abort],
+        )
+      const out = { key }
+      out.parked = await read(key)
+      if (keep !== 0) {
+        await page.evaluate(() => window.__h.panes.zoomTo(2.4))
+        await page.waitForTimeout(900)
+        out.zoomed = await read(key)
+      }
+      out.other = await read('laid:no-such-key')
+      out.aborted = await read(key, true)
+      out.again = await read(key)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+      return out
+    }
+    const a = await run(null)
+    // (parked: read where it stands, whole, and left parked)
+    assert(
+      a.parked.got?.px > 0 &&
+        a.parked.got.over &&
+        a.parked.got.parked &&
+        a.parked.after.kept >= 1 &&
+        a.parked.after.reads === 0,
+      `parked: ${JSON.stringify(a.parked)}`,
+    )
+    assert(a.zoomed.got?.px > 0 && a.zoomed.after.reads === 0, `zoomed while parked: ${JSON.stringify(a.zoomed)}`)
+    assert(a.other.got === null && a.other.ms < 50, `another key: ${JSON.stringify(a.other)}`)
+    const b = await run(0)
+    // (a budget of 0: drawn for the read, read whole, then let go: nothing held)
+    assert(
+      b.parked.got?.px > 0 && b.parked.after.kept === 0 && !b.parked.drawing,
+      `none kept: ${JSON.stringify(b.parked)}`,
+    )
+    assert(
+      b.aborted.got === null && b.aborted.after.reads === 0 && !b.aborted.drawing,
+      `given up: ${JSON.stringify(b.aborted)}`,
+    )
+    assert(b.again.got?.px > 0 && !b.again.drawing, `asked again: ${JSON.stringify(b.again)}`)
+    return {
+      parkedMs: a.parked.ms,
+      zoomedMs: a.zoomed.ms,
+      drawnMs: [b.parked.ms, b.again.ms],
+      px: b.parked.got.px,
+      keptAfter: [a.parked.after.keptPixels, b.again.after.keptPixels],
+    }
+  },
+)
 
 await check(
   "port: links named by the text under them, the PDF's border, the wash on hover, the ring on focus; a click on one levels nothing; the keyboard's jump takes the focus there (B-336-B-338, B-343, B-344, B-346-B-348, A-383)",
@@ -5506,6 +5619,7 @@ await check(
       () =>
         getComputedStyle(
           window.__h.panes.right.page(1).querySelector('a.axt-link:hover > .axt-link-box') ?? document.body,
+          '::after',
         ).backgroundColor,
     )
     const ring = await page.evaluate(() => {
@@ -5546,7 +5660,8 @@ await check(
       )
       assert(!!l.border === l.pdfBorder, `border ${JSON.stringify(l)}`)
     }
-    assert(/255, 255, 0, 0\.2/.test(wash), `the wash ${wash}`)
+    // (the band at half its strength, 11 % of the default 22 %, not PDF.js's yellow: link previews' §3.7, PDF-READER §11.9)
+    assert(/[/,] 0\.11\)$/.test(wash) && !/255, 255, 0/.test(wash), `the wash ${wash}`)
     assert(ring.width === '2px' && ring.style === 'solid', `the ring ${JSON.stringify(ring)}`)
     assert(after.line === line0, `a click on a link levelled: ${line0} → ${after.line}`)
     // (a document this short ends before page 2 can stand at the top: the jump brings it into view, the left levelled)
@@ -6701,6 +6816,2724 @@ for (const target of PUNCT_TARGETS)
       }
     },
   )
+// ---------------------------------------------------------------- link previews (docs/PDF-READER.md §20.7; the plan's R9)
+// The chrome page over s5-links (its head states nine targets: four references, two floats, a heading that runs on, a display, a
+// note; a link to a theorem it states none of). AXT_SHOTS=<dir> keeps a shot of the no-hover sheet and of the card's fades.
+const PV_SHOTS = process.env.AXT_SHOTS ?? null
+/** a link of s5-links on a side: the right's laid one by its key, the left's PDF.js one by its name */
+const pvSel = (side, name) =>
+  side === 'right'
+    ? `#right a.axt-link[href="#${encodeURIComponent(JSON.stringify(name))}"] > .axt-link-box`
+    : `#left .annotationLayer .linkAnnotation > a[href="#${name}"]`
+async function pvCentre(page, sel) {
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'center' }), sel)
+  await page.waitForTimeout(500)
+  return page.evaluate((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect()
+    return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.top, bottom: r.bottom } : null
+  }, sel)
+}
+async function pvHover(page, sel, wait = 700) {
+  await page.mouse.move(2, 300)
+  await page.waitForTimeout(450)
+  const c = await pvCentre(page, sel)
+  if (!c) return null
+  await page.mouse.move(c.x, c.y, { steps: 3 })
+  await page.waitForTimeout(wait)
+  return c
+}
+const pvShown = (page) =>
+  page.evaluate(() => {
+    const pv = document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)')
+    if (!pv) return null
+    const r = pv.getBoundingClientRect()
+    // (a crop's pixels drawn: its canvases' ink, not blank)
+    let ink = 0
+    for (const c of pv.querySelectorAll('canvas')) {
+      const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data
+      if (d) for (let i = 0; i < d.length; i += 16) if (d[i] < 200) ink++
+    }
+    return {
+      kind: pv.dataset.axtKind,
+      text: pv.querySelector('.axt-pv-ref')?.textContent ?? '',
+      segs: pv.querySelectorAll('.axt-pv-seg').length,
+      fade: !!pv.querySelector('[data-axt-fade]'),
+      svgText: pv.querySelectorAll('svg text').length,
+      ink,
+      quiet: pv.hasAttribute('data-axt-quiet'),
+      rect: { top: r.top, bottom: r.bottom, left: r.left },
+      role: pv.getAttribute('role'),
+    }
+  })
+const pvPane = (page, side) =>
+  page.evaluate((s) => {
+    const r = document.getElementById(s).getBoundingClientRect()
+    return { top: r.top, bottom: r.bottom }
+  }, side)
+/** the previews' words in the interface the checks open the chrome in (zh-CN, UI.md S-R-30, S-R-33): the labels the checks
+ *  locate controls by */
+const ZH = { go: '前往', figure: (n) => `图 ${n}` }
+const ENTRY = { 'cite.a': 'A. Author', 'cite.b': 'C. Reader', 'cite.c': 'D. Typesetter', 'cite.d': 'G. Linker' }
+
+await check(
+  'previews: each covered kind on each pane, from the head’s targets (a card’s text, a figure, a table, a display, a section running on and fading, a note; the right’s figure crop holding the translated caption; nothing for a link the head states no target of)',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const seen = {}
+    try {
+      for (const side of ['left', 'right']) {
+        for (const [dest, head] of Object.entries(ENTRY)) {
+          await pvHover(page, pvSel(side, dest))
+          const s = await pvShown(page)
+          assert(
+            s?.kind === 'card' && s.text.startsWith(head) && s.role === 'tooltip',
+            `${side} ${dest}: ${JSON.stringify(s)}`,
+          )
+        }
+        for (const dest of ['figure.1', 'table.1', 'equation.1', 'section.2', 'Hfootnote.1']) {
+          await pvHover(page, pvSel(side, dest), 1200)
+          const s = await pvShown(page)
+          assert(s?.kind === 'crop' && s.ink > 0, `${side} ${dest}: ${JSON.stringify(s)}`)
+          if (dest === 'section.2') assert(s.segs === 2 && s.fade, `${side} section: ${JSON.stringify(s)}`)
+          else assert(s.segs === 1 && !s.fade, `${side} ${dest}: ${JSON.stringify(s)}`)
+          seen[`${side} ${dest}`] = s.svgText
+        }
+        await pvHover(page, pvSel(side, 'theorem.1'), 900)
+        assert(!(await pvShown(page)), `${side} theorem: a preview shown`)
+      }
+      // (L12: the right pane's figure crop is what the translation draws there, its caption the laid one's SVG)
+      assert(
+        seen['right figure.1'] > 0 && seen['left figure.1'] === 0,
+        `the figure's caption drawn ${JSON.stringify(seen)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return seen
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: placement under the line, never over the reader’s foot; a bracket of three swaps in place; text selects and holds the card, a press elsewhere lets it go',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      const out = {}
+      for (const side of ['left', 'right']) {
+        const c = await pvHover(page, pvSel(side, 'cite.a'))
+        const s = await pvShown(page)
+        const pane = await pvPane(page, side)
+        assert(
+          s && (s.rect.top >= c.bottom - 0.5 || s.rect.bottom <= c.top + 0.5),
+          `${side}: over its line ${JSON.stringify({ c, s })}`,
+        )
+        assert(s.rect.bottom <= pane.bottom - 54 + 1, `${side}: over the foot ${JSON.stringify({ s, pane })}`)
+        // (along the bracket to its next number: the same place, its content swapped with no motion)
+        const b = await page.evaluate(
+          (sel) => {
+            const r = document.querySelector(sel).getBoundingClientRect()
+            return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+          },
+          pvSel(side, 'cite.b'),
+        )
+        await page.mouse.move(b.x, b.y, { steps: 2 })
+        await page.waitForTimeout(250)
+        const t = await pvShown(page)
+        assert(
+          t?.text.startsWith(ENTRY['cite.b']) &&
+            t.quiet &&
+            Math.abs(t.rect.left - s.rect.left) < 1 &&
+            Math.abs(t.rect.top - s.rect.top) < 1,
+          `${side}: the swap ${JSON.stringify({ s, t })}`,
+        )
+        out[side] = { at: s.rect.top - c.bottom }
+      }
+      // (a drag in the card selects its text; the pointer gone, the card stays; a press elsewhere clears it and the card goes)
+      await pvHover(page, pvSel('right', 'cite.b'))
+      const p = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv .axt-pv-ref').getBoundingClientRect()
+        return { x0: r.left + 2, x1: r.left + Math.min(r.width - 4, 200), y: r.top + 8 }
+      })
+      await page.mouse.move(p.x0, p.y, { steps: 2 })
+      await page.mouse.down()
+      await page.mouse.move(p.x1, p.y + 10, { steps: 5 })
+      await page.mouse.up()
+      await page.mouse.move(p.x1 + 300, p.y + 300, { steps: 4 })
+      await page.waitForTimeout(700)
+      const held = await page.evaluate(() => ({
+        sel: getSelection().toString(),
+        shown: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+      }))
+      assert(held.sel.length > 5 && held.shown, `the selection ${JSON.stringify(held)}`)
+      await page.mouse.click(5, 500)
+      await page.waitForTimeout(500)
+      const gone = await page.evaluate(() => ({
+        sel: getSelection().toString(),
+        shown: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+      }))
+      assert(!gone.sel && !gone.shown, `after a press elsewhere ${JSON.stringify(gone)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// (each link of s5-links' page 1, its bracket from its page's part: the links of one owner's one element, Link.owner)
+const S5_P1_LINKS = (() => {
+  const dir = join(FIX, 's5-links', 'bundle')
+  const head = JSON.parse(readFileSync(join(dir, 'head.json'), 'utf8'))
+  const part = JSON.parse(readFileSync(join(dir, `${head.parts[0]}.part`), 'utf8'))
+  const targets = new Set((head.targets ?? []).map((t) => t[0]))
+  const inner = (part.links ?? []).filter((l) => 'dest' in l.to)
+  return inner.map((l) => ({
+    dest: JSON.parse(l.to.dest),
+    target: targets.has(l.to.dest),
+    bracket: inner
+      .filter((x) => l.owner?.[1] && x.owner?.[0] === l.owner[0] && x.owner?.[1] === l.owner[1])
+      .map((x) => JSON.parse(x.to.dest)),
+  }))
+})()
+for (const unlaid of [false, true])
+  await check(
+    `previews: every link of a ${unlaid ? 'right page not laid (its own page view, PDF.js’s links)' : 'laid right page'} and of the left, each preview at its own bracket: its near edge the design’s gap from the bracket’s box (a raised number’s line foot apart), under it where it fits there, above otherwise; its text from the bracket’s left (staging, 2026-11-28: a card 391 px under its link, placed by another link’s box)`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', {
+        ui: 'zh-CN',
+        ...(unlaid ? { unlaid: [1] } : {}),
+      })
+      try {
+        const sel = (side, dest) =>
+          side === 'right' && !unlaid
+            ? `#right [data-page-number="1"] a.axt-link[href="#${encodeURIComponent(JSON.stringify(dest))}"]`
+            : `#${side} [data-page-number="1"] .annotationLayer .linkAnnotation > a[href="#${dest}"]`
+        const out = {}
+        for (const side of ['left', 'right']) {
+          if (side === 'right' && unlaid)
+            await waitFor(page, (s) => !!document.querySelector(s), sel('right', 'cite.a'), 10_000)
+          const rows = []
+          for (const l of S5_P1_LINKS) {
+            const c = await pvHover(page, sel(side, l.dest), l.target ? 1200 : 900)
+            assert(c, `${side} ${l.dest}: no link drawn`)
+            const got = await page.evaluate(
+              ([s, bracket, side]) => {
+                const rect = (el) => {
+                  const r = el.getBoundingClientRect()
+                  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+                }
+                const boxes = bracket
+                  .map((b) => document.querySelector(b))
+                  .filter(Boolean)
+                  .map(rect)
+                const own = rect(document.querySelector(s))
+                const a = [own, ...boxes].reduce((u, r) => ({
+                  left: Math.min(u.left, r.left),
+                  top: Math.min(u.top, r.top),
+                  right: Math.max(u.right, r.right),
+                  bottom: Math.max(u.bottom, r.bottom),
+                }))
+                const pv = document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)')
+                const pane = rect(document.getElementById(side))
+                return {
+                  own,
+                  a,
+                  pane,
+                  pv: pv && {
+                    ...rect(pv),
+                    kind: pv.dataset.axtKind,
+                    at: pv.dataset.axtAt,
+                    pad: Number.parseFloat(getComputedStyle(pv).paddingLeft) || 0,
+                  },
+                }
+              },
+              [sel(side, l.dest), l.bracket.map((d) => sel(side, d)), side],
+            )
+            rows.push({ dest: l.dest, got })
+          }
+          out[side] = rows
+        }
+        // (judged here, from the rectangles: the design's rule, place.ts's values)
+        const GAP = 6,
+          EDGE = 12,
+          FOOT = 54,
+          PAD = 10
+        const wrong = []
+        let judged = 0
+        for (const side of ['left', 'right'])
+          for (const { dest, got } of out[side]) {
+            const l = S5_P1_LINKS.find((x) => x.dest === dest)
+            const { a, pane, pv } = got
+            if (!l.target) {
+              if (pv) wrong.push(`${side} ${dest}: a preview for a link of no target`)
+              continue
+            }
+            if (!pv) {
+              wrong.push(`${side} ${dest}: no preview`)
+              continue
+            }
+            judged++
+            const h = pv.bottom - pv.top,
+              w = pv.right - pv.left
+            const below = pane.bottom - FOOT - a.bottom - GAP
+            const line = a.bottom - a.top
+            if (pv.top >= a.bottom) {
+              // (under: its top the gap under the bracket, or under its line's foot: a raised number's foot at most a line lower)
+              const d = pv.top - a.bottom
+              if (d < GAP - 1.5 || d > GAP + line + 1.5)
+                wrong.push(`${side} ${dest}: ${d.toFixed(1)} px under its bracket`)
+            } else {
+              const d = a.top - pv.bottom
+              if (Math.abs(d - GAP) > 1.5) wrong.push(`${side} ${dest}: above, ${d.toFixed(1)} px over its bracket`)
+              if (h <= below)
+                wrong.push(`${side} ${dest}: above, though ${h.toFixed(0)} px fit the ${below.toFixed(0)} px under`)
+            }
+            const inset = pv.kind === 'card' ? pv.pad : PAD
+            const left = Math.max(pane.left + EDGE, Math.min(a.left - inset, pane.right - EDGE - w))
+            if (Math.abs(pv.left - left) > 1.5)
+              wrong.push(`${side} ${dest}: left ${pv.left.toFixed(1)}, the rule's ${left.toFixed(1)}`)
+          }
+        assert(judged >= 16, `judged ${judged} of the targets' links: ${JSON.stringify(out)}`)
+        assert(!wrong.length, wrong.join('; '))
+        assert(!errors.length, errors.join('; '))
+        return { judged }
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+await check(
+  'previews: every jump source pushes one entry and shows the capsule (a PDF.js link on the left, a laid link on the right, Enter on one, a page typed, a contents entry); Back and Forward land with the band; scrolling back spends the entry',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const state = () =>
+      page.evaluate(() => ({
+        n: history.state?.axt?.n ?? 0,
+        len: history.length,
+        capsule: !!document.querySelector('button.back:not([data-out])'),
+        lands: document.querySelectorAll('.axt-land').length,
+      }))
+    const back = async () => {
+      await page.mouse.move(2, 300)
+      await page.locator('button.back:not([data-out])').first().click()
+      await page.waitForTimeout(800)
+    }
+    try {
+      const got = {}
+      for (const [name, go] of [
+        [
+          'left link',
+          async () => {
+            const c = await pvCentre(page, pvSel('left', 'figure.1'))
+            await page.mouse.click(c.x, c.y)
+          },
+        ],
+        [
+          'right laid link',
+          async () => {
+            const c = await pvCentre(page, pvSel('right', 'table.1'))
+            await page.mouse.click(c.x, c.y)
+          },
+        ],
+        [
+          'Enter',
+          async () => {
+            await page.evaluate((s) => document.querySelector(s)?.parentElement?.focus(), pvSel('right', 'cite.a'))
+            await page.keyboard.press('Enter')
+          },
+        ],
+        [
+          'typed page',
+          async () => {
+            await page.focus('#right ~ * .pill input, .pill input')
+            await page.keyboard.press('ControlOrMeta+a')
+            await page.keyboard.type('3')
+            await page.keyboard.press('Enter')
+          },
+        ],
+        [
+          'contents entry',
+          async () => {
+            await page.click('button[aria-controls="axt-contents"]')
+            await page.waitForTimeout(500)
+            await page
+              .click('.toc-list a >> nth=-1, .toc-list button >> nth=-1')
+              .catch(() => page.locator('.toc-list a, .toc-list button').last().click())
+          },
+        ],
+      ]) {
+        const a = await state()
+        await go()
+        await page.waitForTimeout(400)
+        const b = await state()
+        got[name] = { n: b.n, capsule: b.capsule, lands: b.lands }
+        assert(b.n === a.n + 1 && b.capsule, `${name}: ${JSON.stringify({ a, b })}`)
+        if (name !== 'typed page') assert(b.lands > 0, `${name}: no band on arrival ${JSON.stringify(b)}`)
+        await back()
+        const c = await state()
+        assert(c.n === a.n && !c.capsule, `${name}: back ${JSON.stringify({ a, b, c })}`)
+        if (name === 'contents entry') await page.click('button[aria-controls="axt-contents"]').catch(() => {})
+      }
+      // (the browser's Back and Forward over a link's entry: the place left lit coming back, the target lit going forward)
+      const c = await pvCentre(page, pvSel('right', 'cite.c'))
+      await page.mouse.click(c.x, c.y)
+      await page.waitForTimeout(1900)
+      await page.goBack({ timeout: 1500 }).catch(() => {})
+      await page.waitForTimeout(300)
+      const backed = await state()
+      await page.waitForTimeout(1900)
+      await page.goForward({ timeout: 1500 }).catch(() => {})
+      await page.waitForTimeout(300)
+      const forward = await state()
+      assert(backed.n === 0 && !backed.capsule && backed.lands > 0, `Back ${JSON.stringify(backed)}`)
+      assert(forward.n === 1 && forward.capsule && forward.lands > 0, `Forward ${JSON.stringify(forward)}`)
+      // (scrolled back to the place left: the entry spent, the capsule gone, nothing moved)
+      await page.goBack({ timeout: 1500 }).catch(() => {})
+      await page.waitForTimeout(600)
+      const top0 = await page.evaluate(() => document.getElementById('right').scrollTop)
+      const d = await pvCentre(page, pvSel('right', 'cite.d'))
+      await page.mouse.click(d.x, d.y)
+      await page.waitForTimeout(800)
+      const jumped = await state()
+      await page.evaluate((t) => document.getElementById('right').scrollTo({ top: t }), top0)
+      await page.waitForTimeout(900)
+      const spent = await state()
+      assert(jumped.n === 1 && spent.n === 0 && !spent.capsule, `the spend ${JSON.stringify({ jumped, spent })}`)
+      assert(!errors.length, errors.join('; '))
+      return got
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: narrow (390 × 844): a tap opens the sheet, a native modal dialog named by its target, the go-to button alone (no search while SEARCH_URL is null), Esc closes it, the go-to button jumps; each number of [1, 2, 3] its own entry',
+  async () => {
+    const { page, context, errors } = await chromeLaid(
+      's5-links',
+      { ui: 'zh-CN' },
+      { viewport: { width: 390, height: 844 } },
+    )
+    try {
+      const sheet = () =>
+        page.evaluate(() => {
+          const d = document.querySelector('dialog.axt-sheet[open]')
+          return d
+            ? {
+                label: d.getAttribute('aria-label'),
+                text: d.querySelector('.axt-pv-ref')?.textContent ?? '',
+                buttons: [...d.querySelectorAll('button')].map((b) => b.textContent),
+                modal: d.matches(':modal'),
+              }
+            : null
+        })
+      for (const [dest, head] of Object.entries(ENTRY).slice(0, 3)) {
+        const c = await pvCentre(page, pvSel('right', dest))
+        await page.mouse.click(c.x, c.y)
+        await page.waitForTimeout(600)
+        const s = await sheet()
+        assert(s?.modal && s.text.startsWith(head) && s.buttons.join() === ZH.go, `${dest}: ${JSON.stringify(s)}`)
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(400)
+        assert(!(await sheet()), `${dest}: Esc left it open`)
+      }
+      const f = await pvCentre(page, pvSel('right', 'figure.1'))
+      await page.mouse.click(f.x, f.y)
+      await page.waitForTimeout(600)
+      const s = await sheet()
+      assert(s?.label === ZH.figure('1') && s.buttons.join() === ZH.go, `the figure's sheet ${JSON.stringify(s)}`)
+      await page.click('dialog.axt-sheet[open] button')
+      await page.waitForTimeout(600)
+      const after = await page.evaluate(() => ({
+        n: history.state?.axt?.n ?? 0,
+        sheet: !!document.querySelector('dialog.axt-sheet[open]'),
+      }))
+      assert(after.n === 1 && !after.sheet, `the go-to button ${JSON.stringify(after)}`)
+      assert(!errors.length, errors.join('; '))
+      return { figure: s }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// (a zoom wheel's fate, read at the window once it has bubbled there: its default prevented by the reader or left to the
+// browser, which zooms the page; the right pane's scroll and the panes' scale beside it)
+async function zoomWheelOver(page, x, y) {
+  await page.evaluate(() => {
+    window.__zw = []
+    window.addEventListener('wheel', (e) => window.__zw.push(e.defaultPrevented), { once: true })
+  })
+  const read = () =>
+    page.evaluate(() => ({
+      top: Math.round(document.getElementById('right').scrollTop),
+      scale: window.__c.reader?.state().view.scale ?? null,
+    }))
+  const before = await read()
+  await page.mouse.move(x, y)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -40)
+  await page.keyboard.up('Control')
+  await page.waitForTimeout(700)
+  const after = await read()
+  return { prevented: await page.evaluate(() => window.__zw[0] ?? null), before, after }
+}
+await check(
+  'previews: a zoom gesture (Ctrl and the wheel, a trackpad’s pinch) over a crop, a kept panel or the sheet never zooms the page, nor scrolls the pane; over the pane it still zooms the panes',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const out = {}
+    try {
+      const shown = () => page.evaluate(() => !!document.querySelector('.axt-pv:not([data-axt-out])'))
+      const still = (w) => w.after.top === w.before.top && w.after.scale === w.before.scale
+      // (a hover crop)
+      await pvHover(page, pvSel('right', 'figure.1'), 1200)
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+      })
+      out.crop = await zoomWheelOver(page, r.x, r.y)
+      assert(
+        out.crop.prevented === true && still(out.crop) && (await shown()),
+        `over a crop ${JSON.stringify(out.crop)}`,
+      )
+      // (kept: a click on the crop)
+      await page.mouse.click(r.x, r.y)
+      await page.waitForTimeout(400)
+      const k = await page.evaluate(() => {
+        const b = document.querySelector('.axt-pv.axt-pv-kept')?.getBoundingClientRect()
+        return b && { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+      })
+      assert(k, 'no kept panel')
+      out.kept = await zoomWheelOver(page, k.x, k.y)
+      assert(out.kept.prevented === true && still(out.kept), `over a kept panel ${JSON.stringify(out.kept)}`)
+      // (the panes' own pinch, over the left pane away from any preview: taken by the panes, as before)
+      const left = await page.evaluate(() => {
+        const b = document.getElementById('left').getBoundingClientRect()
+        return { x: b.left + 40, y: b.bottom - 120 }
+      })
+      out.pane = await zoomWheelOver(page, left.x, left.y)
+      assert(
+        out.pane.prevented === true && out.pane.after.scale > out.pane.before.scale,
+        `over a pane ${JSON.stringify(out.pane)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    // (the sheet, narrow)
+    const n = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 390, height: 844 } })
+    try {
+      const f = await pvCentre(n.page, pvSel('right', 'figure.1'))
+      await n.page.mouse.click(f.x, f.y)
+      await n.page.waitForTimeout(700)
+      const d = await n.page.evaluate(() => {
+        const b = document.querySelector('dialog.axt-sheet[open]')?.getBoundingClientRect()
+        return b && { x: b.left + b.width / 2, y: b.top + 40 }
+      })
+      assert(d, 'no sheet')
+      out.sheet = await zoomWheelOver(n.page, d.x, d.y)
+      assert(out.sheet.prevented === true, `over the sheet ${JSON.stringify(out.sheet)}`)
+      assert(!n.errors.length, n.errors.join('; '))
+    } finally {
+      await n.context.close()
+    }
+    return out
+  },
+)
+
+// ---------------------------------------------------------------- a kept panel's own zoom (the owner's approved eighth prototype)
+/** the kept panel now: its box, its image's box, its chip's state and digits, its drawing (scaled or drawn at its size; its
+ *  canvases' pixels), the page's own zoom and the panes' scale */
+const pvKept = (page) =>
+  page.evaluate(() => {
+    const pv = document.querySelector('.axt-pv.axt-pv-kept:not([data-axt-out])')
+    if (!pv) return null
+    const r = pv.getBoundingClientRect()
+    const k = pv.querySelector('.axt-pv-kv')?.getBoundingClientRect()
+    const chip = pv.querySelector('.axt-pv-chip')
+    return {
+      box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+      img: k ? { left: k.left, top: k.top, w: k.width, h: k.height } : null,
+      chip: pv.dataset.axtChip ?? null,
+      pct: chip?.textContent ?? null,
+      scaled: pv.querySelector('.axt-pv-crop')?.style.transform ?? '',
+      px: [...pv.querySelectorAll('canvas')].reduce((a, c) => a + c.width * c.height, 0),
+      vv: window.visualViewport?.scale ?? 1,
+      pane: window.__c.reader?.state().view.scale ?? null,
+      W: innerWidth,
+      H: innerHeight,
+    }
+  })
+/** a crop of `dest` on `side` kept (hovered, then clicked), the chip's states watched from then on (window.__chips) */
+async function pvKeep(page, side, dest) {
+  if (!(await pvHover(page, pvSel(side, dest), 1200))) return null
+  const r = await page.evaluate(() => {
+    const b = document.querySelector('.axt-pv:not([data-axt-out])')?.getBoundingClientRect()
+    return b && { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+  })
+  if (!r) return null
+  await page.mouse.click(r.x, r.y)
+  await page.waitForTimeout(400)
+  await page.evaluate(() => {
+    const pv = document.querySelector('.axt-pv.axt-pv-kept:not([data-axt-out])')
+    window.__chips = []
+    if (!pv) return
+    new MutationObserver(() => {
+      if (window.__chips.at(-1) !== pv.dataset.axtChip) window.__chips.push(pv.dataset.axtChip)
+    }).observe(pv, { attributes: true, attributeFilter: ['data-axt-chip'] })
+  })
+  return pvKept(page)
+}
+/** `n` zoom wheels (Ctrl held: Chrome's reading of a trackpad's pinch) at (x, y), 30 ms apart, then `wait` ms */
+async function pvPinch(page, x, y, n, dy = -40, wait = 400) {
+  await page.mouse.move(x, y)
+  await page.keyboard.down('Control')
+  for (let i = 0; i < n; i++) {
+    await page.mouse.wheel(0, dy)
+    await page.waitForTimeout(30)
+  }
+  await page.keyboard.up('Control')
+  if (wait) await page.waitForTimeout(wait)
+}
+/** every zoom wheel that reaches the window counted, and those whose default nobody prevented (the browser's page zoom) */
+const pvWheelWatch = (page) =>
+  page.evaluate(() => {
+    window.__zwn = { all: 0, open: 0 }
+    window.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return
+      window.__zwn.all++
+      if (!e.defaultPrevented) window.__zwn.open++
+    })
+  })
+/** the kept panel closed (the pointer away, Esc) */
+async function pvClose(page) {
+  await page.mouse.move(2, 300)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+}
+/** the panel dragged by its middle so that its corner `at` (tl, tr, bl, br) goes as far as the rule lets it */
+async function pvDragTo(page, at) {
+  const k = await pvKept(page)
+  const x = (k.box.left + k.box.right) / 2,
+    y = (k.box.top + k.box.bottom) / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(at[1] === 'l' ? 0 : k.W, at[0] === 't' ? 0 : k.H, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(200)
+  return pvKept(page)
+}
+/** the chip's computed dress: its opacity, ground, blur, ink, shadow, pointer events, cursor, the alpha of its ground and ink */
+const pvChipDress = (page) =>
+  page.evaluate(() => {
+    const c = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-chip')
+    const s = getComputedStyle(c)
+    const alpha = (v) => Number(/\/\s*([\d.]+)\)$/.exec(v)?.[1] ?? /rgba\([^)]*,\s*([\d.]+)\)$/.exec(v)?.[1] ?? 1)
+    return {
+      opacity: s.opacity,
+      background: s.backgroundColor,
+      ground: alpha(s.backgroundColor),
+      blur: s.backdropFilter,
+      ink: alpha(s.color),
+      shadow: s.boxShadow,
+      events: s.pointerEvents,
+      cursor: s.cursor,
+      wake: s.transitionDuration,
+    }
+  })
+await check(
+  'previews: a kept panel’s own zoom (the owner’s approved eighth prototype): a Ctrl-wheel (Chrome’s pinch), WebKit’s gesture events and two touch pointers zoom its image about the pointer, never the page; the chip live, then glass, awake near it, in the prototype’s values; its press and the keys +, -, 0 take it back; drawn again once settled; reduced motion at once',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const out = {}
+    try {
+      await pvWheelWatch(page)
+      // (the left's figure: room on every side for it to grow without the rule moving it)
+      const k0 = await pvKeep(page, 'left', 'figure.1')
+      assert(k0?.img && k0.chip === 'none' && k0.pct, `kept ${JSON.stringify(k0)}`)
+      out.opened = { w: k0.img.w, h: k0.img.h, pct: k0.pct, px: k0.px }
+      // (about the pointer: its place in the image stays under it; the chip live while the wheel runs, then glass or awake)
+      const px = k0.img.left + k0.img.w * 0.6,
+        py = k0.img.top + k0.img.h * 0.7
+      await pvPinch(page, px, py, 4, -40, 600)
+      const k1 = await pvKept(page)
+      const fx = (px - k1.img.left) / k1.img.w,
+        fy = (py - k1.img.top) / k1.img.h
+      const chips = await page.evaluate(() => window.__chips)
+      out.about = { w: k1.img.w, pct: k1.pct, fx: +fx.toFixed(4), fy: +fy.toFixed(4), chips, px: k1.px }
+      assert(k1.img.w > k0.img.w * 1.4, `grew ${JSON.stringify(out.about)}`)
+      assert(Math.abs(fx - 0.6) < 0.01 && Math.abs(fy - 0.7) < 0.01, `about the pointer ${JSON.stringify(out.about)}`)
+      assert(chips[0] === 'live' && ['ghost', 'awake'].includes(chips.at(-1)), `chip ${chips}`)
+      assert(k1.scaled === '' && k1.px > k0.px, `drawn again at its size ${JSON.stringify(out.about)}`)
+      assert(k1.vv === 1 && k1.pane === k0.pane, `the page or the panes zoomed ${JSON.stringify(k1)}`)
+      // (glass: away from the chip on the panel; awake: within 28 px of it)
+      await page.mouse.move(k1.img.left + k1.img.w - 20, k1.img.top + k1.img.h - 20)
+      await page.waitForTimeout(300)
+      const ghost = { state: (await pvKept(page)).chip, ...(await pvChipDress(page)) }
+      const chipBox = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept .axt-pv-chip').getBoundingClientRect()
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+      })
+      await page.mouse.move(chipBox.right + 20, (chipBox.top + chipBox.bottom) / 2 + 10)
+      await page.waitForTimeout(300)
+      const awake = { state: (await pvKept(page)).chip, ...(await pvChipDress(page)) }
+      // (live: wheels dispatched every 50 ms over 400 ms, read at 300)
+      const live = await page.evaluate(async () => {
+        const pv = document.querySelector('.axt-pv-kept:not([data-axt-out])')
+        const r = pv.querySelector('.axt-pv-kv').getBoundingClientRect()
+        const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+        let read = null
+        for (let t = 0; t < 400; t += 50) {
+          pv.querySelector('.axt-pv-kv').dispatchEvent(
+            new WheelEvent('wheel', { deltaY: 2, ctrlKey: true, bubbles: true, cancelable: true, ...at }),
+          )
+          await new Promise((f) => setTimeout(f, 50))
+          if (t === 300) {
+            const s = getComputedStyle(pv.querySelector('.axt-pv-chip'))
+            read = { state: pv.dataset.axtChip, color: s.color, events: s.pointerEvents }
+          }
+        }
+        return read
+      })
+      live.ink = Number(/\/\s*([\d.]+)\)$/.exec(live.color)?.[1] ?? 1)
+      out.dress = { ghost, awake, live }
+      assert(
+        ghost.state === 'ghost' &&
+          ghost.opacity === '1' &&
+          Math.abs(ghost.ground - 0.4) < 0.01 &&
+          ghost.blur === 'blur(0.5px)' &&
+          Math.abs(ghost.ink - 0.7) < 0.01 &&
+          ghost.events === 'auto',
+        `ghost ${JSON.stringify(ghost)}`,
+      )
+      assert(
+        awake.state === 'awake' &&
+          Math.abs(awake.ground - 0.96) < 0.01 &&
+          awake.blur === 'blur(16px) saturate(1.5)' &&
+          awake.shadow !== 'none' &&
+          awake.cursor === 'pointer' &&
+          awake.wake.includes('0.12s'),
+        `awake ${JSON.stringify(awake)}`,
+      )
+      assert(live.state === 'live' && live.ink === 1 && live.events === 'none', `live ${JSON.stringify(live)}`)
+      // (the press: back to the size it opened at, then no chip)
+      await page.waitForTimeout(1500)
+      const cb = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept .axt-pv-chip').getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(cb.x, cb.y)
+      await page.waitForTimeout(200)
+      await page.mouse.click(cb.x, cb.y)
+      await page.waitForTimeout(600)
+      const k2 = await pvKept(page)
+      out.press = { w: k2.img.w, pct: k2.pct, chip: k2.chip, px: k2.px }
+      assert(
+        Math.abs(k2.img.w - k0.img.w) <= 1 && k2.chip === 'none' && k2.pct === k0.pct,
+        `press ${JSON.stringify(out.press)}`,
+      )
+      // (the keys on the focused panel: + and - by a tenth, 0 back)
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+      const keyTo = async (k) => {
+        await page.keyboard.press(k)
+        await page.waitForTimeout(400)
+        return (await pvKept(page)).img.w
+      }
+      const plus = await keyTo('+'),
+        plus2 = await keyTo('+'),
+        minus = await keyTo('-'),
+        zero = await keyTo('0')
+      out.keys = { plus, plus2, minus, zero }
+      assert(
+        Math.abs(plus - k0.img.w * 1.1) <= 2 &&
+          Math.abs(plus2 - k0.img.w * 1.21) <= 2 &&
+          Math.abs(minus - plus) <= 1 &&
+          Math.abs(zero - k0.img.w) <= 1,
+        `keys ${JSON.stringify(out.keys)}`,
+      )
+      // (WebKit's gesture events, dispatched as Safari sends a trackpad's pinch: prevented, and the panel zoomed by their scale)
+      out.webkit = await page.evaluate(() => {
+        const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+        const r = kv.getBoundingClientRect()
+        const ev = (type, scale) => {
+          const e = new Event(type, { bubbles: true, cancelable: true })
+          Object.assign(e, { scale, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })
+          kv.dispatchEvent(e)
+          return e.defaultPrevented
+        }
+        const prevented = [ev('gesturestart', 1), ev('gesturechange', 1.4)]
+        const w = kv.getBoundingClientRect().width
+        prevented.push(ev('gestureend', 1.4))
+        return { prevented, ratio: w / r.width }
+      })
+      assert(
+        out.webkit.prevented.every(Boolean) && Math.abs(out.webkit.ratio - 1.4) < 0.02,
+        `WebKit ${JSON.stringify(out.webkit)}`,
+      )
+      await page.waitForTimeout(1600)
+      await page.keyboard.press('0')
+      await page.waitForTimeout(600)
+      // (two touch pointers: by their spread, about their midpoint)
+      out.touch = await page.evaluate(() => {
+        const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+        const r = kv.getBoundingClientRect()
+        const y = r.top + r.height / 2,
+          x = r.left + r.width / 2
+        const p = (type, id, px) =>
+          kv.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: id,
+              pointerType: 'touch',
+              isPrimary: id === 11,
+              clientX: px,
+              clientY: y,
+              bubbles: true,
+              button: 0,
+            }),
+          )
+        p('pointerdown', 11, x - 40)
+        p('pointerdown', 12, x + 40)
+        p('pointermove', 12, x + 80)
+        const w = kv.getBoundingClientRect().width
+        p('pointerup', 12, x + 80)
+        p('pointerup', 11, x - 40)
+        return { ratio: w / r.width }
+      })
+      assert(Math.abs(out.touch.ratio - 1.5) < 0.02, `touch ${JSON.stringify(out.touch)}`)
+      await page.waitForTimeout(1600)
+      // (reduced motion: a key's step at once, the chip's wake 0 ms)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+      await page.keyboard.press('0')
+      const before = (await pvKept(page)).img.w
+      await page.keyboard.press('+')
+      const at = (await pvKept(page)).img.w
+      const wake = (await pvChipDress(page)).wake
+      out.reduced = { before, at, wake }
+      // (its opacity keeps the quick tempo; the wake into the ×'s dress is at once)
+      const wakes = wake.split(', ').slice(1)
+      assert(
+        Math.abs(at - before * 1.1) <= 2 && wakes.length === 3 && wakes.every((x) => x === '0s'),
+        `reduced ${JSON.stringify(out.reduced)}`,
+      )
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      out.wheels = await page.evaluate(() => window.__zwn)
+      assert(out.wheels.all > 0 && out.wheels.open === 0, `a zoom wheel left to the page ${JSON.stringify(out.wheels)}`)
+      assert((await pvKept(page)).vv === 1, 'the page zoomed')
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+await check(
+  'previews: a kept panel’s most, from near each edge (the reader’s window less the rule’s margins; 300 % on a large window), whole inside the one rule; inert where its least is its most (a strip under 96 px opened at its most); its drawing at the most measured and let go on closing',
+  async () => {
+    const out = {}
+    const inside = (k) =>
+      k.box.left >= 8 - 0.5 && k.box.top >= 52 - 0.5 && k.box.right <= k.W - 8 + 0.5 && k.box.bottom <= k.H - 8 + 0.5
+    const bound = (k) =>
+      k.pct === '300%' ? '300%' : k.img.h >= k.H - 80 - 3 ? 'height' : k.img.w >= k.W - 36 - 3 ? 'width' : null
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      await pvWheelWatch(page)
+      for (const [side, dest] of [
+        ['right', 'figure.1'],
+        ['left', 'table.1'],
+        ['right', 'section.2'],
+      ])
+        for (const at of ['tl', 'tr', 'bl', 'br']) {
+          const k0 = await pvKeep(page, side, dest)
+          assert(k0?.img, `${side} ${dest}: not kept`)
+          const k1 = await pvDragTo(page, at)
+          // (the pinch at the panel's own corner by that edge, 15 px into its image)
+          const x = at[1] === 'l' ? k1.img.left + 15 : k1.img.left + k1.img.w - 15,
+            y = at[0] === 't' ? k1.img.top + 15 : k1.img.top + k1.img.h - 15
+          await pvPinch(page, x, y, 60, -40, 600)
+          const k = await pvKept(page)
+          const row = {
+            opened: k0.pct,
+            most: k.pct,
+            by: bound(k),
+            img: [Math.round(k.img.w), Math.round(k.img.h)],
+            px: k.px,
+          }
+          out[`${side} ${dest} ${at}`] = row
+          assert(inside(k), `${side} ${dest} ${at}: past the rule ${JSON.stringify(k.box)}`)
+          assert(row.by, `${side} ${dest} ${at}: stopped short of every limit ${JSON.stringify(row)}`)
+          if (at === 'br') {
+            // (its drawing let go on closing)
+            await page.evaluate(() => {
+              window.__pvc = [...document.querySelectorAll('.axt-pv-kept:not([data-axt-out]) canvas')]
+            })
+            await pvClose(page)
+            const left = await page.evaluate(() => window.__pvc.reduce((a, c) => a + c.width * c.height, 0))
+            assert(left === 0, `${side} ${dest}: ${left} pixels held after closing`)
+          } else await pvClose(page)
+        }
+      // (inert: the panes at 300 %, a display opens at 300 %, its most, its strip under 96 px, so that its least is its opening
+      // size: its least is its most, a gesture does nothing either way, no chip)
+      await page.evaluate(() => window.__c.reader.do({ do: 'zoom', to: 3 }))
+      await page.waitForTimeout(1500)
+      const e0 = await pvKeep(page, 'right', 'equation.1')
+      assert(e0?.img, 'equation: not kept')
+      await pvPinch(page, e0.img.left + e0.img.w / 2, e0.img.top + e0.img.h / 2, 10, -40, 600)
+      await pvPinch(page, e0.img.left + e0.img.w / 2, e0.img.top + e0.img.h / 2, 10, 40, 600)
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+      await page.keyboard.press('+')
+      await page.waitForTimeout(400)
+      await page.keyboard.press('-')
+      await page.waitForTimeout(400)
+      const e1 = await pvKept(page)
+      const side0 = Math.min(e0.box.right - e0.box.left, e0.box.bottom - e0.box.top)
+      const chips = await page.evaluate(() => window.__chips)
+      out.inert = { opened: e0.pct, side: Math.round(side0), after: e1.pct, w: [e0.img.w, e1.img.w], chips }
+      assert(
+        side0 < 96 && e1.img.w === e0.img.w && !chips.length && e1.chip === 'none',
+        `inert ${JSON.stringify(out.inert)}`,
+      )
+      await pvClose(page)
+      await page.evaluate(() => window.__c.reader.do({ do: 'zoom', to: 'page-width' }))
+      out.wheels = await page.evaluate(() => window.__zwn)
+      assert(out.wheels.open === 0, `a zoom wheel left to the page ${JSON.stringify(out.wheels)}`)
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    // (a large window: a note reaches 300 %)
+    const big = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 2560, height: 1440 } })
+    try {
+      const n0 = await pvKeep(big.page, 'right', 'Hfootnote.1')
+      assert(n0?.img, 'note: not kept')
+      await pvPinch(big.page, n0.img.left + n0.img.w / 2, n0.img.top + n0.img.h / 2, 80, -40, 600)
+      const n1 = await pvKept(big.page)
+      out.large = { opened: n0.pct, most: n1.pct, by: bound(n1), px: n1.px }
+      assert(n1.pct === '300%' && inside(n1), `large ${JSON.stringify(out.large)}`)
+      assert(!big.errors.length, big.errors.join('; '))
+    } finally {
+      await big.context.close()
+    }
+    return out
+  },
+)
+// ---------------------------------------------------------------- a kept panel's sharpness at a scale past its pane's, and its window
+/** each canvas of the kept panel's image: its backing pixels against its shown box in device pixels */
+const pvBacking = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv canvas')].map((c) => {
+      const r = c.getBoundingClientRect()
+      return {
+        cls: c.className,
+        px: [c.width, c.height],
+        shown: [Math.round(r.width * devicePixelRatio), Math.round(r.height * devicePixelRatio)],
+        dpr: devicePixelRatio,
+      }
+    }),
+  )
+/** whether every canvas of a kept panel's image holds its shown size's device pixels, within a CSS px either way (a segment's
+ *  box is its region's rounded up to a whole CSS px, crop.ts: 2,515 device px of a box 1,257.6 CSS px across shown in 1,258) */
+const pvBacked = (b) =>
+  b.length > 0 &&
+  b.every((c) => {
+    const d = Math.max(1, Math.ceil(c.dpr))
+    return Math.abs(c.px[0] - c.shown[0]) <= d && Math.abs(c.px[1] - c.shown[1]) <= d
+  })
+/** the kept panel's crop drawn again in place after a gesture (no transform left on it), waited for */
+const pvSettled = (page, ms = 8000) =>
+  waitFor(
+    page,
+    () => {
+      const c = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-crop')
+      return !!c && c.style.transform === ''
+    },
+    null,
+    ms,
+  )
+/** the kept panel's image as shown, its screenshot decoded in the page (device pixels): the figure's frame found by its top
+ *  rule (the first dark pixel down the middle column), then its left rule along a row inside the frame, 30 % of the image down
+ *  from that rule: the rule's darkest luma (Rec. 709) and, on each side of it, the pixels between the paper and that ink (an
+ *  edge's own pixels: one where the rule is drawn at the device's pixels, several where a coarser drawing is scaled up); the
+ *  row's place (CSS px) for a close-up. Null where no frame is found */
+async function pvRule(page) {
+  const clip = await page.evaluate(() => {
+    const b = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv').getBoundingClientRect()
+    return { x: b.left, y: b.top, width: b.width, height: b.height }
+  })
+  const buf = await page.screenshot({ clip })
+  const r = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const W = bmp.width,
+      H = bmp.height
+    const c = new OffscreenCanvas(W, H)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, W, H).data
+    const at = (i, j) => 0.2126 * d[(j * W + i) * 4] + 0.7152 * d[(j * W + i) * 4 + 1] + 0.0722 * d[(j * W + i) * 4 + 2]
+    let top = -1
+    for (let j = 0; j < H; j++)
+      if (at(W >> 1, j) < 128) {
+        top = j
+        break
+      }
+    if (top < 0) return null
+    const y = Math.min(H - 1, top + Math.round(H * 0.3))
+    const row = Array.from({ length: W }, (_, i) => at(i, y))
+    const first = row.findIndex((v) => v < 200)
+    if (first < 1) return null
+    const paper = Math.max(...row.slice(0, first))
+    const ink = Math.min(...row.slice(first, first + 24))
+    const span = paper - ink
+    // (the rule's band: the run of pixels darker than the paper by a tenth of the span; its edges: those of it lighter than the
+    // ink by a tenth)
+    let a = first
+    while (a > 0 && row[a - 1] < paper - 0.1 * span) a--
+    let b = first
+    while (b + 1 < W && row[b + 1] < paper - 0.1 * span) b++
+    const dark = []
+    for (let i = a; i <= b; i++) if (row[i] <= ink + 0.1 * span) dark.push(i)
+    const lo = dark[0] ?? a,
+      hi = dark.at(-1) ?? b
+    return {
+      W,
+      H,
+      y,
+      paper: Math.round(paper),
+      ink: Math.round(ink),
+      band: b - a + 1,
+      edges: [lo - a, b - hi],
+      profile: row.slice(Math.max(0, a - 2), b + 3).map(Math.round),
+      at: { x: a, y },
+    }
+  }, buf.toString('base64'))
+  if (!r) return null
+  const dpr = clip.width ? r.W / clip.width : 1
+  return { ...r, css: { x: clip.x + r.at.x / dpr, y: clip.y + r.at.y / dpr } }
+}
+/** a close-up of the page round (x, y) CSS px, `w` x `h` of them, at the device's pixels each drawn 8 x 8, as a PNG at `path` */
+async function pvCloseUp(page, x, y, w, h, path) {
+  const buf = await page.screenshot({
+    clip: { x: Math.max(0, x - w / 2), y: Math.max(0, y - h / 2), width: w, height: h },
+  })
+  const b64 = await page.evaluate(async (s) => {
+    const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width * 8, bmp.height * 8)
+    const x2 = c.getContext('2d')
+    x2.imageSmoothingEnabled = false
+    x2.drawImage(bmp, 0, 0, c.width, c.height)
+    const blob = await c.convertToBlob({ type: 'image/png' })
+    const u = new Uint8Array(await blob.arrayBuffer())
+    let bin = ''
+    for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000))
+    return btoa(bin)
+  }, buf.toString('base64'))
+  ;(await import('node:fs')).writeFileSync(path, Buffer.from(b64, 'base64'))
+}
+await check(
+  'previews: a kept panel zoomed to its most is drawn at the device’s pixels on both panes (2x): each canvas of its image backed by its shown size times the device pixel ratio, the figure’s rule an edge of one device pixel (not the pane’s drawing scaled up); the drawing it replaced let go when it is zoomed again; its cost (pixels, the time from the gesture’s last event to the sharp drawing in place)',
+  async () => {
+    const out = {}
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' }, { dpr: 2 })
+    try {
+      for (const side of ['left', 'right']) {
+        const k0 = await pvKeep(page, side, 'figure.1')
+        assert(k0?.img, `${side}: not kept`)
+        // (the crop's replacements watched: when the sharp drawing came, after the gesture's last wheel)
+        await page.evaluate(() => {
+          const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+          window.__swaps = []
+          window.__lastWheel = 0
+          new MutationObserver((rs) => {
+            for (const r of rs)
+              window.__swaps.push({ t: performance.now(), added: r.addedNodes.length, gone: r.removedNodes.length })
+          }).observe(kv, { childList: true })
+          kv.addEventListener('wheel', () => {
+            window.__lastWheel = performance.now()
+          })
+        })
+        await pvPinch(page, k0.img.left + k0.img.w / 2, k0.img.top + k0.img.h / 2, 60, -40, 0)
+        await pvSettled(page)
+        await page.mouse.move(2, 300)
+        await page.waitForTimeout(400)
+        const k = await pvKept(page)
+        const backing = await pvBacking(page)
+        const rule = await pvRule(page)
+        const t = await page.evaluate(() => ({ swaps: window.__swaps, last: window.__lastWheel }))
+        const sharp = t.swaps.filter((s) => s.t >= t.last).at(-1)
+        out[side] = {
+          pct: k.pct,
+          img: [Math.round(k.img.w), Math.round(k.img.h)],
+          backing,
+          px: k.px,
+          mib: +((k.px * 4) / 2 ** 20).toFixed(1),
+          sharpMs: sharp ? Math.round(sharp.t - t.last) : null,
+          // (each replacement one mutation that takes the old drawing out and puts the new in: no frame without a drawing)
+          swaps: t.swaps.map((s) => `${s.added}/${s.gone}`),
+          rule: rule && { ink: rule.ink, paper: rule.paper, band: rule.band, edges: rule.edges, profile: rule.profile },
+        }
+        if (PV_SHOTS && rule) {
+          mkdirSync(PV_SHOTS, { recursive: true })
+          await page.screenshot({ path: join(PV_SHOTS, `most-figure-${side}.png`) })
+          await pvCloseUp(page, rule.css.x + 4, rule.css.y, 32, 16, join(PV_SHOTS, `most-figure-${side}-edge-8x.png`))
+        }
+        // (zoomed again: drawn again, the drawing it replaced let go at once)
+        await page.evaluate(() => {
+          window.__was = [...document.querySelectorAll('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv canvas')]
+        })
+        await pvPinch(page, k.img.left + k.img.w / 2, k.img.top + k.img.h / 2, 6, 40, 0)
+        await pvSettled(page)
+        out[side].heldAfterZoom = await page.evaluate(() => window.__was.reduce((a, c) => a + c.width * c.height, 0))
+        await pvClose(page)
+      }
+      const bad = []
+      for (const side of ['left', 'right']) {
+        const o = out[side]
+        if (o.pct !== '300%') bad.push(`${side}: not at its most`)
+        if (!pvBacked(o.backing)) bad.push(`${side}: drawn at fewer pixels than shown`)
+        if (!(o.rule && o.rule.ink <= 60 && o.rule.edges.every((e) => e <= 1))) bad.push(`${side}: the rule smeared`)
+        if (o.heldAfterZoom !== 0) bad.push(`${side}: ${o.heldAfterZoom} pixels held by the drawing replaced`)
+        if (!o.swaps.every((s) => s === '1/1')) bad.push(`${side}: a replacement not in one mutation`)
+      }
+      assert(!bad.length, `${bad.join('; ')} ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+await check(
+  'previews: a kept panel stays whole inside the one rule when the reader’s window shrinks: its place clamped again, a size past the new most brought down to it and drawn again at it, its × reachable; growing back moves nothing',
+  async () => {
+    const out = {}
+    const inside = (k) =>
+      k.box.left >= 8 - 0.5 && k.box.top >= 52 - 0.5 && k.box.right <= k.W - 8 + 0.5 && k.box.bottom <= k.H - 8 + 0.5
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      // (a figure at its most, dragged to the window's foot and right, then the window made smaller than it)
+      const k0 = await pvKeep(page, 'right', 'figure.1')
+      assert(k0?.img, 'figure: not kept')
+      await pvPinch(page, k0.img.left + k0.img.w / 2, k0.img.top + k0.img.h / 2, 60, -40, 900)
+      await pvSettled(page)
+      const k1 = await pvDragTo(page, 'br')
+      await page.setViewportSize({ width: 1000, height: 640 })
+      await page.waitForTimeout(900)
+      await pvSettled(page).catch(() => {})
+      const k2 = await pvKept(page)
+      const x = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-x').getBoundingClientRect()
+        const cx = r.left + r.width / 2,
+          cy = r.top + r.height / 2
+        return { cx, cy, hit: !!document.elementFromPoint(cx, cy)?.closest('.axt-pv-x') }
+      })
+      const backing = await pvBacking(page)
+      out.zoomed = {
+        before: { pct: k1.pct, box: k1.box },
+        after: { pct: k2.pct, box: k2.box, img: [Math.round(k2.img.w), Math.round(k2.img.h)], W: k2.W, H: k2.H },
+        x,
+        backing,
+      }
+      if (PV_SHOTS) {
+        mkdirSync(PV_SHOTS, { recursive: true })
+        await page.screenshot({ path: join(PV_SHOTS, 'resize-zoomed-after.png') })
+      }
+      assert(inside(k2), `zoomed: past the rule after the shrink ${JSON.stringify(out.zoomed)}`)
+      // (its most at the new window: the room less its padding and one pixel a segment, mostScale)
+      assert(
+        k2.img.w <= k2.W - 2 * 8 - 2 * 10 - 1 + 1 && k2.img.h <= k2.H - 52 - 8 - 2 * 10 - 1 + 1,
+        `zoomed: not brought down to the new most ${JSON.stringify(out.zoomed)}`,
+      )
+      assert(Number.parseFloat(k2.pct) < Number.parseFloat(k1.pct), `zoomed: its size kept ${k1.pct} -> ${k2.pct}`)
+      assert(pvBacked(backing), `zoomed: not drawn again at its new size ${JSON.stringify(backing)}`)
+      assert(
+        x.cx > 0 && x.cx < k2.W && x.cy > 0 && x.cy < k2.H && x.hit,
+        `zoomed: its × out of reach ${JSON.stringify(x)}`,
+      )
+      await page.mouse.move(x.cx, x.cy)
+      await page.waitForTimeout(200)
+      await page.mouse.click(x.cx, x.cy)
+      await page.waitForTimeout(500)
+      assert(!(await pvKept(page)), 'zoomed: its × did not close it')
+      // (a panel at its opening size, at the window's corner, the window shrunk again: its place alone moved; then grown back:
+      // nothing moves)
+      const t0 = await pvKeep(page, 'left', 'table.1')
+      assert(t0?.img, 'table: not kept')
+      const t1 = await pvDragTo(page, 'br')
+      await page.setViewportSize({ width: 900, height: 600 })
+      await page.waitForTimeout(700)
+      const t2 = await pvKept(page)
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await page.waitForTimeout(700)
+      const t3 = await pvKept(page)
+      out.opening = {
+        before: { pct: t1.pct, box: t1.box },
+        shrunk: { pct: t2.pct, box: t2.box, W: t2.W, H: t2.H },
+        grown: { pct: t3.pct, box: t3.box },
+      }
+      if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'resize-opening-grown.png') })
+      assert(inside(t2) && t2.pct === t1.pct, `opening: ${JSON.stringify(out.opening)}`)
+      assert(
+        Math.abs(t3.box.left - t2.box.left) < 0.5 && Math.abs(t3.box.top - t2.box.top) < 0.5 && t3.pct === t2.pct,
+        `opening: moved as the window grew ${JSON.stringify(out.opening)}`,
+      )
+      await pvClose(page)
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+// ---------------------------------------------------------------- a kept panel both ways, and resized by its rim (ninth prototype)
+/** the kept panel's box inside the one rule (half a px for rounding) */
+const pvInside = (k) =>
+  k.box.left >= 8 - 0.5 && k.box.top >= 52 - 0.5 && k.box.right <= k.W - 8 + 0.5 && k.box.bottom <= k.H - 8 + 0.5
+/** which limit holds a kept panel at its most: 300 %, the room's height or its width (less its padding and margins) */
+const pvBound = (k) =>
+  k.pct === '300%' ? '300%' : k.img.h >= k.H - 80 - 3 ? 'height' : k.img.w >= k.W - 36 - 3 ? 'width' : null
+/** the kept panel's shorter side, its padding included */
+const pvSide = (k) => Math.min(k.box.right - k.box.left, k.box.bottom - k.box.top)
+/** the point 3 px outside the kept panel's edge or corner `edge` (n, s, e, w, nw, ne, sw, se), its box `b` */
+const pvRimPoint = (b, edge) => [
+  edge.includes('w') ? b.left - 3 : edge.includes('e') ? b.right + 3 : (b.left + b.right) / 2,
+  edge.includes('n') ? b.top - 3 : edge.includes('s') ? b.bottom + 3 : (b.top + b.bottom) / 2,
+]
+/** the corner `c` (nw, ne, sw, se) of a box */
+const pvCorner = (b, c) => [c.includes('w') ? b.left : b.right, c.includes('n') ? b.top : b.bottom]
+const pvDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+/** a mouse's drag from a to b in `steps` moves, as a person makes one */
+async function pvDragFromTo(page, a, b, steps = 14) {
+  await page.mouse.move(a[0], a[1], { steps: 3 })
+  await page.waitForTimeout(60)
+  await page.mouse.down()
+  await page.mouse.move(b[0], b[1], { steps })
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+}
+/** what a press at (x, y) reaches: the rim's zone, the ×, the chip, the panel or anything else */
+const pvHit = (page, x, y) =>
+  page.evaluate(
+    ([x, y]) => {
+      const e = document.elementFromPoint(x, y)
+      const rim = e?.closest('.axt-pv-rim')
+      if (rim) return `rim:${rim.dataset.axtEdge}`
+      return e?.closest('.axt-pv-x')
+        ? 'close'
+        : e?.closest('.axt-pv-chip')
+          ? 'chip'
+          : e?.closest('.axt-pv-kept')
+            ? 'panel'
+            : 'other'
+    },
+    [x, y],
+  )
+/** each corner of the rim, the window's corner a panel is parked at for a drag on it (its opposite corner there, the room before
+ *  it), and that opposite corner */
+const PV_PARK = { nw: 'br', ne: 'bl', sw: 'tr', se: 'tl' }
+const PV_OPP = { nw: 'se', ne: 'sw', sw: 'ne', se: 'nw' }
+/** each zone of the rim and the system's cursor on it */
+const PV_CURSOR = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+}
+await check(
+  'previews: a kept panel both ways about its default (the owner’s approved ninth prototype): per kind its least (its shorter side 96 px, or its opening size where its strip is under it, drawn at no more pixels than shown) and its most at 1400 x 900; under the default by a Ctrl-wheel and by -, the chip there in glass, its press and 0 back to the default; under reduced motion - at once; no zoom wheel left to the page',
+  async () => {
+    const out = { kinds: {} }
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      await pvWheelWatch(page)
+      for (const [side, dest] of [
+        ['right', 'figure.1'],
+        ['left', 'figure.1'],
+        ['left', 'table.1'],
+        ['right', 'section.2'],
+        ['right', 'equation.1'],
+        ['right', 'Hfootnote.1'],
+      ]) {
+        const k0 = await pvKeep(page, side, dest)
+        assert(k0?.img, `${side} ${dest}: not kept`)
+        await pvPinch(page, k0.img.left + k0.img.w / 2, k0.img.top + k0.img.h / 2, 60, 40, 600)
+        await pvSettled(page)
+        const lo = await pvKept(page)
+        const backing = await pvBacking(page)
+        await pvPinch(page, lo.img.left + lo.img.w / 2, lo.img.top + lo.img.h / 2, 80, -40, 600)
+        const hi = await pvKept(page)
+        const row = {
+          opened: k0.pct,
+          openedSide: Math.round(pvSide(k0)),
+          least: lo.pct,
+          leastSide: Math.round(pvSide(lo)),
+          leastPx: lo.px,
+          most: hi.pct,
+          by: pvBound(hi),
+        }
+        out.kinds[`${side} ${dest}`] = row
+        // (the least: its shorter side 96 px, a pixel a segment for rounding; or, where it opened under that, its opening size)
+        assert(
+          pvSide(k0) < 96 + 0.5
+            ? lo.pct === k0.pct && Math.abs(pvSide(lo) - pvSide(k0)) <= 1
+            : Math.abs(pvSide(lo) - 96) <= 2,
+          `${side} ${dest}: least ${JSON.stringify(row)}`,
+        )
+        assert(
+          pvBacked(backing),
+          `${side} ${dest}: at its least drawn at other pixels than shown ${JSON.stringify(backing)}`,
+        )
+        assert(row.by && pvInside(hi), `${side} ${dest}: most ${JSON.stringify(row)}`)
+        await pvClose(page)
+      }
+      // (under the default on the left's figure: three Ctrl-wheel notches out, settled, the chip glass with the pointer on the
+      // panel; its press back to the default, then - twice, then 0)
+      const f0 = await pvKeep(page, 'left', 'figure.1')
+      assert(f0?.img, 'left figure: not kept')
+      await pvPinch(page, f0.img.left + f0.img.w / 2, f0.img.top + f0.img.h / 2, 3, 40, 600)
+      await pvSettled(page)
+      const f1 = await pvKept(page)
+      const b1 = await pvBacking(page)
+      await page.mouse.move(f1.img.left + f1.img.w * 0.6, f1.img.top + f1.img.h * 0.85)
+      await page.waitForTimeout(1500)
+      const ghost = (await pvKept(page)).chip
+      out.under = { opened: f0.pct, under: f1.pct, w: [f0.img.w, f1.img.w], chip: ghost, px: f1.px, backing: b1 }
+      assert(f1.img.w < f0.img.w * 0.8 && ghost === 'ghost' && pvBacked(b1), `under ${JSON.stringify(out.under)}`)
+      const cb = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-chip').getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      })
+      await page.mouse.move(cb.x, cb.y)
+      await page.waitForTimeout(200)
+      await page.mouse.click(cb.x, cb.y)
+      await page.waitForTimeout(600)
+      const f2 = await pvKept(page)
+      out.press = { w: f2.img.w, pct: f2.pct, chip: f2.chip }
+      assert(
+        Math.abs(f2.img.w - f0.img.w) <= 1 && f2.pct === f0.pct && f2.chip === 'none',
+        `press ${JSON.stringify(out.press)}`,
+      )
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+      const keyTo = async (k) => {
+        await page.keyboard.press(k)
+        await page.waitForTimeout(400)
+        return (await pvKept(page)).img.w
+      }
+      const minus = await keyTo('-'),
+        minus2 = await keyTo('-'),
+        zero = await keyTo('0')
+      out.keys = { minus, minus2, zero }
+      assert(
+        Math.abs(minus - f0.img.w / 1.1) <= 2 &&
+          Math.abs(minus2 - f0.img.w / 1.21) <= 2 &&
+          Math.abs(zero - f0.img.w) <= 1,
+        `keys ${JSON.stringify(out.keys)}`,
+      )
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+      const before = (await pvKept(page)).img.w
+      await page.keyboard.press('-')
+      const at = (await pvKept(page)).img.w
+      out.reduced = { before, at }
+      assert(Math.abs(at - before / 1.1) <= 2, `reduced ${JSON.stringify(out.reduced)}`)
+      await page.keyboard.press('0')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await pvClose(page)
+      out.wheels = await page.evaluate(() => window.__zwn)
+      assert(out.wheels.all > 0 && out.wheels.open === 0, `a zoom wheel left to the page ${JSON.stringify(out.wheels)}`)
+      assert((await pvKept(page)) === null, 'a kept panel left')
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+await check(
+  'previews: a kept panel resized by its rim (the owner’s approved ninth prototype): each corner out to its most and in to its least, the opposite corner held to a pixel, its proportions kept, the chip glass under the default; each edge, the size following the pointer along its axis, the opposite edge’s midpoint held; drawn again at its size once released; the system’s cursor on each zone and held over the reader while a drag runs; a drag in a band never moves it, one inside never resizes it; from 8 px outside to 3 px inside each top corner a press reaches the rim alone (nothing closed, nothing reset), the × and the chip still take their own; the chip never woken from the rim; a touch on the rim does nothing; no drag reaches the page',
+  async () => {
+    const out = { corners: {}, edges: {} }
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      await pvWheelWatch(page)
+      // (each side rounded up to a whole pixel at each size: the two ratios within that rounding of each other, 1 the bound)
+      const ratioOff = (k, k0) => {
+        const r0 = k0.img.w / k0.img.h
+        return Math.abs(k.img.w / k.img.h - r0) / ((1 + r0) * (1 / k0.img.h + 1 / k.img.h))
+      }
+      for (const c of ['nw', 'ne', 'sw', 'se']) {
+        const k0 = await pvKeep(page, 'right', 'figure.1')
+        assert(k0?.img, `${c}: not kept`)
+        const kp = await pvDragTo(page, PV_PARK[c])
+        const fixed0 = pvCorner(kp.box, PV_OPP[c])
+        const p0 = pvRimPoint(kp.box, c)
+        const hit = await pvHit(page, p0[0], p0[1])
+        await pvDragFromTo(page, p0, [
+          p0[0] + (c.includes('w') ? -1200 : 1200),
+          p0[1] + (c.includes('n') ? -1200 : 1200),
+        ])
+        const hi = await pvKept(page)
+        await pvSettled(page)
+        const backing = await pvBacking(page)
+        const p1 = pvRimPoint(hi.box, c)
+        await pvDragFromTo(page, p1, [
+          p1[0] + (c.includes('w') ? 1500 : -1500),
+          p1[1] + (c.includes('n') ? 1500 : -1500),
+        ])
+        const lo = await pvKept(page)
+        await page.mouse.move(lo.img.left + lo.img.w * 0.6, lo.img.top + lo.img.h * 0.85)
+        await page.waitForTimeout(1500)
+        const chip = (await pvKept(page)).chip
+        const row = {
+          hit,
+          opened: k0.pct,
+          most: hi.pct,
+          by: pvBound(hi),
+          least: lo.pct,
+          leastBox: [Math.round(lo.box.right - lo.box.left), Math.round(lo.box.bottom - lo.box.top)],
+          fixed: [fixed0, pvCorner(hi.box, PV_OPP[c]), pvCorner(lo.box, PV_OPP[c])].map((p) => p.map(Math.round)),
+          ratioOff: [ratioOff(hi, kp), ratioOff(lo, kp)].map((x) => +x.toFixed(2)),
+          chip,
+          mostPx: hi.px,
+        }
+        out.corners[c] = row
+        assert(hit === `rim:${c}`, `${c}: the rim not hit 3 px outside ${JSON.stringify(row)}`)
+        assert(row.by && pvInside(hi), `${c}: dragged out, not at its most ${JSON.stringify(row)}`)
+        assert(
+          pvDist(pvCorner(hi.box, PV_OPP[c]), fixed0) <= 1 && pvDist(pvCorner(lo.box, PV_OPP[c]), fixed0) <= 1,
+          `${c}: the opposite corner moved ${JSON.stringify(row)}`,
+        )
+        assert(Math.abs(pvSide(lo) - 96) <= 2, `${c}: dragged in, not at its least ${JSON.stringify(row)}`)
+        assert(
+          row.ratioOff.every((x) => x <= 1),
+          `${c}: its proportions changed ${JSON.stringify(row)}`,
+        )
+        assert(chip === 'ghost', `${c}: under the default, chip ${chip}`)
+        assert(pvBacked(backing), `${c}: at its most not drawn again at its size ${JSON.stringify(backing)}`)
+        await pvClose(page)
+      }
+      for (const e of ['n', 's', 'e', 'w']) {
+        const k0 = await pvKeep(page, 'right', 'figure.1')
+        assert(k0?.img, `${e}: not kept`)
+        let k = await pvDragTo(page, { n: 'bl', s: 'tl', e: 'tl', w: 'tr' }[e])
+        // (away from the window's walls along the other axis, so that the held midpoint has room)
+        const m = [(k.box.left + k.box.right) / 2, (k.box.top + k.box.bottom) / 2]
+        await pvDragFromTo(page, m, e === 'n' || e === 's' ? [m[0] + 300, m[1]] : [m[0], m[1] + 120], 6)
+        k = await pvKept(page)
+        const midOf = (b) =>
+          e === 'n'
+            ? [(b.left + b.right) / 2, b.bottom]
+            : e === 's'
+              ? [(b.left + b.right) / 2, b.top]
+              : e === 'e'
+                ? [b.left, (b.top + b.bottom) / 2]
+                : [b.right, (b.top + b.bottom) / 2]
+        const m0 = midOf(k.box),
+          p = pvRimPoint(k.box, e)
+        const d = { n: [0, -90], s: [0, 90], e: [90, 0], w: [-90, 0] }[e]
+        await pvDragFromTo(page, p, [p[0] + d[0], p[1] + d[1]])
+        const k2 = await pvKept(page)
+        const m1 = midOf(k2.box)
+        const grew =
+          e === 'n' || e === 's'
+            ? k2.box.bottom - k2.box.top - (k.box.bottom - k.box.top)
+            : k2.box.right - k2.box.left - (k.box.right - k.box.left)
+        const row = { from: k.pct, to: k2.pct, mid: [m0, m1].map((q) => q.map((v) => +v.toFixed(1))), grew }
+        out.edges[e] = row
+        assert(pvDist(m0, m1) <= 1, `${e}: the opposite edge's midpoint moved ${JSON.stringify(row)}`)
+        assert(Math.abs(grew - 90) <= 2, `${e}: the size did not follow the pointer ${JSON.stringify(row)}`)
+        assert(ratioOff(k2, k) <= 1, `${e}: its proportions changed ${JSON.stringify(row)}`)
+        await pvClose(page)
+      }
+      // (the cursor on each zone, a little under the default so that the chip stands in its corner, in glass)
+      const c0 = await pvKeep(page, 'right', 'figure.1')
+      assert(c0?.img, 'cursor: not kept')
+      await pvPinch(page, c0.img.left + c0.img.w / 2, c0.img.top + c0.img.h / 2, 3, 40, 600)
+      // (in the window's middle: every zone and each top corner's diagonal inside the window)
+      const cm = await pvKept(page)
+      await pvDragFromTo(
+        page,
+        [(cm.box.left + cm.box.right) / 2, (cm.box.top + cm.box.bottom) / 2],
+        [cm.W / 2, (cm.H + 52) / 2],
+        6,
+      )
+      let k = await pvKept(page)
+      const scrolls = [await pvScrollTop(page, 'left'), await pvScrollTop(page, 'right')]
+      out.cursors = {}
+      for (const edge of Object.keys(PV_CURSOR)) {
+        const pt = pvRimPoint(k.box, edge)
+        await page.mouse.move(pt[0], pt[1], { steps: 2 })
+        await page.waitForTimeout(200)
+        const r = await page.evaluate(([x, y]) => {
+          const el = document.elementFromPoint(x, y)
+          return { cursor: getComputedStyle(el).cursor, edge: el.closest('.axt-pv-rim')?.dataset.axtEdge ?? null }
+        }, pt)
+        out.cursors[edge] = { ...r, chip: (await pvKept(page)).chip }
+      }
+      assert(
+        Object.entries(PV_CURSOR).every(
+          ([edge, cur]) => out.cursors[edge].edge === edge && out.cursors[edge].cursor === cur,
+        ),
+        `cursors ${JSON.stringify(out.cursors)}`,
+      )
+      assert(out.cursors.nw.chip === 'ghost', `the chip woke on the rim beside it: ${out.cursors.nw.chip}`)
+      // (from 8 px outside to 3 px inside each top corner, along its diagonal: the rim alone)
+      out.topCorners = {}
+      for (const [name, base, dir] of [
+        ['ne', [k.box.right, k.box.top], [-1, 1]],
+        ['nw', [k.box.left, k.box.top], [1, 1]],
+      ]) {
+        const hits = []
+        for (const t of [-8, -5, -2, 0, 2, 3]) hits.push(await pvHit(page, base[0] + dir[0] * t, base[1] + dir[1] * t))
+        out.topCorners[name] = hits
+      }
+      assert(
+        out.topCorners.ne.every((h) => h === 'rim:ne') && out.topCorners.nw.every((h) => h === 'rim:nw'),
+        `top corners ${JSON.stringify(out.topCorners)}`,
+      )
+      // (real presses 2 px inside each top corner: nothing closed, nothing reset; the × and the chip still take their own)
+      const pressed0 = await pvKept(page)
+      for (const pt of [
+        [k.box.right - 2, k.box.top + 2],
+        [k.box.left + 2, k.box.top + 2],
+      ]) {
+        await page.mouse.move(pt[0], pt[1], { steps: 2 })
+        await page.mouse.down()
+        await page.mouse.up()
+        await page.waitForTimeout(300)
+      }
+      const pressed1 = await pvKept(page)
+      const own = await page.evaluate(() => {
+        const at = (s) => {
+          const r = document.querySelector(`.axt-pv-kept:not([data-axt-out]) ${s}`).getBoundingClientRect()
+          return [r.left + r.width / 2, r.top + r.height / 2]
+        }
+        return { x: at('.axt-pv-x'), chip: at('.axt-pv-chip') }
+      })
+      out.presses = {
+        before: pressed0.pct,
+        after: pressed1?.pct ?? null,
+        x: await pvHit(page, ...own.x),
+        chip: await pvHit(page, ...own.chip),
+      }
+      assert(
+        pressed1 && pressed1.pct === pressed0.pct && out.presses.x === 'close' && out.presses.chip === 'chip',
+        `presses ${JSON.stringify(out.presses)}`,
+      )
+      // (a drag on the e band, the pointer then far to the panel's left over the page: its cursor held there and the reader's
+      // root marked while it runs, live; nothing marked after. The mark's cost: one style pass of the reader, read in the page)
+      k = await pvKept(page)
+      const pe = pvRimPoint(k.box, 'e')
+      await page.mouse.move(pe[0], pe[1], { steps: 2 })
+      await page.mouse.down()
+      const far = [k.box.left - 150, (k.box.top + k.box.bottom) / 2]
+      await page.mouse.move(far[0], far[1], { steps: 6 })
+      const held = await page.evaluate(([x, y]) => {
+        const el = document.elementFromPoint(x, y)
+        return {
+          on: el.closest('.axt-pv-kept') ? 'panel' : el.tagName,
+          cursor: getComputedStyle(el).cursor,
+          mark: document.querySelector('.axt-reader')?.dataset.axtResizing ?? null,
+          chip: document.querySelector('.axt-pv-kept:not([data-axt-out])')?.dataset.axtChip ?? null,
+        }
+      }, far)
+      await page.mouse.up()
+      await page.waitForTimeout(300)
+      held.after = await page.evaluate(() => document.querySelector('.axt-reader')?.dataset.axtResizing ?? null)
+      held.markMs = await page.evaluate(() => {
+        const r = document.querySelector('.axt-reader')
+        const far = document.querySelector('#left .page')
+        getComputedStyle(far).cursor
+        const t0 = performance.now()
+        r.dataset.axtResizing = 'ew-resize'
+        getComputedStyle(far).cursor
+        const t1 = performance.now()
+        delete r.dataset.axtResizing
+        getComputedStyle(far).cursor
+        return [+(t1 - t0).toFixed(2), +(performance.now() - t1).toFixed(2)]
+      })
+      out.held = held
+      assert(
+        held.on !== 'panel' &&
+          held.cursor === 'ew-resize' &&
+          held.mark === 'ew-resize' &&
+          held.chip === 'live' &&
+          held.after === null,
+        `held ${JSON.stringify(held)}`,
+      )
+      // (a drag on the e band across its axis: nothing moves or grows; a drag inside: moved at its size)
+      await page.waitForTimeout(1500)
+      k = await pvKept(page)
+      const pb = pvRimPoint(k.box, 'e')
+      await pvDragFromTo(page, pb, [pb[0], pb[1] + 80], 6)
+      const kb = await pvKept(page)
+      const mid = [(kb.box.left + kb.box.right) / 2, (kb.box.top + kb.box.bottom) / 2]
+      await pvDragFromTo(page, mid, [mid[0] - 80, mid[1] + 40], 6)
+      const ki = await pvKept(page)
+      const boxOf = (q) => [q.box.left, q.box.top, q.box.right - q.box.left, q.box.bottom - q.box.top].map(Math.round)
+      out.band = { before: boxOf(k), band: boxOf(kb), inside: boxOf(ki) }
+      assert(
+        out.band.band.every((v, i) => v === out.band.before[i]),
+        `a drag in the band moved or resized it ${JSON.stringify(out.band)}`,
+      )
+      assert(
+        out.band.inside[0] === out.band.band[0] - 80 &&
+          out.band.inside[1] === out.band.band[1] + 40 &&
+          out.band.inside[2] === out.band.band[2] &&
+          out.band.inside[3] === out.band.band[3],
+        `a drag inside did not move it at its size ${JSON.stringify(out.band)}`,
+      )
+      // (a touch on the rim: nothing)
+      out.touch = await page.evaluate(() => {
+        const pv = document.querySelector('.axt-pv-kept:not([data-axt-out])')
+        const rim = pv.querySelector('.axt-pv-rim[data-axt-edge="se"]')
+        const r0 = pv.getBoundingClientRect()
+        const p = (type, x, y) =>
+          rim.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 21,
+              pointerType: 'touch',
+              isPrimary: true,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+            }),
+          )
+        p('pointerdown', r0.right + 3, r0.bottom + 3)
+        p('pointermove', r0.right + 63, r0.bottom + 63)
+        p('pointerup', r0.right + 63, r0.bottom + 63)
+        const r1 = pv.getBoundingClientRect()
+        return { before: [r0.left, r0.top, r0.width, r0.height], after: [r1.left, r1.top, r1.width, r1.height] }
+      })
+      assert(
+        out.touch.after.every((v, i) => Math.abs(v - out.touch.before[i]) < 0.5),
+        `a touch on the rim ${JSON.stringify(out.touch)}`,
+      )
+      // (no drag reached the page: no selection made, neither pane scrolled, the page not zoomed, no zoom wheel left to it)
+      out.page = {
+        scrolls: [scrolls, [await pvScrollTop(page, 'left'), await pvScrollTop(page, 'right')]],
+        selection: await page.evaluate(() => getSelection()?.toString().length ?? 0),
+        vv: (await pvKept(page)).vv,
+        wheels: await page.evaluate(() => window.__zwn),
+      }
+      assert(
+        out.page.scrolls[0].every((v, i) => v === out.page.scrolls[1][i]) &&
+          out.page.selection === 0 &&
+          out.page.vv === 1 &&
+          out.page.wheels.open === 0,
+        `the page reached ${JSON.stringify(out.page)}`,
+      )
+      await pvClose(page)
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+await check(
+  'previews: a kept panel in a window smaller than its default: brought down to what fits, under the default, to its least at the lowest, its × in reach and closing it; grown back nothing grows, and the chip offers the default again',
+  async () => {
+    const out = {}
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      const k0 = await pvKeep(page, 'right', 'figure.1')
+      assert(k0?.img, 'figure: not kept')
+      const w0 = k0.box.right - k0.box.left,
+        h0 = k0.box.bottom - k0.box.top
+      // (a window whose room is four fifths of the panel's default each way)
+      await page.setViewportSize({ width: Math.round(w0 * 0.8 + 16), height: Math.round(h0 * 0.8 + 60) })
+      await page.waitForTimeout(900)
+      await pvSettled(page).catch(() => {})
+      const k1 = await pvKept(page)
+      const backing = await pvBacking(page)
+      // (a window under its least: 160 x 170)
+      await page.setViewportSize({ width: 160, height: 170 })
+      await page.waitForTimeout(900)
+      const k2 = await pvKept(page)
+      const x = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-x').getBoundingClientRect()
+        const cx = r.left + r.width / 2,
+          cy = r.top + r.height / 2
+        return {
+          box: [r.left, r.top, r.right, r.bottom],
+          cx,
+          cy,
+          hit: !!document.elementFromPoint(cx, cy)?.closest('.axt-pv-x'),
+        }
+      })
+      out.smaller = {
+        opened: k0.pct,
+        fit: k1.pct,
+        box: [Math.round(w0), Math.round(h0)],
+        W: k1.W,
+        H: k1.H,
+        inside: pvInside(k1),
+      }
+      out.tiny = { pct: k2.pct, side: Math.round(pvSide(k2)), box: k2.box, x }
+      assert(
+        Number.parseFloat(k1.pct) < Number.parseFloat(k0.pct) && pvInside(k1),
+        `smaller ${JSON.stringify(out.smaller)}`,
+      )
+      assert(pvBacked(backing), `smaller: not drawn again at its size ${JSON.stringify(backing)}`)
+      assert(Math.abs(pvSide(k2) - 96) <= 2, `tiny: not at its least ${JSON.stringify(out.tiny)}`)
+      assert(
+        x.box[0] >= 0 && x.box[1] >= 0 && x.box[2] <= 160 && x.box[3] <= 170 && x.hit,
+        `tiny: its × out of reach ${JSON.stringify(out.tiny)}`,
+      )
+      // (grown back: nothing grows; the chip glass on the panel under the default, its press back to it)
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await page.waitForTimeout(900)
+      const k3 = await pvKept(page)
+      await page.mouse.move(k3.img.left + k3.img.w / 2, k3.img.top + k3.img.h / 2 + 10)
+      await page.waitForTimeout(400)
+      const chip = (await pvKept(page)).chip
+      await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-chip').click())
+      await page.waitForTimeout(700)
+      const k4 = await pvKept(page)
+      out.grown = { pct: k3.pct, chip, pressed: k4.pct }
+      assert(k3.pct === k2.pct && chip === 'ghost' && k4.pct === k0.pct, `grown ${JSON.stringify(out.grown)}`)
+      // (its × closes it, in a window under its least as anywhere)
+      await page.setViewportSize({ width: 160, height: 170 })
+      await page.waitForTimeout(900)
+      if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'tiny-window.png') })
+      const x2 = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-x').getBoundingClientRect()
+        return [r.left + r.width / 2, r.top + r.height / 2]
+      })
+      await page.mouse.move(x2[0], x2[1])
+      await page.waitForTimeout(200)
+      await page.mouse.click(x2[0], x2[1])
+      await page.waitForTimeout(500)
+      assert(!(await pvKept(page)), 'tiny: its × did not close it')
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
+// (AXT_SHOTS=<dir>: the kept panel's shots in the cases of the approved prototype's own, at its window, 1512 x 818 at 2x: the
+// section window's chip in its three states and the whole panel, light and dark; the figure and the table zoomed to their most
+// from each pane, light, and from the right dark; the note at its most at 1512 and at 2560 x 1440; the narrow sheet, dark)
+await check('previews: the kept panel’s zoom shot beside the approved prototype’s cases (AXT_SHOTS)', async () => {
+  if (!PV_SHOTS) return 'skipped: no AXT_SHOTS'
+  mkdirSync(PV_SHOTS, { recursive: true })
+  const shot = (page, name, clip) => page.screenshot({ path: join(PV_SHOTS, `${name}.png`), ...(clip ? { clip } : {}) })
+  const dark = (page) => page.evaluate(() => window.__c.controller.setPrefs({ theme: 'dark', dim: true }))
+  const light = (page) => page.evaluate(() => window.__c.controller.setPrefs({ theme: 'light', dim: false }))
+  const most = async (page, side, dest) => {
+    const k0 = await pvKeep(page, side, dest)
+    if (!k0?.img) throw new Error(`${side} ${dest}: not kept`)
+    await pvPinch(page, k0.img.left + k0.img.w / 2, k0.img.top + k0.img.h / 2, 60, -40, 900)
+    return pvKept(page)
+  }
+  const out = {}
+  const wide = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 1512, height: 818 }, dpr: 2 })
+  try {
+    const { page } = wide
+    for (const theme of ['light', 'dark']) {
+      if (theme === 'dark') await dark(page)
+      // (the section window, zoomed a little past its opening size, its chip in each state)
+      const k0 = await pvKeep(page, 'right', 'section.2')
+      await pvPinch(page, k0.img.left + k0.img.w * 0.7, k0.img.top + k0.img.h * 0.7, 3, -40, 700)
+      const k = await pvKept(page)
+      const strip = {
+        x: k.box.left - 8,
+        y: k.box.top - 8,
+        width: Math.min(k.box.right - k.box.left + 16, 774),
+        height: 64,
+      }
+      // (live: a gesture kept running by wheels of no net change, every 40 ms, while the shot is taken)
+      await page.evaluate(() => {
+        const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+        const r = kv.getBoundingClientRect()
+        let d = 0.5
+        window.__live = setInterval(() => {
+          d = -d
+          kv.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: d,
+              ctrlKey: true,
+              bubbles: true,
+              cancelable: true,
+              clientX: r.left + r.width / 2,
+              clientY: r.top + r.height / 2,
+            }),
+          )
+        }, 40)
+      })
+      await page.mouse.move(k.box.right - 30, k.box.bottom - 30)
+      await page.waitForTimeout(300)
+      const live = (await pvKept(page)).chip
+      await shot(page, `section-${theme}-live`, strip)
+      await page.evaluate(() => clearInterval(window.__live))
+      await page.waitForTimeout(1600)
+      const ghost = (await pvKept(page)).chip
+      await shot(page, `section-${theme}-ghost`, strip)
+      await shot(page, `section-${theme}-panel`, {
+        x: k.box.left - 20,
+        y: k.box.top - 20,
+        width: k.box.right - k.box.left + 40,
+        height: k.box.bottom - k.box.top + 40,
+      })
+      const c = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv-kept .axt-pv-chip').getBoundingClientRect()
+        return { x: r.right + 16, y: r.top + r.height / 2 + 8 }
+      })
+      await page.mouse.move(c.x, c.y)
+      await page.waitForTimeout(300)
+      const awake = (await pvKept(page)).chip
+      await shot(page, `section-${theme}-awake`, strip)
+      out[`section ${theme}`] = { pct: k.pct, live, ghost, awake }
+      await pvClose(page)
+      // (the figure and the table at their most, from the left pane and from the right)
+      for (const dest of ['figure.1', 'table.1'])
+        for (const side of theme === 'light' ? ['left', 'right'] : ['right']) {
+          const m = await most(page, side, dest)
+          await page.mouse.move(m.box.right - 30, m.box.bottom - 30)
+          await page.waitForTimeout(300)
+          await shot(page, `grow-${dest.split('.')[0]}-${side}-${theme}`)
+          out[`grow ${dest} ${side} ${theme}`] = {
+            pct: m.pct,
+            img: [Math.round(m.img.w), Math.round(m.img.h)],
+            px: m.px,
+          }
+          await pvClose(page)
+        }
+    }
+    await light(page)
+    const n = await most(page, 'right', 'Hfootnote.1')
+    await page.mouse.move(n.box.right - 30, n.box.bottom - 30)
+    await page.waitForTimeout(300)
+    await shot(page, 'small-note-1512')
+    out['note 1512'] = { pct: n.pct }
+  } finally {
+    await wide.context.close()
+  }
+  const big = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 2560, height: 1440 } })
+  try {
+    const n = await most(big.page, 'right', 'Hfootnote.1')
+    await big.page.mouse.move(n.box.right - 30, n.box.bottom - 30)
+    await big.page.waitForTimeout(300)
+    await shot(big.page, 'small-note-2560')
+    out['note 2560'] = { pct: n.pct }
+  } finally {
+    await big.context.close()
+  }
+  const narrow = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 390, height: 844 }, dpr: 2 })
+  try {
+    await dark(narrow.page)
+    const f = await pvCentre(narrow.page, pvSel('right', 'figure.1'))
+    await narrow.page.mouse.click(f.x, f.y)
+    await narrow.page.waitForTimeout(900)
+    await shot(narrow.page, 'narrow-sheet-dark')
+  } finally {
+    await narrow.context.close()
+  }
+  return out
+})
+// (AXT_SHOTS=<dir>: the kept panel both ways and its rim in the approved ninth prototype's own cases, at its window, 1512 x 818
+// at 2x, light and dark: the right's figure parked at the window's bottom-right, its nw corner dragged out to its most and in to
+// its least (the chip under the default, in glass), the least close up; an edge (e) dragged out 90 px, the held midpoint marked;
+// the chip under the default after a pinch out; the note at its least)
+await check(
+  'previews: the kept panel both ways and its rim shot beside the approved ninth prototype’s cases (AXT_SHOTS)',
+  async () => {
+    if (!PV_SHOTS) return 'skipped: no AXT_SHOTS'
+    mkdirSync(PV_SHOTS, { recursive: true })
+    const shot = (page, name, clip) =>
+      page.screenshot({ path: join(PV_SHOTS, `${name}.png`), ...(clip ? { clip } : {}) })
+    const around = (k, m = 30) => ({
+      x: Math.max(0, k.box.left - m),
+      y: Math.max(0, k.box.top - m),
+      width: Math.min(k.W, k.box.right + m) - Math.max(0, k.box.left - m),
+      height: Math.min(k.H, k.box.bottom + m) - Math.max(0, k.box.top - m),
+    })
+    const marker = (page, x, y) =>
+      page.evaluate(
+        ([x, y]) => {
+          const m = document.createElement('div')
+          m.id = '__mk'
+          Object.assign(m.style, {
+            position: 'fixed',
+            left: `${x - 5}px`,
+            top: `${y - 5}px`,
+            width: '10px',
+            height: '10px',
+            borderRadius: '50%',
+            background: 'rgb(230 30 60 / 0.85)',
+            boxShadow: '0 0 0 1.5px white',
+            zIndex: 9999,
+            pointerEvents: 'none',
+          })
+          document.body.append(m)
+        },
+        [x, y],
+      )
+    const unmark = (page) => page.evaluate(() => document.getElementById('__mk')?.remove())
+    const out = {}
+    const wide = await chromeLaid('s5-links', { ui: 'zh-CN' }, { viewport: { width: 1512, height: 818 }, dpr: 2 })
+    try {
+      const { page } = wide
+      for (const theme of ['light', 'dark']) {
+        if (theme === 'dark') await page.evaluate(() => window.__c.controller.setPrefs({ theme: 'dark', dim: true }))
+        // (the nw corner out to the most, then in to the least)
+        const k0 = await pvKeep(page, 'right', 'figure.1')
+        if (!k0?.img) throw new Error(`${theme}: figure not kept`)
+        const kp = await pvDragTo(page, 'br')
+        const p0 = pvRimPoint(kp.box, 'nw')
+        await pvDragFromTo(page, p0, [p0[0] - 1200, p0[1] - 1200])
+        await pvSettled(page)
+        let k = await pvKept(page)
+        await page.mouse.move(k.img.left + k.img.w * 0.5, k.img.top + k.img.h * 0.6)
+        await page.waitForTimeout(1500)
+        await shot(page, `rim-most-nw-${theme}`)
+        out[`most ${theme}`] = k.pct
+        const p1 = pvRimPoint(k.box, 'nw')
+        await pvDragFromTo(page, p1, [p1[0] + 1500, p1[1] + 1500])
+        await pvSettled(page)
+        k = await pvKept(page)
+        await page.mouse.move(k.img.left + k.img.w * 0.6, k.img.top + k.img.h * 0.85)
+        await page.waitForTimeout(1500)
+        await shot(page, `rim-least-nw-${theme}`)
+        await shot(page, `rim-least-close-${theme}`, around(k, 17))
+        out[`least ${theme}`] = { pct: k.pct, chip: k.chip, box: [k.box.right - k.box.left, k.box.bottom - k.box.top] }
+        await pvClose(page)
+        // (an edge: e, 90 px out, the panel's opposite midpoint marked)
+        await pvKeep(page, 'right', 'figure.1')
+        k = await pvDragTo(page, 'tl')
+        const m = [(k.box.left + k.box.right) / 2, (k.box.top + k.box.bottom) / 2]
+        await pvDragFromTo(page, m, [m[0], m[1] + 120], 6)
+        k = await pvKept(page)
+        const pe = pvRimPoint(k.box, 'e')
+        await pvDragFromTo(page, pe, [pe[0] + 90, pe[1]])
+        await pvSettled(page)
+        const ke = await pvKept(page)
+        await marker(page, ke.box.left, (ke.box.top + ke.box.bottom) / 2)
+        await page.mouse.move(ke.img.left + ke.img.w * 0.5, ke.img.top + ke.img.h * 0.6)
+        await page.waitForTimeout(400)
+        await shot(page, `rim-edge-e-${theme}`)
+        await unmark(page)
+        out[`edge ${theme}`] = { from: k.pct, to: ke.pct }
+        await pvClose(page)
+        // (the chip under the default: a pinch out, the pointer on the panel away from the chip)
+        const c0 = await pvKeep(page, 'right', 'figure.1')
+        await pvPinch(page, c0.img.left + c0.img.w / 2, c0.img.top + c0.img.h / 2, 3, 40, 600)
+        await pvSettled(page)
+        k = await pvKept(page)
+        await page.mouse.move(k.img.left + k.img.w * 0.6, k.img.top + k.img.h * 0.85)
+        await page.waitForTimeout(1500)
+        k = await pvKept(page)
+        await shot(page, `chip-under-${theme}`, around(k))
+        out[`under ${theme}`] = { opened: c0.pct, pct: k.pct, chip: k.chip }
+        await pvClose(page)
+        // (the note at its least: its opening size)
+        const n0 = await pvKeep(page, 'right', 'Hfootnote.1')
+        await pvPinch(page, n0.img.left + n0.img.w / 2, n0.img.top + n0.img.h / 2, 20, 40, 600)
+        k = await pvKept(page)
+        await page.mouse.move(k.img.left + k.img.w * 0.5, k.img.top + k.img.h * 0.5)
+        await page.waitForTimeout(1500)
+        k = await pvKept(page)
+        await shot(page, `note-least-${theme}`, around(k))
+        out[`note ${theme}`] = { opened: n0.pct, least: k.pct, chip: k.chip }
+        await pvClose(page)
+      }
+    } finally {
+      await wide.context.close()
+    }
+    return out
+  },
+)
+
+await check(
+  'previews: no hover (a touch device at a wide window, its primary pointer coarse): a tap opens the sheet, not a popover, and does not jump',
+  async () => {
+    const { page, context, errors } = await chromeLaid(
+      's5-links',
+      { ui: 'zh-CN' },
+      { touch: true, viewport: { width: 1280, height: 800 } },
+    )
+    try {
+      const hoverNone = await page.evaluate(() => matchMedia('(hover: none)').matches)
+      const f = await pvCentre(page, pvSel('right', 'figure.1'))
+      await page.touchscreen.tap(f.x, f.y)
+      await page.waitForTimeout(800)
+      const got = await page.evaluate(() => ({
+        sheet: !!document.querySelector('dialog.axt-sheet[open]'),
+        popover: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+        n: history.state?.axt?.n ?? 0,
+      }))
+      if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'nohover-sheet.png') })
+      assert(hoverNone && got.sheet && !got.popover && got.n === 0, JSON.stringify({ hoverNone, got }))
+      assert(!errors.length, errors.join('; '))
+      return { hoverNone, ...got }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: dark (the dimmed page: a crop inverted on its ground, the card raised), reduced motion (no rise in the preview’s animation), the card’s scrolled text fading at both ends as a reader meets it',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      // (the card of entry [3], long enough to scroll: the wheel over its text, both ends fading by position)
+      await pvHover(page, pvSel('right', 'cite.c'))
+      const at = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv [data-axt-scrolls]').getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      })
+      await page.mouse.move(at.x, at.y, { steps: 2 })
+      await page.mouse.wheel(0, 30)
+      await page.waitForTimeout(400)
+      const fades = await page.evaluate(() => {
+        const s = document.querySelector('.axt-pv [data-axt-scrolls]')
+        return {
+          ft: Number(s.style.getPropertyValue('--axt-ft')),
+          fb: Number(s.style.getPropertyValue('--axt-fb')),
+          tab: s.tabIndex,
+          page: document.getElementById('right').scrollTop,
+        }
+      })
+      if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'card-fades.png') })
+      assert(fades.ft > 0 && fades.fb > 0 && fades.tab === 0, `the fades ${JSON.stringify(fades)}`)
+      // (dark: the reader's pages dimmed)
+      await page.evaluate(() => document.documentElement.setAttribute('data-axt-dim', ''))
+      await pvHover(page, pvSel('right', 'figure.1'), 1200)
+      const dark = await page.evaluate(() => ({
+        filter: getComputedStyle(document.querySelector('.axt-pv .axt-pv-crop')).filter,
+        ground: getComputedStyle(document.querySelector('.axt-pv')).backgroundColor,
+      }))
+      assert(/invert/.test(dark.filter) && /29, 29, 29/.test(dark.ground), `dark ${JSON.stringify(dark)}`)
+      await page.evaluate(() => document.documentElement.removeAttribute('data-axt-dim'))
+      // (reduced motion: the preview appears by its opacity alone)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.mouse.move(2, 300)
+      await page.waitForTimeout(900)
+      const c = await pvCentre(page, pvSel('right', 'cite.d'))
+      await page.mouse.move(c.x, c.y)
+      const frames = await page.evaluate(
+        () =>
+          new Promise((done) => {
+            const look = () => {
+              const pv = document.querySelector('.axt-pv:not([data-axt-out])')
+              const a = pv?.getAnimations()[0]
+              if (pv && a)
+                done(
+                  a.effect
+                    .getKeyframes()
+                    .map((k) =>
+                      Object.keys(k).filter((x) => !['offset', 'easing', 'composite', 'computedOffset'].includes(x)),
+                    ),
+                )
+              else if (pv) done([])
+              else requestAnimationFrame(look)
+            }
+            look()
+          }),
+      )
+      assert(
+        frames.flat().every((p) => p === 'opacity'),
+        `reduced motion keyframes ${JSON.stringify(frames)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return { fades, dark, frames }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: a hover sweep over every link fetches at most one part a target page, and nothing from any other origin',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const asked = []
+    page.on('request', (r) => asked.push(r.url()))
+    try {
+      const before = violations.length
+      for (const side of ['left', 'right'])
+        for (const dest of [
+          ...Object.keys(ENTRY),
+          'figure.1',
+          'table.1',
+          'equation.1',
+          'section.2',
+          'Hfootnote.1',
+          'theorem.1',
+        ])
+          await pvHover(page, pvSel(side, dest), 500)
+      const parts = asked.filter((u) => /\.part(\?|$)|\/part\//.test(u))
+      const twice = parts.filter((u, i) => parts.indexOf(u) !== i)
+      const other = asked.filter(
+        (u) => !u.startsWith(server.origin) && !u.startsWith('blob:') && !u.startsWith('data:'),
+      )
+      assert(!twice.length && !other.length && violations.length === before, JSON.stringify({ twice, other }))
+      assert(!errors.length, errors.join('; '))
+      return { requests: asked.length, parts: parts.length }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: a jump’s room above its point is taken where the paper lets it: a point at the last page’s foot lands inside the view on either pane (s5-links)',
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 1 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), indexOf['s5-links'].original)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      const got = []
+      for (const side of ['left', 'right'])
+        got.push(
+          await page.evaluate(async (side) => {
+            const p = window.__h.panes
+            const n = 6,
+              y = 10
+            p.goTo({ page: n, dest: [null, { name: 'XYZ' }, 72, y, null] }, { side, keyboard: false, room: 72 })
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+            const c = p.containerOf(side),
+              el = p.pageElement(side, n),
+              b = el && p.boxOf(side, n, [72, y, 72, y])
+            if (!el || !b) return { side, none: true }
+            const at = el.getBoundingClientRect().top + el.clientTop + b.top - c.getBoundingClientRect().top
+            return {
+              side,
+              at: Math.round(at),
+              view: c.clientHeight,
+              top: c.scrollTop,
+              max: c.scrollHeight - c.clientHeight,
+            }
+          }, side),
+        )
+      assert(
+        got.every((g) => !g.none && g.at >= 0 && g.at <= g.view),
+        `a point at the paper's end out of view: ${JSON.stringify(got)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return got
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: no way back without a jump:a page opened, scrolled, left alone and reloaded holds no reader state on its history entry and shows no capsule',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      await page.mouse.move(900, 400)
+      for (let i = 0; i < 5; i++) {
+        await page.mouse.wheel(0, 400)
+        await page.waitForTimeout(200)
+      }
+      await page.waitForTimeout(3000)
+      const s1 = await page.evaluate(() => ({
+        axt: history.state?.axt ?? null,
+        capsule: !!document.querySelector('button.back'),
+      }))
+      await page.reload()
+      await page.evaluate(([n, x]) => window.__c.open(n, x), ['s5-links', { ui: 'zh-CN' }])
+      await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 25_000)
+      await page.waitForTimeout(1500)
+      const s2 = await page.evaluate(() => ({
+        axt: history.state?.axt ?? null,
+        capsule: !!document.querySelector('button.back'),
+      }))
+      assert(!s1.axt && !s1.capsule && !s2.axt && !s2.capsule, JSON.stringify({ s1, s2 }))
+      assert(!errors.length, errors.join('; '))
+      return { s1, s2 }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'previews: the landing on the target with a still pointer, the hover lighting nothing that slides under it; a pointer moved at 100 ms leaves the band at strength at 800 ms; the return alike; a wheel under a still pointer lights what comes under it, as before',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const lights = () =>
+      page.evaluate(() => {
+        const land = [...document.querySelectorAll('.axt-land')]
+        return {
+          land: land.length,
+          opacity: land.length ? Math.max(...land.map((e) => Number(getComputedStyle(e).opacity))) : 0,
+          hover: document.querySelectorAll('.axt-hl:not(.axt-land)').length,
+        }
+      })
+    try {
+      const out = {}
+      // (a press, the pointer left where it was: the panes scroll under it)
+      const c = await pvCentre(page, pvSel('right', 'cite.c'))
+      await page.mouse.move(c.x, c.y)
+      await page.waitForTimeout(400)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(400)
+      out.still = await lights()
+      await page.waitForTimeout(1700)
+      out.stillAfter = await lights()
+      assert(out.still.land > 0 && out.still.hover === 0, `a press, still pointer: ${JSON.stringify(out.still)}`)
+      assert(
+        out.stillAfter.land === 0 && out.stillAfter.hover === 0,
+        `the landing ended, the pointer still: ${JSON.stringify(out.stillAfter)}`,
+      )
+      // (the return with the pointer still on the capsule: the place left lit, nothing hovered)
+      await page.locator('button.back:not([data-out])').first().click()
+      await page.waitForTimeout(400)
+      out.back = await lights()
+      assert(out.back.land > 0 && out.back.hover === 0, `the return: ${JSON.stringify(out.back)}`)
+      await page.waitForTimeout(1800)
+      // (a press, the pointer moved 100 ms after: the band still at strength at 800 ms, the hover off while it runs)
+      const d = await pvCentre(page, pvSel('right', 'cite.b'))
+      await page.mouse.move(d.x, d.y)
+      await page.waitForTimeout(400)
+      await page.mouse.down()
+      await page.mouse.up()
+      await page.waitForTimeout(100)
+      await page.mouse.move(d.x + 40, d.y + 120, { steps: 3 })
+      await page.waitForTimeout(700)
+      out.moved = await lights()
+      assert(
+        out.moved.land > 0 && out.moved.opacity > 0.05 && out.moved.hover === 0,
+        `moved at 100 ms, read at 800: ${JSON.stringify(out.moved)}`,
+      )
+      await page.waitForTimeout(1400)
+      await page.mouse.move(d.x + 44, d.y + 124)
+      await page.waitForTimeout(200)
+      out.after = await lights()
+      await page.locator('button.back:not([data-out])').first().click()
+      await page.waitForTimeout(2200)
+      // (a wheel under a still pointer: today's rule, what comes under it lit)
+      const e = await pvCentre(page, '#right .page')
+      await page.mouse.move(e.x, e.y)
+      await page.waitForTimeout(300)
+      await page.mouse.wheel(0, 120)
+      await page.waitForTimeout(500)
+      out.wheel = await lights()
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'landing-envelope: the landing band’s opacity over time after a press (a reading, no assertion): at 0, 300, 650, 1000 and 1700 ms, the pointer still and moved at 100 ms',
+  async () => {
+    const { page, context } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const out = {}
+    try {
+      for (const [how, dest] of [
+        ['still', 'cite.c'],
+        ['moved', 'cite.b'],
+      ]) {
+        const c = await pvCentre(page, pvSel('right', dest))
+        await page.mouse.move(c.x, c.y)
+        await page.waitForTimeout(400)
+        const samples = page.evaluate(
+          () =>
+            new Promise((done) => {
+              const t0 = performance.now()
+              const at = [0, 300, 650, 1000, 1700]
+              const got = []
+              const look = () => {
+                const t = performance.now() - t0
+                while (at.length && t >= at[0]) {
+                  const land = [...document.querySelectorAll('.axt-land')]
+                  got.push([
+                    at.shift(),
+                    land.length ? Math.max(...land.map((e) => Number(getComputedStyle(e).opacity))) : 0,
+                  ])
+                }
+                if (at.length) requestAnimationFrame(look)
+                else done(got)
+              }
+              requestAnimationFrame(look)
+            }),
+        )
+        await page.mouse.down()
+        await page.mouse.up()
+        if (how === 'moved') {
+          await page.waitForTimeout(100)
+          await page.mouse.move(c.x + 40, c.y + 120, { steps: 3 })
+        }
+        out[how] = (await samples).map(([t, o]) => `${t}:${Math.round(o * 100) / 100}`).join(' ')
+        await page.waitForTimeout(400)
+        await page.locator('button.back:not([data-out])').first().click()
+        await page.waitForTimeout(2200)
+      }
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'preview-waits: the probe of waits (a reading, no assertion): each link of the paper hovered once from the left pane and the right, the time from the pointer’s entry to its preview shown, by kind',
+  async () => {
+    const { page, context } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const times = {}
+    try {
+      for (const side of ['left', 'right'])
+        for (const dest of [...Object.keys(ENTRY), 'figure.1', 'table.1', 'equation.1', 'section.2', 'Hfootnote.1']) {
+          await page.mouse.move(2, 300)
+          await page.waitForTimeout(700)
+          const c = await pvCentre(page, pvSel(side, dest))
+          const t0 = await page.evaluate(() => performance.now())
+          await page.mouse.move(c.x, c.y)
+          const t1 = await page
+            .waitForFunction(
+              () => (document.querySelector('.axt-pv:not([data-axt-out])') ? performance.now() : 0),
+              null,
+              { timeout: 5000, polling: 'raf' },
+            )
+            .then(
+              (h) => h.jsonValue(),
+              () => null,
+            )
+          const kind = dest.split('.')[0]
+          times[kind] = [...(times[kind] ?? []), t1 === null ? null : Math.round(t1 - t0)]
+        }
+      const all = Object.values(times)
+        .flat()
+        .filter((x) => x !== null)
+        .sort((a, b) => a - b)
+      const q = (p) => all[Math.min(all.length - 1, Math.floor(p * all.length))]
+      return {
+        byKind: times,
+        p50: q(0.5),
+        p95: q(0.95),
+        past280: all.filter((x) => x > 280 + 50).length,
+        of: all.length,
+      }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// ---------------------------------------------------------------- show, disturb, show again (link previews, as a class)
+// Each kind of preview on each pane with its target in view, on a near page and on a far one (s5-links' links on pages 1, 2, 5
+// and 6: PV_ROWS) is shown; then after each disturbance of PV_DISTURB it is shown again at its own link, with nothing left
+// behind: no preview's surface and no kept panel in the document once the pointer has left, and as many listeners on the window,
+// the document and both panes' scrollers (Chromium's own count, DOMDebugger.getEventListeners) as after the first shows. Where
+// each target stood at its first show is read from its pane (in view; out of it and drawn; parked off the view; not drawn) and
+// printed with the time from the pointer's entry to the preview shown (AXT_PV_TABLE=<path> writes the table). A
+// new kind or a new disturbance is one row. "Nothing" is only ever a link whose target the head states none of (its jump kept).
+/** [kind, destination, the page its link stands on, where the target stands from there] */
+const PV_ROWS = [
+  ['card', 'cite.b', 6, 'view'],
+  ['card', 'cite.a', 5, 'near'],
+  ['card', 'cite.a', 1, 'far'],
+  ['figure', 'figure.1', 1, 'view'],
+  ['figure', 'figure.1', 2, 'near'],
+  ['figure', 'figure.1', 5, 'far'],
+  ['figure', 'figure.2', 1, 'far'],
+  ['table', 'table.1', 2, 'view'],
+  ['table', 'table.1', 1, 'near'],
+  ['table', 'table.1', 5, 'far'],
+  ['display', 'equation.1', 1, 'view'],
+  ['display', 'equation.1', 2, 'near'],
+  ['display', 'equation.1', 5, 'far'],
+  ['section', 'section.2', 1, 'view'],
+  ['section', 'section.2', 2, 'near'],
+  ['section', 'section.2', 5, 'far'],
+  ['note', 'Hfootnote.1', 1, 'view'],
+  ['note', 'Hfootnote.1', 2, 'near'],
+  ['note', 'Hfootnote.1', 5, 'far'],
+  ['none', 'theorem.1', 1, 'none'],
+]
+/** how long a preview may take to show after the pointer's entry before the check calls it absent, ms: a wait, never a bound
+ *  of the product's (the design's: it shows once both the dwell has passed and its content is drawn) */
+const PV_SHOW_MS = 6000
+/** a link of s5-links on page n of a side */
+const pvOn = (side, name, n) =>
+  side === 'right'
+    ? `#right .axt-slot[data-page-number="${n}"] a.axt-link[href="#${encodeURIComponent(JSON.stringify(name))}"] > .axt-link-box`
+    : `#left .page[data-page-number="${n}"] .annotationLayer .linkAnnotation > a[href="#${name}"]`
+/** a pane's page n: the right's slot, the left's PDF.js page */
+const pvPageSel = (side, n) => `#${side} ${side === 'right' ? '.axt-slot' : '.page'}[data-page-number="${n}"]`
+async function pvScrollTop(page, side) {
+  return page.evaluate((s) => {
+    let e = document.getElementById(s).querySelector('[data-page-number]')
+    while (e && !(e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible'))
+      e = e.parentElement
+    return e ? e.scrollTop : -1
+  }, side)
+}
+/** a side's pane brought to page n (its top at the view's), and the link wanted there once it is drawn */
+async function pvToPage(page, side, n, sel) {
+  await page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'start' }), pvPageSel(side, n))
+  await waitFor(page, (s) => !!document.querySelector(s), sel, 15_000)
+  await page.waitForTimeout(400)
+}
+/** where the target's page stands on a side now */
+const pvPlace = (page, side, n) =>
+  page.evaluate(
+    ([s, sel]) => {
+      const pane = document.getElementById(s).getBoundingClientRect()
+      const pg = document.querySelector(sel)
+      if (!pg) return 'absent'
+      const b = pg.getBoundingClientRect()
+      if (b.bottom > pane.top && b.top < pane.bottom) return 'view'
+      if (pg.hasAttribute('data-axt-kept')) return 'parked'
+      return pg.querySelector(s === 'right' ? '.axt-slot-view canvas' : 'canvas') ? 'drawn' : 'undrawn'
+    },
+    [side, pvPageSel(side, n)],
+  )
+/** the pointer off every link, and the previews gone (the one shown faded out) */
+async function pvAway(page) {
+  await page.mouse.move(2, 300)
+  return page
+    .waitForFunction(() => !document.querySelector('.axt-pv:not(.axt-pv-kept)'), null, { timeout: 3000, polling: 50 })
+    .then(
+      () => true,
+      () => false,
+    )
+}
+/** the row's link hovered, the preview waited for (PV_SHOW_MS; a link with no target: the dwell and more) */
+async function pvShowAt(page, side, row) {
+  const [kind, dest, n] = row
+  const sel = pvOn(side, dest, n)
+  await pvAway(page)
+  if (!(await page.evaluate((s) => !!document.querySelector(s), sel))) await pvToPage(page, side, n, sel)
+  const c = await pvCentre(page, sel)
+  if (!c) return { ok: false, why: 'no link' }
+  const t0 = Date.now()
+  await page.mouse.move(c.x, c.y, { steps: 3 })
+  if (kind === 'none') await page.waitForTimeout(1200)
+  else
+    await page
+      .waitForFunction(() => !!document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)'), null, {
+        timeout: PV_SHOW_MS,
+        polling: 50,
+      })
+      .catch(() => {})
+  const ms = Date.now() - t0
+  const s = await pvShown(page)
+  if (kind === 'none') return { ok: !s, why: s ? `shown ${s.kind}` : '', c }
+  if (!s) return { ok: false, why: 'nothing shown', c }
+  const good =
+    kind === 'card'
+      ? s.kind === 'card' && s.text.startsWith(ENTRY[dest])
+      : s.kind === 'crop' && s.ink > 0 && (kind === 'section' ? s.segs === 2 && s.fade : s.segs === 1 && !s.fade)
+  // (at its own link: its near edge within a line of the link's box, under it or over it)
+  const gap = s.rect.top >= c.bottom - 1 ? s.rect.top - c.bottom : c.top - s.rect.bottom
+  const beside = gap >= -1 && gap <= 24
+  return {
+    ok: good && beside,
+    why: good ? (beside ? '' : `${Math.round(gap)} px from its link`) : JSON.stringify(s),
+    c,
+    ms,
+  }
+}
+/** a pane's centre */
+const pvMid = (page, side) =>
+  page.evaluate((s) => {
+    const b = document.getElementById(s).getBoundingClientRect()
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  }, side)
+/** a wheel over a side's pane by dy CSS px, then back by as much as it moved */
+async function pvWheel(page, side, dy) {
+  const m = await pvMid(page, side)
+  const a = await pvScrollTop(page, side)
+  await page.mouse.move(m.x, m.y)
+  await page.mouse.wheel(0, dy)
+  await page.waitForTimeout(900)
+  const moved = (await pvScrollTop(page, side)) - a
+  await page.mouse.wheel(0, -moved)
+  await page.waitForTimeout(900)
+  return moved
+}
+/** Chromium's count of the listeners on the window, the document and both panes' scrollers */
+async function pvListeners(cdp) {
+  const count = async (expr) => {
+    const { result } = await cdp.send('Runtime.evaluate', { expression: expr })
+    if (!result.objectId) return -1
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+    await cdp.send('Runtime.releaseObject', { objectId: result.objectId })
+    return listeners.length
+  }
+  const scroller = (s) =>
+    `(() => { let e = document.getElementById('${s}').querySelector('[data-page-number]'); while (e && !(e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible')) e = e.parentElement; return e })()`
+  return [
+    await count('window'),
+    await count('document'),
+    await count(scroller('left')),
+    await count(scroller('right')),
+  ].join('/')
+}
+const pvDo = (page, x) => page.evaluate((a) => window.__c.reader.do(a), x)
+/** the first crop's row of a group shown and kept (a click on its preview): the kept panel and where it was clicked; 'n/a' where
+ *  the group has no crop, the row failed where it did not show */
+async function pvKeepRow(page, side, g, name) {
+  const row = g.rows.find((r) => r[0] !== 'card' && r[0] !== 'none')
+  if (!row) return 'n/a'
+  const s = await pvShowAt(page, side, row)
+  if (!s.ok) return { failed: new Map([[row, `${name}: not shown (${s.why})`]]) }
+  const r = await page.evaluate(() => {
+    const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+  })
+  await page.mouse.click(r.x, r.y)
+  await page.waitForTimeout(400)
+  const k0 = await pvKept(page)
+  if (!k0?.img) throw new Error(`${name}: no panel`)
+  return { k0, r }
+}
+/** the kept panel closed by Esc, the pointer away */
+async function pvCloseKept(page, name) {
+  await page.mouse.move(2, 300)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(600)
+  if (await page.evaluate(() => !!document.querySelector('.axt-pv.axt-pv-kept'))) throw new Error(`${name}: not closed`)
+}
+/** [name, what it does to a pane holding page g.n of a side] */
+const PV_DISTURB = [
+  ['wheel-little', (page, side) => pvWheel(page, side, 150)],
+  ['wheel-pages', (page, side, g) => pvWheel(page, side, g.n <= 3 ? 2600 : -2600)],
+  [
+    'zoom',
+    async (page) => {
+      await pvDo(page, { do: 'zoomBy', factor: 1.5 })
+      await page.waitForTimeout(1500)
+      await pvDo(page, { do: 'zoomBy', factor: 1 / 1.5 })
+      await page.waitForTimeout(1500)
+    },
+  ],
+  [
+    'jump',
+    async (page, side, g) => {
+      // (each row's link pressed in turn, its return taken: a link with no target jumps as well)
+      for (const row of g.rows) {
+        const sel = pvOn(side, row[1], row[2])
+        const c = await pvCentre(page, sel)
+        if (!c) throw new Error(`jump: no link ${row[1]}`)
+        await page.mouse.click(c.x, c.y)
+        await page.waitForTimeout(900)
+        const back = page.locator('button.back:not([data-out])').first()
+        if (!(await back.count())) throw new Error(`jump: no way back after ${row[1]} (its jump not taken)`)
+        await back.click()
+        await page.waitForTimeout(1200)
+      }
+    },
+  ],
+  [
+    'resize',
+    async (page) => {
+      await page.setViewportSize({ width: 1100, height: 760 })
+      await page.waitForTimeout(1200)
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await page.waitForTimeout(1200)
+    },
+  ],
+  [
+    'other-pane',
+    async (page, side, g) => {
+      await pvDo(page, { do: 'set', prefs: { sync: false } })
+      await page.waitForTimeout(300)
+      await pvWheel(page, side === 'left' ? 'right' : 'left', g.n <= 3 ? 2600 : -2600)
+      await pvDo(page, { do: 'set', prefs: { sync: true } })
+      await page.waitForTimeout(600)
+    },
+  ],
+  [
+    'kept',
+    async (page, side, g) => {
+      const row = g.rows.find((r) => r[0] !== 'card' && r[0] !== 'none')
+      if (!row) return 'n/a'
+      const s = await pvShowAt(page, side, row)
+      if (!s.ok) return { failed: new Map([[row, `kept: not shown (${s.why})`]]) }
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+      })
+      await page.mouse.click(r.x, r.y)
+      await page.waitForTimeout(400)
+      if (!(await page.evaluate(() => !!document.querySelector('.axt-pv.axt-pv-kept'))))
+        throw new Error('kept: no panel')
+      await page.mouse.move(2, 300)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(600)
+      if (await page.evaluate(() => !!document.querySelector('.axt-pv.axt-pv-kept')))
+        throw new Error('kept: not closed')
+    },
+  ],
+  [
+    'kept-zoomed',
+    async (page, side, g) => {
+      // (a crop kept, then zoomed by a Ctrl-wheel past its opening size and settled, then closed)
+      const row = g.rows.find((r) => r[0] !== 'card' && r[0] !== 'none')
+      if (!row) return 'n/a'
+      const s = await pvShowAt(page, side, row)
+      if (!s.ok) return { failed: new Map([[row, `kept-zoomed: not shown (${s.why})`]]) }
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+      })
+      await page.mouse.click(r.x, r.y)
+      await page.waitForTimeout(400)
+      const k0 = await pvKept(page)
+      if (!k0?.img) throw new Error('kept-zoomed: no panel')
+      await pvPinch(page, r.x, r.y, 6, -40, 600)
+      const k1 = await pvKept(page)
+      if (!(k1.img.w > k0.img.w || k1.pct === k0.pct)) throw new Error(`kept-zoomed: not zoomed ${k0.pct} -> ${k1.pct}`)
+      // (drawn again at its new size's device pixels, whichever pane it is cut from)
+      await pvSettled(page)
+      const backing = await pvBacking(page)
+      if (!pvBacked(backing))
+        throw new Error(`kept-zoomed: drawn at fewer pixels than shown ${JSON.stringify(backing)}`)
+      await page.mouse.move(2, 300)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(600)
+      if (await page.evaluate(() => !!document.querySelector('.axt-pv.axt-pv-kept')))
+        throw new Error('kept-zoomed: not closed')
+    },
+  ],
+  [
+    'kept-shrunk',
+    async (page, side, g) => {
+      // (a crop kept, then zoomed under its default by a Ctrl-wheel and settled, drawn again at its smaller size's pixels and no
+      // more, then closed: the approved ninth prototype's both ways)
+      const kept = await pvKeepRow(page, side, g, 'kept-shrunk')
+      if (!kept?.k0) return kept
+      const { k0, r } = kept
+      await pvPinch(page, r.x, r.y, 4, 40, 600)
+      const k1 = await pvKept(page)
+      if (!(k1.img.w < k0.img.w || k1.pct === k0.pct)) throw new Error(`kept-shrunk: not shrunk ${k0.pct} -> ${k1.pct}`)
+      await pvSettled(page)
+      const backing = await pvBacking(page)
+      if (!pvBacked(backing))
+        throw new Error(`kept-shrunk: drawn at other pixels than shown ${JSON.stringify(backing)}`)
+      await pvCloseKept(page, 'kept-shrunk')
+    },
+  ],
+  [
+    'kept-rim',
+    async (page, side, g) => {
+      // (a crop kept, then resized by a drag on its bottom-right corner, 60 px out, released: drawn again at its new size; then
+      // closed)
+      const kept = await pvKeepRow(page, side, g, 'kept-rim')
+      if (!kept?.k0) return kept
+      const { k0 } = kept
+      const p = pvRimPoint(k0.box, 'se')
+      await pvDragFromTo(page, p, [p[0] + 60, p[1] + 60], 8)
+      const k1 = await pvKept(page)
+      if (!(k1.img.w > k0.img.w || pvBound(k1))) throw new Error(`kept-rim: not resized ${k0.pct} -> ${k1.pct}`)
+      await pvSettled(page)
+      const backing = await pvBacking(page)
+      if (!pvBacked(backing)) throw new Error(`kept-rim: drawn at other pixels than shown ${JSON.stringify(backing)}`)
+      await pvCloseKept(page, 'kept-rim')
+    },
+  ],
+  [
+    'hovers-20',
+    async (page, side, g) => {
+      // (twenty hovers over the page's links in turn: a row missed in any of them failed)
+      const rows = g.rows.filter((r) => r[0] !== 'none')
+      const failed = new Map()
+      for (let i = 0; i < 20; i++) {
+        const row = rows[i % rows.length]
+        const s = await pvShowAt(page, side, row)
+        if (!s.ok) failed.set(row, `hover ${i}: ${s.why}`)
+      }
+      return { failed }
+    },
+  ],
+]
+for (const side of ['left', 'right'])
+  await check(
+    `previews: show, disturb, show again on the ${side} pane: each kind (a card, a figure's, a table's, a display's, a section's window, a note's crop) with its target in view, near and far, shown, then shown again at its own link after each of: a wheel away and back (a little; several pages), a zoom and back, a jump and its return, a resize, the other pane scrolled alone, a kept panel opened and closed, a kept panel zoomed (drawn again at its new size's device pixels) and closed, one zoomed under its default and one resized by its rim (each drawn again at its size) and closed, twenty hovers; nothing left behind (surfaces, kept panels, listeners); a link with no target shows nothing and jumps (staging, 2026-11-28: a right crop gone for good after a scroll)`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+      const cdp = await context.newCDPSession(page)
+      const head = JSON.parse(readFileSync(join(FIX, 's5-links', 'bundle', 'head.json'), 'utf8'))
+      const pageOf = new Map(head.targets.map((t) => [JSON.parse(t[0]), t[2]]))
+      pageOf.set('theorem.1', 2)
+      const groups = [...new Set(PV_ROWS.map((r) => r[2]))].map((n) => ({ n, rows: PV_ROWS.filter((r) => r[2] === n) }))
+      const table = {}
+      const fails = []
+      const mark = (row, col, ok, why) => {
+        const k = `${row[0]} ${row[1]}@p${row[2]}`
+        table[k] = table[k] ?? {}
+        table[k][col] = ok ? 'ok' : 'FAIL'
+        if (!ok) fails.push(`${k} ${col}: ${why}`)
+      }
+      try {
+        let baseline = null
+        for (const g of groups) {
+          await pvToPage(page, side, g.n, pvOn(side, g.rows[0][1], g.n))
+          for (const row of g.rows) {
+            const place = await pvPlace(page, side, pageOf.get(row[1]))
+            const s = await pvShowAt(page, side, row)
+            mark(row, 'first', s.ok, s.why)
+            Object.assign(table[`${row[0]} ${row[1]}@p${row[2]}`], { place, ms: s.ms })
+          }
+          if (!(await pvAway(page))) fails.push(`p${g.n} first: a preview left in the document`)
+          baseline ??= await pvListeners(cdp)
+          for (const [name, disturb] of PV_DISTURB) {
+            let how
+            try {
+              how = await disturb(page, side, g)
+            } catch (e) {
+              for (const row of g.rows) mark(row, name, false, String(e?.message ?? e))
+              await pvAway(page)
+              await page.keyboard.press('Escape')
+              continue
+            }
+            for (const row of g.rows) {
+              if (how === 'n/a') {
+                table[`${row[0]} ${row[1]}@p${row[2]}`][name] = 'n/a'
+                continue
+              }
+              if (how?.failed?.has(row)) {
+                mark(row, name, false, how.failed.get(row))
+                continue
+              }
+              const s = await pvShowAt(page, side, row)
+              mark(row, name, s.ok, s.why)
+            }
+            if (!(await pvAway(page))) fails.push(`p${g.n} ${name}: a preview left in the document`)
+            if (await page.evaluate(() => !!document.querySelector('.axt-pv-kept')))
+              fails.push(`p${g.n} ${name}: a kept panel left`)
+            const now = await pvListeners(cdp)
+            if (now !== baseline) fails.push(`p${g.n} ${name}: listeners ${baseline} -> ${now}`)
+          }
+        }
+        const rows = Object.entries(table).map(
+          ([k, v]) =>
+            `${k} [${v.place}, ${v.ms ?? '-'} ms] ${['first', ...PV_DISTURB.map((d) => d[0])].map((c) => `${c}:${v[c] ?? '-'}`).join(' ')}`,
+        )
+        if (process.env.AXT_PV_TABLE)
+          (await import('node:fs')).writeFileSync(`${process.env.AXT_PV_TABLE}-${side}.txt`, `${rows.join('\n')}\n`)
+        assert(!fails.length, `${fails.length} failed: ${fails.slice(0, 12).join(' | ')}`)
+        assert(!errors.length, errors.join('; '))
+        return { rows: rows.length, disturbances: PV_DISTURB.length, listeners: baseline }
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
 
@@ -6709,7 +9542,10 @@ await server.close()
 await elsewhere.close()
 if (violations.length)
   console.log(`FAIL route table: ${violations.length} requests off the fixtures: ${violations.slice(0, 5).join(', ')}`)
-const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0)
+// (a selector's part that names no check is a misspelt or a stale selector, never a pass: run alone it would pass on nothing)
+const unnamed = [...named].filter(([, n]) => n === 0).map(([p]) => p)
+if (unnamed.length) console.log(`FAIL selector: no check's name holds ${unnamed.map((p) => `"${p}"`).join(', ')}`)
+const failed = results.filter((r) => !r.ok).length + (violations.length ? 1 : 0) + (unnamed.length ? 1 : 0)
 console.log(
   `${results.length - results.filter((r) => !r.ok).length} of ${results.length} checks passed${violations.length ? ', route table violated' : ''}`,
 )

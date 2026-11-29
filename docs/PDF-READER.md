@@ -641,7 +641,9 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   never a zoom, in the chrome's pinch, the panes' inputs and the scroll indicator alike. **Why** (the owner's report,
   2026-11-10): the page sometimes zoomed when he pressed ⌘⇧ — macOS's screenshot keys (⌘⇧4, ⌘⇧5), which he uses all the
   time, hold ⌘ while a trackpad's scroll or its momentum is still running, and every wheel with ⌘ was then taken as a
-  zoom. The keys are unchanged: ⌘ or Ctrl with − and + zoom by a tenth (§7).
+  zoom. The keys are unchanged: ⌘ or Ctrl with − and + zoom by a tenth (§7). The reading is one (`zoom-gesture.ts`
+  `isZoomWheel`, its factor `wheelStep`): the chrome's pinch zooms the panes by it, a kept panel its own image, and over any
+  other preview surface it zooms nothing (§20.7).
 - **No step lays anything out.** From the page boxes read at the gesture's first step, a step works out the layout the
   commit will make at its scale — each page box scaled, the gaps between them not, a page narrower than the view centred,
   the scroll put so that the point under the gesture stays under it, then held within the scroll's ends — and shows it by
@@ -1576,6 +1578,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   it is held, out again at its end where still far. A kept page's words are not found by the
   browser's find while it is far, as today's are not (the coordinator's word, 2026-11-12: equal to production is the bar).
   Held by the harness's check "a far laid page kept out of the layout tree, back pixel for pixel, the scroll height unmoved".
+  A kept drawing is no less drawn: a link preview reads it where it stands (the stack's `read`, §20.7), and it stays kept.
   **A kept page holds one bitmap** (design-performance-2026-11-13 Q7): its page view's. Its crops canvas, page-sized so that the
   compositor draws it as it draws the page view, holds a few formulas' pixels on most pages; kept, it let every laid page hold a
   second page of pixels (2610.20808v1 and 2610.40645v1 after a scroll: 27 and 35 of them, 62.6 and 74.3 MiB; the GPU process
@@ -1960,11 +1963,38 @@ the highlight's layer, outside the dark filter (the left's links keep their colo
   `getPageIndex`) and jumped to on the right, the pane clicked, by the view's own jump (its zoom too, as PDF.js takes one):
   the left follows where the sync is on and stays where it is off. Followed by the keyboard, the focus goes to the place
   jumped to, so that reading and Tab go on from there. A link out of the paper, by a click, Enter, a modified or a middle
-  click, goes through the host's `links.openExternal` alone (its policy, its new tab); the browser's own navigation never
+  click, goes through the host's `links.openExternal` alone (its policy, its new tab; on the rebuilt reader the reader's own
+  opener, `reader.ts` `openExternal`: a new tab of the allowed schemes, no opener); the browser's own navigation never
   runs. A click on a link, on either pane, levels nothing (the click's levelling skips a link).
+  On the rebuilt reader every jump inside the paper is one jump (`packages/reader` `session/one-jump.ts`, link previews'
+  design §3.7, L3): the right's laid links, PDF.js's links on the left and on a right page not laid (both link services'
+  `goToDestination` and `goToPage` handed to it: `panes.ts` `routeInPaper`), Enter on one, a page typed in the pill and a
+  contents entry. It moves the pane it was made on, the other following where the sync is on (today's rule, the lead's ruling
+  6), 72 CSS px of room above a destination's point (56 narrow) [start], taken from the point's own place before the
+  browser's clamp (`panes.ts` `pointTop`): at the paper's end the point already stands lower in the view, and the view moves
+  only for the room it lacks, never the point past the view's foot; it lands with the band (§17, "The landing") and is one
+  entry of the way back (below), gone from at the place of the pane it moves (`reading(side)`: with the sync off, a page
+  typed in one pane's pill, or a contents entry moving the pane read, is gone back from in that pane, the other left as it
+  stands). The pill's arrows turn a page as a scroll does and are no jump.
+- **The way back.** One capsule, 回到原处 (UI.md S-R-29, `chrome/BackCapsule.tsx`), while a jump can be gone back from: at the
+  document area's foot centre side by side, the first segment of the pane's pill with one pane shown; its press goes back one
+  jump, and so do the browser's Back (where the host gives history) and the reader scrolling back to the place it left, which
+  spends the entry silently so that a later Back never lands somewhere already left. Coming back lights the sentence under the
+  link left where the highlight lights one there, else the link's own box; Forward lands the target lit. History is the
+  host's (`Host.history`, `session/jumps.ts` HostHistory; `windowHistory` the window's): the reader's state lives under
+  `history.state.axt` (`{ v: 1, n, place, light, left }`) beside the host's, the address is never touched, so a reload keeps
+  the depth and an entry's place. The extension's frame over arXiv's PDF page gets history too (the lead's ruling on R0,
+  2026-11-27: within a live page the browser's Back and Forward reach the frame, `tests/e2e/probes/framed-history.mjs`, P1–P3
+  and the browser's own GoBack, in Chrome for Testing 153 and Chrome 158), and its ordinary close (the toolbar's way out)
+  first steps back over the reader's entries (`unwind`) so that none lingers in arXiv's page's history. **The limit that
+  remains:** after a reload of arXiv's page, or after leaving it and coming back, the frame is a new document that holds no
+  state and hears no traversal of the entries the reader had pushed before, and each jump not undone costs one Back that does
+  nothing visible (the probe's P7: two entries left, two such Backs; P8: one, one). It is not repaired by an entry pushed
+  without the reader's own gesture (the lead's ruling), a new kind of risk the known small cost is preferred to.
 - **Looked at.** As PDF.js draws a link on the left: the PDF's border where it gives one (its width, colour and style:
   solid, dashed, underline), a yellow wash under a hovering pointer; the focus ring is the reader's (2 px, `--focus`), the
-  system's in forced colours. The border is the link's own annotation's, wherever the translation draws it and whatever its
+  system's in forced colours. On the rebuilt reader the wash under a hovering pointer, or over a link held, is the band at half
+  its strength on both panes (`styles.ts`, link previews' L13), PDF.js's yellow overridden. The border is the link's own annotation's, wherever the translation draws it and whatever its
   box there: the engine states it on the part's link (`Link.border`, as PDF.js reads /BS, /Border and /C), the typesetter
   carries it onto each link it draws of that annotation (`Page.links`), and the reader draws it as stated, matching nothing
   against the original's annotations (a citation set as text has another size than its box on A); one with none draws none.
@@ -3310,6 +3340,28 @@ within noise.
   stop of its own is one sentence to the translator (the markers wire writes nothing after the display's marker, and Microsoft
   cuts at neither a marker nor a colon; the tags wire's cutter reads a display as a word), lit as one in pieces around it, as
   today's (2609.33403v1).
+
+### 17.10 The landing (link previews, the way back)
+
+"You landed here" is one look for a jump's arrival and for its way back (link previews' design §3.7; `compose/highlight.ts`
+`land`, `litAt`; `compose/landing.ts`): the band itself (`--axt-hl-color`, `--axt-hl-mix`), drawn in the highlight's own
+layer, multiplied into the page and screened into a dimmed one, at full strength for its first 18 % of 1,700 ms and then
+fading by opacity alone [approved], whatever the hover switch says, the hover's painting leaving it; a new landing replaces the
+last. Arriving by a link, it lights the target the head states for its destination (`Head.targets`, §20.4): the unit the
+target names, whole on both panes, for a reference, a note or a heading; the target's box for a float or a display. A
+destination the head states no target for lights nothing: the room above the point shows the place (the lead's ruling of
+2026-11-28: a rule of the reader's own, the first member at or just under the point, lit entry [14] for a citation of [13] on
+staging, the anchor raised by about a line; the engine's evidence decides a landing, never the reader). A contents entry lights
+its heading's first rectangle; a page typed lights nothing. The band begins once its target is drawn (a far page's drawing
+is waited for, 3 s at most, never lit elsewhere; a page drawn again meanwhile takes it where its envelope stands) and runs its
+whole time whatever the pointer does; the hover lights nothing while it runs. After a move the reader makes itself (a jump,
+a return, a traversal) the hover lights nothing until the pointer moves (a pointer event at another place): what slides under
+a still pointer is never lit (the lead's look at staging, 2026-11-28: a citation of [13] pressed, [14] slid under the pointer
+and was lit, the landing on [13] drawn before its page was and lost with it). A wheel's scroll under a still pointer lights
+what comes under it, as before. Coming back, the sentence under the link left where the highlight lights that member by
+sentence, else the link's own box on its pane, never a whole paragraph (the lead's ruling 7). It needs the layer's code (the
+highlight is made with the composer): a paper with no layer jumps and goes back with no band. A hovered or held link takes the
+band at half (11 % by default) on both panes (§11.9, "Looked at").
 
 ## 18. Rules and their versions
 
@@ -14724,3 +14776,192 @@ ink no unit owns, and that holds pieces after its last text): 81 in 3 papers ove
 2 and 18 in 6: what is left is an entry whose last line holds only what follows its last word (a kept number, a URL), which its
 end mark, set after that word, leaves to no unit (the marking's, not the reading's). The targets phase: 11 ms a paper at the
 median, 37 at the 95th percentile.
+
+### 20.6 What the typesetter states for the previews
+
+Two fields of the typesetter's `Page`, in memory alone (no stored shape, no version moves; the reader's mirror,
+`packages/reader/src/compose/page.ts`, states them word for word):
+
+- `Page.links`' fifth member, `piece`: the element of the owner that holds a drawn link on A (`Link.owner[1]`: an element's id,
+  `''` its text), present wherever the third (`owner`) is, the fourth (`border`) left empty where the annotation has none. A
+  link moved with its piece and one left at A's box carry it alike, so that the numbers of one `\cite` are one bracket on the
+  right pane as on the left (a citation's card is anchored to the whole bracket). The first four members are what they were.
+- `Laid.extent`: the union of everything a laid member draws on its page as the painter draws it (`lay/extent.ts`): each run
+  from its x to its last advance (its characters' own places where it has them), its tracking, or its ink's right where that is
+  further, over and under its baseline by its ink at its size, raised where raised, and its line whole (the band the
+  typesetter sets a line in at the run's size, `tokenBand`: a crop of the ink alone cut a caption's last descenders), slanted by
+  the painter's 12° where oblique;
+  each crop's source moved and scaled onto its line; a turned line's along its direction. None for a member not laid or laid
+  with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only
+  the original's box).
+
+### 20.7 The previews in the reader
+
+`packages/reader/src/preview/` (a chunk of its own, imported once the composer is made). A link inside the paper whose destination
+`Head.targets` states (`targets.ts`: a laid link's href and PDF.js's own anchor's, `getDestinationHash`'s `escape`d name or
+array, read back to the key `Link.to.dest` writes) shows what it lands on; any other link shows nothing and keeps its half tint
+and its jump. One layer for every kind (`previews.ts`), from the three link sources alike:
+
+- **Timing** [approved]: shown after a 280 ms dwell of the pointer (or the keyboard's focus) on the link, at once and with no
+  motion within 400 ms of another; its content asked at the pointer's entry (the dwell its head start), shown once both the dwell
+  has passed and the content is drawn, while the pointer is still there, with no spinner and no time bound. It leaves 200 ms
+  after the pointer left both the link and it (a 10 px bridge between), or on Esc (the focus back on its link, which opens
+  nothing again). A scroll never closes it: it rides with its link and goes when its link leaves the pane or it would cross the
+  pane's head or the reader's foot. One at a time.
+- **Placement** (`place.ts`, the reader's own script, one path): under the link's line, above it where there is no room below;
+  12 px inside the pane; never over the reader's 54 px foot (the pills, the way back); its text from the bracket's left. A
+  citation's card is anchored to its whole bracket (the links of one owner's one element on the page: `Link.owner` on the left
+  and on a right page not laid, `Page.links`' fifth member on a laid one), its bottom at least its line's foot under a raised
+  number; moving along the bracket swaps its content in place, with no motion.
+- **The card** (`card.ts`, `reference-text.ts`; phase 1): the reference's own text in English (its unit's text pieces, each
+  element by its copy text as the part states it, never its TeX source; an element of none counted), 12.5 px / 1.5 in the
+  reading ink, seven lines in view and the rest scrolling, each end fading by the scroll's position (20 px), a Tab stop only
+  where it scrolls, giving way to the room down to three lines. Its search link at the foot only once `SEARCH_URL` is set
+  (none in phase 1). Text behaves as text: a selection in it or a drag begun in it keeps it; a press elsewhere clears that
+  selection and lets it go.
+- **A crop** (`crop.ts`): the target's box on A, on a laid right page widened by the drawn extent (`Laid.extent`, §20.6) of each
+  member laid there whose every line on A stands inside it (its ink across and its baseline: the head states a float's box by
+  its ink, which a caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
+  canvas where it is drawn at the crop's scale or finer, else a fresh PDF.js drawing of the region); a laid right page: the
+  composer's `region` (its page view's pixels, its crops and its SVG copied), after `lay` lays a page not laid yet. The region is
+  read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
+  is read where it stands, its crops from the copy of their box it keeps (`cropsNow`), and stays parked; a page with no drawing
+  is drawn for the read as a page ahead is, read in the task it is whole (before the keep's budget may let it go), then kept
+  or let go as any far drawing; one a zoom reset while it was parked is drawn again; a near page's is read once its own turn has
+  drawn it. "Not drawn yet" is a wait (the pointer's leaving gives it up, and a drawing made for it alone goes with it), never
+  "nothing"; a failed drawing answers nothing this time and is asked again at the next hover (nothing remembered). Before
+  this, `warm` answered ready from the stack's `ahead` for a parked drawing that `region` refused to read (`showing`): after a
+  scroll parked the target's page, its crop never showed again until that page came near (the owner's recording, the lead on
+  staging, 2026-11-28). One CSS px of the page round it (its drawing's antialiased edge, where a descender's last pixel
+  falls). At the page's own scale, smaller where it does not fit the pane less 24 px across and, down, the smaller of 70 % of
+  the pane's height and the room beside its link (the approved prototype's eighth pass, `hoverFit`: before it a fixed 640 px
+  stood where the 70 % stands, `CROP_FIT_H`); a
+  section's window runs on to the next page's head and fades at its foot; a figure, a table or a display never fades. None
+  where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
+- **Keeping** (`keep.ts`): a click or Enter on a crop keeps it where it stands (a dialog named by its label), lifted then
+  settled in 240 ms; its round × shown on hover and on the keyboard's focus; Esc closes the preview first, then the kept
+  panel, whose focus goes back to its link as a closed preview's does, opening no preview by it; one at a time. **One rule for where it may be** (`panel.ts` `placeKept`): whole inside the reader's window, 8 px
+  from its sides and foot, under the toolbar's 52 px; a drag, the arrows (16 px), its zoom and its rim all pass through it,
+  and nothing else moves it. A resize of the reader's window applies it again in the resize's own turn (before the frame the new
+  window is drawn in: the drag guide of Chrome's Modern Web Guidance asks for the re-clamp after a viewport change; the
+  approved prototype never resized): the panel's most is the new window's, down to its least (a window smaller than the panel
+  brings it down to what fits, under its default: the lead's ruling, 2026-11-28), a size past it is brought down to it at once
+  about its image's top-left corner and drawn again once the window has stood 150 ms, and its place is clamped; where it still
+  fits nothing moves or grows, and the window growing back moves nothing. Where even its least is larger than the room, the
+  rule keeps its top-right corner inside (its right edge and its top), so that its × is always in reach. Its default there
+  is its most (`home`: the smaller of the size it opened at and the most): the chip shows only off it and 0 and the chip's
+  press go to it, since a press that could not reach the opening size would do nothing; the window grown back makes the
+  opening size its default again, and the chip offers it.
+- **A kept panel's own zoom** (the owner's approved eighth prototype, 2026-11-28: no scrolling inside the panel, one plain
+  limit on its size, its place its natural behaviour): a zoom gesture with the pointer on it (§6.8's one reading,
+  `zoom-gesture.ts`: Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's `gesturestart`/`gesturechange`/`gestureend`;
+  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page, both
+  ways about the size it opened at, its **default** (the owner's approved ninth prototype, 2026-11-28: before it the opening
+  size was the least). From its **least**, the smaller of the default and the size at which its shorter side, its padding
+  included, is 96 px (`LEAST_SIDE`, `leastScale`: the × and the chip never meet and the image is still an image; a note's strip
+  already under it has its opening size as its least), to the smaller of 300 % (`KEPT_MOST`, the prototype's value; the panes'
+  own bounds are 25 % to 400 % by a step and 10 % to 2,500 % by a pinch, so it is the panel's own token) and the size at which
+  it fits the rule's room less its 10 px padding (the most); its image always whole, nothing scrolling inside it. At 1,400 x
+  900 (the harness, s5-links, each opened at the panes' 80 %): the right's and the left's figure 34 % to 300 %, the left's table
+  67 % to 300 %, the right's section window 37 % to 217 % (the width), its display 80 % (a strip of 32 px) to 300 %, its note
+  80 % (30 px) to 282 % (the width). Over the last 15 % before either end a gesture slows to a quarter of its speed
+  and stops there; no bounce (a plain stop under reduced motion). Only Ctrl makes a wheel a zoom here as on the panes (§6.8;
+  the prototype's ⌘ with the wheel is not taken). Where its least is its most (a strip under 96 px that opened at its most:
+  a small display with the panes at 300 %), a gesture does nothing either way and no percentage shows. Keys on the focused
+  panel: + and − by the panes' tenth in 120 ms about its centre, both ways, 0 back to its default. While a gesture runs its
+  drawing is scaled (a transform on the crop, from its top-left corner); 150 ms after its last event (a wheel's end) it is
+  drawn again at the settled scale by the same segments (`zoom.draw`: the left's arXiv drawing, a fresh PDF.js render at that
+  scale where the left's canvas is not fine enough; the right's laid page through the stack's `read`, `composer.region`; under
+  the default as over it, never more pixels than the size shown: the left's canvas is the region's size times the device's
+  pixels, the right's copy cut at the smaller of its drawing's pixels and the scale's), the
+  drawing it replaces let go at once (its canvases emptied), as is the panel's on closing. A drawing that cannot be had keeps
+  the scaled one and is asked again at the next settle. The drawing replaces the scaled one with no frame between: it is made
+  whole off the document (its canvases drawn, its SVG copied), then put in the image's box, whose size is already the settled
+  one, by one `replaceChildren` in one task (the harness reads each replacement as one mutation, the old out and the new in).
+  **Its sharpness on the right**: where the page's drawing holds fewer pixels than the scale asks, `region` draws the box anew
+  at the device's pixels in the scheduler's turn (`stack.turn`, rank 0: one drawing at a time with the panes', never beside
+  them): the composed document's page with its laid groups off (its page view's own document and configuration) rendered on
+  the box alone, and the crops whose places meet the box cut at that resolution on the box's own grid (paint.ts
+  `detailCropsFor`, the page's own detail crops' means); its translation's SVG copied as before. Each canvas within the cap
+  its page view is drawn under (PDF.js's `maxCanvasPixels` within `capCanvasAreaFactor`, `OutputScale.capPixels`): past it
+  the best density the cap allows; the copy where that gives no more pixels, or where the drawing fails (never nothing). It is
+  the left's rule, so it holds wherever a right crop asks more than the pane's drawing holds: a kept panel zoomed past the
+  pane's scale, the sheet's crop (up to 1.7 times the page's scale), a pane zoomed past PDF.js's canvas cap. Before it a right
+  figure at 300 % showed the pane's drawing at 80 % scaled up 3.75 times, its frame's rule a grey ramp several device pixels
+  wide (the translation's SVG stayed sharp). **Its cost at the most** (the harness, s5-links' figure at 300 %, 1,400 x 900 at
+  2x): 2,515 x 1,336 device pixels on either pane (3.36 million, 12.8 MiB, held while it is shown); in place 161 ms after the
+  gesture's last event on the right (the 150 ms settle and some 11 ms of drawing; the left's 169 ms); its frame's rule the
+  same on both panes, across it 117, 0, 0, 0, 136 (one edge pixel each side). At 1x the right's figure 839,676 pixels (120,646
+  before), the left's table 426,123. Let go (its canvases emptied) as the panel is zoomed again or closed. At most the rule's
+  room times the device's pixels squared (1,364 x 820 x 4 = 4.5 million at 2x), under the canvas cap on a desktop's screen;
+  PDF.js's cap on iOS and Android is 5,242,880, which a whole iPad window at 2x (1,366 x 1,024: a panel of 5.0 million at
+  most) stays under. The keep's budget (§11.8) bounds drawings kept off the view and does not count a panel on the screen; no
+  budget is raised. Not measured: the sheet's crop drawn anew on the right.
+- **Its rim** (`keep.ts` `rimOf`, the owner's approved ninth prototype, 2026-11-28): the panel's border is a resize zone, no
+  handle drawn (the prototype's corner grip stays out: the owner approved it without), the system's cursors the affordance
+  (`ew-resize`, `ns-resize`, `nwse-resize` at the top-left and the bottom-right, `nesw-resize` at the others). Each edge a band
+  8 px outside and 4 px inside, each corner a 14 px square, 10 px outside and 4 px inside, so that a corner ends 2 px short of
+  the × and the chip (6 px in), whose own hit areas reach only 2 px towards the panel's edges (8 px towards its middle): a
+  press anywhere from 8 px outside to 3 px inside a top corner reaches the rim alone, never closes the panel nor resets it.
+  A drag there (mouse and pen, the primary button: the rim is not a touch target in this pass, and a touch on it does nothing;
+  one finger elsewhere moves the panel, two zoom it) resizes it, its pointer captured, from its first pixel of movement: the
+  image's proportions always kept (one scale), the size following the pointer along the dragged axis (a corner: the larger
+  of its two proportional changes), clamped to the least and the most; a corner drag keeps the opposite corner where it is,
+  an edge drag the opposite edge's midpoint (`resizeAbout`, `rimScale`), the result through `placeKept`. Inside the band a
+  drag never moves the panel; inside the panel it moves it as before. A resize is a zoom: the chip live while it runs, the
+  bitmap scaled, the crop drawn again on release (or a lost capture), as a gesture's settle. While it runs its cursor holds
+  over the whole reader (`data-axt-resizing` on the reader's root, the prototype's rule: one style pass of the reader as it
+  starts and as it ends: 6.5 ms on and 2.1 ms off over s5-links at 1x, the harness's reading) and the chip does not wake while the pointer is on the rim. Nothing of it
+  reaches the page: its press's default is prevented (no selection), no pane scrolls.
+- **Its percentage** (UI.md S-R-34, never shown as words): a chip at the top-left, 6 px in, opposite the × (which is unchanged),
+  24 px high, at least 46 px wide (as wide as 000 %, tabular digits, 11 px / 500). It exists only while a zoom runs and 1.2 s
+  after, or while the size is not the default (under it as over it) and the pointer (or the keyboard's focus) is on the panel; three states on
+  `data-axt-chip`: **live** while a zoom runs (the digits at full ink, no pointer events), **ghost** (glass: the chrome's
+  raised ground at 40 % over a 0.5 px blur, no hairline, no shadow, the digits at 70 % of the ink: what is under it softened
+  and still there), **awake** within 28 px of it or on the keyboard's focus (the ×'s own dress: the surface, its blur and
+  shadow, pointer cursor; in 120 ms, at once under reduced motion; never from the rim). A press returns the panel to its
+  default in 240 ms on the layer's curve, about the chip's corner; then no chip. A Tab stop only while the size is not the
+  default.
+  Tokens `--axt-pv-raised`, `--axt-pv-glass`, `--axt-pv-glass-blur`, `--axt-pv-ghost-ink`, `--axt-pv-wake`; forced colours:
+  `Canvas` with a `CanvasText` border.
+- **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's
+  ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
+  modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
+  over an 8 % dim, the same content, one row of buttons: the search (UI.md S-R-31, only once `SEARCH_URL` is set) then the
+  go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap, and so does one whose sheet has
+  nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link.
+- **To assistive technology** a preview is a tooltip of its link: `role="tooltip"`, the link `aria-describedby` it while it is
+  open, never `aria-expanded`, the focus never moved by its showing; Tab from the link goes into it, past its last stop to the
+  next link (closing it), or at a pane's last link back on that link with the browser's own Tab going on from it to what
+  follows, Shift+Tab back. A crop is `role="img"` named by its label (UI.md S-R-33).
+- **The jump** lands lit by the target the head states (session/one-jump.ts, §17.10): the unit it names (a reference, a note,
+  a heading) or its box (a float, a display); nothing lit where the head states none.
+- **A zoom gesture over a preview surface** (a card, a crop, a kept panel, the sheet) never zooms the browser's page: a wheel
+  §6.8 reads as a zoom (`zoom-gesture.ts`: Ctrl held, a trackpad's pinch in Chrome and Firefox) and WebKit's own pinch
+  (`gesturestart`, `gesturechange`) have their default prevented there, and a touch's pinch is not the page's (the surfaces'
+  `touch-action: pan-x pan-y`, a kept panel's `none`). Over a card, a hover's crop or the sheet it does nothing else: it neither
+  zooms the preview nor scrolls the pane under it, as a plain wheel does (the owner's look at staging, 2026-11-28: a pinch on a
+  kept figure zoomed the whole page); over a kept panel it zooms the panel (above).
+- **A laid link's place** (`data-axt-at`) is its index in `Page.links`, apart from its place in the reading order: the bracket a
+  preview is anchored to is read there (staging, 2026-11-28: a card stood a line lower for each text item before its link,
+  anchored to another link's box).
+
+**What it costs, measured** (the reader's harness, `packages/reader/e2e/run.mjs` `preview-waits`, s5-links, 2026-11-28): from the
+pointer's entry to a preview shown, every kind on both panes, 18 links: 289 to 298 ms, the median 293 ms (the dwell and a frame);
+none waited past it. A hover sweep over every link fetched no part the reader did not hold, and nothing from any other origin
+(the harness's `a hover sweep` check). A far target costs no wait of its own (the harness's show-disturb-show table, s5-links
+lengthened to six pages, 2026-11-28): from the pointer's entry to the crop shown, 317 to 369 ms where the target's page was
+parked off the view, 319 to 388 ms where it was in view or near (the dwell, the pointer's own steps and the check's 50 ms
+polling). A parked page is read where it stands, with no drawing; a page with no drawing is drawn for the read (s1-columns'
+page 1 at 2, 3.4 million device pixels: 9 and 28 ms, its parse kept, `WARM_PAGES`), then held as any far drawing within the
+keep's budget (§11.8, unchanged: 3.56 million pixels held after the read under the default budget, none under a budget of 0)
+until the budget, a new generation or its coming near lets it go. The table holds every kind on both panes, with its target
+in view, near and far, through a wheel, a wheel of pages, a zoom, a jump and its return, a resize, the other pane scrolled
+alone, a kept panel and twenty hovers: 179 of 179 on each pane (a card is never kept), nothing left behind (no surface, no kept panel, the
+listeners on the window, the document and the scrollers as many as before); before this fix 63 of the right's failed, every crop whose page was parked. Not measured: the same over corpus papers (their stored bundles state no targets until
+they are prepared again at this engine).
+
+Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
+(packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity
+alone; forced colours draw the surfaces as `Canvas` with a `CanvasText` border. Nothing new is fetched but a target page's part
+from our own storage, which the reader fetches anyway on reaching that page, asked at the pointer's first entry on a link to it.

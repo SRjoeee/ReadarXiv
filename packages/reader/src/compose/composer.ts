@@ -41,7 +41,7 @@ import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Clock } from '../stack/clock.ts'
 import { onOf } from '../listeners.ts'
-import type { DetailArea, PageContent, SlotAt, Stack } from '../stack/stack.ts'
+import { type DetailArea, type Drawn, type PageContent, PDF_TO_CSS, type SlotAt, type Stack } from '../stack/stack.ts'
 import { kindShown, sameClasses } from './classes.ts'
 import type { Faces } from './faces.ts'
 import type { Groups } from './groups.ts'
@@ -54,6 +54,7 @@ import {
   cropGrid,
   cropsAway,
   cropsBack,
+  cropsNow,
   cropsFor,
   cropsFree,
   detailAway,
@@ -62,6 +63,7 @@ import {
   detailPixels,
   dropCanvas,
   holeOf,
+  regionAnew,
   type Rounding,
   svgOf,
   turned,
@@ -82,6 +84,101 @@ const outputScaleOf = (at: SlotAt) =>
   (at.view as unknown as { outputScale?: { sx: number; sy: number } }).outputScale ?? { sx: 1, sy: 1 }
 /** the crops' grid of a slot's page view as it stands: its device pixels, its rounding */
 const cropGridOf = (at: SlotAt) => cropGrid(at.viewport, outputScaleOf(at), roundingOf(at))
+/** the most device pixels one canvas of page view `view` may hold: PDF.js's cap its canvases are drawn under (its
+ *  maxCanvasPixels within capCanvasAreaFactor of the screen, OutputScale.capPixels); none known, no bound */
+function capOf(kit: Kit, view: Drawn['view']): number {
+  const lib = (kit as { lib?: Partial<Kit['lib']> }).lib
+  const cap: unknown = lib?.OutputScale?.capPixels(view.maxCanvasPixels ?? -1, view.capCanvasAreaFactor ?? -1)
+  return typeof cap === 'number' && cap > 0 ? cap : Number.POSITIVE_INFINITY
+}
+/** every canvas of a link preview's region let go */
+function dropAll(el: HTMLElement) {
+  for (const c of el.querySelectorAll('canvas')) dropCanvas(c)
+}
+/** what the right draws of page n inside `box` at `scale` (a link preview's copy of a region, Composer.region), copied from
+ *  its drawing `d` read whole (stack.read): its page view's pixels, its crops (their canvas, or while the page is parked off
+ *  the view the copy it keeps of them) and its translation's drawing; with the device pixels across its copy of the page holds
+ *  (`px`), its size (CSS px) and the cap its page view's canvases are drawn under. Null for a page turned by /Rotate or a box
+ *  of no size */
+function regionOf(
+  stack: Stack,
+  kit: Kit,
+  n: number,
+  d: Drawn,
+  box: [number, number, number, number],
+  scale: number,
+): { el: HTMLElement; px: number; size: [number, number]; cap: number } | null {
+  const vp = stack.viewport(n)
+  if (!vp || (((vp.rotation ?? 0) % 360) + 360) % 360) return null
+  const canvas = d.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
+  if (!canvas?.width) return null
+  const [vx0 = 0, , vx1 = 0, vy1 = 0] = vp.viewBox
+  const vy0 = vp.viewBox[1] ?? 0
+  // (the page at the stack's scale now, CSS px a PDF unit; the copy at the scale asked)
+  const u = stack.scale * PDF_TO_CSS,
+    k = scale / stack.scale
+  const pw = (vx1 - vx0) * u,
+    ph = (vy1 - vy0) * u
+  const l = (box[0] - vx0) * u,
+    t = (vy1 - box[3]) * u,
+    w = (box[2] - box[0]) * u,
+    h = (box[3] - box[1]) * u
+  if (!(w > 0 && h > 0 && pw > 0)) return null
+  const el = document.createElement('div')
+  el.className = 'axt-pv-region'
+  el.style.width = `${w * k}px`
+  el.style.height = `${h * k}px`
+  const dpr = globalThis.devicePixelRatio || 1
+  /** a canvas of the page's frame cut to the box, at its own pixels or the device's at the scale asked, whichever is fewer:
+   *  from `src`, which stands at (x, y) on a page-sized grid `gw` device pixels wide */
+  const cut = (src: HTMLCanvasElement, gw: number, x: number, y: number, cls: string) => {
+    const q = gw / pw
+    const out = document.createElement('canvas')
+    out.className = cls
+    out.width = Math.max(1, Math.round(w * Math.min(q, k * dpr)))
+    out.height = Math.max(1, Math.round(h * Math.min(q, k * dpr)))
+    out.getContext('2d')?.drawImage(src, l * q - x, t * q - y, w * q, h * q, 0, 0, out.width, out.height)
+    el.append(out)
+  }
+  cut(canvas, canvas.width, 0, 0, 'axt-pv-page')
+  const over = d.over
+  const crops = over ? cropsNow(over) : null
+  if (crops) cut(crops.src, crops.grid[0], crops.x, crops.y, 'axt-pv-crops')
+  const svg = over?.querySelector<SVGSVGElement>(':scope > svg') ?? null
+  if (svg) {
+    const copy = svg.cloneNode(true) as SVGSVGElement
+    // (the box's own lines alone: a line of the page beyond it is no part of what the crop shows, and would be read as the
+    // preview's text by assistive technology; in the SVG's units, y down from the page's top, a line kept where its band (its
+    // size over its baseline, a third under) meets the box and it begins left of the box's right edge)
+    const top = vy1 - box[3],
+      bottom = vy1 - box[1],
+      left = box[0] - vx0,
+      right = box[2] - vx0
+    for (const t of [...copy.querySelectorAll('text')]) {
+      const span = t.querySelector('tspan')
+      const at = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(t.getAttribute('transform') ?? '')
+      const ys = (span?.getAttribute('y') ?? '').split(/[ ,]+/).map(Number)
+      const xs = (span?.getAttribute('x') ?? '').split(/[ ,]+/).map(Number)
+      const size = Number(span?.getAttribute('font-size')) || 10
+      const y = at ? Number(at[2]) : (ys[0] ?? Number.NaN),
+        x0 = at ? Number(at[1]) : Math.min(...xs),
+        x1 = at ? Number(at[1]) : Math.max(...xs)
+      // (across: where a line ends is known only where each character has its place (dx); a run of one place may reach
+      // any length to its right)
+      const across = x0 <= right && (at || xs.length < 2 || x1 + 2 * size >= left)
+      const meets = y + size / 3 >= top && y - size <= bottom && across
+      if (!(Number.isFinite(y) && meets)) t.remove()
+    }
+    copy.setAttribute('aria-hidden', 'true')
+    copy.style.left = `${-l * k}px`
+    copy.style.top = `${-t * k}px`
+    copy.style.width = `${pw * k}px`
+    copy.style.height = `${ph * k}px`
+    el.append(copy)
+  }
+  const copied = el.querySelector<HTMLCanvasElement>(':scope > canvas.axt-pv-page')
+  return { el, px: copied?.width ?? 0, size: [w * k, h * k], cap: capOf(kit, d.view) }
+}
 
 /** the laid pages a reader keeps, at most (a page's Page is some kilobytes; past it the least recently shown is let go) */
 export const PAGES_KEPT = 600
@@ -145,6 +242,24 @@ export interface Composer {
   page(n: number): Page | null
   /** whether page n shows a drawing of another generation (another target's, the toggles' before), nothing of it lit or hit */
   muted(n: number): boolean
+  /** page n as the right shows it laid in this generation (a link preview's crop of the right pane reads its extents): laid now
+   *  where it is not (its part read, laid and committed, as a page ahead is). Null where the right shows arXiv's page for it: no
+   *  translation shown, no part, nothing of its own laid, waiting for its rows or faces, settled as the original's */
+  lay(n: number, signal: AbortSignal): Promise<Page | null>
+  /** a copy of what the right draws of page n inside `box` (PDF units) at `scale` (the zoom): its page view's pixels, its crops
+   *  and its translation's drawing, the page's top-left placed at the box's. Its drawing is read through the stack's `read`, the
+   *  one answer to whether it can be read: where it is parked off the view it is read there, where it is not drawn it is drawn
+   *  (as a page ahead is) and read once whole. Where that drawing holds fewer pixels than the scale asks (a kept panel zoomed
+   *  past the pane's scale), the box's pixels and crops are drawn anew at the device's, in the scheduler's turn (`stack.turn`),
+   *  each canvas within the cap its page view is drawn under; the copy where that gives no more or fails. Null where it cannot
+   *  be had now (not laid in this generation, its drawing failed, `signal` aborted, a page turned by /Rotate: none rather than a
+   *  doubtful one); nothing is remembered of a null */
+  region(
+    n: number,
+    box: [number, number, number, number],
+    scale: number,
+    signal: AbortSignal,
+  ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
   /** every member of the layer laid so far, by ord (the parts' Placed) */
@@ -676,13 +791,15 @@ export function createComposer(o: ComposerOptions): Composer {
     const out = page.members.map((m): Laid => {
       if (m.state !== 'laid' || !m.off || g.holds(m.ord, page.page, m.off)) return m
       unwrapped.add(m.ord)
-      return { ...m, state: 'unwrapped', off: 0, lines: [], lit: { ...m.lit, right: m.lit.left, own: [] } }
+      // (the original's: it draws nothing of its own, so it states no extent)
+      const { extent: _e, ...rest } = m
+      return { ...rest, state: 'unwrapped', off: 0, lines: [], lit: { ...m.lit, right: m.lit.left, own: [] } }
     })
     if (!unwrapped.size) return page
     const links: Page['links'] = page.links.filter(([, , owner]) => owner === undefined || !unwrapped.has(owner))
     for (const l of part.links ?? [])
       if (l.owner && unwrapped.has(l.owner[0]) && (l.page ?? page.page) === page.page)
-        links.push(l.border ? [l.box, l.to, l.owner[0], l.border] : [l.box, l.to, l.owner[0]])
+        links.push([l.box, l.to, l.owner[0], l.border, l.owner[1]])
     return { ...page, members: out, links }
   }
   /** the rows page n still waited for when the faces of its rows in were last asked (`early`) */
@@ -1160,6 +1277,75 @@ export function createComposer(o: ComposerOptions): Composer {
       if (!on) stopAhead()
     },
     laid: (n) => commits.get(n)?.page ?? null,
+    async lay(n, signal) {
+      if (disposed || !shown || !composed || !groups || !layer || signal.aborted) return null
+      const mine = gen
+      const c = commits.get(n)
+      if (c && c.gen === mine) return c.page
+      if (settledOriginal(n)) return null
+      const part = await partFor(n).catch(() => null)
+      if (!part || signal.aborted || mine !== gen || disposed) return null
+      const now = commits.get(n)
+      if (now && now.gen === mine) return now.page
+      const got = layRead(part)
+      if (!committed(got.page) || !got.page.members.some((x) => x.state === 'laid' && x.off)) return null
+      pages.set(n, got.page)
+      commit(n, got.page, got.read, got.lost)
+      return commits.get(n)?.page ?? null
+    },
+    async region(n, box, scale, signal) {
+      for (;;) {
+        const c = commits.get(n)
+        if (!c || c.gen !== gen || !shown || signal.aborted || disposed) return null
+        const key = keyOf(c)
+        const got = await stack.read(n, key, signal, (d) => regionOf(stack, o.kit, n, d, box, scale))
+        if (signal.aborted) {
+          if (got) dropAll(got.el)
+          return null
+        }
+        if (!got) {
+          // (laid again while it was read, another generation's: the new one read)
+          if (commits.get(n) === c) return null
+          continue
+        }
+        // (its drawing holds fewer pixels than the scale asks (a kept panel zoomed past the pane's scale, a page view past PDF.js's
+        // canvas cap): the box drawn anew at the device's pixels, in the scheduler's turn, each canvas within the cap its page
+        // view is drawn under (the best it can past it); its copy where that gives it no more pixels, or where the drawing fails)
+        const dpr = globalThis.devicePixelRatio || 1
+        const r = Math.min(dpr, Math.sqrt(got.cap / (got.size[0] * got.size[1])))
+        const doc = composed,
+          g = groups
+        if (!doc || !g || Math.max(1, Math.round(got.size[0] * r)) <= got.px) return got.el
+        const drawn = await stack
+          .turn(n, key, signal, () =>
+            regionAnew(c.page, (k) => doc.getPage(k), box, {
+              css: scale * PDF_TO_CSS,
+              r,
+              laid: g.laid,
+              crops: g.crops,
+              signal,
+            }),
+          )
+          .catch((e: unknown) => {
+            warnOnce("a preview's region drawn anew", e)
+            return null
+          })
+        if (signal.aborted) {
+          for (const x of drawn ?? []) dropCanvas(x)
+          dropAll(got.el)
+          return null
+        }
+        if (drawn) {
+          for (const x of got.el.querySelectorAll<HTMLCanvasElement>(':scope > canvas')) dropCanvas(x)
+          // (named as the copy's canvases are: the region's sheet lays the crops on the page by their blend)
+          drawn.forEach((x, i) => {
+            x.className = i ? 'axt-pv-crops' : 'axt-pv-page'
+          })
+          got.el.prepend(...drawn)
+        }
+        return got.el
+      }
+    },
     page: (n) => pages.get(n) ?? commits.get(n)?.page ?? null,
     muted: (n) => {
       const c = commits.get(n)

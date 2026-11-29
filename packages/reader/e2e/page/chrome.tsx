@@ -24,6 +24,7 @@ import {
   ToolbarButton,
   type UiLanguage,
   useReader,
+  windowHistory,
 } from '../../src/index.ts'
 import { fixtureLay, inked, pagesOf, type ReaderDump } from './convert.ts'
 
@@ -47,6 +48,8 @@ interface Options {
   faces?: 'fixtures' | 'missing'
   /** page 1 laid with runs of three inks (convert.ts inked) */
   inks?: boolean
+  /** these pages laid with nothing: the right shows them as arXiv's, its own page view with PDF.js's links */
+  unlaid?: number[]
 }
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
@@ -137,6 +140,8 @@ const c = {
     }
     const host = {
       fetch: (u: string, i?: RequestInit) => fetch(u, i),
+      // (the page's history, the reader's jumps' to add to, as both hosts give it: link previews' way back, R9)
+      history: windowHistory(window),
       original: (ref: string) =>
         o.original === 'broken'
           ? `/api/v2/o/broken/${ref.replace(/[./]/g, '_')}.pdf`
@@ -169,7 +174,14 @@ const c = {
           ),
           parts,
         )
-        return o.inks ? inked(laid, 1) : laid
+        const kept = o.inks ? inked(laid, 1) : laid
+        const unlaid = new Set(o.unlaid ?? [])
+        return unlaid.size
+          ? (part: Part, rows: Parameters<typeof kept>[1]) =>
+              unlaid.has(part.page)
+                ? { page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }
+                : kept(part, rows)
+          : kept
       },
     }
     const controller = createController({
@@ -206,7 +218,10 @@ const c = {
           setSyncMode: (m) => set({ sync: m === 'same' }),
           zoomBy: (factor) => reader.do({ do: 'zoomBy', factor }),
           zoomTo: (to) => reader.do({ do: 'zoom', to }),
-          goToPage: (side, page) => reader.do({ do: 'page', side, page }),
+          // (a page typed is a jump; the capsule's press goes back one: link previews' way back, as both hosts map them)
+          goToPage: (side, page, x) =>
+            reader.do({ do: 'page', side, page, ...(x?.jump ? { jump: true as const } : {}) }),
+          back: () => reader.do({ do: 'back' }),
           setPrefs: set,
           pdfBytes: async () => null,
           openOriginal: () => reader.do({ do: 'original' }),

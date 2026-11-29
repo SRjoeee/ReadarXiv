@@ -22,8 +22,8 @@ export function controlsOf(ci: string): Control[] {
   /** a line of the extension job (its timeout, the job's last key before its steps), and of the reader job's */
   const inExtension = (lines: string) => once('    timeout-minutes: 45\n', `    timeout-minutes: 45\n${lines}`)
   const inReader = (lines: string) => once('    timeout-minutes: 30\n', `    timeout-minutes: 30\n${lines}`)
-  /** the reader job's last step's script (the harness), replaced */
-  const asScript = (run: string) => once('run: node packages/reader/e2e/run.mjs', run)
+  /** the reader job's last step's script (the harness, its whole line), replaced */
+  const asScript = (run: string) => once(/run: node packages\/reader\/e2e\/run\.mjs[^\n]*/, run)
   const c = (rule: string, what: string, text: string): Control => ({ rule, what, text })
   return [
     // the runner
@@ -94,5 +94,6 @@ export function controlsOf(ci: string): Control[] {
     c('browser jobs', "a variable in a job's environment's value written as a block, its line led by #", inReader(`    env:\n      X: |\n        # ${EXPR("vars['ANY']")}\n`)),
     c('browser jobs', "the job's token in an if written as a block, its line led by #", asScript(`run: node packages/reader/e2e/run.mjs\n        if: |\n          # ${EXPR('github.token')}\n          true`)),
     c('browser jobs', "the job's token, the context in capitals", inReader(`    env:\n      X: ${EXPR('GITHUB.TOKEN')}\n`)),
+    c('browser jobs', "a variable in the harness's second job (its tables)", once('  reader-tables:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n', `  reader-tables:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    env:\n      X: ${EXPR('vars.ANY')}\n`)),
   ]
 }

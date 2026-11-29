@@ -78,6 +78,9 @@ interface PanesOptions {
   clock: OwnedClock
   pageName(side: Side, n: number): string
   openExternal(url: string): void
+  /** a jump inside the paper of either pane's PDF.js links, handed to the reader's one jump (session/one-jump.ts); none: the
+   *  link service moves its own pane, as PDF.js does */
+  jump?(j: PaneJump): void
   /** no scrollend comes (a test's), else the browser's own */
   scrollEnd?: 'timer' | 'native'
   /** the device pixels of laid pages' drawings the right keeps off the view (a host's own; 0 keeps none) */
@@ -116,6 +119,73 @@ interface Kept {
   across: number
 }
 
+/** a jump inside the paper as a pane's PDF.js links make one: the pane, the destination (a name, or an explicit one), whether a
+ *  pointer made it (else Enter, or an assistive technology's click), the link's own box on its page where known */
+export interface PaneJump {
+  side: Side
+  dest: string | unknown[]
+  keyboard: boolean
+  origin: { side: Side; page: number; box: [number, number, number, number] } | null
+}
+/**
+ * A PDF.js link service's jumps inside the paper handed to the reader's one jump instead of moving its pane (PDF-READER §11.9):
+ * a link's destination (`goToDestination`) and a page link (`goToPage`, as a destination of that page's top). `click`: the link
+ * clicked for the jump in hand (its pane, its box, whether a pointer made it), read from the click that ran PDF.js's own
+ * handler; null where none was clicked. Links out of the paper stay the host's (addLinkAttributes, below)
+ */
+export function routeInPaper(
+  service: { goToDestination(dest: unknown): unknown; goToPage(val: unknown): unknown },
+  side: Side,
+  jump: (j: PaneJump) => void,
+  click: () => { keyboard: boolean; origin: PaneJump['origin'] } | null,
+): void {
+  service.goToDestination = (dest: unknown) => {
+    if (typeof dest !== 'string' && !Array.isArray(dest)) return Promise.resolve()
+    const c = click()
+    jump({ side, dest, keyboard: c?.keyboard ?? false, origin: c?.origin ?? null })
+    return Promise.resolve()
+  }
+  service.goToPage = (val: unknown) => {
+    const n = typeof val === 'number' ? val : Number(val)
+    if (!Number.isInteger(n) || n < 1) return
+    const c = click()
+    jump({
+      side,
+      dest: [n - 1, { name: 'XYZ' }, null, null, null],
+      keyboard: c?.keyboard ?? false,
+      origin: c?.origin ?? null,
+    })
+  }
+}
+
+/**
+ * The page a pane's pill reads, one rule for both panes, PDF.js's own (its viewer's update, which the left's pill reads): the
+ * current page where it is still wholly in view, else the page whose own height the view shows the most of, the first of equals;
+ * 0 where the view shows none. `pages`: each page's top and end in the pane's scroll coordinates (null: not laid out); the view
+ * from `top`, `height` tall
+ */
+export function pageInView(
+  pages: readonly ({ top: number; end: number } | null)[],
+  top: number,
+  height: number,
+  current: number,
+): number {
+  let best = 0,
+    most = 0
+  const bottom = top + height
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i]
+    if (!p || p.end <= top || p.top >= bottom) continue
+    const share = (Math.min(p.end, bottom) - Math.max(p.top, top)) / Math.max(1, p.end - p.top)
+    if (i + 1 === current && share >= 1) return current
+    if (share > most) {
+      most = share
+      best = i + 1
+    }
+  }
+  return best
+}
+
 export interface Panes {
   readonly right: Stack
   readonly leftViewer: PDFViewer
@@ -143,8 +213,24 @@ export interface Panes {
   focusPage(side: Side, n: number): boolean
   /** a destination inside the paper (a name, or an explicit one) followed on the right; the focus there where by keyboard */
   follow(dest: string | unknown[], how?: { keyboard?: boolean }): Promise<void>
-  /** where the reader is reading: the page at the reading line of the pane read and how far down it */
-  reading(): { page: number; at: number } | null
+  /** a destination inside the paper (a name, or an explicit one) resolved on the original: its page and its explicit form; null
+   *  where it names nothing the paper has */
+  resolve(dest: string | unknown[]): Promise<{ page: number; dest: unknown[] } | null>
+  /** a jump's move: the pane jumped from to a resolved destination (as `follow` reads it), `room` CSS px above its point where
+   *  it names one; the other pane following where the sync is on (the follower's driver) */
+  goTo(t: { page: number; dest: unknown[] }, o: { side: Side; keyboard: boolean; room: number }): void
+  /** a place read before gone back to on the pane it was read on (`side`; the pane read where that one is not shown), the
+   *  other following where the sync is on */
+  goToPlace(place: { page: number; at: number; side: Side }): void
+  /** whether a place is in view on its pane (within a quarter of the view of the reading line), or a box of a page on it (its
+   *  top inside the view) */
+  inView(
+    place: { page: number; at: number; side: Side },
+    box?: { page: number; box: [number, number, number, number] } | null,
+  ): boolean
+  /** where the reader is reading: the page at the reading line of the pane read and how far down it, and that pane; `side`,
+   *  that pane's place instead where it is shown (a jump's origin is the place of the pane it moves) */
+  reading(side?: Side): { page: number; at: number; side: Side } | null
   /** the reader put back at a place read before (a language switch keeps it) */
   putAt(place: { page: number; at: number }): void
   pageOf(side: Side): number
@@ -312,6 +398,48 @@ export function createPanes(o: PanesOptions): Panes {
     abortSignal: signal,
   } as ConstructorParameters<typeof V.PDFViewer>[0])
   linkService.setViewer(viewer)
+  // a jump inside the paper of either pane's PDF.js links goes through the reader's one jump: the link clicked
+  // for it read from the click whose handler PDF.js runs (a capture of each pane's clicks on a link annotation's anchor, read in
+  // the same dispatch), its box on its page from where the annotation layer draws it
+  if (o.jump) {
+    const jump = o.jump
+    let clicked: { s: PaneSide; a: Element; keyboard: boolean } | null = null
+    for (const s of [L, R])
+      s.container.addEventListener(
+        'click',
+        (e) => {
+          const a = (e.target as Element | null)?.closest?.('.annotationLayer a')
+          clicked = a ? { s, a, keyboard: (e as MouseEvent).detail === 0 } : null
+          // (kept to the end of this task: a microtask would run before PDF.js's own handler, a browser checking its microtasks
+          // after each listener of a click the user made; seen in a real browser, the link left unlit on the way back)
+          if (a) setTimeout(() => (clicked = null), 0)
+        },
+        { capture: true, signal },
+      )
+    const clickOf = (side: Side) => () => {
+      const c = clicked
+      if (!c || c.s.name !== side) return null
+      return { keyboard: c.keyboard, origin: originOf(c.s, c.a) }
+    }
+    routeInPaper(linkService, 'left', jump, clickOf('left'))
+    routeInPaper(rightLinks, 'right', jump, clickOf('right'))
+  }
+  /** a PDF.js link's box on its page (PDF units), from where its annotation layer draws it; null where it cannot be read */
+  function originOf(s: PaneSide, a: Element): PaneJump['origin'] {
+    const box = a.closest('section') ?? a.parentElement
+    const layer = a.closest('.annotationLayer')
+    const n = Number((a.closest('.page') as HTMLElement | null)?.dataset.pageNumber)
+    const vp = n ? viewportOf(s, n) : null
+    if (!box || !layer || !vp) return null
+    const lr = layer.getBoundingClientRect(),
+      r = box.getBoundingClientRect()
+    if (!lr.width || !lr.height) return null
+    const kx = vp.width / lr.width,
+      ky = vp.height / lr.height
+    const [ax, ay] = vp.convertToPdfPoint((r.left - lr.left) * kx, (r.bottom - lr.top) * ky) as [number, number]
+    const [bx, by] = vp.convertToPdfPoint((r.right - lr.left) * kx, (r.top - lr.top) * ky) as [number, number]
+    return { side: s.name, page: n, box: [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)] }
+  }
   // (the page boxes' rounding, one table for both panes: whichever draws page n at a scale first tells it)
   const rounding = roundingTable()
   /** the scale each page of the left was last drawn at, as PDF.js told it drawn (pagerendered): its canvas is that scale's while
@@ -400,6 +528,13 @@ export function createPanes(o: PanesOptions): Panes {
     if (!div) return null
     return div.offsetTop + div.clientTop + (div.offsetParent === s.stack ? s.stack.offsetTop + s.stack.clientTop : 0)
   }
+  /** where a destination's point `y` (PDF units) of page n stands in pane s's scroll, as a jump puts it at the view's top (the
+   *  right's `jump`, PDF.js's scrollPageIntoView on the left: the page's top, then the point, never above the page) */
+  function pointTop(s: PaneSide, n: number, y: number): number | null {
+    const top = pageTop(s, n),
+      vp = s === R ? right.viewport(n) : viewer.getPageView(n - 1)?.viewport
+    return top == null || !vp ? null : top + Math.max(0, vp.convertToViewportPoint(0, y)[1] as number)
+  }
   const pageHeight = (s: PaneSide, n: number) => pageDiv(s, n)?.offsetHeight ?? 0
   function pageAt(s: PaneSide, y: number): number {
     const n = pageCount(s)
@@ -420,8 +555,13 @@ export function createPanes(o: PanesOptions): Panes {
    * container, whose callback runs once layout is done
    */
   const shownNow = new Map<PaneSide, boolean>()
+  /** each pane's view height, kept with its width (the pill's page reads it: pageInView) */
+  const heightNow = new Map<PaneSide, number>()
   const readShown = () => {
-    for (const s of sides) shownNow.set(s, s.container.clientWidth > 0)
+    for (const s of sides) {
+      shownNow.set(s, s.container.clientWidth > 0)
+      heightNow.set(s, s.container.clientHeight)
+    }
   }
   const shown = (s: PaneSide) => shownNow.get(s) ?? false
   readShown()
@@ -802,10 +942,14 @@ export function createPanes(o: PanesOptions): Panes {
    */
   function tellRightPage(fresh = false) {
     if (!right.pages || !shown(R)) return
+    // (the page the left's PDF.js would read of the same view: pageInView, its rule; before, the page at the view's top, which
+    // at a paper's end read page 1 over the last lines of it while the left read 2)
+    const top = fresh || !rightKnown ? follower.shownAt(R) : follower.shownAt(R, (q) => q.scrollY)
+    if (fresh || !rightKnown) places.delete(R)
     const n =
-        (fresh || !rightKnown
-          ? pageAt(R, follower.shownAt(R) + 1)
-          : keptPageAt(R, follower.shownAt(R, (q) => q.scrollY) + 1)) || 1,
+        pageInView(placesOf(R).pages, top, heightNow.get(R) || R.container.clientHeight, rightPage) ||
+        (fresh || !rightKnown ? pageAt(R, top + 1) : keptPageAt(R, top + 1)) ||
+        1,
       pages = right.pages,
       key = `${n}/${pages}`
     rightPage = n
@@ -1494,11 +1638,17 @@ export function createPanes(o: PanesOptions): Panes {
       }
     },
     async follow(dest, how = {}) {
+      const at = await panes.resolve(dest)
+      if (!at || disposed) return
+      jump(R, { pageNumber: at.page, destArray: at.dest })
+      if (how.keyboard) right.focus(at.page)
+    },
+    async resolve(dest) {
       const d = doc
-      if (disposed || !d || !laid) return
+      if (disposed || !d || !laid) return null
       try {
         const explicit = typeof dest === 'string' ? await d.getDestination(dest) : dest
-        if (!Array.isArray(explicit) || !explicit.length) return
+        if (!Array.isArray(explicit) || !explicit.length) return null
         const ref = explicit[0]
         const n =
           ref && typeof ref === 'object'
@@ -1506,17 +1656,71 @@ export function createPanes(o: PanesOptions): Panes {
             : Number.isInteger(ref)
               ? (ref as number) + 1
               : null
-        if (disposed || doc !== d || !laid || n === null || n < 1 || n > right.pages) return
-        jump(R, { pageNumber: n, destArray: explicit })
-        if (how.keyboard) right.focus(n)
+        if (disposed || doc !== d || !laid || n === null || n < 1 || n > right.pages) return null
+        return { page: n, dest: explicit as unknown[] }
       } catch (e) {
         warn("a link's destination", e)
+        return null
       }
     },
-    reading() {
+    goTo(t, x) {
+      if (disposed || !laid) return
+      const s = x.side === 'left' && shown(L) ? L : shown(R) ? R : L
+      jump(s, { pageNumber: t.page, destArray: t.dest })
+      // (the room above a point the destination names: the target's line not at the view's very edge)
+      const kind = (t.dest[1] as { name?: string } | undefined)?.name
+      const y =
+        kind === 'XYZ'
+          ? t.dest[3]
+          : kind === 'FitH' || kind === 'FitBH'
+            ? t.dest[2]
+            : kind === 'FitR'
+              ? t.dest[5]
+              : null
+      // (taken from the point's own place, which the jump put at the view's top where the paper lets it, the browser's clamp
+      // after: at the paper's end the point already stands lower, and the view moves only for what room it lacks)
+      if (typeof y === 'number' && x.room > 0) {
+        const at = pointTop(s, t.page, y)
+        s.container.scrollTop = Math.max(0, (at ?? s.container.scrollTop) - x.room)
+      }
+    },
+    goToPlace(place) {
+      if (disposed || !laid) return
+      settle()
+      const want = place.side === 'left' ? L : R
+      const s = shown(want) ? want : readSide()
+      const top = pageTop(s, place.page),
+        h = pageHeight(s, place.page)
+      if (top == null || !h) return
+      follower.take(s)
+      s.container.scrollTop = Math.max(0, top + place.at * h - s.container.clientHeight * readingLine)
+    },
+    inView(place, box) {
+      if (disposed || !laid) return false
+      const want = place.side === 'left' ? L : R
+      const s = shown(want) ? want : readSide()
+      const c = s.container,
+        t = c.scrollTop,
+        vh = c.clientHeight
+      if (box) {
+        const top = pageTop(s, box.page),
+          r = panes.boxOf(s.name, box.page, box.box)
+        if (top != null && r) {
+          const y = top + r.top
+          return y > t + 8 && y < t + vh - 60
+        }
+      }
+      const top = pageTop(s, place.page),
+        h = pageHeight(s, place.page)
+      if (top == null || !h) return false
+      return Math.abs(top + place.at * h - (t + vh * readingLine)) < vh / 4
+    },
+    reading(side) {
       if (!laid) return null
-      const p = readingPlace(readSide())
-      return p.page ? { page: p.page, at: p.at } : null
+      const want = side === 'left' ? L : side === 'right' ? R : null
+      const s = want && shown(want) ? want : readSide()
+      const p = readingPlace(s)
+      return p.page ? { page: p.page, at: p.at, side: s.name } : null
     },
     putAt(place) {
       if (!laid) return

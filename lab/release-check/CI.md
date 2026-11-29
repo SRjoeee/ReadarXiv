@@ -11,7 +11,8 @@ measures it.
 | Tier | Job | Runner | When | Commands | Needs | Minutes | What it catches that `check` alone did not |
 |---|---|---|---|---|---|---|---|
 | fast | `check` | GitHub's `ubuntu-latest` | every pull request; every push to `main` and `rebuild/v2` | `pnpm typecheck`, `pnpm lint`, `pnpm build`, the fixtures' fetch, `pnpm test` (the contract tests among its files), `node lab/release-check/census.mjs --no-today` | the fixtures' read token (a repository secret, one step's environment; a fork's run has none and fetches from arXiv) | 5 to 8 (five runs of 2026-11-07), the census 8 s here | the census's ratchet: a complexity or debt measure above the ledger's recorded value (new) |
-| fast | `reader` | GitHub's `ubuntu-24.04` | as `check` | Playwright's Chromium (`pnpm exec playwright install --with-deps chromium`), `node packages/reader/e2e/run.mjs` (`harness`) | nothing: no secret, no lab data | here: harness 239 to 310 s; hosted: harness 4 min 38 s, the job 6 min (run 44432025091) | the reader package in a real browser on its own fixtures (93 checks, 12 of them holding nothing without the website's served faces: the stack, the composer, the panes, links, the text layer, the highlight; I1, I3, I4, I8 there); vitest's happy-dom draws nothing |
+| fast | `reader` | GitHub's `ubuntu-24.04` | as `check` | Playwright's Chromium (`pnpm exec playwright install --with-deps chromium`), `node packages/reader/e2e/run.mjs --skip=disturb` (`harness`: every check of the harness but the two tables `reader-tables` runs) | nothing: no secret, no lab data | at `c1163a436` (155 checks), here: 883 s; hosted: 916 s (run 46202968670, the same checks), the job about 16 min | the reader package in a real browser on its own fixtures (26 of its checks holding nothing without the website's served faces: the stack, the composer, the panes, links, the link previews, the text layer, the highlight; I1, I3, I4, I8 there); vitest's happy-dom draws nothing |
+| fast | `reader-tables` | GitHub's `ubuntu-24.04` | as `check` | Playwright's Chromium, `node packages/reader/e2e/run.mjs --only=disturb` (`harness-tables`) | nothing | at `c1163a436`, here: left 512 s, right 517 s; hosted: left 506 s (run 46202968670), the job about 18 min | the link previews' two show-disturb-show tables: each kind on each pane, near and far, shown, disturbed eleven ways and shown again, nothing left behind (surfaces, kept panels, listeners) |
 | fast | `extension` | GitHub's `ubuntu-24.04` | as `check` | Playwright's Chromium, `pnpm build`, then `pnpm e2e:reader`, `e2e:framing`, `e2e:a11y`, `e2e:viewer`, `e2e:registration` | nothing | here: 77, 64, 33, 6, 32 s; hosted about 12 with the build | the shipped build loaded in Chromium: the PDF page's entries (its button, the panel, the popup), the reader behind the extension's host on the stand-in of `/api/v2`, the framing defences, an accessibility finding the extension adds, the figure viewer under a pinned header, a laid page's drawing, overlay and links registered at every zoom; each suite behind a route table that fails the run on any request it does not answer |
 | full | none | the maintainer's machine, by hand | before an integration round's merge into `rebuild/v2`, and at a release candidate | `pnpm release-check --tier full --work=<a directory on the external disk>` | the lab's data (`AXT_LAB_DATA`), the external disk, Docker for `perf-batch` | 26 at `13216ac44`; 110 at `6b91f86ff` on a shared machine | the corpus: below |
 | release | none | the maintainer's machine, by hand | before a release | `pnpm release-check --tier release --online --work=<…>` | as full, and the network for the online scripts | about 80, and 100 to 130 for `perf-release` | below |
@@ -30,7 +31,7 @@ key, a flow mapping, a key at another indentation, a script in double quotes (YA
 expressions), an anchor, an alias, a merge, a tag, an escape, a step at another indentation (rule 0, `forms`). A line led by `#`
 inside a scalar's text (a script's shell comment, a line of a value written as a block) is that text, not a YAML comment: GitHub
 reads its expressions, and every rule reads it. Each rule is shown to
-refuse what it is for in every spelling that could carry it (`tests/scripts/workflow-controls.ts`: 54 controls).
+refuse what it is for in every spelling that could carry it (`tests/scripts/workflow-controls.ts`: 55 controls).
 
 1. **GitHub's runners alone.** Every job has exactly one `runs-on:` naming a hosted image (`ubuntu-latest`, `ubuntu-24.04`) as a
    plain value at the job's level; a flow sequence, an expression, a block sequence, a quoted key or an alias is refused, and no
@@ -62,7 +63,7 @@ refuse what it is for in every spelling that could carry it (`tests/scripts/work
    publishes).
 6. **No credential kept.** Every checkout is a plain step with `persist-credentials: false` in its block of inputs;
    `persist-credentials` in any other spelling is refused; nothing pushes with git.
-7. **The browser jobs hold nothing.** `reader` and `extension` name no secret, variable or token in any spelling or case, and hold
+7. **The browser jobs hold nothing.** `reader`, `reader-tables` and `extension` name no secret, variable or token in any spelling or case, and hold
    no environment, cache, permission, service or container of their own: a fork's pull request runs them as they are, and nothing
    they run reaches a credential.
 8. **No lab tier here.** No workflow runs the release check itself, a `--tier` in any spelling, or names the lab's data.
@@ -82,7 +83,7 @@ request's own) and `pnpm test`; the contract tests (`tests/contract/`) run insid
 as their own line of its report. The census of this tree alone (`--no-today`): its ratchet judges the measures this tree holds
 (21 at `2ed857426`) and skips, with their reason, the 27 that read the website's tree or today's engine.
 
-**`reader` and `extension`**: Playwright's Chromium at the lockfile's Playwright version, with the system libraries it needs
+**`reader`, `reader-tables` and `extension`**: Playwright's Chromium at the lockfile's Playwright version, with the system libraries it needs
 (`--with-deps`, apt on the runner). The runner's browser speaks English and the maintainer's machine's Chinese: a suite that finds
 the extension's controls and sentences by their Chinese words (`e2e:reader`, `e2e:a11y`) states Chinese where it launches
 (`tests/e2e/lib/chromium.mjs`, `language`: Playwright's locale for every page and frame, and Chromium's `--lang`), so that its
@@ -96,20 +97,30 @@ meets them (no lab data, none of the three set: 93 of 93 "ok" in 3 min 52 s here
 gate of the fast tier is run with the command `gates.mjs` gives it, the browser gates as steps named by their ids, the e2e
 scripts on the job's own build.
 
+**The harness in two jobs.** Whole, the harness takes about 32 minutes on a hosted runner and here alike (157 checks at
+`c1163a436`: run 46202968670 reached the end of the left table at 23 min 42 s, a run here at 23 min 15 s), so in one job it
+outran the job's 30 minutes. The time is the link previews' (27 checks, 27 of the 32 minutes), and most of it fixed waits
+(`waitForTimeout`: a pointer's dwell, a scroll's or a zoom's rest), the same on any machine: here 82 % of the previews' checks
+but the tables and 58 % of a table, which is why the hosted runner keeps the pace here. So the two show-disturb-show tables
+(about 17 minutes) run in a job of their own beside the rest (about 15): `harness-tables` runs the checks whose names hold
+`disturb` (`--only=disturb`), `harness` every other (`--skip=disturb`; gates.mjs `HARNESS_TABLES`), so that each check runs in
+exactly one of them (a test holds the two commands to one word), and a selector that names no check fails the harness's run.
+
 | Gate | Here | Hosted, estimated |
 |---|---|---|
 | `typecheck`, `lint`, `build` | 1 to 3 s each | in `check` |
 | `test` (vitest, 811 files, 12,494 tests at `2ed857426` with this tier's own test) | 113 to 165 s | in `check` |
 | `contract` | 1 s | in `check` (inside `pnpm test`) |
 | `census` (this tree alone) | 8 s | in `check` |
-| `harness` (93 checks) | 239 to 310 s | about 8 min |
+| `harness` (155 checks at `c1163a436`: every check but the two tables) | 883 s | 916 s (run 46202968670) |
+| `harness-tables` (the two show-disturb-show tables) | 512 and 517 s | 506 s and the other's like it (run 46202968670 was cancelled in it) |
 | `e2e:small-caps` (three browsers) | 4 to 15 s | not run there (below) |
 | `e2e:reader` (81 checks on the default build: `tests/e2e/reader-v2.mjs`, `reader-v2-layer.mjs`) | 77 s | about 3 min |
 | `e2e:framing` (22) | 64 to 66 s | about 2 min |
 | `e2e:a11y` (15) | 33 to 34 s | about 1 min |
 | `e2e:viewer` (20) | 5 to 10 s | under 1 min |
 | `e2e:registration` (74 on the default build) | 31 to 34 s | about 1 min |
-| the three jobs, in parallel | | `check` 5 to 8 min, `reader` 6 (run 44432025091), `extension` about 12 (Chromium's system libraries alone took 8 min of it there): about 12 min of a pull request's wall clock |
+| the four jobs, in parallel | | `check` 11 min, `extension` 5 (run 46202968670), `reader` about 16, `reader-tables` about 18: about 18 min of a pull request's wall clock |
 
 **Kept off GitHub's runners: `e2e:small-caps`.** It holds today's layer (`src/pdf-reader/engine`), which the cut-over deletes.
 Its two measures of a run are today's layer's own: the width it lays a run at, measured on a canvas at 100 px and scaled, and the
@@ -247,7 +258,7 @@ credential (the maintainer's to add) lets it test the deployed base by its diges
 ## Costs
 
 GitHub Actions minutes on standard hosted runners are free for a public repository, so this repository's tiers cost no money.
-The fast tier is about 35 runner minutes a run (three jobs in parallel), counted and not billed; the full and release tiers run
+The fast tier is about 50 runner minutes a run (four jobs in parallel), counted and not billed; the full and release tiers run
 on the maintainer's machine. The private repository pays for its hosted minutes beyond its plan's included ones (2,000 a month
 on Free, 3,000 on Pro and Team, at the time of writing): its platform tier (about 2,000 minutes in 30 days when it last ran on
 GitHub's runners) and its box tier (each tree's base build, about 25 minutes, on every run without the registry credential).

@@ -32,7 +32,8 @@ const hashOf = (dest: string) => `#${encodeURIComponent(dest)}`
 
 export interface LinkHooks {
   open(url: string): void
-  follow(dest: string | unknown[], how: { keyboard: boolean }): void
+  /** a link inside the paper followed: `origin` the link's page and its box as drawn there (the reader's one jump) */
+  follow(dest: string | unknown[], how: { keyboard: boolean; origin: { side: 'right'; page: number; box: Box } }): void
   /** the name of a link with no text under it, by where it goes (UI.md S-R-25: the host's words) */
   unnamed(to: { url: string } | { internal: true }): string
   /** not read: a link's text is the page's text layer's under it (kept for a caller written before) */
@@ -118,9 +119,11 @@ export function linkLayer(
   hooks: LinkHooks,
   content: TextContent | null = null,
 ): HTMLElement | null {
+  // (`k` its index in Page.links; `at` its place in the reading order, the first text item's under it)
   const list = page.links
-    .filter(([b, to]) => b[2] > b[0] && b[3] > b[1] && ('url' in to ? urlAllowed(to.url) : !!to.dest))
-    .map(([box, to, , border], i) => ({ box, to, border, i, ...textUnder(content, box) }))
+    .map(([box, to, , border], k) => ({ box, to, border, k }))
+    .filter(({ box: b, to }) => b[2] > b[0] && b[3] > b[1] && ('url' in to ? urlAllowed(to.url) : !!to.dest))
+    .map((x, i) => ({ ...x, i, ...textUnder(content, x.box) }))
   if (!list.length) return null
   const layer = document.createElement('div')
   layer.className = 'axt-links'
@@ -128,7 +131,7 @@ export function linkLayer(
   for (const x of list) if (x.at < 0) x.at = placeOf(content, x.box)
   list.sort((a, b) => a.at - b.at || b.box[3] - a.box[3] || a.box[0] - b.box[0] || a.i - b.i)
 
-  list.forEach(({ box, to, border, name }, i) => {
+  list.forEach(({ box, to, border, name, k }, i) => {
     const [ax, ay] = vp.convertToViewportPoint(box[0], box[3]) as [number, number],
       [bx, by] = vp.convertToViewportPoint(box[2], box[1]) as [number, number]
     const left = Math.min(ax, bx),
@@ -138,6 +141,8 @@ export function linkLayer(
     const a = document.createElement('a')
     a.className = 'axt-link'
     a.dataset.axtLink = String(i)
+    // (its place in Page.links: the previews read its owner and piece there, the numbers of one citation one bracket)
+    a.dataset.axtAt = String(k)
     // (the name as an attribute's text: never markup, whatever characters it holds)
     a.setAttribute('aria-label', name || hooks.unnamed('url' in to ? { url: to.url } : { internal: true }))
     if ('url' in to) {
@@ -165,19 +170,50 @@ export function linkLayer(
     a.append(s)
     layer.append(a)
   })
+  // (a narrow screen widens each link's hit area (styles.ts), never over a neighbour's: each side's reach ends at the midpoint
+  // between the link and the nearest of the page's links beside it on its line, or over or under it between lines; PDF units at
+  // the page's scale, where it has a neighbour there)
+  layer.querySelectorAll<HTMLElement>('a.axt-link').forEach((a, i) => {
+    const b = list[i]?.box
+    if (!b) return
+    const lim: Record<'l' | 'r' | 't' | 'b', number> = { l: Infinity, r: Infinity, t: Infinity, b: Infinity }
+    for (const o of list) {
+      const c = o.box
+      if (c === b) continue
+      const across = Math.min(b[3], c[3]) - Math.max(b[1], c[1]) > 0
+      const along = Math.min(b[2], c[2]) - Math.max(b[0], c[0]) > 0
+      if (across) {
+        if (c[0] >= (b[0] + b[2]) / 2) lim.r = Math.min(lim.r, Math.max(0, (c[0] - b[2]) / 2))
+        else lim.l = Math.min(lim.l, Math.max(0, (b[0] - c[2]) / 2))
+      } else if (along) {
+        if (c[1] >= (b[1] + b[3]) / 2) lim.t = Math.min(lim.t, Math.max(0, (c[1] - b[3]) / 2))
+        else lim.b = Math.min(lim.b, Math.max(0, (b[1] - c[3]) / 2))
+      }
+    }
+    for (const [k, v] of Object.entries(lim))
+      if (Number.isFinite(v))
+        a.style.setProperty(`--axt-hit-${k}`, `calc(var(--total-scale-factor, 1) * ${Math.round(v * 1e3) / 1e3}px)`)
+  })
   const shown = list.map((x) => x.to)
-  const toOf = (e: Event) => {
+  const boxes = list.map((x) => x.box)
+  const indexOf = (e: Event) => {
     const a = (e.target as Element | null)?.closest?.('a.axt-link') as HTMLElement | null
-    return a && layer.contains(a) ? (shown[Number(a.dataset.axtLink)] ?? null) : null
+    return a && layer.contains(a) ? Number(a.dataset.axtLink) : -1
   }
+  const toOf = (e: Event) => shown[indexOf(e)] ?? null
   layer.addEventListener('click', (e) => {
-    const to = toOf(e)
+    const i = indexOf(e)
+    const to = shown[i]
     if (!to) return
     // (never the browser's own navigation: the reader's frame would leave the reader, a hash would move its address)
     e.preventDefault()
     if ('url' in to) hooks.open(to.url)
     // (a click a pointer did not make: Enter, or an assistive technology's)
-    else hooks.follow(destOf(to.dest), { keyboard: (e as MouseEvent).detail === 0 })
+    else
+      hooks.follow(destOf(to.dest), {
+        keyboard: (e as MouseEvent).detail === 0,
+        origin: { side: 'right', page: page.page, box: boxes[i] as Box },
+      })
   })
   layer.addEventListener('auxclick', (e) => {
     const to = toOf(e)

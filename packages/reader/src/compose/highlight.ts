@@ -24,7 +24,10 @@
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
 import type { Composer } from './composer.ts'
+import { LAND_FULL, LAND_MS } from './landing.ts'
 import type { Box, Page } from './page.ts'
+
+export { LAND_FULL, LAND_MS }
 
 /** the pad beside a band, CSS px, its corners, and how long a point that lights nothing keeps what is lit */
 export const PAD = 3
@@ -41,6 +44,15 @@ export interface Highlight {
   light(t: Lit | null): void
   /** what a point of the screen over `side` lights, or null */
   at(side: Side, x: number, y: number): Lit | null
+  /** "you landed here" (link previews' §3.7): the shapes of a lit unit or sentence on both panes, or a box of a page on the panes
+   *  that show it (`side`: that pane alone), in the band's look at full strength for LAND_FULL of LAND_MS, then fading; drawn
+   *  in the highlight's own layer, whatever the hover switch says; a new landing replaces the last */
+  land(what: { lit: Lit } | { page: number; box: Box; side?: Side }): void
+  /** the sentence (or unit, `s` -1) a point of a page lights (PDF units on that pane's page, y up; `x` null: any column),
+   *  null where none (the sentence a link left stands in: never a landing, which is the head's stated target's) */
+  litAt(side: Side, page: number, x: number | null, y: number): Lit | null
+  /** the reader moved the panes itself (a jump, a return): what slides under the still pointer lights nothing until it moves */
+  quiet(): void
   setOn(on: boolean): void
   /** the shapes each pane shows (the probe's) */
   bands(): Record<Side, number>
@@ -577,8 +589,16 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     return out
   }
   function paint() {
-    for (const side of ['left', 'right'] as const) for (const l of layers[side].values()) l.replaceChildren()
+    for (const side of ['left', 'right'] as const)
+      for (const l of layers[side].values())
+        for (const c of [...l.children]) if (!c.classList.contains('axt-land')) c.remove()
     if (!lit || !on) return
+    drawLit(lit, '')
+  }
+  /** the shapes of a lit state on both panes, every page that holds its member; `extra`, a class of each shape's beside the
+   *  band's (the landing's); the elements made */
+  function drawLit(lit: Lit, extra: string): Element[] {
+    const made: Element[] = []
     for (const n of pagesOf(lit.id)) {
       const page = composer.page(n) as Page
       const committed = !!composer.laid(n) && !composer.muted(n)
@@ -608,7 +628,8 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
         if (dir)
           for (const r of shapes.flatMap((boxes) => turnedRowsOf(side, n, boxes, lead, dir, pad))) {
             const el = document.createElement('div')
-            el.className = 'axt-hl'
+            el.className = `axt-hl${extra}`
+            made.push(el)
             Object.assign(el.style, {
               left: '0px',
               top: '0px',
@@ -641,10 +662,10 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
           let el: HTMLElement | SVGSVGElement
           if (rows.length === 1) {
             el = document.createElement('div')
-            el.className = 'axt-hl'
+            el.className = `axt-hl${extra}`
           } else {
             el = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-            el.setAttribute('class', 'axt-hl axt-hl-shape')
+            el.setAttribute('class', `axt-hl axt-hl-shape${extra}`)
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
             path.setAttribute('d', shapePath(local, RADIUS))
             el.append(path)
@@ -660,9 +681,123 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
             scale: `calc(var(--total-scale-factor) / ${s0 * (96 / 72)})`,
           })
           layer.append(el)
+          made.push(el)
         }
       }
     }
+    return made
+  }
+  // ---- the landing: one at a time, its whole LAND_MS from when its target is drawn, whatever the pointer does (begun at the
+  // press, a far target's page drawn later would take it away, and the hover would light what slides under the still pointer
+  // instead); the hover lights nothing while it runs, and is asked again once it ends
+  let landed: Element[] = []
+  let landTimer = 0
+  /** how long a landing waits for its target's page to be drawn, ms [start: unmeasured]; past it, nothing is lit */
+  const LAND_WAIT_MS = 3000
+  /** the landing under way: what it lights, when its band began (null: its target not drawn yet), until when it waits for that */
+  let landing: { what: Parameters<Highlight['land']>[0]; start: number | null; until: number } | null = null
+  const unland = () => {
+    clock.clear(landTimer)
+    landTimer = 0
+    for (const el of landed) el.remove()
+    landed = []
+    const was = landing
+    landing = null
+    if (was?.start !== null && was?.start !== undefined) lookSoon()
+  }
+  /** a box of a page on a pane, as a band of its own (the link's half tint's inset: 1.5 px over and under, 2 px beside) */
+  function drawBox(side: Side, n: number, box: Box): Element | null {
+    const layer = layerOf(side, n)
+    const frame = panes.frameOf(side, n)
+    const r = panes.boxOf(side, n, box, { upright: true })
+    if (!layer || !frame || !r) return null
+    if (frame.turn && layer.dataset.axtTurn !== String(frame.turn)) {
+      layer.dataset.axtTurn = String(frame.turn)
+      layer.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${frame.w}px)`)
+      layer.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${frame.h}px)`)
+    }
+    const el = document.createElement('div')
+    el.className = 'axt-hl axt-land axt-land-box'
+    const x0 = r.left - 2,
+      y0 = r.top - 1.5
+    Object.assign(el.style, {
+      left: `${x0}px`,
+      top: `${y0}px`,
+      width: `${r.width + 4}px`,
+      height: `${r.height + 3}px`,
+      transformOrigin: `${-x0}px ${-y0}px`,
+      scale: `calc(var(--total-scale-factor) / ${panes.scale * (96 / 72)})`,
+    })
+    layer.append(el)
+    return el
+  }
+  /** the landing's band drawn where its target's pages are drawn, its envelope `elapsed` ms in (a page drawn again meanwhile) */
+  function drawLanding(what: Parameters<Highlight['land']>[0], elapsed: number): Element[] {
+    const made: Element[] = []
+    if ('lit' in what) made.push(...drawLit(what.lit, ' axt-land'))
+    else
+      for (const side of what.side ? [what.side] : (['left', 'right'] as const)) {
+        if (side === 'right' && composer.muted(what.page)) continue
+        const el = drawBox(side, what.page, what.box)
+        if (el) made.push(el)
+      }
+    if (elapsed > 0) for (const el of made) (el as HTMLElement).style.animationDelay = `${-Math.round(elapsed)}ms`
+    return made
+  }
+  /** the landing begun, or drawn again where a page of it was drawn anew (its band where its envelope stands) */
+  function landNow() {
+    const l = landing
+    if (!l || disposed) return
+    if (l.start !== null && landed.length && landed.every((el) => el.isConnected)) return
+    const elapsed = l.start === null ? 0 : clock.now() - l.start
+    for (const el of landed) el.remove()
+    landed = drawLanding(l.what, elapsed)
+    if (!landed.length) {
+      // (its target not drawn yet: waited for, LAND_WAIT_MS at most, never lit somewhere else)
+      if (l.start === null && clock.now() > l.until) unland()
+      return
+    }
+    if (l.start === null) {
+      l.start = clock.now()
+      clock.clear(landTimer)
+      landTimer = clock.later(unland, LAND_MS)
+    }
+  }
+  function land(what: { lit: Lit } | { page: number; box: Box; side?: Side }) {
+    if (disposed) return
+    unland()
+    // (the hover's band gone while the landing runs: one light at a time)
+    light(null)
+    landing = { what, start: null, until: clock.now() + LAND_WAIT_MS }
+    landTimer = clock.later(() => {
+      if (landing && landing.start === null) unland()
+    }, LAND_WAIT_MS)
+    landNow()
+  }
+  function litAt(side: Side, n: number, x: number | null, y: number): Lit | null {
+    const page = composer.page(n)
+    if (!page || (side === 'right' && composer.muted(n))) return null
+    const committed = !!composer.laid(n)
+    const across = (b: Box) => x === null || (x >= b[0] && x <= b[2])
+    let best: Lit | null = null,
+      least = Number.POSITIVE_INFINITY
+    for (const m of page.members) {
+      if (m.lit.dir) continue
+      const { per } = entriesOf(page, m.ord, side, committed)
+      const whole = !(per.length > 1 && m.lit.left.length > 1)
+      for (let s = 0; s < per.length; s++)
+        for (const b of per[s] as Box[]) {
+          const t = { id: m.ord, s: whole ? -1 : s }
+          if (across(b) && y >= b[1] && y <= b[3]) {
+            const area = areaOf(per)
+            if (area < least) {
+              least = area
+              best = t
+            }
+          }
+        }
+    }
+    return best
   }
   function at(side: Side, x: number, y: number): Lit | null {
     // (the page under the point and the point in its box by arithmetic over the places the panes keep (pointAt), the follower's
@@ -737,9 +872,13 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
   }
   // the pointer: one look a frame, read before anything is written; a miss held MISS_HOLD
   let last: { side: Side; x: number; y: number } | null = null
+  /** where the pointer stood when the reader moved the panes itself (a jump, a return): until it moves, the hover lights nothing */
+  let still: { x: number; y: number } | null = null
   const look = () => {
     frame = 0
     if (!last || !on || disposed) return
+    // (a move the reader made under a still pointer, or a landing running: nothing lit by the hover)
+    if (still || landing) return
     const t0 = performance.now()
     const t = at(last.side, last.x, last.y)
     if (t) light(t)
@@ -756,7 +895,12 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     c.addEventListener(
       'mousemove',
       (e) => {
-        last = { side, x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY }
+        const x = (e as MouseEvent).clientX,
+          y = (e as MouseEvent).clientY
+        // (a pointer event at the place it stood is no move: content slid under a still pointer lights nothing)
+        if (still && x === still.x && y === still.y) return
+        still = null
+        last = { side, x, y }
         lookSoon()
       },
       { signal: ac.signal },
@@ -776,9 +920,13 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
   // the resting pointer asked again)
   const offs = [
     panes.on('scale', () => paint()),
-    panes.on('drawn', () => (lit ? paint() : undefined)),
+    panes.on('drawn', () => {
+      if (lit) paint()
+      landNow()
+    }),
     composer.on('laid', () => {
       if (lit) paint()
+      landNow()
       lookSoon()
     }),
     panes.right.on('shown', () => lookSoon()),
@@ -792,6 +940,14 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     },
     light,
     at,
+    land,
+    quiet() {
+      still = last ? { x: last.x, y: last.y } : { x: Number.NaN, y: Number.NaN }
+      clock.cancel(frame)
+      frame = 0
+      light(null)
+    },
+    litAt,
     setOn(next) {
       if (on === next) return
       on = next
@@ -814,6 +970,7 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
       for (const f of offs) f()
       clock.clear(missTimer)
       clock.cancel(frame)
+      unland()
       for (const side of ['left', 'right'] as const)
         for (const l of layers[side].values()) {
           l.dataset.axtGone = ''

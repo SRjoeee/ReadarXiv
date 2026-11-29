@@ -235,12 +235,15 @@ export function rulesFor(writes: Record<string, string[]>): Record<string, Rule>
   }
 }
 
-/** rule 7 over ci.yml's two browser jobs: they name no secret, variable or token, in any spelling, and hold no environment, cache,
+/** ci.yml's browser jobs: the reader harness in two parts, and the extension's suites */
+export const BROWSER_JOBS = ['reader', 'reader-tables', 'extension']
+
+/** rule 7 over ci.yml's browser jobs: they name no secret, variable or token, in any spelling, and hold no environment, cache,
  *  permission, service or container of their own */
 export const browserJobs: Rule = yml => {
   const code = codeOf(yml), sk = skeletonOf(code), lines = code.split('\n')
   const jobs = jobKeysOf(sk).map(({ l }) => l.trim().slice(0, -1))
-  return ['reader', 'extension'].flatMap(job => {
+  return BROWSER_JOBS.flatMap(job => {
     if (!jobs.includes(job)) return []
     const from = lines.indexOf(`  ${job}:`)
     let to = from + 1

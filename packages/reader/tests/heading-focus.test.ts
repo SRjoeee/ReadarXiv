@@ -15,6 +15,8 @@ import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
 
 /** what the panes were asked to do, by name */
 const asked: { name: string; args: unknown[] }[] = []
+/** the place the stood-in panes report as read (none: no jump is recorded) */
+let readingAt: { page: number; at: number; side: 'left' | 'right' } | null = null
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
   ...(await real<object>()),
   loadKit: () => Promise.resolve({ sheet: '', lib: {}, options: () => ({}), destroy: () => {} }),
@@ -28,7 +30,7 @@ vi.mock('../src/panes/panes.ts', async (real) => ({
         get: (_, name) => {
           if (name === 'then') return undefined
           if (name === 'on') return () => () => {}
-          if (name === 'reading') return () => null
+          if (name === 'reading') return () => readingAt
           return (...args: unknown[]) => {
             asked.push({ name: String(name), args })
             return true
@@ -57,7 +59,15 @@ vi.mock('../src/compose/composer.ts', () => ({
   },
 }))
 vi.mock('../src/compose/highlight.ts', () => ({
-  createHighlight: () => ({ on: () => () => {}, lit: () => null, setOn: () => {}, dispose: () => {} }),
+  createHighlight: () => ({
+    on: () => () => {},
+    lit: () => null,
+    setOn: () => {},
+    land: () => {},
+    litAt: () => null,
+    quiet: () => {},
+    dispose: () => {},
+  }),
 }))
 const { openReader } = await import('../src/reader.ts')
 
@@ -135,6 +145,7 @@ async function pass(ms = 0) {
 }
 beforeEach(() => {
   asked.length = 0
+  readingAt = null
   composers = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
@@ -217,5 +228,18 @@ describe('a contents entry gone to with the focus, its page’s part read first'
     expect(asked.some((a) => a.name === 'focusPage')).toBe(false)
     // (the jump itself still made: the heading gone to)
     expect(asked.slice(from).some(jump)).toBe(true)
+  })
+
+  it('is gone back from on the pane it moved: the place read is the right’s, side by side, and Back gives the right its place', async () => {
+    const s = server()
+    const r = await opened(s)
+    readingAt = { page: 1, at: 0.4, side: 'right' }
+    const from = asked.length
+    r.do({ do: 'heading', id: onPage2(r), focus: false })
+    await until(() => asked.slice(from).some(jump))
+    r.do({ do: 'back' })
+    expect(asked.filter((a) => a.name === 'goToPlace').map((a) => a.args[0])).toEqual([
+      { page: 1, at: 0.4, side: 'right' },
+    ])
   })
 })

@@ -149,7 +149,7 @@ describe('a link over a bare word of the member’s text, moved with its own cha
     expect(under(on.p)).toEqual([[orcid, 'Ann Lee']])
     const off = lay(author, [link], [{ t: 'text', s: 'Ann Lee' }], rulesFor('de', { leave: ['author'] }))
     expect(off.fates).toEqual(['unlaid'])
-    expect(off.p.links).toEqual([[link.box, link.to, 0]])
+    expect(off.p.links).toEqual([[link.box, link.to, 0, undefined, '']])
   })
 })
 
