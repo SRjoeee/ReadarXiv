@@ -1,6 +1,7 @@
 // The adapters' fixture units and recorded replies. The replies marked "as it came" are Microsoft's, quoted from the
 // repository's own tests (tests/pdf-reader/mt-wire.test.ts, the comparison of 2026-10-05 over 2610.02069 and of
 // 2026-10-07 over 1706.03762; the reading table of the website's own tests); none is fetched here.
+import { UNIT_KINDS } from '../../src/adapters/llm-wire.ts'
 import type { UnitIn } from '../../src/contract.ts'
 import { el, quiet, span, t, unit } from '../pieces.ts'
 
@@ -389,6 +390,12 @@ export const TAGS_UNITS: UnitIn[] = [
   /* 32 */ LABEL_AFTER_BREAK,
   /* 33 */ FORMULA_BEFORE_BREAK,
 ]
+/** the tags fixture units as the LLM wire's digest takes them (tests/digests.ts): each states a kind of the format's, every
+ *  kind the LLM wire names in turn, so that each kind's name is in LLM_WIRE_DIGEST */
+export const LLM_UNITS: UnitIn[] = TAGS_UNITS.map((u, i) => {
+  const kinds = Object.keys(UNIT_KINDS)
+  return { ...u, kind: kinds[i % kinds.length] as string }
+})
 export const MICROSOFT_UNITS: UnitIn[] = [
   ...UNITS,
   /* 17 */ BERT_ABSTRACT,

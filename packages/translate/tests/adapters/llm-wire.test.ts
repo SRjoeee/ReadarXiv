@@ -3,12 +3,21 @@
 import { describe, expect, it } from 'vitest'
 import { accept } from '../../src/accept.ts'
 import { readTagged } from '../../src/adapters/google.ts'
-import { LLM_WIRE_DIGEST, normalizeTyped, readTyped, writeTyped } from '../../src/adapters/llm-wire.ts'
+import {
+  LLM_WIRE_DIGEST,
+  llmWire,
+  normalizeTyped,
+  readTyped,
+  readWire,
+  UNIT_KINDS,
+  writeTyped,
+  writeUnit,
+} from '../../src/adapters/llm-wire.ts'
 import { goldenOf } from '../../src/testing/golden.ts'
 import { planTags } from '../../src/wire/tags.ts'
 import { DIGESTS } from '../digests.ts'
 import { el, span, t, unit } from '../pieces.ts'
-import { LLM_REPLIES, TAGS_UNITS } from './fixtures.ts'
+import { ENTRY, LLM_REPLIES, LLM_UNITS, TAGS_UNITS } from './fixtures.ts'
 
 const FW_OPEN = String.fromCharCode(0xff1c)
 const FW_CLOSE = String.fromCharCode(0xff1e)
@@ -32,6 +41,60 @@ describe('writeTyped', () => {
   it('a boundary marker is `x`; nested pairs close by their own numbers', () => {
     expect(writeTyped(TAGS_UNITS[0] as never)).toBe('We study the problem. <x1/>It is hard.')
     expect(writeTyped(TAGS_UNITS[2] as never)).toBe('<s1>Bold words</s1> and <s2>a link <s3>inside</s3></s2> end.')
+  })
+})
+
+describe('writeUnit: the unit as the model reads it, its kind and its typed text', () => {
+  const u = unit('u', [t('see '), el('1', 'math'), t(' here')])
+  it('every kind the format makes states its name, in words; the text is the typed tags', () => {
+    expect(Object.keys(UNIT_KINDS).sort()).toEqual(
+      [
+        'para',
+        'heading',
+        'caption',
+        'footnote',
+        'cell',
+        'abstract',
+        'theorem',
+        'figure',
+        'author',
+        'affiliation',
+        'reference',
+        'inkheads',
+        'inkcontents',
+        'inknotes',
+        'inkorphan',
+        'inknames',
+        'inkreferences',
+        'inkfigures',
+        'name',
+        'named',
+      ].sort(),
+    )
+    for (const [kind, name] of Object.entries(UNIT_KINDS)) {
+      expect(name, kind).toMatch(/^[a-z][a-z ]+[a-z]$/)
+      expect(JSON.parse(writeUnit({ ...u, kind }))).toEqual({ kind: name, text: 'see <m1/> here' })
+    }
+    expect(UNIT_KINDS.para).toBe('paragraph')
+    expect(UNIT_KINDS.cell).toBe('table cell')
+    expect(UNIT_KINDS.reference).toBe('bibliography entry')
+    expect(UNIT_KINDS.author).toBe('author')
+    expect(UNIT_KINDS.affiliation).toBe('affiliation')
+    expect(UNIT_KINDS.heading).toBe('heading')
+  })
+  it('a bibliography entry states it whatever its kind (the form with the block’s names, `named`, of one)', () => {
+    expect(JSON.parse(writeUnit({ ...ENTRY, kind: 'named' })).kind).toBe('bibliography entry')
+    expect(JSON.parse(writeUnit(ENTRY)).kind).toBe('bibliography entry')
+  })
+  it('a kind the table does not name goes as the unit states it; a unit that states none, its text alone', () => {
+    expect(JSON.parse(writeUnit({ ...u, kind: 'poem' }))).toEqual({ kind: 'poem', text: 'see <m1/> here' })
+    expect(writeUnit(u)).toBe(JSON.stringify({ text: 'see <m1/> here' }))
+  })
+  it('read back: a wire of its own is its kind and text; any other string none', () => {
+    expect(readWire(writeUnit({ ...u, kind: 'author' }))).toEqual({ kind: 'author', text: 'see <m1/> here' })
+    expect(readWire(writeUnit(u))).toEqual({ text: 'see <m1/> here' })
+    for (const bad of ['see <m1/> here', '{"kind":"author"}', '{"text":1}', '{"kind":2,"text":"a"}', '["a"]', 'null'])
+      expect(readWire(bad), bad).toBeNull()
   })
 })
 
@@ -101,11 +164,12 @@ describe('readTyped', () => {
 })
 
 describe('digests', () => {
-  it('LLM_WIRE_DIGEST is the golden outputs of writeTyped and readTyped over the tags fixtures', () => {
-    const got = goldenOf(
-      { write: (u) => writeTyped(u), read: readTyped },
-      { target: 'zh-Hans', units: TAGS_UNITS, replies: LLM_REPLIES },
-    )
+  it('LLM_WIRE_DIGEST is the golden outputs of writeUnit and readTyped over the tags fixtures, each stating a kind', () => {
+    // (the fixture units are the tags wire's, each given a kind of the format's in turn: every kind's name is in the digest)
+    expect(new Set(LLM_UNITS.map((u) => u.kind))).toEqual(new Set(Object.keys(UNIT_KINDS)))
+    expect(LLM_UNITS.map(({ kind: _kind, ...u }) => u)).toEqual(TAGS_UNITS)
+    const got = goldenOf(llmWire, { target: 'zh-Hans', units: LLM_UNITS, replies: LLM_REPLIES })
+    expect(llmWire.write(LLM_UNITS[0] as never, 'zh-Hans')).toBe(writeUnit(LLM_UNITS[0] as never))
     expect(got).toBe(LLM_WIRE_DIGEST)
     expect(DIGESTS.find((d) => d.name === 'LLM_WIRE_DIGEST')?.literal).toBe(LLM_WIRE_DIGEST)
   })

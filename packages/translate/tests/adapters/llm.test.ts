@@ -2,7 +2,7 @@
 // tests); every reservation is a fake's. Nothing is sent.
 import { describe, expect, it } from 'vitest'
 import { headersOf, type LlmEntry } from '../../src/adapters/llm-shapes.ts'
-import { writeTyped } from '../../src/adapters/llm-wire.ts'
+import { UNIT_KINDS, writeUnit } from '../../src/adapters/llm-wire.ts'
 import {
   type Held,
   LLM_LIMITS,
@@ -29,7 +29,7 @@ import {
 import { fakeClock } from '../../src/testing/ports.ts'
 import { translatorSuite } from '../../src/testing/suite.ts'
 import { el, t, unit } from '../pieces.ts'
-import { LLM_REPLIES, TAGS_UNITS } from './fixtures.ts'
+import { LLM_REPLIES, LLM_UNITS, TAGS_UNITS } from './fixtures.ts'
 
 const SECRET = 'sentinel-token-9f3c'
 /** a pause the chain's last translator does not wait out (chain.ts patienceOf: ATTEMPTS tries of its callMs) */
@@ -79,10 +79,12 @@ function fakeSpend(answer: (n: number) => 'ok' | Held | 'never' | 'throw' = () =
 }
 
 /** the units a request carries, read from its body as the endpoint would */
-const unitsOf = (init: FetchInit): { id: string; text: string }[] => {
+const unitsOf = (init: FetchInit): { id: string; kind?: string; text: string }[] => {
   const b = JSON.parse(init.body) as { messages: { content: string }[] }
-  return (JSON.parse(b.messages[0]?.content ?? '{}') as { units: { id: string; text: string }[] }).units
+  return (JSON.parse(b.messages[0]?.content ?? '{}') as { units: { id: string; kind?: string; text: string }[] }).units
 }
+/** a wire as the adapter writes a unit that states no kind (llm-wire.ts writeUnit): its typed text alone */
+const wire = (text: string): string => JSON.stringify({ text })
 /** an Anthropic reply holding these units */
 const reply = (units: readonly { id: string; text: string }[], stop = 'end_turn'): Scripted => ({
   status: 200,
@@ -93,7 +95,7 @@ const reply = (units: readonly { id: string; text: string }[], stop = 'end_turn'
     model: 'claude-haiku-5-5',
   }),
 })
-const echo = (_url: string, init: FetchInit): Scripted => reply(unitsOf(init))
+const echo = (_url: string, init: FetchInit): Scripted => reply(unitsOf(init).map(({ id, text }) => ({ id, text })))
 
 const make = (fetch: Fetch, o: Partial<LlmOptions> = {}) =>
   llm({ entry: haiku, url: URL, fetch, spend: fakeSpend(), ...o })
@@ -101,7 +103,7 @@ const make = (fetch: Fetch, o: Partial<LlmOptions> = {}) =>
 translatorSuite('llm', {
   make: (fetch) => make(fetch),
   target: 'zh-Hans',
-  units: TAGS_UNITS,
+  units: LLM_UNITS,
   echo,
   replies: LLM_REPLIES,
   secret: SECRET,
@@ -217,22 +219,67 @@ describe('llm: identity', () => {
     expect(tr.limits).toEqual({ chars: 3_000, units: 40, inFlight: 1, callMs: 30_000, reask: 1 })
     expect(SPEND_MS).toBe(2_000)
   })
-  it('the targets it names; its wire the typed tags; its replies depend on the context', async () => {
+  it('the targets it names; its wire the unit as the model reads it; its replies depend on the context', async () => {
     const tr = make(scriptedFetch(echo).fetch)
     expect(await tr.supports('zh-Hans')).toBe(true)
     expect(await tr.supports('xx')).toBe(false)
     const u = TAGS_UNITS[1] as UnitIn
-    expect(tr.write(u, 'zh-Hans')).toBe(writeTyped(u))
+    expect(tr.write(u, 'zh-Hans')).toBe(writeUnit(u))
+    expect(tr.write({ ...u, kind: 'heading' }, 'zh-Hans')).toBe(writeUnit({ ...u, kind: 'heading' }))
     expect(tr.context).toBe(true)
     expect(tr.wire).toBe('tags')
+  })
+  it('the identity of the staging entry, moved by the request that states each unit’s kind (was llm:b759c91127a4414c, its producer 42b880cf97d0)', async () => {
+    expect(llmIdentityOf(haiku)).toBe('llm:6fa7b06ca5ba979f')
+    expect(await producerIdentityOf([make(scriptedFetch(echo).fetch)])).toBe('c0d3426399c1')
   })
 })
 
 describe('llm: one request', () => {
+  it('every unit states its kind on the wire, a field of the unit the model reads; the reply read as before', async () => {
+    const f = scriptedFetch(echo)
+    const tr = make(f.fetch)
+    const base = unit('u', [t('Ada Lovelace '), el('m', 'math')])
+    const kinds = Object.keys(UNIT_KINDS)
+    const got: [number, string][] = []
+    for await (const r of tr.send(
+      [...kinds.map((kind) => tr.write({ ...base, kind }, 'zh-Hans')), tr.write(base, 'zh-Hans')],
+      { target: 'zh-Hans' },
+      NEVER,
+    ))
+      got.push([...r])
+    expect(unitsOf(f.requests[0]?.init as FetchInit)).toEqual([
+      ...kinds.map((kind, i) => ({
+        id: String(i),
+        kind: UNIT_KINDS[kind as keyof typeof UNIT_KINDS],
+        text: 'Ada Lovelace <m1/>',
+      })),
+      { id: String(kinds.length), text: 'Ada Lovelace <m1/>' },
+    ])
+    expect(got.sort((a, b) => a[0] - b[0])).toEqual([...kinds, ''].map((_, i) => [i, 'Ada Lovelace <m1/>']))
+    expect(tr.read(base, 'Ada Lovelace <m1/>')).toEqual({
+      content: [
+        { t: 'text', s: 'Ada Lovelace ' },
+        { t: 'el', id: 'm' },
+      ],
+    })
+  })
+  it('a wire this adapter did not write: no request, passed on', async () => {
+    const f = scriptedFetch(echo)
+    const spend = fakeSpend()
+    const err = await (async () => {
+      for await (const _ of make(f.fetch, { spend }).send(['Wir <m1/>.'], { target: 'zh-Hans' }, NEVER)) {
+        // nothing
+      }
+    })().catch((e) => e)
+    expect(err).toMatchObject({ remedy: 'pass', code: 'unsupported' })
+    expect(f.requests).toHaveLength(0)
+    expect(spend.reserves).toHaveLength(0)
+  })
   it("the request's headers are its shape's and the ticket's, nothing else; the body has no tools", async () => {
     const f = scriptedFetch(echo)
     const tr = make(f.fetch)
-    for await (const _ of tr.send(['Wir <m1/>.'], { target: 'zh-Hans' }, NEVER)) {
+    for await (const _ of tr.send([wire('Wir <m1/>.')], { target: 'zh-Hans' }, NEVER)) {
       // drained
     }
     expect(f.requests).toHaveLength(1)
@@ -247,7 +294,7 @@ describe('llm: one request', () => {
   it("the reservation asks the body's bytes, its max_tokens and its hash; settled once with the usage", async () => {
     const spend = fakeSpend()
     const tr = make(scriptedFetch(echo).fetch, { spend })
-    for await (const _ of tr.send(['aé'], { target: 'zh-Hans', context: { title: 'T' } }, NEVER)) {
+    for await (const _ of tr.send([wire('aé')], { target: 'zh-Hans', context: { title: 'T' } }, NEVER)) {
       // drained
     }
     const body = JSON.parse(JSON.stringify(spend.reserves[0]))
@@ -268,7 +315,7 @@ describe('llm: one request', () => {
       ]),
     )
     const got: [number, string][] = []
-    for await (const r of make(f.fetch).send(['a', 'b'], { target: 'zh-Hans' }, NEVER)) got.push([...r])
+    for await (const r of make(f.fetch).send([wire('a'), wire('b')], { target: 'zh-Hans' }, NEVER)) got.push([...r])
     expect(got.sort()).toEqual([
       [0, 'A'],
       [1, 'B'],
@@ -278,7 +325,7 @@ describe('llm: one request', () => {
     const f = scriptedFetch(echo)
     const spend = fakeSpend(() => ({ ok: false, retryAfterMs: 3_600_000 }))
     const err = await (async () => {
-      for await (const _ of make(f.fetch, { spend }).send(['a'], { target: 'zh-Hans' }, NEVER)) {
+      for await (const _ of make(f.fetch, { spend }).send([wire('a')], { target: 'zh-Hans' }, NEVER)) {
         // nothing
       }
     })().catch((e) => e)
@@ -290,7 +337,7 @@ describe('llm: one request', () => {
     const f = scriptedFetch(echo)
     const spend = fakeSpend(() => 'throw')
     const err = await (async () => {
-      for await (const _ of make(f.fetch, { spend }).send(['a'], { target: 'zh-Hans' }, NEVER)) {
+      for await (const _ of make(f.fetch, { spend }).send([wire('a')], { target: 'zh-Hans' }, NEVER)) {
         // nothing
       }
     })().catch((e) => e)
@@ -309,7 +356,7 @@ describe('llm: one request', () => {
     }
     const f = scriptedFetch(echo)
     const p = (async () => {
-      for await (const _ of make(f.fetch, { spend, clock }).send(['a'], { target: 'zh-Hans' }, NEVER)) {
+      for await (const _ of make(f.fetch, { spend, clock }).send([wire('a')], { target: 'zh-Hans' }, NEVER)) {
         // nothing
       }
     })().catch((e) => e)
@@ -325,7 +372,7 @@ describe('llm: one request', () => {
     const body = JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: `bad ${SECRET}` } })
     const err = await (async () => {
       for await (const _ of make(scriptedFetch(() => ({ status: 401, body })).fetch, { spend }).send(
-        ['a'],
+        [wire('a')],
         { target: 'zh-Hans' },
         NEVER,
       )) {
@@ -517,7 +564,7 @@ describe('llm: through the chain', () => {
     const { order, spend, f } = twoKeys(clock, 'never')
     const call = new AbortController()
     const p = (async () => {
-      for await (const _ of make(f.fetch, { spend, clock }).send(['a'], { target: 'zh-Hans' }, call.signal)) {
+      for await (const _ of make(f.fetch, { spend, clock }).send([wire('a')], { target: 'zh-Hans' }, call.signal)) {
         // nothing
       }
     })().catch((e) => e)
@@ -541,7 +588,7 @@ describe('llm: through the chain', () => {
     const clock = fakeClock({ auto: false })
     const { order, spend, fetch, limits } = lateRefusal(clock)
     const p = (async () => {
-      for await (const _ of make(fetch, { spend, clock, limits }).send(['a'], { target: 'zh-Hans' }, NEVER)) {
+      for await (const _ of make(fetch, { spend, clock, limits }).send([wire('a')], { target: 'zh-Hans' }, NEVER)) {
         // nothing
       }
     })().catch((e) => e)
@@ -632,6 +679,24 @@ describe('llm: through the chain', () => {
     ])
   })
 
+  it("the chain's runs floor asks a unit's stretches as units of its kind: the model reads what each is a part of", async () => {
+    const clock = fakeClock()
+    const f = scriptedFetch(() => modelRefusal)
+    const author: UnitIn = { ...unit('a0', [t('Ada '), el('m', 'math'), t(' Lovelace')]), kind: 'author' }
+    expect(await chained([make(f.fetch, { clock })], clock, [author])).toEqual([
+      { id: 'a0', ok: false, why: { kind: 'refused' } },
+    ])
+    expect(f.requests.map((r) => unitsOf(r.init).map((u) => [u.kind, u.text]))).toEqual([
+      [['author', 'Ada <m1/> Lovelace']],
+      [
+        ['author', 'Ada'],
+        ['author', 'Lovelace'],
+      ],
+      [['author', 'Ada']],
+      [['author', 'Lovelace']],
+    ])
+  })
+
   it("documented: OpenRouter's 200 holding only an error is classified by it, not read as an unreadable reply", async () => {
     const flagged: Scripted = {
       status: 200,
@@ -643,7 +708,7 @@ describe('llm: through the chain', () => {
     const spend = fakeSpend()
     const err = await (async () => {
       for await (const _ of make(scriptedFetch(() => flagged).fetch, { spend }).send(
-        ['a'],
+        [wire('a')],
         { target: 'zh-Hans' },
         NEVER,
       )) {
@@ -747,7 +812,11 @@ describe('llm: through the chain', () => {
     const l = lateLedger(clock, LATE)
     const f = l.fetchOf(echo)
     const p = (async () => {
-      for await (const [i] of make(f.fetch, { spend: l.spend, clock }).send(['a', 'b'], { target: 'zh-Hans' }, NEVER))
+      for await (const [i] of make(f.fetch, { spend: l.spend, clock }).send(
+        [wire('a'), wire('b')],
+        { target: 'zh-Hans' },
+        NEVER,
+      ))
         l.order.push(`unit:${i}`)
       l.order.push('return')
     })()
@@ -875,7 +944,7 @@ describe('llm: a transport that ignores the abort', () => {
         })
       const p = (async () => {
         for await (const _ of make(fetch, { spend, clock, limits: { callMs: 10_000 } }).send(
-          ['a'],
+          [wire('a')],
           { target: 'zh-Hans' },
           NEVER,
         )) {

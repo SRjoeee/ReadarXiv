@@ -14,7 +14,14 @@ import type { Fetch } from '../src/contract.ts'
 import { sha256Hex } from '../src/sha256.ts'
 import { goldenOf } from '../src/testing/golden.ts'
 import { CASES as ACCEPT_CASES } from './accept-cases.ts'
-import { GOOGLE_REPLIES, LLM_REPLIES, MICROSOFT_REPLIES, MICROSOFT_UNITS, TAGS_UNITS } from './adapters/fixtures.ts'
+import {
+  GOOGLE_REPLIES,
+  LLM_REPLIES,
+  LLM_UNITS,
+  MICROSOFT_REPLIES,
+  MICROSOFT_UNITS,
+  TAGS_UNITS,
+} from './adapters/fixtures.ts'
 import { chainDigest } from './chain-cases.ts'
 
 export interface Digest {
@@ -64,6 +71,6 @@ export const DIGESTS: readonly Digest[] = [
     name: 'LLM_WIRE_DIGEST',
     file: 'src/adapters/llm-wire.ts',
     literal: LLM_WIRE_DIGEST,
-    compute: async () => goldenOf(llmWire, { target: 'zh-Hans', units: TAGS_UNITS, replies: LLM_REPLIES }),
+    compute: async () => goldenOf(llmWire, { target: 'zh-Hans', units: LLM_UNITS, replies: LLM_REPLIES }),
   },
 ]

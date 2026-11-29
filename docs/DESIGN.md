@@ -601,11 +601,24 @@ numbering label, which reads as a word), and on the markers wire `alone`, a mark
 side-by-side elements for the PDF wire; on the HTML page the live run of 2026-11-07 kept 1,375 of 1,378 placeholders of the
 159 such blocks one marker an element, 1,372 joined).
 **A host's LLM translator** (the website's upgrade job, 2026-11-27) is the package's own, `llm()` (`adapters/llm.ts`): its
-wire is the tags wire's plan written in typed tags (`<m1/>` a formula, `<c3/>` a citation, `<s8>…</s8>` styled words: the
-11-06 LLM probe's form), read back by number and tolerantly (a space after the bracket, capitals, full-width brackets,
-another letter), a reply under 0.2 of a source of 200 characters or more refused (`llm-wire.ts`); its requests are
-Anthropic's Messages API or the OpenAI chat form, as the model entry names, with the paper's title and abstract as context
-not to be translated (context rule v1, `llm-shapes.ts`). It names no gateway and holds no key: the host gives the URL, a
+wire is the unit as the model reads it, its kind and its text (`writeUnit`, `llm-wire.ts`). The kind is the unit's
+(format's `Unit.kind`) named in words (`UNIT_KINDS`, every kind the format makes: "paragraph", "heading", "table cell",
+"bibliography entry", "author", "affiliation", "author block", …; an entry is a bibliography entry whatever its kind, the
+author block's named form of one too), and the chain's runs floor asks a unit's stretches under its kind; being in the wire,
+it is in the store key. The text is the tags wire's plan written in typed tags (`<m1/>` a formula, `<c3/>` a citation,
+`<s8>…</s8>` styled words: the 11-06 LLM probe's form), read back by number and tolerantly (a space after the bracket,
+capitals, full-width brackets, another letter), a reply under 0.2 of a source of 200 characters or more refused; its
+requests are Anthropic's Messages API or the OpenAI chat form, as the model entry names (`llm-shapes.ts`). The prompt says
+what translating a unit means by its kind: every unit is translated, the paper's title and every heading included; an
+author is a person's name, written as the target customarily writes a foreign person's name (in its own script where that
+is another, unchanged where it is the same); an affiliation is written by the name the target has for the organisation or
+place where it has one, else kept; in every other unit the names of models, datasets, methods, tools and people, acronyms,
+identifiers and code stay as written. It asks for the target's own punctuation marks, quotation marks and spacing, never
+the source's carried over (one sentence, no language named), and never a bare `"` inside a text. The paper's title and
+abstract go as context (context rule v1), quoted and said to be no part of the input: the line of before ("as context, not
+to be translated") was read as an instruction about the title's own unit, which a model on staging answered with its source
+(2026-11-30, with the author block's names and most affiliations, which the old names sentence covered; and half-width
+commas after Chinese characters in 9.1 % of its units, the free chain's 0.5 %). It names no gateway and holds no key: the host gives the URL, a
 fetch that adds its headers, and a spend port its ledger answers; a request is reserved before it is sent (no answer, no
 request) and settled once (`unsent` for a ticket granted after the adapter stopped waiting for it). Nothing follows a
 request before its settlement has ended, whatever it came to: its units, its fault, and so the chain's next request for
@@ -624,14 +637,18 @@ after it, the chain's runs floor asks the model again for the unit's stretches).
 its body names an authentication or permission error, so one flagged text never disables a key; a 200 whose body holds
 only an error (OpenRouter's, after the reply's headers) is classified by that error. A refusal is classified by who
 answered and its code (`refusals.ts`), a key picked by `pick`, a model's check judged by `checkOf` against the free chain
-on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`). It serves every target the
+on a fixed sample, a unit no translator is asked for counted for neither side (`check.ts`); beside its pass line the check
+reports, by unit kind, the replies of each side whose text is their source's (`unchanged`), which the pass line does not see
+(a title left in English is an accepted reply). It serves every target the
 free adapters name, under the same tags (`LLM_TARGETS`: Microsoft's table and the tags it rewrites, `zh` and `zh-CN`
 Simplified Chinese, `zh-TW` Traditional), each named in English as CLDR names it; a reply whose numbered closers cross is
 unread. Its identity `llm:<16 hex>` hashes what changes the text (`llmIdentityOf`): who answers by the entry's
 `provider`, `upstream`, `shape` and `model`, never the URL, which is the host's route (its account and gateway names, which
 no identity here holds, and a route renamed would ask every row again); a deployment that answers otherwise under the same
 model name is another `provider`, never the same name pointed elsewhere. `LLM_WIRE_DIGEST` and `PROMPT_DIGEST` are new,
-and no other digest moved. `scripts/check-boundary.mjs` refuses a gateway's host or header under `packages/`.
+and no other digest moved; the request by kind (2026-11-30) moved both, and so every model's identity (the staging entry's
+`llm:b759c91127a4414c` to `llm:6fa7b06ca5ba979f`), and nothing the free adapters are sent or read: they read no unit's kind,
+and the free chain's identity stays `064ad25e3aad` (`packages/translate/tests/unit-kinds.test.ts`). `scripts/check-boundary.mjs` refuses a gateway's host or header under `packages/`.
 
 ### 8.0 Requests run in the background
 
