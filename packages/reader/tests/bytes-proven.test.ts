@@ -552,6 +552,125 @@ describe('the proven source: the network, the download, the edges', () => {
     expect(next.proven.origins.one?.left).toBe('length')
   })
 
+  it('a 206 to the tail shorter than asked (the file remade shorter, its end inside the tail): the whole read decides, the digest on the last origin, whichever answer comes first', async () => {
+    // (the head's seven chunks; the file remade six whole chunks long, the head's own bytes up to there: its tail's range
+    // answered with one chunk of the two, its whole read's Content-Length not the head's)
+    const SHORT = FILE.slice(0, 6 * CHUNK)
+    for (const first of ['tail', 'whole'] as const) {
+      let go: () => void = () => {}
+      const held = new Promise<void>((r) => (go = r))
+      // (the answer that comes second held until the first is in)
+      const second = first === 'tail' ? null : 'range'
+      const net = scripted((a) =>
+        (a.range === null ? null : 'range') === second ? { file: SHORT, held } : { file: SHORT },
+      )
+      const refused: RangeRefusal[] = []
+      const src = provenSource({ fetch: net.fetch, origins: [ONE], facts: FACTS, refused: (e) => refused.push(e) })
+      const c6 = watch(src, 6 * CHUNK, FILE.length)
+      await settle()
+      go()
+      await settle()
+      expect([first, c6.error]).toMatchObject([first, { kind: 'digest', chunk: 0 }])
+      expect([first, refused.map((e) => e.kind)]).toEqual([first, ['digest']])
+      expect([first, src.proven.origins.one?.left]).toEqual([first, 'length'])
+    }
+  })
+
+  it('a range of the first origin answered with another length while its whole read is under way is let go: the whole read decides', async () => {
+    // (the file served whole is the head's: the tail's answer, of a file remade between the two asks or of a range the origin
+    // does not keep, is no fault of its origin's and no proof of another file while the whole read can say the length)
+    const SHORT = FILE.slice(0, 6 * CHUNK)
+    const cases: [string, Answer][] = [
+      ['a 206 shorter than asked', { file: SHORT }],
+      ['a 206 whose body ends short of its range, no length told', { file: SHORT, length: null }],
+      ['a 416', { status: 416 }],
+      ['a 200 (the range not kept)', { status: 200, body: FILE }],
+    ]
+    for (const [what, answer] of cases)
+      for (const facts of [FACTS, null]) {
+        const net = scripted((a) => (a.range ? answer : { file: FILE, manual: true }))
+        const src = provenSource({ fetch: net.fetch, origins: [ONE], facts, timers: manualTimers() })
+        const reads = everyChunk(src)
+        await settle()
+        ;(net.asks[0] as Ask).feed(FILE.length)
+        await settle()
+        if (!facts) expect([what, await src.prove(FACTS)]).toEqual([what, true])
+        expect([what, !!facts, src.refusal]).toEqual([what, !!facts, null])
+        allRight(reads)
+        expect([what, !!facts, net.asks.length]).toEqual([what, !!facts, 2])
+        expect([what, !!facts, src.proven.origins.one?.left]).toEqual([what, !!facts, null])
+      }
+  })
+
+  it('a failover run answered as another file (shorter, out of it, a 200 of another length): on the last origin the digest, never the network', async () => {
+    // (origin two's file the head's bytes up to ten bytes into chunk 2, or longer than the head's)
+    const SHORT = FILE.slice(0, 2 * CHUNK + 10)
+    const LONG = new Uint8Array([...FILE, ...bytesOf(CHUNK, 4)])
+    const cases: [string, Answer][] = [
+      ['a 206 shorter than asked', { file: SHORT }],
+      ['a 206 whose body ends short of its range, no length told', { file: SHORT, length: null }],
+      ['a 416', { status: 416 }],
+      ['a 200 of a longer file', { status: 200, body: LONG }],
+      ['a 200 of a shorter file', { status: 200, body: SHORT }],
+    ]
+    const twoAnswers = (answer: Answer) => {
+      // (origin one's chunk 2 does not prove: chunks 2 to 4 asked of origin two in one run, the tail being in)
+      const net = scripted((a) =>
+        a.url === ONE.url ? (a.range ? { file: FILE } : { file: altered(2), manual: true }) : answer,
+      )
+      const refused: RangeRefusal[] = []
+      const src = provenSource({
+        fetch: net.fetch,
+        origins: [ONE, TWO],
+        facts: FACTS,
+        timers: manualTimers(),
+        refused: (e) => refused.push(e),
+      })
+      return { net, src, refused }
+    }
+    for (const [what, answer] of cases) {
+      const { net, src, refused } = twoAnswers(answer)
+      const c2 = watch(src, 2 * CHUNK, 3 * CHUNK)
+      await settle()
+      ;(net.asks[0] as Ask).feed(FILE.length)
+      await settle()
+      expect([what, net.of(TWO).map((a) => a.range)]).toEqual([what, [`bytes=${2 * CHUNK}-${TAIL - 1}`]])
+      expect([what, c2.error]).toMatchObject([what, { kind: 'digest', chunk: 2 }])
+      expect([what, refused.map((e) => e.kind)]).toEqual([what, ['digest']])
+      expect([what, src.proven.origins.two?.left]).toEqual([what, 'length'])
+    }
+    // (a 200 of the head's length is the whole file again, no proof of another: its origin's status, as before)
+    const { net, src, refused } = twoAnswers({ status: 200, body: FILE })
+    const c2 = watch(src, 2 * CHUNK, 3 * CHUNK)
+    await settle()
+    ;(net.asks[0] as Ask).feed(FILE.length)
+    await settle()
+    expect(c2.error).toMatchObject({ kind: 'network' })
+    expect(refused.map((e) => e.kind)).toEqual(['network'])
+    expect(src.proven.origins.two?.left).toBe('status')
+  })
+
+  it("the whole read whose body ends short of the head's length, no length told: another file, the digest on the last origin", async () => {
+    // (a body with no Content-Length ends where the file does: the head's bytes, six whole chunks of its seven; the tail's range
+    // answered so too)
+    const SHORT = FILE.slice(0, 6 * CHUNK)
+    const net = scripted(() => ({ file: SHORT, length: null }))
+    const refused: RangeRefusal[] = []
+    const src = provenSource({
+      fetch: net.fetch,
+      origins: [ONE],
+      facts: FACTS,
+      timers: manualTimers(),
+      refused: (e) => refused.push(e),
+    })
+    const c6 = watch(src, 6 * CHUNK, FILE.length)
+    await settle()
+    // (the chunk named the first not proven as the body ended: the host's server reads it and sees the file's length itself)
+    expect(c6.error).toMatchObject({ kind: 'digest' })
+    expect(refused.map((e) => e.kind)).toEqual(['digest'])
+    expect(src.proven.origins.one?.left).toBe('length')
+  })
+
   it('a download cancelled reads no more of the file: the chunks the store let go asked a window at a time, none after the cancel', async () => {
     const BIG = bytesOf(40 * CHUNK, 8)
     const facts = { bytes: BIG.length, chunks: chunkDigests(BIG) }

@@ -16,17 +16,23 @@
 //   chunk that disagrees refuses the source (`digest`). No Content-Range and no ETag is read: the length is the head's, or the
 //   answer's Content-Length before it, or where its body ends.
 // - **Origins in order.** An origin is left at its first fault (`OriginFault`): the fetch rejected, nothing for STALL_MS, a
-//   status other than 200 to the whole and 206 to a range, a body of another length than the file's or the range's (a 416 to a
-//   range is one: the file is shorter than the range's end), a chunk that does not prove. Its requests are let go, and what is
-//   not yet held is asked of the next origin as ONE Range, from the first
-//   chunk not held to the last (the tail's start where the tail is in), each chunk proven as it comes; an origin left is never
-//   asked again by this source. While the browser says it is offline a network failure leaves no origin: the same one is asked
-//   again once it is online. Before any head, a 404 of an origin after the first is "not yet" (the host's own server, whose copy
-//   is not stored yet), asked again after the pause; the first origin's 404 to the whole file before any byte is the paper not
-//   there (`missing`).
+//   status other than 200 to the whole and 206 to a range, a body of another length than the file's or the range's, a chunk
+//   that does not prove. Its requests are let go, and what is not yet held is asked of the next origin as ONE Range, from the
+//   first chunk not held to the last (the tail's start where the tail is in), each chunk proven as it comes; an origin left is
+//   never asked again by this source. While the browser says it is offline a network failure leaves no origin: the same one is
+//   asked again once it is online. Before any head, a 404 of an origin after the first is "not yet" (the host's own server,
+//   whose copy is not stored yet), asked again after the pause; the first origin's 404 to the whole file before any byte is the
+//   paper not there (`missing`).
+// - **Another file.** An answer that shows its origin's file of another length than the one known (the head's, or the first
+//   told) is no passing fault: the file's end inside a range (a 416, RFC 9110 §15.5.17; a 206 shorter than its range, §14.1.2;
+//   a body with no Content-Length that ends short), a 200 to a range whose Content-Length is another (§14.2), the whole read's
+//   own length. The tail's is let go while the whole read of its origin has not failed: that read says the length (two answers
+//   of one origin, whichever comes first), and brings the tail's chunks itself. Any other leaves its origin for its length, and
+//   on the last refuses the source for its digest, as a chunk that disagrees does: the mismatch the host is told of. A 206
+//   longer than its range answers no file (the origin's fault, as a 200 of the file's own length to a range is).
 //   The last origin is asked again as the ranged source asks (RANGE_TRIES, the pause; for as long as an owner that keeps
-//   reading reads), then the source is refused: `digest` where a chunk disagreed there or its file is of another length than
-//   the head's (the chunk named: the host's report reads it), else the network's.
+//   reading reads), then the source is refused: `digest` where a chunk disagreed there or its file is of another length (the
+//   chunk named: the first not proven; the host's report reads it), else the network's.
 // - **The store.** A chunk held is kept in the reader's store under a name of this source's own: no other source's chunk is ever
 //   taken, so that every chunk handed on was proven by the source that read it. One the store let go is asked again of the
 //   origin read now, by one Range for each run of them a read waits on, and compared again (with the head's digest, or with
@@ -151,9 +157,10 @@ export function provenSource(o: ProvenOptions): ProvenSource {
   const feeds = new Set<Feed>()
   /** the origin read now */
   let k = 0
-  /** the first request (the stream of the first origin), and the tail's first chunk once its Range is asked */
+  /** the first request (the stream of the first origin), and the tail's first chunk and its request once its Range is asked */
   let first: Feed | null = null
   let tail: number | null = null
+  let tailFeed: Feed | null = null
   /** between a fault and the next ask: nothing new is asked meanwhile */
   let pausing = false
   /** the last origin's failures in a row since a chunk came from it; before the head, a later origin's 404s in a row */
@@ -263,7 +270,7 @@ export function provenSource(o: ProvenOptions): ProvenSource {
     const t = countOf(total) - TAIL_CHUNKS
     if (t < 1 || first.at >= t * CHUNK) return
     tail = t
-    ask(first.k, t * CHUNK, total, false)
+    tailFeed = ask(first.k, t * CHUNK, total, false)
   }
   const tailIn = () => {
     if (tail === null || total === null) return false
@@ -309,9 +316,24 @@ export function provenSource(o: ProvenOptions): ProvenSource {
       }
     if (a >= 0) ask(at, a * CHUNK, endOf(b), false)
   }
+  /** an answer of request `f` that shows its origin's file of another length than the file's known (the head's, or the first
+   *  told): the file's end inside a range (a 416, a 206 shorter than its range, a body with no Content-Length that ends short),
+   *  a 200 to a range whose Content-Length is another, the whole read's own length. The tail's, while the whole read of its
+   *  origin has not failed (under way, or ended at the file's length), is let go and nothing more: that read says the file's
+   *  length, and brings the tail's chunks itself. Else its origin is left for its length, and on the last the source is
+   *  refused for its digest: the mismatch, which the host is told, never the network's */
+  function another(f: Feed, why: string) {
+    if (f === tailFeed && first?.ok) {
+      f.ok = false
+      stop(f)
+      again()
+      return
+    }
+    fault(f, 'length', why, { other: true })
+  }
   /** a fault of request `f`: its origin left for the next, or asked again (offline; the last origin's passing failures), or the
    *  source refused (see the head of this file). `again`: a failure that passes (the network's); `other`: the origin's file is
-   *  of another length than the head names */
+   *  of another length than the file's known (`another`) */
   function fault(
     f: Feed,
     kind: OriginFault,
@@ -397,10 +419,17 @@ export function provenSource(o: ProvenOptions): ProvenSource {
         later(f.k, pause(++notYet))
         return
       }
-      // (a range out of the origin's file, RFC 9110 §15.5.17: the file is shorter than the range's end, which is inside the
-      // length known, the head's or the first told; whichever of the two answers comes first)
+      // (a range out of the origin's file, RFC 9110 §15.5.17: the file is shorter than the range's start, which is inside the
+      // length known, the head's or the first told)
       if (r.status === 416 && !f.whole) {
-        fault(f, 'length', `a range out of the file (416): it is shorter than the ${total} bytes`, { other: !!facts })
+        another(f, `a range out of the file (416): it is shorter than the ${total} bytes`)
+        return
+      }
+      // (a range answered by the whole file, RFC 9110 §14.2: its Content-Length is the file's; the tail's, beside the whole read,
+      // let go whatever it tells)
+      const told = declaredOf(r)
+      if (r.status === 200 && !f.whole && (f === tailFeed || (told !== null && total !== null && told !== total))) {
+        another(f, `the whole file (200) to a range, of ${told} bytes, not the ${total}`)
         return
       }
       const passing = r.status >= 500 || r.status === 408 || r.status === 429 || (gone && counts.bytes > 0)
@@ -411,15 +440,16 @@ export function provenSource(o: ProvenOptions): ProvenSource {
     if (f.whole) {
       if (total !== null && declared !== null && declared !== total) {
         cancel()
-        fault(f, 'length', `a file of ${declared} bytes, not the ${total} ${facts ? 'the head names' : 'first told'}`, {
-          other: !!facts,
-        })
+        another(f, `a file of ${declared} bytes, not the ${total} ${facts ? 'the head names' : 'first told'}`)
         return
       }
       if (total === null && declared !== null) learn(declared)
     } else if (declared !== null && declared !== (f.end as number) - f.begin) {
       cancel()
-      fault(f, 'length', `${declared} bytes, not the ${(f.end as number) - f.begin} asked`)
+      // (fewer bytes than asked: the file ends inside the range, RFC 9110 §14.1.2; more answer no file, its origin's fault)
+      const why = `${declared} bytes, not the ${(f.end as number) - f.begin} asked`
+      if (declared < (f.end as number) - f.begin) another(f, why)
+      else fault(f, 'length', why)
       return
     }
     if (!r.body) {
@@ -448,9 +478,9 @@ export function provenSource(o: ProvenOptions): ProvenSource {
       for (let off = 0; off < value.byteLength; ) {
         const limit = f.end ?? total
         if (limit !== null && f.at >= limit) {
-          fault(f, 'length', `more than the ${limit - f.begin} bytes ${f.whole ? 'of the file' : 'asked'}`, {
-            other: f.whole && !!facts,
-          })
+          const why = `more than the ${limit - f.begin} bytes ${f.whole ? 'of the file' : 'asked'}`
+          if (f.whole) another(f, why)
+          else fault(f, 'length', why)
           return
         }
         buf ??= new Uint8Array(total === null ? CHUNK : endOf(i) - i * CHUNK)
@@ -482,7 +512,11 @@ export function provenSource(o: ProvenOptions): ProvenSource {
     } else {
       const limit = f.end ?? (total as number)
       if (f.at !== limit) {
-        fault(f, 'length', `the body ended at ${f.at - f.begin} of its ${limit - f.begin} bytes`, { again: true })
+        // (a body with no Content-Length ends where the file does; one that ends before the length it told was cut, which a
+        // browser tells as its stream's error: ERR_CONTENT_LENGTH_MISMATCH)
+        const why = `the body ended at ${f.at - f.begin} of its ${limit - f.begin} bytes`
+        if (declared === null) another(f, why)
+        else fault(f, 'length', why, { again: true })
         return
       }
     }

@@ -1265,6 +1265,19 @@ lives once its layer is final, and the layer let go is what asks again. A docume
 nothing more. The add-on is not among them yet: read by ranges, a range answered 404 once bytes of it came is the network's
 (`bytes/source.ts`), and the layer is refused `broken`, which a retry asks again.
 
+A layer shown stays while our server prepares its replacement (`session/machine.ts` `layerOfDoc`). Our server offers no layer
+it no longer serves (one of another build than it runs, or made over a file since remade): its document names none while the
+paper is prepared again, and a page shown again follows anew and hears it. A tab whose layer is shown (its composed document
+open) keeps it, that document and its rows, while the document names none and the prepare runs or is still to come (the open
+asks for it, as for any paper that lacks one), until the new catalog lands, read and laid as any newer catalog is. A prepare
+that has failed lets it go to the state the document says: a refusal of the paper's own (no source, not found, cannot be
+typeset, too large) its screen, a failure for now the bilingual version not to be had now at our server's time. A layer held
+that fails (its composed document, an add-on range above all, its code, an object of it: our server may have let its objects
+go with it) is let go to the prepare too, never refused, so that the follow goes on to the new catalog (refused, it ended
+the follow, and the replacement waited for a retry: #714's review). A visit that shows no layer, or one whose layer is not
+yet shown, sees the prepare. Rows made here (the extension's) follow such a layer:
+a document that names no layer is no last word of our server's on the one shown.
+
 **The original's bytes from origins** (`bytes/proven.ts`). A host whose network cannot see the original's Content-Range or
 ETag names its origins in order (`Host.origins`): a page's script reading arXiv's PDF across origins, which arXiv answers with
 `access-control-allow-origin: *` and no exposed header, so that a page reads the status, `content-length`, `content-type` and
@@ -1283,12 +1296,23 @@ chunk that disagrees refuses the source: both panes are opened again on the orig
 again) with the head's facts, every chunk compared before it is given. The composed document, the download (§11.12) and the
 host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
 rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
-or the range's, a 416 to a range (a file shorter than the range's end), a chunk that does not prove), and what is not held is
-asked of the next origin as one Range of chunk-aligned bytes; the last origin is asked again as a ranged source asks. A chunk
+or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
+bytes; the last origin is asked again as a ranged source asks. An answer that shows the file of another length than the one
+known (the head's, or the first told) is never the network's: a range the file ends inside (a 416, a 206 shorter than its
+range, a body with no Content-Length that ends short: RFC 9110 §15.5.17, §14.1.2), a 200 to a range of another Content-Length
+(§14.2), the whole read's own length. The tail's, while the whole read of its origin has not failed, is let go: that read
+says the length, whichever of the two answers comes first, and brings the tail's chunks itself; any other leaves its origin,
+and on the last refuses the source as a chunk that disagrees does, so that the host is told (a file remade shorter, its end
+inside the tail, was refused for the network with the whole read let go, and never reported: #713's review). A chunk
 that proves on no origin is told to the host once a visit with the catalog it was read under (`Host.unproven`): its verdict
 `changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
 from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
-comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. The progress
+comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. A re-open whose
+document PDF.js is still opening when its own source is so refused ends there, the original unavailable (`unreadable`, asked
+again by a retry or by the verdict `changed`, never by itself: the same bytes would be read): PDF.js, which reads a file's end
+before it opens, waits for ever for a range its source refuses, and the pane stood "opening" for good (#713's review; the
+harness's `proven: after a mismatch, a range that fails while PDF.js opens the re-open`). One already open keeps its pages,
+each of chunks proven. The progress
 the left tells is the file's bytes held, each chunk once; the download reads the store's chunks in flight at a time, so that
 a cancel asks nothing after the window under way. The probe counts each origin's asks, bytes, chunks proven and the fault it
 was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by

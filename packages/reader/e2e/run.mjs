@@ -480,6 +480,15 @@ const rowsLess = (seg, t, page) => {
   rowsObjects.set(`/api/v2/o/${path}`, bytes)
   return { path, sha256, bytes: bytes.length }
 }
+/** a paper whose layer our server no longer offers (`released`: a release moved its build while a tab showed it): no layer, no
+ *  target's rows, its old prepare done until an open prepares it again, then that prepare running */
+const unoffered = (d, running) => ({
+  ...d,
+  rev: running ? 4 : 3,
+  layer: null,
+  prepare: { ...d.prepare, attempt: 2, state: running ? 'running' : 'done', stage: running ? 'compiling' : null },
+  targets: {},
+})
 /** a paper of a stale layer once opened (as our server treats it): prepared again, the old layer served meanwhile, the target's
  *  work made by the open and not started (none of the wanted units told yet) */
 const staleOpened = (d, target) => ({
@@ -660,6 +669,20 @@ const v2Route = {
           : json(200, { ...d, rev: 2, prepare: { ...d.prepare, state: 'running', stage: 'compiling' } })
       // (a layer made again in a directory of its own once a part of the old one is asked: nothing runs before or after)
       if (m?.kind === 'moved') return json(200, m.switched ? movedDoc(d) : { ...d, rev: 2 })
+      // (the proven source's paper prepared again over its file remade once our server's copy is asked: a layer of its own)
+      if (m?.kind === 'remade') return json(200, m.switched ? LONG.remade : { ...d, rev: 2 })
+      // (a release while a tab shows the layer, once the check says so: no layer offered, the paper prepared again once opened,
+      // `prepareMs` long, then the new build's catalog, a head of parts of its own, and the target's rows)
+      if (m?.kind === 'released') {
+        if (!m.released) return json(200, { ...d, rev: 2 })
+        if (!m.opened || performance.now() - m.opened < m.prepareMs) return json(200, unoffered(d, !!m.opened))
+        return json(200, {
+          ...d,
+          rev: 5,
+          prepare: { ...d.prepare, attempt: 2 },
+          layer: { ...d.layer, catalog: rebuilt[d.pv].catalog },
+        })
+      }
       return json(200, { ...d, rev: 2 })
     }
     if (url.pathname === '/api/v2/open' && req.method === 'POST') {
@@ -692,6 +715,7 @@ const v2Route = {
         }
         if (m) m.opened ??= performance.now()
         if (m?.kind === 'stale') return json(200, { doc: staleOpened(d, ask.target), follow: null })
+        if (m?.kind === 'released') return json(200, { doc: unoffered(d, true), follow: null })
         json(200, {
           doc: {
             ...d,
@@ -828,8 +852,10 @@ const standInRoute = {
  * file's end); its add-on s1-columns' with every offset its cross-reference names moved by those bytes (an incremental update's
  * entries are offsets in the composed file, its objects after the original's last byte; its /Prev is A's own); its head
  * s1-columns' with the original's facts and the add-on's made anew, a catalog of its own; its units, parts and rows s1-columns'.
- * `changed`: that original with one byte of chunk 3 changed. Our server's copy at `/api/v2/o/arxiv/<seg>.pdf` (`longRoute`) and
- * the hidden origin (`hidden`) serve the one `longModes` names
+ * `changed`: that original with one byte of chunk 3 changed; `trailer`: with one byte of its last chunk changed (bytes of our
+ * own: the file still reads), whose layer made again is `remade` (a head of its own over that file, the same add-on: the file's
+ * length is the same). Our server's copy at `/api/v2/o/arxiv/<seg>.pdf` (`longRoute`) and the hidden origin (`hidden`) serve
+ * the one `longModes` names
  */
 const LONG = { paper: '2600.00090v1', seg: '2600_00090v1' }
 {
@@ -882,15 +908,43 @@ const LONG = { paper: '2600.00090v1', seg: '2600_00090v1' }
   }
   const changed = Buffer.from(original)
   changed[3 * 65536 + 100] = (changed[3 * 65536 + 100] ?? 0) ^ 0x01
-  Object.assign(LONG, { original, changed, head: h.digest, objects: dir, chunks: Math.ceil(original.length / 65536) })
+  const trailer = Buffer.from(original)
+  trailer[6 * 65536 + 100] = (trailer[6 * 65536 + 100] ?? 0) ^ 0x01
+  const h2 = write('head', {
+    ...head,
+    paper: { ...head.paper, id: LONG.paper.replace(/v\d+$/, '') },
+    original: { bytes: trailer.length, sha256: sha(trailer), chunk: 65536, chunks: chunkDigests(trailer) },
+    addOn: { digest: sha(addOn), bytes: addOn.length },
+  })
+  twinObjects.set(`${dir}${h2.digest}`, Buffer.from(h2.bytes))
+  const remade = {
+    ...docs[LONG.seg],
+    rev: 3,
+    layer: {
+      ...docs[LONG.seg].layer,
+      catalog: { path: `p/${LONG.seg}/fx/${h2.digest}`, sha256: h2.digest, bytes: h2.bytes.length },
+    },
+  }
+  Object.assign(LONG, {
+    original,
+    changed,
+    trailer,
+    remade,
+    head: h.digest,
+    objects: dir,
+    chunks: Math.ceil(original.length / 65536),
+  })
 }
-/** what each of the proven source's paper's origins serves: its original (`right`), the one changed in chunk 3, or (the hidden
- *  origin's whole GET alone) its first three chunks, then the connection cut */
+/** what each of the proven source's paper's origins serves: its original (`right`), the one changed in chunk 3 or in its last,
+ *  or (the hidden origin's whole GET alone) its first three chunks, then the connection cut */
 const longModes = { hidden: 'right', ours: 'right' }
+const longBytes = (mode) => (mode === 'changed' ? LONG.changed : mode === 'trailer' ? LONG.trailer : LONG.original)
 const longRoute = {
   prefix: `/api/v2/o/arxiv/${LONG.seg}.pdf`,
   handle(req, res) {
-    answerBytes(req, res, longModes.ours === 'changed' ? LONG.changed : LONG.original, { type: 'application/pdf' })
+    // (the paper's layer made again over the file remade once our server's copy is asked: `remade`)
+    if (modes[LONG.seg]?.kind === 'remade') modes[LONG.seg].switched = true
+    answerBytes(req, res, longBytes(longModes.ours), { type: 'application/pdf' })
     return true
   },
 }
@@ -975,7 +1029,7 @@ const hidden = await startServer({
           return res.end()
         }
         if (url.pathname !== `/h/${LONG.paper}`) return false
-        const bytes = longModes.hidden === 'changed' ? LONG.changed : LONG.original
+        const bytes = longBytes(longModes.hidden)
         // (the whole file asked and the connection cut after its first three chunks: a stream that fails mid-read)
         if (longModes.hidden === 'cut' && !req.headers.range) {
           res.writeHead(200, {
@@ -2406,6 +2460,69 @@ await check(
   },
 )
 await check(
+  "proven: after a mismatch, a range that fails while PDF.js opens the re-open: the original's pane ends unavailable, never opening for ever, nothing asked again",
+  async () => {
+    // (the file's last chunk not the head's on both origins: the re-open after the mismatch reads it under the head's facts, and
+    // PDF.js, which reads a file's end before it opens, waits for ever for the range of it the source refuses)
+    Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
+    const { page, context } = await newPage()
+    try {
+      await page.evaluate(() => {
+        window.__h.unproven.length = 0
+      })
+      await longReader(page)
+      await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      const from = longMark()
+      await page.waitForTimeout(3000)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      const asks = longAsks(from)
+      assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
+      assert(
+        told.length === 1 && told[0].catalog === LONG.head && told[0].chunk === LONG.chunks - 1,
+        `the host told ${JSON.stringify(told)}`,
+      )
+      assert(st.original.s === 'failed', `the original 3 s after the layer was refused: ${JSON.stringify(st.original)}`)
+      assert(
+        asks.hidden.length + asks.ours.length === 0,
+        `asked again since: ${JSON.stringify({ hidden: asks.hidden.map((x) => x.range), ours: asks.ours.map((x) => x.range) })}`,
+      )
+      return { original: st.original, told: told[0] }
+    } finally {
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  "proven: after a mismatch, the file remade: the host's verdict 'changed' opens the original again from every origin, and the layer made again over it is laid",
+  async () => {
+    Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
+    // (our server prepares the paper again over the file remade once its copy is asked: the document followed after the
+    // verdict names that layer)
+    modes[LONG.seg] = { kind: 'remade' }
+    const { page, context } = await newPage()
+    try {
+      await longReader(page, 'changed')
+      await readerLaid(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const told = await page.evaluate(() => window.__h.unproven)
+      const p = await probe(page)
+      assert(told.length === 1 && told[0].catalog === LONG.head, `the host told ${JSON.stringify(told)}`)
+      assert(
+        st.layer.s === 'ready' && st.original.s === 'open' && !st.original.ours,
+        `state ${JSON.stringify([st.original, st.layer])}`,
+      )
+      assert(p['at.composedOpen'] > 0 && p.laidPages > 0, `pages laid ${p.laidPages}`)
+      return { told: told[0], laid: p.laidPages }
+    } finally {
+      delete modes[LONG.seg]
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
   'proven: a first open draws the left before the head; then every chunk held is proven, the composed document opened',
   async () => {
     Object.assign(longModes, { hidden: 'right', ours: 'right' })
@@ -2897,6 +3014,65 @@ await check(
         `a target named: ${JSON.stringify(mine)}`,
       )
       // (the old layer kept while the paper is prepared again: ready from its first document on, never let go)
+      assert(told.join() === 'none,ready', `layer states ${told}`)
+      return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
+    } finally {
+      delete modes[seg]
+    }
+  },
+)
+await check(
+  'reader: a release while the tab shows the layer (our server offers it no more): the page shown again hears no layer, keeps the one it shows while the paper is prepared again, and takes the new catalog when it lands; a new visit sees the prepare',
+  async () => {
+    const seg = indexOf['s2-splits'].seg
+    const m = { kind: 'released', prepareMs: 1500 }
+    modes[seg] = m
+    const from = v2log.length
+    try {
+      const { page, context, errors } = await newPage()
+      await page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await readerLaid(page)
+      // (the release; then the page hidden and shown again: a new follow, as a tab looked at again starts one)
+      m.released = true
+      await page.evaluate(() => {
+        let state = 'hidden'
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+        document.dispatchEvent(new Event('visibilitychange'))
+        state = 'visible'
+        setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 50)
+      })
+      const fresh = [rebuilt[seg].catalog.sha256, ...rebuilt[seg].parts]
+      const t0 = Date.now()
+      for (;;) {
+        const s = await page.evaluate(() => {
+          const marks = window.__h.marks
+          const gen = Math.max(0, ...marks.filter((x) => x.what === 'lay-asked').map((x) => x.gen))
+          return {
+            asked: window.__h.readers[0].asked.map((a) => a.url),
+            lays: marks.filter((x) => x.what === 'lay' && x.gen === gen).map((x) => [x.page, x.members]),
+          }
+        })
+        const unread = fresh.filter((d) => !s.asked.some((u) => u.endsWith(d)))
+        if (!unread.length && s.lays.length && s.lays.every(([n, k]) => k === rebuilt[seg].members[n])) break
+        if (Date.now() - t0 > 25_000)
+          throw new Error(
+            `the new catalog not laid in 25 s: ${JSON.stringify({ unread: unread.length, v2: v2log.slice(from).map((x) => x.what) })}`,
+          )
+        await page.waitForTimeout(50)
+      }
+      const told = await page.evaluate(() => window.__h.readers[0].layers)
+      await context.close()
+      const mine = v2log.slice(from).filter((x) => x.what === 'open' || x.seg === seg)
+      const opens = mine.filter((x) => x.what === 'open')
+      // (a new visit while the paper is prepared again: no layer shown, the prepare)
+      m.opened = performance.now()
+      const next = await newPage()
+      await next.page.evaluate(() => window.__h.reader('s2-splits', { host: 'web' }))
+      await waitFor(next.page, () => window.__h.readers[0].reader.state().layer.s === 'preparing', undefined, 10_000)
+      await next.context.close()
+      assert(!errors.length, errors.join('; '))
+      assert(opens.length === 1 && opens[0].ask.target === 'de', `opens ${JSON.stringify(opens)}`)
+      // (the layer shown kept from its first document on, never let go to the prepare)
       assert(told.join() === 'none,ready', `layer states ${told}`)
       return { layer: told, follows: mine.length - opens.length, parts: rebuilt[seg].parts.length }
     } finally {
