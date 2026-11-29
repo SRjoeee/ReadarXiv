@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { type PaperDoc as Doc, type Head, read } from '@readarxiv/format'
+import { type PaperDoc as Doc, type Head, read, write } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Origin } from '../src/bytes/proven.ts'
 import { RangeRefusal } from '../src/bytes/source.ts'
@@ -95,6 +95,15 @@ const TWO: Origin = { name: 'two', url: '/two/2600.00001v1.pdf' }
 /** the same head under another catalog: its bytes and a newline (a layer made again) */
 const TWIN = new Uint8Array([...HEAD, 10])
 const TWIN_CATALOG = at(TWIN)
+/** a head over another original (a layer made over a file since remade), under a catalog of its own */
+const OTHER = write('head', {
+  ...(read('head', HEAD, CATALOG.sha256) as Head),
+  original: { ...(read('head', HEAD, CATALOG.sha256) as Head).original, bytes: 4321, sha256: 'f'.repeat(64) },
+}).bytes
+const OTHER_CATALOG = at(OTHER)
+/** an object held to its digest that is no head (format's read refuses it) */
+const NOT_HEAD = new TextEncoder().encode('{"format":1,"no":"head"}')
+const NOT_HEAD_CATALOG = at(NOT_HEAD)
 const docOf = (rev: number, catalog = CATALOG): Doc =>
   paperDoc({
     rev,
@@ -108,8 +117,12 @@ function server() {
   const objects = new Map<string, Uint8Array>([
     [CATALOG.path, HEAD],
     [TWIN_CATALOG.path, TWIN],
+    [OTHER_CATALOG.path, OTHER],
+    [NOT_HEAD_CATALOG.path, NOT_HEAD],
     [(UNIT_REFS[0] as { path: string }).path, UNITS],
   ])
+  /** objects whose answer is held until `let` */
+  const held = new Map<string, (() => void) | null>()
   const streams: ReadableStreamDefaultController<Uint8Array>[] = []
   const fetch = async (url: string): Promise<Response> => {
     const path = url.split('?')[0] as string
@@ -117,11 +130,19 @@ function server() {
       return new Response(new ReadableStream<Uint8Array>({ start: (c) => void streams.push(c) }), {
         headers: { 'content-type': 'text/event-stream' },
       })
-    const bytes = objects.get(path.slice('/api/v2/o/'.length))
+    const key = path.slice('/api/v2/o/'.length)
+    const bytes = objects.get(key)
+    if (bytes && held.has(key)) await new Promise<void>((go) => held.set(key, go))
     return bytes ? new Response(bytes.slice(), { status: 200 }) : new Response('', { status: 404 })
   }
   return {
     fetch,
+    hold: (path: string) => held.set(path, null),
+    let(path: string) {
+      const go = held.get(path)
+      held.delete(path)
+      go?.()
+    },
     tell(d: Doc) {
       streams.at(-1)?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`))
     },
@@ -353,6 +374,73 @@ describe("the original from a host's origins: the proven source", () => {
     )
     expect(heads).toEqual([CATALOG.sha256])
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+  })
+
+  it("a head read for a catalog the session has let go is let go too: never the reader's head, never the re-open's facts", async () => {
+    const s = server()
+    s.hold(OTHER_CATALOG.path)
+    const r = openReader(document.createElement('div'), {
+      host: {
+        fetch: s.fetch,
+        original: (ref) => `https://arxiv.org/pdf/${ref}`,
+        origins: () => [ONE, TWO],
+        unproven: async () => 'same' as const,
+        prefs: {
+          read: async () => ({ ...DEFAULTS, display: 'bilingual', target: 'de' }),
+          write: async () => {},
+          watch: () => () => {},
+        },
+      },
+      paper: '2600.00001v1',
+      visit: { display: 'bilingual', target: 'de' },
+    })
+    reader = r
+    await pass()
+    // (a layer whose head's answer is slow, then a newer document naming another catalog, whose head is read)
+    s.tell(docOf(1, OTHER_CATALOG))
+    await pass(2000)
+    s.tell(docOf(2, CATALOG))
+    await pass(2000)
+    await until(
+      () => headRead(r) && heads.includes(CATALOG.sha256),
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
+    // the slow one answered now: the catalog the session let go
+    s.let(OTHER_CATALOG.path)
+    await pass()
+    await pass()
+    refuse(0, 2)
+    await pass()
+    expect(made[1]?.options).toMatchObject({
+      origins: [TWO],
+      facts: { bytes: ORIGINAL.bytes, chunks: ORIGINAL.chunks },
+    })
+  })
+
+  it("a catalog whose object is no head (format's read refuses it): the layer refused as broken, which a retry asks again", async () => {
+    const s = server()
+    const r = openReader(document.createElement('div'), {
+      host: {
+        fetch: s.fetch,
+        original: (ref) => `https://arxiv.org/pdf/${ref}`,
+        prefs: {
+          read: async () => ({ ...DEFAULTS, display: 'bilingual', target: 'de' }),
+          write: async () => {},
+          watch: () => () => {},
+        },
+      },
+      paper: '2600.00001v1',
+      visit: { display: 'bilingual', target: 'de' },
+    })
+    reader = r
+    await pass()
+    s.tell(docOf(1, NOT_HEAD_CATALOG))
+    await pass(2000)
+    await until(
+      () => r.state().layer.s === 'refused',
+      () => JSON.stringify(r.state().layer),
+    )
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'broken' })
   })
 
   it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer', async () => {

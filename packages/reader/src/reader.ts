@@ -9,7 +9,17 @@
 // after the left's first page or 1.5 s), the composed document (the add-on by ranges over the same store, its groups, composing
 // switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the original is asked
 // before openReader returns.
-import { BOUNDS, type Head, type Part, read, type Row, type Target, type Unit, type Units } from '@readarxiv/format'
+import {
+  BOUNDS,
+  FormatError,
+  type Head,
+  type Part,
+  read,
+  type Row,
+  type Target,
+  type Unit,
+  type Units,
+} from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { composedSource } from './bytes/composed.ts'
 import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
@@ -555,8 +565,8 @@ export function openReader(
           })
           const part = read('part', bytes, d) as Part
           // (the contents' headings placed by the part's members on the page, its frames' turned onto it (membersOnPage): the
-          // contents of this head's alone)
-          if (head === h && contents?.place(membersOnPage(part))) outlineSoon()
+          // contents of this layer's alone, by its catalog: its head read again (a retry) is another object of the same)
+          if (catalogOf()?.sha256 === c.sha256 && contents?.place(membersOnPage(part))) outlineSoon()
           return part
         },
       }
@@ -1288,23 +1298,35 @@ export function openReader(
     for (const r of wanted(s)) {
       if (s.layer.s !== 'ready' || r.sha256 !== s.layer.catalog.sha256 || fetching.has(r.sha256)) continue
       fetching.add(r.sha256)
-      objectOf(s.layer.catalog).then(
-        (b) => {
-          head = read('head', b, r.sha256) as Head
-          // (read: the catalog asked again where a layer of it is ready again with no head, a retry after a refusal, the
-          // verdict 'changed', an object gone; its bytes the object store's, never asked twice)
-          fetching.delete(r.sha256)
-          if (original?.doc) void original.source.prove(head.original)
-          rt.input({ i: 'head', digest: r.sha256, head })
-        },
-        (e) => {
-          fetching.delete(r.sha256)
-          const why = e instanceof Refused ? (e.why as 'gone' | 'bad' | 'network') : 'network'
-          // (the paper's objects replaced: the document asked again, once a catalog)
-          if (why === 'gone') layerGone(r.sha256)
-          else rt.input({ i: 'object.refused', digest: r.sha256, why })
-        },
-      )
+      // (read, the mark let go: the catalog asked again where a layer of it is ready again with no head, a retry after a
+      // refusal, the verdict 'changed', an object gone; its bytes the object store's, never asked twice. A head read for a
+      // catalog the session has let go meanwhile is let go too: never the reader's head, never proven against)
+      const held = () => rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
+      objectOf(s.layer.catalog)
+        .then((b) => read('head', b, r.sha256) as Head)
+        .then(
+          (h) => {
+            fetching.delete(r.sha256)
+            if (!held()) return
+            head = h
+            if (original?.doc) void original.source.prove(h.original)
+            rt.input({ i: 'head', digest: r.sha256, head: h })
+          },
+          (e) => {
+            fetching.delete(r.sha256)
+            if (!held()) return
+            // (an object held to its digest that format's read refuses is no head: the layer's object not its bytes)
+            const why =
+              e instanceof Refused
+                ? (e.why as 'gone' | 'bad' | 'network')
+                : e instanceof FormatError
+                  ? 'bad'
+                  : 'network'
+            // (the paper's objects replaced: the document asked again, once a catalog)
+            if (why === 'gone') layerGone(r.sha256)
+            else rt.input({ i: 'object.refused', digest: r.sha256, why })
+          },
+        )
     }
     void ready.then(() => {
       // (the display shown: the one chosen, the original where it is held for the visit)

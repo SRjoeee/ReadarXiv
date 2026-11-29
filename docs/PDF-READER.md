@@ -862,7 +862,12 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   refusal that was the tab's own (a mismatch, an object the network failed, a composed document that failed), so a retry that
   waited for a newer document left the layer at none, and one under a newer document of the same catalog read no head:
   nothing laid again in either (the harness's `reader: a head the network failed to bring`). A document that names no layer
-  leaves the retry's layer none, the open asking for what the paper lacks.
+  leaves the retry's layer none, the open asking for what the paper lacks. A head read for a catalog the session has let go
+  meanwhile is let go too (never the reader's head, never proven against the original: a late one proved the file shown
+  against a layer no longer held); an object held to its digest that format's read refuses as a head refuses the layer
+  `broken`, which a retry asks again (it stood ready with no head, and no refusal); and a part read after the layer's head
+  was read again places the contents' headings by its catalog (it compared the head object, another after a retry, and a
+  jump went to the heading's page alone).
 - **Failed passages on the website.** A failed passage is a unit of the layer shown that the toggles show translated and
   that holds no translation once the target's run has failed: a row that is none, or no row at all (our server writes no
   row for what a failed attempt did not translate, and an attempt our server ends itself writes none). They are counted over
