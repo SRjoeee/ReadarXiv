@@ -136,9 +136,16 @@ afterEach(() => {
   reader = null
   vi.useRealTimers()
 })
-/** a reader over `host`'s origins (none: the extension's host), its layer's head read (the gate's 1.5 s past) */
+/** whether the reader has read its layer's head (the layer's pages known) */
+const headRead = (r: Reader) => {
+  const l = r.state().layer
+  return l.s === 'ready' && l.total > 0
+}
+/** a reader over `host`'s origins (none: the extension's host), its layer's head read (the gate's 1.5 s past). Waited on, not
+ *  counted in turns: the head's object is held to its digest, crypto.subtle's, whose answer no number of turns brings back (on a
+ *  loaded runner a mismatch told before it found no head, and the re-open no facts) */
 async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}) {
-  reader = openReader(document.createElement('div'), {
+  const r = openReader(document.createElement('div'), {
     host: {
       fetch: s.fetch,
       original: (ref) => `https://arxiv.org/pdf/${ref}`,
@@ -152,10 +159,16 @@ async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}) {
     paper: '2600.00001v1',
     visit: { display: 'bilingual', target: 'de' },
   })
+  reader = r
   await pass()
   s.tell(docOf(1))
   await pass(2000)
-  return reader
+  const until = performance.now() + 20_000
+  while (!headRead(r)) {
+    if (performance.now() > until) throw new Error(`the layer's head not read: ${JSON.stringify(r.state().layer)}`)
+    await pass()
+  }
+  return r
 }
 /** the refusal of the n-th source made, its chunk `chunk` not the head's */
 function refuse(n: number, chunk: number) {
