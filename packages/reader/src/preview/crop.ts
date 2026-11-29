@@ -149,7 +149,7 @@ export function regionOf(t: Target, side: Side, at: RegionPage): Region {
     const going = F.m.ord === L.m.ord
     // (the member going on, whose translation left its last slot of A at the part's foot empty (a shorter translation, laid on
     // over the break): that slot is its own original, erased, and one column holds no blank line there; the part ends at the
-    // foot of its lowest drawn line (the owner's shot of 2026-11-30, section 3.2's card: the lead on #718))
+    // foot of its lowest drawn line)
     if (going && L.a <= before.low + GRID && L.y > L.a + GRID && before.drawnFoot > before.box[1])
       before.box[1] = before.drawnFoot
     seam = going
