@@ -148,7 +148,8 @@ export type LayerRegion =
       composed: Ticket | null
       open: boolean
     }
-  | { s: 'refused'; why: LayerWhy; retryAt: number | null; timer: Ticket | null }
+  /** `catalog`: a `mismatch`'s, the layer it refused (the host's verdict on the original names it: `original.changed`) */
+  | { s: 'refused'; why: LayerWhy; retryAt: number | null; timer: Ticket | null; catalog?: string }
 /** the rows of the target: taken, ended or failed. Their counts are none of the session's: the reader counts the rows it holds
  *  over the units of the layer shown (session/rows.ts viewOf), one statement, which neither our server's per attempt `done` and
  *  `total` nor the rows a source told are */
@@ -251,8 +252,11 @@ export type Input =
   | { i: 'original.opened'; t: Ticket; pages: number; bytes: number }
   | { i: 'original.failed'; t: Ticket; why: OriginalWhy }
   /** the head's chunk digests do not hold the bytes read, or a chunk read again is not the one first read: our copy for both
-   *  panes */
+   *  panes (a host's origins: those after the first) */
   | { i: 'original.mismatch'; t: Ticket }
+  /** the host's server's verdict on a chunk that proved on no origin (Host.unproven): the file was remade after the layer of
+   *  `catalog` was made over it. A layer refused `mismatch` under that catalog is let go, and the original read again */
+  | { i: 'original.changed'; catalog: string }
   | { i: 'paper'; t: Ticket; doc: Doc }
   /** the follow's stream lost, asked again (client.ts onQuiet) */
   | { i: 'link.quiet'; t: Ticket }
@@ -742,11 +746,27 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'original.mismatch':
       // the tab's bytes are not the layer's: our copy for both panes, once; a second mismatch refuses the layer
       if (s.original.s !== 'failed' && x.t === s.original.t) {
-        if (s.original.pin) s.layer = { s: 'refused', why: 'mismatch', retryAt: null, timer: null }
+        if (s.original.pin)
+          s.layer = {
+            s: 'refused',
+            why: 'mismatch',
+            retryAt: null,
+            timer: null,
+            ...(s.layer.s === 'ready' ? { catalog: s.layer.catalog.sha256 } : {}),
+          }
         else {
           s.original = { s: 'opening', t: '', pin: true, loaded: 0, total: 0 }
           if (s.layer.s === 'ready') s.layer = { ...s.layer, composed: null, open: false }
         }
+      }
+      break
+    case 'original.changed':
+      // (the file remade: the layer made over the old one let go, the document followed again, the original read again from
+      // every origin, the left taken to show none yet)
+      if (s.layer.s === 'refused' && s.layer.why === 'mismatch' && s.layer.catalog === x.catalog) {
+        s.layer = { s: 'none' }
+        s.original = { s: 'opening', t: '', pin: false, loaded: 0, total: 0 }
+        s.bound = null
       }
       break
     case 'link.quiet':

@@ -222,7 +222,7 @@ describe('the byte store and the ranged source', () => {
     await src.read(0, CHUNK)
     await src.read(CHUNK, 2 * CHUNK)
     expect(src.digested).toEqual({ chunks: 2, proven: 0 })
-    expect(await src.prove(chunkDigests(A))).toBe(true)
+    expect(await src.prove({ bytes: A.length, chunks: chunkDigests(A) })).toBe(true)
     expect(src.digested).toEqual({ chunks: 2, proven: 2 })
     await src.read(5 * CHUNK, A.length)
     expect(src.digested.proven).toBe(3)
@@ -241,7 +241,7 @@ describe('the byte store and the ranged source', () => {
     const late = own(s2.fetch)
     await late.read(0, CHUNK)
     await late.read(3 * CHUNK, 4 * CHUNK)
-    expect(await late.prove(chunkDigests(A))).toBe(false)
+    expect(await late.prove({ bytes: A.length, chunks: chunkDigests(A) })).toBe(false)
     expect(late.refusal?.kind).toBe('digest')
   })
   it('holds a chunk read again, after the store let it go, to the digest the head names, else to the one first read', async () => {

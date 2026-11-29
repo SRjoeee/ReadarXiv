@@ -210,8 +210,13 @@ prepare is the private repository's and not described here.
 **The reader on the website's host.** The same `openReader`, under a `Host` the website gives (in the private repository) with
 no `translate`. Its open names the target; our server translates that target's units with `@readarxiv/translate` and the
 document lists the target's `Rows` objects as they are made (`targets[<target>].rows`), which the reader reads, each held to its
-digest, until the run is done or failed (`packages/reader/src/reader.ts`). Everything else, the session, the composer, the
-typesetter and the painter, is the package's, the same on both hosts.
+digest, until the run is done or failed (`packages/reader/src/reader.ts`). A host whose network cannot see the original's
+Content-Range or ETag (a page's script reading arXiv's PDF across origins) names its origins in order (`Host.origins`), and A is
+read through the proven source (`packages/reader/src/bytes/proven.ts`): one streamed GET of the whole file and one range for its
+tail, failing over to the next origin by one run of chunks, every chunk proven against the head before the composed document
+or the download takes it (before any head, the left pane alone takes them unproven); a chunk that proves on no origin is told
+to the host (`Host.unproven`), whose verdict that the file was remade lets the layer go (docs/PDF-READER.md §11.5). Everything
+else, the session, the composer, the typesetter and the painter, is the package's, the same on both hosts.
 
 ## 4. The invariants, and the gates that hold them
 

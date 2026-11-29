@@ -199,6 +199,33 @@ describe('the session: the original', () => {
     // (passing, as today's: our copy not to be had is the bilingual version not to be had now, with its retry)
     expect(holdOf(m.s)).toBeNull()
   })
+  it("a file remade (the host's server's verdict on the refused layer's catalog): the layer let go, the original opened unpinned, the document followed again", () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
+    expect(m.has('link')).toBe(false)
+    const pinned = m.live('original')
+    // another catalog's verdict: nothing
+    m.feed({ i: 'original.changed', catalog: 'e'.repeat(64) })
+    expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    expect(m.live('original')).toBe(pinned)
+    m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
+    expect(m.s.layer).toEqual({ s: 'none' })
+    expect(m.s.bound).toBeNull()
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false })
+    expect(m.live('original')).not.toBe(pinned)
+    expect(m.released).toContain(pinned)
+    expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
+    expect(m.has('link')).toBe(true)
+  })
+  it("a verdict while the layer is not refused for a mismatch: nothing (the host's word is on a refusal alone)", () => {
+    const m = composedNow()
+    const before = m.s
+    m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
+    expect(m.s.layer).toEqual(before.layer)
+    expect(m.s.original).toEqual(before.original)
+  })
 })
 
 describe('the session: engaged, the link, the layer', () => {
