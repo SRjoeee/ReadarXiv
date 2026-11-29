@@ -1,13 +1,18 @@
-// The LLM wire: the tags wire's plan (wire/tags.ts planTags, its void spelling) written with typed tags, the 11-06 LLM
-// probe's form, and read back through the tags wire's own reading (google.ts readTagged). An element's slot is written
-// `<Ln/>`, its letter its kind's (`<m1/>` a formula, `<c3/>` a citation) and its number the slot's; a span with text
-// `<sn>…</sn>`. The letter tells the model what the piece is; the reading goes by the number alone. So this wire is the
-// LLM adapter's own: the tags wire, its spellings and every digest of the free translators stay as they are.
+// The LLM wire: the unit as the model reads it, its kind and its text (`writeUnit`, a JSON object the request's units hold
+// beside an id). Its text is the tags wire's plan (wire/tags.ts planTags, its void spelling) written with typed tags, the
+// 11-06 LLM probe's form, and read back through the tags wire's own reading (google.ts readTagged). An element's slot is
+// written `<Ln/>`, its letter its kind's (`<m1/>` a formula, `<c3/>` a citation) and its number the slot's; a span with text
+// `<sn>…</sn>`. The letter tells the model what the piece is; the reading goes by the number alone. Its kind is the unit's
+// (format's Unit.kind, which unitInOf keeps) named in words (`UNIT_KINDS`): the prompt says what translating means by kind
+// (llm-shapes.ts), so a kind is an input of the translation, and it is in the wire whose bytes are the store key. So this
+// wire is the LLM adapter's own: the tags wire, its spellings and every digest of the free translators stay as they are,
+// and none of them reads a unit's kind (tests/unit-kinds.test.ts).
 //
 // Read tolerantly first, as the probe measured: a space after `<` or `</` (DeepSeek wrote `< m2/>` and `</ s2>` in 15
 // elements), capitals, full-width brackets, a letter other than the one sent (DeepSeek V4.1 1017). A reply whose text is
 // under 0.2 of its source's is refused, elements or not: the probe's two units cut short (a bare quote that closed the JSON
 // string; half a paragraph left out) were both under 0.2, while the LLM replies' ratio had p05 0.29 and p50 0.35.
+import type { KnownKind } from '@readarxiv/format'
 import { projectionOf } from '../accept.ts'
 import type { OutPiece, Piece, Sentences, Translator, UnitIn } from '../contract.ts'
 import { planTags } from '../wire/tags.ts'
@@ -27,13 +32,77 @@ export const KIND_LETTER: Readonly<Record<string, string>> = Object.freeze({
 const OTHER = 'x'
 const SPAN = 's'
 
+/** each unit kind the format makes (format's KnownKind, schema.ts), named in words as the model reads it on the wire: the
+ *  source reader's, the ink units', a babel name's and the author block's named form (bundle/names.ts NAMED_KIND, a unit's
+ *  form whose block names are elements). A kind the format adds is a type error here until it is named */
+export const UNIT_KINDS: Readonly<Record<KnownKind, string>> = Object.freeze({
+  para: 'paragraph',
+  heading: 'heading',
+  caption: 'caption',
+  footnote: 'footnote',
+  cell: 'table cell',
+  abstract: 'abstract',
+  theorem: 'theorem',
+  figure: 'figure text',
+  author: 'author',
+  affiliation: 'affiliation',
+  reference: 'bibliography entry',
+  inkheads: 'running head',
+  inkcontents: 'table of contents entry',
+  inknotes: 'footnote',
+  inkorphan: 'text',
+  inknames: 'author block',
+  inkreferences: 'bibliography entry',
+  inkfigures: 'figure text',
+  name: 'document part name',
+  named: 'text',
+})
+
+/** the kind a unit states on the wire: a bibliography's entry (UnitIn.entry: the block names' form of one too) is one,
+ *  whatever its kind; else its kind's name, or the kind as the unit states it where the table names none; none where the
+ *  unit states none */
+function kindOf(unit: UnitIn): string | undefined {
+  if (unit.entry) return UNIT_KINDS.reference
+  if (unit.kind === undefined) return undefined
+  return Object.hasOwn(UNIT_KINDS, unit.kind) ? UNIT_KINDS[unit.kind as KnownKind] : unit.kind
+}
+
+/** what the model reads of a unit beside its id: its kind, where it states one, and its typed text */
+export interface LlmUnit {
+  kind?: string
+  text: string
+}
+
+/** the unit as the LLM translator writes it: the JSON of its kind (where it states one) and its typed text, the object
+ *  the request's units hold beside an id */
+export function writeUnit(unit: UnitIn): string {
+  const kind = kindOf(unit)
+  const text = writeTyped(unit)
+  return JSON.stringify(kind === undefined ? { text } : { kind, text })
+}
+
+/** a wire writeUnit wrote, read back; null for any other string */
+export function readWire(wire: string): LlmUnit | null {
+  let v: unknown
+  try {
+    v = JSON.parse(wire)
+  } catch {
+    return null
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null
+  const { kind, text, ...rest } = v as Record<string, unknown>
+  if (typeof text !== 'string' || (kind !== undefined && typeof kind !== 'string') || Object.keys(rest).length)
+    return null
+  return kind === undefined ? { text } : { kind, text }
+}
+
 /** a source of this many projection characters or more is held to the length rule */
 const LENGTH_FROM = 200
 /** a reply's projection under this share of its source's is a unit cut short */
 const LENGTH_FLOOR = 0.2
 
-/** the behaviour digest of writeTyped and readTyped over the tags fixtures (tests/digests.ts) */
-export const LLM_WIRE_DIGEST = 'd420b4080ff97b055f331cd2ac6ed96f9264ab473d5f21233450e2a7d1ca70ba'
+/** the behaviour digest of writeUnit and readTyped over the tags fixtures, each stating a kind (tests/digests.ts) */
+export const LLM_WIRE_DIGEST = '03194b4239cabccc297bbbbf99afea6f59c4bb8f3e48b1a20dcb7d1bb66bb7a0'
 
 const kindsOf = (ps: readonly Piece[], out = new Map<string, string>()): Map<string, string> => {
   for (const p of ps) {
@@ -111,7 +180,7 @@ export function readTyped(unit: UnitIn, raw: string): { content: OutPiece[]; sen
 
 /** the LLM wire as a codec: what the LLM adapter writes and reads, and its behaviour digest */
 export const llmWire: Pick<Translator, 'write' | 'read' | 'digest'> = {
-  write: (unit) => writeTyped(unit),
+  write: (unit) => writeUnit(unit),
   read: readTyped,
   digest: LLM_WIRE_DIGEST,
 }
