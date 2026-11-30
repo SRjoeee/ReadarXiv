@@ -87,7 +87,8 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   the patent question: no conflict). On by default; remembered; the same value as the settings page's switch.
 - **Single display**: the scroller spans the window, so the margins scroll too and the scroll indicator sits on the
   window's edge; the page is centred, and *fit width* fits it to the pane but never beyond a reading width of 1060 CSS px
-  (the width the old 1100 px column gave).
+  (the width the old 1100 px column gave). On a touch screen the paper is fitted by its text's width instead, never under
+  that page fit (§6.8).
 
 ## 4. Visual language: "paper"
 
@@ -712,6 +713,48 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   still lets a reader who needs it pinch the page. What a real phone must confirm: that iOS Safari refuses its page zoom
   under the declaration as Chromium does, and Firefox for Android likewise (neither engine takes two fingers from the
   suites' Playwright).
+- **A touch screen reads the paper at its text's width, and a double tap fits the column under the finger** (the owner,
+  2026-11-30, from his iPhone: "The adaptation to mobile is not enough: it has not reached an excellent UX design"; an A4 page
+  fitted to the phone's width stood at 43 %, its 10 pt line drawn at 5.8 CSS px; the direction he approved: the paper opens
+  at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
+  coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
+  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, ended by the
+  reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
+  the reading width in a single display, §3), 1 the page's natural size, 40 px PDF.js's own page-width padding (its
+  SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
+  width of the paper's text block, the extent of TeX's measures (format's Line m0..m1) of the lines its first page's part
+  places on that page (panes/fit.ts): the measure and never the ink, so that a mark in the margin no member owns (arXiv's
+  stamp) is outside it and a centred title or a short line counts its line's whole width. The block is put in the pane's
+  middle, its left edge 20 px in where the fit is its own; a page no wider than its pane stays centred. Over the lab's census
+  (529 bundles with TeX's measures; lab data, 2026-11-30) page 1's extent is the paper's median page's within 1 pt in 520,
+  never narrower, wider in 4 (a table's cells past the block, 1 to 7 pt; a paper whose later pages are narrower); a measure
+  read off the page (Placed.read `measure`) never widened it; the block's left edge moves between pages of its width by 0 pt
+  at the 90th percentile, 24.5 at the 99th (a two-sided layout). On a phone upright (393 px) a letter page of a 396 pt block
+  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %.
+- **When the text is known.** The panes first lay the pages as the original opens, and no part of the layer is held then: the
+  layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the original's first page drawn
+  or the gate's 1.5 s, so that nothing competes with the original's first page (in the harness at a phone's width the right's
+  second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the text fit is the page fit,
+  and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
+  a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
+  layer) is read at the page fit as before.
+- **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
+  fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
+  blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table
+  cell's its table's; outside every measure the paper's text T; nothing known of the page, the natural size. From that fit a
+  double tap goes to the page fit, and from it to the block again. What is under the finger stays under it, the block in the
+  pane's middle where it fits it. It is shown through the pinch's preview, moving 240 ms on the reader's curve (none under
+  reduced motion), and committed once (the pages drawn again once, both panes together). A double tap whose first or second
+  tap was on a link or a control zooms nothing: that tap acted (a link's preview, its jump). **The reading** is the platform's
+  interval and slops, Android's (AOSP ViewConfiguration: DOUBLE_TAP_TIMEOUT 300 ms from a tap's lift to the next touch down,
+  DOUBLE_TAP_SLOP 100 dp between the two, TOUCH_SLOP 8 dp of a tap's travel; GestureDetector's isConsideredDoubleTap), read from
+  touch events beside the pinch's (zoom-gesture.ts readDoubleTap), every listener passive and none for touchmove. Not the
+  platform's `dblclick`: Chromium sends one after two taps under the reader's touch-action (its own touches: click, click and
+  dblclick at gaps of 80, 150 and 250 ms), but Playwright's WebKit sends touch events alone for its taps and its Firefox has no
+  touch screen, so that nothing here shows that iOS Safari and Firefox for Android do. **Where it departs from the
+  platform's**: iOS Safari's smart zoom and Android Chrome's double tap fit the box of the element or the text under the
+  finger; here the block is TeX's measure of the line (the column, never a paragraph's own ink), and the zoom goes neither over
+  the page's natural size nor under its fit.
 - **No step lays anything out.** From the page boxes read at the gesture's first step, a step works out the layout the
   commit will make at its scale — each page box scaled, the gaps between them not, a page narrower than the view centred,
   the scroll put so that the point under the gesture stays under it, then held within the scroll's ends — and shows it by

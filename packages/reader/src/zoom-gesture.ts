@@ -4,7 +4,8 @@
 // a mouse notch a tenth. WebKit sends a trackpad's pinch as its own gesture events (`gesturestart`, `gesturechange`,
 // `gestureend`), which zoom the page unless their default is prevented. Two fingers on a touch screen are read from their touch
 // events (readTouchZoom). The panes zoom by these (chrome/pinch.ts); a kept panel by them zooms its own image (preview/keep.ts);
-// over any other preview surface (a card, a hover's crop, the sheet) they zoom nothing, and never the browser's page.
+// over any other preview surface (a card, a hover's crop, the sheet) they zoom nothing, and never the browser's page. A double
+// tap of one finger is read from touch events too (readDoubleTap): the panes fit the block under it (panes/fit.ts).
 
 /** whether a wheel event is a zoom */
 export const isZoomWheel = (e: WheelEvent): boolean => e.ctrlKey
@@ -150,4 +151,63 @@ export function readTouchZoom(el: HTMLElement, h: ZoomHandlers, signal: AbortSig
     },
     { once: true },
   )
+}
+
+/** a double tap as the platform reads one, Android's values (AOSP frameworks/base/core/java/android/view/ViewConfiguration.java,
+ *  in dp, a CSS px of Chrome's): `timeout` DOUBLE_TAP_TIMEOUT, ms from a tap's finger lifted to the next coming down; `slop`
+ *  DOUBLE_TAP_SLOP, px between where the two came down; `touchSlop` TOUCH_SLOP, px a tap's finger travels at most */
+export const DOUBLE_TAP = { timeout: 300, slop: 100, touchSlop: 8 } as const
+
+/**
+ * A double tap of one finger on `el` (§6.8): two taps, each a finger that came down alone and lifted within DOUBLE_TAP.touchSlop of
+ * where it came down, the second down within DOUBLE_TAP.timeout of the first lifted and within DOUBLE_TAP.slop of where the first
+ * came down (Android's GestureDetector, isConsideredDoubleTap). Told as the second lifts, with where it came down and the element
+ * each tap came down on; a third tap begins another. Read from touch events, as the pinch is (readTouchZoom): a `dblclick` comes
+ * after two taps in Chromium under the reader's touch-action, and the suites' WebKit and Firefox send none to show that iOS
+ * Safari and Firefox for Android do (the reader's design §6.8). Its listeners passive, and none for touchmove: a finger's scroll
+ * meets nothing of it. A second finger down ends both taps
+ */
+export function readDoubleTap(
+  el: HTMLElement,
+  tapped: (x: number, y: number, on: readonly [EventTarget | null, EventTarget | null]) => void,
+  signal: AbortSignal,
+): void {
+  /** the finger down now, where it came down alone; the last tap, where it came down and when it lifted */
+  let down: { id: number; x: number; y: number; at: number; on: EventTarget | null } | null = null,
+    last: { x: number; y: number; up: number; on: EventTarget | null } | null = null
+  const start = (e: Event) => {
+    const te = e as TouchEvent
+    const t = te.changedTouches[0]
+    if (te.touches.length !== 1 || !t) {
+      down = null
+      last = null
+      return
+    }
+    down = { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp, on: t.target }
+  }
+  const end = (e: Event) => {
+    const te = e as TouchEvent
+    const d = down
+    down = null
+    let t: Touch | null = null
+    for (let i = 0; i < te.changedTouches.length; i++)
+      if ((te.changedTouches[i] as Touch).identifier === d?.id) t = te.changedTouches[i] as Touch
+    if (!d || !t || e.type !== 'touchend' || te.touches.length) {
+      last = null
+      return
+    }
+    if (Math.hypot(t.clientX - d.x, t.clientY - d.y) > DOUBLE_TAP.touchSlop) {
+      last = null
+      return
+    }
+    const l = last
+    if (l && d.at - l.up <= DOUBLE_TAP.timeout && Math.hypot(d.x - l.x, d.y - l.y) <= DOUBLE_TAP.slop) {
+      last = null
+      tapped(d.x, d.y, [l.on, d.on])
+      return
+    }
+    last = { x: d.x, y: d.y, up: e.timeStamp, on: d.on }
+  }
+  el.addEventListener('touchstart', start, { passive: true, signal })
+  for (const type of ['touchend', 'touchcancel']) el.addEventListener(type, end, { passive: true, signal })
 }

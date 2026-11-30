@@ -84,7 +84,7 @@ export type SessionEvent =
   | { type: 'prefs'; prefs: Prefs }
   | { type: 'display'; mode: EngineDisplay }
   /** `zoom`: the fit or the scale applied, null after a step or a pinch */
-  | { type: 'scale'; scale: number; zoom?: number | 'page-width' | 'page-fit' | 'page-actual' | null }
+  | { type: 'scale'; scale: number; zoom?: number | 'page-width' | 'page-fit' | 'page-actual' | 'text-width' | null }
   /** the paper's PDF coming in, in bytes: the progress line while the reader loads */
   | { type: 'loading'; loaded: number; total: number }
   | { type: 'page'; side: 'left' | 'right'; page: number; pages: number }
@@ -224,8 +224,9 @@ export interface ReaderState {
   narrow: boolean
   /** the contents (outline.ts) */
   outline: OutlineEntry[]
-  /** the zoom last chosen from the menu; null after a step or a pinch */
-  zoom: 'page-width' | 'page-fit' | 'page-actual' | number | null
+  /** the zoom last chosen from the menu, or the fit the reader chose (a touch screen's text width, its double tap's page fit:
+   *  §6.8); null after a step, a pinch or a double tap's block */
+  zoom: 'page-width' | 'page-fit' | 'page-actual' | 'text-width' | number | null
   /** the sides scroll together, as the reader applies it — not the stored setting, which a refused write or an address may not match */
   sync: boolean
   /** the sides can scroll together (both sides' pages laid out), as the session says; true where it says nothing */
