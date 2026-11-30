@@ -192,9 +192,11 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
   give way; ⌘± and the pinch stay), so that the bar holds at 320 px (the interface review; the maintainer,
-  2026-09-26). Narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the
-  trail's last divider goes too, so that the bar holds at 320 px with a control more in its lead, as the website's home bar
-  has (the maintainer, 2026-10-04; `packages/reader/src/chrome/reader.css`). When the
+  2026-09-26), and the trail's last divider goes with the controls it grouped, the zoom's value and the options left with
+  no line between them (the phone review, 2026-11-30, finding 9: it had stood between them from 360 to 500 px). Narrower
+  still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, so that the bar holds at 320 px with
+  a control more in its lead, as the website's home bar has (the maintainer, 2026-10-04;
+  `packages/reader/src/chrome/reader.css`). When the
   document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the

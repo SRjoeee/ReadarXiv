@@ -330,15 +330,16 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
 @media (width < 900px) { [data-zone="trail"] > [data-side-by-side] { display: none; } }
 /* below 500 px the download, the settings and the way back are the reading options' first rows, and the zoom keeps its
    value's menu, − and + giving way (⌘± and the pinch stay): the bar holds at 320 px, a window at 400 % (§5; with them in
-   the bar, the trail runs out of a window under 413 px) */
+   the bar, the trail runs out of a window under 413 px). The trail's divider goes with the controls it grouped: what is
+   left is the zoom's value and the options, which no line divides */
 @media (width < 500px) {
   .pop .row.narrowest-only { display: flex; } .pop .sep.narrowest-only { display: block; }
-  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value) { display: none; }
+  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value), [data-zone="trail"] > .divider { display: none; }
 }
-/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the trail's last
-   divider goes too: the bar holds at 320 px with a control more in its lead (§5) */
+/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px: the bar holds at 320 px with
+   a control more in its lead (§5) */
 @media (width < 400px) { header.bar { gap: 8px; } }
-@media (width < 360px) { header.bar { gap: 6px; } [data-zone="trail"] > .divider { display: none; } }
+@media (width < 360px) { header.bar { gap: 6px; } }
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */
 @media (forced-colors: active) {
