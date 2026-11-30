@@ -1,13 +1,15 @@
 // The citation file (link previews, phase 2), a second entry of the format (`@readarxiv/format/cites`), so that no reader of
 // the bundle's format alone (the box's prepare among them) carries it: per reference unit of a paper the rule tied (the engine's
 // `@readarxiv/engine/cite` citesOf), the cited paper as its card shows it, each field's provider, how it was tied; when each
-// provider was asked; the rule that tied them. Written by our server once per prepare, beside the bundle's objects in the
-// prepare's directory, named by its digest, and served as they are (immutable). A reader that reads none of its value never asks
-// for it. Read and written as io.ts reads and writes a bundle's object: canonical JSON in UTF-8, its digest its name, checked
-// in the same order before it is parsed (the digest, the size bound, the values and depth, UTF-8, JSON, the schema).
+// provider was asked; the rule that tied them. Written by our server for a prepare (made again as its answers come in,
+// PDF-READER §20.8), beside the bundle's objects in the prepare's directory, named by its digest, and served as they are
+// (immutable). A reader that reads none of its value never asks for it. Read and written as io.ts reads and writes a bundle's
+// object: canonical JSON in UTF-8, its digest its name, checked in the same order before it is parsed (the digest, the size
+// bound, the values and depth, UTF-8, JSON, the schema).
 //
 // And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
-// the same text the card shows, so that what the rule matched is what a reader sees.
+// it too, over every member that places the reference, where the card reads the member on its target's page (the same text
+// but for the elements of a reference's other pages).
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'
@@ -51,7 +53,7 @@ export const Cites = z
     paper: z.string().max(40),
     /** when each provider was last asked for this paper version (ms since the epoch; null: not asked, so no field is its) */
     asked: z.object({ s2: time.nullable(), arxiv: time.nullable() }),
-    /** the identity of the rule and the withheld list that tied them (the website's ruleOf) */
+    /** the identity of the rule and the withheld list that tied them (our server's) */
     rule: z.string().min(1).max(64),
     /** by unit, ascending, each unit once */
     cites: z.array(Cite).max(5000),
@@ -74,8 +76,9 @@ export type Cite = z.infer<typeof Cite>
 export type Cites = z.infer<typeof Cites>
 
 /** a part's byte bound's equal (io.ts BOUNDS.part): a paper of 600 references whose every abstract is 3,000 characters is
- *  about 2 MB (the measured average file is 35 KB, the largest 167 KB); the website leaves the longest abstracts out first
- *  where a file would pass it. Values: 600 cites are some 15,000; depth: the file, its list, a cite, its authors */
+ *  about 2 MB (the measured files, PDF-READER §20.8: 38 KB on average, 152 KB the largest); the website leaves the longest
+ *  abstracts out first where a file would pass it. Values: 600 cites are some 15,000; depth: the file, its list, a cite, its
+ *  authors */
 export const CITES_BOUNDS = { bytes: 4 * 1024 * 1024, values: 256 * 1024, depth: 6 } as const
 
 const schemaError = (e: z.ZodError) =>

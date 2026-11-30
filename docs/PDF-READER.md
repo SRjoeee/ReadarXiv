@@ -15584,7 +15584,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   the prototype's ⌘ with the wheel is not taken). Where its least is its most (a strip under 96 px that opened at its most:
   a small display with the panes at 300 %), a gesture does nothing either way and no percentage shows. Keys on the focused
   panel: + and − by the panes' tenth in 120 ms about its centre, both ways, 0 back to its default. While a gesture runs its
-  drawing is scaled (a transform on the crop, from its top-left corner); 150 ms after its last event (a wheel's end) it is
+  drawing is scaled from its own box onto the image's (a transform on the crop, from its top-left corner, each side by its own
+  ratio: its picture whole at every frame, below); 150 ms after its last event (a wheel's end) it is
   drawn again at the settled scale by the same segments (`zoom.draw`: the left's arXiv drawing, a fresh PDF.js render at that
   scale where the left's canvas is not fine enough; the right's laid page through the stack's `read`, `composer.region`; under
   the default as over it, never more pixels than the size shown: the left's canvas is the region's size times the device's
@@ -15593,6 +15594,28 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   the scaled one and is asked again at the next settle. The drawing replaces the scaled one with no frame between: it is made
   whole off the document (its canvases drawn, its SVG copied), then put in the image's box, whose size is already the settled
   one, by one `replaceChildren` in one task (the harness reads each replacement as one mutation, the old out and the new in).
+  **Its picture whole at every frame** (the owner's look at staging, 2026-12-01, a trackpad's pinch on a kept section's window:
+  "when the content of a picture's bubble is made smaller, half of it stands blank … can it be fixed in a right and clean
+  way?"): made smaller as made larger, before it is drawn again and after, its picture covers the image's box; while a gesture
+  runs it is the last drawing shown at the gesture's scale, soft, never cut, replaced by the new one in one frame. Two things
+  hold it. The crop's box is its drawing's, its segments', whatever box holds it (`width: max-content`, styles.ts): before it
+  the crop, a block in the image's box, took that box's width, the size at the gesture's scale, and the transform scaled that
+  width again, so that the crop's own box stood at the image's width times the new scale over the drawn one; its segments
+  overflowed it at their drawn width and were seen, but a fading window's mask (`mask-image`, painted within the crop's border
+  box) cut the picture there, the panel's white beyond, until the drawing made at the settled scale took its place (the 150 ms
+  settle and its drawing's time: 200 to 700 ms as the owner saw it), the share covered the new scale over the old; made larger
+  the excess fell outside the image's box and its `overflow: hidden`. A figure, a table, a display or a note does not fade: its
+  box was as wrong and nothing showed it. And the transform maps the drawing's box (its size at the scale it was drawn at) onto
+  the image's box each side by its own ratio, as `zoomAbout` places the panel (keep.ts `setAt`): each side's segments are
+  rounded up to a whole pixel at each scale, so that one factor left a two-part window up to 2 px short at its foot, made
+  smaller. Both since the panel's zoom (2026-11-28); the harness (s5-links, 1,400 x 900, the boxes read on every frame): made
+  smaller, the right's section window covered at its last scaled frame 0.407 of the box by a Ctrl-wheel from 146 % to 60 %,
+  0.909 by a key's step, 0.503 by its rim, 0.639 by two touch pointers, 0.706 with the window shrunk under it from 217 % to
+  154 %, and held at 54 % by WebKit's gesture its ink reached 0.601 across the box (0.920 once drawn at that scale), the left's
+  figure the same boxes with its ink whole; now every scaled frame of each, larger and smaller, on both, covers the box within
+  1 px, and held smaller the section's ink reaches as far as the drawing made at that scale (0.920). A card and the sheet never
+  scale their crop, and their crop's box was already its segments' (a fixed box's width fits its content; the sheet's crop is a
+  flex item), also once the window narrows under either: they never showed it.
   **Its sharpness on the right**: where the page's drawing holds fewer pixels than the scale asks, `region` draws the box anew
   at the device's pixels in the scheduler's turn (`stack.turn`, rank 0: one drawing at a time with the panes', never beside
   them): the composed document's page with its laid groups off (its page view's own document and configuration) rendered on
@@ -15642,7 +15665,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's
   ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
   modal `<dialog>` (`showModal`; a tap on its backdrop closes it and acts on nothing under it, by the menus' sheet's own
-  means, never `closedby`: §6.7) from the bottom, over an 8 % dim, the same content, one row of buttons: for a citation the cited paper's (UI.md S-R-35, filled, where its
+  means, never `closedby`: §6.7) from the bottom,
+  over an 8 % dim, the same content, one row of buttons: for a citation the cited paper's (UI.md S-R-35, filled, where its
   cite has an address: it opens where the card's title goes) or else the search (S-R-31, only once `SEARCH_URL` is set), then
   the go-to button (S-R-30), which jumps and closes it; an arXiv address in the reference list with a card has the paper's
   alone, and one with none opens its address on the tap. A link with no target jumps on a tap, and so does a link inside the
@@ -15742,7 +15766,9 @@ identity of the rule and the withheld list that tied them. `readCites` checks it
 
 **The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 4, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
-entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
+entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, which
+reads the member on the target's page: a reference set over two pages shows its first page's elements, the rule reads both
+pages'); its ids are
 those its text, its elements' and groups' TeX and its links' addresses name. An arXiv id is one as arXiv's documentation of
 its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
 (since `CITE_RULE` 4): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four digits from 0704 through 1412
@@ -15782,7 +15808,7 @@ pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,42
 target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the id truth, every one-to-one id pair tied again
 with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a reference whose own printed id is another
 paper's (with the ids the rule ties each record by its title to the reference that prints it); four different works of the
-same title as a reference's (a textbook's) not tied, by the surname. The keyed run (the plan's pass mark: 193 papers, 145 of
+same title as a reference's (a textbook's) not tied, by the surname. The keyed run (the pass mark, `lab/pdf/cites/`: 193 papers, 145 of
 them with a reference target and an answer, 33 fresh; `CITE_RULE` 2 over its kept answers): 6,060 references tied 4,838
 (2,737 by id, 2,101 by title; 3,745 with an abstract, 61.8 %); 11 id pairs refused as their references' words contradict them,
 each read: one printed DOI another paper's whose authors are among the reference's own (its card would have shown that
@@ -15822,15 +15848,18 @@ authors' side giving way with an ellipsis, the year and the identifier never cut
 arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
 on the identifier selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
 (`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
-are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`: the
-website's `/abs/<id>`, the extension's arXiv PDF page with `#readarxiv`; a host that gives none, arXiv's abstract page), or to
+are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
+absolute address: the website's `/abs/<id>` on its own origin, the extension's arXiv PDF page with `#readarxiv`; a host that
+gives none, arXiv's abstract page), or to
 a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is
 described by the abstract where there is one, else by the quiet line. The narrow sheet's first and filled button for a cite
 with an address is UI.md S-R-35 (it opens where the title goes; the title is text there), the go-to button last. An arXiv
 abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
-by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version); its click opens the address as any link out; its sheet
-has the paper's button alone, and with no card its tap opens the address. Any other address, or a reference with no cite, has
-no preview.
+by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version, an old-style id's subject class dropped as the cite's is,
+`abs/math.AG/0211159` naming `math/0211159`); its reference is the member that owns the link the pointer is on (a link no
+member owns is the page's, never a reference's), and the file is asked only once that member is a reference's, so an address
+elsewhere in the paper asks nothing; its click opens the address as any link out; its sheet has the paper's button alone, and
+with no card its tap opens the address. Any other address, or a reference with no cite, has no preview.
 
 **The extension** keeps the file as any object of the prepare's directory, and keeps the paper's document again when its
 file moves under the same catalog (`src/pdf-reader/host/stored-fetch.ts`: a kept paper opened offline keeps its cards' cited

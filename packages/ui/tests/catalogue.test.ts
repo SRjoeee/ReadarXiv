@@ -37,8 +37,7 @@ const ADDED: readonly string[] = [
   ]),
   // S-R-34: a kept panel's percentage, named to reset its size (UI.md)
   'R.preview.reset',
-  // S-R-35: the narrow sheet's button for a cited paper with an address (link previews, phase 2; 2026-11-29: every pack's
-  // words the owner approved in the plan's strings' table)
+  // S-R-35: the narrow sheet's button for a cited paper with an address (UI.md)
   'R.preview.read',
 ]
 

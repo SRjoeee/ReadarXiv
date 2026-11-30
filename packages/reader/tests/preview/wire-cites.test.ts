@@ -3,7 +3,7 @@
 // file whose bytes are not its digest is none); a failure forgotten and asked again at the next entry, never by a timer; parsed
 // once, a card's entry found by its unit in a map. A card waits for the file at most CITE_WAIT_MS from the pointer's entry once
 // its reference's part is in hand, then shows the reference's own text, and a card that stands is never swapped; the next show
-// uses the file. And an arXiv address in the reference list (open item 13): the card of the cite of its reference where the id
+// uses the file. And an arXiv address in the reference list: the card of the cite of its reference where the id
 // is that cite's, its click untouched; nothing for another id or a reference with no cite.
 // Over stand-ins: two panes of one page each, the reader's clock run by hand, a bibliography's part on page 3.
 import type { Head, Part, Placed, Target, Unit } from '@readarxiv/format'
@@ -11,7 +11,7 @@ import { type Cite, type Cites, writeCites } from '@readarxiv/format/cites'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Panes } from '../../src/panes/panes.ts'
 import { citesFileOf } from '../../src/preview/cites.ts'
-import { CITE_WAIT_MS, wirePreviews } from '../../src/preview/wire.ts'
+import { CITE_WAIT_MS, namesArxiv, wirePreviews } from '../../src/preview/wire.ts'
 import type { Ref } from '../../src/session/machine.ts'
 import type { Clock } from '../../src/stack/clock.ts'
 
@@ -59,18 +59,21 @@ const rect = (left: number, top: number, width: number, height: number): DOMRect
     toJSON: () => ({}),
   }) as DOMRect
 
-// (a reference list of two entries on page 3: [13] cites a paper of arXiv id 1607.06450, its address printed; [14] cites none)
+// (a reference list of two entries on page 3: [13] cites a paper of arXiv id 1607.06450, its address printed and another paper's
+// address after it; [14] cites none. Above them a paragraph of the paper's text with an arXiv address of its own, and a link no
+// member owns (a figure's icon, say) to [13]'s address)
 const TEXT: Record<number, string> = {
   13: 'J. Ba, R. Kiros, and G. Hinton. Layer normalization of quiet rooms. arXiv:1607.06450, 2016.',
   14: 'C. Below. A reference no record ties. 2021.',
+  15: 'Our rooms follow the quiet ones of arXiv:2105.00015.',
 }
 const idOf = (ord: number) => String(ord).padStart(64, 'e')
-const units: Unit[] = [13, 14].map((ord) => ({
-  id: idOf(ord),
-  kind: 'reference',
-  entry: true,
-  content: [{ t: 'text', s: TEXT[ord]! }],
-}))
+const units: Unit[] = [
+  ...[13, 14].map(
+    (ord): Unit => ({ id: idOf(ord), kind: 'reference', entry: true, content: [{ t: 'text', s: TEXT[ord]! }] }),
+  ),
+  { id: idOf(15), kind: 'para', content: [{ t: 'text', s: TEXT[15]! }] },
+]
 const member = (ord: number, base: number): Placed => ({
   ord,
   kind: 'reference',
@@ -87,18 +90,34 @@ const member = (ord: number, base: number): Placed => ({
     num: [`[${ord}]`, [3, 60, base - 2, 70, base + 7, base]],
   },
 })
+const { label: _, ...body } = member(15, 500)
 const ADDRESS = 'https://arxiv.org/abs/1607.06450v2'
 const OTHER = 'https://arxiv.org/abs/2001.00001'
+const ELSEWHERE = 'https://arxiv.org/abs/1706.03762'
+const BODY = 'https://arxiv.org/abs/2105.00015'
+/** each link's box on page 3 (PDF units) */
+const BOX = {
+  address: [200, 618, 290, 627],
+  other: [200, 598, 290, 607],
+  elsewhere: [292, 618, 299, 627],
+  body: [200, 498, 290, 507],
+  copy: [100, 400, 190, 409],
+} as const
 const part3: Part = {
   format: 1,
   page: 3,
   paper: { faces: { fonts: [] } },
-  flows: [[member(13, 620), member(14, 600)]],
+  flows: [[{ ...body, kind: 'para' }, member(13, 620), member(14, 600)]],
   links: [
-    { box: [200, 618, 290, 627], to: { url: ADDRESS }, owner: [13, ''] },
-    { box: [200, 598, 290, 607], to: { url: OTHER }, owner: [14, ''] },
+    { box: [...BOX.address], to: { url: ADDRESS }, owner: [13, ''] },
+    { box: [...BOX.other], to: { url: OTHER }, owner: [14, ''] },
+    { box: [...BOX.elsewhere], to: { url: ELSEWHERE }, owner: [13, ''] },
+    { box: [...BOX.body], to: { url: BODY }, owner: [15, ''] },
+    { box: [...BOX.copy], to: { url: ADDRESS } },
   ],
 }
+/** a box of page 3 in the left page's CSS px (the stand-in's scale 1, its page 792 tall) */
+const cssOf = (b: readonly number[]) => ({ left: b[0]!, top: 792 - b[3]!, width: b[2]! - b[0]!, height: b[3]! - b[1]! })
 const CITED: Target = ['"cite.ba"', 'reference', 3, 13, [72, 618, 300, 627]]
 const UNTIED: Target = ['"cite.below"', 'reference', 3, 14, [72, 598, 300, 607]]
 const head = { targets: [CITED, UNTIED] } as unknown as Head
@@ -152,8 +171,8 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
     vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(rect(left, 200, 20, 12))
     return a
   }
-  // (PDF.js's own anchors of the left's page 3: the reference list's printed addresses, over their boxes)
-  const out = (url: string, top: number) => {
+  // (PDF.js's own anchors of the left's page 3: the page's addresses, each over its box)
+  const out = (url: string, box: readonly number[]) => {
     const layer = document.createElement('div')
     layer.className = 'annotationLayer'
     const holder = document.createElement('section')
@@ -163,13 +182,17 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
     holder.append(a)
     layer.append(holder)
     pages.left!.append(layer)
-    vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(rect(300, top, 90, 9))
+    const c = cssOf(box)
+    vi.spyOn(a, 'getBoundingClientRect').mockReturnValue(rect(20 + c.left, 60 + c.top, c.width, c.height))
     return a
   }
   const cited = link('"cite.ba"', 700)
   const untied = link('"cite.below"', 740)
-  const address = out(ADDRESS, 300)
-  const other = out(OTHER, 320)
+  const address = out(ADDRESS, BOX.address)
+  const other = out(OTHER, BOX.other)
+  const elsewhere = out(ELSEWHERE, BOX.elsewhere)
+  const inBody = out(BODY, BOX.body)
+  const copy = out(ADDRESS, BOX.copy)
   const { clock, pass } = testClock()
   const asked: string[] = []
   const object =
@@ -192,7 +215,7 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
     containerOf: (s: 'left' | 'right') => containers[s],
     pageElement: (s: 'left' | 'right', n: number) =>
       s === 'left' && n === 3 ? pages.left! : s === 'right' && n === 1 ? pages.right! : null,
-    boxOf: () => null,
+    boxOf: (s: 'left' | 'right', n: number, b: readonly number[]) => (s === 'left' && n === 3 ? cssOf(b) : null),
     frameOf: () => null,
     on: () => () => {},
   } as unknown as Panes
@@ -211,7 +234,7 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
   const shown = () => root.querySelector<HTMLElement>('.axt-pv:not([data-axt-out])')
   const over = (a: Element) => a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
   const leave = (a: Element) => a.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
-  return { cited, untied, address, other, shown, over, leave, pass, asked, opened, cites }
+  return { cited, untied, address, other, elsewhere, inBody, copy, shown, over, leave, pass, asked, opened, cites }
 }
 
 afterEach(() => {
@@ -345,7 +368,7 @@ describe('the citation file, once a session', () => {
   })
 })
 
-describe('an arXiv address in the reference list (open item 13)', () => {
+describe('an arXiv address in the reference list', () => {
   it('an arXiv abstract address in a reference whose cite has that id shows the cite’s card, and its click still opens the address', async () => {
     const t = setUp()
     t.over(t.address)
@@ -358,6 +381,13 @@ describe('an arXiv address in the reference list (open item 13)', () => {
   })
   it('an address whose id differs from the reference’s cite, or a reference with no cite, shows nothing', async () => {
     const t = setUp()
+    // (another paper's address in the reference whose cite is 1607.06450)
+    t.over(t.elsewhere)
+    await t.pass(1000)
+    expect(t.shown()).toBeNull()
+    // (a reference with no cite)
+    t.leave(t.elsewhere)
+    await t.pass(1000)
     t.over(t.other)
     await t.pass(1000)
     expect(t.shown()).toBeNull()
@@ -366,5 +396,54 @@ describe('an arXiv address in the reference list (open item 13)', () => {
     wrong.over(wrong.address)
     await wrong.pass(1000)
     expect(wrong.shown()).toBeNull()
+  })
+  it('a link of a reference’s address that no member owns is the page’s, not the reference’s: nothing shows', async () => {
+    const t = setUp()
+    t.over(t.copy)
+    await t.pass(1000)
+    expect(t.shown()).toBeNull()
+    // (the reference's own link to the same address still shows its card)
+    t.leave(t.copy)
+    await t.pass(1000)
+    t.over(t.address)
+    await t.pass(CITE_WAIT_MS)
+    await t.pass(0)
+    expect(t.shown()?.querySelector('.axt-pv-title')?.textContent).toBe('Layer Normalization of Quiet Rooms')
+  })
+  it('an arXiv address outside the reference list asks for no citation file', async () => {
+    const t = setUp()
+    t.over(t.inBody)
+    await t.pass(1000)
+    expect(t.shown()).toBeNull()
+    t.leave(t.inBody)
+    await t.pass(1000)
+    t.over(t.copy)
+    await t.pass(1000)
+    expect(t.asked).toEqual([])
+    // (a citation's first entry asks it, as before)
+    t.leave(t.copy)
+    await t.pass(1000)
+    t.over(t.cited)
+    await t.pass(CITE_WAIT_MS)
+    expect(t.asked).toHaveLength(1)
+  })
+})
+
+describe('an arXiv address’s id, read as the cite’s', () => {
+  it('an address names a cite’s id in any version, abstract or PDF', () => {
+    expect(namesArxiv('https://arxiv.org/abs/1607.06450', '1607.06450')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/pdf/1607.06450v2.pdf', '1607.06450')).toBe(true)
+    expect(namesArxiv('https://export.arxiv.org/abs/1607.06450v1/', '1607.06450')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/abs/1607.064501', '1607.06450')).toBe(false)
+    expect(namesArxiv('https://arxiv.org/abs/1607.06450v', '1607.06450')).toBe(false)
+    expect(namesArxiv('https://example.org/abs/1607.06450', '1607.06450')).toBe(false)
+  })
+  it('an old-style address that prints its subject class names the cite of arXiv’s form, which has none', () => {
+    // (a cite's arXiv id is arXiv's form, the class dropped: `@readarxiv/engine/cite` ids.ts)
+    expect(namesArxiv('https://arxiv.org/abs/math.AG/0211159', 'math/0211159')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/pdf/math.AG/0211159v2.pdf', 'math/0211159')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/abs/math/0211159v1', 'math/0211159')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/abs/math.AG/0211160', 'math/0211159')).toBe(false)
+    expect(namesArxiv('https://arxiv.org/abs/cs.LG/0211159', 'math/0211159')).toBe(false)
   })
 })

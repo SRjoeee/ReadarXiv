@@ -21,9 +21,10 @@
 //     batch is owed; the report says so]
 // Writes in --out: report.json (what the cache determines: a second run over the same cache gives it byte for byte), run.json
 // (this run's requests and times), report.md, sample.md, cites/<pv>.json (each paper's citation file as our server would
-// write it). Exit 0 done, 2 a bad command line, 3 stopped at a 429, 4 the key refused.
+// write it; a listed paper this run writes none for has none there, an earlier run's taken out). Exit 0 done, 2 a bad command
+// line, 3 stopped at a 429, 4 the key refused.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -629,7 +630,12 @@ export async function passmark(o, deps) {
   writeFileSync(join(o.out, 'run.json'), `${JSON.stringify(run, null, 1)}\n`)
   writeFileSync(join(o.out, 'report.md'), markdownOf(report, run))
   writeFileSync(join(o.out, 'sample.md'), sampleMarkdownOf(sample, pool.length))
-  for (const p of done) if (p.file) writeFileSync(join(o.out, 'cites', `${fileOf(p.paper)}.json`), p.file.bytes)
+  // (every listed paper's file is this run's: one it ties nothing for, or cannot answer, keeps no earlier run's)
+  for (const p of papers) {
+    const at = join(o.out, 'cites', `${fileOf(p.paper)}.json`)
+    if (p.file) writeFileSync(at, p.file.bytes)
+    else rmSync(at, { force: true })
+  }
   return stop ? stop.code : 0
 }
 

@@ -58,7 +58,7 @@ describe('the extension\'s host gives the reader that history (link previews\' H
   })
 })
 
-describe('the extension\'s host names its reader of a cited paper (link previews, phase 2, open item 9)', () => {
+describe('the extension\'s host names its reader of a cited paper (link previews, phase 2: PDF-READER §20.8)', () => {
   it('paperAddress is arXiv\'s PDF page with the reader\'s hash (UI.md S-P-50b), any id form; its fetch reaches no new origin', async () => {
     const host = extensionHost({
       api: 'https://readarxiv.com',

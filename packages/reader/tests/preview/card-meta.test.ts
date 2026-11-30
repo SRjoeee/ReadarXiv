@@ -72,14 +72,14 @@ describe('the card with its cited paper', () => {
     expect(c.described).toBe(abs)
     expect(c.el.querySelector<HTMLElement>('.axt-pv-head')?.hidden).toBe(false)
   })
-  it('a cite with no abstract: the head alone, no scroller (open item 5)', () => {
+  it('a cite with no abstract: the head alone, no scroller', () => {
     const c = card(cite({ abstract: null, from: ['s2', 's2', 's2', null] }))
     expect(c.el.querySelector('.axt-pv-text')).toBeNull()
     expect(c.el.querySelector('.axt-pv-title')).not.toBeNull()
     expect(c.described).toBe(c.el.querySelector('.axt-pv-by'))
     expect(c.el.textContent).not.toContain('J. Ba, R. Kiros')
   })
-  it('a cite with neither id: the title is text, no ↗, no link; the quiet line authors · year (open item 3)', () => {
+  it('a cite with neither id: the title is text, no ↗, no link; the quiet line authors · year', () => {
     const c = card(cite({ arxiv: null, doi: null, authors: ['Pearl'], count: 1, year: 2009, by: 'title' }))
     expect(c.el.querySelector('a')).toBeNull()
     expect(c.el.querySelector('.axt-pv-title')?.tagName).toBe('P')
@@ -112,7 +112,8 @@ describe('the card with its cited paper', () => {
     expect(quietOf(cite({ year: null, arxiv: null }))).toEqual({ authors: 'Ba, Kiros, Hinton', rest: '', id: null })
     // (an arXiv id and a DOI: the arXiv id, the paper's own identifier there)
     expect(quietOf(cite({ doi: '10.1000/x' })).id).toBe('arXiv:1607.06450')
-    // (one line; the authors' side gives way with an ellipsis; the year and the identifier never: R13 measures it in a browser)
+    // (one line; the authors' side gives way with an ellipsis; the year and the identifier never: the harness's
+    // `cites:` checks measure it in a browser)
     const css = READER_CSS.replace(/\s+/g, ' ')
     expect(css).toMatch(/\.axt-pv-by \{[^}]*display: flex;[^}]*white-space: nowrap;/)
     expect(css).toMatch(/\.axt-pv-au \{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/)
