@@ -1848,11 +1848,21 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   resized in one step to 1000 × 500 and back, 70 px and 44, 39 and 88, 9 and 131; a corner dragged 300 px in thirty steps a
   frame apart (to 1100 × 600) 64 px (6.5 lines). **One map decides it** (panes.ts `placedAt`): each pane's place as it last
   stood, the pane's height and its scroll, written where its place is put (putAtPlace: the pane as it then is), where it
-  scrolls (its scroll event: the height its last layout gave, never a layout read in a scroll) and once each resize of the
-  pane is handled (the refit's observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read
-  by the place's one reader (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its
-  scroll as it was too, which the browser may have held within a taller pane's new end before the reader runs (its scroll
-  event comes after). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
+  scrolls at the height its last layout gave (its scroll event) and once each resize of the pane is handled (the refit's
+  observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read by the place's one reader
+  (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its scroll as it was too, which
+  the browser may have held within a taller pane's new end before the reader runs. **The place is recorded where the reader
+  moved the pane, never where a resize the reader has not handled yet clamped it**: a scroll event that comes while the
+  pane's height is not the one its last layout gave is that clamp, and writes nothing. WebKit and Firefox, and Chromium on
+  Linux, dispatch the clamp's scroll event before the resize's observers run; Chromium on macOS a frame after them (the order
+  logged in each engine, 2026-12-01, a window of 1000 × 500 made 1400 × 900 at the paper's end: the window's resize, the
+  scroll event at 13654 while the pane, 456 px tall at its last layout, stood 856, then the observers, the refit reading
+  13654 as the place; on macOS's Chromium the observers first, the refit reading 14054, the scroll event a frame later at the
+  scroll the refit put). Recorded, that event's place was the clamped scroll with the height before, 400 px up, and the refit
+  put it at the new scale: the view 412 px short of the paper's end, the place read 564 px up (the `resize:` row in WebKit,
+  Firefox and hosted CI's Chromium, red until then). The pane's height is read there at no cost: the event's own reads of the
+  scroll lay the document out first, where anything is to lay out (measured in the three engines, a page of 20,000 boxes
+  dirtied in the handler: the scroll's read 17.6, 41 and 23 ms, the height read after it 0 in 30 of 30). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
   #729), a window made 400 px shorter at the page fit, the scale standing, then zoomed to twice with no scroll between, took
   the old line, 200 px (7.8 lines) off; and at a fixed zoom, where no refit runs, a page typed after such a resize recorded
   its arrival as the place left, Forward returning to the page left (the `resize:` rows; now the line read at the new height,
@@ -1869,8 +1879,9 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   Measured after: the turn 0.2 px and 0.7 px, the same in each of three rounds; the one-step resize 0.3 px and 0, three
   rounds; a width alone 0.3 and 0, as before; the corner's drag 2.2 px, back 0 as before. At the paper's end, a pane made
   taller (1000 × 500 to 1400 × 900; a phone's 734 × 340 turned to 393 × 760) had been left 268 and 220 px short of the
-  paper's end, its last lines out of view; it stands at the end now, the place read 157 and 225 px below the reading line,
-  in view, there being no paper below it to bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
+  paper's end, its last lines out of view; it stands at the end now in Chromium, WebKit and Firefox alike (top 19846 and
+  13962 of the same ends), the place read 157 and 225 px below the reading line, in view, there being no paper below it to
+  bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
   rows: the same page and the reading line's content within one body line (12 pt) of the place read.
 - **The highlight** (`lighting.mjs`) reads a pane through its shapes alone (`Shapes`, the seam the shapes' PR builds); a
   pointer over a page of either pane is a want of that page. The highlight's layer follows a pinch by transform and is kept
