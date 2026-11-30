@@ -12143,6 +12143,60 @@ const sheetsOf = (page) =>
 const optionsButton = async (page) =>
   `header.bar button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`
 
+/** the targets in a surface: its rows' heights (a row of the menus, `.row`, shown) and every control in it (a button, a
+ *  radio, a link; a switch's row, which is its target, apart; a host's own controls apart, its own to size), each with its box
+ *  and its hit area as the browser hits it */
+const targetsIn = (page, scope, reach = 24) =>
+  page.evaluate(
+    ([scope, reach]) => {
+      const root = document.querySelector(scope)
+      const drawn = (el) => {
+        const r = el.getBoundingClientRect(),
+          cs = getComputedStyle(el)
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+      }
+      const hitOf = (el) => {
+        const r = el.getBoundingClientRect()
+        let x0 = Infinity,
+          y0 = Infinity,
+          x1 = -Infinity,
+          y1 = -Infinity
+        for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+          for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+            const h = document.elementFromPoint(x + 0.5, y + 0.5)
+            if (h && (h === el || el.contains(h))) {
+              x0 = Math.min(x0, x)
+              y0 = Math.min(y0, y)
+              x1 = Math.max(x1, x + 1)
+              y1 = Math.max(y1, y + 1)
+            }
+          }
+        return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+      }
+      const controls = [...root.querySelectorAll('a[href], button, [role="radio"]')].filter(
+        (el) => drawn(el) && !el.matches('.switch, [data-host], [data-host] *'),
+      )
+      return {
+        rows: [...root.querySelectorAll('.row')]
+          .filter((el) => drawn(el) && !el.closest('[data-host]'))
+          .map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10),
+        controls: controls.map((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            name: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24) || el.tagName,
+            box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+            hit: hitOf(el),
+          }
+        }),
+      }
+    },
+    [scope, reach],
+  )
+/** what is under 44 x 44: each control's name and its hit (none: a 44-px target) */
+const under44 = (controls, allow = {}) =>
+  controls.filter((c) => !c.hit || c.hit[2] < (allow[c.name] ?? 44) || c.hit[3] < 44)
+
 await check(
   `finger: the reading options open at the thumb as one sheet (a modal dialog at the window's foot, its width); a tap on its backdrop over a link closes it and opens nothing (${browserName})`,
   async () => {
@@ -12241,17 +12295,145 @@ await check(
 )
 
 await check(
-  `finger: on a fine pointer the reading options are today's popover under their button, not a sheet (${browserName})`,
+  `finger: on a fine pointer the reading options are today's popover under their button, not a sheet, its rows 34 px and its controls as they were (${browserName})`,
   async () => {
     const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393, false))
     try {
       await page.click(await optionsButton(page))
       await page.waitForTimeout(400)
       const open = await sheetsOf(page)
-      const out = { open, dialogs: await page.evaluate(() => document.querySelectorAll('dialog').length) }
+      const targets = await targetsIn(page, '#pop-options')
+      const out = {
+        open,
+        dialogs: await page.evaluate(() => document.querySelectorAll('dialog').length),
+        rows: targets.rows,
+        controls: targets.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+      }
       assert(
         open.length === 1 && open[0].tag === 'div' && !open[0].modal && open[0].box[1] < 60 && !out.dialogs,
         `${JSON.stringify(out)}`,
+      )
+      assert(
+        targets.rows.every((h) => h === 34),
+        `the rows ${JSON.stringify(targets.rows)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: every target of the bar on a coarse pointer at 360, 393 and 412 px is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        const b = await barDrawn(page)
+        rows[width] = b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`)
+        for (const c of under44(b.controls)) wrong.push(`${width}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+        for (const c of b.controls)
+          if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${width}: ${c.name} outside ${c.box}`)
+        for (const [i, a] of b.controls.entries())
+          for (const c of b.controls.slice(i + 1))
+            if (
+              a.box[0] < c.box[0] + c.box[2] &&
+              c.box[0] < a.box[0] + a.box[2] &&
+              a.box[1] < c.box[1] + c.box[3] &&
+              c.box[1] < a.box[1] + a.box[3]
+            )
+              wrong.push(`${width}: ${a.name} over ${c.name}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: in the options' sheet every row is 44 px and every control a target of 44 x 44 or more (the appearance's middle segment 36 across: its segments touch); the language list's rows 44 px (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const options = await targetsIn(page, '#pop-options')
+      const names = await page.evaluate(() => window.__c.words('zh-CN'))
+      const middle = await page.evaluate(
+        () => document.querySelectorAll('#pop-options .seg [role="radio"]')[1]?.getAttribute('aria-label') ?? null,
+      )
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await page.evaluate(() =>
+        [...document.querySelectorAll('#pop-options-language [role="option"]')]
+          .slice(0, 6)
+          .map((o) => Math.round(o.getBoundingClientRect().height * 10) / 10),
+      )
+      const wrong = [
+        ...options.rows.filter((h) => h !== 44).map((h) => `a row ${h} px`),
+        ...under44(options.controls, middle ? { [middle]: 36 } : {}).map(
+          (c) => `${c.name} hit ${JSON.stringify(c.hit)}`,
+        ),
+        ...list.filter((h) => h !== 44).map((h) => `a language's row ${h} px`),
+      ]
+      const out = {
+        rows: options.rows,
+        controls: options.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        list,
+        names: names.options,
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the capsule's close and its action, and the page pill's way back, are targets of 44 x 44 or more on a coarse pointer; the capsule's choose-language action opens the language list as the one sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a translation with passages lost: the capsule's notice and its close; a page typed: the way back in the pill)
+      await page.evaluate(() => window.__c.emit({ type: 'translated', got: 10, total: 12, lost: 2, stopped: null }))
+      await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+      await waitFor(page, () => !!document.querySelector('.capsule .close') && !!document.querySelector('.pill .back'))
+      await page.waitForTimeout(400)
+      const close = await targetsIn(page, '.capsule-slot')
+      const pill = await targetsIn(page, '.pane[data-side="right"] .pill')
+      // (the way back is the pill's first segment where one pane is shown)
+      const back = pill.controls.slice(0, 1)
+      // (a language the layer does not set: the capsule's choose-language action)
+      await page.evaluate(() => window.__c.emit({ type: 'unavailable', why: 'target', retryAt: null }))
+      await waitFor(page, () => !!document.querySelector('.capsule .chip'))
+      await page.waitForTimeout(400)
+      const action = await targetsIn(page, '.capsule-slot')
+      await page.locator('.capsule .chip').tap()
+      await page.waitForTimeout(500)
+      const sheets = await sheetsOf(page)
+      const out = {
+        close: close.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        action: action.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        back: back.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        sheets,
+      }
+      const wrong = [...under44(close.controls), ...under44(action.controls), ...under44(back)].map(
+        (c) => `${c.name} hit ${JSON.stringify(c.hit)}`,
+      )
+      assert(close.controls.length && action.controls.length && back.length, `not drawn ${JSON.stringify(out)}`)
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(
+        sheets.length === 1 && sheets[0].id === 'pop-options-language' && sheets[0].modal,
+        `the action's list ${JSON.stringify(out)}`,
       )
       assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
       return out
