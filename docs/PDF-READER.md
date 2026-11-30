@@ -206,29 +206,7 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   number; the arXiv link out of the bar", the last the website's own slot). When the
   document area is too narrow for two pages side by side, 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
-  暂按上下显示). **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own
-  iPhone, which sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a
-  fine pointer the document area is narrow under 840 px, where two pages side by side are too small to read and a mouse can
-  widen its window; under a finger (the primary pointer coarse) under 720 px. A finger cannot widen its screen, so below
-  840 px it could never see the two languages together, and it has what makes a narrow pane readable: the double tap that
-  fits the text to the pane, and the pinch (§6.8). 720 px is two panes of 360, the narrowest width the design serves one
-  pane at, and the width under which the contents lie over the document (§6.3). A phone's browser keeps the page clear of
-  the screen's cut-out when held sideways, so the page is given less than the screen's long side: the lead's trials on
-  staging under touch emulation, 734 × 340 (the translation alone before) and 852 × 393 (side by side already); by his
-  arithmetic, not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx
-  `narrowAt`: the document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading
-  `coarsePointer`); a pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's
-  change (the kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the
-  switch shows, a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid
-  again) follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
-  iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the switch
-  of three, no words; at 719 × 340 the translation alone; under a mouse at 734 and 839 × 340 the translation alone and at
-  840 × 340 two panes of 416, as before; a fine pointer's reader at 700, 780, 839, 840 and 1400 px the same as before in its
-  narrow mark, its panes, its scale and every control's box. What follows from the rule as it stands: from 720 to 899 px the
-  bar holds no swap and no sync (they leave the bar below 900 px, above), and the two panes keep the sync as stored; the
-  contents, which push the document area by their 240 px from a window of 720 px, leave it under 720 while they are open:
-  the translation alone then, both panes again as they close (as a mouse's window under 1080 px shows while they are open);
-  a laid link's hit area, widened on the narrow layout (§20.7), is not widened under a finger from 720 px, as at 852 before. The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
+  暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
   focus, and the rest of it runs once neither does (the maintainer, 2026-10-01); holding no action, the capsule is a
   stop of its own for the keyboard while it is shown (Codex and Devin on #307). That is the extension's rule; the rule is
   the host's (`Parts.narrow` of the reader package's chrome), so that each host keeps the behaviour its readers have today
@@ -240,6 +218,30 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
   display (the website's `displayFor`), a hold never written. The widths are to be checked by reading at them while
   building.
+- **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own iPhone, which
+  sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a fine pointer
+  the document area is narrow under 840 px, where two pages side by side are too small to read and a mouse can widen its
+  window; under a finger (the primary pointer coarse) under 720 px. A finger cannot widen its screen, so below 840 px it
+  could never see the two languages together, and it has what makes a narrow pane readable: the double tap that fits the
+  text to the pane, and the pinch (§6.8). 720 px is two panes of 360, the narrowest width the design serves one pane at,
+  and the width under which the contents lie over the document (§6.3). A phone's browser keeps the page clear of the
+  screen's cut-out when held sideways, so the page is given less than the screen's long side: the lead's trials on staging
+  under touch emulation, 734 × 340 (the translation alone before) and 852 × 393 (side by side already); by his arithmetic,
+  not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx `narrowAt`: the
+  document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading `coarsePointer`); a
+  pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's change (the
+  kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the switch shows,
+  a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid again)
+  follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
+  iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the
+  switch of three, no words; at 719 × 340 the translation alone; under a mouse at 734 and 839 × 340 the translation alone
+  and at 840 × 340 two panes of 416, as before; a fine pointer's reader at 700, 780, 839, 840 and 1400 px the same as
+  before in its narrow mark, its panes, its scale, every control's box and its bar's and its window's pixels. What follows from the rule as it stands: from
+  720 to 899 px the bar holds no swap and no sync (they leave the bar below 900 px, above), and the two panes keep the
+  sync as stored; the contents, which push the document area by their 240 px from a window of 720 px, leave it under 720
+  while they are open: the translation alone then, both panes again as they close (as a mouse's window under 1080 px shows
+  while they are open); a laid link's hit area, widened on the narrow layout (§20.7), is not widened under a finger from
+  720 px, as at 852 before.
 
 ## 6. Components
 
@@ -921,9 +923,24 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
   pages before any page is drawn (in the harness at a phone's width, while the first sight was still the left's page 1
   alone: the right's second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the
-  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
-  a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
-  layer) is read at the page fit as before.
+  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at
+  the next fit (a rotation, a resize, a display or a narrow window, the original opened again). **The text is known as soon
+  as the layer is, wherever the reader is**: the first page's part, whose measures T is, is asked once the layer's head is
+  read (reader.ts, after the first sight's gate as every part: the head is read with the code), whatever page is in view,
+  and T stands for the visit. Before (the lead's trial on staging, 2026-11-30, a stored paper of 23 pages), T came only with
+  a read of that page's part that something else made, the composer laying it near the view, a preview, a contents jump:
+  a reader who had left the first page before the layer came (a slow link, a quick scroll, a jump from the contents, a
+  place opened at) had none for the visit, and every fit was the page's, 39.6 % in two panes sideways and 43.1 % upright
+  where the text fit is 51.7 and 56.5. The harness's stand-in typesetter read every part as its lay was made, which hid it;
+  its host page's `lazy` lays each page from its own part, as the reader's own typesetter does (the `text:` rows: s7-long
+  under a finger, the code held, the pane at page 12, then let in; before, page 1's part never asked and the page fit at
+  the turn, 39.6 % and 43.3 %; now 51.8 % and 56.6 %, in Chromium, WebKit and Firefox). Not the first part that happens to
+  be read: a page of a figure and its caption states a narrower extent than the paper's text, and a T too small would cut
+  lines at the pane's edge. What it costs (the same rows): an open that stays at the first page asks nothing more (8
+  objects, 81,055 bytes, before and after: the object store holds the part's bytes, so the composer's read of that page asks
+  nothing again); one that left it asks one object more, the first page's part (3,265 bytes on the fixture). Its read
+  refused, every fit is the page's, as before. A paper still being made (the original alone, no layer) is read at the page
+  fit as before.
 - **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
   fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
   blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table

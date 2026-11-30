@@ -61,6 +61,9 @@ interface Options {
   display?: Prefs['display']
   /** whether the stored preferences scroll the sides together at the open (none: the defaults') */
   sync?: boolean
+  /** the parts read only as the composer lays their pages, as the reader's own typesetter reads them: nothing ahead (none: every
+   *  part read as the lay is made, the stand-in typesetter's way, which joins a member's lines over the pages it spans) */
+  lazy?: boolean
 }
 
 /** a host's target languages, each by its own name */
@@ -191,22 +194,28 @@ const c = {
         o.faces === 'missing' ? { ...FACES, sans: { src: '/fonts/not-there.ttf', fallback: 'sans-serif' } } : FACES,
       lay: async (partOf: (n: number) => Promise<Part | null>, pages: number) => {
         const parts = new Map<number, Part>()
-        for (let n = 1; n <= pages; n++) {
-          const p = await partOf(n)
-          if (p) parts.set(n, p)
-        }
+        if (!o.lazy)
+          for (let n = 1; n <= pages; n++) {
+            const p = await partOf(n)
+            if (p) parts.set(n, p)
+          }
         const dump = (await (
           await fetch(`/fixtures/${name}/${fx.dumps[target] ?? `${target}.reader.json`}`)
         ).json()) as ReaderDump
-        const laid = fixtureLay(
-          pagesOf(
-            parts,
-            dump,
-            (m) => fx.face ?? ([...JSON.stringify(m)].some((ch) => ch.charCodeAt(0) > 127) ? 'cjk' : 'sans'),
-          ),
-          parts,
-        )
-        const kept = o.inks ? inked(laid, 1) : laid
+        const layOf = (of: Map<number, Part>) => {
+          const laid = fixtureLay(
+            pagesOf(
+              of,
+              dump,
+              (m) => fx.face ?? ([...JSON.stringify(m)].some((ch) => ch.charCodeAt(0) > 127) ? 'cjk' : 'sans'),
+            ),
+            of,
+          )
+          return o.inks ? inked(laid, 1) : laid
+        }
+        // (lazy: each page laid from its own part, the one the composer read for it)
+        const all = o.lazy ? null : layOf(parts)
+        const kept: ReturnType<typeof layOf> = (part, rows) => (all ?? layOf(new Map([[part.page, part]])))(part, rows)
         const unlaid = new Set(o.unlaid ?? []),
           late = new Set(o.late ?? [])
         c.lays = {}
