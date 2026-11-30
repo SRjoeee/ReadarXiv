@@ -11432,20 +11432,24 @@ if (browserName === 'chromium') {
   )
 
   await check(
-    "touch: a pinch over the page pill or the scroll indicator zooms nothing: the pane's own interface (Chromium's own touches)",
+    "touch: a pinch over the page pill or the scroll indicator's shown thumb zooms nothing: the pane's own interface (Chromium's own touches)",
     async () => {
       const out = {}
       for (const what of ['pill', 'indicator']) {
         const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
         try {
-          // (shown, as a scroll shows them)
+          // (shown, as a scroll of the reader's own shows them: a touch, then the pane scrolled; under a finger the indicator is
+          // the pane's interface where it takes one, its thumb while it is shown, §6.5: hidden, its strip is the pages')
+          await page.touchscreen.tap(4, 500)
           await page.evaluate(() => {
             document.getElementById('right').scrollTop += 30
           })
           await page.waitForTimeout(150)
           const s0 = await scaleOf(page)
           const b = await page.evaluate((what) => {
-            const el = document.querySelector(`.pane[data-side="right"] .${what}`)
+            const el = document.querySelector(
+              `.pane[data-side="right"] .${what === 'indicator' ? 'indicator i' : what}`,
+            )
             const r = el.getBoundingClientRect()
             return { x: r.left, y: r.top, w: r.width, h: r.height }
           }, what)
@@ -12540,17 +12544,23 @@ await check(
 )
 
 await check(
-  `finger: every target of the bar on a coarse pointer at 360, 393 and 412 px is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
+  `finger: every target of the bar on a coarse pointer at 360, 393 and 412 px, and with a host's short link right after the contents, is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
   async () => {
     const rows = {},
       wrong = []
-    for (const width of FINGER_WIDTHS) {
+    // (and at 412 px as the website lays its lead where the title is cramped out: its short link right after the contents, the
+    // id's dress drawn 4 px into its spacing by its margin)
+    for (const [width, short] of [...FINGER_WIDTHS.map((w) => [w, false]), [412, true]]) {
       const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
       try {
-        await asTheSite(page)
+        if (short) await page.addStyleTag({ content: '[data-zone="lead"] > .paper-title { display: none; }' })
+        else await asTheSite(page)
         const b = await barDrawn(page)
-        rows[width] = b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`)
-        for (const c of under44(b.controls)) wrong.push(`${width}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+        rows[`${width}${short ? '+short' : ''}`] = b.controls.map(
+          (c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`,
+        )
+        for (const c of under44(b.controls))
+          wrong.push(`${width}${short ? '+short' : ''}: ${c.name} hit ${JSON.stringify(c.hit)}`)
         for (const c of b.controls)
           if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${width}: ${c.name} outside ${c.box}`)
         for (const [i, a] of b.controls.entries())

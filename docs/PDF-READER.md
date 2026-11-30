@@ -280,7 +280,9 @@ and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a to
 44 pt; the phone review of 2026-11-30, finding 4: the bar's buttons were 34 × 44, the segments 40 × 27, the menus' rows 30,
 the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in `reader.css` and one in the kit's
 `controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
-so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side;
+so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side,
+its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
+link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
 the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
 a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
 appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
@@ -756,7 +758,9 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
   { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
   anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
-  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Under a finger the indicator is the
+  pane's interface where it takes one, its thumb while it is shown (§6.5): hidden, it takes no touch and its strip is the
+  pages', a pinch there theirs. Fingers that carry the pages and ask
   no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
   that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
   preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at
