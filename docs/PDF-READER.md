@@ -207,12 +207,13 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   the finger form is the reader package's, whose panes read the pinch, the double tap and the text's fit (§6.8). Over today's
   session, the extension's way back (`AXT_READER=today`), which reads none, the chrome is the fine pointer's at every
   pointer, and a finger meets it as the released extension's reader: the zoom drawn, the menus popovers, the page field typed
-  into, the indicator taking the pointer at rest, the bar's boxes a mouse's, the window narrow under 840 px (below), and no
-  touch-action of the reader's, so that two fingers are the browser's page zoom. One statement says it, the controller's
+  into, the indicator taking the pointer at rest and declaring no touch-action, the bar's boxes a mouse's, the window narrow
+  under 840 px (below), and no touch-action of the reader's, so that two fingers are the browser's page zoom. One statement says it, the controller's
   `fingers` (`createController`'s, false for today's session alone: `src/entrypoints/pdf-reader/main.tsx`), read by the
   chrome's mount (no sheet given, and `data-axt-no-fingers` on the page's root, under which reader.css's finger block and the
   kit's swatches' hit areas are not drawn: 44 px wide with a mouse's 8 px between the swatches, each covered 6 px of its
-  neighbour's drawing), by `narrowAt` and by the page pill; a host of the reader package says nothing. Measured before it
+  neighbour's drawing; the kit's segments keep a finger's hit areas, which cover no control of the bar or the options there,
+  measured; and the indicator's touch-action), by `narrowAt` and by the page pill; a host of the reader package says nothing. Measured before it
   (today's checks, `tests/e2e/reader.mjs`, on a today build, Chromium's touch emulation at 1000 × 700): no zoom drawn, the
   reading options a dialog sheet without its look, no page field, the indicator taking no pointer at rest, the bar's controls
   14 px apart, two panes at 760 px. It goes with the way back: the statement, its four readers and the two wrappers. When the
@@ -510,7 +511,9 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
 - The thumb drags (the pane follows; the other side follows through sync as for any scroll); a press on the track turns a
   screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
   surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
-  after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
+  after two moves, the pane moved 71 px of 713); over a reader that reads no finger (the way back, §5) it declares none, as
+  the released extension's reader, a finger at the pane's edge panning the page (the review of #729). A press on an
+  indicator makes its pane the leading side, as a press in the pane does.
 - **Under a finger the thumb is the page's travel** (the phone review's proposal 5, as Android's fast scroll and iOS's
   scrubbing indicator; the pill reads the page out, §6.4): a handle of 44 × 44 at least from the pane's edge (its hit area,
   the drawing kept: 4 px, 7 while dragged), taking a finger while it is shown, by the rule above, and while it is dragged;
@@ -1844,18 +1847,23 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the one read, turned back 20 px, and it walked round after round (104 and 11, 96 and 3); a mouse's window of 1400 × 900
   resized in one step to 1000 × 500 and back, 70 px and 44, 39 and 88, 9 and 131; a corner dragged 300 px in thirty steps a
   frame apart (to 1100 × 600) 64 px (6.5 lines). **One map decides it** (panes.ts `placedAt`): each pane's place as it last
-  stood, the height whose reading line it stands at and the pane's scroll, written where its place is put (putAtPlace) and
-  where it scrolls (its scroll event: the height its last layout gave, never a layout read in a scroll), and read by the
-  place's one reader (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its scroll as
-  it was too, which the browser may have held within a taller pane's new end before the reader runs (its scroll event comes
-  after). A place the pages were rescaled since is put at the reading line of the pane as it now is; one they were not
+  stood, the pane's height and its scroll, written where its place is put (putAtPlace: the pane as it then is), where it
+  scrolls (its scroll event: the height its last layout gave, never a layout read in a scroll) and once each resize of the
+  pane is handled (the refit's observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read
+  by the place's one reader (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its
+  scroll as it was too, which the browser may have held within a taller pane's new end before the reader runs (its scroll
+  event comes after). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
+  #729), a window made 400 px shorter at the page fit, the scale standing, then zoomed to twice with no scroll between, took
+  the old line, 200 px (7.8 lines) off; and at a fixed zoom, where no refit runs, a page typed after such a resize recorded
+  its arrival as the place left, Forward returning to the page left (the `resize:` rows; now the line read at the new height,
+  and Forward to the page typed). A place the pages were rescaled since is put at the reading line of the pane as it now is; one they were not
   rescaled since is put where it was read, so that a resize that rescales nothing moves nothing, the browser keeping the
   view's top as before (a window made 400 px shorter at the page fit: its top as it was, its reading line's content 100 px
   up, before and after). Who reads the place, and whether the pane's height can have changed before it does: the refit a
   resize lays (yes: the case above), the narrow window's change (yes, where a resize crosses its width; no where the pointer
   changed), a display's change, a zoom from the menu or the keys, the document let go (its place kept for the next) and the
-  session's reading of where the reader is (the way back) (no: they run at rest, where the place's height is the pane's, or,
-  after a resize that rescaled and put nothing, the place it left, which is still the reader's); the narrow window's and a
+  session's reading of where the reader is (the way back) (no: they run at rest, where the place's record is the pane as it
+  is); the narrow window's and a
   display's put land a frame or two later, from the place read before them. Every other move of a pane (a jump, a page, a
   heading, the follower's level, a pinch's or a double tap's commit) scrolls it, and its scroll event writes the place.
   Measured after: the turn 0.2 px and 0.7 px, the same in each of three rounds; the one-step resize 0.3 px and 0, three

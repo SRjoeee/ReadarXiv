@@ -15412,7 +15412,101 @@ await check(
   },
 )
 await check(
-  `resize: at the paper's end a window made taller in one step (a fine pointer's 1000 x 500 to 1400 x 900; a finger's 734 x 340 turned to 393 x 760), where the browser holds the scroll within its new end before the reader runs: the place read's drift (a reading; s7-long, ${browserName})`,
+  `resize: a fresh open, not scrolled by the reader, resized in one step in width and height at a fit (1400 x 900 to 1000 x 500) keeps the page and the line it read, the panes in step (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid(
+      's7-long',
+      {},
+      { viewport: { width: 1400, height: 900 }, touch: false },
+    )
+    try {
+      await page.waitForTimeout(900)
+      const start = await sidewaysLook(page)
+      await page.setViewportSize({ width: 1000, height: 500 })
+      await page.waitForTimeout(900)
+      const v = await sidewaysLook(page)
+      const out = {
+        start: { scale: start.scale, right: start.at.right },
+        after: { scale: v.scale, right: v.at.right },
+        drift: drift(start.at.right, v.at.right),
+      }
+      assert(v.scale !== start.scale, `the fit not laid again ${JSON.stringify(out)}`)
+      assert(samePlace(start.at.right, v.at.right), `not the place read ${JSON.stringify(out)}`)
+      assert(samePlace(v.at.right, v.at.left), `the panes not in step ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: in height alone at a fit (1400 x 900 to 1400 x 500), the scale standing, then a zoom (twice the scale, the controller's) with no scroll between: the zoom keeps the line read at the window's new height (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      const start = await sidewaysLook(page)
+      await page.setViewportSize({ width: 1400, height: 500 })
+      await page.waitForTimeout(900)
+      const shorter = await sidewaysLook(page)
+      await page.evaluate((k) => window.__c.controller.zoomTo(k), Math.round(shorter.scale * 200) / 100)
+      await page.waitForTimeout(900)
+      const zoomed = await sidewaysLook(page)
+      const out = {
+        start: { scale: start.scale, right: start.at.right },
+        shorter: { scale: shorter.scale, right: shorter.at.right },
+        zoomed: { scale: zoomed.scale, right: zoomed.at.right },
+        drift: drift(shorter.at.right, zoomed.at.right),
+      }
+      assert(shorter.scale === start.scale, `the scale moved at the height alone ${JSON.stringify(out)}`)
+      assert(zoomed.scale > shorter.scale * 1.9, `not zoomed ${JSON.stringify(out)}`)
+      assert(samePlace(shorter.at.right, zoomed.at.right), `not the line read at the new height ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: in height alone at a fixed zoom (100 %, 1400 x 900 to 1400 x 500), then a page typed (one of the reader's jumps): the page typed is the jump's, Back returns to the page left and Forward to the page typed (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      await page.evaluate(() => window.__c.controller.zoomTo(1))
+      await page.waitForTimeout(900)
+      await page.evaluate(() => {
+        document.getElementById('right').scrollTop += 60
+      })
+      await page.waitForTimeout(600)
+      await page.setViewportSize({ width: 1400, height: 500 })
+      await page.waitForTimeout(900)
+      const left = await placeIn(page, 'right')
+      await page.evaluate(() => window.__c.controller.goToPage('right', 18, { jump: true }))
+      await page.waitForTimeout(900)
+      const typed = await placeIn(page, 'right')
+      await page.goBack({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(900)
+      const back = await placeIn(page, 'right')
+      await page.goForward({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(900)
+      const forward = await placeIn(page, 'right')
+      const out = { left, typed, back, forward }
+      assert(typed?.page === 18, `not at the page typed ${JSON.stringify(out)}`)
+      assert(back?.page === left?.page, `Back not to the page left ${JSON.stringify(out)}`)
+      assert(forward?.page === 18, `Forward not to the page typed ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: at the paper's end a window made taller in one step (a fine pointer's 1000 x 500 to 1400 x 900; a finger's 734 x 340 turned to 393 x 760), where the browser holds the scroll within its new end before the reader runs: the view stays at the paper's end, its last lines in view; the place read's drift a reading (s7-long, ${browserName})`,
   async () => {
     const out = {}
     for (const [who, from, to, o] of [
@@ -15441,6 +15535,15 @@ await check(
         await page.waitForTimeout(900)
         const taller = await sidewaysLook(page)
         out[who] = { end: end.at.right, taller: taller.at.right, drift: drift(end.at.right, taller.at.right) }
+        // (the view at the paper's end before and after: its scroll within a px of the scroll's end)
+        assert(
+          !!end.at.right && Math.abs(end.at.right.end - end.at.right.top) <= 1,
+          `${who}: not at the end before ${JSON.stringify(out)}`,
+        )
+        assert(
+          !!taller.at.right && Math.abs(taller.at.right.end - taller.at.right.top) <= 1,
+          `${who}: the view left the paper's end ${JSON.stringify(out)}`,
+        )
         assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
       } finally {
         await context.close()
