@@ -652,8 +652,9 @@ kind, the replies of each side whose text is their source's and the ids of the m
 `free`, `left`), and its pass line reads them: the model passes where it accepted no fewer units than the free chain AND in
 no kind left more units equal to their source than the free chain did on the same units. An accepted reply may be the
 source itself: a line of acceptance alone passed a model that left the title and the author block untranslated
-(2026-11-29) and one that left an author (2026-11-30); a kind both sides leave alike (a model's name in a table cell)
-passes. It serves every target the
+(2026-11-29); a kind both sides leave alike (a model's name in a table cell) passes. So a sample holds only units a right
+translation changes: a unit whose right translation is its source (under the ruling above, an author unit that is
+nothing but names) tells the check nothing, and fails it against a free chain that transliterates them. It serves every target the
 free adapters name, under the same tags (`LLM_TARGETS`: Microsoft's table and the tags it rewrites, `zh` and `zh-CN`
 Simplified Chinese, `zh-TW` Traditional), each named in English as CLDR names it; a reply whose numbered closers cross is
 unread. Its identity `llm:<16 hex>` hashes what changes the text (`llmIdentityOf`): who answers by the entry's
