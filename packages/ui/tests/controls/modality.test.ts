@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { trackModality } from '../../src/index.ts'
 
@@ -28,6 +30,18 @@ describe('how the reader is being worked, for its focus rings (better-accessibil
     pointer()
     for (const k of ['f', 'r', 'a', 'Backspace', ' ']) key(k)
     expect(marked()).toBe(true)
+  })
+
+  it("guards every ring a menu's active row takes, as its search's: a tap draws none (WebKit rang the checked row after one)", () => {
+    const css = readFileSync(join(__dirname, '../../src/controls.css'), 'utf8')
+    const rings = [...css.matchAll(/([^{}]*\.item\[data-active\][^{}]*)\{[^}]*outline:\s*2px/g)].flatMap((m) =>
+      (m[1] as string)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(/,(?![^(]*\))/)
+        .map((x) => x.trim()),
+    )
+    expect(rings.length).toBeGreaterThan(1)
+    for (const r of rings) expect(r).toMatch(/^html:not\(\[data-axt-pointer\]\) /)
   })
 
   it('lets go of the page when stopped', () => {

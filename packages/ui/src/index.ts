@@ -18,6 +18,8 @@ export * from './controls/Segmented.tsx'
 export * from './controls/Switch.tsx'
 export * from './controls/tip.tsx'
 export * from './controls/transitions.ts'
+// the primary pointer: a finger or not
+export * from './coarse.ts'
 // the catalogue: the packs, the interface's languages, the lookup and its live bindings
 export * from './locales/index.ts'
 export * from './locales/preview.ts'

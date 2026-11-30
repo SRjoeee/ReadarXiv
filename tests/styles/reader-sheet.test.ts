@@ -68,11 +68,12 @@ describe('the reader\'s style sheet (the interface review, 2026-09-26)', () => {
     expect(all.find(r => r.selector === '.capsule .words')?.body).toMatch(/line-height: 17px;/)
   })
 
-  it('closes the bar\'s zones up in a narrow window: 8 px below 400 px, 6 px below 360 px with the trail\'s dividers gone (the maintainer, 2026-10-04)', () => {
+  it('closes the bar\'s zones up in a narrow window: 8 px below 400 px, 6 px below 360 px, the trail\'s dividers gone below 500 px with the controls they grouped (the maintainer, 2026-10-04; the phone review, 2026-11-30)', () => {
     const at = (query: string, selector: string) => all.find(r => r.selector === selector && r.within.includes(query))?.body.trim()
     expect(at('@media (width < 400px)', 'header.bar')).toBe('gap: 8px;')
     expect(at('@media (width < 360px)', 'header.bar')).toBe('gap: 6px;')
-    expect(at('@media (width < 360px)', '[data-zone="trail"] > .divider')).toBe('display: none;')
+    const below500 = all.find(r => r.within.includes('@media (width < 500px)') && r.selector.split(',').map(x => x.trim()).includes('[data-zone="trail"] > .divider'))
+    expect(below500?.body.trim()).toBe('display: none;')
     // one specificity, so the cascade is the source's order: the base gap, then 400 px, then 360 px, which must win below it
     const order = (query?: string) => all.findIndex(r => r.selector === 'header.bar' && (query ? r.within.includes(query) : r.within.length === 0))
     const [base, below400, below360] = [order(), order('@media (width < 400px)'), order('@media (width < 360px)')]

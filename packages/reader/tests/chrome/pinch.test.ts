@@ -108,3 +108,56 @@ describe('usePinch: only a wheel with Ctrl zooms', () => {
     await hook.unmount()
   })
 })
+
+/** the document area with one pane (its scroller and a page in it), two fingers sent over the page as a browser sends them */
+async function touching() {
+  const t = await pinching()
+  const pane = document.querySelector('.pane') as HTMLElement
+  const scroller = Object.assign(document.createElement('div'), { className: 'viewerContainer' })
+  const page = document.createElement('div')
+  scroller.append(page)
+  pane.append(scroller)
+  const at = new Map<number, { x: number; y: number }>()
+  const send = (type: string, ids: number[]) => {
+    const touch = (id: number) => {
+      const w = at.get(id) ?? { x: 0, y: 0 }
+      return new Touch({ identifier: id, target: page, clientX: w.x, clientY: w.y })
+    }
+    const e = new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches: [...at.keys()].map(touch),
+      changedTouches: ids.map(touch),
+    })
+    page.dispatchEvent(e)
+    return e
+  }
+  const down = (id: number, x: number, y: number) => {
+    at.set(id, { x, y })
+    return send('touchstart', [id])
+  }
+  const move = (id: number, x: number, y: number) => {
+    at.set(id, { x, y })
+    return send('touchmove', [id])
+  }
+  const up = (id: number) => {
+    at.delete(id)
+    return send('touchend', [id])
+  }
+  return { ...t, down, move, up }
+}
+
+describe('usePinch: two fingers over the pages are the panes’ own (§6.8)', () => {
+  it('the chrome reads no finger: the panes read two over the pages themselves, one preview from the second finger down and one commit as they lift (panes.ts), so that nothing of the chrome runs while they move', async () => {
+    const { pinch, frame, down, move, up, hook } = await touching()
+    down(1, 100, 200)
+    down(2, 200, 200)
+    const moved = move(2, 260, 210)
+    frame()
+    up(2)
+    frame()
+    expect(pinch).not.toHaveBeenCalled()
+    expect(moved.defaultPrevented).toBe(false)
+    await hook.unmount()
+  })
+})
