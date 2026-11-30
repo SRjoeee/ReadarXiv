@@ -137,8 +137,13 @@ describe('systemOf: context rule v1', () => {
     const s = systemOf('zh-Hans', undefined)
     expect(s).toContain('The input is a JSON object {"units": [{"id": ..., "kind": ..., "text": ...}]}.')
     expect(s).toContain("- Every unit is translated, the paper's title and every heading included.")
+    // (the owner's ruling: under a model a person's name stays as written, in every unit; the name of an organisation or a
+    // place named after a person is that organisation's or place's, so that no line reads as keeping a surname inside it)
     expect(s).toContain(
-      `- A unit of kind "${UNIT_KINDS.author}" holds a person's name, or several with the words between them: transliterate each name into the script Simplified Chinese is written in and translate the words between them, its tags kept like every unit's. A name stays as written only where Simplified Chinese is written in the script the name is already written in.`,
+      "- A person's name stays exactly as written in every unit, of every kind: never translated, never transliterated. The name of an organisation or a place, even one named after a person, is not a person's name.",
+    )
+    expect(s).toContain(
+      `- A unit of kind "${UNIT_KINDS.author}" holds a person's name, or several with the words between them: the names stay as written and the words between them are translated, its tags kept like every unit's.`,
     )
     expect(s).toContain(
       `- A unit of kind "${UNIT_KINDS.affiliation}" holds names of organisations and places with the words around them (a department, an institute, a city, a country): translate the unit, writing each organisation and each place by the name Simplified Chinese has for it. Only a proper name Simplified Chinese has no form for stays as written, and the rest of the unit is translated around it.`,
@@ -146,14 +151,14 @@ describe('systemOf: context rule v1', () => {
     expect(s).toContain(
       `- A unit of kind "${UNIT_KINDS.inknames}" holds authors' names and their affiliations together: each name is written as in a unit of kind "${UNIT_KINDS.author}", each affiliation as in a unit of kind "${UNIT_KINDS.affiliation}", and the rest of its text is translated.`,
     )
-    // (the names sentence, scoped to the names a unit's text mentions, and by kind: the three kinds above are named out of it,
-    // so that no unit of theirs reads as one whose people's names stay as written)
+    // (the names sentence, said once for every unit: people are no longer in it, the line above says theirs for all; the three
+    // kinds whose lines say what each part of them is are named out, so that their organisations and places are translated)
     expect(s).toContain(
-      `- In a unit of any kind but "${UNIT_KINDS.author}", "${UNIT_KINDS.affiliation}" and "${UNIT_KINDS.inknames}" (such as "${UNIT_KINDS.para}", "${UNIT_KINDS.heading}", "${UNIT_KINDS.caption}", "${UNIT_KINDS.cell}", "${UNIT_KINDS.footnote}" or "${UNIT_KINDS.reference}") and in one that states no kind, the names of models, datasets, methods, tools and people its text mentions, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.`,
+      `- In every unit but those of kind "${UNIT_KINDS.author}", "${UNIT_KINDS.affiliation}" and "${UNIT_KINDS.inknames}", the names of models, datasets, methods and tools its text mentions, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.`,
     )
     expect(s).not.toContain('Keep names (models, datasets, methods, tools, people)')
   })
-  it('the lines of before, each with a second reading, are gone', () => {
+  it('the lines of before, each with a second reading or another ruling, are gone', () => {
     const s = systemOf('zh-Hans', undefined)
     // ("customarily" left the target's custom to the model, which kept a Latin name in Latin letters; "its own script" read as
     // the name's own; "else keep it as written" read as a rule for the whole affiliation unit, which came back as it went:
@@ -162,17 +167,39 @@ describe('systemOf: context rule v1', () => {
     expect(s).not.toContain('its own script')
     expect(s).not.toContain('else keep it as written')
     expect(s).not.toContain('Inside every other unit')
+    // (an author's names transliterated, as the lines of before asked: the owner ruled them kept; and the names sentence's list
+    // of kinds and its unit that states no kind, which "every unit" holds)
+    expect(s).not.toContain('transliterate each name')
+    expect(s).not.toContain('A name stays as written only where')
+    expect(s).not.toContain(' (such as "')
+    expect(s).not.toContain('states no kind')
+    expect(s).not.toContain('tools and people')
+  })
+  it('a person’s name is said once, for every unit; no line keeps a person’s name inside an organisation’s or a place’s', () => {
+    const lines = systemOf('de', undefined).split('\n')
+    const people = lines.filter((l) => /person's name/.test(l))
+    // (the line for every unit, and the author line, which holds names alone)
+    expect(people).toHaveLength(2)
+    expect(people[0]).toMatch(/^- A person's name stays exactly as written in every unit, of every kind: /)
+    expect(people[0]).toContain(
+      'The name of an organisation or a place, even one named after a person, is not a person',
+    )
+    expect(people[1]?.startsWith(`- A unit of kind "${UNIT_KINDS.author}" `)).toBe(true)
+    // (the names sentence keeps no person's name: that is the line above's, for every unit, the three kinds included)
+    const others = lines.filter((l) => l.startsWith('- In every unit but those of kind "'))
+    expect(others).toHaveLength(1)
+    expect(others[0]).not.toMatch(/people|person/)
   })
   it('each kind the prompt names is named as the wire states it, and each of the three has one line of its own', () => {
     const lines = systemOf('de', undefined).split('\n')
     const byKind = lines.filter(
-      (l) => l.startsWith('- A unit of kind "') || l.startsWith('- In a unit of any kind but "'),
+      (l) => l.startsWith('- A unit of kind "') || l.startsWith('- In every unit but those of kind "'),
     )
     expect(byKind).toHaveLength(4)
     // (every quoted word of these lines is a kind's name on the wire)
     const names = new Set(Object.values(UNIT_KINDS))
     for (const l of byKind) for (const m of l.matchAll(/"([^"]+)"/g)) expect(names.has(m[1] as string), m[1]).toBe(true)
-    const others = lines.filter((l) => l.startsWith('- In a unit of any kind but "'))
+    const others = lines.filter((l) => l.startsWith('- In every unit but those of kind "'))
     expect(others).toHaveLength(1)
     for (const kind of ['author', 'affiliation', 'inknames'] as const) {
       expect(
@@ -180,7 +207,7 @@ describe('systemOf: context rule v1', () => {
         kind,
       ).toHaveLength(1)
       // (and the names sentence names it out)
-      expect(others[0]?.split(' (such as ')[0], kind).toContain(`"${UNIT_KINDS[kind]}"`)
+      expect(others[0]?.split(', the names of ')[0], kind).toContain(`"${UNIT_KINDS[kind]}"`)
     }
   })
   it('the target’s own punctuation and typography, one general sentence; a quotation mark never a bare `"`', () => {
@@ -220,8 +247,9 @@ describe('systemOf: context rule v1', () => {
     expect(s).toContain(JSON.stringify('A "quoted"\nTitle'))
   })
   it('PROMPT_DIGEST is held: a change to the prompt is a new identity, never silent', () => {
-    // (was fb64777e…, the request by kind of 2026-11-30; moved by the author, affiliation and author block lines read one way)
-    expect(PROMPT_DIGEST).toBe('c84eac0becacb659e866be858528e831caf2a82ae1fe4e54accde4c2907d7500')
+    // (was c84eac0b…, the author, affiliation and author block lines read one way; before them fb64777e…, the request by
+    // kind; moved by a person's name kept as written in every unit, the owner's ruling)
+    expect(PROMPT_DIGEST).toBe('d27171235eebec42ba89d5026df40b55af118f0b87eed03093d1334bd4465d12')
   })
 })
 

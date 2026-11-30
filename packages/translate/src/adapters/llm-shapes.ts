@@ -2,12 +2,13 @@
 // Messages API (`anthropic-messages`) and the OpenAI chat form (`openai-chat`: OpenAI, OpenRouter, SiliconFlow and the
 // rest). The request is the 11-06 LLM probe's (units keyed by a string id, typed tags, a JSON schema, reasoning off or
 // minimal), written as our own code, each unit stating its kind (llm-wire.ts writeUnit); its prompt says what translating
-// a unit means by its kind, each kind's line with one reading (every unit translated, the title and the headings too; an
-// author's names transliterated into the target's script, kept only where the target is written in theirs; an
-// affiliation translated, each organisation and place by the target's name for it, a proper name it has no form for kept
-// and the rest translated around it; the ink author block each of its names and affiliations so; the names sentence the
-// probe measured on figure labels for every kind but those three, which it names out), the target's own punctuation and
-// typography, the quote rule its cut unit asked for, and
+// a unit means by its kind, each kind's line with one reading (every unit translated, the title and the headings too; a
+// person's name kept as written in every unit (DESIGN §8), the name of an organisation or a place named after a person no
+// person's; an author's names kept and the words between them translated; an affiliation translated, each organisation
+// and place by the target's name for it, a proper name it has no form for kept and the rest translated around it; the
+// ink author block each of its names and affiliations so; the names sentence the probe measured on figure labels, people
+// aside, for every unit but those three kinds, which it names out), the target's own punctuation and typography, the
+// quote rule its cut unit asked for, and
 // context rule v1: the paper's title and abstract, quoted as context and said to be no part of the input (a context line
 // that read "not to be translated" was taken for an instruction about the title's own unit, which came back as it went).
 //
@@ -229,10 +230,11 @@ const promptOf = (target: string, context: readonly string[]): string =>
     '',
     'The input is a JSON object {"units": [{"id": ..., "kind": ..., "text": ...}]}. What translating a unit means, by its kind:',
     "- Every unit is translated, the paper's title and every heading included.",
-    `- A unit of kind "${UNIT_KINDS.author}" holds a person's name, or several with the words between them: transliterate each name into the script ${target} is written in and translate the words between them, its tags kept like every unit's. A name stays as written only where ${target} is written in the script the name is already written in.`,
+    "- A person's name stays exactly as written in every unit, of every kind: never translated, never transliterated. The name of an organisation or a place, even one named after a person, is not a person's name.",
+    `- A unit of kind "${UNIT_KINDS.author}" holds a person's name, or several with the words between them: the names stay as written and the words between them are translated, its tags kept like every unit's.`,
     `- A unit of kind "${UNIT_KINDS.affiliation}" holds names of organisations and places with the words around them (a department, an institute, a city, a country): translate the unit, writing each organisation and each place by the name ${target} has for it. Only a proper name ${target} has no form for stays as written, and the rest of the unit is translated around it.`,
     `- A unit of kind "${UNIT_KINDS.inknames}" holds authors' names and their affiliations together: each name is written as in a unit of kind "${UNIT_KINDS.author}", each affiliation as in a unit of kind "${UNIT_KINDS.affiliation}", and the rest of its text is translated.`,
-    `- In a unit of any kind but "${UNIT_KINDS.author}", "${UNIT_KINDS.affiliation}" and "${UNIT_KINDS.inknames}" (such as "${UNIT_KINDS.para}", "${UNIT_KINDS.heading}", "${UNIT_KINDS.caption}", "${UNIT_KINDS.cell}", "${UNIT_KINDS.footnote}" or "${UNIT_KINDS.reference}") and in one that states no kind, the names of models, datasets, methods, tools and people its text mentions, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.`,
+    `- In every unit but those of kind "${UNIT_KINDS.author}", "${UNIT_KINDS.affiliation}" and "${UNIT_KINDS.inknames}", the names of models, datasets, methods and tools its text mentions, acronyms, identifiers and code stay exactly as written: never translate, transliterate, expand or explain them; the text around them is translated.`,
     "A unit's text holds element tags, each with a letter for its kind and a number unique in the unit:",
     '- <m1/> an inline formula, <d2/> a displayed formula, <c3/> a citation, <r4/> a reference to a section, figure or equation, <f5/> a footnote mark, <u6/> a link, <x7/> another piece kept as it is: void tags, never translated;',
     "- <s8>…</s8> styled words (bold, italic, a colour, a link's words): translate the words inside and keep the tags around their translation.",
