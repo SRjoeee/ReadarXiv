@@ -252,8 +252,11 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   720 to 899 px the bar holds no swap and no sync (they leave the bar below 900 px, above), and the two panes keep the
   sync as stored; the contents, which push the document area by their 240 px from a window of 720 px, leave it under 720
   while they are open: the translation alone then, both panes again as they close (as a mouse's window under 1080 px shows
-  while they are open); a laid link's hit area, widened on the narrow layout (§20.7), is not widened under a finger from
-  720 px, as at 852 before.
+  while they are open). A laid link's hit area is widened under a finger at every width, as on the narrow layout (§20.7):
+  the pointer decides how a control is hit; in two panes at 734 × 340 the page stands at about 40 % and a citation's number
+  is 2.9 × 5.3 px, hit on its box alone before (4 × 7 px), 8 × 20 px now, its neighbours' areas meeting at the midpoint and
+  none over another's (the harness's `finger:` row, s5-links: twelve links in view; under a mouse at 734 × 340 and
+  1400 × 900 and on the narrow layout at 393 × 760 the same as before, link by link).
 
 ## 6. Components
 
@@ -15635,9 +15638,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link. Enter
   on a link is its tap; a jump made from the keyboard (the go-to button pressed by Enter or Space, Enter on a link whose sheet
   has nothing to show) takes the focus to the page jumped to, as Enter on a link does where no sheet stands. On the reader's
-  narrow layout (`data-axt-narrow`: the chrome's one pane, a document area under 840 px, under a finger under 720 px, §5; a
-  wider window with no hover opens the sheet and widens
-  nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint
+  narrow layout (`data-axt-narrow`: the chrome's one pane, a document area under 840 px, under a finger under 720 px, §5) and
+  under a finger at any width (`pointer: coarse`, §5: two panes held sideways, a tablet; a wider window with no hover whose primary
+  pointer is fine opens the sheet and widens nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below
+  (`styles.ts`), never past the midpoint
   to another link of its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside
   it on its line, across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area
   reaches into another link's box at any zoom. Before, a diagonal neighbour set no limit: over 8,141 laid pages of 245 papers at 100 %, 177 pairs of
