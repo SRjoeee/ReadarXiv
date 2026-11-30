@@ -189,6 +189,20 @@ const PAPERS = {
       ] },
     ],
   },
+  // (a long paper: twenty-four pages of one column, each a heading and two paragraphs, so that a zoom's gesture meets a scroll
+  // range far from its ends (the pinch's rows, PDF-READER §6.8); its pages repeat one layout the other papers already hold)
+  's7-long': {
+    id: '2600.00016', version: 1,
+    note: "Twenty-four letter pages of one column, each a heading and two paragraphs: a long scroll for the pinch's rows (PDF-READER §6.8). Its pages repeat one layout, which the other papers hold: the harness walks it for the gestures alone.",
+    tex: { frames: Array.from({ length: 24 }, () => ({ block: [72, 540], columns: [[72, 540]], foot: 60 })) },
+    pages: Array.from({ length: 24 }, (_, i) => ({ size: [612, 792], blocks: [
+      { point: `bs${i + 1}` },
+      { u: `h${i + 1}`, kind: 'heading', font: 'HB', size: 12, x: 72, y: 720, w: 468, label: String(i + 1), text: 'A Page of a Long Paper' },
+      { u: `p${i + 1}a`, kind: 'para', size: 10, x: 72, y: 700, w: 468, lead: 12, text: words(64, i * 3) },
+      { u: `p${i + 1}b`, kind: 'para', size: 10, x: 72, y: 600, w: 468, lead: 12, text: words(56, i * 5 + 7) },
+      { point: `be${i + 1}` },
+    ] })),
+  },
   // (a section's window joined over a break, every way TeX breaks one: a heading near a page's foot whose paragraph ends there
   // on TeX's text block bottom (its last baseline the frame's foot) and the next page's body opening with a new paragraph under
   // a float TeX set at the top (\@makecol's top list, outside the body's bracket: \textfloatsep between); a heading whose

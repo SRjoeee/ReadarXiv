@@ -170,8 +170,11 @@ if (notBelonging.length) {
   console.log(`FAIL fixtures: ${notBelonging.join('; ')}`)
   process.exit(1)
 }
-/** the fixtures the checks walk: every one but a paper read for I2 alone */
-const checkedNames = Object.keys(fixtures).filter((n) => !fixtures[n].groupsOnly)
+/** the fixtures walked for the gestures alone: a long paper whose pages repeat one layout the other papers hold (make.mjs
+ *  `s7-long`), there for its scroll range (the pinch's rows, §6.8) */
+const GESTURES_ONLY = new Set(['s7-long'])
+/** the fixtures the checks walk: every one but a paper read for I2 alone or for the gestures */
+const checkedNames = Object.keys(fixtures).filter((n) => !fixtures[n].groupsOnly && !GESTURES_ONLY.has(n))
 const indexOf = {}
 /** the stand-in of our server's v2 routes: each paper's document; a scenario a check sets (`modes[seg]`): 'not-opened' (a 404
  *  until the open, then preparing for `prepareMs`, then the document), 'stale' (a layer of another build and no run of the
@@ -11804,6 +11807,428 @@ if (browserName === 'chromium') {
           }
           assert(out.canvasesWhileMoving === 0, `drawn while the fingers moved ${JSON.stringify(out)}`)
           assert(!errors.length, errors.join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+}
+
+// ---------------------------------------------------------------- the pinch is one transform on one layer (§6.8): read by structure
+// From the second finger down until the fingers lift (a wheel's pinch: from its first step until its timer), the gesture is the
+// reader's alone and moves one thing: the pane's scroll never changes, style is written on one element a pane, its transform
+// changes in every frame an input moved it, nothing is drawn or committed; then one commit, the point held standing where the
+// preview showed it, no frame showing the pane's ground or an empty page where pages were. Over a laid paper of twenty-four
+// pages (s7-long), far from its ends. Never a frame count or a time: the structure alone
+/** what the page does from now on, read in the page: each frame (its time, each pane's scroll, a point of a page followed on
+ *  the screen, the probes that show no drawn page), every style written in either pane with its element and its transform,
+ *  the canvases added, each pane's --scale-factor written, the scroll events, the inputs (touchmoves, wheels) and the second
+ *  finger's coming down and the lift */
+const pinchWatch = (page) =>
+  page.evaluate(() => {
+    const w = {
+      frames: [],
+      inputs: [],
+      writes: [],
+      canvases: [],
+      scales: [],
+      scrolls: [],
+      second: null,
+      lifted: null,
+      follow: null,
+      probes: null,
+    }
+    const now = () => performance.now()
+    const ids = new WeakMap()
+    let next = 0
+    const idOf = (el) => {
+      if (!ids.has(el)) ids.set(el, ++next)
+      return ids.get(el)
+    }
+    const factor = (style) => /--scale-factor:\s*([\d.]+)/.exec(style ?? '')?.[1] ?? null
+    const mo = new MutationObserver((list) => {
+      const t = now()
+      for (const m of list) {
+        if (m.type === 'childList') {
+          for (const n of m.addedNodes) if (n.nodeName === 'CANVAS' || n.querySelector?.('canvas')) w.canvases.push(t)
+          continue
+        }
+        const el = m.target
+        const side = el.closest('.pane')?.dataset.side ?? null
+        w.writes.push({ t, side, id: idOf(el), transform: el.style?.transform ?? '' })
+        if (el.classList?.contains('pdfViewer')) {
+          const v = factor(el.getAttribute('style'))
+          if (v !== null && v !== factor(m.oldValue)) w.scales.push({ side, t })
+        }
+      }
+    })
+    for (const p of document.querySelectorAll('.pane'))
+      mo.observe(p, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style'],
+        attributeOldValue: true,
+      })
+    for (const side of ['left', 'right'])
+      document
+        .getElementById(side)
+        .addEventListener('scroll', () => w.scrolls.push({ t: now(), side }), { passive: true })
+    const opts = { capture: true, passive: true }
+    addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 2) w.second ??= now()
+      },
+      opts,
+    )
+    addEventListener('touchmove', () => w.inputs.push(now()), opts)
+    addEventListener(
+      'wheel',
+      (e) => {
+        if (e.ctrlKey) {
+          w.second ??= now()
+          w.inputs.push(now())
+        }
+      },
+      opts,
+    )
+    addEventListener(
+      'touchend',
+      (e) => {
+        if (e.touches.length < 2 && w.second !== null) w.lifted ??= now()
+      },
+      opts,
+    )
+    const pageUnder = (x, y) =>
+      document
+        .elementsFromPoint(x, y)
+        .find((e) => e.matches('#left .page[data-page-number], #right .page[data-page-number]'))
+    const drawn = (pg) => !!pg && [...pg.querySelectorAll('canvas')].some((c) => c.width > 0)
+    window.__pwPages = { pageUnder, drawn }
+    const frame = () => {
+      const f = { t: now(), scroll: {} }
+      for (const side of ['left', 'right']) {
+        const c = document.getElementById(side)
+        f.scroll[side] = [c.scrollLeft, c.scrollTop]
+      }
+      if (w.follow) {
+        const el = document.querySelector(`#${w.follow.side} .page[data-page-number="${w.follow.n}"]`)
+        const r = el?.getBoundingClientRect()
+        f.at = r ? [r.left + w.follow.fx * r.width, r.top + w.follow.fy * r.height] : null
+        // (the anchor's page and its neighbours' boxes as shown)
+        f.boxes = {}
+        for (const n of [w.follow.n - 1, w.follow.n, w.follow.n + 1]) {
+          const b = document.querySelector(`#${w.follow.side} .page[data-page-number="${n}"]`)?.getBoundingClientRect()
+          if (b) f.boxes[n] = [b.left, b.top, b.width, b.height]
+        }
+      }
+      if (w.probes) f.blank = w.probes.filter(([x, y]) => !drawn(pageUnder(x, y))).length
+      w.frames.push(f)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    window.__pw = w
+    return true
+  })
+/** from now on, the page's point under (x, y) followed on the screen at each frame */
+const pinchFollow = (page, side, x, y) =>
+  page.evaluate(
+    ([side, x, y]) => {
+      const el = window.__pwPages.pageUnder(x, y)
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      window.__pw.follow = {
+        side,
+        n: Number(el.dataset.pageNumber),
+        fx: (x - r.left) / r.width,
+        fy: (y - r.top) / r.height,
+      }
+      return window.__pw.follow
+    },
+    [side, x, y],
+  )
+/** the points of a 3 x 3 grid over each pane shown that stand on a drawn page as the pane shows it now (the preview's last
+ *  picture): each read again at every frame from now on, standing on a drawn page or not */
+const pinchProbes = (page) =>
+  page.evaluate(() => {
+    const { pageUnder, drawn } = window.__pwPages
+    const probes = []
+    for (const side of ['left', 'right']) {
+      const b = document.getElementById(side).getBoundingClientRect()
+      if (!b.width) continue
+      for (const i of [0.15, 0.5, 0.85])
+        for (const j of [0.15, 0.5, 0.85]) probes.push([b.left + i * b.width, b.top + j * b.height])
+    }
+    window.__pw.probes = probes.filter(([x, y]) => drawn(pageUnder(x, y)))
+    return window.__pw.probes.length
+  })
+const scaleIn = (transform) => {
+  const m = /scale\(([\d.e+-]+)/.exec(transform ?? '')
+  return m ? Number(m[1]) : 1
+}
+/**
+ * The watch's reading of a gesture, by structure: during it (from the second finger, or the first zoom wheel, to the lift, or the
+ * commit's first scale written) each pane's scroll in every frame against its first, the scroll events, the elements written in
+ * each pane, the frames an input came in and whether the next one's write moved the transform and its scale, the canvases added
+ * and the scales written; after it, the scales written per pane, the followed point's largest step from the frame after the last
+ * input on (the preview's last picture) and the probes on no drawn page in any frame from then on
+ */
+function pinchRead(w, { end, shown, spread = true }) {
+  const during = (t) => t >= w.second && t < end
+  const framesDuring = w.frames.filter((f) => during(f.t))
+  const scrolled = {}
+  for (const side of shown) {
+    const first = framesDuring[0]?.scroll[side]
+    scrolled[side] = framesDuring.filter((f) => f.scroll[side][0] !== first[0] || f.scroll[side][1] !== first[1]).length
+  }
+  const written = {}
+  for (const side of ['left', 'right'])
+    written[side] = new Set(w.writes.filter((x) => x.side === side && during(x.t)).map((x) => x.id)).size
+  // (each frame an input came in: the write of its frame, on the one element, moved the transform, and its scale where the
+  // fingers spread)
+  const frames = w.frames.map((f) => f.t)
+  let still = 0,
+    unscaled = 0,
+    inputFrames = 0
+  for (let i = 1; i + 1 < frames.length; i++) {
+    if (!(frames[i] < end)) break
+    if (!w.inputs.some((t) => t > frames[i - 1] && t <= frames[i])) continue
+    inputFrames++
+    const before = w.writes.filter((x) => x.side === shown[0] && x.t < frames[i] && during(x.t)).at(-1)
+    const mine = w.writes.filter((x) => x.side === shown[0] && x.t >= frames[i] && x.t < frames[i + 1])
+    const last = mine.at(-1)
+    if (!last || last.transform === (before?.transform ?? '')) still++
+    else if (spread && scaleIn(last.transform) === scaleIn(before?.transform)) unscaled++
+  }
+  const lastInput = w.inputs.filter((t) => t < end).at(-1) ?? w.second
+  const after = w.frames.filter((f) => f.t > lastInput)
+  // (the preview's last picture: the frame after the one the last input came in)
+  const settled = after.slice(1)
+  const base = settled[0]?.at
+  const steps = settled.filter((f) => f.at && base).map((f) => Math.hypot(f.at[0] - base[0], f.at[1] - base[1]))
+  const scalesAfter = {}
+  for (const side of shown) scalesAfter[side] = w.scales.filter((s) => s.side === side && s.t >= end).length
+  // (the anchor's page and its neighbours: their boxes in the preview's last picture, and after the commit)
+  const lastShown = settled[0]?.boxes ?? {}
+  const committed = w.frames.at(-1)?.boxes ?? {}
+  const shift = Object.fromEntries(
+    Object.keys(lastShown)
+      .filter((n) => committed[n])
+      .map((n) => [
+        n,
+        [+(committed[n][0] - lastShown[n][0]).toFixed(2), +(committed[n][1] - lastShown[n][1]).toFixed(2)],
+      ]),
+  )
+  return {
+    scrolled,
+    scrollEvents: w.scrolls.filter((s) => during(s.t) && shown.includes(s.side)).length,
+    written,
+    inputFrames,
+    still,
+    unscaled,
+    canvasesDuring: w.canvases.filter(during).length,
+    scalesDuring: w.scales.filter((s) => during(s.t)).length,
+    scalesAfter,
+    held: steps.length ? +Math.max(...steps).toFixed(2) : null,
+    blank: Math.max(0, ...settled.map((f) => f.blank ?? 0)),
+    shift,
+  }
+}
+/** the paper's pages as a phone reads them at its text's width (the next fit once the text is known: a display chosen), the
+ *  right pane at page n's middle */
+async function phoneAtText(name, n) {
+  const opened = await chromeLaid(name, {}, PHONE)
+  const { page, context } = opened
+  await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+  await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+  await page.waitForTimeout(600)
+  await page.evaluate((n) => window.__c.reader.do({ do: 'page', side: 'right', page: n }), n)
+  await page.waitForTimeout(300)
+  await page.evaluate(() => {
+    const c = document.getElementById('right')
+    c.scrollTop += c.clientHeight / 2
+  })
+  await page.waitForTimeout(900)
+  const cdp = await context.newCDPSession(page)
+  return { ...opened, cdp }
+}
+/** fingers as `fingers` sends them, the second `gap` ms after the first, resting `rest` ms after the move `restAt` */
+async function fingersResting(page, cdp, steps, { restAt = -1, rest = 0 } = {}) {
+  const pts = (s) => s.map(([x, y], i) => ({ x, y, id: i + 1 }))
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await send('touchStart', pts(steps[0].slice(0, 1)))
+  await page.waitForTimeout(30)
+  await send('touchStart', pts(steps[0]))
+  for (let i = 1; i < steps.length; i++) {
+    await page.waitForTimeout(16)
+    await send('touchMove', pts(steps[i]))
+    if (i === restAt) await page.waitForTimeout(rest)
+  }
+  await page.waitForTimeout(16)
+  return () => send('touchEnd', [])
+}
+
+if (browserName === 'chromium') {
+  for (const [way, from, to] of [
+    ['in', 80, 200],
+    ['out', 240, 110],
+  ])
+    await check(
+      `pinch one: two fingers ${way} at a phone's text fit, resting 300 ms and moving on: the scroll never moves, one element a pane written, its transform and scale moved in every frame the fingers moved, nothing drawn or committed until they lift; then one commit, the point held where the preview showed it, no frame on no drawn page (s7-long, Chromium's own touches)`,
+      async () => {
+        const { page, context, errors, cdp } = await phoneAtText('s7-long', 12)
+        try {
+          const box = await page.evaluate(() => {
+            const c = document.getElementById('right')
+            const r = c.getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height * 0.45, sx: c.scrollLeft }
+          })
+          await pinchWatch(page)
+          const at = await pinchFollow(page, 'right', box.x, box.y)
+          assert(at, `no page under the fingers ${JSON.stringify(box)}`)
+          // (twelve moves spreading or closing, the midpoint carried 30 px down; a rest of 300 ms; six more)
+          const a = pinchSteps(box.x, box.y, from, (from + to) / 2, 12, 0, 30)
+          const b = pinchSteps(box.x, box.y + 30, (from + to) / 2, to, 6, 0, 0).slice(1)
+          const lift = await fingersResting(page, cdp, [...a, ...b], { restAt: 12, rest: 300 })
+          await page.waitForTimeout(50)
+          const probes = await pinchProbes(page)
+          assert(probes >= 3, `no drawn page in the preview's last picture: ${probes} probes`)
+          await page.waitForTimeout(50)
+          await lift()
+          await page.waitForTimeout(900)
+          const w = await page.evaluate(() => window.__pw)
+          const r = pinchRead(w, { end: w.lifted, shown: ['right'] })
+          const out = { startScrollX: box.sx, ...r }
+          assert(box.sx > 0, `the view not scrolled across at the text's fit ${JSON.stringify(out)}`)
+          assert(!r.scrolled.right && !r.scrollEvents, `the pane scrolled during the gesture ${JSON.stringify(out)}`)
+          assert(r.written.right === 1 && r.written.left === 0, `not one element written a pane ${JSON.stringify(out)}`)
+          assert(
+            r.inputFrames > 10 && !r.still && !r.unscaled,
+            `a frame the fingers moved without its step ${JSON.stringify(out)}`,
+          )
+          assert(!r.canvasesDuring && !r.scalesDuring, `drawn or committed under the fingers ${JSON.stringify(out)}`)
+          assert(r.scalesAfter.right === 1, `not one commit at the lift ${JSON.stringify(out)}`)
+          assert(r.held !== null && r.held <= 1, `the point held moved at the commit ${JSON.stringify(out)}`)
+          assert(r.blank === 0, `a frame showed no drawn page where one was ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+  for (const [way, dy] of [
+    ['in', -6],
+    ['out', 6],
+  ])
+    await check(
+      `pinch one: a trackpad's pinch ${way} (Ctrl and the wheel) over both panes: the scroll never moves, one element a pane written, its transform and scale moved in every frame a wheel came in, nothing drawn or committed until its timer; then one commit, the point held where the preview showed it, no frame on no drawn page (s7-long, Chromium's own input)`,
+      async () => {
+        const { page, context, errors } = await chromeLaid('s7-long', {}, { viewport: { width: 1400, height: 900 } })
+        try {
+          const cdp = await context.newCDPSession(page)
+          await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 12 }))
+          await page.waitForTimeout(1500)
+          const box = await page.evaluate(() => {
+            const c = document.getElementById('right')
+            const r = c.getBoundingClientRect()
+            return { x: Math.round(r.left + r.width * 0.4), y: Math.round(r.top + r.height * 0.45), w: r.width }
+          })
+          const shown = await page.evaluate(() =>
+            ['left', 'right'].filter((s) => document.getElementById(s).clientWidth > 0),
+          )
+          await pinchWatch(page)
+          const at = await pinchFollow(page, 'right', box.x, box.y)
+          assert(at, `no page under the pointer ${JSON.stringify(box)}`)
+          await page.mouse.move(box.x, box.y)
+          for (let i = 0; i < 14; i++) {
+            await cdp.send('Input.dispatchMouseEvent', {
+              type: 'mouseWheel',
+              x: box.x,
+              y: box.y,
+              deltaX: 0,
+              deltaY: dy,
+              modifiers: 2,
+            })
+            await page.waitForTimeout(16)
+          }
+          // (the preview's last picture, before its timer commits it)
+          await page.waitForTimeout(30)
+          const probes = await pinchProbes(page)
+          assert(probes >= 6, `no drawn page in the preview's last picture: ${probes} probes`)
+          await page.waitForTimeout(1100)
+          const w = await page.evaluate(() => window.__pw)
+          // (its end: the commit, the first scale written)
+          const end = w.scales.find((s) => s.t > w.second)?.t ?? Number.POSITIVE_INFINITY
+          const r = pinchRead(w, { end, shown })
+          const out = { shown, ...r }
+          assert(shown.length === 2, `not both panes ${JSON.stringify(out)}`)
+          assert(!r.scrolled.left && !r.scrolled.right && !r.scrollEvents, `a pane scrolled ${JSON.stringify(out)}`)
+          assert(r.written.right === 1 && r.written.left === 1, `not one element written a pane ${JSON.stringify(out)}`)
+          assert(
+            r.inputFrames > 8 && !r.still && !r.unscaled,
+            `a frame a wheel came in without its step ${JSON.stringify(out)}`,
+          )
+          assert(!r.canvasesDuring && !r.scalesDuring, `drawn or committed during the wheels ${JSON.stringify(out)}`)
+          assert(r.scalesAfter.right === 1 && r.scalesAfter.left === 1, `not one commit ${JSON.stringify(out)}`)
+          assert(r.held !== null && r.held <= 1, `the point held moved at the commit ${JSON.stringify(out)}`)
+          assert(r.blank === 0, `a frame showed no drawn page where one was ${JSON.stringify(out)}`)
+          assert(!errors.length, errors.join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+  // (a reading, not a gate: the main thread's time a frame while two fingers spread at a phone's text fit, and the commit's, at
+  // 1x, 4x and 6x CPU: CDP's own counters over the gesture, divided by the frames it took; the commit from the lift to its scale
+  // written, the task that makes it)
+  for (const rate of [1, 4, 6])
+    await check(
+      `pinch one: the main thread's time a step and the commit's, at ${rate}x CPU (s7-long at a phone's text fit; a reading)`,
+      async () => {
+        const { page, context, errors, cdp } = await phoneAtText('s7-long', 12)
+        try {
+          await cdp.send('Performance.enable')
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+          await page.waitForTimeout(400)
+          await pinchWatch(page)
+          await page.evaluate(() =>
+            addEventListener(
+              'touchend',
+              () => {
+                window.__pw.liftAt = performance.now()
+              },
+              { capture: true, passive: true },
+            ),
+          )
+          const metric = async () =>
+            Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]))
+          const m0 = await metric()
+          const lift = await fingersResting(page, cdp, pinchSteps(195, 400, 80, 240, 30, 0, 20))
+          const m1 = await metric()
+          await lift()
+          await page.waitForTimeout(1500)
+          const w = await page.evaluate(() => window.__pw)
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+          const frames = w.frames.filter((f) => f.t >= w.second && f.t <= w.lifted).length
+          const ms = (k) => +(((m1[k] - m0[k]) * 1000) / Math.max(1, frames)).toFixed(2)
+          const commit = w.scales.find((s) => s.t >= w.liftAt)
+          const out = {
+            frames,
+            taskPerFrame: ms('TaskDuration'),
+            scriptPerFrame: ms('ScriptDuration'),
+            stylePerFrame: ms('RecalcStyleDuration'),
+            layoutPerFrame: ms('LayoutDuration'),
+            commitTask: commit ? +(commit.t - w.liftAt).toFixed(1) : null,
+            canvasesDuring: w.canvases.filter((t) => t >= w.second && t < w.lifted).length,
+          }
+          assert(out.canvasesDuring === 0, `drawn while the fingers moved ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
           return out
         } finally {
           await context.close()
