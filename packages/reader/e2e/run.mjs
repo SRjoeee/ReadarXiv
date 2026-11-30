@@ -10045,27 +10045,23 @@ const pvFramesRead = (page) =>
     window.__pvf.on = false
     return window.__pvf.list
   })
-/** the frames read: how many, how many scaled, the percentage at the first and the last, and the frames whose picture leaves more
- *  than 1 px of its image's box uncovered on a side, the worst of them by the share of the box's width (and height) covered.
- *  The picture shown is what the crop's own box (its paper, a fading window's mask, the dim's filter) and its segments both
- *  cover */
+/** the frames read: how many, how many scaled, the percentage at the first and the last, and the frames whose drawing as shown is
+ *  not its image's box: the crop's own box (its paper, a fading window's mask, the dim's filter) or its segments' union more than
+ *  1 px off the image's box on any side, either way (short of it, a band left blank; past it, a part of the drawing cut by the
+ *  box, whose overflow is hidden); the worst of them by that distance, with the crop's share of the box's width and height */
 function pvCover(frames) {
   const bad = []
   for (const f of frames) {
-    const v = [
-      Math.max(f.crop[0], f.segs[0]),
-      Math.max(f.crop[1], f.segs[1]),
-      Math.min(f.crop[2], f.segs[2]),
-      Math.min(f.crop[3], f.segs[3]),
-    ]
-    if (v[0] > f.kv[0] + 1 || v[1] > f.kv[1] + 1 || v[2] < f.kv[2] - 1 || v[3] < f.kv[3] - 1)
+    const off = Math.max(...[0, 1, 2, 3].flatMap((i) => [Math.abs(f.crop[i] - f.kv[i]), Math.abs(f.segs[i] - f.kv[i])]))
+    if (off > 1)
       bad.push({
         pct: f.pct,
-        across: +((v[2] - v[0]) / (f.kv[2] - f.kv[0])).toFixed(3),
-        down: +((v[3] - v[1]) / (f.kv[3] - f.kv[1])).toFixed(3),
+        off: +off.toFixed(1),
+        across: +((f.crop[2] - f.crop[0]) / (f.kv[2] - f.kv[0])).toFixed(3),
+        down: +((f.crop[3] - f.crop[1]) / (f.kv[3] - f.kv[1])).toFixed(3),
       })
   }
-  bad.sort((a, b) => a.across - b.across)
+  bad.sort((a, b) => b.off - a.off)
   return {
     frames: frames.length,
     scaled: frames.filter((f) => f.scaled).length,
@@ -10178,7 +10174,7 @@ const pvTouchZoom = (page, k) =>
     p('up', 11, null)
   }, k)
 await check(
-  'previews: a kept panel’s picture whole at every frame of a zoom, made smaller as made larger (the owner’s look at staging, 2026-12-01: a section’s panel made smaller showed its picture over the left part of its box, cut, white beside it, for 200 to 700 ms until drawn again): by a Ctrl-wheel, WebKit’s gesture, a key’s step, a drag on its rim, two touch pointers and the window shrunk, on a section’s fading window and on a figure, the crop’s own box its drawing’s and so its image’s box at every scaled frame; held smaller, its ink as far across as at rest; at rest drawn at its size',
+  'previews: a kept panel’s picture whole at every frame of a zoom, made smaller as made larger (the owner’s look at staging, 2026-12-01: a section’s panel made smaller showed its picture over the left part of its box, cut, white beside it, for 200 to 700 ms until drawn again): by a Ctrl-wheel, WebKit’s gesture, a key’s step, a drag on its rim, two touch pointers and the window shrunk, on a section’s fading window and on a figure, the crop’s own box and its segments’ the image’s box within 1 px on each side at every frame, neither short of it (a blank band) nor past it (a part cut by the box); held smaller, its ink as far across as the drawing made at that scale; at rest drawn at its size',
   async () => {
     const out = { rows: {} }
     const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
@@ -10195,7 +10191,7 @@ await check(
       const r = { ...pvCover(await pvFramesRead(page)), backed: pvBacked(await pvBacking(page)), ...(extra ?? {}) }
       out.rows[name] = r
       if (!r.scaled) bad.push(`${name}: no frame scaled (the row zoomed nothing)`)
-      if (r.bad) bad.push(`${name}: ${r.bad} of ${r.scaled} scaled frames cut, the worst ${JSON.stringify(r.worst)}`)
+      if (r.bad) bad.push(`${name}: ${r.bad} frames not the image's box, the worst ${JSON.stringify(r.worst)}`)
       if (!r.backed) bad.push(`${name}: at rest not drawn at its size`)
     }
     const centre = async () => {
@@ -10234,7 +10230,8 @@ await check(
         })
         const ink = out.rows[`${at}: WebKit gesture smaller`].ink
         ink.drawn = await pvInkAcross(page, shot('drawn-smaller'))
-        if (!(ink.held >= ink.drawn - 0.02))
+        // (either way: short of it, a band blank; past it, a part of the drawing cut by the box)
+        if (!(Math.abs(ink.held - ink.drawn) <= 0.02))
           bad.push(`${at}: held smaller, its ink across ${ink.held} of its box (${ink.drawn} once drawn at that scale)`)
         // (a key's step: + twice, then - three times)
         await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
