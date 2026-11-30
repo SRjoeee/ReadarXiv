@@ -392,6 +392,10 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
   platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
   theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
+- **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
+  middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
+  joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
+  the visit (the pill is held shown while there is a way back).
 
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a

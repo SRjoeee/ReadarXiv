@@ -185,8 +185,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   [data-level="1"] :is(.n, .t) { font-size: 12.5px; }
   [data-level="1"] .t { font-weight: 600; }
   .toc-list .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 11px; line-height: 16px; }
-  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused */
-  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
+  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused. Its content's
+     width, as its field's is its digits': placed from the pane's middle, its width fitted to what is left of the pane was half
+     of it, and with the way back joined "/ 15" went onto a second line at 360 to 393 px */
+  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; width: max-content; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
     background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums;
     opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
   .pill[data-live], .pill:focus-within { opacity: 1; pointer-events: auto; }

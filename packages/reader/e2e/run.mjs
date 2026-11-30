@@ -11690,14 +11690,21 @@ await check(
 )
 
 // ---------------------------------------------------------------- a phone's chrome (the phone review's plain defects, §5, §6)
-/** the one-line test of an element's text: the tops of the line boxes a Range over its text gives, one value where one line */
+/** the one-line test of an element's text: the tops of the line boxes its text nodes' ranges give (its icons apart), one value
+ *  where one line */
 const linesOf = (page, sel) =>
   page.evaluate((sel) => {
     const el = document.querySelector(sel)
     if (!el) return null
-    const r = document.createRange()
-    r.selectNodeContents(el)
-    return [...new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)))].length
+    const tops = new Set()
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim()) continue
+      const r = document.createRange()
+      r.selectNodeContents(n)
+      for (const b of r.getClientRects()) if (b.width > 0) tops.add(Math.round(b.top))
+    }
+    return tops.size
   }, sel)
 
 await check(
