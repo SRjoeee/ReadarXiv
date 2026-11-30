@@ -1189,8 +1189,9 @@ async function newPage(o = {}) {
   const context = await browser.newContext({
     viewport: o.viewport ?? { width: 1400, height: 900 },
     ...(o.screen ? { screen: o.screen } : {}),
-    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation)
-    ...(o.touch ? { hasTouch: true, isMobile: true } : {}),
+    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation; Firefox has
+    // no mobile emulation, and a touch screen alone makes its primary pointer coarse)
+    ...(o.touch ? { hasTouch: true, ...(browserName === 'firefox' ? {} : { isMobile: true }) } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
   await context.route('**/*', async (route) => {
@@ -11977,6 +11978,150 @@ if (browserName === 'chromium') {
     },
   )
 }
+
+// ---------------------------------------------------------------- the reader under a finger (§5, §6.1-§6.5, §6.7)
+// What a finger meets, where the primary pointer is coarse: the bar it holds, the menus as one sheet at the thumb, every target
+// 44 px, the page read out and travelled by the indicator's handle; and the same widths under a mouse, as they were. Each row
+// in the engine's own phone: WebKit an iPhone's descriptor, Chromium a Pixel's (their viewport's height, their scale, a touch
+// screen); Firefox, which has no mobile emulation, a window of the iPhone's size with a touch screen, its primary pointer
+// coarse (probed 2026-11-30). A host's parts as the website's: its slots, its narrow rule (`shown`: side by side greyed)
+const FINGER = { webkit: 'iPhone 15', chromium: 'Pixel 7' }[browserName] ?? 'iPhone 15'
+/** the engine's phone at `width`, a finger's (`touch`) or a mouse's */
+const fingerAt = (width, touch = true) => {
+  const d = pw.devices[FINGER]
+  return { viewport: { width, height: d.viewport.height }, dpr: d.deviceScaleFactor, touch }
+}
+const FINGER_WIDTHS = [360, 393, 412]
+/** the website's parts in the harness's host page: its slots, its narrow rule, its words, the host's languages */
+const SITE_PARTS = { slots: true, narrow: 'shown', ui: 'zh-CN', languages: true }
+/** the bar as drawn: every control shown in it (a link, a button, a radio), by its name, its box and its hit area as the
+ *  browser hits it (elementFromPoint over its box and `reach` px round it), the zoom's controls drawn and the switch's segments */
+const barDrawn = (page, reach = 24) =>
+  page.evaluate((reach) => {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+    }
+    const nameOf = (el) =>
+      el.getAttribute('aria-label') || el.dataset.host || el.textContent.trim().slice(0, 24) || el.tagName
+    const hitOf = (el) => {
+      const r = el.getBoundingClientRect()
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity
+      for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+        for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+          const h = document.elementFromPoint(x + 0.5, y + 0.5)
+          if (h && (h === el || el.contains(h))) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x + 1)
+            y1 = Math.max(y1, y + 1)
+          }
+        }
+      return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+    }
+    const bar = document.querySelector('header.bar')
+    const controls = [...bar.querySelectorAll('a[href], button, [role="radio"]')].filter(drawn)
+    return {
+      width: innerWidth,
+      controls: controls.map((el) => {
+        const r = el.getBoundingClientRect()
+        return {
+          name: nameOf(el),
+          box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+          hit: hitOf(el),
+          disabled: el.getAttribute('aria-disabled') === 'true',
+        }
+      }),
+      zoom: [...bar.querySelectorAll('[data-zoom] > *')].filter(drawn).length,
+      segments: [...bar.querySelectorAll('.seg.display [role="radio"]')]
+        .filter(drawn)
+        .map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-disabled') === 'true']),
+      dividers: [...bar.querySelectorAll('.divider')].filter(drawn).length,
+      over: bar.scrollWidth - bar.clientWidth,
+    }
+  }, reach)
+
+await check(
+  `finger: the bar on a coarse pointer at 360, 393 and 412 px holds the way home, the contents, a host's slots, the switch of the displays the window shows (two, the greyed one not drawn) and the options; no zoom value, no divider (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        rows[width] = {
+          coarse,
+          names: b.controls.map((c) => c.name),
+          zoom: b.zoom,
+          segments: b.segments,
+          dividers: b.dividers,
+        }
+        if (!coarse) wrong.push(`${width}: not a coarse pointer`)
+        if (b.zoom) wrong.push(`${width}: the zoom drawn (${b.zoom})`)
+        if (b.dividers) wrong.push(`${width}: a divider drawn`)
+        if (
+          JSON.stringify(b.segments) !==
+          JSON.stringify([
+            [words.original, false],
+            [words.translation, false],
+          ])
+        )
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        for (const want of ['Home', words.contents, words.options])
+          if (!b.controls.some((c) => c.name === want)) wrong.push(`${width}: ${want} not drawn`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: the bar on a fine pointer at 360, 393 and 412 px is today's: the zoom's value drawn, the switch's three segments with side by side greyed among them (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width, false))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        // (every control's box and hit area, logged: the line's own before and after are compared by them)
+        rows[width] = {
+          zoom: b.zoom,
+          segments: b.segments,
+          controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        }
+        if (coarse) wrong.push(`${width}: a coarse pointer`)
+        if (b.zoom !== 1) wrong.push(`${width}: the zoom's value not drawn alone (${b.zoom})`)
+        const want = [
+          [words.original, false],
+          [words.bilingual, true],
+          [words.translation, false],
+        ]
+        if (JSON.stringify(b.segments) !== JSON.stringify(want))
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
 
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
