@@ -1363,6 +1363,11 @@ export function openReader(
             mark('head')
             if (original?.doc) void original.source.prove(h.original)
             rt.input({ i: 'head', digest: r.sha256, head: h })
+            // (the paper's text width known as soon as its layer is, wherever the reader is: the first page's part, whose
+            // measures it is, asked once, whatever page is in view, after the first sight's gate as every part (the head is read
+            // with the code). The object store holds its bytes, so the composer's own read of that page asks nothing again; its
+            // failure leaves every fit the page's, as before (§6.8))
+            void partOf(firstPartOf(h)).catch(() => {})
           },
           (e) => {
             fetching.delete(r.sha256)

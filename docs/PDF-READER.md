@@ -923,9 +923,24 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
   pages before any page is drawn (in the harness at a phone's width, while the first sight was still the left's page 1
   alone: the right's second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the
-  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
-  a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
-  layer) is read at the page fit as before.
+  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at
+  the next fit (a rotation, a resize, a display or a narrow window, the original opened again). **The text is known as soon
+  as the layer is, wherever the reader is**: the first page's part, whose measures T is, is asked once the layer's head is
+  read (reader.ts, after the first sight's gate as every part: the head is read with the code), whatever page is in view,
+  and T stands for the visit. Before (the lead's trial on staging, 2026-11-30, a stored paper of 23 pages), T came only with
+  a read of that page's part that something else made, the composer laying it near the view, a preview, a contents jump:
+  a reader who had left the first page before the layer came (a slow link, a quick scroll, a jump from the contents, a
+  place opened at) had none for the visit, and every fit was the page's, 39.6 % in two panes sideways and 43.1 % upright
+  where the text fit is 51.7 and 56.5. The harness's stand-in typesetter read every part as its lay was made, which hid it;
+  its host page's `lazy` lays each page from its own part, as the reader's own typesetter does (the `text:` rows: s7-long
+  under a finger, the code held, the pane at page 12, then let in; before, page 1's part never asked and the page fit at
+  the turn, 39.6 % and 43.3 %; now 51.8 % and 56.6 %, in Chromium, WebKit and Firefox). Not the first part that happens to
+  be read: a page of a figure and its caption states a narrower extent than the paper's text, and a T too small would cut
+  lines at the pane's edge. What it costs (the same rows): an open that stays at the first page asks nothing more (8
+  objects, 81,055 bytes, before and after: the object store holds the part's bytes, so the composer's read of that page asks
+  nothing again); one that left it asks one object more, the first page's part (3,265 bytes on the fixture). Its read
+  refused, every fit is the page's, as before. A paper still being made (the original alone, no layer) is read at the page
+  fit as before.
 - **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
   fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
   blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table
