@@ -87,7 +87,8 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   the patent question: no conflict). On by default; remembered; the same value as the settings page's switch.
 - **Single display**: the scroller spans the window, so the margins scroll too and the scroll indicator sits on the
   window's edge; the page is centred, and *fit width* fits it to the pane but never beyond a reading width of 1060 CSS px
-  (the width the old 1100 px column gave).
+  (the width the old 1100 px column gave). On a touch screen the paper is fitted by its text's width instead, never under
+  that page fit (§6.8).
 
 ## 4. Visual language: "paper"
 
@@ -192,9 +193,17 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
   give way; ⌘± and the pinch stay), so that the bar holds at 320 px (the interface review; the maintainer,
-  2026-09-26). Narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the
-  trail's last divider goes too, so that the bar holds at 320 px with a control more in its lead, as the website's home bar
-  has (the maintainer, 2026-10-04; `packages/reader/src/chrome/reader.css`). When the
+  2026-09-26), and the trail's last divider goes with the controls it grouped, the zoom's value and the options left with
+  no line between them (the phone review, 2026-11-30, finding 9: it had stood between them from 360 to 500 px). Narrower
+  still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, so that the bar holds at 320 px with
+  a control more in its lead, as the website's home bar has (the maintainer, 2026-10-04;
+  `packages/reader/src/chrome/reader.css`). **Under a finger** (the primary pointer coarse, `@media (pointer: coarse)`: no
+  device, no browser named) what the bar holds still follows the room, by these widths; how each control is drawn and hit
+  follows the pointer (§6.1 to §6.5, §6.7): the zoom is not drawn at any width and a display the host greys is not drawn,
+  so that from 360 to 500 px the bar holds the way home, the contents, a host's slots, the switch of the two displays the
+  window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
+  reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
+  number; the arXiv link out of the bar", the last the website's own slot). When the
   document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
@@ -231,7 +240,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 2. Zoom: − · the value with a chevron · +. The value keeps the width of its widest, 000 %, in tabular figures, its
    figures at the trailing edge, so that nothing on the bar moves as it changes (at 99 % → 100 % the button grew 3 px and
    shifted everything beside it: better-typography, 2026-09-26). The value opens a menu: 适合宽度, 适合页面, 实际大小, then 50 %–200 %; the
-   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems).
+   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems). **Under a finger none of the three is drawn**, nor the
+   divider after them: the pinch and the double tap are the zoom there (§6.8), and a fixed percentage means nothing on a
+   screen of unknown width (the owner's removal of 2026-11-30, §5); ⌘± stay where a keyboard is.
 3. The target language (its name and a chevron, **no icon**: the translation mark belongs to the display switch alone,
    and the name says what the menu is) and the service (its name and a chevron). Their menus are §6.7's.
 4. 阅读选项 (`sliders-horizontal`), a popover: 对照高亮 (switch), 高亮颜色 (a swatch for each highlight profile: the
@@ -266,9 +277,27 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 
 Buttons are 30 × 30 with a 7 px radius and a hit area grown to the bar's height; hover, open and pressed take the fill,
 and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a touch screen it latched after a tap).
+**Under a finger every target is 44 px, its drawing kept** (Modern Web Guidance's form-factor-adaptation and Apple's
+44 pt; the phone review of 2026-11-30, finding 4: the bar's buttons were 34 × 44, the segments 40 × 27, the menus' rows 30,
+the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in `reader.css` and one in the kit's
+`controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
+so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side,
+its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
+link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
+the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
+a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
+appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
+capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
+for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
+the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
+and 412 px): every target of the bar 44 × 44 or more, none over another, none outside the window; the options' rows 44 and
+their controls 44 × 44 but the appearance's middle segment (36 × 44). On a fine pointer each box and hit area is as before
+(the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
+target.
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
-after 500 ms of hover, at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
+after 500 ms of a mouse's hover (a finger's or a pen's touch arms none: WebKit left a pill arrow's standing after a tap,
+the phone review's finding 11), at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
 place near the window's edge); the shortcut, or the value the button shows, in a lighter `kbd` after the words. The
 zoom's value, the language and the service are labelled by what is on them — the value first, then their words, hidden
 (83% 缩放比例, 简体中文 译为: WCAG 2.5.3, by `aria-labelledby`). 设置 is a link, opened in a new tab. The bar is the page's banner: each control a Tab stop of its own (an
@@ -313,7 +342,12 @@ maintainer removed them, 2026-09-26). A display that cannot be had (§8) is `ari
 A host can grey a display its window cannot show the same way: `DisplaySwitch`'s `off` (`readonly Display[]`, none by
 default), which the website gives side by side on a phone, where its translation alone is shown (the interface review
 of 2026-11-03, v-phone-mode b). Greyed by either, a segment stays a focusable radio, named, its press doing nothing;
-the extension's reader passes none (its narrow window keeps §5's rule).
+the extension's reader passes none (its narrow window keeps §5's rule). **Under a finger a display the host greys is not
+drawn** (`data-off`): the reason it is greyed is a hover's tooltip, which a finger never sees, so it was a dead 40 px on
+every phone (the phone review of 2026-11-30, proposal 2); the switch shows the displays the window can show, two segments
+of the same icons, 40 px each whatever the language, the thumb among them (`--at-shown`, `--n-shown`; `--at` among all
+three where a mouse is). Greyed for want of a translation, a segment is drawn under a finger too: the translation is to
+come. On a fine pointer the greyed segment stays, its tooltip saying why.
 
 ### 6.3 The contents sidebar
 
@@ -380,12 +414,38 @@ the extension's reader passes none (its narrow window keeps §5's rule).
 ### 6.4 The page pills
 
 One per pane at its bottom centre (EmbedPDF's idea, the maintainer: 「把页码直接放在PDF显示区中间会更好」), a 30 px
-capsule on the floating surface: ‹ · the page number (an input, 3.2 ch, select-all on focus) · / total · ›.
+capsule on the floating surface: ‹ · the page number (an input as wide as its digits, select-all on focus) · / total · ›.
+
+- **The field is as wide as the digits it holds** (the owner's report, 2026-11-30: page 10 read "1C / 23" on his iPhone),
+  for one digit to four, in the face and weight it draws them in, on every platform: its value is drawn again in the same
+  cell, hidden, and sizes the field; the input lies over it and fills it, 2 px of padding a side its own and no look of the
+  platform's (`appearance: none`). An empty field keeps one digit's room for its caret. Tabular figures (the pill's), so it
+  holds one width while the page changes within a count of digits; the total after the slash is its own text's width.
+  **Why**: a width of 3.2 ch held the platform's own padding too. Measured 2026-11-30 at 12 px, weight 500, SF Pro, with
+  the harness's built sheet: the field 24.88 px; its content box 20.88 px in Chromium and Firefox (2 px a side) and 22.88 px
+  in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
+  platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
+  theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
+- **Under a finger the page is read out, not typed** (the owner's removal of 2026-11-30, "typing a page number"; the phone
+  review's proposal 5): the pill shows the page and the count, "10 / 163" in the same tabular digits (the field's hidden copy
+  drawn as the page's digits, so that it holds the width the field had, and read out to assistive technology as it is
+  drawn, where a mouse's field is named instead), and the way back when there is one; its arrows and
+  its field are not drawn, so that nothing in it that does nothing takes the focus (only the way back is a stop). Stepping a
+  page by an arrow is a desk's idiom, and the field was the door of iOS Safari's focus zoom: a field under 16 px that takes
+  the focus zooms the whole page and never back (the phone review, finding 3). Its words stand 10 px from its ends, the way
+  back's own padding where it leads. Travel is the scroll indicator's (§6.5). A fine pointer keeps the arrows and the field.
+  (Before this, on #724, the field under a finger was set at 16 px and drawn at 12 by better-typography's transform recipe,
+  its digits from its start with the room to its end: Linux's 16 px digits scaled had cut three by 0.02 px on the hosted run.
+  With no field there, the rule went with it. The language list's search keeps it, §6.7.)
+- **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
+  middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
+  joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
+  the visit (the pill is held shown while there is a way back).
 
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a
   page behind for that reason).
-- Typing a number and Enter goes there; the arrows step a page.
+- Typing a number and Enter goes there; the arrows step a page (where a mouse is: not drawn under a finger, above).
 - Named 原文页码 and 译文页码; the buttons 上一页 and 下一页, whose tooltips stand above them (the pill is at the pane's foot).
 
 ### 6.5 The scroll indicators
@@ -402,12 +462,24 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   at once, with no fade, from the zoom's first Ctrl-wheel over the pages or its first change of scale, whatever asked
   it: a pinch, a key, the menu or a fit. A scroll shows its pane's handle again once the reader's own input has come since
   the zoom's last change of scale: a wheel without Ctrl, a key other than the zoom's, a touch, a press anywhere (a
-  link, the contents, the page pill). The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
+  link, the contents, the page pill); two fingers' own touches come before their pinch's first change of scale, so its
+  commit leaves the handles hidden. The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
   panes' level once the zoom settles, a glide's end 150 ms or more on) and leave them hidden; a scroll begun at once after a
   step shows from its first frame. The handle comes back already at its length and place, on the auto-hide timing above; a
   press on it shows it too, so its drag always works, and so does the pointer resting on it.
 - The thumb drags (the pane follows; the other side follows through sync as for any scroll); a press on the track turns a
-  screen towards it. A press on an indicator makes its pane the leading side, as a press in the pane does.
+  screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
+  surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
+  after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
+- **Under a finger the thumb is the page's travel** (the phone review's proposal 5, as Android's fast scroll and iOS's
+  scrubbing indicator; the pill reads the page out, §6.4): a handle of 44 × 44 at least from the pane's edge (its hit area,
+  the drawing kept: 4 px, 7 while dragged), taking a finger while it is shown, by the rule above, and while it is dragged;
+  at rest, hidden, it takes none, and a finger at the pane's edge scrolls the page (with `touch-action: none` the track's
+  14 px had been a strip no scroll could start on). While it is dragged the page it stands at is read beside it, 16 px to
+  its left on its middle, in the pill's dress: digits alone, the page its pill reads (no new word; hidden from assistive
+  technology with the indicator). A press on the track turns no screen under a finger: only the thumb takes one. Measured
+  (the harness, Chromium's own touches at 393 px): the handle 44 × 221 on s5-links, the thumb dragged from the first page to
+  the last, "6" read beside it while held and gone after. A fine pointer keeps today's indicator.
 - The thumb's position is a CSS scroll-driven animation on the pane's scroll timeline (`scroll-timeline` on the
   scroller, `timeline-scope` on the pane): it moves on the compositor, and no script runs while scrolling. Script sets
   only its length, in the frame the pane's size or its pages' height changes: a ResizeObserver over the pane and over the
@@ -604,7 +676,29 @@ The states are §8's.
 
 - Anchored under their button, 6 px below it, kept within the window; they grow from the button (scale 0.97 → 1 and
   4 px, 150 ms). Escape and a press outside close them; focus returns to the button.
-- Items are 30 px rows with an 8 px radius, their words 10 px in, on the search field's words; the chosen one's check
+- **Under a finger they are one sheet at the thumb** (the phone review of 2026-11-30, finding 5 and proposal 4; the owner's
+  approval of the same day): the reading options, the language list, the service and download menus of the extension's
+  host and whatever a host opens through the kit's `Popover` in the chrome (the website's share menu) open as the sheet
+  the previews already are (§20.7: `.axt-sheet` of `styles.ts`, one look for both, a native modal dialog from the window's
+  foot over its dim, its safe area kept, no scroll of it reaching the page). **Why**: a popover's light
+  dismiss lets the dismissing tap act on what is under it; a tap beside the open options opened a citation's preview
+  (measured in both engines). The sheet's backdrop takes that tap: the dialog takes the click outside its box and closes,
+  nothing under it hears it (not `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release,
+  before the click, which then landed on the link under it; measured 2026-11-30). The previews' own sheet takes its
+  backdrop's tap by the same means, the one function both call (the kit's `closeOnBackdrop`): it had asked `closedby`, and
+  a tap on its backdrop over another citation closed it and opened that citation's sheet (the harness, the three engines,
+  2026-11-30). Escape and the system's back close it;
+  the focus goes into it and back to its button, by the dialog's own. **One sheet at a time**: a sheet opened from inside
+  another replaces it, never a layer over a layer: the options' language row closes the options and opens the list, a
+  pick closes the list (as below), and the focus goes back to the options' button. One rule in one place: the kit's
+  `Popover` (`packages/ui/src/controls/Popover.tsx`), under `pointer: coarse` (the kit's one reading of it,
+  `packages/ui/src/coarse.ts`, followed as it changes) and where its host gives it a sheet (the kit's `PopoverSheet`,
+  which the chrome's mount gives: the class `axt-sheet` and the chrome's element, so that a sheet put there stands out of
+  any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
+  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
+  every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
+- Items are 30 px rows with an 8 px radius (44 px in a sheet under a finger, a row being a finger's target; the reading
+  options' rows 34, 44 there), their words 10 px in, on the search field's words; the chosen one's check
   at the row's end, 10 px in, in a 14 px slot every row of the menu keeps, after anything else the row holds (UI.md §4).
   Until 2026-10-25 it led the row (the maintainer: 「对勾都在前方…我们应该把它放在字的后边」).
 - 译为 (the target language): a search field, then the languages the reader supports (the engine's rules TARGETS), each in its own language,
@@ -613,7 +707,7 @@ The states are §8's.
   Polski, Português, Svenska, Türkçe; Български, Русский, Українська. The ten after the first nine are the languages of a
   script the engine already set (the owner's ruling of 2026-10-29): each has babel's names, TeX's hyphenation patterns and
   minimums (rules/layout.mjs, tests/fixtures/hyph/README.md) and the letters every served face draws a translation in.
-  The list shows eight rows and a half, the half saying there is more, and scrolls in a box of its own under the field,
+  The list shows eight rows and a half (of 44 px in a sheet), the half saying there is more, and scrolls in a box of its own under the field,
   which stays in view; it opens with the chosen language in view and keeps the active one there as the arrows walk it
   (`MenuList`'s reveal). Uncapped while the languages were nine, the nineteen ran to the window's foot, on a phone past
   it (the owner, 2026-11-03: a shorter list, the search kept). The field takes the focus as the menu opens, so that
@@ -622,7 +716,15 @@ The states are §8's.
   list (a tablet with a keyboard attached) moves into the field and goes on the end of the search. The primary pointer
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
-  into. The extension's popup and settings page draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+  into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
+  2026-11-30, finding 3; better-typography's transform recipe, the look kept, never the viewport's zoom capped): a tap on it
+  zoomed iOS Safari's whole page. Its own width is none of the menu's there (a width of 0 grown to the menu's by its minimum):
+  the 16 px field's own had widened the menu, in WebKit and in Chromium with Linux's faces, by 10 to 13 px. Measured (the
+  harness, Chromium and WebKit with touch): the computed size 16 px, the surface's height and the ink within its surface as a
+  mouse's screen draws them, within 0.5 and 1 px. The extension's popup and settings page
+  draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+- A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
+  made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
 - 翻译服务: the same list and labels as the popup's service menu. Its check and the button's value are the translator the
   reader asks first (UI.md S-P-46): Google's until the reader picks one (DESIGN §8.5), then the pick; the popup checks the
   stored one, Microsoft until a pick.
@@ -631,10 +733,15 @@ The states are §8's.
 ### 6.8 Pinch zoom
 
 A trackpad pinch (or Ctrl with the wheel) over the pages zooms both panes together around the pointer, as EmbedPDF
-does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. While
-the fingers move the pinch is shown by transform; `PINCH_COMMIT_MS` (200 ms) after its last step it is committed: the scale
-written once (`updateScale({ scaleFactor, drawingDelay: 0 })`), both panes put, the pages drawn once. The browser's own zoom
-is taken only over the pages. The overlays follow the pinch exactly (§10.1).
+does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. Two
+fingers on a touch screen over the pages zoom them through the same path, by the ratio of their spread, about the point
+between them, which carries the point they came down over with it: what is under the fingers stays under them. While
+the gesture moves it is shown by one transform on each pane's pages (below, "One transform on one layer"); it is committed
+once: two fingers as they lift, a wheel's pinch (a trackpad has no end event) `PINCH_COMMIT_MS` (200 ms) after its last step,
+a double tap as its motion ends: the scale written once (`updateScale({ scaleFactor, drawingDelay: 0 })`), both panes put,
+the pages drawn once. The browser's own zoom is never the reader's: a zoom wheel's default is prevented over the pages, and a
+touch's page zoom is refused everywhere in the reader, over the pages and over its interface. The overlays follow the pinch
+exactly (§10.1). The scale the reader states (the toolbar's value) is its commit's: a step tells the chrome nothing.
 
 - **Only Ctrl makes a wheel a zoom.** A trackpad pinch arrives in Chrome as a wheel event with Ctrl held, and Ctrl with the
   wheel is a mouse's zoom; ⌘ with the wheel is no zoom gesture on macOS. A wheel with ⌘ held is a scroll like any other,
@@ -644,34 +751,204 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   zoom. The keys are unchanged: ⌘ or Ctrl with − and + zoom by a tenth (§7). The reading is one (`zoom-gesture.ts`
   `isZoomWheel`, its factor `wheelStep`): the chrome's pinch zooms the panes by it, a kept panel its own image, and over any
   other preview surface it zooms nothing (§20.7).
-- **No step lays anything out.** From the page boxes read at the gesture's first step, a step works out the layout the
-  commit will make at its scale — each page box scaled, the gaps between them not, a page narrower than the view centred,
-  the scroll put so that the point under the gesture stays under it, then held within the scroll's ends — and shows it by
-  transform: the view scaled about the page that holds the point (growing, the scroller, which the pane clips; shrinking,
-  the pages' stack, so that the pages around the view show), each other page near the view moved by what is left over,
-  and a box of the scroll's size at the gesture's start holding its range. Nothing scrolls, nothing is clamped, the handles
-  hold still, and the commit lands on the layout the last step showed. A step shows the scale PDF.js will set (its
-  hundredth), so that the commit does not snap.
-- **Nothing is made or drawn meanwhile.** The scaled view is a layer of its own (`will-change: transform` while the
-  gesture lasts), drawn at the gesture's first scale and scaled on the compositor: growing, the pages show soft until the
-  commit draws them sharp (a step had drawn the original's canvas soft too, and the translation's text sharp, at the cost
-  below). The places' near window is held until the commit, so that no place is made, laid or drawn at a scale the commit
-  replaces; a pinch out of up to three times shows only places the window held already (it reaches a pane's height above
-  and below).
+- **Two fingers are the reader's, one is the browser's** (the owner's report of 2026-11-30, from his iPhone:
+  「双指缩放会把整个连同阅读器界面一起缩放，而不是缩放内容」: the page zoomed with the toolbar cut off, or shrank with white around it). The
+  reader declares `touch-action: pan-x pan-y` (styles.ts) on every element of its own: one finger pans as the browser pans it,
+  momentum and all, and two are refused the browser's page zoom, its multi-finger pan and its double tap's zoom (the platform
+  groups the three under `pinch-zoom`, which the reader leaves out). On every element and not on the root alone: WebKit
+  takes up an element's touch-action anew at each scroll container (its style adjuster's `computeEffectiveTouchActions`),
+  where Chromium and Firefox keep an ancestor's refusal of the zoom through it, and the reader holds several (the panes, the
+  contents, a menu's list, a preview's text). Over the pages the two fingers are read as a zoom (`zoom-gesture.ts`
+  `readTouchZoom`, the one reading of a touch zoom; a kept panel's own zoom reads them too, §20.7): the fingers that came down
+  on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
+  ratio, about their midpoint now, the point they were over at the step before carried there (the panes' own step: the point
+  under them is held from the step that begins the preview, where a wheel's, which reaches the panes through the chrome's
+  `pinch(side, factor, origin)`, is taken under the pointer anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Under a finger the indicator is the
+  pane's interface where it takes one, its thumb while it is shown (§6.5): hidden, it takes no touch and its strip is the
+  pages', a pinch there theirs. The panes read the fingers
+  themselves (panes.ts, on the reader's root, taken where the first came down on a pane's pages); the chrome reads none, so
+  that nothing of it runs while they move. Fingers that carry the pages and ask no scale (their spread unchanged) keep the
+  scale they began at, unrounded, and the fit chosen with it. A second finger that comes down on a scroll the first began is
+  a pinch as any: Chromium goes on with its pan of that scroll (its moves no longer cancelable), and each step's transform
+  stands on the scroll it moved, the point the fingers hold kept under them, committed once as they lift. No release of
+  fingers two of which have been down is a tap: a pinch's planted finger lifted first had levelled the other pane to it (the
+  review of #724). Whether two have been down is read from each touchstart's own list of the fingers on the surface (two or
+  more: none of their releases is a tap, until a finger comes down alone), never from a count of the pointers' ends, which
+  an end that never reached the pane would have left standing.
+- **A gesture's events whatever becomes of the page under it** (the lead's trial on staging of 2026-11-30, a phone's width,
+  Chromium's own touches over a stored paper: fingers that came down 600 ms or 1.2 s after the first page drawn, while the
+  translation's pages were still being laid over the original's, lost their moves after the 27th or the 7th and their end,
+  and left the stack transformed at 2.08 or 1.28 until the next gesture). A touch's events go to the element it came down
+  on for the touch's whole life, even once that element has left the document (Touch Events, `Touch.target`: "even if the
+  touch point has since moved outside the interactive area of that element or even been removed from the document"), and
+  once it has left, no ancestor hears them: the pane and the document heard nothing more of fingers whose page was laid or
+  drawn again under them, so it is no matter of a paper's first seconds (every commit draws its pages again). Every touch
+  the reader reads is followed to its end on that element itself and on the document (zoom-gesture.ts `followTouches`):
+  each touch's end and cancel, and the two fingers' moves while they zoom (the blocking touchmove too), listened for on the
+  element it came down on, where Chromium and WebKit dispatch them whether it is in the document or not, and on the
+  document, which hears them while it is and where an engine that will not dispatch to a node out of the document sends
+  them, each event told once; and a finger that the platform's own list of the fingers on the surface (any later touch
+  event's `touches`) no longer holds has lifted, its end heard or not. The two fingers' zoom, the double tap, the
+  follower's count of fingers and a kept panel's reading of WebKit's gesture events all read touches so. **A preview never
+  outlives its gesture**: two fingers' preview ends in one place, the end of their reading (their lift or cancel, or a
+  later touch event's list that no longer holds them), and every other preview in another, `settle`, which every input
+  and every command that moves the panes runs first (a display, a narrow window, the panes swapped, the original let go,
+  the reader let go). One finger's tap reads pointer events, which go to the element under the finger where the one it
+  came down on has left (Chromium: a tap after a gesture whose page was replaced levelled the other pane); its "two fingers
+  have been down" is the touchstart's list above. The rows (the harness, Chromium's own touches): the element under the
+  first finger removed, or replaced by a copy, while two fingers zoom; two fingers resting while the translation's page is
+  laid over the original's (a paper being prepared); the element removed and the touch then cancelled; an end that never
+  reaches the reader, ended by the next touch; the panes swapped or the display changed under the fingers; a double tap
+  whose first tap's element is replaced; one finger's tap after a gesture whose page was replaced. On the code before:
+  the moves after the change followed 0 times of 14 and of 12, no commit, the stack left at 1.525 and 1.375; the cancel
+  lost; the swap's preview going on, committed twice after the lift; the double tap lost. After: every move followed, one
+  commit, nothing left on the stack.
+  **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
+  is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
+  down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
+  events are WebKit's alone, and on a touch screen they mirror the fingers: a kept panel takes them only while no finger is
+  down, so that two fingers zoom it once. **Why passive** (measured 2026-11-30 with Chromium's own touches, CDP
+  `Input.dispatchTouchEvent`): every touch listener of the reader is passive but one, and no touchmove is listened for while
+  one finger is down, so that a finger's scroll, momentum and all, meets nothing that may hold it. A blocking touchmove added
+  at the first finger's touchstart made the scroll's first move wait on the page (dispatched blocking, the drag's scroll 2,285
+  px against 2,407); PDF.js's own viewer reads a pinch through a blocking touchstart on its container (`TouchManager`,
+  pdfjs-dist 6.3.289). **The one blocking listener** (2026-11-30, below): the touchmove the second finger's touchstart adds,
+  each move's default prevented until the fingers lift, then taken away, as the reference viewer (the open-source EmbedPDF,
+  MIT) holds its two fingers: from the second finger down the browser scrolls and zooms nothing. Under the reader's
+  touch-action Chromium neither zooms nor pans two fingers that came down together (the visual viewport's scale stays 1, the
+  scroll where it was); the prevented moves hold the engines whose pan of two fingers the declaration does not refuse
+  (iOS's scroll views pan with any number of fingers). **The guidance's side**: Modern Web Guidance keeps the
+  user's own zoom (typography's "Support user zoom preferences", resizing text to 200 %; text-scale's "the user can still
+  utilize standard manual page zoom or pinch-to-zoom"); the reader takes the page's pinch, its text still resizes by the
+  browser's text size and the system's (nothing here caps the viewport's scale), and Chrome's "Force enable zoom" setting
+  still lets a reader who needs it pinch the page; its performance guide's default of passive listeners is departed from by
+  the one touchmove above, for the gesture's length alone. What a real phone must confirm: that iOS Safari refuses its page
+  zoom under the declaration as Chromium does, and Firefox for Android likewise, and that each takes a touchmove listener
+  added at the second touchstart as blocking from the next move on (neither engine takes two fingers from the suites'
+  Playwright).
+- **One transform on one layer** (the owner, 2026-11-30, from two recordings of his iPhone at staging: "On the phone the zoom
+  stutters, as the videos show. [Another reader] is very smooth: why? Can we use a mature, excellent solution?"; in his frames
+  the scale advanced in plateaus of 2 to 4 frames, single frames showed another place of the page, and once a commit ran
+  under resting fingers; the other reader's picture changed in every frame, soft while the fingers moved and sharp once,
+  after they lifted). The technique is the reference viewer's (the open-source EmbedPDF, MIT: its pinch, read, no code
+  taken): from its start until its commit a zoom gesture is the reader's alone and moves one thing. **Its start** reads
+  every box it needs (each shown pane's page boxes, its stack's, its scroll), then writes, on each pane's stack alone,
+  `transform-origin: 0 0` and `will-change: transform` for the gesture's length (Modern Web Guidance's performance guide:
+  reads batched before writes, will-change on the one element that moves and only while it moves). **A step** (at most one
+  a frame: two fingers' moves of a frame are one step, a wheel's frame one call of the chrome's) writes one style on one
+  element a pane, `transform: translate(…) scale(k)` on its stack: k the fingers' own factor, never rounded (a step rounded
+  to PDF.js's hundredth held the picture for frames between its changes: at a phone's 57 % a hundredth is 1.75 % of the
+  scale, so a slow pinch moved its picture every second to fourth frame, the plateaus of the recordings), the translation
+  putting the held point's page where the commit will put it for the scroll the pane holds now. Nothing else is written:
+  no other element's style, no scroll position, no layout read, no scale told to the chrome, no place made or drawn. **The
+  commit** runs in one task: the transform taken off, the scale written once (PDF.js's hundredth of what the last step
+  showed, what it leaves carried to the next pinch), each pane's scroll put so that the held point stands where the
+  preview showed it; the stretched pages stand until they are drawn again (their drawings kept and scaled by CSS: never a
+  blank pane, never another place for a frame). **The rows** (the harness, by structure and never by a time, over a laid
+  paper of twenty-four pages, s7-long; Chromium's own touches and its own wheels): from the second finger down to the lift
+  (a wheel's: to its commit) the pane's scroll never moves, style is written on exactly one element a pane, its transform
+  and its scale move in every frame an input came in, no canvas is added and no scale written, also when the fingers rest
+  300 ms and move on; then one scale written a pane, the point held within 1 px of where the preview's last picture showed
+  it, no frame in which a point that stood on a drawn page stands on none. **Why the stack, and why it holds its width**:
+  the pages' stack is the layer that holds what lies past the view, so that a pinch out shows the pages around the view
+  and a carried pan or a double tap's motion shows the page past the pane's edge (the scroller scaled showed the pane's
+  ground there: up to 14 px for a double tap's 240 ms, read in the harness, and the whole margin of a pinch out until its
+  commit). Shrunk by its transform, a child of a scroller keeps the scroll range in the block axis (its own in-flow box
+  holds it), but a page wider than the pane overflows the stack, and the scroll across stood on that page's box alone:
+  shrunk, it no longer reached the scroll's right edge and the browser took the scroll back (Chromium, WebKit and Firefox of
+  the suites: scrollLeft 60 to 0, one scroll event, a probe of 30 pages; at a phone's text fit the view always stands
+  scrolled across, the text block centred). Where the view stands scrolled across, the start writes the stack's
+  `min-width` to the scroll's right edge, on the same element (a probe: held in all three; a padding with a negative margin
+  held it in Firefox alone): a page of the paper's own width, wider than that edge, does not move; a narrower page of a paper
+  of mixed widths, scrolled across, is centred in the wider stack until the commit. **What the uniform preview does not show
+  exactly** (rule 4 of the lane's brief; the harness's readings at the commit, page n held, its neighbours n ± 1): the gaps
+  between the pages are scaled with them until the commit lays them unscaled, so that a neighbour moves at the commit by
+  (k − 1) × the gap, the held page by none: two fingers in at a phone's text fit (×2.5): the held page 0.5 px across and
+  0 down, its neighbours 24 px; out (×0.46, through the page fit): the held page −1.3 px across (its width rounded to the
+  device's pixels) and −0.4 down, its neighbours 10 px; a trackpad's pinch over both panes in (×2.3): 0.6 and −0.2, its
+  neighbours 19 px; out (×0.43): −0.9 and −1.8, its neighbours 9 to 13 px. A page that ends narrower than the pane is
+  centred by the plan the step shows: as the page narrows the held point's place is drawn from under the fingers toward the
+  centring the commit lays (the reference blends its origin toward the centre so), inside the one transform.
+- **A touch screen reads the paper at its text's width, and a double tap fits the column under the finger** (the owner,
+  2026-11-30, from his iPhone: "The adaptation to mobile is not enough: it has not reached an excellent UX design"; an A4 page
+  fitted to the phone's width stood at 43 %, its 10 pt line drawn at 5.8 CSS px; the direction he approved: the paper opens
+  at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
+  coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
+  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, ended by the
+  reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
+  the reading width in a single display, §3), 1 the page's natural size, 40 px PDF.js's own page-width padding (its
+  SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
+  width of the paper's text block, the extent of TeX's measures (format's Line m0..m1) of the lines its first page's part
+  places on that page (panes/fit.ts): the measure and never the ink, so that a mark in the margin no member owns (arXiv's
+  stamp) is outside it and a centred title or a short line counts its line's whole width. The block is put in the pane's
+  middle, its left edge 20 px in where the fit is its own; a page no wider than its pane stays centred. Over the lab's census
+  (529 bundles with TeX's measures; lab data, 2026-11-30) page 1's extent is the paper's median page's within 1 pt in 520,
+  never narrower, wider in 4 (a table's cells past the block, 1 to 7 pt; a paper whose later pages are narrower); a measure
+  read off the page (Placed.read `measure`) never widened it; the block's left edge moves between pages of its width by 0 pt
+  at the 90th percentile, 24.5 at the 99th (a two-sided layout). On a phone upright (393 px) a letter page of a 396 pt block
+  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %.
+- **When the text is known.** The panes first lay the pages as the original opens, and no part of the layer is held then: the
+  layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the first page drawn in a pane
+  shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
+  pages before any page is drawn (in the harness at a phone's width, while the first sight was still the left's page 1
+  alone: the right's second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the
+  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
+  a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
+  layer) is read at the page fit as before.
+- **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
+  fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
+  blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table
+  cell's its table's; outside every measure the paper's text T; nothing known of the page, the natural size. From that fit a
+  double tap goes to the page fit, and from it to the block again. What is under the finger stays under it, the block in the
+  pane's middle where it fits it. It is shown through the pinch's preview, its one transform moving 240 ms on the reader's
+  curve (none under reduced motion), and committed once (the pages drawn again once, both panes together). The transform
+  moves the pages' stack, which holds the page past the pane's edge: a column fitted from the text's fit, the column's margin
+  wider than the text fit's 20 px, shows the page there as it moves (the scroller scaled had shown the pane's ground in the
+  strip it moved from until the commit, up to 14 px, read 4 px at 96 ms in the harness). A double tap whose first or second
+  tap was on a link or a control zooms nothing: that tap acted (a link's preview, its jump). **The reading** is the platform's
+  interval and slops, Android's (AOSP ViewConfiguration: DOUBLE_TAP_TIMEOUT 300 ms from a tap's lift to the next touch down,
+  DOUBLE_TAP_SLOP 100 dp between the two, TOUCH_SLOP 8 dp of a tap's travel; GestureDetector's isConsideredDoubleTap), read from
+  touch events beside the pinch's (zoom-gesture.ts readDoubleTap), every listener passive and none for touchmove. Not the
+  platform's `dblclick`: Chromium sends one after two taps under the reader's touch-action (its own touches: click, click and
+  dblclick at gaps of 80, 150 and 250 ms), but Playwright's WebKit sends touch events alone for its taps and its Firefox has no
+  touch screen, so that nothing here shows that iOS Safari and Firefox for Android do. **Where it departs from the
+  platform's**: iOS Safari's smart zoom and Android Chrome's double tap fit the box of the element or the text under the
+  finger; here the block is TeX's measure of the line (the column, never a paragraph's own ink), and the zoom goes neither over
+  the page's natural size nor under its fit.
+- **No step lays anything out.** From the page boxes read as the gesture began, a step works out the layout the commit will
+  make at its factor — each page box scaled, the gaps between them not, a page narrower than the view centred, the scroll put
+  so that the point under the gesture stays under it, then held within the scroll's ends — and shows where the held point's
+  page lands by the one transform of the pages' stack. Nothing scrolls, nothing is clamped (the stack's own box holds the
+  range, above), the handles hold still, and the commit lands the held page where the last step showed it. Until
+  2026-11-30 each other page near the view was moved by what the gaps left over, the view scaled on the scroller growing and
+  on the stack shrinking (its element changed as the scale crossed the one it began at), and a box of the scroll's size held
+  its range: those writes, several elements a frame, went with the one transform, and the commit's measured shift of the
+  neighbours (above) is what they had shown exactly. A step showed the scale PDF.js would set (its hundredth), so that the
+  commit did not snap: it now shows the fingers' own factor (the plateaus, above), and the commit lands within half a
+  hundredth of it, about the held point, which does not move.
+- **Nothing is made or drawn meanwhile.** The scaled stack is a layer of its own (`will-change: transform` while the gesture
+  lasts), drawn at the gesture's first scale and scaled on the compositor: growing, the pages show soft until the commit
+  draws them sharp (a step had drawn the original's canvas soft too, and the translation's text sharp, at the cost below).
+  The places' near window is held until the commit, so that no place is made, laid or drawn at a scale the commit replaces;
+  a pinch out of up to three times shows only places the window held already (it reaches a pane's height above and below).
+  The main thread's time a frame while two fingers spread at a phone's text fit (s7-long, the harness, CDP's counters over
+  the gesture by its frames): 1.5 ms at 1x CPU, 3.2 at 4x, 4.6 at 6x, against a 120 Hz frame's 8.3 ms.
 - **Both panes about the gesture's point.** Each pane shown keeps the point at the pointer's place in its view (on the
   other pane, the same place in its view: the same point of the same page while the pair is level), wherever it lies — on a
   page, in the gap between two, beside one: a share of the page box it is level with, or px from its edge where it is
   outside (the gaps and margins do not scale). The pair stays level through the gesture, and its rest finds nothing to level.
-- **The follower stands aside.** A wheel with Ctrl is no scroll input; the pinch's first step ends whatever the
+- **The follower stands aside.** A wheel with Ctrl, or two fingers, is no scroll input; the pinch's start ends whatever the
   follower moves, calls its rest off (and a zoom's before it still to be levelled: this one's end levels the pair) and holds
   it from binding until the commit; the commit's scrolls are the view's own puts, and the pair is levelled only once the
   zoom settles.
-- **Anything else commits first.** Another input on a pane (a wheel without Ctrl, a key, a press, a touch), a scroll the view
-  did not make, and every command that reads or moves the panes (a zoom from the menu or the keys, a jump, a page, a
-  heading, a display, a click's level, the original let go) commit the pinch before they run; a pane another has scrolled
-  (the find bar, a script) keeps the place that scroll took it to, the pinch committed about the point it shows there at
-  the gesture's place. The pointer's highlight finds the page under it through the preview's transform, looked at again
-  at each step as a scroll had it.
+- **Anything else commits first.** Another input on a pane (a wheel without Ctrl, a key, a press, a touch: a third finger
+  ends two fingers' pinch so), a scroll the view did not make while a wheel's pinch or a double tap's motion is shown, and
+  every command that reads or moves the panes (a zoom from the menu or the keys, a jump, a page, a heading, a display, the
+  panes swapped, a click's level, the original let go) commit the pinch before they run; a pane another has scrolled (the find bar, a script)
+  keeps the place that scroll took it to, the held point committed where the preview shows it after that scroll. The
+  pointer's highlight finds the page under it through the preview's transform; its band is in the page and moves with the
+  transform, painted again once, at the commit.
 - **The scroll's ends are the paper's.** The range the preview keeps the point within is the one the commit lays: the paper
   at the step's scale and its margin below the last page, never the empty foot of a pane the paper does not fill.
 - **Small steps add up.** PDF.js rounds each scale to a hundredth; the fingers' factor is carried whole through the gesture,
@@ -1434,6 +1711,15 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   best version of its page there is: the layer's content once the layer side has laid it, else the original's page, else,
   with no original, the skeleton. A far place is an empty box: its page goes, canvas and all. The places borrow the left's
   document and never clean its pages up.
+  The places in the first view are asked as they are made, before the original is laid on them (the skeleton), and asked
+  again once it is, whatever the borrow below: page 1 shows the original's page as page 2 does. In the rebuilt reader
+  (`packages/reader`, 2026-11-30) only a change of the borrow, both panes shown, asked them again: at a phone's width, in the
+  translation's display and with the sync off, page 1 kept its skeleton until the layer's code was in while page 2 was drawn at
+  once (the reader harness's `first sight` rows at 393 × 760, 1x CPU, two runs: page 2 drawn 101 and 138 ms after the open,
+  page 1 1,530 and 1,537; now page 1 101 and 112, page 2 108 and 136). With the sync off, side by side, the right's page 1
+  is now drawn by its own page view as the left draws its own (six interleaved runs each, medians: the right's page 1 112 to
+  98.5 ms at 1x and 360 to 322 at 4x; the left's first paint 77.5 to 80 and 222.5 to 241; page 1's translation 181 to 187.5
+  and 479 to 504): the cost of a second render at the open, which the sync off asks for (below).
   The original's page, while it waits for its layer, is **the left's own drawing of it**: where the two panes scroll together
   (the sync on, both shown), the left draws every page the right shows at the same viewport, so the place takes a copy of the
   left's canvas as the left's page view finishes it (one `drawImage` at its size: the same pixels, shown as PDF.js shows its own
@@ -1458,6 +1744,16 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   2610.31506v1 in two panes (staging, 2026-10-30), the right's page 3 is near and holds eleven images, 5.5 MB to draw. Drawn
   at once, it read the original 56 times (3.6 MB) from the layer's open to page 1 drawn, on the line page 1's 3.7 MB of font
   slices were waiting on. The web holds PDF.js's own pages ahead on the left alike (its `holdAhead`).
+- **The layer's code waits for the reader's first sight** (the rebuilt reader's session gate, `session/machine.ts`): its chunk
+  (composing, the highlight, the faces, the typesetter) is asked once the first page is drawn in a pane shown, whichever pane
+  and page, or 1.5 s after the open where none is drawn by then, or at once where the original fails, so that it never
+  competes with the original's first paint. A pane out of the display draws nothing. Until 2026-11-30 the first sight was the
+  left's page 1 alone, which a narrow window and the translation's display do not show: there the code waited its whole 1.5 s,
+  and page 1's translation came about 1.4 s later than side by side (the reader harness's `first sight` rows, 1x CPU, two runs:
+  1,615 and 1,631 ms at 393 × 760 against 182 and 236 side by side; now 192 and 203). Side by side nothing moved: the left's
+  first paint, eight interleaved runs each, a median of 78 ms against 79 now at 1x and 235 against 235.5 at 4x. On the
+  harness's shaped links (DevTools' Fast 4G and Slow 4G) the original's first page is drawn after the bound in every window,
+  which opens the gate there, before as now.
 - **The sync is the identity follower** (`sync.mjs` `createFollower`). Both panes hold the same pages, so the other pane moves
   by the reader's own steps (on the compositor, by a ScrollTimeline, where the browser has one) and is levelled at rest by
   the same point of the same page; a click levels the same point at the click's height. It is available once the places
@@ -2624,7 +2920,8 @@ Each before the stage's pull request, on the heaviest demo paper, in a real wind
 - Tooltips on keyboard focus as on hover; everything a pointer does, a keyboard does; focus rings are 2 px `--focus`,
   2 px offset, in the ink, and the keyboard's alone: a text field rings on a click too (the browser's rule), so under
   the pointer a field shows its caret and its fill, and its ring, a Tab away, hugs it (offset 0) so that it crosses no
-  word beside it (`modality.ts`; the maintainer, 2026-09-26).
+  word beside it (`modality.ts`; the maintainer, 2026-09-26). So does a menu's active row and the preview sheet's go-to,
+  each guarded as its neighbours are (the phone review, 2026-11-30, finding 11: WebKit rang them after a tap).
 - The display switch is a radio group (§6.2); the zoom, download and language/service menus are menus or listboxes with
   the shared `Menu`'s fixed keyboard behaviour; the reading options are a dialog, which takes the focus to its first
   control that shows. A popover closes when the focus leaves it for another control, a press on its own button left to
@@ -15079,14 +15376,14 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
   the foot only once `SEARCH_URL` is set (none yet). Text behaves as text: a selection in it or a drag begun in it keeps it; a
   press elsewhere clears that selection and lets it go.
-- **A crop** (`crop.ts`): the target's box on A, on a laid right page widened by the drawn extent (`Laid.extent`, §20.6) of each
+- **A crop** (`crop.ts`): the target's box on A, drawn from laid pages widened by the drawn extent (`Laid.extent`, §20.6) of each
   member laid there whose every line on A stands inside it (where the box is stated to stand across: TeX's measure for it in a
   heading's window and a display's box, whose across is the measure (§20.3), so that a paragraph whose first letter overhangs
   the measure, a W, is the window's; its ink in the others; and its baseline: the head states a float's box by its ink, which a
-  caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
-  canvas where it is drawn at the crop's scale or finer, else a fresh PDF.js drawing of the region); a laid right page: the
-  composer's `region` (its page view's pixels, its crops and its SVG copied), after `lay` lays a page not laid yet. The region is
-  read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
+  caption's last line with no descender meets at its baseline). The left's: arXiv's drawing (the left's canvas where it is drawn
+  at the crop's scale or finer, else a fresh PDF.js drawing of the region); the right's, the laid pages' drawing (the
+  composer's `region`: its page view's pixels, its crops and its SVG copied) or arXiv's, by the next item. A laid page's
+  region is read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
   is read where it stands, its crops from the copy of their box it keeps (`cropsNow`), and stays parked; a page with no drawing
   is drawn for the read as a page ahead is, read in the task it is whole (before the keep's budget may let it go), then kept
   or let go as any far drawing; one a zoom reset while it was parked is drawn again; a near page's is read once its own turn has
@@ -15100,6 +15397,24 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   stood where the 70 % stands, `CROP_FIT_H`); a
   section's window runs on to the next page's head and fades at its foot; a figure, a table or a display never fades. None
   where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
+- **The right's, in one language** (the owner, 2026-11-30: "when the translation has not arrived, showing the original whole
+  is enough; keep the engineering simple and long-term"; his condition for it: "it must not harm any user experience;
+  first of all it must not cost performance; on that basis the best experience"): a card shows its target as the reader's
+  pages stand when its content is made. Where every page the target stands on is laid in this generation (read once for
+  every page of the target: `composer.laid`, not `muted`), every part of the card is the laid pages' drawing: the
+  composer's `region` (its page view's pixels, its crops and its SVG copied). Otherwise (a page not laid yet: the reader
+  has not come near it, its rows or its faces not in; the original's by the rule; the translation not shown) the card is
+  the original, whole: every part arXiv's drawing, cut as the left cuts it. **A hover begins no lay, asks no face and waits
+  for nothing on the translation's account**: its path to the card shown is the original card's, plus that read, so that
+  its time is the line's by construction. A far page becomes laid as it always does, as the reader comes near it; the next
+  hover then shows its translation. Never a mix of the two in one card; decided once a crop and never swapped while it is
+  open: a kept panel's redraws are drawn as it was, the original's as arXiv's though its pages are laid since, the
+  translation's from the laid pages of its generation, each asked of the composer's `lay` again where it was let go since
+  (a row stated again otherwise, the keep's bound), never another generation's (another target, the toggles: the panel
+  keeps what it shows; two reviewers on #723); a later hover shows what is true then. No lay, no cache, no timer and no
+  state of the card's own. Before (the owner's shots on staging, 2026-11-30, 1706.03762v7 in Chinese): each part chose for
+  itself, so that section 3.2's card from page 2 showed page 3's part translated and page 4's English, a subsection's
+  heading among it, and all Chinese once he had scrolled there and back.
 - **Its seam** (`crop.ts` `regionOf`): a section's window that runs on (the only preview of two parts: every other target is
   one box on one page, §20.3) is joined as one column would hold it. The rule: each part holds its lines whole as its pane
   draws them, and the part after stands under the part before at the distance TeX keeps between those two lines in one column.
@@ -15155,7 +15470,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **A kept panel's own zoom** (the owner's approved eighth prototype, 2026-11-28: no scrolling inside the panel, one plain
   limit on its size, its place its natural behaviour): a zoom gesture with the pointer on it (§6.8's one reading,
   `zoom-gesture.ts`: Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's `gesturestart`/`gesturechange`/`gestureend`;
-  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page, both
+  two fingers, by their spread about their midpoint, read as the panes read them, `readTouchZoom`, WebKit's gesture events
+  then left unread, which on a touch screen mirror the fingers) zooms its image about the pointer, never the browser's page, both
   ways about the size it opened at, its **default** (the owner's approved ninth prototype, 2026-11-28: before it the opening
   size was the least). From its **least**, the smaller of the default and the size at which its shorter side, its padding
   included, is 96 px (`LEAST_SIDE`, `leastScale`: the × and the chip never meet and the image is still an image; a note's strip
@@ -15226,7 +15542,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   `Canvas` with a `CanvasText` border.
 - **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's
   ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
-  modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
+  modal `<dialog>` (`showModal`; a tap on its backdrop closes it and acts on nothing under it, by the menus' sheet's own
+  means, never `closedby`: §6.7) from the bottom,
   over an 8 % dim, the same content, one row of buttons: for a citation the cited paper's (UI.md S-R-35, filled, where its
   cite has an address: it opens where the card's title goes) or else the search (S-R-31, only once `SEARCH_URL` is set), then
   the go-to button (S-R-30), which jumps and closes it; an arXiv address in the reference list with a card has the paper's
@@ -15272,6 +15589,25 @@ in view, near and far, through a wheel, a wheel of pages, a zoom, a jump and its
 alone, a kept panel and twenty hovers: 179 of 179 on each pane (a card is never kept), nothing left behind (no surface, no kept panel, the
 listeners on the window, the document and the scrollers as many as before); before this fix 63 of the right's failed, every crop whose page was parked. Not measured: the same over corpus papers (their stored bundles state no targets until
 they are prepared again at this engine).
+
+**One language, measured** (2026-11-30, the built reader over three papers in Chinese prepared at the line, 1706.03762v7,
+2608.06701v1 and 2608.25210v2, their stored rows, the reader's own typesetter over the served faces; one fresh open at each
+page a link to a crop two pages or more away stands on, each such link of the right pane hovered, the rows all in; the
+time from the pointer's entry to the card shown, median and worst; the line's reader measured twice for the noise): at 1x
+356/379, 346/372 and 349/385 ms (the line 364/374 and 339/365, 350/380 and 340/354, 348/470 and 350/398); at 4x CPU 407/472,
+832/1,751 and 682/1,366 (the line 371/408 and 355/411, 1,350/1,796 and 726/881, 918/2,462 and 704/1,707); over the browser's
+network emulation set once the rows were in, Fast 4G (1,012,500 bytes a second down, 168,750 up, 165 ms) 367/642, 436/1,144
+and 636/1,990 (the line 363/629 and 333/648, 426/1,140 and 422/1,180, 660/2,096 and 642/2,056), Slow 4G (180,000, 84,375,
+562.5 ms) 878/2,164, 1,961/7,119 and 2,118/11,250 (the line 899/2,188 and 898/2,159, 1,988/6,854 and 1,995/6,853,
+2,170/11,311 and 2,152/11,219): the line's own spread. Translated at the first hover: the cards whose pages were laid, 2 of
+5, 2 of 6 and 2 of 22 on every profile (the line 2 of 5, 3 of 6 and 3 of 22, the third a page it laid at the hover where its
+faces were in); mixed cards none (the line 2 or 3 of 5 on the first paper, on every profile). The harness holds the rule
+(`previews: a card in one language`: s5-links' page 5, not laid, shown at the line's path's time with no face asked and no
+lay begun, then laid by the reader's coming near and shown translated; s6-seams' section 3 with the rows of page 3 held
+back). **Two forms tried and dropped** (2026-11-30), so that nobody builds them again: the hover lays the target's pages and
+the card waits for their faces: a card that fetched slices ready in 3.1 to 8.6 s at the median and 17.8 s at the worst on
+Slow 4G; the hover lays them in the background and the moment shown decides: shown at the median in 3,696 and 3,736 ms on
+Slow 4G against the line's 1,988 and 2,170, for 2 of 5, 3 of 5 and 6 of 21 translated at the first hover on Fast 4G.
 
 Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
 (packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity

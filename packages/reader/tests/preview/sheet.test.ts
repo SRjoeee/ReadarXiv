@@ -1,7 +1,7 @@
 // The sheet (preview/sheet.ts; link previews' §3.9, the Modern Web Guidance audit): on a device with no hover, or a pane narrower
 // than the card with its margins, a tap on a link with a target opens its preview as a native modal dialog from the bottom
-// (showModal: the focus held in it, the page inert; closedby="any" where the browser has it, the guide's pointer-position
-// fallback elsewhere), the same content, one row of buttons: the search (S-R-31: filled, only where SEARCH_URL is set) then the
+// (showModal: the focus held in it, the page inert; a click on its backdrop closes it and reaches nothing under it, the kit's
+// sheet's rule, never `closedby`), the same content, one row of buttons: the search (S-R-31: filled, only where SEARCH_URL is set) then the
 // go-to button (S-R-30: quiet, always last) for a citation, the go-to button alone for a float, a display, a section or a note;
 // named by its target's label; the go-to button jumps and closes it; a link with no target jumps on a tap as today. Reduced motion: the sheet fades, nothing moves.
 import type { Target } from '@readarxiv/format'
@@ -109,8 +109,21 @@ describe('the sheet', () => {
     const d = t.root.querySelector('dialog.axt-sheet') as HTMLDialogElement
     expect(d).not.toBeNull()
     expect(d.open).toBe(true)
-    expect(d.getAttribute('closedby')).toBe('any')
     expect(d.getAttribute('aria-label')).toBe(R.preview.figure('1'))
+    expect(t.jumps).toEqual([])
+  })
+  it("closes by a click on its backdrop, which it takes itself, as the menus' sheet: the click is the dialog's, outside its box (no `closedby`, which closes it on the release, before the click; the harness shows the tap reaches nothing under it)", async () => {
+    const t = setUp()
+    tap(t.cite)
+    await settle()
+    const d = t.root.querySelector('dialog.axt-sheet') as HTMLDialogElement
+    expect(d.hasAttribute('closedby')).toBe(false)
+    d.getBoundingClientRect = () => new DOMRect(0, 400, 393, 259)
+    // (inside its box, on its padding: it stays)
+    d.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 410 }))
+    expect(d.open).toBe(true)
+    d.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 100 }))
+    expect(d.open).toBe(false)
     expect(t.jumps).toEqual([])
   })
   it('a tap whose sheet has nothing to show (its crop cannot be drawn) jumps as the go-to button does: never a dead link', async () => {

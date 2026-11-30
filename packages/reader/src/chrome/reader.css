@@ -124,6 +124,8 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .divider { width: 0.5px; height: 18px; margin-inline: 6px; flex: none; background: var(--chrome-line); }
 
   .seg.display > button { width: 40px; padding: 0; }
+  /* the thumb on the chosen display among all three (DisplaySwitch's --at); under a finger, among those drawn (below) */
+  .seg.display { --i: var(--at, 0); }
   /* 17 px, whole, as the capsule's words: on the 16.8 px line it inherited (12 px at 1.4) Chromium set its words 0.91 px
      off the bar's centre line, where Firefox and WebKit set them on it */
   .arxiv-id { display: inline-flex; flex: none; align-items: center; gap: 2px; margin: -2px -4px; padding: 2px 4px; border-radius: 5px; color: var(--ink-2); font-size: 12px; line-height: 17px; font-variant-numeric: tabular-nums; text-decoration: none; transition: color 150ms, background-color 150ms; }
@@ -185,18 +187,27 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   [data-level="1"] :is(.n, .t) { font-size: 12.5px; }
   [data-level="1"] .t { font-weight: 600; }
   .toc-list .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 11px; line-height: 16px; }
-  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused */
-  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
+  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused. Its content's
+     width, as its field's is its digits': placed from the pane's middle, its width fitted to what is left of the pane was half
+     of it, and with the way back joined "/ 15" went onto a second line at 360 to 393 px */
+  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; width: max-content; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
     background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums;
     opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
   .pill[data-live], .pill:focus-within { opacity: 1; pointer-events: auto; }
   @media (hover: hover) { .pill:hover { opacity: 1; pointer-events: auto; } }
   .pill button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; color: var(--ink-3); transition: background-color 150ms, color 150ms; }
   @media (hover: hover) { .pill button:hover { background: var(--fill); color: var(--ink); } }
-  .pill input { width: 3.2ch; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 500; text-align: end; }
-  @media (hover: hover) { .pill input:hover { background: var(--fill); } }
+  /* the page's field as wide as the digits it holds, in any face, on any platform (§6.4): its value drawn again, hidden, in the
+     field's own face sizes the box, and the input lies over it, filling it, its padding the field's own (a platform's text
+     field had its own: 1 px a side in WebKit, 2 in Chromium and Firefox) and no look of the platform's. A width of 3.2 ch had
+     held two digits on a desktop and cut a third everywhere (23.2 px of digits in 20.9 to 22.9 px), and cut a second on the
+     owner's iPhone */
+  .pill .field { position: relative; display: inline-block; height: 22px; padding-inline: 2px; border-radius: 6px; color: var(--ink); font-weight: 500; }
+  .pill .field > .digits { display: block; visibility: hidden; white-space: pre; line-height: 22px; }
+  .pill input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 2px; border: 0; border-radius: inherit; background: none; appearance: none; font-weight: 500; text-align: start; }
+  @media (hover: hover) { .pill .field:hover { background: var(--fill); } }
   /* being edited: the fill stays, the field's own sign of the focus under the pointer, where it has no ring */
-  .pill input:focus { background: var(--fill); }
+  .pill .field:focus-within { background: var(--fill); }
   .pill .of { padding-inline: 3px 5px; }
   /* the way back (BackCapsule.tsx, link previews' §3.7): one capsule in the pills' dress, 30 px, 12 px words of weight 500, a
      14 px arrow in ink-3; side by side at the document area's foot centre, 16 px up, moved with the area by the contents
@@ -232,6 +243,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .indicator[data-drag] i { width: 7px; background: color-mix(in oklab, var(--ink) 45%, transparent); cursor: grab; }
   @media (hover: hover) { .indicator:hover i { width: 7px; background: color-mix(in oklab, var(--ink) 45%, transparent); cursor: grab; } }
   .indicator[data-drag] i { cursor: grabbing; }
+  /* the page the thumb stands at, beside it, while a finger drags it (the coarse block shows it): the pill's dress, 16 px left
+     of the thumb, on its middle */
+  .indicator .at { display: none; position: absolute; inset-inline-end: calc(100% + 16px); inset-block-start: 50%; translate: 0 -50%; height: 30px; padding: 0 12px; border-radius: 999px;
+    background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink); font: 500 13px/30px var(--font); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
   /* the progress line (§6.6): along the toolbar's foot, 2 px of quiet ink, its length the share done, grown by a
      transform; it fades in and out, at the length it reached (ProgressLine). 80 % of ink-3, 2.67:1 on the chrome: the
      quieter line, chosen over a graphic's 3:1 with both seen (§6.6) */
@@ -313,15 +328,67 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
 @media (width < 900px) { [data-zone="trail"] > [data-side-by-side] { display: none; } }
 /* below 500 px the download, the settings and the way back are the reading options' first rows, and the zoom keeps its
    value's menu, − and + giving way (⌘± and the pinch stay): the bar holds at 320 px, a window at 400 % (§5; with them in
-   the bar, the trail runs out of a window under 413 px) */
+   the bar, the trail runs out of a window under 413 px). The trail's divider goes with the controls it grouped: what is
+   left is the zoom's value and the options, which no line divides */
 @media (width < 500px) {
   .pop .row.narrowest-only { display: flex; } .pop .sep.narrowest-only { display: block; }
-  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value) { display: none; }
+  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value), [data-zone="trail"] > .divider { display: none; }
 }
-/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the trail's last
-   divider goes too: the bar holds at 320 px with a control more in its lead (§5) */
+/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px: the bar holds at 320 px with
+   a control more in its lead (§5) */
 @media (width < 400px) { header.bar { gap: 8px; } }
-@media (width < 360px) { header.bar { gap: 6px; } [data-zone="trail"] > .divider { display: none; } }
+@media (width < 360px) { header.bar { gap: 6px; } }
+/* ----- under a finger (§5, §6.1-§6.5): the primary pointer coarse. What the bar holds follows the room (the widths above);
+   how a control is drawn and hit follows the pointer, here, in one block, of no layer so that it holds over the utilities
+   (Modern Web Guidance's form-factor-adaptation: touch targets for the input, media queries for what a container cannot know).
+   A fine pointer meets none of it ----- */
+@media (pointer: coarse) {
+  /* the zoom's value and its menu are not drawn: the pinch and the double tap are the zoom (§6.8), and a fixed percentage
+     means nothing on a screen of unknown width (§6.1); the divider that grouped them goes with them. ⌘±
+     stay with a keyboard */
+  [data-zoom], [data-zoom] + .divider { display: none; }
+  /* a display the host's window cannot show is not drawn (DisplaySwitch's data-off): its reason is a hover's tooltip, which
+     a finger never sees; the switch shows the displays the window can show, the thumb among them (§6.2) */
+  .seg.display > button[data-off] { display: none; }
+  .seg.display { --i: var(--at-shown, 0); --n: var(--n-shown, 3); }
+  /* every target 44 px, its drawing kept (better-accessibility's hit areas; the segments', the swatches' and the sheet's rows
+     are the kit's, controls.css): a bar's button 30 px, its hit area 7 px round it, and 14 px between the bar's controls so
+     that no two hit areas meet (the bar's 4 px between them made 34 x 44) */
+  header.bar [data-zone] { gap: 14px; }
+  .tbtn::before { inset: -7px; }
+  /* a link in the bar of the id's dress (the id, a host's short link): its 21 px line 44 tall and 7 px each side, as a
+     button's; its margin across none, which keeps its words where its hover's fill is drawn, a finger having no hover (its
+     padding box 4 px into the spacing took 4 px of the contents button's hit area beside it) */
+  .arxiv-id { position: relative; margin-inline: 0; }
+  .arxiv-id::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: -7px; }
+  /* the way back (the pill's first segment, 24 px; its own capsule, 30 px) 44 tall */
+  .back { position: relative; }
+  .back::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
+  /* the capsule's action and close, 24 px: as tall as the capsule (it clips what it holds, for its motion: 34 px, not 44)
+     and 4 px towards each other, the 8 px between them halved */
+  .capsule .chip, .capsule .close { position: relative; }
+  .capsule .chip::before, .capsule .close::before { content: ""; position: absolute; inset: -5px -4px; }
+  /* a highlight's swatches 28 px apart: 16 + 28, their 44 px hit areas meeting none */
+  [data-swatches] { gap: 28px; }
+  /* the language list in its sheet: eight rows and a half of 44 px, the half saying there is more */
+  .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
+  /* the page is read out, not typed (§6.4): the pill shows the page and the count, its field's hidden copy drawn as the
+     page's digits, and the way back when there is one; its arrows and its field are not drawn, so that nothing in it that
+     does nothing takes the focus (§6.4: stepping by an arrow is a desk's idiom, and the field was the door of iOS Safari's
+     focus zoom). Its words 10 px from its ends, the way back's own padding where it
+     leads */
+  .pill > button:not(.back), .pill input { display: none; }
+  .pill .field > .digits { visibility: visible; }
+  .pill { padding-inline: 8px 5px; }
+  .pill[data-held] { padding-inline-start: 3px; }
+  /* travel is the scroll indicator's (§6.5): its thumb a handle of 44 px from the pane's edge, taking a finger while it is
+     shown (the pane scrolling, §6.5's showing rule) and while it is dragged, never at rest, where the pane's edge is the page's to
+     scroll; while dragged the page it stands at is read beside it, digits alone */
+  .indicator { pointer-events: none; }
+  .indicator[data-drag], .indicator[data-drag] i, .indicator[data-live]:not([data-zoomed]) i { pointer-events: auto; }
+  .indicator i::before { content: ""; position: absolute; inset-block: min(0px, (100% - 44px) / 2); inset-inline: -35px -5px; }
+  .indicator[data-drag] i .at { display: block; }
+}
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */
 @media (forced-colors: active) {
@@ -329,6 +396,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .tbtn[aria-disabled="true"] { color: GrayText; }
 }
 @keyframes thumb { from { translate: 0 0; } to { translate: 0 calc(var(--track, 100px) - var(--thumb, 40px)); } }
+/* the scroll indicator runs its own drag (§6.5, ScrollIndicator.tsx): a finger's on its thumb is its own, not the browser's
+   pan, which cancelled it after two moves. Out of the components' layer: the reader's own pan-only rule (styles.ts) is of no
+   layer, and would win over a layer's */
+.indicator { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .pill, .indicator { transition: none; } }
 @keyframes capsule-in { from { opacity: 0; translate: 0 10px; scale: 0.96; } }
 @keyframes capsule-out { to { opacity: 0; translate: 0 6px; } }

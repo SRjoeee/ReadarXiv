@@ -46,9 +46,11 @@ describe('the reader\'s style sheet (the interface review, 2026-09-26)', () => {
       const reader = readFileSync(join(import.meta.dirname, own), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
       expect(reader, own).not.toMatch(/@import[^;]*ui\.css/)
     }
-    expect(all.filter(r => /\[role="(listbox|menu)"\]/.test(r.selector) && /max-height/.test(r.body)).map(r => r.selector)).toEqual(['.pop .search ~ [role="listbox"]'])
+    expect(all.filter(r => /\[role="(listbox|menu)"\]/.test(r.selector) && /max-height/.test(r.body)).map(r => r.selector)).toEqual(['.pop .search ~ [role="listbox"]', '.pop[data-sheet] .search ~ [role="listbox"]'])
     // 30 px rows (controls.css .pop .item): eight whole and the half that says there is more
     expect(ruleOf(all, '.pop .search ~ [role="listbox"]', ['@layer components'])).toEqual({ 'max-height': `${8.5 * 30}px`, overflow: 'auto', 'overscroll-behavior': 'contain', 'scrollbar-width': 'none' })
+    // and in its sheet under a finger, its rows 44 px (PDF-READER §6.7): the same eight and a half
+    expect(ruleOf(all, '.pop[data-sheet] .search ~ [role="listbox"]', ['@media (pointer: coarse)'])).toEqual({ 'max-height': 'calc(8.5 * 44px)' })
   })
 
   it('leaves a text field\'s ring, and the active option\'s beside it, to the keyboard: a click shows the caret', () => {
@@ -68,11 +70,12 @@ describe('the reader\'s style sheet (the interface review, 2026-09-26)', () => {
     expect(all.find(r => r.selector === '.capsule .words')?.body).toMatch(/line-height: 17px;/)
   })
 
-  it('closes the bar\'s zones up in a narrow window: 8 px below 400 px, 6 px below 360 px with the trail\'s dividers gone (the maintainer, 2026-10-04)', () => {
+  it('closes the bar\'s zones up in a narrow window: 8 px below 400 px, 6 px below 360 px, the trail\'s dividers gone below 500 px with the controls they grouped (the maintainer, 2026-10-04; the phone review, 2026-11-30)', () => {
     const at = (query: string, selector: string) => all.find(r => r.selector === selector && r.within.includes(query))?.body.trim()
     expect(at('@media (width < 400px)', 'header.bar')).toBe('gap: 8px;')
     expect(at('@media (width < 360px)', 'header.bar')).toBe('gap: 6px;')
-    expect(at('@media (width < 360px)', '[data-zone="trail"] > .divider')).toBe('display: none;')
+    const below500 = all.find(r => r.within.includes('@media (width < 500px)') && r.selector.split(',').map(x => x.trim()).includes('[data-zone="trail"] > .divider'))
+    expect(below500?.body.trim()).toBe('display: none;')
     // one specificity, so the cascade is the source's order: the base gap, then 400 px, then 360 px, which must win below it
     const order = (query?: string) => all.findIndex(r => r.selector === 'header.bar' && (query ? r.within.includes(query) : r.within.length === 0))
     const [base, below400, below360] = [order(), order('@media (width < 400px)'), order('@media (width < 360px)')]

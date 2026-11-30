@@ -1,10 +1,10 @@
-// A crop's region on each pane (preview/crop.ts regionOf; link previews' §3.2, L12): the target's box on A on the left and on a
-// right page not laid; on a laid right page, that box widened by the extent of every member laid there whose lines on A stand
+// A crop's region (preview/crop.ts regionOf; link previews' §3.2, L12): the target's box on A where the crop is drawn as the
+// original; drawn from the laid pages, that box widened by the extent of every member laid there whose lines on A stand
 // inside it (a float's translated caption, longer than the original's); a section's window runs on to the next page and fades
 // at its foot (the one fade); a figure, a table, a display never fade. A section's window joined over a break (docs/PDF-READER.md
 // §20.7, the seam): each part holds its lines whole as the pane draws them, and the two parts stand as their lines would in one
-// column. And the content made of it (contentOf over stand-ins): a far right page warmed (laid and drawn off the view) before
-// it is cut; a crop that cannot be drawn shows no preview.
+// column. And the content made of it (contentOf over stand-ins): a laid right page's drawing read wherever it stands before
+// it is cut; a crop that cannot be drawn shows no preview; the right's in one language (every page laid, or the original whole).
 import type { Part, Placed, Target } from '@readarxiv/format'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '../../src/compose/page.ts'
@@ -66,7 +66,7 @@ const laid = (extent: [number, number, number, number]): Page => ({
 
 describe('regionOf', () => {
   it('the right’s region of a laid float widens by its translated caption’s extent', () => {
-    const r = regionOf(FIG, 'right', only(3, laid([60, 380, 560, 420]), part))
+    const r = regionOf(FIG, only(3, laid([60, 380, 560, 420]), part))
     expect(r.box).toEqual([60, 380, 560, 700])
     expect(r.fade).toBe(false)
   })
@@ -76,20 +76,19 @@ describe('regionOf', () => {
     const tight: Target = ['"figure.1"', 'float', 3, 4, [72, 400, 540, 700]]
     const cap = placed(4, [line(410, 100, 500), line(400, 100, 300)])
     const p: Part = { ...part, flows: [[cap, para]] }
-    const r = regionOf(tight, 'right', only(3, laid([100, 396, 500, 420]), p))
+    const r = regionOf(tight, only(3, laid([100, 396, 500, 420]), p))
     expect(r.box[1]).toBe(396)
   })
-  it('a page not laid crops the target’s box alone, and so does the left', () => {
-    expect(regionOf(FIG, 'right', only(3, null, part)).box).toEqual(FIG[4])
-    expect(regionOf(FIG, 'left', only(3, laid([60, 380, 560, 420]), part)).box).toEqual(FIG[4])
+  it('a page not laid crops the target’s box alone', () => {
+    expect(regionOf(FIG, only(3, null, part)).box).toEqual(FIG[4])
   })
   it('a section runs on to the next page and fades', () => {
-    const r = regionOf(SEC, 'left', only(3, null, null))
+    const r = regionOf(SEC, only(3, null, null))
     expect(r.next).toEqual([4, [72, 700, 300, 740]])
     expect(r.fade).toBe(true)
   })
   it('a display never fades', () => {
-    expect(regionOf(EQ, 'right', only(3, null, null)).fade).toBe(false)
+    expect(regionOf(EQ, only(3, null, null)).fade).toBe(false)
   })
 })
 
@@ -191,7 +190,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 describe('regionOf: a section’s window joined over a break', () => {
   it('the left: the part before holds its last line down to its depth, and the two stand one pitch apart (the member going on: its lead)', () => {
     const p10 = para10(true)
-    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p10])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p10])))
     // (its last line's descenders, under TeX's foot, are the part's)
     expect(r.box).toEqual([72, 97.92, 540, 140])
     expect(r.next).toEqual([4, [72, 600, 540, 727.25]])
@@ -201,10 +200,10 @@ describe('regionOf: a section’s window joined over a break', () => {
   it('a new paragraph after the break: the paragraph’s own separation (its room’s sep), not its lines’ pitch', () => {
     const p10 = para10(false, { below: 0, sep: 16.39 })
     const p11 = member(11, [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 708, 7.25, 2.08)])
-    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p11])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p11])))
     expect(r2(r.seam ?? 0)).toBe(r2(16.39 - 2.08 - 7.25))
     // (no separation stated: its lines' own pitch)
-    const q = regionOf(RUNS, 'left', at(partsOf(para10(false), [p11])))
+    const q = regionOf(RUNS, at(partsOf(para10(false), [p11])))
     expect(r2(q.seam ?? 0)).toBe(2.67)
   })
   it('the right: each part widened by what its translation draws, the part after too; a line standing in the window by its measure though its ink overhangs it', () => {
@@ -221,7 +220,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       // (on page 4 its first line rises over A's top, to 729.4)
       [4, laidOn(4, [[10, [72, 704, 541, 729.4]]])],
     ])
-    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p10]), laid))
+    const r = regionOf(RUNS, at(partsOf(p10, [p10]), laid))
     expect(r.box).toEqual([71, 96.5, 545, 141.2])
     expect(r.next).toEqual([4, [72, 600, 541, 729.4]])
     // (12 less the 3.5 the part before holds under its baseline and the 9.4 the part after holds over its own: nothing between,
@@ -235,7 +234,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       [720, 72, 541, [72, 716, 541, 729.4]],
       [590, 70, 560, [70, 570, 560, 600]],
     ])
-    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p11]), new Map([[4, m11]])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p11]), new Map([[4, m11]])))
     expect(r.next).toEqual([4, [72, 600, 540, 729.4]])
   })
   it('the right, a paragraph going on in the next column of its page: the part after’s head is its first line’s there, never the member’s one box, whose top is its lines in the column before (two reviewers on #718)', () => {
@@ -258,7 +257,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       [260, 312, 540, [312, 257, 540, 270]],
       [248, 312, 540, [312, 245, 540, 258]],
     ])
-    const r = regionOf(COL, 'right', at(parts, new Map([[4, m10]])))
+    const r = regionOf(COL, at(parts, new Map([[4, m10]])))
     expect(r.next).toEqual([4, [312, 140, 540, 270]])
     expect(r.box[1]).toBe(97)
   })
@@ -275,7 +274,6 @@ describe('regionOf: a section’s window joined over a break', () => {
     ])
     const r = regionOf(
       RUNS,
-      'right',
       at(
         partsOf(p10, [p10]),
         new Map([
@@ -297,7 +295,6 @@ describe('regionOf: a section’s window joined over a break', () => {
     ])
     const r = regionOf(
       RUNS,
-      'right',
       at(
         partsOf(p10, [p10]),
         new Map([
@@ -310,10 +307,10 @@ describe('regionOf: a section’s window joined over a break', () => {
     // (14.2 less the 2.6 under 112 and the 9.8 over 720)
     expect(r2(r.seam ?? 0)).toBe(1.8)
     // (on the left the slot is A's line, drawn: the part keeps it)
-    expect(regionOf(RUNS, 'left', at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
+    expect(regionOf(RUNS, at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
   })
   it('a crop that joins nothing has no seam, and its box is the target’s on the left', () => {
-    const r = regionOf(FIG, 'left', only(3, null, part))
+    const r = regionOf(FIG, only(3, null, part))
     expect(r.seam ?? 0).toBe(0)
     expect(r.box).toEqual(FIG[4])
   })
@@ -334,13 +331,27 @@ describe('cropContent', () => {
       async (_n: number, _box: [number, number, number, number], _scale: number, _signal: AbortSignal) => o.region,
     )
     const original = vi.fn(async (_n: number, _box: unknown, _scale: number, _signal: AbortSignal) => o.original)
+    /** the composer's generation (a target or the toggles changed: another) */
+    const gen = { now: 1 }
+    /** the pages laid now (default: what the stand-in's lay answers) */
+    let laidNow = (_n: number): Page | null => o.laid
     return {
       lay,
       region,
       original,
+      gen,
+      committed: (f: (n: number) => Page | null) => {
+        laidNow = f
+      },
       deps: {
         scale: () => 1,
-        composer: () => ({ lay, region }),
+        composer: () => ({
+          lay,
+          region,
+          generation: () => gen.now,
+          laid: (n: number) => laidNow(n),
+          muted: () => false,
+        }),
         part: async () => part,
         original,
         words: () => words,
@@ -353,7 +364,7 @@ describe('cropContent', () => {
     el.className = 'seg'
     return el
   }
-  it('a laid right page is laid, then cut from its drawing by the composer, wherever that drawing stands', async () => {
+  it('a laid right page is cut from its drawing by the composer (its commit asked of the composer’s lay before the drawing is read), wherever that drawing stands', async () => {
     const s = stand({ laid: laid([60, 380, 560, 420]), region: seg(), original: null })
     const c = await cropContent(
       FIG,
@@ -375,16 +386,6 @@ describe('cropContent', () => {
     expect(c?.el.getAttribute('aria-label') ?? c?.el.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Figure 1: keep on screen',
     )
-  })
-  it('a right page not laid shows what the pane shows for it: the original’s drawing, never waiting for a translation', async () => {
-    const s = stand({ laid: null, region: null, original: seg() })
-    const c = await cropContent(
-      FIG,
-      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
-      s.deps,
-    )
-    expect(s.original).toHaveBeenCalled()
-    expect(c).not.toBeNull()
   })
   it('a crop that cannot be drawn shows no preview, and is asked again at the next hover (nothing remembered)', async () => {
     const o = { laid: laid([60, 380, 560, 420]), region: null as HTMLElement | null, original: null }
@@ -459,6 +460,109 @@ describe('cropContent', () => {
     expect(z?.segs).toBe(2)
     expect(z?.size(1).height).toBeCloseTo(59 + Math.ceil((128.75 * 4) / 3) + gap, 3)
     expect(z?.extent.height).toBeCloseTo(((43.58 + 128.75 + 1.17) * 4) / 3, 6)
+  })
+  // ---------------------------------------------------------------- one language a card (docs/PDF-READER.md §20.7)
+  /** a section's window over pages 3 and 4 on the right, each page laid where `laid` holds it: the pages drawn by the composer
+   *  (`region`) and those drawn as arXiv's (`original`), at the crop and at a kept panel's redraw */
+  const overTwo = async (laid: Map<number, Page>) => {
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const s = stand({ laid: null, region: null, original: null })
+    s.lay.mockImplementation(async (n: number) => laid.get(n) ?? null)
+    s.committed((n) => laid.get(n) ?? null)
+    s.region.mockImplementation(async () => seg())
+    s.original.mockImplementation(async () => seg())
+    const c = await cropContent(
+      RUNS,
+      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
+    )
+    const drawn = () => ({
+      region: s.region.mock.calls.map(([n]) => n),
+      original: s.original.mock.calls.map(([n]) => n),
+    })
+    return { s, c, drawn }
+  }
+  const both = () =>
+    new Map([
+      [3, laidOn(3, [[10, [72, 96.5, 545, 121]]])],
+      [4, laidOn(4, [[10, [72, 704, 541, 729.4]]])],
+    ])
+  it('the right, every page the target stands on laid: every part cut from the laid pages, none from the original', async () => {
+    const { c, drawn } = await overTwo(both())
+    expect(c?.kind).toBe('crop')
+    expect(drawn()).toEqual({ region: [3, 4], original: [] })
+  })
+  it('the right, one of its two pages not laid: every part is the original’s, none laid, its region the left’s (never a mix)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { c, drawn } = await overTwo(laid)
+    expect(c?.kind).toBe('crop')
+    expect(drawn()).toEqual({ region: [], original: [3, 4] })
+    // (the boxes the left cuts: page 3's laid extents read nowhere)
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const l = stand({ laid: null, region: null, original: null })
+    l.original.mockImplementation(async () => seg())
+    await cropContent(
+      RUNS,
+      { side: 'left', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      { ...l.deps, part: async (n: number) => parts.get(n) ?? null },
+    )
+    const boxes = (calls: unknown[][]) => calls.map(([n, b]) => [n, ...(b as number[]).map(r2)])
+    const { s } = await overTwo(laid)
+    expect(boxes(s.original.mock.calls)).toEqual(boxes(l.original.mock.calls))
+  })
+  it('the right, a target on one page not laid: the original', async () => {
+    const s = stand({ laid: null, region: seg(), original: seg() })
+    const c = await cropContent(
+      FIG,
+      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      s.deps,
+    )
+    expect(c?.kind).toBe('crop')
+    expect(s.region).not.toHaveBeenCalled()
+    expect(s.original).toHaveBeenCalledTimes(1)
+  })
+  it('a crop drawn as the original is drawn again as the original at a kept panel’s zoom, though its pages are laid since; one drawn from the laid pages, from them (never swapped while open)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { s, c, drawn } = await overTwo(laid)
+    // (page 4's translation arrived and laid meanwhile)
+    laid.set(4, both().get(4)!)
+    await c!.zoom!.draw(2, new AbortController().signal)
+    expect(drawn()).toEqual({ region: [], original: [3, 4, 3, 4] })
+    expect(s.lay).not.toHaveBeenCalled()
+    const t = await overTwo(both())
+    await t.c!.zoom!.draw(2, new AbortController().signal)
+    expect(t.drawn()).toEqual({ region: [3, 4, 3, 4], original: [] })
+  })
+  it('a kept crop drawn from the laid pages, its page let go since (laid again for a row stated otherwise, the keep’s bound): at a zoom its pages are laid again before their drawing is read (a reviewer on #723)', async () => {
+    const { s, c } = await overTwo(both())
+    // (the composer's region: a drawing only of a page committed now; its lay commits it again)
+    const held = new Set([3, 4])
+    s.lay.mockImplementation(async (n: number) => {
+      held.add(n)
+      return both().get(n) ?? null
+    })
+    s.region.mockImplementation(async (n: number) => (held.has(n) ? seg() : null))
+    held.clear()
+    expect(await c!.zoom!.draw(2, new AbortController().signal)).not.toBeNull()
+  })
+  it('a kept crop drawn from the laid pages of one generation is never drawn from another’s (another target, the toggles): it keeps what it shows (a reviewer on #723)', async () => {
+    const { s, c } = await overTwo(both())
+    const read = s.region.mock.calls.length
+    s.gen.now = 2
+    expect(await c!.zoom!.draw(2, new AbortController().signal)).toBeNull()
+    expect(s.region.mock.calls.length).toBe(read)
+  })
+  it('the right, the hover lays nothing: a target one page of which is not laid is the original whole at once, no lay asked of the composer (the lead’s rule, 2026-11-30)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { s: st, c } = await overTwo(laid)
+    expect(c?.kind).toBe('crop')
+    expect(st.lay).not.toHaveBeenCalled()
+    expect(st.original.mock.calls.map(([n]) => n)).toEqual([3, 4])
   })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })

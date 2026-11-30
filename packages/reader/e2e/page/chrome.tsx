@@ -19,6 +19,7 @@ import {
   type Reader,
   type ReaderController,
   type ReaderState,
+  type SessionEvent,
   type Slots,
   type StateWords,
   ToolbarButton,
@@ -50,6 +51,28 @@ interface Options {
   inks?: boolean
   /** these pages laid with nothing: the right shows them as arXiv's, its own page view with PDF.js's links */
   unlaid?: number[]
+  /** these pages' translation drawn in a face of their own, `late`, which no other page draws (the stand-in typesetter never
+   *  waits for a face; the reader's own waits for each CJK slice a page's text needs): their lay waits for it, once their rows
+   *  are in, until it is in the document; its file the harness's `/fonts/late.ttf`, which a check may hold */
+  late?: number[]
+  /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
+  languages?: boolean
+  /** the display the stored preferences hold at the open (none: the defaults') */
+  display?: Prefs['display']
+  /** whether the stored preferences scroll the sides together at the open (none: the defaults') */
+  sync?: boolean
+}
+
+/** a host's target languages, each by its own name */
+const HOST_LANGUAGES: Parts['languages'] = {
+  name: (tag) => ({ de: 'Deutsch', fr: 'Français', es: 'Español' })[tag] ?? tag,
+  tag: (tag) => tag,
+  items: (current) =>
+    [
+      ['de', 'Deutsch'],
+      ['fr', 'Français'],
+      ['es', 'Español'],
+    ].map(([id, name]) => ({ id: id as string, name: name as string, keywords: '', selected: id === current })),
 }
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
@@ -89,7 +112,10 @@ interface Fixture {
 const FACES = {
   sans: { src: '/pdfjs/6.3.289/standard_fonts/LiberationSans-Regular.ttf', fallback: 'sans-serif' },
   cjk: { local: 'Songti SC', fallback: '"STSong", "Noto Serif CJK SC", serif' },
+  late: { src: '/fonts/late.ttf', fallback: 'sans-serif' },
 }
+/** whether the face `late` is in the document (faces.ts names its family `axt-<reader>-late`) */
+const lateIn = () => [...document.fonts].some((f) => /-late"?$/.test(f.family) && f.status === 'loaded')
 
 /** a sign as drawn, by its shapes' attributes: the checks name the capsule's and the cards' signs by it */
 const signOf = (node: typeof Info) => JSON.stringify(node.map(([, a]) => a))
@@ -98,6 +124,8 @@ const SIGNS = { info: signOf(Info), clock: signOf(Clock), alert: signOf(CircleAl
 const c = {
   reader: null as Reader | null,
   controller: null as ReaderController | null,
+  /** the session's events told to the chrome, as the reader tells them (a check's own: a page of a count no fixture has) */
+  emit: null as ((e: SessionEvent) => void) | null,
   /** the sign an element's own icon draws (its first svg child), by name; null where it is none of these */
   signOf(el: Element | null) {
     const svg = el?.querySelector(':scope > svg')
@@ -109,6 +137,8 @@ const c = {
   },
   /** what the chrome's state was, a row each time one of these changed (the checks read what came before what) */
   trail: [] as Record<string, unknown>[],
+  /** the stand-in typesetter's lays of each page (a page laid twice is laid here twice) */
+  lays: {} as Record<number, number>,
   /** what the host's own controls were pressed for, and the preferences' writes the reader asked of the host */
   clicked: [] as string[],
   writes: [] as Partial<Prefs>[],
@@ -131,6 +161,8 @@ const c = {
     document.documentElement.lang = ui
     const prefs: Prefs = {
       ...DEFAULTS,
+      ...(o.display ? { display: o.display } : {}),
+      ...(o.sync !== undefined ? { sync: o.sync } : {}),
       target,
       ui,
       bands: [
@@ -175,13 +207,28 @@ const c = {
           parts,
         )
         const kept = o.inks ? inked(laid, 1) : laid
-        const unlaid = new Set(o.unlaid ?? [])
-        return unlaid.size
-          ? (part: Part, rows: Parameters<typeof kept>[1]) =>
-              unlaid.has(part.page)
-                ? { page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }
-                : kept(part, rows)
-          : kept
+        const unlaid = new Set(o.unlaid ?? []),
+          late = new Set(o.late ?? [])
+        c.lays = {}
+        return (part: Part, rows: Parameters<typeof kept>[1]): ReturnType<typeof kept> => {
+          c.lays[part.page] = (c.lays[part.page] ?? 0) + 1
+          if (unlaid.has(part.page)) return { page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }
+          const p = kept(part, rows)
+          if (!late.has(part.page) || p.wait.rows.length || lateIn()) return p
+          // (its rows in, its face not: waiting for it, as a page of the reader's own typesetter waits for its slices)
+          return {
+            ...p,
+            wait: { rows: [], faces: [['late', 'x']] },
+            members: p.members.map((l) => ({
+              ...l,
+              state: 'waiting',
+              off: 0,
+              lines: [],
+              lit: { left: l.lit.left, right: l.lit.left, own: l.lit.own },
+            })),
+            links: [],
+          }
+        }
       },
     }
     const controller = createController({
@@ -194,6 +241,7 @@ const c = {
           panes: { left: chrome.left, right: chrome.right },
         })
         c.reader = reader
+        c.emit = chrome.emit
         let told: ReaderState | null = null
         const tell = () => {
           const s = reader.state()
@@ -252,6 +300,7 @@ const c = {
       ...(o.slots ? { slots: hostSlots(controller) } : {}),
       ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
+      ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site
         ? {
             signs: 'by-state' as const,

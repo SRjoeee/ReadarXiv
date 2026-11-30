@@ -17,11 +17,15 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** a pointer event as a browser sends it: bubbling, so that React (which listens at its root) hears it; React makes its
- *  enter and leave out of over and out */
-const pointer = (target: Element, type: 'pointerover' | 'pointerout' | 'pointerdown') =>
+/** a pointer event as a browser sends it, a mouse's unless `kind` says otherwise: bubbling, so that React (which listens at
+ *  its root) hears it; React makes its enter and leave out of over and out */
+const pointer = (target: Element, type: 'pointerover' | 'pointerout' | 'pointerdown', kind = 'mouse') =>
   target.dispatchEvent(
-    new MouseEvent(type, { bubbles: true, relatedTarget: type === 'pointerout' ? document.body : null }),
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerType: kind,
+      relatedTarget: type === 'pointerout' ? document.body : null,
+    }),
   )
 const mount = (props: Partial<Parameters<typeof ToolbarButton>[0]> = {}) =>
   mountElement(createElement(ToolbarButton, { label: '放大', hint: '⌘ +', onClick: () => {}, ...props }, 'x'))
@@ -54,6 +58,22 @@ describe("a toolbar button and its tooltip (the reader's design, §6.1, §13)", 
       pointer(button, 'pointerout')
     })
     expect(isOpen(tip)).toBe(false)
+  })
+
+  it("a finger's or a pen's touch arms no tooltip: the hover's wait is a mouse's alone (a tap left a pill arrow's tip standing in WebKit)", async () => {
+    const { container } = await mount()
+    const button = container.querySelector('button')!,
+      tip = container.querySelector('[popover]')
+    vi.useFakeTimers()
+    for (const kind of ['touch', 'pen']) {
+      await act(async () => {
+        pointer(button, 'pointerover', kind)
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(600)
+      })
+      expect([kind, isOpen(tip)]).toEqual([kind, false])
+    }
   })
 
   it('shows it at once on keyboard focus, not on a press', async () => {

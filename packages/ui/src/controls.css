@@ -47,8 +47,9 @@
      the same inset at both ends, the same in every menu */
   .pop .item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
   .pop .item[data-active] { background: var(--fill); }
-  /* the item the keyboard moves is the focus (aria-activedescendant), and carries the ring a focused control does */
-  .pop :is([role="menu"], [role="listbox"]):focus-visible .item[data-active],
+  /* the item the keyboard moves is the focus (aria-activedescendant), and carries the ring a focused control does: the
+     keyboard's alone, as its search's (WebKit rang the checked row after a tap) */
+  html:not([data-axt-pointer]) .pop :is([role="menu"], [role="listbox"]):focus-visible .item[data-active],
   html:not([data-axt-pointer]) .pop .search:focus-visible ~ [role="listbox"] .item[data-active] { outline: 2px solid var(--focus); outline-offset: -2px; }
   .pop .item[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
   .pop .item .hint { margin-inline-start: auto; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -61,6 +62,30 @@
   /* out of reach (the reader's settings that cannot be read): greyed, and the pointer says nothing is there to press */
   .switch[aria-disabled="true"], .swatch[aria-disabled="true"] { opacity: 0.45; cursor: default; }
   .swatch[aria-pressed="true"]:not(:focus-visible) { outline: 1.5px solid var(--line-strong); outline-offset: 2px; }
+  /* under a finger (the primary pointer coarse; Modern Web Guidance's form-factor-adaptation: 44 px targets on a touch
+     screen, a pseudo-element's hit area where the drawing stays, none meeting another): a sheet's rows 44 px, its rows being
+     its targets (Popover's data-sheet: the reader's menus under a finger); a segment 44 tall by its hit area, across its own
+     width (segments touch: no hit area may take a neighbour's), the first and the last grown outward to 44; a swatch 44 x 44
+     by its hit area. The targets are the reader's chrome's (`.chrome`, `.pop[data-sheet]`): the popup and the settings page
+     are not drawn under a finger here. The search field's 16 px is every menu's */
+  @media (pointer: coarse) {
+    /* a touch screen's: set at 16 px and drawn at the menu's 13 (iOS Safari zooms the whole page when a field under 16 px takes
+       the focus, and never back: better-typography's inputs at 16 px, its transform's recipe), scaled by 13 / 16 from its
+       top-left corner, its box, its padding, its corners and its ring grown by the inverse and its margins taking back what
+       it grew, so that it is drawn and laid out where and as it is under a mouse; its own width none of the menu's, which the
+       16 px field's own had widened (WebKit; Chromium with Linux's faces): a width of 0 grown to the menu's by its minimum, a
+       share of the menu's width once it is laid out, and contain */
+    .pop .search { contain: inline-size; width: 0; min-width: calc(100% / 0.8125); height: calc(30px / 0.8125); margin-block-end: calc(4px + 30px - 30px / 0.8125); margin-inline-end: calc(100% - 100% / 0.8125); padding: 0 calc(10px / 0.8125); border-radius: calc(8px / 0.8125); font-size: 16px; outline-width: calc(2px / 0.8125); transform: scale(0.8125); transform-origin: 0 0; }
+    .pop[data-sheet] .item, .pop[data-sheet] .row { height: 44px; }
+    /* the sheet itself, which takes the focus when a pointer opens it (Popover): no ring of its own; its controls are the keyboard's to ring */
+    .pop[data-sheet]:focus { outline: none; }
+    .pop[data-sheet] .item.two { min-height: 44px; }
+    .chrome .seg > button::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
+    .chrome .seg > button:first-of-type::before { inset-inline-start: min(0px, 100% - 44px); }
+    .chrome .seg > button:last-of-type::before { inset-inline-end: min(0px, 100% - 44px); }
+    .chrome .swatch { position: relative; }
+    .chrome .swatch::before { content: ""; position: absolute; inset: -14px; }
+  }
 }
 /* The controls the pages add (docs/UI.md), every measure the approved prototypes' (the popup's and the settings
    page's). Each class compounds with its control's own, so
