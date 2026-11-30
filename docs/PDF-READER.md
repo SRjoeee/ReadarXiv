@@ -192,9 +192,11 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
   give way; ⌘± and the pinch stay), so that the bar holds at 320 px (the interface review; the maintainer,
-  2026-09-26). Narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the
-  trail's last divider goes too, so that the bar holds at 320 px with a control more in its lead, as the website's home bar
-  has (the maintainer, 2026-10-04; `packages/reader/src/chrome/reader.css`). When the
+  2026-09-26), and the trail's last divider goes with the controls it grouped, the zoom's value and the options left with
+  no line between them (the phone review, 2026-11-30, finding 9: it had stood between them from 360 to 500 px). Narrower
+  still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, so that the bar holds at 320 px with
+  a control more in its lead, as the website's home bar has (the maintainer, 2026-10-04;
+  `packages/reader/src/chrome/reader.css`). When the
   document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
@@ -268,7 +270,8 @@ Buttons are 30 × 30 with a 7 px radius and a hit area grown to the bar's height
 and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a touch screen it latched after a tap).
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
-after 500 ms of hover, at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
+after 500 ms of a mouse's hover (a finger's or a pen's touch arms none: WebKit left a pill arrow's standing after a tap,
+the phone review's finding 11), at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
 place near the window's edge); the shortcut, or the value the button shows, in a lighter `kbd` after the words. The
 zoom's value, the language and the service are labelled by what is on them — the value first, then their words, hidden
 (83% 缩放比例, 简体中文 译为: WCAG 2.5.3, by `aria-labelledby`). 设置 is a link, opened in a new tab. The bar is the page's banner: each control a Tab stop of its own (an
@@ -380,7 +383,33 @@ the extension's reader passes none (its narrow window keeps §5's rule).
 ### 6.4 The page pills
 
 One per pane at its bottom centre (EmbedPDF's idea, the maintainer: 「把页码直接放在PDF显示区中间会更好」), a 30 px
-capsule on the floating surface: ‹ · the page number (an input, 3.2 ch, select-all on focus) · / total · ›.
+capsule on the floating surface: ‹ · the page number (an input as wide as its digits, select-all on focus) · / total · ›.
+
+- **The field is as wide as the digits it holds** (the owner's report, 2026-11-30: page 10 read "1C / 23" on his iPhone),
+  for one digit to four, in the face and weight it draws them in, on every platform: its value is drawn again in the same
+  cell, hidden, and sizes the field; the input lies over it and fills it, 2 px of padding a side its own and no look of the
+  platform's (`appearance: none`). An empty field keeps one digit's room for its caret. Tabular figures (the pill's), so it
+  holds one width while the page changes within a count of digits; the total after the slash is its own text's width.
+  **Why**: a width of 3.2 ch held the platform's own padding too. Measured 2026-11-30 at 12 px, weight 500, SF Pro, with
+  the harness's built sheet: the field 24.88 px; its content box 20.88 px in Chromium and Firefox (2 px a side) and 22.88 px
+  in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
+  platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
+  theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
+- **On a touch screen the field is set at 16 px and drawn at 12** (the phone review, 2026-11-30, finding 3): iOS Safari
+  zooms the whole page when a field under 16 px takes the focus, and does not zoom back, the owner's report by another door.
+  The field is 16 px and scaled by 12 / 16 about its end, its box, padding and ring grown by the inverse
+  (`@media (pointer: coarse)`; better-typography's transform recipe, the look kept, never the viewport's zoom capped); the
+  field draws its fill and its hidden copy at 12 px its width, and its digits stand from the field's start with the room to
+  its end (a face's 16 px digits scaled are not its 12 px ones: SF Pro's a third of a pixel narrower, Linux's 0.02 px wider
+  over three digits, which the hosted run's field had cut). The language list's search takes the same (§6.7). Measured
+  (harness, Chromium and WebKit with touch): the computed size 16 px, the surface where a mouse's screen draws it within
+  0.5 px and the ink within 1 (a face's spacing at 16 px is not its 12's scaled: 0.57 px over the search's placeholder in
+  WebKit, a third of a pixel over two digits, which the field starts where its copy starts). Emulation cannot show the
+  focus zoom itself: a real iPhone confirms it.
+- **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
+  middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
+  joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
+  the visit (the pill is held shown while there is a way back).
 
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a
@@ -402,12 +431,15 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   at once, with no fade, from the zoom's first Ctrl-wheel over the pages or its first change of scale, whatever asked
   it: a pinch, a key, the menu or a fit. A scroll shows its pane's handle again once the reader's own input has come since
   the zoom's last change of scale: a wheel without Ctrl, a key other than the zoom's, a touch, a press anywhere (a
-  link, the contents, the page pill). The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
+  link, the contents, the page pill); two fingers' own touches come before their pinch's first change of scale, so its
+  commit leaves the handles hidden. The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
   panes' level once the zoom settles, a glide's end 150 ms or more on) and leave them hidden; a scroll begun at once after a
   step shows from its first frame. The handle comes back already at its length and place, on the auto-hide timing above; a
   press on it shows it too, so its drag always works, and so does the pointer resting on it.
 - The thumb drags (the pane follows; the other side follows through sync as for any scroll); a press on the track turns a
-  screen towards it. A press on an indicator makes its pane the leading side, as a press in the pane does.
+  screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
+  surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
+  after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
 - The thumb's position is a CSS scroll-driven animation on the pane's scroll timeline (`scroll-timeline` on the
   scroller, `timeline-scope` on the pane): it moves on the compositor, and no script runs while scrolling. Script sets
   only its length, in the frame the pane's size or its pages' height changes: a ResizeObserver over the pane and over the
@@ -622,7 +654,13 @@ The states are §8's.
   list (a tablet with a keyboard attached) moves into the field and goes on the end of the search. The primary pointer
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
-  into. The extension's popup and settings page draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+  into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
+  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. Its own width is none of the menu's there
+  (a width of 0 grown to the menu's by its minimum): the 16 px field's own had widened the menu, in WebKit and in Chromium
+  with Linux's faces, by 10 to 13 px. The extension's popup and settings page
+  draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+- A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
+  made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
 - 翻译服务: the same list and labels as the popup's service menu. Its check and the button's value are the translator the
   reader asks first (UI.md S-P-46): Google's until the reader picks one (DESIGN §8.5), then the pick; the popup checks the
   stored one, Microsoft until a pick.
@@ -631,10 +669,14 @@ The states are §8's.
 ### 6.8 Pinch zoom
 
 A trackpad pinch (or Ctrl with the wheel) over the pages zooms both panes together around the pointer, as EmbedPDF
-does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. While
+does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. Two
+fingers on a touch screen over the pages zoom them through the same path, by the ratio of their spread, about the point
+between them, which carries the point they came down over with it: what is under the fingers stays under them. While
 the fingers move the pinch is shown by transform; `PINCH_COMMIT_MS` (200 ms) after its last step it is committed: the scale
 written once (`updateScale({ scaleFactor, drawingDelay: 0 })`), both panes put, the pages drawn once. The browser's own zoom
-is taken only over the pages. The overlays follow the pinch exactly (§10.1).
+is never the reader's: a zoom wheel's default is prevented over the pages, and a touch's page zoom is refused everywhere in
+the reader, over the pages and over its interface. The overlays follow the pinch exactly (§10.1). The scale the reader states
+(the toolbar's value) is the one the pinch shows, step by step, then its commit's.
 
 - **Only Ctrl makes a wheel a zoom.** A trackpad pinch arrives in Chrome as a wheel event with Ctrl held, and Ctrl with the
   wheel is a mouse's zoom; ⌘ with the wheel is no zoom gesture on macOS. A wheel with ⌘ held is a scroll like any other,
@@ -644,6 +686,42 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   zoom. The keys are unchanged: ⌘ or Ctrl with − and + zoom by a tenth (§7). The reading is one (`zoom-gesture.ts`
   `isZoomWheel`, its factor `wheelStep`): the chrome's pinch zooms the panes by it, a kept panel its own image, and over any
   other preview surface it zooms nothing (§20.7).
+- **Two fingers are the reader's, one is the browser's** (the owner's report of 2026-11-30, from his iPhone:
+  「双指缩放会把整个连同阅读器界面一起缩放，而不是缩放内容」: the page zoomed with the toolbar cut off, or shrank with white around it). The
+  reader declares `touch-action: pan-x pan-y` (styles.ts) on every element of its own: one finger pans as the browser pans it,
+  momentum and all, and two are refused the browser's page zoom, its multi-finger pan and its double tap's zoom (the platform
+  groups the three under `pinch-zoom`, which the reader leaves out). On every element and not on the root alone: WebKit
+  takes up an element's touch-action anew at each scroll container (its style adjuster's `computeEffectiveTouchActions`),
+  where Chromium and Firefox keep an ancestor's refusal of the zoom through it, and the reader holds several (the panes, the
+  contents, a menu's list, a preview's text). Over the pages the two fingers are read as a zoom (`zoom-gesture.ts`
+  `readTouchZoom`, the one reading of a touch zoom; a kept panel's own zoom reads them too, §20.7): the fingers that came down
+  on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
+  ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
+  { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
+  anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
+  that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
+  preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at
+  each of the browser's scroll events). No release of fingers two of which have been down is a tap: a pinch's planted
+  finger lifted first had levelled the other pane to it (the review of #724).
+  **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
+  is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
+  down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
+  events are WebKit's alone, and on a touch screen they mirror the fingers: a kept panel takes them only while no finger is
+  down, so that two fingers zoom it once. **Why passive** (measured 2026-11-30 with Chromium's own touches, CDP
+  `Input.dispatchTouchEvent`): every touch listener of the reader is passive, and the touchmove's is added only while two
+  fingers are down, so that a finger's scroll meets nothing that may hold it. A blocking touchmove added at the first
+  finger's touchstart made the scroll's first move wait on the page (dispatched blocking, the drag's scroll 2,285 px against
+  2,407); PDF.js's own viewer reads a pinch through a blocking touchstart on its container (`TouchManager`, pdfjs-dist
+  6.3.289). Under the reader's touch-action Chromium neither zooms nor pans two fingers (the visual viewport's scale stays 1,
+  the scroll where it was), so their moves need no `preventDefault`. **The guidance's side**: Modern Web Guidance keeps the
+  user's own zoom (typography's "Support user zoom preferences", resizing text to 200 %; text-scale's "the user can still
+  utilize standard manual page zoom or pinch-to-zoom"); the reader takes the page's pinch, its text still resizes by the
+  browser's text size and the system's (nothing here caps the viewport's scale), and Chrome's "Force enable zoom" setting
+  still lets a reader who needs it pinch the page. What a real phone must confirm: that iOS Safari refuses its page zoom
+  under the declaration as Chromium does, and Firefox for Android likewise (neither engine takes two fingers from the
+  suites' Playwright).
 - **No step lays anything out.** From the page boxes read at the gesture's first step, a step works out the layout the
   commit will make at its scale — each page box scaled, the gaps between them not, a page narrower than the view centred,
   the scroll put so that the point under the gesture stays under it, then held within the scroll's ends — and shows it by
@@ -662,7 +740,7 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   other pane, the same place in its view: the same point of the same page while the pair is level), wherever it lies — on a
   page, in the gap between two, beside one: a share of the page box it is level with, or px from its edge where it is
   outside (the gaps and margins do not scale). The pair stays level through the gesture, and its rest finds nothing to level.
-- **The follower stands aside.** A wheel with Ctrl is no scroll input; the pinch's first step ends whatever the
+- **The follower stands aside.** A wheel with Ctrl, or two fingers, is no scroll input; the pinch's first step ends whatever the
   follower moves, calls its rest off (and a zoom's before it still to be levelled: this one's end levels the pair) and holds
   it from binding until the commit; the commit's scrolls are the view's own puts, and the pair is levelled only once the
   zoom settles.
@@ -2624,7 +2702,8 @@ Each before the stage's pull request, on the heaviest demo paper, in a real wind
 - Tooltips on keyboard focus as on hover; everything a pointer does, a keyboard does; focus rings are 2 px `--focus`,
   2 px offset, in the ink, and the keyboard's alone: a text field rings on a click too (the browser's rule), so under
   the pointer a field shows its caret and its fill, and its ring, a Tab away, hugs it (offset 0) so that it crosses no
-  word beside it (`modality.ts`; the maintainer, 2026-09-26).
+  word beside it (`modality.ts`; the maintainer, 2026-09-26). So does a menu's active row and the preview sheet's go-to,
+  each guarded as its neighbours are (the phone review, 2026-11-30, finding 11: WebKit rang them after a tap).
 - The display switch is a radio group (§6.2); the zoom, download and language/service menus are menus or listboxes with
   the shared `Menu`'s fixed keyboard behaviour; the reading options are a dialog, which takes the focus to its first
   control that shows. A popover closes when the focus leaves it for another control, a press on its own button left to
@@ -15171,7 +15250,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **A kept panel's own zoom** (the owner's approved eighth prototype, 2026-11-28: no scrolling inside the panel, one plain
   limit on its size, its place its natural behaviour): a zoom gesture with the pointer on it (§6.8's one reading,
   `zoom-gesture.ts`: Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's `gesturestart`/`gesturechange`/`gestureend`;
-  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page, both
+  two fingers, by their spread about their midpoint, read as the panes read them, `readTouchZoom`, WebKit's gesture events
+  then left unread, which on a touch screen mirror the fingers) zooms its image about the pointer, never the browser's page, both
   ways about the size it opened at, its **default** (the owner's approved ninth prototype, 2026-11-28: before it the opening
   size was the least). From its **least**, the smaller of the default and the size at which its shorter side, its padding
   included, is 96 px (`LEAST_SIDE`, `leastScale`: the × and the chip never meet and the image is still an image; a note's strip

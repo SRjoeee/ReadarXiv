@@ -151,7 +151,9 @@ ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet:
 .axt-reader .axt-sheet-go { flex: 1; height: 46px; margin: 0; border: 0; border-radius: 12px; background: var(--axt-pv-fill); color: var(--axt-pv-ink); font: 500 15px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; transition: scale 150ms ease-out; cursor: pointer; }
 .axt-reader .axt-sheet-go[data-axt-primary] { background: var(--axt-pv-ink); color: var(--raised, #fff); }
 .axt-reader .axt-sheet-go:active { scale: 0.96; }
-.axt-reader .axt-sheet-go:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; }
+/* its ring the keyboard's alone, as the chrome's (the pointer's turn marked on <html>, @readarxiv/ui modality.ts): WebKit rang
+   it after a tap */
+html:not([data-axt-pointer]) .axt-reader .axt-sheet-go:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; }
 @keyframes axt-sheet-in { from { translate: 0 100%; } }
 @keyframes axt-sheet-out { to { translate: 0 100%; } }
 @keyframes axt-fade-in { from { opacity: 0; } }
@@ -174,6 +176,14 @@ ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet:
 `
 
 export const READER_CSS = `
+/* a touch in the reader (docs/PDF-READER.md §6.8): one finger pans, as the browser pans it, its momentum its own; two are never
+   the browser's (no page zoom, no multi-finger pan, no double tap's zoom: touch-action without pinch-zoom, which the platform
+   groups them under), over the pages the reader's own zoom (chrome/pinch.ts) and over the interface nothing. Every element of
+   the reader declares it, not its root alone: WebKit takes up an element's touch-action anew at each scroll container (the
+   panes, the contents, a menu's list, a preview's text), where Chromium and Firefox keep an ancestor's zoom refused through
+   them. Of no weight (:where), so that a surface that runs its own drag says touch-action: none and has it (a kept panel, the
+   scroll indicator) */
+:where(.axt-reader, .axt-reader *) { touch-action: pan-x pan-y; }
 .axt-reader { --axt-green: oklch(0.693 0.17 162.48); --axt-sk: oklch(0.945 0.004 255); --axt-sk-paper: #fff; }
 ${DIMMED} { --axt-sk: oklch(0.275 0.004 255); --axt-sk-paper: rgb(29 29 29); }
 .axt-reader { position: relative; }
