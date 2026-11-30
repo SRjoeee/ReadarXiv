@@ -360,6 +360,7 @@ const R: Locale['R'] = {
   preview: {
     go: '移動',
     search: 'この論文を検索',
+    read: '全文を読む',
     keep: label => `${label}：画面に残す`,
     close: label => `${label}を閉じる`,
     reset: 'サイズをリセット',

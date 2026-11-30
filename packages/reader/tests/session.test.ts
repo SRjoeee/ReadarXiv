@@ -1559,6 +1559,58 @@ describe('the session: preferences that land after the first (the store the one 
   })
 })
 
+describe('the session: the citation file (link previews, phase 2)', () => {
+  const FILE = ref('f'),
+    MOVED = ref('9')
+  /** a ready paper's document naming its citation file (none: names none) */
+  const cited = (rev: number, cites?: Ref) => {
+    const d = ready(rev)
+    return { ...d, layer: { ...d.layer!, ...(cites ? { cites } : {}) } }
+  }
+  it('a document with layer.cites makes the ready layer carry it', () => {
+    const m = machine()
+    m.feed({ i: 'original.opened', t: m.live('original'), pages: 4, bytes: 9 }, { i: 'panes.drawn' })
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(1, FILE) })
+    expect(m.s.layer).toMatchObject({ s: 'ready', cites: FILE })
+    const n = machine()
+    n.feed({ i: 'original.opened', t: n.live('original'), pages: 4, bytes: 9 }, { i: 'panes.drawn' })
+    n.feed({ i: 'paper', t: n.live('link'), doc: cited(1) })
+    expect(n.s.layer).toMatchObject({ s: 'ready', cites: null })
+  })
+  it('a document whose cites moved under the same catalog moves it and reopens nothing', () => {
+    const m = composedNow()
+    const before = m.s.layer
+    const held = [...resources(m.s).keys()]
+    const objects = wanted(m.s)
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(2, FILE) })
+    expect(m.s.layer).toMatchObject({ s: 'ready', cites: FILE, head: HEAD })
+    // (the head not read again, its composed document not opened again, no object asked again)
+    expect(m.s.layer).toMatchObject({
+      catalog: (before as { catalog: Ref }).catalog,
+      composed: (before as { composed: Ticket }).composed,
+    })
+    expect([...resources(m.s).keys()]).toEqual(held)
+    expect(wanted(m.s)).toEqual(objects)
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(3, MOVED) })
+    expect(m.s.layer).toMatchObject({ s: 'ready', cites: MOVED, head: HEAD })
+    // (a document of the same file: the layer as it was)
+    const same = m.s.layer
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(4, MOVED) })
+    expect(m.s.layer).toEqual(same)
+    // (a document that names none: none)
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(5) })
+    expect(m.s.layer).toMatchObject({ s: 'ready', cites: null, head: HEAD })
+    expect([...resources(m.s).keys()]).toEqual(held)
+  })
+  it('a newer catalog carries its own file, or none', () => {
+    const m = composedNow()
+    m.feed({ i: 'paper', t: m.live('link'), doc: cited(2, FILE) })
+    const d = ready(3, ref('c'))
+    m.feed({ i: 'paper', t: m.live('link'), doc: d })
+    expect(m.s.layer).toMatchObject({ s: 'ready', catalog: ref('c'), cites: null, head: null })
+  })
+})
+
 describe('the session: tickets', () => {
   it('drops a stale result of every kind by its ticket', () => {
     const m = composedNow()

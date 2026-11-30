@@ -625,6 +625,12 @@ Records: `lab/pdf/records/layout-marks.md` (historical since 2026-11-13: the ret
 | `lab/pdf/spikes/latex-front.mjs`, `paper-meta.mjs` | Shims onto the engine's modules, for the Node spikes. | — |
 | `lab/pdf/spikes/corpus.mjs`, `corpus-summary.mjs` | To make the corpus (a seeded random draw of a month's submissions: each source and arXiv's PDF, one request every 3.2 s) and its summary, `out/corpus-meta.json`. | The network. |
 
+### The citation rule's pass mark
+
+| File | When to run it | What it needs |
+|---|---|---|
+| `lab/pdf/cites/passmark.mjs` | Before link previews' cited papers ship, and after a change to the rule (`@readarxiv/engine/cite`, `CITE_RULE`) or to what a reference's text is (format's `referenceText`): the rule over a list of papers' bundles against Semantic Scholar's answers, asked as our server asks them, paced, every answer kept; the id truth with the ids hidden, a sample of title ties for a person's read, the file's bytes (`lab/pdf/cites/README.md`). The maintainer alone runs it with the key; without `--key-file` it asks nothing. | Bundles made by `lab/pdf/prepare-back/corpus.sh`, a cache folder; the network and the key only for answers the cache and the seed do not hold. |
+
 ### The reader's browser checks
 
 These open the reader on the demo papers and need no TeX page. `pnpm build` first; each exits non-zero on a failure.

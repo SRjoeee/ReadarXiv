@@ -4,8 +4,9 @@
 // preview before the kept panel, the focus back on the link.
 import type { Target } from '@readarxiv/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cardOf, metaOf } from '../../src/preview/card.ts'
 import { createKeep } from '../../src/preview/keep.ts'
-import { createPreviews } from '../../src/preview/previews.ts'
+import { createPreviews, type PreviewContent } from '../../src/preview/previews.ts'
 import type { Clock } from '../../src/stack/clock.ts'
 
 const FIG: Target = ['"figure.1"', 'float', 1, 3, [72, 400, 540, 700]]
@@ -15,6 +16,7 @@ const words = {
   reset: 'Reset size',
   go: 'Go to',
   search: 'S',
+  read: 'R',
 }
 afterEach(() => {
   document.body.innerHTML = ''
@@ -24,7 +26,7 @@ const flush = async () => {
   for (let i = 0; i < 6; i++) await Promise.resolve()
 }
 
-function setUp() {
+function setUp(made?: () => PreviewContent) {
   let now = 0
   const due: { at: number; f: () => void }[] = []
   const clock: Clock = {
@@ -78,6 +80,7 @@ function setUp() {
     targets: () => new Map([[FIG[0], FIG]]),
     bracket: async () => ({ key: null, boxes: [], foot: null }),
     content: async () => {
+      if (made) return made()
       const button = document.createElement('button')
       button.className = 'axt-pv-keep'
       const img = document.createElement('div')
@@ -101,6 +104,42 @@ function setUp() {
 }
 
 describe('the keyboard', () => {
+  it('Tab from the link reaches the title, then the abstract where it scrolls, then the next link', async () => {
+    // (happy-dom lays nothing out: the abstract's scroller holds more than it shows)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('axt-pv-text') ? 400 : 0
+    })
+    const t = setUp(() => {
+      const c = cardOf({
+        text: 'J. Ba. Quiet rooms. 2016.',
+        search: null,
+        meta: metaOf({
+          unit: 'a'.repeat(64),
+          title: 'Quiet Rooms',
+          authors: ['Ba'],
+          count: 1,
+          year: 2016,
+          arxiv: '1607.06450',
+          doi: null,
+          abstract: 'An abstract of our own, long enough to scroll.',
+          from: ['s2', 's2', 's2', 's2'],
+          by: 'id',
+        }),
+        words,
+      })
+      return { el: c.el, kind: 'card', label: 'Reference 1', described: c.described, fit: c.fit }
+    })
+    t.a.focus()
+    await t.pass(280)
+    const pv = t.shown()!
+    expect(t.a.getAttribute('aria-describedby')).toBe(pv.querySelector('.axt-pv-abs')?.id)
+    t.key('Tab')
+    expect(document.activeElement).toBe(pv.querySelector('a.axt-pv-title'))
+    t.key('Tab')
+    expect(document.activeElement).toBe(pv.querySelector('.axt-pv-text'))
+    t.key('Tab')
+    expect(document.activeElement).toBe(t.b)
+  })
   it('Tab to a link shows its preview; Tab into, through and past it; Shift+Tab back to the link', async () => {
     const t = setUp()
     t.a.focus()

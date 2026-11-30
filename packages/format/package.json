@@ -7,7 +7,8 @@
   "description": "the schema of the bundle and of the documents our server gives a reader, read and write",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./cites": "./src/cites.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -37,6 +37,8 @@ const ADDED: readonly string[] = [
   ]),
   // S-R-34: a kept panel's percentage, named to reset its size (UI.md)
   'R.preview.reset',
+  // S-R-35: the narrow sheet's button for a cited paper with an address (UI.md)
+  'R.preview.read',
 ]
 
 describe('the string catalogue', () => {

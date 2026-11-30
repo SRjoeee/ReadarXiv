@@ -120,6 +120,7 @@ function setUp(o: { narrow?: boolean; contentOf?: (dest: string) => Promise<Prev
       reset: 'Reset size',
       go: 'Go to',
       search: 'Search',
+      read: 'Read the paper',
     }),
     jump: (j) => jumps.push(j),
     open: () => {},
