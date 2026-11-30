@@ -19,6 +19,7 @@ import {
   type Reader,
   type ReaderController,
   type ReaderState,
+  type SessionEvent,
   type Slots,
   type StateWords,
   ToolbarButton,
@@ -98,6 +99,8 @@ const SIGNS = { info: signOf(Info), clock: signOf(Clock), alert: signOf(CircleAl
 const c = {
   reader: null as Reader | null,
   controller: null as ReaderController | null,
+  /** the session's events told to the chrome, as the reader tells them (a check's own: a page of a count no fixture has) */
+  emit: null as ((e: SessionEvent) => void) | null,
   /** the sign an element's own icon draws (its first svg child), by name; null where it is none of these */
   signOf(el: Element | null) {
     const svg = el?.querySelector(':scope > svg')
@@ -194,6 +197,7 @@ const c = {
           panes: { left: chrome.left, right: chrome.right },
         })
         c.reader = reader
+        c.emit = chrome.emit
         let told: ReaderState | null = null
         const tell = () => {
           const s = reader.state()
