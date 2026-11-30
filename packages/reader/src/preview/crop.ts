@@ -171,6 +171,8 @@ export interface CropDeps {
     lay(n: number, signal: AbortSignal): Promise<Page | null>
     region(n: number, box: Box, scale: number, signal: AbortSignal): Promise<HTMLElement | null>
     generation(): number
+    laid(n: number): Page | null
+    muted(n: number): boolean
   } | null
   part(n: number): Promise<Part | null>
   /** arXiv's drawing of a region of page n at a scale (the left's own canvas, else a fresh drawing); null where none can be had */
@@ -186,30 +188,17 @@ export async function cropContent(
   o: { side: Side; max: { width: number; height: number }; sheet: boolean; signal: AbortSignal },
   d: CropDeps,
 ): Promise<PreviewContent | null> {
-  // (each page the target stands on: its part on either pane, whose lines tell a seam; on the right laid where it can be, its
-  // region read once it is (the extents are its lay's). One language: the laid pages' drawing where every page lays, else
-  // the original whole, cut as the left cuts it, decided by the first page that lays none: the others' waits let go then)
+  // (each page the target stands on: its part on either pane, whose lines tell a seam. One language, as the reader's pages
+  // stand when the card's content is made, read once for every page of the target: the laid pages' drawing where each is
+  // laid in this generation, else the original whole, cut as the left cuts it. The hover lays nothing, asks no face and
+  // waits for nothing on the translation's account)
   const pages = [...new Set([t[2], ...(t.length === 7 ? [t[5]] : [])])]
   const c = o.side === 'right' ? d.composer() : null
   const gen = c?.generation()
-  const parts = Promise.all(pages.map(async (n) => [n, await d.part(n).catch(() => null)] as const))
-  const lays = new AbortController()
-  const stop = () => lays.abort()
-  o.signal.addEventListener('abort', stop, { once: true })
-  const laid = new Map<number, Page>()
-  const all = await new Promise<boolean>((done) => {
-    if (!c) return done(false)
-    for (const n of pages)
-      void c
-        .lay(n, lays.signal)
-        .catch(() => null)
-        .then((p) => (p ? laid.set(n, p).size === pages.length && done(true) : done(false)))
-  })
-  stop()
-  o.signal.removeEventListener('abort', stop)
-  const part = new Map(await parts)
+  const part = new Map(await Promise.all(pages.map(async (n) => [n, await d.part(n).catch(() => null)] as const)))
   if (o.signal.aborted) return null
-  const laidBy = all ? c : null
+  const laid = new Map(pages.map((n) => [n, c && !c.muted(n) ? c.laid(n) : null] as const))
+  const laidBy = c && pages.every((n) => laid.get(n)) ? c : null
   const r = regionOf(t, (n) => ({ laid: (laidBy && laid.get(n)) ?? null, part: part.get(n) ?? null }))
   const segs: [number, Box][] = [[r.page, r.box], ...(r.next ? [r.next] : [])]
   const seam = r.seam ?? 0

@@ -332,14 +332,25 @@ describe('cropContent', () => {
     const original = vi.fn(async (_n: number, _box: unknown, _scale: number, _signal: AbortSignal) => o.original)
     /** the composer's generation (a target or the toggles changed: another) */
     const gen = { now: 1 }
+    /** the pages laid now (default: what the stand-in's lay answers) */
+    let laidNow = (_n: number): Page | null => o.laid
     return {
       lay,
       region,
       original,
       gen,
+      committed: (f: (n: number) => Page | null) => {
+        laidNow = f
+      },
       deps: {
         scale: () => 1,
-        composer: () => ({ lay, region, generation: () => gen.now }),
+        composer: () => ({
+          lay,
+          region,
+          generation: () => gen.now,
+          laid: (n: number) => laidNow(n),
+          muted: () => false,
+        }),
         part: async () => part,
         original,
         words: () => words,
@@ -352,7 +363,7 @@ describe('cropContent', () => {
     el.className = 'seg'
     return el
   }
-  it('a laid right page is laid, then cut from its drawing by the composer, wherever that drawing stands', async () => {
+  it('a laid right page is cut from its drawing by the composer (its commit asked of the composer’s lay before the drawing is read), wherever that drawing stands', async () => {
     const s = stand({ laid: laid([60, 380, 560, 420]), region: seg(), original: null })
     const c = await cropContent(
       FIG,
@@ -457,6 +468,7 @@ describe('cropContent', () => {
     const parts = partsOf(p10, [p10])
     const s = stand({ laid: null, region: null, original: null })
     s.lay.mockImplementation(async (n: number) => laid.get(n) ?? null)
+    s.committed((n) => laid.get(n) ?? null)
     s.region.mockImplementation(async () => seg())
     s.original.mockImplementation(async () => seg())
     const c = await cropContent(
@@ -519,7 +531,7 @@ describe('cropContent', () => {
     laid.set(4, both().get(4)!)
     await c!.zoom!.draw(2, new AbortController().signal)
     expect(drawn()).toEqual({ region: [], original: [3, 4, 3, 4] })
-    expect(s.lay).toHaveBeenCalledTimes(2)
+    expect(s.lay).not.toHaveBeenCalled()
     const t = await overTwo(both())
     await t.c!.zoom!.draw(2, new AbortController().signal)
     expect(t.drawn()).toEqual({ region: [3, 4, 3, 4], original: [] })
@@ -543,30 +555,13 @@ describe('cropContent', () => {
     expect(await c!.zoom!.draw(2, new AbortController().signal)).toBeNull()
     expect(s.region.mock.calls.length).toBe(read)
   })
-  it('the right, one page laying none while another still waits for its faces: the original whole at once, the other’s wait let go (a reviewer on #723)', async () => {
-    const p10 = para10(true)
-    const parts = partsOf(p10, [p10])
-    const s = stand({ laid: null, region: null, original: null })
-    s.original.mockImplementation(async () => seg())
-    let waited: AbortSignal | null = null
-    s.lay.mockImplementation(async (n: number, signal: AbortSignal) => {
-      if (n === 4) return null
-      waited = signal
-      // (page 3's faces held: answered only once its asker is gone)
-      await new Promise((go) => signal.addEventListener('abort', go, { once: true }))
-      return null
-    })
-    const c = await Promise.race([
-      cropContent(
-        RUNS,
-        { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
-        { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
-      ),
-      new Promise<'waited'>((go) => setTimeout(() => go('waited'), 200)),
-    ])
-    expect(c === 'waited' ? c : c?.kind).toBe('crop')
-    expect(s.original.mock.calls.map(([n]) => n)).toEqual([3, 4])
-    expect((waited as AbortSignal | null)?.aborted).toBe(true)
+  it('the right, the hover lays nothing: a target one page of which is not laid is the original whole at once, no lay asked of the composer (the lead’s rule, 2026-11-30)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { s: st, c } = await overTwo(laid)
+    expect(c?.kind).toBe('crop')
+    expect(st.lay).not.toHaveBeenCalled()
+    expect(st.original.mock.calls.map(([n]) => n)).toEqual([3, 4])
   })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })

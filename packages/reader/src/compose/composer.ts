@@ -243,10 +243,8 @@ export interface Composer {
   /** whether page n shows a drawing of another generation (another target's, the toggles' before), nothing of it lit or hit */
   muted(n: number): boolean
   /** page n as the right shows it laid in this generation (a link preview's crop of the right pane reads its extents): laid now
-   *  where it is not (its part read, laid and committed, as a page ahead is), however far; where its rows are all in and it
-   *  waits for its faces alone, once they are in (asked as a near page's are, while `signal` lives). Null where the right shows
-   *  arXiv's page for it: no translation shown, no part, nothing of its own laid, waiting for its rows (its translation not
-   *  arrived), settled as the original's, `signal` gone */
+   *  where it is not (its part read, laid and committed, as a page ahead is). Null where the right shows arXiv's page for it: no
+   *  translation shown, no part, nothing of its own laid, waiting for its rows or faces, settled as the original's */
   lay(n: number, signal: AbortSignal): Promise<Page | null>
   /** a copy of what the right draws of page n inside `box` (PDF units) at `scale` (the zoom): its page view's pixels, its crops
    *  and its translation's drawing, the page's top-left placed at the box's. Its drawing is read through the stack's `read`, the
@@ -1287,24 +1285,14 @@ export function createComposer(o: ComposerOptions): Composer {
       if (c && c.gen === mine) return c.page
       if (settledOriginal(n)) return null
       const part = await partFor(n).catch(() => null)
-      const wanted = () => !disposed && mine === gen && !signal.aborted
-      if (!part || !wanted()) return null
-      for (;;) {
-        const now = commits.get(n)
-        if (now && now.gen === mine) return now.page
-        const got = layRead(part)
-        // (its rows all in, its faces alone waited for: asked through the one loader a near page's are, while the asker
-        // wants them, and the page laid again once they are in)
-        if (!got.page.wait.rows.length && got.page.wait.faces.length) {
-          await faces.ready(got.page.wait.faces, wanted)
-          if (!wanted()) return null
-          continue
-        }
-        if (!committed(got.page) || !got.page.members.some((x) => x.state === 'laid' && x.off)) return null
-        pages.set(n, got.page)
-        commit(n, got.page, got.read, got.lost)
-        return commits.get(n)?.page ?? null
-      }
+      if (!part || signal.aborted || mine !== gen || disposed) return null
+      const now = commits.get(n)
+      if (now && now.gen === mine) return now.page
+      const got = layRead(part)
+      if (!committed(got.page) || !got.page.members.some((x) => x.state === 'laid' && x.off)) return null
+      pages.set(n, got.page)
+      commit(n, got.page, got.read, got.lost)
+      return commits.get(n)?.page ?? null
     },
     async region(n, box, scale, signal) {
       for (;;) {
