@@ -15388,5 +15388,4 @@ Slow 4G against the line's 1,988 and 2,170, for 2 of 5, 3 of 5 and 6 of 21 trans
 Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
 (packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity
 alone; forced colours draw the surfaces as `Canvas` with a `CanvasText` border. Nothing new is fetched but a target page's part
-from our own storage and, where its rows are in, the faces' slices its translation is drawn in, which the reader fetches
-anyway on reaching that page, asked at the pointer's first entry on a link to it.
+from our own storage, which the reader fetches anyway on reaching that page, asked at the pointer's first entry on a link to it.

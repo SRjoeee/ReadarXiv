@@ -3,7 +3,7 @@
 // inside it (a float's translated caption, longer than the original's); a section's window runs on to the next page and fades
 // at its foot (the one fade); a figure, a table, a display never fade. A section's window joined over a break (docs/PDF-READER.md
 // §20.7, the seam): each part holds its lines whole as the pane draws them, and the two parts stand as their lines would in one
-// column. And the content made of it (contentOf over stand-ins): a far right page warmed (laid and drawn off the view) before
+// column. And the content made of it (contentOf over stand-ins): a laid right page's drawing read wherever it stands before
 // it is cut; a crop that cannot be drawn shows no preview; the right's in one language (every page laid, or the original whole).
 import type { Part, Placed, Target } from '@readarxiv/format'
 import { describe, expect, it, vi } from 'vitest'
@@ -492,7 +492,7 @@ describe('cropContent', () => {
     expect(c?.kind).toBe('crop')
     expect(drawn()).toEqual({ region: [3, 4], original: [] })
   })
-  it('the right, one of its two pages lays none (its translation not arrived): every part is the original’s, none laid, its region the left’s (never a mix)', async () => {
+  it('the right, one of its two pages not laid: every part is the original’s, none laid, its region the left’s (never a mix)', async () => {
     const laid = both()
     laid.delete(4)
     const { c, drawn } = await overTwo(laid)

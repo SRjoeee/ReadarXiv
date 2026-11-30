@@ -2118,7 +2118,7 @@ describe('a page laid and cut for a preview (link previews: lay, region)', () =>
     w.stack.setNear([1])
     return { w, faces, lay }
   }
-  it('a far page laid for a preview whose lay met a slice lost for now: when it comes near, the slice is asked again while it is near, as for a page laid there', async () => {
+  it('a far page laid by the composer’s lay (a kept panel’s redraw) whose lay met a slice lost for now: when it comes near, the slice is asked again while it is near, as for a page laid there', async () => {
     const pages = new Map([
       [1, partOf(1, [member(10, 1, 0)])],
       [4, partOf(4, [member(40, 4, 0)])],

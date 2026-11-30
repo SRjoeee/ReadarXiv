@@ -2,12 +2,11 @@
 // §20.7). Its region (PDF units on A) is the head's target box, and on a laid right page that box widened by the
 // drawn extent of every member laid there whose lines on A stand inside it (a float's translated caption, its figure texts, a
 // note: what the translation draws, never only the original's box). The left's crop is arXiv's drawing (the left's own canvas
-// where it is drawn, else a fresh drawing of the region); the right's is in one language, as the reader would see that place on
-// arriving there now: where every page the target stands on is laid (the composer's `lay`, as a page coming near is laid,
-// however far), the laid pages' drawing (its `region`, which reads the page's drawing wherever it stands: in view, parked off
-// the view, or drawn for the read where it is not, and draws the box anew at a scale past that drawing's pixels); where any of
-// them is not (its translation not arrived), the original whole, as the left cuts it. Decided once a crop, never swapped while
-// it is open (a kept panel's redraws included). A section's window runs on to the next page and fades at its foot (the one
+// where it is drawn, else a fresh drawing of the region); the right's is in one language, as the reader's pages stand when its
+// content is made: where every page the target stands on is laid already, the laid pages' drawing (the composer's `region`,
+// which reads the page's drawing wherever it stands: in view, parked off the view, or drawn for the read where it is not, and
+// draws the box anew at a scale past that drawing's pixels); where any of them is not, the original whole, as the left cuts
+// it. The hover lays nothing. Decided once a crop, never swapped while it is open (a kept panel's redraws included). A section's window runs on to the next page and fades at its foot (the one
 // fade); a figure, a table or a display never fades. Its two parts are joined as one column would hold them (the seam): each
 // holds its lines whole as the pane draws them, and the part after stands under the part before at the distance TeX keeps
 // between those two lines in one column. Drawn at the page's own scale, widened past the card up to the pane less its
