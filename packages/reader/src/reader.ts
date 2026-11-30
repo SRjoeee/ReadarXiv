@@ -493,9 +493,9 @@ export function openReader(
       if (e.side === 'right' && e.page === 1) mark('rightDrawn')
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
-    // (the scale shown is the one the panes tell: a pinch's preview's as it shows, then its commit's. Their viewer's own stands
-    // where it was until the commit, and a commit at the scale its last step told tells nothing new: read from the viewer, the
-    // state kept the scale from before the pinch, and the toolbar with it)
+    // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
+    // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
+    // toolbar with it)
     panes.on('scale', (e) => {
       scaleShown = e.scale
     })
