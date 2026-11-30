@@ -151,8 +151,9 @@ export function followTouches(
         told(e as TouchEvent, 'move')
       }
       const off = new AbortController()
-      o.signal.addEventListener('abort', () => off.abort(), { once: true })
-      signal.addEventListener('abort', () => off.abort(), { once: true })
+      // (each taken away with the moves' end, so that a pinch ended leaves nothing on the reading's signal)
+      o.signal.addEventListener('abort', () => off.abort(), { once: true, signal: off.signal })
+      signal.addEventListener('abort', () => off.abort(), { once: true, signal: off.signal })
       const targets = new Set<EventTarget>([doc])
       for (const id of ids) {
         const t = held.get(id)

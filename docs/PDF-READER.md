@@ -428,7 +428,8 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
 - **Under a finger the page is read out, not typed** (the owner's removal of 2026-11-30, "typing a page number"; the phone
   review's proposal 5): the pill shows the page and the count, "10 / 163" in the same tabular digits (the field's hidden copy
-  drawn as the page's digits, so that it holds the width the field had), and the way back when there is one; its arrows and
+  drawn as the page's digits, so that it holds the width the field had, and read out to assistive technology as it is
+  drawn, where a mouse's field is named instead), and the way back when there is one; its arrows and
   its field are not drawn, so that nothing in it that does nothing takes the focus (only the way back is a stop). Stepping a
   page by an arrow is a desk's idiom, and the field was the door of iOS Safari's focus zoom: a field under 16 px that takes
   the focus zooms the whole page and never back (the phone review, finding 3). Its words stand 10 px from its ends, the way

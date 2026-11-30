@@ -4,7 +4,7 @@
 // way back, the back capsule, UI.md S-R-29); the arrows turn a page as a scroll does and are none (link previews' §3.7)
 import { ChevronLeft, ChevronRight } from 'lucide'
 import { forwardRef, useState } from 'react'
-import { R, Icon } from '@readarxiv/ui'
+import { R, Icon, useCoarsePointer } from '@readarxiv/ui'
 import { BackButton, onePane } from './BackCapsule.tsx'
 import type { ReaderController, Side } from './model.ts'
 import { TippedButton } from './TippedButton.tsx'
@@ -17,6 +17,7 @@ export const PagePill = forwardRef<HTMLDivElement, { controller: ReaderControlle
   const { page, pages } = useReader(controller, (s) => s.sides[side])
   // (one pane shown: the way back is this pill's first segment, the pill held shown while it is: BackCapsule.tsx)
   const joined = useReader(controller, (s) => s.back && onePane(s) === side)
+  const finger = useCoarsePointer()
   const [draft, setDraft] = useState<string | null>(null)
   const value = draft ?? String(page)
   const go = (n: number, jump = false) => {
@@ -37,9 +38,10 @@ export const PagePill = forwardRef<HTMLDivElement, { controller: ReaderControlle
         <Icon node={ChevronLeft} size={14} />
       </TippedButton>
       {/* the field as wide as its digits (§6.4): its value drawn again in the field's own face, hidden, sizes the box, and
-          the input lies over it, filling it; an empty field keeps a digit's room for its caret */}
+          the input lies over it, filling it; an empty field keeps a digit's room for its caret. Under a finger the copy is the
+          page read out (the field not drawn, reader.css), so assistive technology reads it there, and the field elsewhere */}
       <span className="field">
-        <span className="digits" aria-hidden="true">
+        <span className="digits" aria-hidden={finger ? undefined : 'true'}>
           {value || '0'}
         </span>
         <input
