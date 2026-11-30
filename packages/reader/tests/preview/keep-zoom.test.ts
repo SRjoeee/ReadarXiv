@@ -243,8 +243,10 @@ describe('a kept panel’s own zoom', () => {
     expect(Math.abs(t.at().top - (260 - PANEL_PAD - 50 * (s.height / 100)))).toBeLessThanOrEqual(0.5)
     expect(t.pv.dataset.axtChip).toBe('live')
     expect(t.chip().textContent).toBe('111%')
-    // (the bitmap scaled while the gesture runs; nothing drawn yet)
-    expect(t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform).toMatch(/^scale\(1\.10/)
+    // (the bitmap scaled while the gesture runs, from its drawing's box, 200 x 100, onto the image's; nothing drawn yet)
+    expect(t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform).toBe(
+      `scale(${s.width / 200}, ${s.height / 100})`,
+    )
     expect(t.draw).not.toHaveBeenCalled()
   })
   it('settled (150 ms with no event), it is drawn again at the settled scale; the chip glass for 1.2 s, then gone', async () => {
@@ -260,6 +262,29 @@ describe('a kept panel’s own zoom', () => {
     expect(t.pv.dataset.axtChip).toBe('ghost')
     await t.pass(1200)
     expect(t.pv.dataset.axtChip).toBe('none')
+  })
+  it('while a zoom runs, larger or smaller, its drawing is scaled from its own box onto its image’s box, each side by its own ratio, and the crop’s box is its drawing’s whatever holds it (the owner’s look at staging, 2026-12-01: made smaller, its picture over the left part of its box, white beside it)', async () => {
+    // (an image whose sides round up to a whole pixel differently at each scale: 201.3 x 97.7 CSS px at 100 %, drawn at 202 x 98)
+    const t = setUp({ w: 201.3, h: 97.7 })
+    const drawn = { width: 202, height: 98 }
+    const factors = () => {
+      const m = /^scale\(([\d.]+)(?:, ([\d.]+))?\)$/.exec(
+        t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform,
+      )
+      return m ? ([Number(m[1]), Number(m[2] ?? m[1])] as const) : null
+    }
+    // (a trackpad's small deltas: up, then down past the size it opened at, never back on it)
+    for (const dy of [-7, 13, 13, 13]) {
+      t.wheel(210, 260, dy)
+      await t.pass(16)
+      const f = factors()
+      const to = t.size()
+      expect(f, `${dy}: ${t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform}`).not.toBeNull()
+      expect(drawn.width * f![0]).toBeCloseTo(to.width, 6)
+      expect(drawn.height * f![1]).toBeCloseTo(to.height, 6)
+    }
+    // (its box its segments', never the width of the image's box it stands in, which a zoom's transform would scale again)
+    expect(READER_CSS).toMatch(/\.axt-reader \.axt-pv-crop \{[^}]*\bwidth: max-content;/)
   })
   it('the drawing it replaced is let go (its canvases emptied)', async () => {
     const t = setUp()

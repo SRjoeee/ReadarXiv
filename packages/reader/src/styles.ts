@@ -83,7 +83,8 @@ const PREVIEW_CSS = `
 .axt-reader .axt-pv[data-axt-kind="crop"] { background: var(--axt-pv-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .axt-reader .axt-pv-keep { display: block; margin: 0; padding: 10px; border: 0; border-radius: inherit; background: none; font: inherit; color: inherit; cursor: pointer; }
 .axt-reader .axt-pv-keep:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: -2px; }
-.axt-reader .axt-pv-crop { display: flex; flex-direction: column; background: #fff; }
+/* its box its drawing's, its segments', whatever holds it: a kept panel's zoom scales it onto its image's box (keep.ts setAt) */
+.axt-reader .axt-pv-crop { display: flex; flex-direction: column; width: max-content; background: #fff; }
 .axt-reader .axt-pv-seg { position: relative; display: block; overflow: hidden; flex: none; }
 .axt-reader .axt-pv-seg > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .axt-reader .axt-pv-crop[data-axt-fade] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--axt-fade)), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--axt-fade)), transparent); }
