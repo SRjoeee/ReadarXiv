@@ -12097,8 +12097,9 @@ async function phoneAtText(name, n) {
   const cdp = await context.newCDPSession(page)
   return { ...opened, cdp }
 }
-/** fingers as `fingers` sends them, the second `gap` ms after the first, resting `rest` ms after the move `restAt` */
-async function fingersResting(page, cdp, steps, { restAt = -1, rest = 0 } = {}) {
+/** fingers as `fingers` sends them, the second `gap` ms after the first, resting `rest` ms after the move `restAt`; `act`, run
+ *  after the move `actAt` (the page changed under the fingers) */
+async function fingersResting(page, cdp, steps, { restAt = -1, rest = 0, actAt = -1, act = null } = {}) {
   const pts = (s) => s.map(([x, y], i) => ({ x, y, id: i + 1 }))
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   await send('touchStart', pts(steps[0].slice(0, 1)))
@@ -12108,6 +12109,7 @@ async function fingersResting(page, cdp, steps, { restAt = -1, rest = 0 } = {}) 
     await page.waitForTimeout(16)
     await send('touchMove', pts(steps[i]))
     if (i === restAt) await page.waitForTimeout(rest)
+    if (i === actAt && act) await act()
   }
   await page.waitForTimeout(16)
   return () => send('touchEnd', [])
@@ -12280,6 +12282,300 @@ if (browserName === 'chromium') {
         }
       },
     )
+}
+
+// ---------------------------------------------------------------- the page under the fingers replaced while they are down (§6.8)
+// A touch's events go to the element it began on for the touch's whole life, even once that element has left the document
+// (Touch Events, Touch.target): replaced under the fingers (the translation's page laid over the original's, a page drawn
+// again), it no longer passes them to the pane or the document. Each row with Chromium's own touches; the element under the
+// first finger marked before it comes down
+/** the topmost element at (x, y), kept as the touch's target to come; its page's number */
+const markTarget = (page, x, y) =>
+  page.evaluate(
+    ([x, y]) => {
+      const el = document.elementFromPoint(x, y)
+      window.__tgt = el
+      return el
+        ? {
+            tag: el.tagName,
+            cls: String(el.className?.baseVal ?? el.className ?? ''),
+            page: el.closest('.page')?.dataset.pageNumber ?? null,
+          }
+        : null
+    },
+    [x, y],
+  )
+/** the right pane's stack as it stands: its transform, will-change and min-width (a preview left behind holds them) */
+const stackLeft = (page) =>
+  page.evaluate(() => {
+    const st = document.querySelector('#right > .pdfViewer').style
+    return [st.transform, st.willChange, st.minWidth].filter(Boolean).join(' ')
+  })
+/** the marked target taken out of the document (`removed`), or replaced by a copy of itself, as a page drawn again replaces
+ *  its drawing (`copied`) */
+const actOn = (page, how) =>
+  page.evaluate((how) => {
+    const el = window.__tgt
+    if (how === 'removed') el.remove()
+    else el.replaceWith(el.cloneNode(true))
+    return el.isConnected
+  }, how)
+
+if (browserName === 'chromium') {
+  for (const how of ['removed', 'copied'])
+    await check(
+      `touch: the element under the first finger ${how} while two fingers zoom: the moves after it still followed, one commit as they lift, nothing left on the stack (s7-long, Chromium's own touches)`,
+      async () => {
+        const { page, context, errors, cdp } = await phoneAtText('s7-long', 12)
+        try {
+          const box = await page.evaluate(() => {
+            const r = document.getElementById('right').getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height * 0.45 }
+          })
+          await pinchQuiet(page)
+          await pinchWatch(page)
+          const steps = pinchSteps(box.x, box.y, 80, 220, 20)
+          const target = await markTarget(page, steps[0][0][0], steps[0][0][1])
+          assert(target?.page, `no page's element under the first finger ${JSON.stringify(target)}`)
+          let actAt = 0
+          const lift = await fingersResting(page, cdp, steps, {
+            actAt: 6,
+            act: async () => {
+              actAt = await page.evaluate(() => performance.now())
+              await actOn(page, how)
+            },
+          })
+          await page.waitForTimeout(50)
+          const during = await stackLeft(page)
+          await lift()
+          await page.waitForTimeout(900)
+          const w = await page.evaluate(() => window.__pw)
+          const after = await stackLeft(page)
+          // (the transform written after the page changed: a step for each move but the frame's last, which the lift takes)
+          const stepsAfter = w.writes.filter((x) => x.side === 'right' && x.t > actAt && x.transform).length
+          const scales = w.scales.filter((s) => s.side === 'right' && s.t > actAt).length
+          const out = { target, stepsAfter, movesAfter: steps.length - 1 - 6, scaleAt: scaleIn(during), scales, after }
+          assert(stepsAfter >= out.movesAfter - 3, `the moves after it not followed ${JSON.stringify(out)}`)
+          assert(scales === 1, `not one commit as they lifted ${JSON.stringify(out)}`)
+          assert(after === '', `a preview left on the stack ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+  await check(
+    "touch: two fingers down while the translation's pages are laid over the original's, the page under them replaced as they rest: followed after it, one commit as they lift, nothing left on the stack (s7-long, a paper being prepared, Chromium's own touches)",
+    async () => {
+      const seg = indexOf['s7-long'].seg
+      modes[seg] = { kind: 'not-opened', prepareMs: 1500 }
+      const { page, context, errors } = await newPage({ ...PHONE, path: 'chrome.html' })
+      try {
+        await page.evaluate((n) => window.__c.open(n, {}), 's7-long')
+        // (the original drawn on the right before the layer comes)
+        await waitFor(page, () => !!document.querySelector('#right .page canvas'), null, 25_000)
+        await page.waitForTimeout(300)
+        const cdp = await context.newCDPSession(page)
+        const box = await page.evaluate(() => {
+          const r = document.getElementById('right').getBoundingClientRect()
+          return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }
+        })
+        await pinchWatch(page)
+        const steps = pinchSteps(box.x, box.y, 80, 200, 16)
+        const target = await markTarget(page, steps[0][0][0], steps[0][0][1])
+        assert(target?.page, `no page's element under the first finger ${JSON.stringify(target)}`)
+        let actAt = 0
+        const lift = await fingersResting(page, cdp, steps, {
+          actAt: 4,
+          // (the fingers rest until the page under them is laid: its original's element out of the document)
+          act: async () => {
+            await waitFor(page, () => !window.__tgt.isConnected, null, 20_000)
+            actAt = await page.evaluate(() => performance.now())
+          },
+        })
+        await page.waitForTimeout(50)
+        await lift()
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__pw)
+        const after = await stackLeft(page)
+        const stepsAfter = w.writes.filter((x) => x.side === 'right' && x.t > actAt && x.transform).length
+        const scales = w.scales.filter((s) => s.side === 'right' && s.t > actAt).length
+        const laid = await page.evaluate(() => window.__c.reader.probe().laidPages ?? 0)
+        const out = { target, laid, stepsAfter, movesAfter: steps.length - 1 - 4, scales, after }
+        assert(laid > 0, `the translation not laid ${JSON.stringify(out)}`)
+        assert(stepsAfter >= out.movesAfter - 3, `the moves after it not followed ${JSON.stringify(out)}`)
+        assert(scales === 1, `not one commit as they lifted ${JSON.stringify(out)}`)
+        assert(after === '', `a preview left on the stack ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).filter((e) => !/status of 404/.test(e)).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        delete modes[seg]
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: the element under the fingers removed, then the touch cancelled: the preview committed once, nothing left on the stack (s7-long, Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await phoneAtText('s7-long', 12)
+      try {
+        await pinchQuiet(page)
+        await pinchWatch(page)
+        const steps = pinchSteps(195, 420, 80, 200, 10)
+        const target = await markTarget(page, steps[0][0][0], steps[0][0][1])
+        assert(target?.page, `no page's element under the first finger ${JSON.stringify(target)}`)
+        await fingersResting(page, cdp, steps, { actAt: 4, act: () => actOn(page, 'removed') })
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__pw)
+        const out = { target, scales: w.scales.filter((s) => s.side === 'right').length, after: await stackLeft(page) }
+        assert(out.scales === 1 && out.after === '', `the preview outlived its cancelled touch ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: two fingers whose end never reaches the reader are ended by the next touch: their preview committed once, nothing left on the stack, the touch after them its own (s7-long, Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await phoneAtText('s7-long', 12)
+      try {
+        await pinchQuiet(page)
+        await pinchWatch(page)
+        // (the fingers' end held from every listener of the page: stopped where it enters the window)
+        await page.evaluate(() => {
+          window.__block = (e) => {
+            if (window.__blocking) e.stopImmediatePropagation()
+          }
+          window.__blocking = true
+          for (const t of ['touchend', 'touchcancel']) addEventListener(t, window.__block, { capture: true })
+        })
+        const lift = await fingersResting(page, cdp, pinchSteps(195, 420, 80, 200, 10))
+        await lift()
+        await page.waitForTimeout(400)
+        const stuck = await stackLeft(page)
+        await page.evaluate(() => {
+          window.__blocking = false
+        })
+        // (a finger down and up elsewhere on the pages)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 600, id: 9 }] })
+        await page.waitForTimeout(40)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__pw)
+        const out = { stuck, scales: w.scales.filter((s) => s.side === 'right').length, after: await stackLeft(page) }
+        assert(out.scales === 1 && out.after === '', `the preview outlived its fingers ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: the panes swapped or the display changed under two fingers commit their preview at once; the rest of the gesture moves nothing and commits nothing (s7-long, two panes, Chromium's own touches)",
+    async () => {
+      const out = {}
+      for (const how of ['swapped', 'display']) {
+        const { page, context, errors, cdp } = await touchLaid('s7-long', TABLET, 12)
+        try {
+          await pinchQuiet(page)
+          await pinchWatch(page)
+          const r = await page.evaluate(() => {
+            const b = document.getElementById('right').getBoundingClientRect()
+            return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+          })
+          let actAt = 0
+          const lift = await fingersResting(page, cdp, pinchSteps(r.x, r.y, 100, 200, 14), {
+            actAt: 5,
+            act: async () => {
+              actAt = await page.evaluate(() => performance.now())
+              await page.evaluate(
+                (how) =>
+                  how === 'swapped'
+                    ? window.__c.controller.setPrefs({ swapped: true })
+                    : window.__c.controller.setDisplay('translation'),
+                how,
+              )
+              await page.waitForTimeout(100)
+            },
+          })
+          const atLift = await page.evaluate(() => performance.now())
+          await lift()
+          await page.waitForTimeout(900)
+          const w = await page.evaluate(() => window.__pw)
+          out[how] = {
+            stepsAfter: w.writes.filter((x) => x.side === 'right' && x.t > actAt + 100 && x.transform).length,
+            scalesAfterLift: w.scales.filter((s) => s.t > atLift).length,
+            after: await stackLeft(page),
+          }
+          assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const wrong = Object.entries(out).filter(([, x]) => x.stepsAfter || x.scalesAfterLift || x.after)
+      assert(!wrong.length, `the preview outlived its panes ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+  await check(
+    "touch: after two fingers whose page was replaced under them, one finger's tap is a tap again: the other pane levelled to it (sync off, two panes; Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s7-long', TABLET)
+      try {
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await page.evaluate(() => window.__c.reader.do({ do: 'set', prefs: { sync: false } }))
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 9 }))
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3 }))
+        await page.waitForTimeout(900)
+        const r = await page.evaluate(() => {
+          const b = document.getElementById('right').getBoundingClientRect()
+          const l = document.getElementById('left').getBoundingClientRect()
+          return {
+            x: b.left + b.width / 2,
+            y: b.top + b.height / 2,
+            lx: l.left + l.width / 2,
+            ly: l.top + l.height / 2,
+          }
+        })
+        // (two fingers, the element under the first removed as they move, then lifted)
+        await markTarget(page, r.x - 40, r.y)
+        const lift = await fingersResting(page, cdp, pinchSteps(r.x, r.y, 80, 120, 6), {
+          actAt: 2,
+          act: () => actOn(page, 'removed'),
+        })
+        await lift()
+        await page.waitForTimeout(900)
+        const leftBefore = await pagePointAt(page, r.lx, r.ly)
+        // (one finger's tap on the right)
+        await send('touchStart', [{ x: r.x, y: r.y + 60, id: 5 }])
+        await page.waitForTimeout(40)
+        await send('touchEnd', [])
+        await page.waitForTimeout(1200)
+        const leftAfter = await pagePointAt(page, r.lx, r.ly)
+        const rightAt = await pagePointAt(page, r.x, r.y + 60)
+        const out = { leftBefore, leftAfter, rightAt }
+        assert(
+          leftAfter && rightAt && leftAfter.n === rightAt.n,
+          `the tap after the gesture levelled nothing ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
 }
 
 // ---------------------------------------------------------------- a touch screen's fits (§6.8): the paper opened at its text's
@@ -12702,6 +12998,44 @@ if (browserName === 'chromium') {
       }
     },
   )
+
+  if (browserName === 'chromium')
+    await check(
+      "tap: a double tap whose first tap's element is replaced between its finger's down and up still fits the column (s1-columns, Chromium's own touches)",
+      async () => {
+        const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+        const cdp = await context.newCDPSession(page)
+        try {
+          await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+          await page.waitForTimeout(400)
+          const t = textOf('s1-columns')
+          const v0 = await fitView(page)
+          const k = v0.page.width / t.pageW
+          const [x, y] = [v0.page.left + 150 * k, v0.page.top + (v0.page.height / k - 572) * k]
+          const s0 = v0.scale
+          const target = await markTarget(page, x, y)
+          assert(target?.page, `no page's element under the finger ${JSON.stringify(target)}`)
+          const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+          await send('touchStart', [{ x, y, id: 1 }])
+          await page.waitForTimeout(20)
+          await actOn(page, 'copied')
+          await page.waitForTimeout(20)
+          await send('touchEnd', [])
+          await page.waitForTimeout(120)
+          await send('touchStart', [{ x, y, id: 2 }])
+          await page.waitForTimeout(40)
+          await send('touchEnd', [])
+          await page.waitForTimeout(900)
+          const v = await fitView(page)
+          const out = { target, s0, s1: v.scale, zoom: v.zoom }
+          assert(v.scale > s0 + 0.01, `the double tap lost ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
 }
 
 // (a reading, not a gate: the open's cost on a coarse pointer against a fine one's at the same width, today's fit: ms from the
