@@ -11620,9 +11620,10 @@ if (browserName === 'chromium') {
 }
 
 await check(
-  `pill: the page's field as wide as its digits on a phone, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
+  `pill: the page's field as wide as its digits at a phone's width, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
   async () => {
-    const { page, context, errors } = await chromeLaid('s5-links', {}, PHONE)
+    // (a phone's width under a mouse: under a finger the field is not drawn, the page read out, §6.4)
+    const { page, context, errors } = await chromeLaid('s5-links', {}, { ...PHONE, touch: false })
     try {
       const read = () =>
         page.evaluate(() => {
@@ -11818,7 +11819,7 @@ async function fieldDrawn(page, sel, surfaceSel) {
 
 if (browserName !== 'firefox')
   await check(
-    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus), and each is drawn as on a mouse's screen, its surface within 0.5 px and its ink within 1 (the page's field, the language list's search; ${browserName})`,
+    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus): the page's field is not drawn there (the page read out, §6.4), and the language list's search, in its sheet, is drawn as on a mouse's screen, its surface's height within 0.5 px and its ink within 1 of its surface's start (${browserName})`,
     async () => {
       const out = {}
       for (const [name, o] of [
@@ -11829,7 +11830,11 @@ if (browserName !== 'firefox')
         try {
           await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
           await page.waitForTimeout(150)
-          const field = await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field')
+          // (the page's field: drawn under a mouse, not under a finger)
+          const drawn = await page.evaluate(
+            () => getComputedStyle(document.querySelector('.pane[data-side="right"] .pill input')).display !== 'none',
+          )
+          const field = drawn ? await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field') : null
           // (the language list's search, where it stands on a phone: in the reading options, below 900 px; each opened as its
           // screen's pointer opens it)
           const press = (sel) => (o.touch ? page.tap(sel) : page.click(sel))
@@ -11844,15 +11849,18 @@ if (browserName !== 'firefox')
           await context.close()
         }
       }
-      // (the surface within 0.5 px; the ink within 1 px: a face's own spacing at 16 px against its 12 or 13, scaled, measured
-      // 0.57 px over the search's placeholder in WebKit)
-      const near = (a, b, d) => a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= d)
+      // (the surface's height within 0.5 px; the ink within 1 px of the surface's start: a face's own spacing at 16 px against its
+      // 13, scaled, measured 0.57 px over the search's placeholder in WebKit. The sheet is the window's width, the popover
+      // its own: the surface's place and width are the menu's, not the field's)
+      const inSurface = (f) => f.ink && { x: f.ink.x - f.surface.x, y: f.ink.y - f.surface.y, w: f.ink.w, h: f.ink.h }
+      const near = (a, b, d) => a && b && Object.keys(a).every((k) => Math.abs(a[k] - b[k]) <= d)
       const wrong = []
-      for (const f of ['field', 'search']) {
-        if (out.touch[f].size < 16) wrong.push(`${f} set at ${out.touch[f].size} px on a touch screen`)
-        if (!near(out.touch[f].surface, out.mouse[f].surface, 0.5)) wrong.push(`${f}'s surface moved`)
-        if (!near(out.touch[f].ink, out.mouse[f].ink, 1)) wrong.push(`${f}'s ink moved`)
-      }
+      if (!out.mouse.field || out.touch.field)
+        wrong.push(`the page's field ${out.touch.field ? 'drawn under a finger' : 'not drawn under a mouse'}`)
+      const [t, m] = [out.touch.search, out.mouse.search]
+      if (t.size < 16) wrong.push(`the search set at ${t.size} px on a touch screen`)
+      if (Math.abs(t.surface.h - m.surface.h) > 0.5) wrong.push("the search's surface's height moved")
+      if (!near(inSurface(t), inSurface(m), 1)) wrong.push("the search's ink moved in its surface")
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
       return out
     },
@@ -11864,11 +11872,11 @@ if (browserName === 'chromium') {
     async () => {
       const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE, 1)
       try {
-        // (shown: the pane scrolled a little, by the view)
-        await page.evaluate(() => {
-          document.getElementById('right').scrollTop += 40
-        })
-        await page.waitForTimeout(100)
+        // (shown: the pane scrolled a little by the reader's own input, a wheel, as a finger's scroll shows it; a scroll by script
+        // leaves it hidden through the opening fit's zoom, and under a finger a hidden thumb takes no touch, §6.5)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
         const t = await page.evaluate(() => {
           const i = document.querySelector('.pane[data-side="right"] .indicator')
           const thumb = i.querySelector('i').getBoundingClientRect(),
@@ -12498,14 +12506,24 @@ await check(
             [n, total],
           )
           await page.waitForTimeout(150)
-          const d = { joined, n, total, ...(await pillDrawn(page)), lines: await linesOf(page, pill) }
+          const d = {
+            joined,
+            n,
+            total,
+            ...(await pillDrawn(page)),
+            // (one line: the pill its own 30 px, nothing past its width)
+            ...(await page.evaluate((sel) => {
+              const p = document.querySelector(sel)
+              return { height: +p.getBoundingClientRect().height.toFixed(1), over: p.scrollWidth - p.clientWidth }
+            }, pill)),
+          }
           rows.push(d)
           const want = `${n}/${total}`
           if (!d.text.endsWith(want)) wrong.push(`${n}/${total}: read ${d.text}`)
           if (d.controls.length !== (joined ? 1 : 0)) wrong.push(`${n}/${total}: controls ${d.controls}`)
           if (JSON.stringify(d.focusable) !== JSON.stringify(joined ? ['back'] : []))
             wrong.push(`${n}/${total}: focusable ${d.focusable}`)
-          if (d.lines !== 1) wrong.push(`${n}/${total}: ${d.lines} lines`)
+          if (d.height > 30.5 || d.over > 0) wrong.push(`${n}/${total}: ${d.height} px tall, ${d.over} px over`)
         }
       }
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
@@ -12575,10 +12593,14 @@ await check(
       // (at rest: shown by nothing for 1.5 s)
       await page.waitForTimeout(1500)
       const rest = await thumbDrawn(page)
+      // (shown as a scroll of the reader's own shows it: a touch, then the pane scrolled, as a finger's scroll; a scroll by script
+      // alone is the opening fit's zoom's, which hides it. The touch a tap on the page's margin, the suites' WebKit and Firefox
+      // taking no finger's move)
+      await page.touchscreen.tap(4, 500)
       await page.evaluate(() => {
         document.getElementById('right').scrollTop += 40
       })
-      await page.waitForTimeout(100)
+      await page.waitForTimeout(150)
       const live = await thumbDrawn(page)
       const out = { rest, live }
       assert(!rest.live && !rest.reaches, `a touch at rest is the indicator's ${JSON.stringify(out)}`)
@@ -12601,10 +12623,9 @@ if (browserName === 'chromium')
       const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
       try {
         const cdp = await context.newCDPSession(page)
-        await page.evaluate(() => {
-          document.getElementById('right').scrollTop += 40
-        })
-        await page.waitForTimeout(100)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
         const t = await thumbDrawn(page)
         const x = t.thumb[0] + t.thumb[2] / 2,
           y = t.thumb[1] + t.thumb[3] / 2,

@@ -423,15 +423,15 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
   platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
   theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
-- **On a touch screen the field is set at 16 px and drawn at 12** (the phone review, 2026-11-30, finding 3): iOS Safari
-  zooms the whole page when a field under 16 px takes the focus, and does not zoom back, the owner's report by another door.
-  The field is 16 px and scaled by 12 / 16 about its end, its box, padding and ring grown by the inverse
-  (`@media (pointer: coarse)`; better-typography's transform recipe, the look kept, never the viewport's zoom capped); the
-  field draws its fill and its hidden copy at 12 px its width. The language list's search takes the same (§6.7). Measured
-  (harness, Chromium and WebKit with touch): the computed size 16 px, the surface where a mouse's screen draws it within
-  0.5 px and the ink within 1 (a face's spacing at 16 px is not its 12's scaled: 0.57 px over the search's placeholder in
-  WebKit, a third of a pixel over two digits, which the field starts where its copy starts). Emulation cannot show the
-  focus zoom itself: a real iPhone confirms it.
+- **Under a finger the page is read out, not typed** (the owner's removal of 2026-11-30, "typing a page number"; the phone
+  review's proposal 5): the pill shows the page and the count, "10 / 163" in the same tabular digits (the field's hidden copy
+  drawn as the page's digits, so that it holds the width the field had), and the way back when there is one; its arrows and
+  its field are not drawn, so that nothing in it that does nothing takes the focus (only the way back is a stop). Stepping a
+  page by an arrow is a desk's idiom, and the field was the door of iOS Safari's focus zoom: a field under 16 px that takes
+  the focus zooms the whole page and never back (the phone review, finding 3). Its words stand 10 px from its ends, the way
+  back's own padding where it leads. Travel is the scroll indicator's (§6.5). A fine pointer keeps the arrows and the field.
+  (Before this, on #724, the field under a finger was set at 16 px and drawn at 12 by better-typography's transform recipe;
+  with no field there, the rule went with it. The language list's search keeps it, §6.7.)
 - **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
   middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
   joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
@@ -440,7 +440,7 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a
   page behind for that reason).
-- Typing a number and Enter goes there; the arrows step a page.
+- Typing a number and Enter goes there; the arrows step a page (where a mouse is: not drawn under a finger, above).
 - Named 原文页码 and 译文页码; the buttons 上一页 and 下一页, whose tooltips stand above them (the pill is at the pane's foot).
 
 ### 6.5 The scroll indicators
@@ -466,6 +466,15 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
   surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
   after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
+- **Under a finger the thumb is the page's travel** (the phone review's proposal 5, as Android's fast scroll and iOS's
+  scrubbing indicator; the pill reads the page out, §6.4): a handle of 44 × 44 at least from the pane's edge (its hit area,
+  the drawing kept: 4 px, 7 while dragged), taking a finger while it is shown, by the rule above, and while it is dragged;
+  at rest, hidden, it takes none, and a finger at the pane's edge scrolls the page (with `touch-action: none` the track's
+  14 px had been a strip no scroll could start on). While it is dragged the page it stands at is read beside it, 16 px to
+  its left on its middle, in the pill's dress: digits alone, the page its pill reads (no new word; hidden from assistive
+  technology with the indicator). A press on the track turns no screen under a finger: only the thumb takes one. Measured
+  (the harness, Chromium's own touches at 393 px): the handle 44 × 221 on s5-links, the thumb dragged from the first page to
+  the last, "6" read beside it while held and gone after. A fine pointer keeps today's indicator.
 - The thumb's position is a CSS scroll-driven animation on the pane's scroll timeline (`scroll-timeline` on the
   scroller, `timeline-scope` on the pane): it moves on the compositor, and no script runs while scrolling. Script sets
   only its length, in the frame the pane's size or its pages' height changes: a ResizeObserver over the pane and over the
@@ -700,7 +709,9 @@ The states are §8's.
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
   into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
-  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. The extension's popup and settings page
+  2026-11-30, finding 3; better-typography's transform recipe, the look kept, never the viewport's zoom capped): a tap on it
+  zoomed iOS Safari's whole page. Measured (the harness, Chromium and WebKit with touch): the computed size 16 px, the
+  surface's height and the ink within its surface as a mouse's screen draws them, within 0.5 and 1 px. The extension's popup and settings page
   draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
 - A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
   made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).

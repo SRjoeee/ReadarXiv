@@ -208,14 +208,6 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   @media (hover: hover) { .pill .field:hover { background: var(--fill); } }
   /* being edited: the fill stays, the field's own sign of the focus under the pointer, where it has no ring */
   .pill .field:focus-within { background: var(--fill); }
-  /* a touch screen's: set at 16 px, drawn at the pill's 12 (iOS Safari zooms the whole page when a field under 16 px takes the
-     focus, and never back: better-typography's inputs at 16 px, its transform's recipe). Scaled by 12 / 16 about its end, its
-     box, its padding and its ring grown by the inverse, so that it is drawn where and as it is under a mouse; the field draws
-     its fill, and its hidden copy at 12 px its width. Its digits from the field's start: the face's 16 px digits scaled stand
-     a third of a pixel narrower or wider than its 12 px ones (SF Pro, measured), their start where the copy's is */
-  @media (pointer: coarse) {
-    .pill input { inset: 0 0 auto auto; width: calc(100% / 0.75); height: calc(100% / 0.75); padding-inline: calc(2px / 0.75); font-size: 16px; outline-width: calc(2px / 0.75); transform: scale(0.75); transform-origin: 100% 0; }
-  }
   .pill .of { padding-inline: 3px 5px; }
   /* the way back (BackCapsule.tsx, link previews' §3.7): one capsule in the pills' dress, 30 px, 12 px words of weight 500, a
      14 px arrow in ink-3; side by side at the document area's foot centre, 16 px up, moved with the area by the contents
@@ -251,6 +243,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .indicator[data-drag] i { width: 7px; background: color-mix(in oklab, var(--ink) 45%, transparent); cursor: grab; }
   @media (hover: hover) { .indicator:hover i { width: 7px; background: color-mix(in oklab, var(--ink) 45%, transparent); cursor: grab; } }
   .indicator[data-drag] i { cursor: grabbing; }
+  /* the page the thumb stands at, beside it, while a finger drags it (the coarse block shows it): the pill's dress, 16 px left
+     of the thumb, on its middle */
+  .indicator .at { display: none; position: absolute; inset-inline-end: calc(100% + 16px); inset-block-start: 50%; translate: 0 -50%; height: 30px; padding: 0 12px; border-radius: 999px;
+    background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink); font: 500 13px/30px var(--font); font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
   /* the progress line (§6.6): along the toolbar's foot, 2 px of quiet ink, its length the share done, grown by a
      transform; it fades in and out, at the length it reached (ProgressLine). 80 % of ink-3, 2.67:1 on the chrome: the
      quieter line, chosen over a graphic's 3:1 with both seen (§6.6) */
@@ -374,6 +370,22 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   [data-swatches] { gap: 28px; }
   /* the language list in its sheet: eight rows and a half of 44 px, the half saying there is more */
   .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
+  /* the page is read out, not typed (§6.4): the pill shows the page and the count, its field's hidden copy drawn as the
+     page's digits, and the way back when there is one; its arrows and its field are not drawn, so that nothing in it that
+     does nothing takes the focus (the owner's removal of typing a page number; stepping by an arrow is a desk's idiom, and
+     the field was the door of iOS Safari's focus zoom). Its words 10 px from its ends, the way back's own padding where it
+     leads */
+  .pill > button:not(.back), .pill input { display: none; }
+  .pill .field > .digits { visibility: visible; }
+  .pill { padding-inline: 8px 5px; }
+  .pill[data-held] { padding-inline-start: 3px; }
+  /* travel is the scroll indicator's (§6.5): its thumb a handle of 44 px from the pane's edge, taking a finger while it is
+     shown (the pane scrolling, today's rule) and while it is dragged, never at rest, where the pane's edge is the page's to
+     scroll; while dragged the page it stands at is read beside it, digits alone */
+  .indicator { pointer-events: none; }
+  .indicator[data-drag], .indicator[data-drag] i, .indicator[data-live]:not([data-zoomed]) i { pointer-events: auto; }
+  .indicator i::before { content: ""; position: absolute; inset-block: min(0px, (100% - 44px) / 2); inset-inline: -35px -5px; }
+  .indicator[data-drag] i .at { display: block; }
 }
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */
