@@ -392,6 +392,15 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
   platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
   theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
+- **On a touch screen the field is set at 16 px and drawn at 12** (the phone review, 2026-11-30, finding 3): iOS Safari
+  zooms the whole page when a field under 16 px takes the focus, and does not zoom back, the owner's report by another door.
+  The field is 16 px and scaled by 12 / 16 about its end, its box, padding and ring grown by the inverse
+  (`@media (pointer: coarse)`; better-typography's transform recipe, the look kept, never the viewport's zoom capped); the
+  field draws its fill and its hidden copy at 12 px its width. The language list's search takes the same (§6.7). Measured
+  (harness, Chromium and WebKit with touch): the computed size 16 px, the surface where a mouse's screen draws it within
+  0.5 px and the ink within 1 (a face's spacing at 16 px is not its 12's scaled: 0.57 px over the search's placeholder in
+  WebKit, a third of a pixel over two digits, which the field starts where its copy starts). Emulation cannot show the
+  focus zoom itself: a real iPhone confirms it.
 - **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
   middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
   joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
@@ -638,7 +647,9 @@ The states are §8's.
   list (a tablet with a keyboard attached) moves into the field and goes on the end of the search. The primary pointer
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
-  into. The extension's popup and settings page draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+  into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
+  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. The extension's popup and settings page
+  draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
 - 翻译服务: the same list and labels as the popup's service menu. Its check and the button's value are the translator the
   reader asks first (UI.md S-P-46): Google's until the reader picks one (DESIGN §8.5), then the pick; the popup checks the
   stored one, Microsoft until a pick.
