@@ -51,6 +51,20 @@ interface Options {
   inks?: boolean
   /** these pages laid with nothing: the right shows them as arXiv's, its own page view with PDF.js's links */
   unlaid?: number[]
+  /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
+  languages?: boolean
+}
+
+/** a host's target languages, each by its own name */
+const HOST_LANGUAGES: Parts['languages'] = {
+  name: (tag) => ({ de: 'Deutsch', fr: 'Français', es: 'Español' })[tag] ?? tag,
+  tag: (tag) => tag,
+  items: (current) =>
+    [
+      ['de', 'Deutsch'],
+      ['fr', 'Français'],
+      ['es', 'Español'],
+    ].map(([id, name]) => ({ id: id as string, name: name as string, keywords: '', selected: id === current })),
 }
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
@@ -257,6 +271,7 @@ const c = {
       ...(o.slots ? { slots: hostSlots(controller) } : {}),
       ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
+      ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site
         ? {
             signs: 'by-state' as const,

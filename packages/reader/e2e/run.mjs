@@ -11207,6 +11207,13 @@ for (const side of ['left', 'right'])
 /** a phone's window: 390 x 844 CSS px at 3 device pixels each, a touch screen and no hover (Chromium's and WebKit's mobile
  *  emulation; Firefox has none, its window the size alone) */
 const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
+/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which it gives as the reader opens there (the
+ *  scroll indicator's observer of the pane and its pages' stack, 2026-11-30, on the line before this section's changes): not
+ *  these rows' subject, and told apart so that every other error still fails them */
+const phoneErrors = (errors) =>
+  browserName === 'webkit'
+    ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
+    : errors
 /** a tablet's: wide enough for both panes side by side (the document area 840 px or more, §5) */
 const TABLET = { viewport: { width: 1100, height: 800 }, dpr: 2, touch: true }
 /**
@@ -11672,13 +11679,293 @@ await check(
         by['10'] === by['18'] && by['100'] === by['188'],
         `the pill's width moved within a count ${JSON.stringify(by)}`,
       )
-      assert(!errors.length, errors.join('; '))
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
       return out
     } finally {
       await context.close()
     }
   },
 )
+
+// ---------------------------------------------------------------- a phone's chrome (the phone review's plain defects, §5, §6)
+/** the one-line test of an element's text: the tops of the line boxes a Range over its text gives, one value where one line */
+const linesOf = (page, sel) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    return [...new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top)))].length
+  }, sel)
+
+await check(
+  `pill: one line with the way back joined, at 360, 393 and 412 px, for counts of 2, 3 and 4 digits (${browserName})`,
+  async () => {
+    const rows = [],
+      wrong = []
+    for (const width of [360, 393, 412]) {
+      const { page, context, errors } = await chromeLaid(
+        's5-links',
+        { ui: 'zh-CN' },
+        { ...PHONE, viewport: { width, height: 800 } },
+      )
+      try {
+        // (a page typed is a jump: the way back joins the pill of the one pane shown)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+        await waitFor(page, () => !!document.querySelector('.pane[data-side="right"] .pill .back'))
+        for (const [n, total] of [
+          [10, 15],
+          [100, 163],
+          [1000, 1200],
+        ]) {
+          await page.evaluate(
+            ([n, total]) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: total }),
+            [n, total],
+          )
+          await page.waitForTimeout(150)
+          const pill = '.pane[data-side="right"] .pill'
+          const r = {
+            width,
+            n,
+            total,
+            back: await linesOf(page, `${pill} .back`),
+            of: await linesOf(page, `${pill} .of`),
+            ...(await page.evaluate((sel) => {
+              const p = document.querySelector(sel)
+              const b = p.getBoundingClientRect()
+              return { pill: +b.width.toFixed(1), height: +b.height.toFixed(1), over: p.scrollWidth - p.clientWidth }
+            }, pill)),
+          }
+          rows.push(r)
+          if (r.back !== 1 || r.of !== 1 || r.height > 30.5 || r.over > 0) wrong.push(r)
+        }
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `the pill on two lines ${JSON.stringify(wrong)}`)
+    return rows.map((r) => `${r.width}:${r.n}/${r.total}=${r.pill}px`)
+  },
+)
+
+/** a field of the chrome as drawn: its computed size, its surface's box (the box its fill is drawn in, transforms read) and the
+ *  box of its ink (its digits' or its placeholder's), from a screenshot of the surface less 1 px, the caret hidden */
+async function fieldDrawn(page, sel, surfaceSel) {
+  // (the pill shown as a scroll shows it, for its screenshot)
+  await page.addStyleTag({
+    content: `${sel} { caret-color: transparent !important; } .pill { opacity: 1 !important; transition: none !important; }`,
+  })
+  const m = await page.evaluate(
+    ([sel, surfaceSel]) => {
+      const i = document.querySelector(sel)
+      const s = i.closest(surfaceSel) ?? i
+      const b = s.getBoundingClientRect()
+      return {
+        size: Number.parseFloat(getComputedStyle(i).fontSize),
+        surface: { x: b.left, y: b.top, w: b.width, h: b.height },
+      }
+    },
+    [sel, surfaceSel],
+  )
+  const clip = { x: m.surface.x + 1, y: m.surface.y + 1, width: m.surface.w - 2, height: m.surface.h - 2 }
+  const buf = await page.screenshot({ clip })
+  const ink = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -1,
+      y1 = -1
+    for (let p = 0; p < d.length; p += 4)
+      if (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2] < 150) {
+        const px = (p / 4) % bmp.width,
+          py = Math.floor(p / 4 / bmp.width)
+        x0 = Math.min(x0, px)
+        y0 = Math.min(y0, py)
+        x1 = Math.max(x1, px)
+        y1 = Math.max(y1, py)
+      }
+    return x1 < 0 ? null : { x0, y0, x1, y1, scale: bmp.width }
+  }, buf.toString('base64'))
+  const k = ink ? ink.scale / clip.width : 1
+  const r = (v) => +v.toFixed(2)
+  return {
+    size: m.size,
+    surface: { x: r(m.surface.x), y: r(m.surface.y), w: r(m.surface.w), h: r(m.surface.h) },
+    ink: ink && {
+      x: r(clip.x + ink.x0 / k),
+      y: r(clip.y + ink.y0 / k),
+      w: r((ink.x1 - ink.x0 + 1) / k),
+      h: r((ink.y1 - ink.y0 + 1) / k),
+    },
+  }
+}
+
+if (browserName !== 'firefox')
+  await check(
+    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus), and each is drawn as on a mouse's screen, its surface and its ink within 0.5 px (the page's field, the language list's search; ${browserName})`,
+    async () => {
+      const out = {}
+      for (const [name, o] of [
+        ['mouse', { ...PHONE, touch: false }],
+        ['touch', PHONE],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' }, o)
+        try {
+          await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+          await page.waitForTimeout(150)
+          const field = await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field')
+          // (the language list's search, where it stands on a phone: in the reading options, below 900 px; each opened as its
+          // screen's pointer opens it)
+          const press = (sel) => (o.touch ? page.tap(sel) : page.click(sel))
+          await press(`button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`)
+          await page.waitForTimeout(300)
+          await press('#pop-options .row.narrow-only button')
+          await page.waitForTimeout(400)
+          const search = await fieldDrawn(page, '#pop-options-language .search', '.search-field')
+          out[name] = { field, search }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const near = (a, b) => a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 0.5)
+      const wrong = []
+      for (const f of ['field', 'search']) {
+        if (out.touch[f].size < 16) wrong.push(`${f} set at ${out.touch[f].size} px on a touch screen`)
+        if (!near(out.touch[f].surface, out.mouse[f].surface)) wrong.push(`${f}'s surface moved`)
+        if (!near(out.touch[f].ink, out.mouse[f].ink)) wrong.push(`${f}'s ink moved`)
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+if (browserName === 'chromium') {
+  await check(
+    "indicator: a finger's drag on the scroll indicator's thumb moves the pane by the drag, never cancelled (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE, 1)
+      try {
+        // (shown: the pane scrolled a little, by the view)
+        await page.evaluate(() => {
+          document.getElementById('right').scrollTop += 40
+        })
+        await page.waitForTimeout(100)
+        const t = await page.evaluate(() => {
+          const i = document.querySelector('.pane[data-side="right"] .indicator')
+          const thumb = i.querySelector('i').getBoundingClientRect(),
+            track = i.getBoundingClientRect()
+          const c = document.getElementById('right')
+          window.__ind = []
+          for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
+            i.addEventListener(type, (e) => window.__ind.push(e.type), { passive: true })
+          return {
+            x: thumb.left + thumb.width / 2,
+            y: thumb.top + thumb.height / 2,
+            thumb: thumb.height,
+            track: track.height,
+            range: c.scrollHeight - c.clientHeight,
+            top: c.scrollTop,
+            action: getComputedStyle(i).touchAction,
+          }
+        })
+        const drag = 200
+        await fingers(
+          page,
+          cdp,
+          Array.from({ length: 11 }, (_, k) => [[t.x, t.y + (drag * k) / 10]]),
+        )
+        await page.waitForTimeout(300)
+        const after = await page.evaluate(() => ({
+          top: document.getElementById('right').scrollTop,
+          events: window.__ind,
+        }))
+        const want = (drag * t.range) / (t.track - t.thumb)
+        const out = {
+          action: t.action,
+          moved: Math.round(after.top - t.top),
+          want: Math.round(want),
+          cancelled: after.events.includes('pointercancel'),
+          moves: after.events.filter((e) => e === 'pointermove').length,
+        }
+        assert(
+          !out.cancelled && Math.abs(out.moved - want) <= Math.max(4, want * 0.03),
+          `the drag ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check('bar: no divider is left in the trail below 500 px; the dividers above it stand as before', async () => {
+    const rows = {}
+    for (const width of [360, 393, 412, 499, 500, 700, 900, 1200]) {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, { viewport: { width, height: 800 } })
+      try {
+        rows[width] = await page.evaluate(
+          () =>
+            [...document.querySelectorAll('header.bar [data-zone="trail"] > .divider')].filter(
+              (d) => getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().height > 0,
+            ).length,
+        )
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    const wrong = Object.entries(rows).filter(([w, n]) => (Number(w) < 500 ? n !== 0 : n === 0))
+    assert(!wrong.length, `dividers ${JSON.stringify(rows)}`)
+    return rows
+  })
+
+  await check(
+    'options: a language picked in the reading options (below 900 px) closes the options with its list',
+    async () => {
+      const { page, context, errors } = await chromeLaid(
+        's5-links',
+        { ui: 'zh-CN', languages: true },
+        { viewport: { width: 393, height: 800 } },
+      )
+      try {
+        await page.click(`button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`)
+        await page.waitForTimeout(300)
+        await page.click('#pop-options .row.narrow-only button')
+        await page.waitForTimeout(400)
+        const before = await page.evaluate(() => ({
+          options: document.getElementById('pop-options').matches(':popover-open'),
+          list: document.getElementById('pop-options-language').matches(':popover-open'),
+        }))
+        const pick = await page.evaluate(() => {
+          const o = document.querySelector('#pop-options-language [role="option"]:not([aria-selected="true"])')
+          return o?.id ?? null
+        })
+        assert(before.options && before.list && pick, `not opened ${JSON.stringify({ before, pick })}`)
+        await page.click(`[id="${pick}"]`)
+        await page.waitForTimeout(400)
+        const after = await page.evaluate(() => ({
+          options: document.getElementById('pop-options').matches(':popover-open'),
+          list: document.getElementById('pop-options-language').matches(':popover-open'),
+          target: window.__c.reader.state().prefs.target,
+        }))
+        const out = { before, after }
+        assert(after.target !== 'de' && !after.list && !after.options, `the options stayed open ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
 
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
