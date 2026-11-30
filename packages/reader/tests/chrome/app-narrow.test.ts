@@ -83,8 +83,10 @@ afterEach(() => {
 })
 
 /** the chrome over a fake session, and its document area */
-async function mounted() {
+async function mounted(o: { fingers?: false } = {}) {
   const { controller } = fakeController()
+  // (a reader that reads no finger: the controller's `fingers`, the way back's)
+  if (o.fingers === false) Object.assign(controller, { fingers: false })
   const m = await mountElement(createElement(App, { controller, parts: TEST_PARTS }))
   const area = m.container.querySelector('main.doc')
   if (!area) throw new Error('no document area')
@@ -114,6 +116,18 @@ describe('the narrow window: one rule, from the document area and the pointer (P
       seen[w] = told()
     }
     expect(seen).toEqual({ 734: false, 839: false, 720: false, 719: true, 393: true, 852: false })
+    await m.unmount()
+  })
+
+  it("over a reader that reads no finger (the way back) the document area is narrow under 840 px under a finger too, a mouse's rule", async () => {
+    coarse = true
+    const { m, area, told } = await mounted({ fingers: false })
+    const seen: Record<number, unknown> = {}
+    for (const w of [734, 839, 840, 720, 719]) {
+      await areaIs(area, w)
+      seen[w] = told()
+    }
+    expect(seen).toEqual({ 734: true, 839: true, 840: false, 720: true, 719: true })
     await m.unmount()
   })
 

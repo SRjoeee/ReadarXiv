@@ -83,8 +83,13 @@
     .chrome .seg > button::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
     .chrome .seg > button:first-of-type::before { inset-inline-start: min(0px, 100% - 44px); }
     .chrome .seg > button:last-of-type::before { inset-inline-end: min(0px, 100% - 44px); }
-    .chrome .swatch { position: relative; }
-    .chrome .swatch::before { content: ""; position: absolute; inset: -14px; }
+    /* (a swatch's hit area needs the 28 px between swatches that the chrome's finger form gives, reader.css: over a reader
+       that reads no finger, the way back, whose swatches keep a mouse's 8 px, it covered 6 px of its neighbour's drawing, so
+       none there: mount.tsx's `data-axt-no-fingers`; this wrapper goes with the way back) */
+    :where(:root:not([data-axt-no-fingers])) {
+      .chrome .swatch { position: relative; }
+      .chrome .swatch::before { content: ""; position: absolute; inset: -14px; }
+    }
   }
 }
 /* The controls the pages add (docs/UI.md), every measure the approved prototypes' (the popup's and the settings

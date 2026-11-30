@@ -343,51 +343,56 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
    (Modern Web Guidance's form-factor-adaptation: touch targets for the input, media queries for what a container cannot know).
    A fine pointer meets none of it ----- */
 @media (pointer: coarse) {
-  /* the zoom's value and its menu are not drawn: the pinch and the double tap are the zoom (§6.8), and a fixed percentage
-     means nothing on a screen of unknown width (§6.1); the divider that grouped them goes with them. ⌘±
-     stay with a keyboard */
-  [data-zoom], [data-zoom] + .divider { display: none; }
-  /* a display the host's window cannot show is not drawn (DisplaySwitch's data-off): its reason is a hover's tooltip, which
-     a finger never sees; the switch shows the displays the window can show, the thumb among them (§6.2) */
-  .seg.display > button[data-off] { display: none; }
-  .seg.display { --i: var(--at-shown, 0); --n: var(--n-shown, 3); }
-  /* every target 44 px, its drawing kept (better-accessibility's hit areas; the segments', the swatches' and the sheet's rows
-     are the kit's, controls.css): a bar's button 30 px, its hit area 7 px round it, and 14 px between the bar's controls so
-     that no two hit areas meet (the bar's 4 px between them made 34 x 44) */
-  header.bar [data-zone] { gap: 14px; }
-  .tbtn::before { inset: -7px; }
-  /* a link in the bar of the id's dress (the id, a host's short link): its 21 px line 44 tall and 7 px each side, as a
-     button's; its margin across none, which keeps its words where its hover's fill is drawn, a finger having no hover (its
-     padding box 4 px into the spacing took 4 px of the contents button's hit area beside it) */
-  .arxiv-id { position: relative; margin-inline: 0; }
-  .arxiv-id::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: -7px; }
-  /* the way back (the pill's first segment, 24 px; its own capsule, 30 px) 44 tall */
-  .back { position: relative; }
-  .back::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
-  /* the capsule's action and close, 24 px: as tall as the capsule (it clips what it holds, for its motion: 34 px, not 44)
-     and 4 px towards each other, the 8 px between them halved */
-  .capsule .chip, .capsule .close { position: relative; }
-  .capsule .chip::before, .capsule .close::before { content: ""; position: absolute; inset: -5px -4px; }
-  /* a highlight's swatches 28 px apart: 16 + 28, their 44 px hit areas meeting none */
-  [data-swatches] { gap: 28px; }
-  /* the language list in its sheet: eight rows and a half of 44 px, the half saying there is more */
-  .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
-  /* the page is read out, not typed (§6.4): the pill shows the page and the count, its field's hidden copy drawn as the
-     page's digits, and the way back when there is one; its arrows and its field are not drawn, so that nothing in it that
-     does nothing takes the focus (§6.4: stepping by an arrow is a desk's idiom, and the field was the door of iOS Safari's
-     focus zoom). Its words 10 px from its ends, the way back's own padding where it
-     leads */
-  .pill > button:not(.back), .pill input { display: none; }
-  .pill .field > .digits { visibility: visible; }
-  .pill { padding-inline: 8px 5px; }
-  .pill[data-held] { padding-inline-start: 3px; }
-  /* travel is the scroll indicator's (§6.5): its thumb a handle of 44 px from the pane's edge, taking a finger while it is
-     shown (the pane scrolling, §6.5's showing rule) and while it is dragged, never at rest, where the pane's edge is the page's to
-     scroll; while dragged the page it stands at is read beside it, digits alone */
-  .indicator { pointer-events: none; }
-  .indicator[data-drag], .indicator[data-drag] i, .indicator[data-live]:not([data-zoomed]) i { pointer-events: auto; }
-  .indicator i::before { content: ""; position: absolute; inset-block: min(0px, (100% - 44px) / 2); inset-inline: -35px -5px; }
-  .indicator[data-drag] i .at { display: block; }
+  /* drawn only where the reader behind the chrome reads a finger: over today's session (the way back), which reads none, the
+     chrome is the fine pointer's at every pointer (mount.tsx's `data-axt-no-fingers` on the root, the controller's `fingers`;
+     §5). `:where()`, so that the rules keep their own specificity; this wrapper goes with the way back */
+  :where(:root:not([data-axt-no-fingers])) {
+    /* the zoom's value and its menu are not drawn: the pinch and the double tap are the zoom (§6.8), and a fixed percentage
+       means nothing on a screen of unknown width (§6.1); the divider that grouped them goes with them. ⌘±
+       stay with a keyboard */
+    [data-zoom], [data-zoom] + .divider { display: none; }
+    /* a display the host's window cannot show is not drawn (DisplaySwitch's data-off): its reason is a hover's tooltip, which
+       a finger never sees; the switch shows the displays the window can show, the thumb among them (§6.2) */
+    .seg.display > button[data-off] { display: none; }
+    .seg.display { --i: var(--at-shown, 0); --n: var(--n-shown, 3); }
+    /* every target 44 px, its drawing kept (better-accessibility's hit areas; the segments', the swatches' and the sheet's rows
+       are the kit's, controls.css): a bar's button 30 px, its hit area 7 px round it, and 14 px between the bar's controls so
+       that no two hit areas meet (the bar's 4 px between them made 34 x 44) */
+    header.bar [data-zone] { gap: 14px; }
+    .tbtn::before { inset: -7px; }
+    /* a link in the bar of the id's dress (the id, a host's short link): its 21 px line 44 tall and 7 px each side, as a
+       button's; its margin across none, which keeps its words where its hover's fill is drawn, a finger having no hover (its
+       padding box 4 px into the spacing took 4 px of the contents button's hit area beside it) */
+    .arxiv-id { position: relative; margin-inline: 0; }
+    .arxiv-id::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: -7px; }
+    /* the way back (the pill's first segment, 24 px; its own capsule, 30 px) 44 tall */
+    .back { position: relative; }
+    .back::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
+    /* the capsule's action and close, 24 px: as tall as the capsule (it clips what it holds, for its motion: 34 px, not 44)
+       and 4 px towards each other, the 8 px between them halved */
+    .capsule .chip, .capsule .close { position: relative; }
+    .capsule .chip::before, .capsule .close::before { content: ""; position: absolute; inset: -5px -4px; }
+    /* a highlight's swatches 28 px apart: 16 + 28, their 44 px hit areas meeting none */
+    [data-swatches] { gap: 28px; }
+    /* the language list in its sheet: eight rows and a half of 44 px, the half saying there is more */
+    .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
+    /* the page is read out, not typed (§6.4): the pill shows the page and the count, its field's hidden copy drawn as the
+       page's digits, and the way back when there is one; its arrows and its field are not drawn, so that nothing in it that
+       does nothing takes the focus (§6.4: stepping by an arrow is a desk's idiom, and the field was the door of iOS Safari's
+       focus zoom). Its words 10 px from its ends, the way back's own padding where it
+       leads */
+    .pill > button:not(.back), .pill input { display: none; }
+    .pill .field > .digits { visibility: visible; }
+    .pill { padding-inline: 8px 5px; }
+    .pill[data-held] { padding-inline-start: 3px; }
+    /* travel is the scroll indicator's (§6.5): its thumb a handle of 44 px from the pane's edge, taking a finger while it is
+       shown (the pane scrolling, §6.5's showing rule) and while it is dragged, never at rest, where the pane's edge is the page's to
+       scroll; while dragged the page it stands at is read beside it, digits alone */
+    .indicator { pointer-events: none; }
+    .indicator[data-drag], .indicator[data-drag] i, .indicator[data-live]:not([data-zoomed]) i { pointer-events: auto; }
+    .indicator i::before { content: ""; position: absolute; inset-block: min(0px, (100% - 44px) / 2); inset-inline: -35px -5px; }
+    .indicator[data-drag] i .at { display: block; }
+  }
 }
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */

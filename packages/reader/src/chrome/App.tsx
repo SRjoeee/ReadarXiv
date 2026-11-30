@@ -37,9 +37,10 @@ const subscribeLocale = (told: () => void) => onLocale(() => told())
  * pointer read by the kit's one reading. Under a fine pointer under 840 px, where two pages side by side are too small to read
  * and a mouse can widen its window; under a finger (the primary pointer coarse) under 720 px, two panes of 360 px, the
  * narrowest the design serves one pane at: a finger cannot widen its screen, and it has the double tap and the pinch that make
- * a narrow pane readable (§6.8)
+ * a narrow pane readable (§6.8). A reader that reads no finger (the controller's `fingers`: the way back) has neither: its
+ * rule is a mouse's at every pointer, as the released extension's
  */
-const narrowAt = (width: number): boolean => width < (coarsePointer() ? 720 : 840)
+const narrowAt = (width: number, fingers: boolean): boolean => width < (fingers && coarsePointer() ? 720 : 840)
 
 function Page({ controller }: { controller: ReaderController }) {
   const { reason, probe, words } = useParts()
@@ -68,7 +69,7 @@ function Page({ controller }: { controller: ReaderController }) {
     if (!el) return
     let width: number | null = null
     const tell = () => {
-      if (width !== null) controller.setNarrow(narrowAt(width))
+      if (width !== null) controller.setNarrow(narrowAt(width, controller.fingers !== false))
     }
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return

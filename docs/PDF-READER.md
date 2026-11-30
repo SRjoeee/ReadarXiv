@@ -203,7 +203,19 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   so that from 360 to 500 px the bar holds the way home, the contents, a host's slots, the switch of the two displays the
   window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
   reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
-  number; the arXiv link out of the bar", the last the website's own slot). When the
+  number; the arXiv link out of the bar", the last the website's own slot). **Only over a reader that reads a finger**:
+  the finger form is the reader package's, whose panes read the pinch, the double tap and the text's fit (§6.8). Over today's
+  session, the extension's way back (`AXT_READER=today`), which reads none, the chrome is the fine pointer's at every
+  pointer, and a finger meets it as the released extension's reader: the zoom drawn, the menus popovers, the page field typed
+  into, the indicator taking the pointer at rest, the bar's boxes a mouse's, the window narrow under 840 px (below), and no
+  touch-action of the reader's, so that two fingers are the browser's page zoom. One statement says it, the controller's
+  `fingers` (`createController`'s, false for today's session alone: `src/entrypoints/pdf-reader/main.tsx`), read by the
+  chrome's mount (no sheet given, and `data-axt-no-fingers` on the page's root, under which reader.css's finger block and the
+  kit's swatches' hit areas are not drawn: 44 px wide with a mouse's 8 px between the swatches, each covered 6 px of its
+  neighbour's drawing), by `narrowAt` and by the page pill; a host of the reader package says nothing. Measured before it
+  (today's checks, `tests/e2e/reader.mjs`, on a today build, Chromium's touch emulation at 1000 × 700): no zoom drawn, the
+  reading options a dialog sheet without its look, no page field, the indicator taking no pointer at rest, the bar's controls
+  14 px apart, two panes at 760 px. It goes with the way back: the statement, its four readers and the two wrappers. When the
   document area is too narrow for two pages side by side, 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
@@ -221,7 +233,7 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 - **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own iPhone, which
   sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a fine pointer
   the document area is narrow under 840 px, where two pages side by side are too small to read and a mouse can widen its
-  window; under a finger (the primary pointer coarse) under 720 px. A finger cannot widen its screen, so below 840 px it
+  window; under a finger (the primary pointer coarse, over a reader that reads one: above) under 720 px. A finger cannot widen its screen, so below 840 px it
   could never see the two languages together, and it has what makes a narrow pane readable: the double tap that fits the
   text to the pane, and the pinch (§6.8). 720 px is two panes of 360, the narrowest width the design serves one pane at,
   and the width under which the contents lie over the document (§6.3). A phone's browser keeps the page clear of the
@@ -720,7 +732,8 @@ The states are §8's.
   `packages/ui/src/coarse.ts`, followed as it changes) and where its host gives it a sheet (the kit's `PopoverSheet`,
   which the chrome's mount gives: the class `axt-sheet` and the chrome's element, so that a sheet put there stands out of
   any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
-  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
+  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model; and the chrome's mount
+  gives none over a reader that reads no finger (§5: the way back, whose page does not install the sheet's look). On a fine pointer
   every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
 - Items are 30 px rows with an 8 px radius (44 px in a sheet under a finger, a row being a finger's target; the reading
   options' rows 34, 44 there), their words 10 px in, on the search field's words; the chosen one's check

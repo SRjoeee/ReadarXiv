@@ -46,7 +46,8 @@ if (vouched !== null && (vouched.framed || topLevel)) {
   const today = READER === 'today' ? configStore(reading?.config ?? null) : null
   const v2 = READER === 'v2' ? await (await import('@/pdf-reader/host/v2')).startV2({ params, paper }) : null
   const store = today ?? v2!.store
-  const controller = createController({ open: today ? todayOpen({ params, reading, store: today }) : v2!.open, paper, first: firstOf(reading), defaults: DEFAULT_PREFS() })
+  // (today's session reads no finger: the chrome over it is the fine pointer's at every pointer, PDF-READER §5)
+  const controller = createController({ open: today ? todayOpen({ params, reading, store: today }) : v2!.open, paper, first: firstOf(reading), defaults: DEFAULT_PREFS(), ...(today ? { fingers: false as const } : {}) })
   // the focus rings are the keyboard's (modality.ts)
   trackModality()
   const probes = window as unknown as { __reader?: object }
