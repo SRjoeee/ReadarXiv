@@ -15,7 +15,8 @@
 // scales its image by the change the pointer asks along that axis (a corner: the larger of the two), the opposite corner held
 // or the opposite edge's midpoint, within the same bounds, through the one rule; the system's resize cursor its only affordance,
 // held over the whole reader while the drag runs (`data-axt-resizing` on the reader's root). While a gesture or a resize runs
-// its drawing is scaled (a transform, on the compositor); settled, the crop is drawn again at that scale (the content's own
+// its drawing is scaled from its own box onto its image's (a transform, on the compositor: its picture whole at every frame,
+// made smaller as made larger); settled, the crop is drawn again at that scale (the content's own
 // `zoom.draw`: the left's arXiv drawing, the right's page through the stack's one read, its box drawn anew at the device's
 // pixels past the pane's own; never more pixels than the size shown), swapped in with one replaceChildren in the box the bitmap
 // was scaled in, and the drawing it replaces is let go. Its percentage (UI.md S-R-34, the chip) at the top-left, opposite the ×:
@@ -177,13 +178,18 @@ export function createKeep(o: {
       s = zm.near || (kbd && document.activeElement === zm.chip) ? 'awake' : 'ghost'
     if (el.dataset.axtChip !== s) el.dataset.axtChip = s
   }
-  /** its image at scale `s2` with the panel asked to stand at (left, top): the bitmap scaled, the place through the one rule */
+  /** its image at scale `s2` with the panel asked to stand at (left, top): the bitmap scaled, the place through the one rule. The
+   *  drawing is scaled from its own box (its size at the scale it was drawn at: the crop's box is its segments', styles.ts) onto
+   *  the image's box, each side by its own ratio, as zoomAbout places it: each side's segments are rounded up to a whole pixel
+   *  at each scale, so that one factor would leave a two-part window up to 2 px short at its foot */
   function setAt(el: HTMLElement, zm: Zoom, s2: number, left: number, top: number) {
-    const to = zm.z.size(s2)
+    const to = zm.z.size(s2),
+      from = zm.z.size(zm.drawn)
     zm.s = s2
     zm.kv.style.width = `${to.width}px`
     zm.kv.style.height = `${to.height}px`
-    zm.crop.style.transform = Math.abs(s2 / zm.drawn - 1) < 1e-9 ? '' : `scale(${s2 / zm.drawn})`
+    zm.crop.style.transform =
+      Math.abs(s2 / zm.drawn - 1) < 1e-9 ? '' : `scale(${to.width / from.width}, ${to.height / from.height})`
     put(el, zm, left, top)
     mark(el, zm)
   }

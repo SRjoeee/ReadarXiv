@@ -242,8 +242,10 @@ describe('a kept panel’s own zoom', () => {
     expect(Math.abs(t.at().top - (260 - PANEL_PAD - 50 * (s.height / 100)))).toBeLessThanOrEqual(0.5)
     expect(t.pv.dataset.axtChip).toBe('live')
     expect(t.chip().textContent).toBe('111%')
-    // (the bitmap scaled while the gesture runs; nothing drawn yet)
-    expect(t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform).toMatch(/^scale\(1\.10/)
+    // (the bitmap scaled while the gesture runs, from its drawing's box, 200 x 100, onto the image's; nothing drawn yet)
+    expect(t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform).toBe(
+      `scale(${s.width / 200}, ${s.height / 100})`,
+    )
     expect(t.draw).not.toHaveBeenCalled()
   })
   it('settled (150 ms with no event), it is drawn again at the settled scale; the chip glass for 1.2 s, then gone', async () => {
