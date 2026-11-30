@@ -760,9 +760,9 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   contents, a menu's list, a preview's text). Over the pages the two fingers are read as a zoom (`zoom-gesture.ts`
   `readTouchZoom`, the one reading of a touch zoom; a kept panel's own zoom reads them too, §20.7): the fingers that came down
   on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
-  ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
-  { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
-  anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  ratio, about their midpoint now, the point they were over at the step before carried there (the panes' own step: the point
+  under them is held from the step that begins the preview, where a wheel's, which reaches the panes through the chrome's
+  `pinch(side, factor, origin)`, is taken under the pointer anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
   pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Under a finger the indicator is the
   pane's interface where it takes one, its thumb while it is shown (§6.5): hidden, it takes no touch and its strip is the
   pages', a pinch there theirs. The panes read the fingers
@@ -888,10 +888,11 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   at the 90th percentile, 24.5 at the 99th (a two-sided layout). On a phone upright (393 px) a letter page of a 396 pt block
   is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %.
 - **When the text is known.** The panes first lay the pages as the original opens, and no part of the layer is held then: the
-  layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the original's first page drawn
-  or the gate's 1.5 s, so that nothing competes with the original's first page (in the harness at a phone's width the right's
-  second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the text fit is the page fit,
-  and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
+  layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the first page drawn in a pane
+  shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
+  pages before any page is drawn (in the harness at a phone's width, while the first sight was still the left's page 1
+  alone: the right's second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the
+  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
   a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
   layer) is read at the page fit as before.
 - **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
