@@ -938,6 +938,7 @@ export function openReader(
       // reads is asked with it, the code's load waiting for none of it: its groups, and the typesetter, whose patterns, faces'
       // index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later, three round trips
       // in a row before composedOpen)
+      mark('codeAsked')
       let faces: import('./compose/faces.ts').Faces | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
@@ -1249,7 +1250,14 @@ export function openReader(
       return undefined
     },
     timer(spec, t, emit) {
-      const id = clock.later(() => emit({ i: 'time', t, now: Date.now() }), Math.max(0, spec.at - Date.now()))
+      const id = clock.later(
+        () => {
+          // (the session's gate opened by its bound, no page drawn before it: the probe's moment)
+          if (t === rt.state.gate.timer) mark('gateBound')
+          emit({ i: 'time', t, now: Date.now() })
+        },
+        Math.max(0, spec.at - Date.now()),
+      )
       return () => clock.clear(id)
     },
   }

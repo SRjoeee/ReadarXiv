@@ -53,6 +53,8 @@ interface Options {
   unlaid?: number[]
   /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
   languages?: boolean
+  /** the display the stored preferences hold at the open (none: the defaults') */
+  display?: Prefs['display']
 }
 
 /** a host's target languages, each by its own name */
@@ -148,6 +150,7 @@ const c = {
     document.documentElement.lang = ui
     const prefs: Prefs = {
       ...DEFAULTS,
+      ...(o.display ? { display: o.display } : {}),
       target,
       ui,
       bands: [
