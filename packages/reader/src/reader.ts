@@ -6,9 +6,9 @@
 //
 // The session is the machine (session/machine.ts), run by the runtime; each resource's handler here makes the real thing: the
 // original (its ranged source, its document, the panes), the link (the follow), the open, the layer's code (its chunk, imported
-// after the left's first page or 1.5 s), the composed document (the add-on by ranges over the same store, its groups, composing
-// switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the original is asked
-// before openReader returns.
+// after the first page drawn in a pane shown, or 1.5 s), the composed document (the add-on by ranges over the same store, its
+// groups, composing switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the
+// original is asked before openReader returns.
 import {
   BOUNDS,
   FormatError,
@@ -481,11 +481,13 @@ export function openReader(
       jump: (j) => void oneJump.link(j),
     })
     panes.on('drawn', (e) => {
-      if (e.side === 'left' && e.page === 1) {
-        mark('leftDrawn')
-        rt.input({ i: 'panes.drawn' })
-      }
+      if (e.side === 'left' && e.page === 1) mark('leftDrawn')
       if (e.side === 'right' && e.page === 1) mark('rightDrawn')
+      // (the session's gate: the reader's first sight, the first page drawn in a pane shown, whichever pane and page. A pane out
+      // of the display draws nothing (the left at no width: chrome/reader.css; the right's stack out of it: stack.ts), so the
+      // first page drawn is in a pane shown: the left's beside the right, the right's where it is shown alone, in a narrow
+      // window or the translation's display, where the gate had waited its whole bound for the left's, 1.5 s)
+      if (!rt.state.panes.drawn) rt.input({ i: 'panes.drawn' })
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
     // (the scale shown is the one the panes tell: a pinch's preview's as it shows, then its commit's. Their viewer's own stands
@@ -933,11 +935,11 @@ export function openReader(
       return undefined
     },
     code(_spec, t, emit, signal) {
-      // the layer's code: composing and the highlight, a chunk of its own (imported after the left's page 1, or 1.5 s); the
-      // reader's own typesetter and its served faces with it, where the host gives no engine. What the composed document's open
-      // reads is asked with it, the code's load waiting for none of it: its groups, and the typesetter, whose patterns, faces'
-      // index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later, three round trips
-      // in a row before composedOpen)
+      // the layer's code: composing and the highlight, a chunk of its own (imported after the first page drawn in a pane shown,
+      // or 1.5 s); the reader's own typesetter and its served faces with it, where the host gives no engine. What the composed
+      // document's open reads is asked with it, the code's load waiting for none of it: its groups, and the typesetter, whose
+      // patterns, faces' index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later,
+      // three round trips in a row before composedOpen)
       mark('codeAsked')
       let faces: import('./compose/faces.ts').Faces | null = null
       void import('./compose/groups.ts').catch(() => {})

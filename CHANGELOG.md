@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader on a phone, or in any window showing the translation alone, the first page shows the paper at once, as the second does, and its translation comes as soon as side by side. The first page had stayed a grey outline for about a second and a half, and its translation had come that much later.
 - Fixed: in the PDF reader on a phone, the page number at the foot of the page shows every digit, from page 1 to page 1000 and over, and stays on one line beside the way back; tapping it, or the language search, no longer zooms the whole page on an iPhone; a finger can drag the scroll handle at the page's right edge; picking a language in the reading options closes them; and a tap leaves no keyboard ring or tooltip behind.
 - Fixed: in the PDF reader on a phone or a tablet, two fingers over the pages zoom the pages, larger or smaller, about the point between the fingers, which stays under them as they move; they had zoomed the whole page, the reader's toolbar with it, and left it so. Two fingers anywhere else in the reader zoom nothing, and one finger scrolls as before.
 - Fixed: in the PDF reader, a section's preview whose text goes on over a page or a column break, or under a table at the next page's top, shows its two parts as one column would: the last line before the break and the first after it whole, at the distance the paper sets between them. The two lines had stood over each other, both cut.

@@ -864,6 +864,10 @@ export function createPanes(o: PanesOptions): Panes {
       }
       kept = null
       follower.invalidate()
+      // (the slots in the first view were asked while the pages were laid out, the original not yet laid on them: the skeleton.
+      // Asked again now, whatever the borrow, at the scale and the place just set: a page in view shows the original's own view
+      // as soon as it can be drawn, page 1 as page 2, where only a change of the borrow (both panes shown) asked them before)
+      right.refresh()
       reportSync()
       tellLeftPage()
       tellRightPage(true)

@@ -188,9 +188,10 @@ prepare is the private repository's and not described here.
    owns, and the runtime acquires and lets go of them. It reads A by ranges in 64 KiB chunks (`packages/reader/src/bytes/source.ts`)
    into the left pane, asks our server `POST /api/v2/open` with no target (the extension makes its own rows) and follows the
    paper's document at `GET /api/v2/papers/<seg>` (`packages/reader/src/session/client.ts`).
-3. Once the document names a layer, the reader loads its layer code (after the left's first page, or 1.5 s), reads the head
-   (format's `read`, held to its digest) and opens the composed document over the same byte store: every chunk of A is then held
-   to the digest the head names for it, and a chunk that disagrees puts our copy on both panes.
+3. Once the document names a layer, the reader loads its layer code (after the first page drawn in a pane shown, the right's
+   where it is shown alone, or 1.5 s), reads the head (format's `read`, held to its digest) and opens the composed document over
+   the same byte store: every chunk of A is then held to the digest the head names for it, and a chunk that disagrees puts our
+   copy on both panes.
 4. The layer's units are the `Units` objects the head names (`layerUnitsOf`, `packages/reader/src/session/machine.ts`), read
    once: the contents, the kept units and the rows come from them, never from the document's `layer.units`, which is our
    server's word for what its own run was given. The rows are made here: `Host.translate` (`src/pdf-reader/host/translate.ts`,
