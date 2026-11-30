@@ -346,6 +346,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .tbtn[aria-disabled="true"] { color: GrayText; }
 }
 @keyframes thumb { from { translate: 0 0; } to { translate: 0 calc(var(--track, 100px) - var(--thumb, 40px)); } }
+/* the scroll indicator runs its own drag (§6.5, ScrollIndicator.tsx): a finger's on its thumb is its own, not the browser's
+   pan, which cancelled it after two moves. Out of the components' layer: the reader's own pan-only rule (styles.ts) is of no
+   layer, and would win over a layer's */
+.indicator { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .pill, .indicator { transition: none; } }
 @keyframes capsule-in { from { opacity: 0; translate: 0 10px; scale: 0.96; } }
 @keyframes capsule-out { to { opacity: 0; translate: 0 6px; } }

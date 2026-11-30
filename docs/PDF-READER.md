@@ -432,7 +432,9 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   step shows from its first frame. The handle comes back already at its length and place, on the auto-hide timing above; a
   press on it shows it too, so its drag always works, and so does the pointer resting on it.
 - The thumb drags (the pane follows; the other side follows through sync as for any scroll); a press on the track turns a
-  screen towards it. A press on an indicator makes its pane the leading side, as a press in the pane does.
+  screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
+  surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
+  after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
 - The thumb's position is a CSS scroll-driven animation on the pane's scroll timeline (`scroll-timeline` on the
   scroller, `timeline-scope` on the pane): it moves on the compositor, and no script runs while scrolling. Script sets
   only its length, in the frame the pane's size or its pages' height changes: a ResizeObserver over the pane and over the
