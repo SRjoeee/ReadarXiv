@@ -1,6 +1,6 @@
 import { act, createElement, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Popover, usePopover } from '../../src/index.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Popover, PopoverSheet, reveal, shut, usePopover } from '../../src/index.ts'
 import { mountElement } from '../render-hook.ts'
 import { isOpen, stubPopovers } from '../popover-stub.ts'
 
@@ -198,5 +198,116 @@ describe("the reader's popover (the reader's design, §6.7)", () => {
     })
     expect(document.activeElement).toBe(trigger)
     expect(container.querySelector('output')!.textContent).toBe('1')
+  })
+})
+
+describe("under a finger, where its host has a sheet: the one sheet at the thumb (the reader's design, §6.7)", () => {
+  /** the primary pointer as `coarse` says; a host's sheet (its class and the element it is put in) */
+  const finger = (coarse: boolean) =>
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: coarse && q === '(pointer: coarse)',
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  function Menu({ name, label }: { name: string; label: string }) {
+    const pop = usePopover('menu', name)
+    return createElement(
+      'span',
+      null,
+      createElement('button', { type: 'button', ...pop.trigger, 'data-trigger': name }, label),
+      createElement(
+        Popover,
+        { ...pop.popover, role: 'menu', label },
+        createElement('button', { type: 'button', 'data-inside': name, 'data-autofocus': '' }, 'item'),
+        // (a menu inside it, as the reading options hold the language list)
+        name === 'outer' ? createElement(Menu, { name: 'inner', label: 'Inner' }) : null,
+      ),
+    )
+  }
+  const withSheet = (container: HTMLElement) =>
+    createElement(
+      PopoverSheet.Provider,
+      { value: { className: 'axt-sheet', container } },
+      createElement(Menu, { name: 'outer', label: 'Outer' }),
+    )
+  const mountSheet = async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const m = await mountElement(withSheet(host))
+    return { ...m, host }
+  }
+  const tap = (el: Element) =>
+    act(async () => {
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    })
+
+  it("is a native dialog put in the host's element, named, wearing its sheet's class over the menus' own; its button opens it modally", async () => {
+    finger(true)
+    const { container, host } = await mountSheet()
+    const trigger = container.querySelector<HTMLButtonElement>('[data-trigger="outer"]')!
+    const sheet = host.querySelector<HTMLDialogElement>('dialog#pop-outer')!
+    expect(container.querySelector('[popover]')).toBeNull()
+    expect([
+      sheet.className.split(' ').slice(0, 3),
+      sheet.getAttribute('aria-label'),
+      sheet.getAttribute('closedby'),
+    ]).toEqual([['pop', 'axt-sheet', 'chrome'], 'Outer', 'any'])
+    const modal = vi.spyOn(sheet, 'showModal')
+    await tap(trigger)
+    expect([modal.mock.calls.length, sheet.open, trigger.getAttribute('aria-expanded')]).toEqual([1, true, 'true'])
+    expect(document.activeElement).toBe(sheet.querySelector('[data-inside="outer"]'))
+  })
+
+  it("closes by the kit's `shut` as a popover does, the focus back on its button", async () => {
+    finger(true)
+    const { container, host } = await mountSheet()
+    const trigger = container.querySelector<HTMLButtonElement>('[data-trigger="outer"]')!
+    await tap(trigger)
+    await act(async () => shut('pop-outer'))
+    expect([host.querySelector<HTMLDialogElement>('#pop-outer')!.open, trigger.getAttribute('aria-expanded')]).toEqual([
+      false,
+      'false',
+    ])
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it("is one sheet at a time: a menu opened from inside it replaces it, and closing that one gives the focus to the first one's button", async () => {
+    finger(true)
+    const { container, host } = await mountSheet()
+    await tap(container.querySelector('[data-trigger="outer"]')!)
+    await tap(host.querySelector('[data-trigger="inner"]')!)
+    const open = [...host.querySelectorAll('dialog')].filter((d) => d.open).map((d) => d.id)
+    expect(open).toEqual(['pop-inner'])
+    await act(async () => shut('pop-inner'))
+    expect(document.activeElement).toBe(container.querySelector('[data-trigger="outer"]'))
+  })
+
+  it("opens by the kit's `reveal` as its button opens it (the capsule's choose-language action), and a popover by it as before", async () => {
+    finger(true)
+    const { host } = await mountSheet()
+    await act(async () => reveal('pop-outer'))
+    expect(host.querySelector<HTMLDialogElement>('#pop-outer')!.open).toBe(true)
+  })
+
+  it("is today's popover on a fine pointer, and wherever its host has no sheet, a finger's or not", async () => {
+    for (const [coarse, sheet] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      finger(coarse)
+      const host = document.createElement('div')
+      document.body.append(host)
+      const { container } = await mountElement(
+        sheet ? withSheet(host) : createElement(Menu, { name: 'outer', label: 'Outer' }),
+      )
+      expect([
+        document.querySelectorAll('dialog').length,
+        container.querySelector('[popover]')?.getAttribute('popover'),
+      ]).toEqual([0, 'auto'])
+      document.body.innerHTML = ''
+    }
   })
 })

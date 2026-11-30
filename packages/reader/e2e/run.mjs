@@ -12123,6 +12123,144 @@ await check(
   },
 )
 
+/** the menus open as sheets, and each one's place: its element, whether it is modal, its box against the window */
+const sheetsOf = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.pop')]
+      .filter((p) => p.matches('[open], :popover-open'))
+      .map((p) => {
+        const r = p.getBoundingClientRect()
+        return {
+          id: p.id,
+          tag: p.tagName.toLowerCase(),
+          modal: p.matches(':modal'),
+          box: [r.left, r.top, r.width, r.height].map(Math.round),
+          window: [innerWidth, innerHeight],
+        }
+      }),
+  )
+/** the options' button, by its name in the interface's words */
+const optionsButton = async (page) =>
+  `header.bar button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`
+
+await check(
+  `finger: the reading options open at the thumb as one sheet (a modal dialog at the window's foot, its width); a tap on its backdrop over a link closes it and opens nothing (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a link of the page put 40 px under the bar, above where the sheet will stand)
+      const sel = pvSel('right', 'figure.1')
+      await waitFor(page, (s) => !!document.querySelector(s), sel)
+      await page.evaluate((s) => {
+        const pane = document.getElementById('right')
+        const bar = document.querySelector('header.bar').getBoundingClientRect().bottom
+        pane.scrollTop += document.querySelector(s).getBoundingClientRect().top - (bar + 40)
+      }, sel)
+      await page.waitForTimeout(600)
+      const at = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, sel)
+      const before = await page.evaluate(() => ({
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const open = await sheetsOf(page)
+      const s = open[0]
+      assert(
+        open.length === 1 &&
+          s.id === 'pop-options' &&
+          s.tag === 'dialog' &&
+          s.modal &&
+          s.box[0] === 0 &&
+          s.box[2] === s.window[0] &&
+          Math.abs(s.box[1] + s.box[3] - s.window[1]) <= 1,
+        `not one sheet at the foot ${JSON.stringify(open)}`,
+      )
+      assert(s.box[1] > at.y + 8, `the link is under the sheet ${JSON.stringify({ at, open })}`)
+      await page.touchscreen.tap(at.x, at.y)
+      await page.waitForTimeout(800)
+      const after = await page.evaluate(() => ({
+        open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+        sheet: !!document.querySelector('dialog.axt-sheet[open]'),
+        preview: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      const out = { at, open, before, after }
+      assert(
+        !after.open && !after.sheet && !after.preview && after.n === before.n && after.page === before.page,
+        `the tap acted on the page ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the options' language row replaces them with the list, one sheet at a time; a pick closes it, the language changes and the focus is back on the options' button (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      const options = await optionsButton(page)
+      await page.locator(options).tap()
+      await page.waitForTimeout(400)
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await sheetsOf(page)
+      const pick = await page.evaluate(
+        () => document.querySelector('#pop-options-language [role="option"]:not([aria-selected="true"])')?.id ?? null,
+      )
+      assert(
+        list.length === 1 && list[0].id === 'pop-options-language' && list[0].modal && pick,
+        `not the list alone ${JSON.stringify({ list, pick })}`,
+      )
+      await page.locator(`[id="${pick}"]`).tap()
+      await page.waitForTimeout(500)
+      const after = await page.evaluate(
+        (options) => ({
+          open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+          target: window.__c.reader.state().prefs.target,
+          focus: document.activeElement === document.querySelector(options),
+        }),
+        options,
+      )
+      const out = { list, after }
+      assert(!after.open && after.target !== 'de' && after.focus, `${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: on a fine pointer the reading options are today's popover under their button, not a sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393, false))
+    try {
+      await page.click(await optionsButton(page))
+      await page.waitForTimeout(400)
+      const open = await sheetsOf(page)
+      const out = { open, dialogs: await page.evaluate(() => document.querySelectorAll('dialog').length) }
+      assert(
+        open.length === 1 && open[0].tag === 'div' && !open[0].modal && open[0].box[1] < 60 && !out.dialogs,
+        `${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
 
