@@ -11212,72 +11212,75 @@ const pvLays = (page) =>
   page.evaluate(() => ({ lays: { ...window.__c.lays }, laidPages: window.__c.reader.probe().laidPages }))
 const pvLaidOn = (page, n) =>
   page.evaluate((k) => !!document.querySelector(`#right .axt-slot[data-page-number="${k}"] .axt-over`), n)
+/** how far a card may show after the same link's card on the line's path, ms: the check's polling (50 ms) and the pointer's
+ *  three steps, twice over */
+const PV_SAME_MS = 150
 await check(
-  "previews: a card in one language, a far page (s5-links, figure 2 on page 5 linked from page 1, page 5's translation drawn in a face no other page draws, the stand-in's `late`): (a) its rows in, hovered without going there, the card is that page's translation, its face asked for it and waited for; reached, the page is not laid again; (d) the pointer gone while the face still loads, the card's wait ends with it: nothing shown, nothing committed for it, nothing left behind (surfaces, listeners); the face, once in, is the reader's, and the next hover shows the translation without asking it again",
+  "previews: a card in one language, a far page (s5-links, figure 2 on page 5 linked from page 1, page 5's translation drawn in a face no other page draws, the stand-in's `late`, at hand): (e) page 5 not laid: the card shows when the same link's card shows with page 5 arXiv's by the rule (`unlaid`: no lay to wait for), within PV_SAME_MS, the original whole, and the hover asks no face and begins no lay of page 5; the next hover the same; (a) page 5 laid by the reader's coming near: the translation whole",
   async () => {
-    const run = async (held) => {
-      let release = () => {}
-      lateFace.asked = 0
-      lateFace.hold = held ? new Promise((go) => (release = go)) : null
-      const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN', late: [5] })
-      try {
-        await waitFor(page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
-        const before = await pvLays(page)
-        const laid5 = await pvLaidOn(page, 5)
-        if (!held) {
-          await pvHover(page, pvOn('right', 'figure.2', 1), 1500)
-          const shown = await pvLang(page)
-          await pvAway(page)
-          const hovered = await pvLays(page)
-          await pvToPage(page, 'right', 5, pvOn('right', 'figure.1', 5))
-          await waitFor(page, () => !!document.querySelector('#right .axt-slot[data-page-number="5"] .axt-over'))
-          const reached = await pvLays(page)
-          assert(!errors.length, errors.join('; '))
-          return { laid5, before, shown, hovered, reached, asked: lateFace.asked }
-        }
-        const cdp = await context.newCDPSession(page)
-        await pvAway(page)
-        const listeners = await pvListeners(cdp)
-        const c = await pvCentre(page, pvOn('right', 'figure.2', 1))
-        await page.mouse.move(c.x, c.y, { steps: 3 })
-        await page.waitForTimeout(900)
-        const waiting = { shown: await pvLang(page), asked: lateFace.asked }
-        // (the pointer gone while the face is held, then the face answered)
-        const gone = await pvAway(page)
-        release()
-        await page.waitForTimeout(1200)
-        const after = { ...(await pvLays(page)), laid5: await pvLaidOn(page, 5), listeners: await pvListeners(cdp) }
-        const left = await page.evaluate(() => document.querySelectorAll('.axt-pv, .axt-pv-kept').length)
-        await pvHover(page, pvOn('right', 'figure.2', 1), 1500)
-        const again = { shown: await pvLang(page), asked: lateFace.asked }
-        assert(!errors.length, errors.join('; '))
-        return { laid5, before, listeners, waiting, gone, after, left, again }
-      } finally {
-        lateFace.hold = null
-        release()
-        await context.close()
-      }
+    const shownAt = async (page) => {
+      await pvAway(page)
+      const c = await pvCentre(page, pvOn('right', 'figure.2', 1))
+      const t0 = Date.now()
+      await page.mouse.move(c.x, c.y, { steps: 3 })
+      return waitFor(
+        page,
+        () => !!document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)'),
+        null,
+        4000,
+      ).then(
+        () => Date.now() - t0,
+        () => null,
+      )
     }
-    const a = await run(false)
-    assert(!a.laid5, `page 5 laid before the hover: ${JSON.stringify(a)}`)
-    assert(a.shown?.segs.length === 1 && a.shown.segs[0] > 0, `(a) the card not the translation: ${JSON.stringify(a)}`)
-    assert(a.asked === 1, `(a) the face asked ${a.asked} times`)
-    assert(
-      a.reached.lays[5] === a.hovered.lays[5] && a.reached.laidPages >= a.hovered.laidPages,
-      `(a) page 5 laid again when reached: ${JSON.stringify(a)}`,
-    )
-    const d = await run(true)
-    assert(!d.waiting.shown && d.waiting.asked === 1, `(d) while the face is held: ${JSON.stringify(d)}`)
-    assert(d.gone && d.left === 0, `(d) a preview left: ${JSON.stringify(d)}`)
-    // (page 5 laid once, the card's lay that waited for the face; never again once the face came: nothing committed for it.
-    // The reader's own pages near the view are laid meanwhile as ever)
-    assert(d.after.lays[5] === 1 && !d.after.laid5, `(d) page 5 laid for a card nobody sees: ${JSON.stringify(d)}`)
-    assert(d.after.listeners === d.listeners, `(d) listeners ${d.listeners} -> ${d.after.listeners}`)
-    assert(
-      d.again.shown?.segs[0] > 0 && d.again.asked === 1,
-      `(d) the next hover: ${JSON.stringify(d.again)} (the face asked ${d.again.asked} times)`,
-    )
-    return { a: { lays: a.hovered.lays[5], reached: a.reached.lays[5], svg: a.shown.segs }, d: d.after }
+    const base = await chromeLaid('s5-links', { ui: 'zh-CN', unlaid: [5] })
+    let today = null
+    try {
+      await waitFor(base.page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
+      today = await shownAt(base.page)
+    } finally {
+      await base.context.close()
+    }
+    lateFace.asked = 0
+    lateFace.hold = null
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN', late: [5] })
+    try {
+      await waitFor(page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
+      const ms = await shownAt(page)
+      const first = { ...(await pvLang(page)), asked: lateFace.asked, lays: (await pvLays(page)).lays[5] ?? 0 }
+      await page.waitForTimeout(1500)
+      const second = { ms: await shownAt(page), ...(await pvLang(page)), asked: lateFace.asked }
+      await page.waitForTimeout(600)
+      second.lays = (await pvLays(page)).lays[5] ?? 0
+      // (the reader comes near page 5, which is laid as it comes near, and back)
+      await pvAway(page)
+      await pvToPage(page, 'right', 5, pvOn('right', 'figure.1', 5))
+      await waitFor(page, () => !!document.querySelector('#right .axt-slot[data-page-number="5"] .axt-over'))
+      await pvToPage(page, 'right', 1, pvOn('right', 'figure.2', 1))
+      await pvHover(page, pvOn('right', 'figure.2', 1), 1200)
+      const laid = await pvLang(page)
+      assert(!errors.length, errors.join('; '))
+      assert(
+        today !== null && ms !== null && ms <= today + PV_SAME_MS,
+        `(e) shown at ${ms} ms, the line's path ${today}`,
+      )
+      assert(first?.segs?.length === 1 && first.segs[0] === 0, `(e) not the original whole: ${JSON.stringify(first)}`)
+      assert(
+        first.asked === 0 && first.lays === 0,
+        `(e) the hover asked a face or laid page 5: ${JSON.stringify(first)}`,
+      )
+      assert(
+        second.segs?.[0] === 0 && second.asked === 0 && second.lays === 0 && second.ms <= today + PV_SAME_MS,
+        `(e) the next hover: ${JSON.stringify(second)}`,
+      )
+      assert(
+        laid?.segs?.length === 1 && laid.segs[0] > 0,
+        `(a) page 5 laid, the card not the translation: ${JSON.stringify(laid)}`,
+      )
+      return { today, ms, second: second.ms, first: first.segs, laid: laid.segs, asked: lateFace.asked }
+    } finally {
+      await context.close()
+    }
   },
 )
 await check(
