@@ -1512,6 +1512,15 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   best version of its page there is: the layer's content once the layer side has laid it, else the original's page, else,
   with no original, the skeleton. A far place is an empty box: its page goes, canvas and all. The places borrow the left's
   document and never clean its pages up.
+  The places in the first view are asked as they are made, before the original is laid on them (the skeleton), and asked
+  again once it is, whatever the borrow below: page 1 shows the original's page as page 2 does. In the rebuilt reader
+  (`packages/reader`, 2026-11-30) only a change of the borrow, both panes shown, asked them again: at a phone's width, in the
+  translation's display and with the sync off, page 1 kept its skeleton until the layer's code was in while page 2 was drawn at
+  once (the reader harness's `first sight` rows at 393 × 760, 1x CPU, two runs: page 2 drawn 101 and 138 ms after the open,
+  page 1 1,530 and 1,537; now page 1 101 and 112, page 2 108 and 136). With the sync off, side by side, the right's page 1
+  is now drawn by its own page view as the left draws its own (six interleaved runs each, medians: the right's page 1 112 to
+  98.5 ms at 1x and 360 to 322 at 4x; the left's first paint 77.5 to 80 and 222.5 to 241; page 1's translation 181 to 187.5
+  and 479 to 504): the cost of a second render at the open, which the sync off asks for (below).
   The original's page, while it waits for its layer, is **the left's own drawing of it**: where the two panes scroll together
   (the sync on, both shown), the left draws every page the right shows at the same viewport, so the place takes a copy of the
   left's canvas as the left's page view finishes it (one `drawImage` at its size: the same pixels, shown as PDF.js shows its own
@@ -1536,6 +1545,16 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   2610.31506v1 in two panes (staging, 2026-10-30), the right's page 3 is near and holds eleven images, 5.5 MB to draw. Drawn
   at once, it read the original 56 times (3.6 MB) from the layer's open to page 1 drawn, on the line page 1's 3.7 MB of font
   slices were waiting on. The web holds PDF.js's own pages ahead on the left alike (its `holdAhead`).
+- **The layer's code waits for the reader's first sight** (the rebuilt reader's session gate, `session/machine.ts`): its chunk
+  (composing, the highlight, the faces, the typesetter) is asked once the first page is drawn in a pane shown, whichever pane
+  and page, or 1.5 s after the open where none is drawn by then, or at once where the original fails, so that it never
+  competes with the original's first paint. A pane out of the display draws nothing. Until 2026-11-30 the first sight was the
+  left's page 1 alone, which a narrow window and the translation's display do not show: there the code waited its whole 1.5 s,
+  and page 1's translation came about 1.4 s later than side by side (the reader harness's `first sight` rows, 1x CPU, two runs:
+  1,615 and 1,631 ms at 393 × 760 against 182 and 236 side by side; now 192 and 203). Side by side nothing moved: the left's
+  first paint, eight interleaved runs each, a median of 78 ms against 79 now at 1x and 235 against 235.5 at 4x. On the
+  harness's shaped links (DevTools' Fast 4G and Slow 4G) the original's first page is drawn after the bound in every window,
+  which opens the gate there, before as now.
 - **The sync is the identity follower** (`sync.mjs` `createFollower`). Both panes hold the same pages, so the other pane moves
   by the reader's own steps (on the compositor, by a ScrollTimeline, where the browser has one) and is levelled at rest by
   the same point of the same page; a click levels the same point at the click's height. It is available once the places

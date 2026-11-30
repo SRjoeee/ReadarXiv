@@ -2465,6 +2465,162 @@ await check(
     return { moments: Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('at.'))), rows: st.rows }
   },
 )
+// ---------------------------------------------------------------- the first sight (docs/PDF-READER.md §11.5, "The open's
+// order"): the session's gate opens on the first page drawn in a pane shown, whichever pane, or at its bound where none is drawn
+// by then; a page in view shows the original's own view as soon as it can be drawn, page 1 as page 2. Read by the order of
+// events alone: the reader's own moments, and what the right's slots hold as a reader sees them
+/** the right pane's slots watched from before the open, on the page's clock: when each page's slot first holds a drawing (a
+ *  canvas: a page view put in place once drawn, or the left's copy once taken; the skeleton holds none), and when a laid page
+ *  first stands there (its overlay: the translation shown) */
+const watchSlots = (page) =>
+  page.evaluate(() => {
+    const seen = { drawn: {}, laid: {} }
+    const look = () => {
+      const t = performance.now()
+      for (const slot of document.querySelectorAll('.pane[data-side="right"] .axt-slot')) {
+        const n = slot.dataset.pageNumber
+        if (!(n in seen.drawn) && slot.querySelector(':scope > .axt-slot-view canvas')) seen.drawn[n] = t
+        if (!(n in seen.laid) && slot.querySelector(':scope > .axt-slot-view .axt-over')) seen.laid[n] = t
+      }
+    }
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true })
+    window.__slots = seen
+  })
+/** the open's readings (AXT_OPENS_OUT), by window, CPU rate and link */
+const opens = {}
+/** the layer's code chunk (the composer's module, which the code's ask imports first) */
+const CODE_CHUNK = /\/assets\/composer-[^/]+\.js$/
+/**
+ * s1-columns opened under the chrome in a window of `viewport` (the display `o.display`, else the defaults') at `rate`x CPU,
+ * its right slots watched: ms from openReader, each pane's page 1 first drawn (the panes' own word: `leftDrawn`,
+ * `rightDrawn`), the right's pages 1 and 2 as their slots show them, page 1's translation, the code asked and in, and the gate's
+ * bound where it came. `held`: the layer's code held from the browser until the right's page 1 is drawn, read then (what a
+ * page in view shows owes nothing to the code); else read once page 1's translation stands (the open's moments, a reading)
+ */
+async function openRead(key, viewport, rate, o = {}, held = false) {
+  const { page, context, errors } = await newPage({ viewport, path: 'chrome.html' })
+  try {
+    const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+    if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+    // (the chunk's ask met and held, never answered: `caught` once it is)
+    let hit = () => {}
+    const caught = new Promise((f) => {
+      hit = () => f(true)
+    })
+    if (held) await context.route(CODE_CHUNK, () => hit())
+    await watchSlots(page)
+    await page.evaluate(([n, x]) => window.__c.open(n, x), ['s1-columns', o])
+    await waitFor(
+      page,
+      (h) => (h ? window.__slots?.drawn[1] : window.__slots?.laid[1]) !== undefined,
+      held,
+      LINK ? 90_000 : 25_000,
+    ).catch(async () => {
+      const seen = await page.evaluate(() => ({ p: window.__c.reader?.probe(), slots: window.__slots }))
+      throw new Error(
+        `${held ? "page 1 never drawn while the layer's code was held" : "page 1's translation never shown"}: ${JSON.stringify(seen)}`,
+      )
+    })
+    const r = await page.evaluate(() => ({
+      p: window.__c.reader.probe(),
+      slots: window.__slots,
+      narrow: document.body.hasAttribute('data-axt-narrow'),
+      display: document.body.getAttribute('data-axt-pdf-mode'),
+    }))
+    if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    assert(!errors.length, errors.join('; '))
+    const t0 = r.p['at.open']
+    const ms = (t) => (t === undefined ? null : Math.round(t - t0))
+    const at = (k) => r.p[`at.${k}`] ?? null
+    const out = {
+      narrow: r.narrow,
+      display: r.display,
+      originalOpen: at('originalOpen'),
+      leftP1: at('leftDrawn'),
+      rightP1: at('rightDrawn'),
+      slotP1: ms(r.slots.drawn[1]),
+      slotP2: ms(r.slots.drawn[2]),
+      translationP1: ms(r.slots.laid[1]),
+      codeAsked: at('codeAsked'),
+      codeIn: at('code'),
+      gateBound: at('gateBound'),
+    }
+    if (!held) opens[`${key}@${rate}x${LINK ? `@${LINK.latency},${LINK.bytesPerS / 1024}` : ''}`] = out
+    else {
+      // (the hold itself: the chunk's ask met by the route and the code never in, else the chunk's name moved and the rows
+      // read an open with nothing held)
+      const met = await Promise.race([caught, new Promise((f) => setTimeout(() => f(false), LINK ? 60_000 : 10_000))])
+      assert(met && out.codeIn === null, `the layer's code not held (CODE_CHUNK met: ${met}): ${JSON.stringify(out)}`)
+    }
+    return out
+  } finally {
+    await context.close()
+  }
+}
+/** the gate's rule over one open's readings, the first page drawn in a shown pane at `sight`: the code asked after it where the
+ *  gate's bound did not come; where it came, no page of the right stood drawn before it */
+function gateHeld(r, sight) {
+  if (r.gateBound === null) {
+    assert(
+      r.codeAsked !== null && sight !== null && r.codeAsked >= sight,
+      `the code asked before the first sight: ${JSON.stringify(r)}`,
+    )
+    return
+  }
+  const drawn = [r.slotP1, r.slotP2].filter((t) => t !== null)
+  assert(
+    drawn.every((t) => t >= r.gateBound) && (sight === null || sight >= r.gateBound),
+    `the gate's bound came with a page drawn before it: ${JSON.stringify(r)}`,
+  )
+}
+const PHONE_OPEN = { width: 393, height: 760 }
+const WIDE_OPEN = { width: 1400, height: 900 }
+/** the windows: a phone's (the narrow rule: the translation alone), a wide one showing the translation alone, side by side,
+ *  and side by side with the sync off (the right's pages its own page views: no copy of the left's) */
+const OPENS = [
+  ['phone', PHONE_OPEN, {}, "at a phone's width the translation alone"],
+  ['wide-translation', WIDE_OPEN, { display: 'translation' }, 'a wide window showing the translation alone'],
+  ['wide', WIDE_OPEN, {}, 'side by side'],
+  ['wide-unsynced', WIDE_OPEN, { sync: false }, 'side by side with the sync off'],
+]
+for (const rate of [1, 4]) {
+  for (const [key, viewport, o, what] of OPENS) {
+    const alone = key === 'phone' || key === 'wide-translation'
+    await check(
+      alone
+        ? `first sight: ${what}, the layer's code held: page 1 drawn (the original's own view) no later than page 2, the first page drawn in the pane opens the session's gate (the code asked after it, its bound only where none is drawn), the left out of the display draws nothing (s1-columns, ${rate}x CPU)`
+        : key === 'wide'
+          ? `first sight: ${what} as before, the layer's code held: the left's page 1 first, the right's page 1 its copy after it, the gate opened by it (the code asked after it) (s1-columns, ${rate}x CPU)`
+          : `first sight: ${what}, the layer's code held: the right's page 1 drawn by its own view, the first page drawn in either pane opens the gate (the code asked after it, its bound only where none is drawn) (s1-columns, ${rate}x CPU)`,
+      async () => {
+        const r = await openRead(key, viewport, rate, o, true)
+        assert(
+          r.narrow === (key === 'phone') && r.display === (o.display ?? 'bilingual'),
+          `another window than asked: ${JSON.stringify(r)}`,
+        )
+        if (alone) {
+          assert(r.leftP1 === null, `the left drew while out of the display: ${JSON.stringify(r)}`)
+          assert(r.slotP2 === null || r.slotP1 <= r.slotP2, `page 1 drawn after page 2: ${JSON.stringify(r)}`)
+          gateHeld(r, r.rightP1)
+        } else if (key === 'wide') {
+          assert(
+            r.leftP1 !== null && r.rightP1 !== null && r.rightP1 >= r.leftP1,
+            `the left's page 1 not first: ${JSON.stringify(r)}`,
+          )
+          gateHeld(r, r.leftP1)
+        } else {
+          assert(r.leftP1 !== null && r.rightP1 !== null, `a pane's page 1 not drawn: ${JSON.stringify(r)}`)
+          gateHeld(r, Math.min(r.leftP1, r.rightP1))
+        }
+        return r
+      },
+    )
+    await check(`first sight: the open's moments, ${what} (s1-columns, ${rate}x CPU; a reading)`, () =>
+      openRead(key, viewport, rate, o),
+    )
+  }
+}
+if (process.env.AXT_OPENS_OUT) writeFileSync(process.env.AXT_OPENS_OUT, `${JSON.stringify(opens, null, 1)}\n`)
 // ---------------------------------------------------------------- the original from origins that hide Content-Range and ETag
 // (docs/PDF-READER.md §11.5: a host's origins, read by the proven source, every chunk proven against the head before the
 // composed document takes it), on the proven source's paper: its hidden origin first, our server's copy second
