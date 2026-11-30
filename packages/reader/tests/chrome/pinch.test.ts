@@ -109,115 +109,55 @@ describe('usePinch: only a wheel with Ctrl zooms', () => {
   })
 })
 
-/** the document area with one pane (its scroller, a page in it, and its pill) and a bar beside it, two fingers sent as a
- *  browser sends them (zoom-gesture.ts reads them) */
+/** the document area with one pane (its scroller and a page in it), two fingers sent over the page as a browser sends them */
 async function touching() {
   const t = await pinching()
-  const doc = document.querySelector('.pane')?.parentElement as HTMLElement
-  const pane = doc.querySelector('.pane') as HTMLElement
+  const pane = document.querySelector('.pane') as HTMLElement
   const scroller = Object.assign(document.createElement('div'), { className: 'viewerContainer' })
   const page = document.createElement('div')
   scroller.append(page)
-  const pill = Object.assign(document.createElement('div'), { className: 'pill' })
-  pane.append(scroller, pill)
-  const bar = document.createElement('div')
-  doc.append(bar)
-  const at = new Map<number, { x: number; y: number; on: HTMLElement }>()
-  const send = (type: string, ids: number[], on: HTMLElement) => {
+  pane.append(scroller)
+  const at = new Map<number, { x: number; y: number }>()
+  const send = (type: string, ids: number[]) => {
     const touch = (id: number) => {
-      const w = at.get(id) ?? { x: 0, y: 0, on }
-      return new Touch({ identifier: id, target: w.on, clientX: w.x, clientY: w.y })
+      const w = at.get(id) ?? { x: 0, y: 0 }
+      return new Touch({ identifier: id, target: page, clientX: w.x, clientY: w.y })
     }
-    on.dispatchEvent(
-      new TouchEvent(type, { bubbles: true, touches: [...at.keys()].map(touch), changedTouches: ids.map(touch) }),
-    )
+    const e = new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches: [...at.keys()].map(touch),
+      changedTouches: ids.map(touch),
+    })
+    page.dispatchEvent(e)
+    return e
   }
-  const down = (id: number, x: number, y: number, on: HTMLElement = page) => {
-    at.set(id, { x, y, on })
-    send('touchstart', [id], on)
+  const down = (id: number, x: number, y: number) => {
+    at.set(id, { x, y })
+    return send('touchstart', [id])
   }
   const move = (id: number, x: number, y: number) => {
-    const w = at.get(id) as { x: number; y: number; on: HTMLElement }
-    Object.assign(w, { x, y })
-    send('touchmove', [id], w.on)
+    at.set(id, { x, y })
+    return send('touchmove', [id])
   }
   const up = (id: number) => {
-    const on = at.get(id)?.on ?? page
     at.delete(id)
-    send('touchend', [id], on)
+    return send('touchend', [id])
   }
-  return { ...t, down, move, up, bar, pill }
+  return { ...t, down, move, up }
 }
 
-describe('usePinch: two fingers over the pages are the reader’s zoom (§6.8)', () => {
-  it('one call a frame through the trackpad’s path: the fingers’ ratio, the point between them now, and the point they were over carried there', async () => {
-    const { pinch, frame, down, move, hook } = await touching()
-    down(1, 100, 200)
-    down(2, 200, 200)
-    // (two moves in one frame: one call, their product; the point they came down about carried to where they are)
-    move(2, 250, 210)
-    move(1, 90, 210)
-    frame()
-    expect(pinch).toHaveBeenCalledTimes(1)
-    const [side, f, origin, o] = pinch.mock.calls[0] as [string, number, [number, number], { from: [number, number] }]
-    expect(side).toBe('left')
-    expect(f).toBeCloseTo(160 / 100, 9)
-    expect(origin).toEqual([170, 210])
-    expect(o.from).toEqual([150, 200])
-    // (the next frame's: from where the last left them)
-    move(2, 290, 230)
-    frame()
-    const [, f2, origin2, o2] = pinch.mock.calls[1] as [string, number, [number, number], { from: [number, number] }]
-    expect(f2).toBeCloseTo(Math.hypot(200, 20) / 160, 9)
-    expect(origin2).toEqual([190, 220])
-    expect(o2.from).toEqual([170, 210])
-    await hook.unmount()
-  })
-
-  it('two fingers moving together carry the page and zoom nothing: a call of factor 1, the point moved', async () => {
-    const { pinch, frame, down, move, hook } = await touching()
-    down(1, 100, 200)
-    down(2, 200, 200)
-    move(1, 100, 150)
-    move(2, 200, 150)
-    frame()
-    expect(pinch).toHaveBeenCalledTimes(1)
-    expect(pinch.mock.calls[0]?.[1]).toBeCloseTo(1, 12)
-    expect(pinch.mock.calls[0]?.[2]).toEqual([150, 150])
-    expect(pinch.mock.calls[0]?.[3]).toEqual({ from: [150, 200] })
-    await hook.unmount()
-  })
-
-  it('a finger lifted sends what its frame still held, at once', async () => {
+describe('usePinch: two fingers over the pages are the panes’ own (§6.8)', () => {
+  it('the chrome reads no finger: the panes read two over the pages themselves, one preview from the second finger down and one commit as they lift (panes.ts), so that nothing of the chrome runs while they move', async () => {
     const { pinch, frame, down, move, up, hook } = await touching()
     down(1, 100, 200)
     down(2, 200, 200)
-    move(2, 300, 200)
+    const moved = move(2, 260, 210)
+    frame()
     up(2)
-    expect(pinch).toHaveBeenCalledTimes(1)
-    expect(pinch.mock.calls[0]?.[1]).toBeCloseTo(2, 9)
-    frame()
-    expect(pinch).toHaveBeenCalledTimes(1)
-    await hook.unmount()
-  })
-
-  it('two fingers over a pane’s own interface (its pill) zoom nothing: the pages alone are the pinch’s', async () => {
-    const { pinch, frame, down, move, pill, hook } = await touching()
-    down(1, 150, 700, pill)
-    down(2, 210, 700, pill)
-    move(2, 300, 700)
     frame()
     expect(pinch).not.toHaveBeenCalled()
-    await hook.unmount()
-  })
-
-  it('two fingers over the document area outside a pane zoom nothing', async () => {
-    const { pinch, frame, down, move, bar, hook } = await touching()
-    down(1, 100, 10, bar)
-    down(2, 200, 10, bar)
-    move(2, 300, 10)
-    frame()
-    expect(pinch).not.toHaveBeenCalled()
+    expect(moved.defaultPrevented).toBe(false)
     await hook.unmount()
   })
 })

@@ -6,9 +6,9 @@
 //
 // The session is the machine (session/machine.ts), run by the runtime; each resource's handler here makes the real thing: the
 // original (its ranged source, its document, the panes), the link (the follow), the open, the layer's code (its chunk, imported
-// after the left's first page or 1.5 s), the composed document (the add-on by ranges over the same store, its groups, composing
-// switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the original is asked
-// before openReader returns.
+// after the first page drawn in a pane shown, or 1.5 s), the composed document (the add-on by ranges over the same store, its
+// groups, composing switched on), the rows (the server's objects, or the host's translate), the timers. The first range of the
+// original is asked before openReader returns.
 import {
   BOUNDS,
   FormatError,
@@ -129,8 +129,8 @@ export type Command =
   | { do: 'set'; prefs: Partial<Prefs> }
   | { do: 'zoom'; to: Zoom }
   | { do: 'zoomBy'; factor: number }
-  /** a step of a pinch over a side (§6.8), about `at`; `from`, two fingers': the point they were over, carried to `at` */
-  | { do: 'pinch'; side: Side; factor: number; at: [number, number]; from?: [number, number] }
+  /** a step of a wheel's pinch over a side (§6.8), about `at` (two fingers are the panes' own) */
+  | { do: 'pinch'; side: Side; factor: number; at: [number, number] }
   /** a page gone to; `jump`, a page typed (the pill's field): one of the reader's jumps, with its way back; the pill's arrows
    *  are none */
   | { do: 'page'; side: Side; page: number; jump?: true }
@@ -486,16 +486,18 @@ export function openReader(
       text,
     })
     panes.on('drawn', (e) => {
-      if (e.side === 'left' && e.page === 1) {
-        mark('leftDrawn')
-        rt.input({ i: 'panes.drawn' })
-      }
+      if (e.side === 'left' && e.page === 1) mark('leftDrawn')
       if (e.side === 'right' && e.page === 1) mark('rightDrawn')
+      // (the session's gate: the reader's first sight, the first page drawn in a pane shown, whichever pane and page. A pane out
+      // of the display draws nothing (the left at no width: chrome/reader.css; the right's stack out of it: stack.ts), so the
+      // first page drawn is in a pane shown: the left's beside the right, the right's where it is shown alone, in a narrow
+      // window or the translation's display, where the gate had waited its whole bound for the left's, 1.5 s)
+      if (!rt.state.panes.drawn) rt.input({ i: 'panes.drawn' })
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
-    // (the scale shown is the one the panes tell: a pinch's preview's as it shows, then its commit's. Their viewer's own stands
-    // where it was until the commit, and a commit at the scale its last step told tells nothing new: read from the viewer, the
-    // state kept the scale from before the pinch, and the toolbar with it)
+    // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
+    // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
+    // toolbar with it)
     panes.on('scale', (e) => {
       scaleShown = e.scale
     })
@@ -968,11 +970,12 @@ export function openReader(
       return undefined
     },
     code(_spec, t, emit, signal) {
-      // the layer's code: composing and the highlight, a chunk of its own (imported after the left's page 1, or 1.5 s); the
-      // reader's own typesetter and its served faces with it, where the host gives no engine. What the composed document's open
-      // reads is asked with it, the code's load waiting for none of it: its groups, and the typesetter, whose patterns, faces'
-      // index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later, three round trips
-      // in a row before composedOpen)
+      // the layer's code: composing and the highlight, a chunk of its own (imported after the first page drawn in a pane shown,
+      // or 1.5 s); the reader's own typesetter and its served faces with it, where the host gives no engine. What the composed
+      // document's open reads is asked with it, the code's load waiting for none of it: its groups, and the typesetter, whose
+      // patterns, faces' index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later,
+      // three round trips in a row before composedOpen)
+      mark('codeAsked')
       let faces: import('./compose/faces.ts').Faces | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
@@ -1290,7 +1293,14 @@ export function openReader(
       return undefined
     },
     timer(spec, t, emit) {
-      const id = clock.later(() => emit({ i: 'time', t, now: Date.now() }), Math.max(0, spec.at - Date.now()))
+      const id = clock.later(
+        () => {
+          // (the session's gate opened by its bound, no page drawn before it: the probe's moment)
+          if (t === rt.state.gate.timer) mark('gateBound')
+          emit({ i: 'time', t, now: Date.now() })
+        },
+        Math.max(0, spec.at - Date.now()),
+      )
       return () => clock.clear(id)
     },
   }
@@ -1566,7 +1576,7 @@ export function openReader(
       const p = panes
       if (c.do === 'zoom') p.zoomTo(c.to)
       else if (c.do === 'zoomBy') p.zoomBy(c.factor)
-      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at, c.from ? { from: c.from } : {})
+      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at)
       else if (c.do === 'page') {
         if (c.jump) oneJump.page(c.side, c.page)
         else p.goToPage(c.side, c.page)

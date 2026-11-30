@@ -57,6 +57,10 @@ interface Options {
   late?: number[]
   /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
   languages?: boolean
+  /** the display the stored preferences hold at the open (none: the defaults') */
+  display?: Prefs['display']
+  /** whether the stored preferences scroll the sides together at the open (none: the defaults') */
+  sync?: boolean
 }
 
 /** a host's target languages, each by its own name */
@@ -157,6 +161,8 @@ const c = {
     document.documentElement.lang = ui
     const prefs: Prefs = {
       ...DEFAULTS,
+      ...(o.display ? { display: o.display } : {}),
+      ...(o.sync !== undefined ? { sync: o.sync } : {}),
       target,
       ui,
       bands: [
@@ -271,8 +277,7 @@ const c = {
           lead: (side) => reader.do({ do: 'lead', side }),
           retry: () => reader.do({ do: 'retry' }),
           setNarrow: (on) => reader.do({ do: 'narrow', on }),
-          pinch: (side, factor, at, o) =>
-            reader.do({ do: 'pinch', side, factor, at, ...(o?.from ? { from: o.from } : {}) }),
+          pinch: (side, factor, at) => reader.do({ do: 'pinch', side, factor, at }),
           hold: (on) => reader.do({ do: 'hold', on }),
         }
       },
