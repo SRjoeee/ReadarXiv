@@ -3,7 +3,7 @@
 // file whose bytes are not its digest is none); a failure forgotten and asked again at the next entry, never by a timer; parsed
 // once, a card's entry found by its unit in a map. A card waits for the file at most CITE_WAIT_MS from the pointer's entry once
 // its reference's part is in hand, then shows the reference's own text, and a card that stands is never swapped; the next show
-// uses the file. And an arXiv address in the reference list (open item 13): the card of the cite of its reference where the id
+// uses the file. And an arXiv address in the reference list: the card of the cite of its reference where the id
 // is that cite's, its click untouched; nothing for another id or a reference with no cite.
 // Over stand-ins: two panes of one page each, the reader's clock run by hand, a bibliography's part on page 3.
 import type { Head, Part, Placed, Target, Unit } from '@readarxiv/format'
@@ -59,7 +59,8 @@ const rect = (left: number, top: number, width: number, height: number): DOMRect
     toJSON: () => ({}),
   }) as DOMRect
 
-// (a reference list of two entries on page 3: [13] cites a paper of arXiv id 1607.06450, its address printed; [14] cites none)
+// (a reference list of two entries on page 3: [13] cites a paper of arXiv id 1607.06450, its address printed and another paper's
+// address after it; [14] cites none)
 const TEXT: Record<number, string> = {
   13: 'J. Ba, R. Kiros, and G. Hinton. Layer normalization of quiet rooms. arXiv:1607.06450, 2016.',
   14: 'C. Below. A reference no record ties. 2021.',
@@ -89,6 +90,7 @@ const member = (ord: number, base: number): Placed => ({
 })
 const ADDRESS = 'https://arxiv.org/abs/1607.06450v2'
 const OTHER = 'https://arxiv.org/abs/2001.00001'
+const ELSEWHERE = 'https://arxiv.org/abs/1706.03762'
 const part3: Part = {
   format: 1,
   page: 3,
@@ -97,6 +99,7 @@ const part3: Part = {
   links: [
     { box: [200, 618, 290, 627], to: { url: ADDRESS }, owner: [13, ''] },
     { box: [200, 598, 290, 607], to: { url: OTHER }, owner: [14, ''] },
+    { box: [292, 618, 299, 627], to: { url: ELSEWHERE }, owner: [13, ''] },
   ],
 }
 const CITED: Target = ['"cite.ba"', 'reference', 3, 13, [72, 618, 300, 627]]
@@ -170,6 +173,7 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
   const untied = link('"cite.below"', 740)
   const address = out(ADDRESS, 300)
   const other = out(OTHER, 320)
+  const elsewhere = out(ELSEWHERE, 340)
   const { clock, pass } = testClock()
   const asked: string[] = []
   const object =
@@ -211,7 +215,7 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
   const shown = () => root.querySelector<HTMLElement>('.axt-pv:not([data-axt-out])')
   const over = (a: Element) => a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
   const leave = (a: Element) => a.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
-  return { cited, untied, address, other, shown, over, leave, pass, asked, opened, cites }
+  return { cited, untied, address, other, elsewhere, shown, over, leave, pass, asked, opened, cites }
 }
 
 afterEach(() => {
@@ -345,7 +349,7 @@ describe('the citation file, once a session', () => {
   })
 })
 
-describe('an arXiv address in the reference list (open item 13)', () => {
+describe('an arXiv address in the reference list', () => {
   it('an arXiv abstract address in a reference whose cite has that id shows the cite’s card, and its click still opens the address', async () => {
     const t = setUp()
     t.over(t.address)
@@ -358,6 +362,13 @@ describe('an arXiv address in the reference list (open item 13)', () => {
   })
   it('an address whose id differs from the reference’s cite, or a reference with no cite, shows nothing', async () => {
     const t = setUp()
+    // (another paper's address in the reference whose cite is 1607.06450)
+    t.over(t.elsewhere)
+    await t.pass(1000)
+    expect(t.shown()).toBeNull()
+    // (a reference with no cite)
+    t.leave(t.elsewhere)
+    await t.pass(1000)
     t.over(t.other)
     await t.pass(1000)
     expect(t.shown()).toBeNull()

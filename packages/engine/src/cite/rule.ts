@@ -369,7 +369,7 @@ export function tiesOf(
       const found = once(titlesOf[c]!.flatMap(foundOf))
       claims.set(c, found)
       // (a claim is a title standing in one reference alone: a title standing in several claims none of them, research [RA]'s
-      // measured guard, align.py rule2)
+      // measured guard)
       if (found.length === 1) push(claimants, found[0]!, c)
     }
     let claimedTwice = 0

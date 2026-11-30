@@ -12,7 +12,7 @@
 //   the reference's own text (preview/reference-text.ts) of the member the target names. The file (preview/cites.ts) is asked
 //   beside the reference page's part, at the first entry on a citation of the session; a card waits for it at most
 //   CITE_WAIT_MS from the entry once the part is in hand, then shows the reference's text, never swapped while it stands.
-// - An arXiv address in the reference list (open item 13): the card of its reference's cited paper, where the address's id is
+// - An arXiv address in the reference list: the card of its reference's cited paper, where the address's id is
 //   that paper's arXiv id; nothing else (its click opens it as any link out).
 // - A crop: preview/crop.ts over the composer's lay and region, and arXiv's drawing of a region: the left's own canvas where it
 //   is drawn at the crop's scale or finer, else a fresh drawing of the region by PDF.js on the original's document.
@@ -37,8 +37,8 @@ import { previewWords } from './words.ts'
 
 export { citesFileOf } from './cites.ts'
 
-/** the longest a card waits for the citation file once its reference's part is in hand, from the pointer's entry, ms [start]
- *  (open item 10): past it the card is the reference's own text, and the next show of the link uses the file */
+/** the longest a card waits for the citation file once its reference's part is in hand, from the pointer's entry, ms [start]:
+ *  past it the card is the reference's own text, and the next show of the link uses the file */
 export const CITE_WAIT_MS = 400
 
 export interface WireOptions {
@@ -121,7 +121,7 @@ export function namesArxiv(url: string, id: string): boolean {
     }
   return false
 }
-/** an address arXiv's abstract or PDF page, of some paper: what a link out must be to preview (open item 13) */
+/** an address arXiv's abstract or PDF page, of some paper: what a link out must be to preview */
 const isArxivPage = (url: string): boolean => {
   try {
     const u = new URL(url)

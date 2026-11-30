@@ -51,7 +51,7 @@ node lab/pdf/cites/passmark.mjs --papers=<list> --bundles=<out>/bundles --cache=
 | `sample.md` | 100 title ties with an abstract outside the id truth, drawn by seed 20261129 from the pool sorted by paper and unit: each with the reference's text, the record's title, authors, year and the abstract's first 300 characters, and a verdict to write for a person's read. |
 | `cites/<pv>.json` | Each paper's citation file as our server would write it (`@readarxiv/format/cites`). |
 
-The pass mark (the plan's Q8): at least 100 papers with a reference target and an answer, at least 20 of them fresh; the id
+The pass mark: at least 100 papers with a reference target and an answer, at least 20 of them fresh; the id
 truth with no wrong (a pair a reference's own misprinted id makes is shown both ways and judged by a person); no wrong in a
 person's read of `sample.md`; the product's files (ids visible): every tie whose id's record and title's record differ is
 listed (`report.md`'s section of them) and read by a person, none wrong; the self-proof.

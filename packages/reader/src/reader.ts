@@ -120,7 +120,7 @@ export interface Host {
   /** the page's history, the reader's jumps' to add to (session/window-history.ts `windowHistory`: PDF-READER §11.9 "The way
    *  back"); none: the jumps are the reader's alone (the capsule and a scroll back go back, the browser's Back does not) */
   history?: HostHistory
-  /** the address of this host's reader of an arXiv paper (a citation card's title: link previews, phase 2, open item 9; the
+  /** the address of this host's reader of an arXiv paper (a citation card's title: PDF-READER §20.8; the
    *  website `/abs/<id>`, the extension arXiv's PDF page with `#readarxiv`); absent: arXiv's abstract page */
   paperAddress?(arxivId: string): string
 }

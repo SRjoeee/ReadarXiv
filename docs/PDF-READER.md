@@ -15682,7 +15682,7 @@ pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,42
 target tied 3,169 (1,543 by id, 1,626 by title; 2,338 with an abstract); the id truth, every one-to-one id pair tied again
 with both sides' ids hidden: 1,439 of 1,567 right, 127 not tied, 1 wrong, a reference whose own printed id is another
 paper's (with the ids the rule ties each record by its title to the reference that prints it); four different works of the
-same title as a reference's (a textbook's) not tied, by the surname. The keyed run (the plan's pass mark: 193 papers, 145 of
+same title as a reference's (a textbook's) not tied, by the surname. The keyed run (the pass mark, `lab/pdf/cites/`: 193 papers, 145 of
 them with a reference target and an answer, 33 fresh; `CITE_RULE` 2 over its kept answers): 6,060 references tied 4,838
 (2,737 by id, 2,101 by title; 3,745 with an abstract, 61.8 %); 11 id pairs refused as their references' words contradict them,
 each read: one printed DOI another paper's whose authors are among the reference's own (its card would have shown that

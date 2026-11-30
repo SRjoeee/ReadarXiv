@@ -79,7 +79,7 @@ export function scrollerOf(p: HTMLElement): { frame: HTMLElement; scroller: HTML
   }
 }
 
-/** a cited paper as its card shows it: the title, where it opens (null: no address, open item 3), the quiet line's authors and
+/** a cited paper as its card shows it: the title, where it opens (null: no address), the quiet line's authors and
  *  the rest (year and identifier, never cut), the identifier as shown (null: none), the abstract (null: none) */
 export interface CardMeta {
   title: string
@@ -90,7 +90,7 @@ export interface CardMeta {
   abstract: string | null
 }
 
-/** a cite's quiet line (UI.md's Q-1 to Q-5): `authors` the first three surnames, then " +N" for the rest of its count; `rest`
+/** a cite's quiet line (UI.md S-R-31's forms): `authors` the first three surnames, then " +N" for the rest of its count; `rest`
  *  " · 2016 · arXiv:1607.06450", " · 2015 · doi:10.1038/nature14539" (a DOI alone), " · 2009" (neither id), the year left out
  *  where unknown; `id` the identifier as it stands in `rest`'s end (an arXiv id first, the paper's own there) */
 export function quietOf(c: Cite): { authors: string; rest: string; id: string | null } {
@@ -104,8 +104,8 @@ export function quietOf(c: Cite): { authors: string; rest: string; id: string | 
   return { authors, rest, id }
 }
 
-/** where a cite's title goes (L9): an arXiv id to the host's reader of it (`paperAddress`), else arXiv's abstract page; a DOI alone
- *  to its page at doi.org, each segment of its path percent-encoded; neither: null (open item 3) */
+/** where a cite's title goes (PDF-READER §20.8): an arXiv id to the host's reader of it (`paperAddress`), else arXiv's abstract
+ *  page; a DOI alone to its page at doi.org, each segment of its path percent-encoded; neither: null */
 export function paperHref(c: Cite, paperAddress?: (id: string) => string): string | null {
   if (c.arxiv) return paperAddress ? paperAddress(c.arxiv) : `https://arxiv.org/abs/${c.arxiv}`
   if (c.doi) return `https://doi.org/${c.doi.split('/').map(encodeURIComponent).join('/')}`

@@ -45,7 +45,7 @@ const rec = (
 const tied = (refs: Reference[], records: S2Record[], withheld?: Set<string>) =>
   citesOf(refs, records, withheld ? { withheld } : {}).cites.map((c) => [c.unit, c.title, c.by])
 
-describe('Review Focus 1: a reference naming no id', () => {
+describe('a reference naming no id', () => {
   it('a reference naming no id is tied by its title and a surname, never by its title alone', () => {
     const r = ref('A. Alder and B. Birch. Quiet lattices in warm rooms. Journal of Rooms, 2020.')
     expect(tied([r], [rec('Quiet Lattices in Warm Rooms', ['Ann Alder', 'Bo Birch'], { externalIds: null })])).toEqual([
@@ -62,7 +62,7 @@ describe('Review Focus 1: a reference naming no id', () => {
   })
 })
 
-describe('Review Focus 2: one title, two references; two records, one reference', () => {
+describe('one title, two references; two records, one reference', () => {
   it('a title standing in two references ties neither', () => {
     const a = ref('A. Alder. Hollow flow. In Rooms, 2001.')
     const b = ref('B. Birch. Hollow flow, revisited. In Rooms, 2002.')
@@ -256,7 +256,7 @@ describe('the reference’s own words outrank its printed id', () => {
   })
 })
 
-describe('Review Focus 4: withheld', () => {
+describe('the withheld list', () => {
   it('an id the withheld list names is never tied', () => {
     const r = ref('A. Alder. Quiet rooms. arXiv:2004.00015.', { arxiv: ['2004.00015'] })
     const a = rec('Quiet Rooms', ['Ann Alder'], { arxiv: '2004.00015' })
@@ -268,7 +268,7 @@ describe('Review Focus 4: withheld', () => {
   })
 })
 
-describe('Review Focus 5: the work is bounded by an index', () => {
+describe('the work is bounded by an index', () => {
   it('600 references and 600 records tie in under 50,000 title comparisons', () => {
     const word = (i: number) => `w${i.toString(36)}q`
     const refs = Array.from({ length: 600 }, (_, i) =>

@@ -96,7 +96,7 @@ export function hostPrefs(surface: Pick<SurfaceConfig, 'state' | 'subscribe' | '
   }
 }
 
-/** the extension's reader of an arXiv paper (a cited paper's title, link previews phase 2, open item 9): arXiv's PDF page with the
+/** the extension's reader of an arXiv paper (a cited paper's title, PDF-READER §20.8): arXiv's PDF page with the
  *  hash its PDF entry opens the reader with (UI.md S-P-50b) */
 export const paperAddress = (arxivId: string): string => `https://arxiv.org/pdf/${arxivId}#readarxiv`
 
