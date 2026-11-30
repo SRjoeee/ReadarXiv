@@ -14454,7 +14454,12 @@ const placeIn = (page, side) =>
     for (const p of c.querySelectorAll('.page[data-page-number]')) {
       const r = p.getBoundingClientRect()
       if (r.height && r.top <= y && y < r.bottom)
-        return { page: Number(p.dataset.pageNumber), share: Math.round(((y - r.top) / r.height) * 10000) / 10000 }
+        return {
+          page: Number(p.dataset.pageNumber),
+          share: Math.round(((y - r.top) / r.height) * 10000) / 10000,
+          h: Math.round(r.height * 10) / 10,
+          top: Math.round(c.scrollTop * 10) / 10,
+        }
     }
     return null
   }, side)
@@ -14462,6 +14467,14 @@ const placeIn = (page, side) =>
 const LINE_SHARE = 12 / 792
 /** `b` reads the place `a` reads: the same page, within a line */
 const samePlace = (a, b) => !!a && !!b && a.page === b.page && Math.abs(a.share - b.share) < LINE_SHARE
+/** how far `b`'s reading line stands from `a`'s, down the paper: CSS px at `b`'s scale and body lines (12 pt); the pages
+ *  `a.page` and `b.page` letter pages of one height, 14 px apart as laid */
+const drift = (a, b) => {
+  if (!a || !b) return null
+  const pages = b.page - a.page + (b.share - a.share)
+  const px = a.page === b.page ? pages * b.h : pages * (b.h + 14)
+  return { px: Math.round(px * 10) / 10, lines: Math.round((pages / LINE_SHARE) * 100) / 100 }
+}
 /** the paper's right pane at page n's middle, a phone's open over s7-long (twenty-four pages), its text known */
 async function sidewaysAtPage(page, n) {
   await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
@@ -14594,36 +14607,123 @@ await check(
 )
 
 await check(
-  `sideways: a phone turned from 393 x 760 to 734 x 340 shows the two panes at the page and the line it read, in step (the sync on, as stored), at the text's fit; turned back, the translation alone at that line, at the text's fit (s7-long, ${browserName})`,
+  `sideways: a phone turned from 393 x 760 to 734 x 340 shows the two panes at the page and the line it read, in step (the sync on, as stored), at the text's fit; turned back, the translation alone at that line, at the text's fit; three times round, the place never walking (s7-long, ${browserName})`,
   async () => {
     const { page, context, errors } = await chromeLaid('s7-long', {}, sidewaysAt(393, 760))
     try {
       const t = textOf('s7-long')
       await sidewaysAtPage(page, 12)
       const upright = await sidewaysLook(page)
-      await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
-      await page.waitForTimeout(900)
-      const turned = await sidewaysLook(page)
-      await page.setViewportSize({ width: 393, height: 760 })
-      await page.waitForTimeout(900)
-      const back = await sidewaysLook(page)
       const fit = (v) => Math.round(fitRule(v.right, t.pageW, t.block[1] - t.block[0]) * 10000) / 10000
-      const out = { upright, turned, back, fit: { turned: fit(turned), back: fit(back) } }
+      const rounds = [],
+        wrong = []
+      for (let i = 1; i <= 3; i++) {
+        await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
+        await page.waitForTimeout(900)
+        const turned = await sidewaysLook(page)
+        await page.setViewportSize({ width: 393, height: 760 })
+        await page.waitForTimeout(900)
+        const back = await sidewaysLook(page)
+        rounds.push({
+          turned: { at: turned.at, scale: turned.scale, drift: drift(upright.at.right, turned.at.right) },
+          back: { at: back.at.right, scale: back.scale, drift: drift(upright.at.right, back.at.right) },
+        })
+        if (!twoPanes(turned)) wrong.push(`round ${i}, turned: not two panes`)
+        if (!samePlace(upright.at.right, turned.at.right)) wrong.push(`round ${i}, turned: not the place read`)
+        if (!samePlace(turned.at.right, turned.at.left)) wrong.push(`round ${i}, turned: the panes not in step`)
+        if (!turned.sync || turned.zoom !== 'text-width' || Math.abs(turned.scale - fit(turned)) > 0.002)
+          wrong.push(`round ${i}, turned: the sync or the text's fit (${turned.scale} for ${fit(turned)})`)
+        if (!oneOfTranslation(back)) wrong.push(`round ${i}, back: not the translation alone`)
+        if (!samePlace(upright.at.right, back.at.right)) wrong.push(`round ${i}, back: not the place read`)
+        if (back.zoom !== 'text-width' || Math.abs(back.scale - fit(back)) > 0.002)
+          wrong.push(`round ${i}, back: the text's fit (${back.scale} for ${fit(back)})`)
+      }
+      const out = { upright: { at: upright.at.right, scale: upright.scale }, rounds }
       assert(upright.coarse && oneOfTranslation(upright) && upright.at.right, `upright ${JSON.stringify(out)}`)
-      assert(twoPanes(turned), `turned: not two panes ${JSON.stringify(out)}`)
-      assert(
-        samePlace(upright.at.right, turned.at.right) && samePlace(turned.at.right, turned.at.left),
-        `turned: not the place read, in step ${JSON.stringify(out)}`,
-      )
-      assert(turned.sync && turned.zoom === 'text-width', `turned: the sync or the fit ${JSON.stringify(out)}`)
-      assert(Math.abs(turned.scale - fit(turned)) <= 0.002, `turned: not the text's fit ${JSON.stringify(out)}`)
-      assert(oneOfTranslation(back) && samePlace(upright.at.right, back.at.right), `back ${JSON.stringify(out)}`)
-      assert(
-        back.zoom === 'text-width' && Math.abs(back.scale - fit(back)) <= 0.002,
-        `back: the fit ${JSON.stringify(out)}`,
-      )
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
       assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
       return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// (the place a resize keeps, under a fine pointer, at a fit: s7-long's right pane at page 12's middle, two panes. A window resized
+// in one step in both width and height (maximised, snapped); in width alone and in height alone as guards; a corner dragged 300 px
+// in many small steps, a reading of its drift)
+/** a fine pointer's window of `width` x `height` over s7-long, its right pane at page 12's middle */
+async function fineAtPage(width, height) {
+  const opened = await chromeLaid('s7-long', {}, { viewport: { width, height }, touch: false })
+  await sidewaysAtPage(opened.page, 12)
+  return opened
+}
+await check(
+  `resize: a fine pointer's window resized in one step in width and height at a fit (1400 x 900 to 1000 x 500 and back, three times) keeps the page and the line it read, the panes in step; in width alone it keeps them, and in height alone, the scale standing, nothing moves (the browser keeps the view's top) (s7-long, ${browserName})`,
+  async () => {
+    const out = {},
+      wrong = []
+    for (const [kind, other] of [
+      ['both', [1000, 500]],
+      ['width', [1000, 900]],
+      ['height', [1400, 500]],
+    ]) {
+      const { page, context, errors } = await fineAtPage(1400, 900)
+      try {
+        const start = await sidewaysLook(page)
+        const steps = []
+        for (let i = 1; i <= (kind === 'both' ? 3 : 1); i++)
+          for (const [w, h] of [other, [1400, 900]]) {
+            await page.setViewportSize({ width: w, height: h })
+            await page.waitForTimeout(900)
+            const v = await sidewaysLook(page)
+            steps.push({
+              at: `${w}x${h}`,
+              scale: v.scale,
+              zoom: v.zoom,
+              right: v.at.right,
+              drift: drift(start.at.right, v.at.right),
+              inStep: samePlace(v.at.right, v.at.left),
+            })
+            if (!twoPanes(v)) wrong.push(`${kind} ${w}x${h}: not two panes`)
+            if (v.zoom !== 'page-width') wrong.push(`${kind} ${w}x${h}: the zoom ${v.zoom}`)
+            if (!samePlace(v.at.right, v.at.left)) wrong.push(`${kind} ${w}x${h}: the panes not in step`)
+            if (kind === 'height' && w === 1400 && h === 500) {
+              if (Math.abs(v.at.right.top - start.at.right.top) > 1) wrong.push(`height: the view moved`)
+            } else if (!samePlace(start.at.right, v.at.right)) wrong.push(`${kind} ${w}x${h}: not the place read`)
+          }
+        out[kind] = { start: { scale: start.scale, right: start.at.right }, steps }
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+    return out
+  },
+)
+await check(
+  `resize: a fine pointer's window corner dragged 300 px, in thirty steps a frame apart, from 1400 x 900 to 1100 x 600 and back: the place read's drift (a reading; s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      const start = await sidewaysLook(page)
+      const legs = {}
+      for (const [leg, sign] of [
+        ['in', -1],
+        ['out', 1],
+      ]) {
+        for (let i = 1; i <= 30; i++) {
+          const d = sign < 0 ? i * 10 : 300 - i * 10
+          await page.setViewportSize({ width: 1400 - d, height: 900 - d })
+          await page.waitForTimeout(20)
+        }
+        await page.waitForTimeout(900)
+        const v = await sidewaysLook(page)
+        legs[leg] = { scale: v.scale, right: v.at.right, drift: drift(start.at.right, v.at.right) }
+      }
+      assert(!errors.length, errors.join('; '))
+      return { start: { scale: start.scale, right: start.at.right }, ...legs }
     } finally {
       await context.close()
     }
