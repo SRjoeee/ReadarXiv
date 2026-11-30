@@ -719,13 +719,20 @@ export function createPanes(o: PanesOptions): Panes {
   })
 
   // ---------------------------------------------------------------- the panes' inputs
+  /** the fingers down on either pane, and whether two have been since the last all lifted: no release of theirs is a tap */
+  let fingersDown = 0,
+    manyFingers = false
   for (const s of sides) {
     const c = s.container,
       opts = { passive: true, signal }
     c.addEventListener(
       'scroll',
       () => {
-        if (preview) {
+        // (a pinch two fingers carry: a scroll under it is the browser's own pan of a scroll its first finger began before the
+        // second came down, which it goes on with; the preview stands on it, the point the fingers hold kept. Any other scroll
+        // the view did not make commits a pinch first)
+        if (preview?.carried) followScroll()
+        else if (preview) {
           rescrolled()
           settle()
         }
@@ -756,12 +763,24 @@ export function createPanes(o: PanesOptions): Panes {
       )
     c.addEventListener('pointermove', () => follower.hover(s), opts)
     c.addEventListener('scrollend', () => follower.ended(s), opts)
-    // a click, told apart from a drag that selects text, by the press and its release
+    // a click, told apart from a drag that selects text, by the press and its release; none while two fingers have been down
+    // (a pinch's planted finger lifted first had been a tap, and levelled the other pane to it)
     let press: { x: number; y: number; t: number } | null = null
     c.addEventListener(
       'pointerdown',
       (e) => {
-        press = e.button === 0 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+        if (e.pointerType === 'touch' && ++fingersDown > 1) manyFingers = true
+        press = e.button === 0 && !manyFingers ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+      },
+      opts,
+    )
+    c.addEventListener(
+      'pointercancel',
+      (e) => {
+        if (e.pointerType === 'touch' && --fingersDown <= 0) {
+          fingersDown = 0
+          manyFingers = false
+        }
       },
       opts,
     )
@@ -770,6 +789,10 @@ export function createPanes(o: PanesOptions): Panes {
       (e) => {
         const p = press
         press = null
+        if (e.pointerType === 'touch' && --fingersDown <= 0) {
+          fingersDown = 0
+          manyFingers = false
+        }
         if (
           !p ||
           Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4 ||
@@ -1236,7 +1259,8 @@ export function createPanes(o: PanesOptions): Panes {
     pv.want = Math.min(25 / cur, Math.max(0.1 / cur, pv.want * factor))
     const way = Math.sign(pv.want - 1),
       rest = cur === pinchScale && way === pinchWay ? pinchRest : 1
-    pv.next = Math.min(25, Math.max(0.1, Math.round(cur * pv.want * rest * 100) / 100))
+    // (fingers that carry the pages and ask no scale keep the one they began at, unrounded, and the fit chosen with it)
+    pv.next = pv.want === 1 ? cur : Math.min(25, Math.max(0.1, Math.round(cur * pv.want * rest * 100) / 100))
     pv.k = pv.next / cur
     const b = pv.panes.find((p) => p.t === s)?.box
     for (const p of pv.panes) {
@@ -1258,7 +1282,7 @@ export function createPanes(o: PanesOptions): Panes {
       p.plan = planOf(p, pv.k)
       showPreview(p, pv.k)
     }
-    zoomChosen = null
+    if (pv.want !== 1) zoomChosen = null
     tellScale(pv.next)
     clock.clear(pv.timer)
     pv.timer = clock.later(commitPinch, PINCH_COMMIT_MS)
@@ -1456,9 +1480,11 @@ export function createPanes(o: PanesOptions): Panes {
     if (cur !== pinchScale || way !== pinchWay) pinchRest = 1
     pinchWay = way
     const want = p0.want * pinchRest,
-      next = Math.min(25, Math.max(0.1, Math.round(cur * want * 100) / 100))
-    pinchRest = (want * cur) / next
-    pinchScale = cur
+      next = p0.want === 1 ? cur : Math.min(25, Math.max(0.1, Math.round(cur * want * 100) / 100))
+    if (p0.want !== 1) {
+      pinchRest = (want * cur) / next
+      pinchScale = cur
+    }
     const anchors = p0.panes
       .filter((p) => p.kept && p.q && shown(p.t))
       .map((p) => ({
@@ -1550,6 +1576,18 @@ export function createPanes(o: PanesOptions): Panes {
         (p.pages[i] as { div: HTMLElement }).div.style.setProperty('transition', `translate ${motion}`)
     }
     pv.timer = clock.later(commitPinch, TAP_MS)
+  }
+  /** a carried pinch's panes stood again on the scroll the browser moved under it: the point the fingers hold kept where they
+   *  are */
+  function followScroll() {
+    if (!preview) return
+    for (const p of preview.panes) {
+      const c = p.t.container
+      if (Math.abs(c.scrollLeft - p.scroll.x) < 0.5 && Math.abs(c.scrollTop - p.scroll.y) < 0.5) continue
+      p.scroll = { ...p.scroll, x: c.scrollLeft, y: c.scrollTop }
+      p.plan = planOf(p, preview.k)
+      showPreview(p, preview.k)
+    }
   }
   function rescrolled() {
     if (!preview) return

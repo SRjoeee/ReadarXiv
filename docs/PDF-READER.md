@@ -400,7 +400,9 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   zooms the whole page when a field under 16 px takes the focus, and does not zoom back, the owner's report by another door.
   The field is 16 px and scaled by 12 / 16 about its end, its box, padding and ring grown by the inverse
   (`@media (pointer: coarse)`; better-typography's transform recipe, the look kept, never the viewport's zoom capped); the
-  field draws its fill and its hidden copy at 12 px its width. The language list's search takes the same (§6.7). Measured
+  field draws its fill and its hidden copy at 12 px its width, and its digits stand from the field's start with the room to
+  its end (a face's 16 px digits scaled are not its 12 px ones: SF Pro's a third of a pixel narrower, Linux's 0.02 px wider
+  over three digits, which the hosted run's field had cut). The language list's search takes the same (§6.7). Measured
   (harness, Chromium and WebKit with touch): the computed size 16 px, the surface where a mouse's screen draws it within
   0.5 px and the ink within 1 (a face's spacing at 16 px is not its 12's scaled: 0.57 px over the search's placeholder in
   WebKit, a third of a pixel over two digits, which the field starts where its copy starts). Emulation cannot show the
@@ -654,7 +656,9 @@ The states are §8's.
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
   into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
-  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. The extension's popup and settings page
+  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. Its own width is none of the menu's there
+  (a width of 0 grown to the menu's by its minimum): the 16 px field's own had widened the menu, in WebKit and in Chromium
+  with Linux's faces, by 10 to 13 px. The extension's popup and settings page
   draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
 - A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
   made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
@@ -695,7 +699,13 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
   ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
   { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
-  anew). Over the interface (the toolbar, the contents, a capsule) nothing reads them and nothing zooms (the lead's ruling).
+  anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
+  that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
+  preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at
+  each of the browser's scroll events). No release of fingers two of which have been down is a tap: a pinch's planted
+  finger lifted first had levelled the other pane to it (the review of #724).
   **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
   is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
   down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
