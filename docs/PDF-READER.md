@@ -189,7 +189,14 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   document area's bottom centre, 58 px up, above the pills; the scroll indicator on each pane's right edge.
 - **Narrow windows**: the title yields first (it truncates, and leaves when the lead has too little room for it —
   the lead's own width, which the trail's menus narrow; the title stays in the id's tooltip), then the id, when the
-  lead cannot hold it; the service's and the language's names are cut short at 11 em, whole in their tooltips; below
+  room the lead really leaves it cannot hold it: the lead's width less what stands before the title and after it, a host's
+  slots counted, measured as laid out and again wherever the lead, the id or a slot beside it changes its size (a window
+  resized, a face that arrives late, a host's sheet that shows a slot). Until 2026-12-01 only what stood before the title
+  was counted, the id's width read once: with hosted CI's Linux faces, 3.7 px wider than macOS's, the id ran 2.6 px over the
+  website's short link under a finger at 720 px; on macOS it ran past its own box, towards the link or over it, from 600 to
+  740 px under a finger and from 600 to 648 px under a mouse, and in a monospace face to 776 and 684 px (the harness's sweep
+  of every fourth width with the website's parts; none now, in either face, set before the bar is drawn or after); the
+  service's and the language's names are cut short at 11 em, whole in their tooltips; below
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
   give way; ⌘± and the pinch stay), so that the bar holds at 320 px (the interface review; the maintainer,
@@ -323,7 +330,11 @@ the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in 
 `controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
 so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side,
 its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
-link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
+link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured),
+and its margin box the bar's height, so that its line stands at the bar's middle and its area on the bar's 44 px whatever the
+faces, the title beside the id keeping its baseline to the id's (the title's line had set the baseline they share: hosted
+CI's Linux faces set the id 0.6 px above the middle and the window's top cut its area to 43 px at 839 and 852 px, and a
+title's line 8 px deeper below its baseline, as a fallback face of a deeper descent gives it, to 40 px on macOS);
 the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
 a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 (where the window
 shows the three, under a finger from a document area of 720 px, §5, its middle one 40 × 44, measured at 720, 734, 839 and
@@ -331,9 +342,10 @@ shows the three, under a finger from a document area of 720 px, §5, its middle 
 capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
 for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
 the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
-and 412 px): every target of the bar 44 × 44 or more, none over another, none outside the window; the options' rows 44 and
-their controls 44 × 44 but the appearance's middle segment (36 × 44). On a fine pointer each box and hit area is as before
-(the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
+and 412 px; and at 720, 734, 839 and 852 × 340, in the runner's faces, a monospace face set before the bar is drawn and
+after it, and a title's line 8 px deeper below its baseline): every target of the bar 44 × 44 or more, none over another,
+none outside the window; the options' rows 44 and their controls 44 × 44 but the appearance's middle segment (36 × 44). On
+a fine pointer each box and hit area is as before (the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
 target.
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
@@ -1848,11 +1860,21 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   resized in one step to 1000 × 500 and back, 70 px and 44, 39 and 88, 9 and 131; a corner dragged 300 px in thirty steps a
   frame apart (to 1100 × 600) 64 px (6.5 lines). **One map decides it** (panes.ts `placedAt`): each pane's place as it last
   stood, the pane's height and its scroll, written where its place is put (putAtPlace: the pane as it then is), where it
-  scrolls (its scroll event: the height its last layout gave, never a layout read in a scroll) and once each resize of the
-  pane is handled (the refit's observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read
-  by the place's one reader (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its
-  scroll as it was too, which the browser may have held within a taller pane's new end before the reader runs (its scroll
-  event comes after). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
+  scrolls at the height its last layout gave (its scroll event) and once each resize of the pane is handled (the refit's
+  observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read by the place's one reader
+  (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its scroll as it was too, which
+  the browser may have held within a taller pane's new end before the reader runs. **The place is recorded where the reader
+  moved the pane, never where a resize the reader has not handled yet clamped it**: a scroll event that comes while the
+  pane's height is not the one its last layout gave is that clamp, and writes nothing. WebKit and Firefox, and Chromium on
+  Linux, dispatch the clamp's scroll event before the resize's observers run; Chromium on macOS a frame after them (the order
+  logged in each engine, 2026-12-01, a window of 1000 × 500 made 1400 × 900 at the paper's end: the window's resize, the
+  scroll event at 13654 while the pane, 456 px tall at its last layout, stood 856, then the observers, the refit reading
+  13654 as the place; on macOS's Chromium the observers first, the refit reading 14054, the scroll event a frame later at the
+  scroll the refit put). Recorded, that event's place was the clamped scroll with the height before, 400 px up, and the refit
+  put it at the new scale: the view 412 px short of the paper's end, the place read 564 px up (the `resize:` row in WebKit,
+  Firefox and hosted CI's Chromium, red until then). The pane's height is read there at no cost: the event's own reads of the
+  scroll lay the document out first, where anything is to lay out (measured in the three engines, a page of 20,000 boxes
+  dirtied in the handler: the scroll's read 17.6, 41 and 23 ms, the height read after it 0 in 30 of 30). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
   #729), a window made 400 px shorter at the page fit, the scale standing, then zoomed to twice with no scroll between, took
   the old line, 200 px (7.8 lines) off; and at a fixed zoom, where no refit runs, a page typed after such a resize recorded
   its arrival as the place left, Forward returning to the page left (the `resize:` rows; now the line read at the new height,
@@ -1869,8 +1891,9 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   Measured after: the turn 0.2 px and 0.7 px, the same in each of three rounds; the one-step resize 0.3 px and 0, three
   rounds; a width alone 0.3 and 0, as before; the corner's drag 2.2 px, back 0 as before. At the paper's end, a pane made
   taller (1000 × 500 to 1400 × 900; a phone's 734 × 340 turned to 393 × 760) had been left 268 and 220 px short of the
-  paper's end, its last lines out of view; it stands at the end now, the place read 157 and 225 px below the reading line,
-  in view, there being no paper below it to bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
+  paper's end, its last lines out of view; it stands at the end now in Chromium, WebKit and Firefox alike (top 19846 and
+  13962 of the same ends), the place read 157 and 225 px below the reading line, in view, there being no paper below it to
+  bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
   rows: the same page and the reading line's content within one body line (12 pt) of the place read.
 - **The highlight** (`lighting.mjs`) reads a pane through its shapes alone (`Shapes`, the seam the shapes' PR builds); a
   pointer over a page of either pane is a want of that page. The highlight's layer follows a pinch by transform and is kept

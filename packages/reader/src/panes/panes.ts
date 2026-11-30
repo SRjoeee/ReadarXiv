@@ -601,12 +601,12 @@ export function createPanes(o: PanesOptions): Panes {
   for (const s of sides) widths.observe(s.container)
   /**
    * Each pane's place as it last stood: the pane's height and its scroll, where its place was put (putAtPlace) or the pane
-   * scrolled (its scroll event: the height its last layout gave, `heightNow`, no layout read in a scroll), and as the pane
-   * stands once a resize of it is handled (the refit's observer, whatever it laid: its first observation seeds it). Read by the
-   * place's one reader (readingPlace): where the pane's height is another (inside a resize, which the browser lays out at the
-   * new height before any code of the reader runs, holding the scroll within the pane's new end, whose scroll event comes
-   * after) the place is read as it stood, the place the reader was at before the resize (§11.7); once the resize is handled,
-   * the pane as it is
+   * scrolled at the height its last layout gave (`heightNow`; a scroll at another is the browser's clamp inside a resize not
+   * handled yet, never recorded), and as the pane stands once a resize of it is handled (the refit's observer, whatever it
+   * laid: its first observation seeds it). Read by the place's one reader (readingPlace): where the pane's height is another
+   * (inside a resize, which the browser lays out at the new height before any code of the reader runs, holding the scroll
+   * within the pane's new end) the place is read as it stood, the place the reader was at before the resize (§11.7); once the
+   * resize is handled, the pane as it is
    */
   const placedAt = new Map<PaneSide, { height: number; top: number }>()
   /** the page at `y` (the pane's scroll coordinates), read off its kept places as pageAt reads the layout */
@@ -774,9 +774,14 @@ export function createPanes(o: PanesOptions): Panes {
         else if (preview) settle()
         s.scrollX = c.scrollLeft
         s.scrollY = c.scrollTop
-        // (the pane moved: its place stands where it scrolled to, at the reading line of the height its layout last gave)
+        // (the pane moved: its place stands where it scrolled to, at the reading line of the height its layout last gave. A
+        // scroll at another height is no move of the reader's but the browser's clamp inside a resize not handled yet: the pane
+        // laid out at its new height, its scroll held within its new end, an event WebKit and Firefox dispatch before the
+        // resize's observers run, Chromium a frame after them. The place stays where it stood, for the resize's handling to
+        // read (§11.7). The height read lays nothing out: the scroll's reads above did, where anything was to lay out)
         const laidHeight = heightNow.get(s)
-        if (laidHeight !== undefined) placedAt.set(s, { height: laidHeight, top: c.scrollTop })
+        if (laidHeight !== undefined && c.clientHeight === laidHeight)
+          placedAt.set(s, { height: laidHeight, top: c.scrollTop })
         follower.scrolled(s)
         if (s === R) {
           rightKnown = true

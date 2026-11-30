@@ -15973,40 +15973,188 @@ if (browserName === 'chromium')
     },
   )
 
+/** the bar's faces a row lays it in besides the runner's own, the same on every runner (hosted CI's Linux faces had run the
+ *  id 3.7 px wider than macOS's and set it 0.6 px off the bar's middle, so that the row was red on one runner alone): `wide`, a
+ *  face wider than any runner's sans serif (the generic monospace, about 0.6 em a figure in every system's), there before the
+ *  bar is drawn; `late`, the same face set once the bar is drawn, as a face that arrives after the first paint (the website's
+ *  served faces); `deep`, a title whose line reaches 8 px further below its baseline than the id's (a face of a deeper
+ *  descent, as a fallback face for one character of the title gives it), stood in by a padding under the title */
+const BAR_FACES = {
+  wide: 'header.bar { font-family: monospace; }',
+  late: 'header.bar { font-family: monospace; }',
+  deep: 'header.bar [data-title] { padding-block-end: 8px; }',
+}
+/** chromeLaid with the bar in face `face` (BAR_FACES; null: the runner's own) */
+async function barLaidIn(face, name, parts, page0) {
+  if (!face || face === 'late') {
+    const opened = await chromeLaid(name, parts, page0)
+    if (face) {
+      await opened.page.addStyleTag({ content: BAR_FACES[face] })
+      await opened.page.waitForTimeout(200)
+    }
+    return opened
+  }
+  const opened = await newPage({ ...page0, path: 'chrome.html' })
+  await opened.page.addStyleTag({ content: BAR_FACES[face] })
+  await opened.page.evaluate(([n, x]) => window.__c.open(n, x), [name, parts])
+  await waitFor(opened.page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 25_000)
+  return opened
+}
+/** where the paper's id runs past its own box (the title's box, which holds the title and the id): px past its content edge,
+ *  its margin box's, 0 where it is within it or not drawn */
+const idPast = (page) =>
+  page.evaluate(() => {
+    const id = document.querySelector('header.bar [data-arxiv]'),
+      own = id?.parentElement
+    if (!id || !own || !id.getClientRects().length) return 0
+    const r = id.getBoundingClientRect(),
+      b = own.getBoundingClientRect()
+    const end = r.right + Number.parseFloat(getComputedStyle(id).marginRight),
+      room = b.right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
+    return Math.max(0, Math.round((end - room) * 10) / 10)
+  })
 await check(
-  `sideways: every target of the bar under a finger at 720, 734, 839 and 852 x 340, where it holds more than at a phone's upright width, is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
+  `sideways: every target of the bar under a finger at 720, 734, 839 and 852 x 340, where it holds more than at a phone's upright width, in the runner's faces and in the row's own (a wider face, there before the bar is drawn and after it; a title's line deeper below its baseline), is 44 x 44 or more, none drawn over another, none outside the window, the paper's id within its own box (${browserName})`,
   async () => {
     const rows = {},
       wrong = []
-    for (const width of [720, 734, 839, 852]) {
-      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, sidewaysAt(width))
-      try {
-        const b = await barDrawn(page)
-        // (the switch of three: its middle segment 40 across, its drawing, the segments touching: no hit area grows past a
-        // neighbour, §6.1)
-        const middle = (await page.evaluate(() => window.__c.words('zh-CN'))).bilingual
-        rows[width] = b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`)
-        for (const c of under44(b.controls, { [middle]: 40 }))
-          wrong.push(`${width}: ${c.name} hit ${JSON.stringify(c.hit)}`)
-        for (const c of b.controls)
-          if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${width}: ${c.name} outside ${c.box}`)
-        for (const [i, a] of b.controls.entries())
-          for (const c of b.controls.slice(i + 1))
-            if (
-              a.box[0] < c.box[0] + c.box[2] &&
-              c.box[0] < a.box[0] + a.box[2] &&
-              a.box[1] < c.box[1] + c.box[3] &&
-              c.box[1] < a.box[1] + a.box[3]
-            )
-              wrong.push(`${width}: ${a.name} over ${c.name}`)
-        if (b.over > 0) wrong.push(`${width}: the bar overflows by ${b.over}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
-      } finally {
-        await context.close()
+    for (const face of [null, ...Object.keys(BAR_FACES)])
+      for (const width of [720, 734, 839, 852]) {
+        const { page, context, errors } = await barLaidIn(face, 's5-links', SITE_PARTS, sidewaysAt(width))
+        const at = face ? `${face} ${width}` : `${width}`
+        try {
+          const b = await barDrawn(page)
+          const past = await idPast(page)
+          if (past > 0) wrong.push(`${at}: the id ${past} px past its box`)
+          // (the switch of three: its middle segment 40 across, its drawing, the segments touching: no hit area grows past a
+          // neighbour, §6.1)
+          const middle = (await page.evaluate(() => window.__c.words('zh-CN'))).bilingual
+          rows[at] = b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`)
+          for (const c of under44(b.controls, { [middle]: 40 }))
+            wrong.push(`${at}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+          for (const c of b.controls)
+            if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${at}: ${c.name} outside ${c.box}`)
+          for (const [i, a] of b.controls.entries())
+            for (const c of b.controls.slice(i + 1))
+              if (
+                a.box[0] < c.box[0] + c.box[2] &&
+                c.box[0] < a.box[0] + a.box[2] &&
+                a.box[1] < c.box[1] + c.box[3] &&
+                c.box[1] < a.box[1] + a.box[3]
+              )
+                wrong.push(`${at}: ${a.name} over ${c.name}`)
+          if (b.over > 0) wrong.push(`${at}: the bar overflows by ${b.over}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
       }
-    }
     assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
     return rows
+  },
+)
+
+/** the bar's controls as they take room: each one's margin box (a link of the id's dress reaches 4 px into the spacing beside
+ *  it under a mouse by its negative margins, for its hover's fill: by design, §6.1), the paper's id past its box, the bar's
+ *  overflow; read once it has stood still for two frames */
+const barRoom = (page) =>
+  page.evaluate(async () => {
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+    const read = () => {
+      const bar = document.querySelector('header.bar')
+      const controls = [...bar.querySelectorAll('a[href], button, [role="radio"]')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect(),
+            cs = getComputedStyle(el)
+          return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect(),
+            cs = getComputedStyle(el),
+            m = (p) => Number.parseFloat(cs[p]) || 0
+          return {
+            name: el.getAttribute('aria-label') || el.dataset.host || el.textContent.trim().slice(0, 24) || el.tagName,
+            box: [r.left - m('marginLeft'), r.top, r.width + m('marginLeft') + m('marginRight'), r.height].map(
+              (v) => Math.round(v * 100) / 100,
+            ),
+          }
+        })
+      const id = bar.querySelector('[data-arxiv]'),
+        own = id?.parentElement
+      let past = 0
+      if (id && own && id.getClientRects().length) {
+        const end = id.getBoundingClientRect().right + Number.parseFloat(getComputedStyle(id).marginRight),
+          room = own.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
+        past = Math.max(0, Math.round((end - room) * 100) / 100)
+      }
+      return { controls, past, over: bar.scrollWidth - bar.clientWidth, id: !!id?.getClientRects().length }
+    }
+    let last = ''
+    for (let i = 0; i < 6; i++) {
+      await frames()
+      const now = JSON.stringify(read())
+      if (now === last) return JSON.parse(now)
+      last = now
+    }
+    return { ...JSON.parse(last), moving: true }
+  })
+// (one page a pointer and a face, resized width by width. Under a mouse from 340 px: below it the website's parts, its way
+// home in the lead and its share in the trail beside the zoom's value, leave the lead less room than its two buttons, which run
+// over the switch's first segment at 320 to 336 px; no title and no id stands there to yield, and what leaves the bar there is
+// not this row's rule)
+await check(
+  `finger: the bar at every fourth width from 320 to 1400 px under a finger and from 340 px under a mouse, in the runner's faces and a wider one (the website's parts): no control drawn over another or out of the window, the paper's id within its own box, the bar not overflowing (${browserName})`,
+  async () => {
+    const out = {},
+      wrong = []
+    for (const touch of [true, false])
+      for (const face of [null, 'wide']) {
+        const who = `${touch ? 'finger' : 'mouse'}${face ? ` ${face}` : ''}`
+        const { page, context, errors } = await barLaidIn(face, 's5-links', SITE_PARTS, sidewaysAt(1400, 600, touch))
+        try {
+          await asTheSite(page)
+          let shown = 0,
+            widths = 0
+          for (let width = touch ? 320 : 340; width <= 1400; width += 4) {
+            await page.setViewportSize({ width, height: 600 })
+            const b = await barRoom(page)
+            widths++
+            if (b.id) shown++
+            if (b.moving) wrong.push(`${who} ${width}: still moving`)
+            if (b.past > 0) wrong.push(`${who} ${width}: the id ${b.past} px past its box`)
+            if (b.over > 0) wrong.push(`${who} ${width}: the bar overflows by ${b.over}`)
+            for (const c of b.controls)
+              if (c.box[0] < -0.01 || c.box[0] + c.box[2] > width + 0.01)
+                wrong.push(`${who} ${width}: ${c.name} outside ${c.box}`)
+            for (const [i, a] of b.controls.entries())
+              for (const c of b.controls.slice(i + 1))
+                if (
+                  a.box[0] < c.box[0] + c.box[2] - 0.01 &&
+                  c.box[0] < a.box[0] + a.box[2] - 0.01 &&
+                  a.box[1] < c.box[1] + c.box[3] - 0.01 &&
+                  c.box[1] < a.box[1] + a.box[3] - 0.01
+                )
+                  wrong.push(`${who} ${width}: ${a.name} over ${c.name} ${a.box} ${c.box}`)
+          }
+          out[who] = { widths, id: shown }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    // (each pointer and face, each kind of fault: at how many widths, from which to which, the first one whole)
+    const by = {}
+    for (const w of wrong) {
+      const [, who, width, what] = /^(\D+) (\d+): (.*)$/.exec(w) ?? []
+      const kind = `${who}: ${what.replace(/[\d.,]+/g, '#')}`
+      by[kind] ??= { n: 0, from: Infinity, to: 0, first: w }
+      const s = by[kind]
+      s.n++
+      s.from = Math.min(s.from, Number(width))
+      s.to = Math.max(s.to, Number(width))
+    }
+    assert(!wrong.length, `${JSON.stringify(by)} ${JSON.stringify(out)}`)
+    return out
   },
 )
 
