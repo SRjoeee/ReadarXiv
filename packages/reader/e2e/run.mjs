@@ -14636,6 +14636,49 @@ await check(
 )
 
 await check(
+  `finger: the bar under a finger at 393 x 760 and 734 x 340, as it was (a reading, to be compared with the line's: every control of the bar, its box and its hit area, the bar's pixels and the window's; s5-links, both hosts' parts, ${browserName})`,
+  async () => {
+    const rows = {}
+    for (const [rule, parts] of [
+      ['extension', {}],
+      ['website', SITE_PARTS],
+    ])
+      for (const [width, height] of [
+        [393, 760],
+        [734, SIDEWAYS_H],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(width, height))
+        try {
+          await page.waitForTimeout(2500)
+          const b = await barDrawn(page)
+          // (the pixels twice, a second apart: `steady` says whether the window still moved, which a comparison of two runs
+          // must leave out)
+          const hash = async (clip) =>
+            createHash('sha256')
+              .update(await page.screenshot(clip ? { clip } : {}))
+              .digest('hex')
+              .slice(0, 16)
+          const bar = { x: 0, y: 0, width, height: 44 }
+          const first = [await hash(bar), await hash(null)]
+          await page.waitForTimeout(1000)
+          const second = [await hash(bar), await hash(null)]
+          rows[`${rule} ${width} x ${height}`] = {
+            coarse: await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+            controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',') ?? 'none'}`),
+            bar: second[0],
+            window: second[1],
+            steady: first[0] === second[0] && first[1] === second[1],
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    return rows
+  },
+)
+
+await check(
   `sideways: a phone turned from 393 x 760 to 734 x 340 shows the two panes at the page and the line it read, in step (the sync on, as stored), at the text's fit; turned back, the translation alone at that line, at the text's fit; three times round, the place never walking (s7-long, ${browserName})`,
   async () => {
     const { page, context, errors } = await chromeLaid('s7-long', {}, sidewaysAt(393, 760))
