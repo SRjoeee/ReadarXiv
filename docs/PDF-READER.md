@@ -15642,7 +15642,9 @@ identity of the rule and the withheld list that tied them. `readCites` checks it
 
 **The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 4, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
-entry's ink unit); its text is format's `referenceText` over every member that places it (what its card shows); its ids are
+entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, which
+reads the member on the target's page: a reference set over two pages shows its first page's elements, the rule reads both
+pages'); its ids are
 those its text, its elements' and groups' TeX and its links' addresses name. An arXiv id is one as arXiv's documentation of
 its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
 (since `CITE_RULE` 4): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four digits from 0704 through 1412
@@ -15722,15 +15724,18 @@ authors' side giving way with an ellipsis, the year and the identifier never cut
 arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
 on the identifier selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
 (`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
-are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`: the
-website's `/abs/<id>`, the extension's arXiv PDF page with `#readarxiv`; a host that gives none, arXiv's abstract page), or to
+are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
+absolute address: the website's `/abs/<id>` on its own origin, the extension's arXiv PDF page with `#readarxiv`; a host that
+gives none, arXiv's abstract page), or to
 a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is
 described by the abstract where there is one, else by the quiet line. The narrow sheet's first and filled button for a cite
 with an address is UI.md S-R-35 (it opens where the title goes; the title is text there), the go-to button last. An arXiv
 abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
-by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version); its click opens the address as any link out; its sheet
-has the paper's button alone, and with no card its tap opens the address. Any other address, or a reference with no cite, has
-no preview.
+by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version, an old-style id's subject class dropped as the cite's is,
+`abs/math.AG/0211159` naming `math/0211159`); its reference is the member that owns the link the pointer is on (a link no
+member owns is the page's, never a reference's), and the file is asked only once that member is a reference's, so an address
+elsewhere in the paper asks nothing; its click opens the address as any link out; its sheet has the paper's button alone, and
+with no card its tap opens the address. Any other address, or a reference with no cite, has no preview.
 
 **The extension** keeps the file as any object of the prepare's directory, and keeps the paper's document again when its
 file moves under the same catalog (`src/pdf-reader/host/stored-fetch.ts`: a kept paper opened offline keeps its cards' cited

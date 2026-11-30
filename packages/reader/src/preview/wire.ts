@@ -104,7 +104,8 @@ export function labelOf(t: Target, m: Placed | null, unit: Unit | null, fallback
   }
 }
 /** whether an address is arXiv's abstract or PDF page of a paper of that id (any version): the address's id equal to the cite's,
- *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, a version `v<n>` and `.pdf` after it), no id grammar of its own */
+ *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, a version `v<n>` and `.pdf` after it); an old-style id that
+ *  prints its subject class (`math.AG/0211159`) is arXiv's `math/0211159`, the form a cite's id has (the rule's ids.ts) */
 export function namesArxiv(url: string, id: string): boolean {
   let u: URL
   try {
@@ -116,7 +117,8 @@ export function namesArxiv(url: string, id: string): boolean {
   const path = u.pathname.replace(/\/$/, '').replace(/\.pdf$/i, '')
   for (const at of ['/abs/', '/pdf/'])
     if (path.startsWith(at)) {
-      const rest = path.slice(at.length)
+      // (an old-style id's archive, a period and its two capitals: the archive alone)
+      const rest = path.slice(at.length).replace(/^([a-z-]+)\.[A-Z]{2}\//, '$1/')
       return rest === id || (rest.startsWith(`${id}v`) && /^\d+$/.test(rest.slice(id.length + 1)))
     }
   return false
@@ -311,8 +313,9 @@ export function wirePreviews(o: WireOptions): Previews {
         },
       )
     })
-  /** the member of the reference list that owns a link out on its page: on a laid right page by Page.links' owner, else by its
-   *  address among its page's part's links (by the box it is drawn over where the address stands twice) */
+  /** the member that owns a link out on its page: on a laid right page by Page.links' owner, else the owner of the link the
+   *  pointer is on among its page's part's links of its address (by the box it is drawn over where the address stands twice);
+   *  null where that link has none (a link no member owns is the page's, never a reference's) */
   async function ownerOf(l: PreviewLink & { url: string }): Promise<{ part: Part; m: Placed } | null> {
     const part = await o.part(l.page).catch(() => null)
     if (!part) return null
@@ -321,7 +324,7 @@ export function wirePreviews(o: WireOptions): Previews {
     if (l.side === 'right' && at !== undefined) ord = o.composer()?.laid(l.page)?.links[Number(at)]?.[2] ?? null
     else {
       const here = (part.links ?? []).filter(
-        (x) => (x.page ?? part.page) === l.page && 'url' in x.to && x.owner && sameUrl(x.to.url, l.url),
+        (x) => (x.page ?? part.page) === l.page && 'url' in x.to && sameUrl(x.to.url, l.url),
       )
       let best = here.length === 1 ? here[0] : undefined
       if (here.length > 1) {
@@ -353,11 +356,11 @@ export function wirePreviews(o: WireOptions): Previews {
   }): Promise<PreviewContent | null> {
     const { target: t } = x
     const fallback = x.link.el.getAttribute('aria-label') ?? ''
-    // (a citation's file asked at the entry, beside its reference's part)
     const from = o.clock.now()
+    // (an arXiv address: its reference's card, the file asked once the link's owner is a reference's member)
+    if (x.link.url !== undefined) return paperCard({ ...x, link: { ...x.link, url: x.link.url } }, from)
+    // (a citation's file asked at the entry, beside its reference's part)
     const file = t[1] === 'reference' ? (o.cites?.() ?? null) : null
-    if (x.link.url !== undefined)
-      return file ? paperCard({ ...x, link: { ...x.link, url: x.link.url } }, file, from) : null
     const { part, m } = await memberAt(t)
     if (x.signal.aborted) return null
     const unit = m && typeof m.text === 'string' ? unitOf(m.text) : null
@@ -400,20 +403,23 @@ export function wirePreviews(o: WireOptions): Previews {
     )
   }
 
-  /** an arXiv address in the reference list: its reference's cited paper's card, where the paper's arXiv id is the address's */
+  /** an arXiv address in the reference list: its reference's cited paper's card, where the paper's arXiv id is the address's;
+   *  the citation file asked only for a link a reference's member owns (an address elsewhere in the paper asks nothing) */
   async function paperCard(
     x: { link: PreviewLink & { url: string }; target: Target; sheet: boolean; signal: AbortSignal },
-    file: Promise<ReadonlyMap<string, Cite> | null>,
     from: number,
   ): Promise<PreviewContent | null> {
+    if (!o.cites) return null
     const own = await ownerOf(x.link)
-    const map = await citesIn(file, from)
-    if (x.signal.aborted || !own || typeof own.m.text !== 'string') return null
-    const cite = map?.get(own.m.text) ?? null
+    const unit = own && typeof own.m.text === 'string' ? unitOf(own.m.text) : null
+    if (x.signal.aborted || !own || !unit || (unit.kind !== 'reference' && unit.kind !== 'inkreferences')) return null
+    const map = await citesIn(o.cites(), from)
+    if (x.signal.aborted) return null
+    const cite = map?.get(unit.id) ?? null
     if (!cite?.arxiv || !namesArxiv(x.link.url, cite.arxiv)) return null
     const meta = metaOf(cite, o.paperAddress)
     const c = cardOf({ text: '', search: null, meta, sheet: x.sheet, words: previewWords(), open: o.open })
-    const label = labelOf(x.target, own.m, unitOf(own.m.text), R.linkName.internal)
+    const label = labelOf(x.target, own.m, unit, R.linkName.internal)
     return { el: c.el, kind: 'card', label, described: c.described, fit: c.fit, href: meta.href }
   }
 

@@ -8,7 +8,8 @@
 // bound, the values and depth, UTF-8, JSON, the schema).
 //
 // And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
-// the same text the card shows, so that what the rule matched is what a reader sees.
+// it too, over every member that places the reference, where the card reads the member on its target's page (the same text
+// but for the elements of a reference's other pages).
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'

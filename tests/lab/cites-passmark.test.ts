@@ -383,6 +383,15 @@ describe('the report', () => {
     const truth = idTruthOf(refs, [record({ paperId: 'x', title: 'Never Printed', authors: ['Ann Alder'], arxiv: '2001.00001' })])
     expect([truth.pairs, truth.correct, truth.notTied.noTitle]).toEqual([1, 0, 1])
   })
+  it('a paper this run writes no citation file for keeps none of an earlier run’s in the out folder', async () => {
+    mkdirSync(join(dirs.out, 'cites'), { recursive: true })
+    const stale = join(dirs.out, 'cites', `${A}.json`)
+    writeFileSync(stale, '{"an earlier run":"of our own"}\n')
+    // (no key and an empty cache: the paper is missing, tied to nothing, and its report says so)
+    expect(await run({ key: null, papers: [A] })).toBe(0)
+    expect(paper(A).status).toBe('missing')
+    expect(readdirSync(join(dirs.out, 'cites'))).toEqual([])
+  })
   it('a re-run with no key gives the same report byte for byte', async () => {
     expect(await run()).toBe(0)
     const first = readFileSync(join(dirs.out, 'report.json'))

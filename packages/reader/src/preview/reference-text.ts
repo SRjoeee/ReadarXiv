@@ -6,7 +6,8 @@
 // White space collapsed. Its label (the bibliography's number or key, Label.num) apart: the card shows the text, the search's
 // query leaves the label out.
 // The reading itself is format's (`@readarxiv/format/cites` referenceText, over every member given), the one the citation rule
-// reads too, so that what the rule matched is what the card shows.
+// reads too: the card reads the member on its page, the rule every member that places the reference, so a reference set over
+// two pages shows its first page's elements where the rule reads both pages'.
 import type { Part, Unit } from '@readarxiv/format'
 import { memberOf, referenceText as textOf } from '@readarxiv/format/cites'
 
