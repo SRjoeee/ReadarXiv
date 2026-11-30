@@ -11898,6 +11898,200 @@ if (browserName === 'chromium') {
   )
 
   await check(
+    "touch: a pinch over the page pill or the scroll indicator zooms nothing: the pane's own interface (Chromium's own touches)",
+    async () => {
+      const out = {}
+      for (const what of ['pill', 'indicator']) {
+        const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+        try {
+          // (shown, as a scroll shows them)
+          await page.evaluate(() => {
+            document.getElementById('right').scrollTop += 30
+          })
+          await page.waitForTimeout(150)
+          const s0 = await scaleOf(page)
+          const b = await page.evaluate((what) => {
+            const el = document.querySelector(`.pane[data-side="right"] .${what}`)
+            const r = el.getBoundingClientRect()
+            return { x: r.left, y: r.top, w: r.width, h: r.height }
+          }, what)
+          // (both fingers come down on it; the pill's across its width, the indicator's along its length)
+          const steps =
+            what === 'pill'
+              ? pinchSteps(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.5, b.w * 1.6, 10)
+              : Array.from({ length: 11 }, (_, i) => [
+                  [b.x + b.w / 2, b.y + b.h / 2 - 40 - 6 * i],
+                  [b.x + b.w / 2, b.y + b.h / 2 + 40 + 6 * i],
+                ])
+          await touchWatch(page)
+          await fingers(page, cdp, steps)
+          await page.waitForTimeout(600)
+          const w = await page.evaluate(() => window.__touch)
+          out[what] = { s0, s1: await scaleOf(page), vvMax: Math.max(...w.vv), scaleWrites: w.scales.length }
+          assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const wrong = Object.entries(out).filter(([, r]) => r.s1 !== r.s0 || r.scaleWrites || r.vvMax !== 1)
+      assert(!wrong.length, `zoomed ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+  await check(
+    "touch: two fingers moving together carry the pages and change no scale: the fit chosen stays chosen (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const m0 = [195, 450]
+        const under = await pagePointAt(page, ...m0)
+        const before = await page.evaluate(() => ({
+          scale: window.__c.reader.state().view.scale,
+          zoom: window.__c.reader.state().view.zoom,
+        }))
+        await touchWatch(page)
+        // (60 px apart, both moved 80 px up together)
+        await fingers(
+          page,
+          cdp,
+          Array.from({ length: 9 }, (_, i) => [
+            [m0[0] - 30, m0[1] - 10 * i],
+            [m0[0] + 30, m0[1] - 10 * i],
+          ]),
+        )
+        await page.waitForTimeout(700)
+        const w = await page.evaluate(() => window.__touch)
+        const after = await page.evaluate(() => ({
+          scale: window.__c.reader.state().view.scale,
+          zoom: window.__c.reader.state().view.zoom,
+        }))
+        const now = await screenOfPagePoint(page, under)
+        const out = {
+          before,
+          after,
+          off: now ? +Math.hypot(now.x - m0[0], now.y - (m0[1] - 80)).toFixed(2) : null,
+          scaleWrites: w.scales.length,
+          vvMax: Math.max(...w.vv),
+        }
+        assert(
+          after.scale === before.scale && after.zoom === before.zoom && !out.scaleWrites,
+          `the scale or the fit changed ${JSON.stringify(out)}`,
+        )
+        assert(out.off !== null && out.off <= 2 && out.vvMax === 1, `the pages not carried ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a second finger joining a finger's scroll makes a pinch drawn once, after it, as any (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        // (one finger drags 100 px up; a second comes down 80 px to its right; the first goes on up and out, the second
+        // stays: a pinch begun inside a scroll)
+        await send('touchStart', [{ x: 160, y: 600, id: 1 }])
+        for (let i = 1; i <= 5; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [{ x: 160, y: 600 - 20 * i, id: 1 }])
+        }
+        await page.waitForTimeout(16)
+        await send('touchStart', [
+          { x: 160, y: 500, id: 1 },
+          { x: 240, y: 500, id: 2 },
+        ])
+        for (let i = 1; i <= 12; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [
+            { x: 160 - 6 * i, y: 500 - 8 * i, id: 1 },
+            { x: 240, y: 500, id: 2 },
+          ])
+        }
+        await page.waitForTimeout(16)
+        const atLift = await page.evaluate(() => ({ ...window.__touch, now: performance.now() }))
+        await send('touchEnd', [])
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const out = {
+          s0,
+          s1: await scaleOf(page),
+          scaleWritesWhileDown: w.scales.filter((s) => s.at <= atLift.now).length,
+          canvasesWhileDown: w.canvases.filter((t) => t <= atLift.now).length,
+          scaleWritesAfter: w.scales.filter((s) => s.at > atLift.now).length,
+          vvMax: Math.max(...w.vv),
+        }
+        assert(out.s1 > s0 && out.vvMax === 1, `no zoom ${JSON.stringify(out)}`)
+        assert(
+          !out.scaleWritesWhileDown && !out.canvasesWhileDown,
+          `drawn while the fingers were down ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch's planted finger lifted first is no tap: the other pane is not levelled to it (sync off, two panes; Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', TABLET)
+      try {
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await page.evaluate(() => window.__c.reader.do({ do: 'set', prefs: { sync: false } }))
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 5 }))
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 2 }))
+        await page.waitForTimeout(800)
+        const r = await page.evaluate(() => {
+          const b = document.getElementById('right').getBoundingClientRect()
+          const l = document.getElementById('left').getBoundingClientRect()
+          return {
+            x: b.left + b.width / 2,
+            y: b.top + b.height / 2,
+            lx: l.left + l.width / 2,
+            ly: l.top + l.height / 2,
+          }
+        })
+        const leftBefore = await pagePointAt(page, r.lx, r.ly)
+        // (the second finger planted; the first spreads away from it; the planted one lifted first, at once)
+        await send('touchStart', [{ x: r.x - 40, y: r.y, id: 1 }])
+        await page.waitForTimeout(30)
+        await send('touchStart', [
+          { x: r.x - 40, y: r.y, id: 1 },
+          { x: r.x + 40, y: r.y, id: 2 },
+        ])
+        for (let i = 1; i <= 8; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [
+            { x: r.x - 40 - 8 * i, y: r.y, id: 1 },
+            { x: r.x + 40, y: r.y, id: 2 },
+          ])
+        }
+        await send('touchEnd', [{ x: r.x + 40, y: r.y, id: 2 }])
+        await page.waitForTimeout(50)
+        await send('touchEnd', [])
+        await page.waitForTimeout(900)
+        const leftAfter = await pagePointAt(page, r.lx, r.ly)
+        const out = { leftBefore, leftAfter }
+        assert(leftBefore && leftAfter && leftAfter.n === leftBefore.n, `the left pane levelled ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
     "touch: a pinch over the toolbar zooms nothing, neither the reader nor the browser's page (Chromium's own touches)",
     async () => {
       const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)

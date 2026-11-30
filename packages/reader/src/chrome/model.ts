@@ -798,7 +798,8 @@ export function createController({
         () => location.reload(),
       ),
     pinch: (side, factor, origin, o) => {
-      set({ zoom: null })
+      // (a step that asks no scale, fingers carrying the pages, leaves the zoom chosen as it is)
+      if (factor !== 1) set({ zoom: null })
       later((s) => (o?.from ? s.pinch(side, factor, origin, { from: o.from }) : s.pinch(side, factor, origin)))
     },
     setNarrow(on) {
