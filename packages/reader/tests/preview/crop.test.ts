@@ -332,14 +332,25 @@ describe('cropContent', () => {
     const original = vi.fn(async (_n: number, _box: unknown, _scale: number, _signal: AbortSignal) => o.original)
     /** the composer's generation (a target or the toggles changed: another) */
     const gen = { now: 1 }
+    /** the pages committed now (the stand-in's lay answers `laid`: committed where it answers a page) */
+    let laidNow = (_n: number): Page | null => o.laid
     return {
       lay,
       region,
       original,
       gen,
+      committed: (f: (n: number) => Page | null) => {
+        laidNow = f
+      },
       deps: {
         scale: () => 1,
-        composer: () => ({ lay, region, generation: () => gen.now }),
+        composer: () => ({
+          lay,
+          region,
+          generation: () => gen.now,
+          laid: (n: number) => laidNow(n),
+          muted: () => false,
+        }),
         part: async () => part,
         original,
         words: () => words,
@@ -457,6 +468,7 @@ describe('cropContent', () => {
     const parts = partsOf(p10, [p10])
     const s = stand({ laid: null, region: null, original: null })
     s.lay.mockImplementation(async (n: number) => laid.get(n) ?? null)
+    s.committed((n) => laid.get(n) ?? null)
     s.region.mockImplementation(async () => seg())
     s.original.mockImplementation(async () => seg())
     const c = await cropContent(
@@ -543,7 +555,7 @@ describe('cropContent', () => {
     expect(await c!.zoom!.draw(2, new AbortController().signal)).toBeNull()
     expect(s.region.mock.calls.length).toBe(read)
   })
-  it('the right, one page laying none while another still waits for its faces: the original whole at once, the other’s wait let go (a reviewer on #723)', async () => {
+  it('the right, one page laying none while another still waits for its faces: the original whole at once, never waiting for that page; its lay goes on until the card goes (a reviewer on #723)', async () => {
     const p10 = para10(true)
     const parts = partsOf(p10, [p10])
     const s = stand({ laid: null, region: null, original: null })
@@ -566,7 +578,52 @@ describe('cropContent', () => {
     ])
     expect(c === 'waited' ? c : c?.kind).toBe('crop')
     expect(s.original.mock.calls.map(([n]) => n)).toEqual([3, 4])
+    expect((waited as AbortSignal | null)?.aborted).toBe(false)
+    ;(c as { dispose?: () => void }).dispose?.()
     expect((waited as AbortSignal | null)?.aborted).toBe(true)
+  })
+  it('the right, a page not committed when the card is asked: at the moment it shows, the translation where every page is laid and drawn by then, else the original whole, its lay going on (the lead’s amended rule, 2026-11-30)', async () => {
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const at = async (lateMs: number | null) => {
+      const s = stand({ laid: null, region: null, original: null })
+      const marked = (c: string) => {
+        const el = seg()
+        el.dataset.from = c
+        return el
+      }
+      s.region.mockImplementation(async () => marked('laid'))
+      s.original.mockImplementation(async () => marked('original'))
+      let signal: AbortSignal | null = null
+      s.lay.mockImplementation(async (n: number, sg: AbortSignal) => {
+        if (n === 4) {
+          signal = sg
+          if (lateMs === null) await new Promise((go) => sg.addEventListener('abort', go, { once: true }))
+          else await new Promise((go) => setTimeout(go, lateMs))
+        }
+        return both().get(n) ?? null
+      })
+      let shown = () => {}
+      const due = new Promise<void>((go) => (shown = go))
+      setTimeout(() => shown(), 60)
+      const c = await cropContent(
+        RUNS,
+        { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal, due },
+        { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
+      )
+      const from = [...(c?.el.querySelectorAll<HTMLElement>('.axt-pv-seg') ?? [])].map((x) => x.dataset.from)
+      const kind = from.every((f) => f === 'laid')
+        ? 'translated'
+        : from.every((f) => f === 'original')
+          ? 'original'
+          : 'mix'
+      const going = !(signal as AbortSignal | null)?.aborted
+      c?.dispose?.()
+      return { kind, region: s.region.mock.calls.length, going, gone: (signal as AbortSignal | null)?.aborted }
+    }
+    // (laid before the moment: the translation; laid after it, or never: the original whole, the lay going on till the card goes)
+    expect(await at(0)).toMatchObject({ kind: 'translated' })
+    expect(await at(null)).toEqual({ kind: 'original', region: 0, going: true, gone: true })
   })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })

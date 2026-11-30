@@ -247,6 +247,7 @@ export function wirePreviews(o: WireOptions): Previews {
     sheet: boolean
     max: { width: number; height: number }
     signal: AbortSignal
+    due?: Promise<unknown> | null
   }): Promise<PreviewContent | null> {
     const { target: t } = x
     const fallback = x.link.el.getAttribute('aria-label') ?? ''
@@ -275,6 +276,7 @@ export function wirePreviews(o: WireOptions): Previews {
         max: x.sheet ? x.max : { width: x.max.width - 2 * CROP_PAD, height: x.max.height - 2 * CROP_PAD },
         sheet: x.sheet,
         signal: x.signal,
+        due: x.due,
       },
       {
         scale: () => panes.scale,

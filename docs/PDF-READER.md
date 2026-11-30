@@ -15099,22 +15099,30 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   section's window runs on to the next page's head and fades at its foot; a figure, a table or a display never fades. None
   where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
 - **The right's, in one language** (the owner, 2026-11-30: where the translation has not arrived, the whole card shows the
-  original; the engineering simple and built to last; the comparison of the two forms seen, "acceptable"): a card shows its
-  target as the reader would see that place on arriving there now. Each page the target stands on is laid at the hover by the
-  reader's own lay, as a page coming near is laid, however far it is (`composer.lay`: its part read, laid, committed and kept as
-  any page, within the reader's keep, `PAGES_KEPT`); a page whose rows are all in and that waits for its faces alone waits for
-  them, asked through the one loader a near page's waves use (`faces.ready`, the card's signal its demand: the pointer's
-  leaving ends the wait, and a load not begun by then is let go), and is laid again as they come. Where every page is laid,
-  every part of the card is the laid pages' drawing: the composer's `region` (its page view's pixels, its crops and its SVG
-  copied). Where any one is not (a row of it still to come: its translation has not arrived; or the page is the original's
-  by the rule, settled, or the translation is not shown), the card is the original, whole: every part arXiv's drawing, cut as
-  the left cuts it, decided by the first page that lays none: the other pages' waits are let go then (a card never waits for
-  faces it will not draw). "Arrived" is the one fact the page itself goes by: its lay waits for no row. Never a mix of the
+  original; the engineering simple and built to last; the comparison of the two forms seen, "acceptable"; his condition for
+  it: "it must not harm any user experience; first of all it must not cost performance; on that basis the best
+  experience"): a card shows its target as the reader would see that place on arriving there now, **at the moment it is
+  shown today** (the dwell's end, or its content's readiness where that is later), never later because a far page is being
+  laid (the lead's amendment, 2026-11-30, on the slow link's numbers below). Each page the target stands on is laid at the
+  hover by the reader's own lay, as a page coming near is laid, however far it is (`composer.lay`: its part read, laid,
+  committed and kept as any page, within the reader's keep, `PAGES_KEPT`); a page whose rows are all in and that waits for
+  its faces alone waits for them, asked through the one loader a near page's waves use (`faces.ready`, the card's signal its
+  demand), and is laid again as they come. Where every page is committed when the card is asked, every part of the card is
+  the laid pages' drawing: the composer's `region` (its page view's pixels, its crops and its SVG copied). Else arXiv's
+  drawing of the target, whole, is made beside the lays, and the moment the card is shown (`previews.ts` hands its content
+  the dwell's end, `due`; none where it shows at once: a preview already open, the sheet) decides: the translation where
+  every page has been laid and its drawing made by then, else the original, whole (a row of a page still to come: its
+  translation has not arrived; its faces still coming; the page the original's by the rule, settled, or the translation
+  not shown), every part arXiv's drawing cut as the left cuts it. The lays the hover began go on while the card is open and
+  commit as any page does, so that the next hover of that link, or the reader's arrival, finds the pages laid; the card's
+  going (its `dispose`) or the pointer's leaving before it shows ends them, a load not begun by then let go and what was
+  fetched kept. "Arrived" is the one fact the page itself goes by: its lay waits for no row. Never a mix of the
   two in one card; decided once a crop and never swapped while it is open: a kept panel's redraws are drawn as it was, the
   original's as arXiv's though its pages are laid since, the translation's from the laid pages of its generation, each laid
   again where it was let go since (a row stated again otherwise, the keep's bound), never another generation's (another
-  target, the toggles: the panel keeps what it shows; two reviewers on #723); a later hover shows what is true then. No second lay, no cache, no timer and no
-  state of the card's own: a page laid for a card is the work that page needs when the reader reaches it, which then lays it
+  target, the toggles: the panel keeps what it shows; two reviewers on #723); a later hover shows what is true then. No
+  second lay, no cache, no timer, no bound and no state of the card's own (the bound is the moment it is shown): a page laid
+  for a card is the work that page needs when the reader reaches it, which then lays it
   no more. Before (the owner's shots on staging, 2026-11-30, 1706.03762v7 in Chinese): each part chose for itself, so that
   section 3.2's card from page 2 showed page 3's part translated and page 4's English, a subsection's heading among it, and
   all Chinese once he had scrolled there and back; and a far page whose rows were in but whose faces' slices were not loaded

@@ -171,6 +171,8 @@ export interface CropDeps {
     lay(n: number, signal: AbortSignal): Promise<Page | null>
     region(n: number, box: Box, scale: number, signal: AbortSignal): Promise<HTMLElement | null>
     generation(): number
+    laid(n: number): Page | null
+    muted(n: number): boolean
   } | null
   part(n: number): Promise<Part | null>
   /** arXiv's drawing of a region of page n at a scale (the left's own canvas, else a fresh drawing); null where none can be had */
@@ -180,15 +182,24 @@ export interface CropDeps {
   label(t: Target): string
 }
 
-/** a crop's content for a target on a pane: kept by a click or Enter where it is a preview, a plain cut in the sheet */
+/** a crop's content for a target on a pane: kept by a click or Enter where it is a preview, a plain cut in the sheet. `due`: the
+ *  moment the preview is shown (the dwell's end; none: at once) */
 export async function cropContent(
   t: Target,
-  o: { side: Side; max: { width: number; height: number }; sheet: boolean; signal: AbortSignal },
+  o: {
+    side: Side
+    max: { width: number; height: number }
+    sheet: boolean
+    signal: AbortSignal
+    due?: Promise<unknown> | null
+  },
   d: CropDeps,
 ): Promise<PreviewContent | null> {
-  // (each page the target stands on: its part on either pane, whose lines tell a seam; on the right laid where it can be, its
-  // region read once it is (the extents are its lay's). One language: the laid pages' drawing where every page lays, else
-  // the original whole, cut as the left cuts it, decided by the first page that lays none: the others' waits let go then)
+  // (each page the target stands on: its part on either pane, whose lines tell a seam; on the right laid where it can be, as a
+  // page coming near is laid, its region read once it is (the extents are its lay's). One language, never later for a page
+  // being laid: where every page is laid now, the laid pages' drawing; else the original whole is made beside the lays, and
+  // the moment the card is shown takes the translation where every page is laid and its drawing made by then, else the
+  // original. The lays go on until the card goes, so that the next hover finds their pages laid)
   const pages = [...new Set([t[2], ...(t.length === 7 ? [t[5]] : [])])]
   const c = o.side === 'right' ? d.composer() : null
   const gen = c?.generation()
@@ -197,7 +208,7 @@ export async function cropContent(
   const stop = () => lays.abort()
   o.signal.addEventListener('abort', stop, { once: true })
   const laid = new Map<number, Page>()
-  const all = await new Promise<boolean>((done) => {
+  const all = new Promise<boolean>((done) => {
     if (!c) return done(false)
     for (const n of pages)
       void c
@@ -205,11 +216,35 @@ export async function cropContent(
         .catch(() => null)
         .then((p) => (p ? laid.set(n, p).size === pages.length && done(true) : done(false)))
   })
-  stop()
-  o.signal.removeEventListener('abort', stop)
   const part = new Map(await parts)
-  if (o.signal.aborted) return null
-  const laidBy = all ? c : null
+  const made = async (by: typeof c) => (o.signal.aborted ? null : cropOf(t, o, d, by, laid, part, gen))
+  if (!c || pages.every((n) => c.laid(n) && !c.muted(n))) {
+    const content = await made((await all) ? c : null)
+    stop()
+    return content
+  }
+  const original = made(null)
+  const got: { decided?: boolean; translated?: PreviewContent | null } = {}
+  void all.then(async (ok) => {
+    if (ok && !got.decided) got.translated = await made(c)
+  })
+  await Promise.race([o.due, new Promise((go) => o.signal.addEventListener('abort', go, { once: true }))])
+  got.decided = true
+  const content = got.translated ?? (await original)
+  if (!content) stop()
+  return content && { ...content, dispose: stop }
+}
+
+/** the crop of a target drawn from the laid pages (`laidBy`: the composer, its pages `laid`) or as the original (none) */
+async function cropOf(
+  t: Target,
+  o: { max: { width: number; height: number }; sheet: boolean; signal: AbortSignal },
+  d: CropDeps,
+  laidBy: ReturnType<CropDeps['composer']>,
+  laid: ReadonlyMap<number, Page>,
+  part: ReadonlyMap<number, Part | null>,
+  gen: number | undefined,
+): Promise<PreviewContent | null> {
   const r = regionOf(t, (n) => ({ laid: (laidBy && laid.get(n)) ?? null, part: part.get(n) ?? null }))
   const segs: [number, Box][] = [[r.page, r.box], ...(r.next ? [r.next] : [])]
   const seam = r.seam ?? 0
