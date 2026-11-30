@@ -109,13 +109,17 @@ describe('usePinch: only a wheel with Ctrl zooms', () => {
   })
 })
 
-/** the document area with one pane and a bar beside it, two fingers sent as a browser sends them (zoom-gesture.ts reads them) */
+/** the document area with one pane (its scroller, a page in it, and its pill) and a bar beside it, two fingers sent as a
+ *  browser sends them (zoom-gesture.ts reads them) */
 async function touching() {
   const t = await pinching()
   const doc = document.querySelector('.pane')?.parentElement as HTMLElement
   const pane = doc.querySelector('.pane') as HTMLElement
+  const scroller = Object.assign(document.createElement('div'), { className: 'viewerContainer' })
   const page = document.createElement('div')
-  pane.append(page)
+  scroller.append(page)
+  const pill = Object.assign(document.createElement('div'), { className: 'pill' })
+  pane.append(scroller, pill)
   const bar = document.createElement('div')
   doc.append(bar)
   const at = new Map<number, { x: number; y: number; on: HTMLElement }>()
@@ -142,7 +146,7 @@ async function touching() {
     at.delete(id)
     send('touchend', [id], on)
   }
-  return { ...t, down, move, up, bar }
+  return { ...t, down, move, up, bar, pill }
 }
 
 describe('usePinch: two fingers over the pages are the reader’s zoom (§6.8)', () => {
@@ -194,6 +198,16 @@ describe('usePinch: two fingers over the pages are the reader’s zoom (§6.8)',
     expect(pinch.mock.calls[0]?.[1]).toBeCloseTo(2, 9)
     frame()
     expect(pinch).toHaveBeenCalledTimes(1)
+    await hook.unmount()
+  })
+
+  it('two fingers over a pane’s own interface (its pill) zoom nothing: the pages alone are the pinch’s', async () => {
+    const { pinch, frame, down, move, pill, hook } = await touching()
+    down(1, 150, 700, pill)
+    down(2, 210, 700, pill)
+    move(2, 300, 700)
+    frame()
+    expect(pinch).not.toHaveBeenCalled()
     await hook.unmount()
   })
 
