@@ -897,8 +897,8 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   fitted to the phone's width stood at 43 %, its 10 pt line drawn at 5.8 CSS px; the direction he approved: the paper opens
   at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
   coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
-  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, ended by the
-  reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
+  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, the place read
+  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
   the reading width in a single display, §3), 1 the page's natural size, 40 px PDF.js's own page-width padding (its
   SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
   width of the paper's text block, the extent of TeX's measures (format's Line m0..m1) of the lines its first page's part
@@ -1800,6 +1800,36 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the original alone, then side by side, landed while the right's page 1 drew: put in place undrawn, its translation over no
   page, in view until a zoom; a host that takes the right's pane out at no width (laid out still) keeps its slots near and in
   view, so no observer asked them again (lane switch-blank's record).
+- **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
+  his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
+  as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a
+  browser's bar that changes the layout's height), under either pointer, in one pane or two. The browser lays a pane out at
+  its new height before any code of the reader runs, and the place had been read there, its reading line a quarter of the
+  new height down, so that what was kept was what stood a quarter of the change higher or lower (the harness, Chromium,
+  s7-long, the pane at page 12 or 13): a phone of 393 × 760 turned to 734 × 340 kept a place 112 px (13 body lines) above
+  the one read, turned back 20 px, and it walked round after round (104 and 11, 96 and 3); a mouse's window of 1400 × 900
+  resized in one step to 1000 × 500 and back, 70 px and 44, 39 and 88, 9 and 131; a corner dragged 300 px in thirty steps a
+  frame apart (to 1100 × 600) 64 px (6.5 lines). **One map decides it** (panes.ts `placedAt`): each pane's place as it last
+  stood, the height whose reading line it stands at and the pane's scroll, written where its place is put (putAtPlace) and
+  where it scrolls (its scroll event: the height its last layout gave, never a layout read in a scroll), and read by the
+  place's one reader (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its scroll as
+  it was too, which the browser may have held within a taller pane's new end before the reader runs (its scroll event comes
+  after). A place the pages were rescaled since is put at the reading line of the pane as it now is; one they were not
+  rescaled since is put where it was read, so that a resize that rescales nothing moves nothing, the browser keeping the
+  view's top as before (a window made 400 px shorter at the page fit: its top as it was, its reading line's content 100 px
+  up, before and after). Who reads the place, and whether the pane's height can have changed before it does: the refit a
+  resize lays (yes: the case above), the narrow window's change (yes, where a resize crosses its width; no where the pointer
+  changed), a display's change, a zoom from the menu or the keys, the document let go (its place kept for the next) and the
+  session's reading of where the reader is (the way back) (no: they run at rest, where the place's height is the pane's, or,
+  after a resize that rescaled and put nothing, the place it left, which is still the reader's); the narrow window's and a
+  display's put land a frame or two later, from the place read before them. Every other move of a pane (a jump, a page, a
+  heading, the follower's level, a pinch's or a double tap's commit) scrolls it, and its scroll event writes the place.
+  Measured after: the turn 0.2 px and 0.7 px, the same in each of three rounds; the one-step resize 0.3 px and 0, three
+  rounds; a width alone 0.3 and 0, as before; the corner's drag 2.2 px, back 0 as before. At the paper's end, a pane made
+  taller (1000 × 500 to 1400 × 900; a phone's 734 × 340 turned to 393 × 760) had been left 268 and 220 px short of the
+  paper's end, its last lines out of view; it stands at the end now, the place read 157 and 225 px below the reading line,
+  in view, there being no paper below it to bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
+  rows: the same page and the reading line's content within one body line (12 pt) of the place read.
 - **The highlight** (`lighting.mjs`) reads a pane through its shapes alone (`Shapes`, the seam the shapes' PR builds); a
   pointer over a page of either pane is a want of that page. The highlight's layer follows a pinch by transform and is kept
   through PDF.js's redraws (§10.1–§10.2).

@@ -14459,6 +14459,7 @@ const placeIn = (page, side) =>
           share: Math.round(((y - r.top) / r.height) * 10000) / 10000,
           h: Math.round(r.height * 10) / 10,
           top: Math.round(c.scrollTop * 10) / 10,
+          end: Math.round((c.scrollHeight - c.clientHeight) * 10) / 10,
         }
     }
     return null
@@ -14727,6 +14728,44 @@ await check(
     } finally {
       await context.close()
     }
+  },
+)
+await check(
+  `resize: at the paper's end a window made taller in one step (a fine pointer's 1000 x 500 to 1400 x 900; a finger's 734 x 340 turned to 393 x 760), where the browser holds the scroll within its new end before the reader runs: the place read's drift (a reading; s7-long, ${browserName})`,
+  async () => {
+    const out = {}
+    for (const [who, from, to, o] of [
+      ['fine', [1000, 500], [1400, 900], { touch: false }],
+      ['finger', [734, SIDEWAYS_H], [393, 760], sidewaysAt(734)],
+    ]) {
+      const { page, context, errors } = await chromeLaid(
+        's7-long',
+        {},
+        {
+          ...o,
+          viewport: { width: from[0], height: from[1] },
+        },
+      )
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 24 }))
+        await page.waitForTimeout(400)
+        await page.evaluate(() => {
+          const c = document.getElementById('right')
+          c.scrollTop = c.scrollHeight
+        })
+        await page.waitForTimeout(900)
+        const end = await sidewaysLook(page)
+        await page.setViewportSize({ width: to[0], height: to[1] })
+        await page.waitForTimeout(900)
+        const taller = await sidewaysLook(page)
+        out[who] = { end: end.at.right, taller: taller.at.right, drift: drift(end.at.right, taller.at.right) }
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
   },
 )
 
