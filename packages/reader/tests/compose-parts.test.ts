@@ -179,6 +179,7 @@ describe("a link's name, order and border (S-R-25)", () => {
 const facesStub = {
   classOf: () => 'f',
   familyOf: () => 'sans-serif',
+  fontOf: () => '100px sans-serif',
   ready: async () => {},
   probeFace: async () => null,
   dispose: () => {},

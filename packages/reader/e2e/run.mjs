@@ -17,7 +17,7 @@
 //   its first widened by 2 pt), i8-reverse (the reading's items reversed before the judge), digest-unheld
 //   (the storage check's range reader never given the head's digests)
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { deflateSync, inflateSync } from 'node:zlib'
@@ -7020,6 +7020,736 @@ await check(
     assert(times === 1, `the word "${r.word}" ${times} times in the accessibility tree`)
     assert(r.nodes <= 2000, `nodes ${r.nodes}`)
     return { nodes: r.nodes, textMs: Math.round(r.textMs * 10) / 10, textWrites: textWrites.length }
+  },
+)
+
+// ---------------------------------------------------------------- the selection on a laid page (docs/PDF-READER.md §11.11)
+/** page-side: each translated character of a laid page's text layer (its spans of the target's language) against the glyph the
+ *  overlay's SVG draws of it, along its line, page units: the middle of its box in the layer (the browser's own, a range over it)
+ *  less the middle of its glyph's (the drawing's tspan of its text nearest it, getExtentOfChar). The characters measured, those
+ *  standing more than a quarter of their em from their glyph (where a find's hit, a drag's end or a touch handle lands on the
+ *  neighbour), those of them in a run that draws no character narrower than its advance (`plain`), the largest, the worst four */
+function glyphOffsets([n, lang]) {
+  const slot = window.__h.panes.right.page(n)
+  const tl = slot.querySelector('.axt-over > .textLayer'),
+    svg = slot.querySelector('.axt-over > svg')
+  const R = tl.getBoundingClientRect()
+  const k = svg.viewBox.baseVal.width / R.width
+  const tspans = [...svg.querySelectorAll('tspan')]
+    .filter((t) => !t.closest('text[transform*="rotate"]') && t.getNumberOfChars() > 0)
+    .map((t) => ({ t, s: t.textContent }))
+  const used = new Set()
+  const range = document.createRange()
+  let chars = 0,
+    far = 0,
+    plain = 0,
+    max = 0,
+    spans = 0
+  const worst = []
+  for (const span of tl.querySelectorAll(`span[lang="${lang}"]`)) {
+    const text = span.firstChild
+    const want = (span.textContent ?? '').replace(/\s+$/, '')
+    if (!text || !want) continue
+    const left = (span.getBoundingClientRect().left - R.left) * k
+    // (the drawn run that holds the span's text, at the place of it nearest the span: a run the layer cuts in pieces is one
+    // tspan)
+    let c = null
+    for (const x of tspans)
+      for (let o = x.s.indexOf(want); o >= 0; o = x.s.indexOf(want, o + 1)) {
+        if (used.has(`${tspans.indexOf(x)}:${o}`)) continue
+        const d = Math.abs(x.t.getStartPositionOfChar(o).x - left)
+        if (!c || d < c.d) c = { t: x.t, o, d, key: `${tspans.indexOf(x)}:${o}` }
+      }
+    if (!c) continue
+    used.add(c.key)
+    spans++
+    // (whether its run draws a character narrower than its advance: a mark compressed inside it, the next character's place
+    // short of its advance's end)
+    const nc = c.t.getNumberOfChars()
+    let squeezed = false
+    for (let j = 0; j + 1 < nc && !squeezed; j++)
+      squeezed =
+        c.t.getStartPositionOfChar(j + 1).x - c.t.getStartPositionOfChar(j).x < c.t.getExtentOfChar(j).width - 0.05
+    const em = Number(c.t.getAttribute('font-size'))
+    for (let i = 0; i < want.length; i++) {
+      const code = want.charCodeAt(i)
+      if (/\s/.test(want[i]) || (code >= 0xd800 && code <= 0xdfff)) continue
+      range.setStart(text, i)
+      range.setEnd(text, i + 1)
+      const b = range.getBoundingClientRect()
+      const g = c.t.getExtentOfChar(c.o + i)
+      const off = ((b.left + b.right) / 2 - R.left) * k - (g.x + g.width / 2)
+      chars++
+      if (Math.abs(off) > em / 4) far++
+      if (Math.abs(off) > em / 4 && !squeezed) plain++
+      if (Math.abs(off) > max) max = Math.abs(off)
+      worst.push([Math.round(off * 100) / 100, want[i], want.slice(0, 12)])
+    }
+  }
+  worst.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))
+  return { spans, chars, far, plain, max: Math.round(max * 100) / 100, worst: worst.slice(0, 4) }
+}
+/** page-side: a range from the `a`-th character of the first translated span of page n's layer that holds several, to the `b`-th
+ *  of the first one at least `lines` lines below it, made the selection; the spans' texts and their lines' count */
+function selectAcross([n, lang, a, b, lines]) {
+  const tl = window.__h.panes.right.page(n).querySelector('.axt-over > .textLayer')
+  const spans = [...tl.querySelectorAll(`span[lang="${lang}"]`)].filter((s) => (s.textContent ?? '').trim().length > 6)
+  const s0 = spans[0]
+  const top0 = s0.getBoundingClientRect().top,
+    h = s0.getBoundingClientRect().height
+  const s1 = spans.find((s) => s.getBoundingClientRect().top > top0 + (lines - 0.5) * h * 1.1)
+  const r = document.createRange()
+  r.setStart(s0.firstChild, a)
+  r.setEnd(s1.firstChild, b)
+  getSelection().removeAllRanges()
+  getSelection().addRange(r)
+  return { from: s0.textContent, to: s1.textContent, text: getSelection().toString() }
+}
+const frames = (page, k = 3) =>
+  page.evaluate(
+    (k) =>
+      new Promise((f) => {
+        const step = (i) => (i ? requestAnimationFrame(() => step(i - 1)) : f(0))
+        step(k)
+      }),
+    k,
+  )
+/** page-side: the paint of a selection read from two screenshots of a page's slot, before it (`a`) and with it (`b`), decoded in
+ *  the page, against the bands the reader drew (CSS px of the slot, `bands`; `slotW` its width): the device pixels changed outside every band (the
+ *  browser's own paint, a line-break mark, a band past its line), and those inside that were the paper's white and are now
+ *  anything but the one tint (`tint` multiplied into it, within 3 of each channel: a band over a band, a native paint under
+ *  ours) */
+async function paintOf([a64, b64, bands, slotW, tint]) {
+  const read = async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    return { w: bmp.width, h: bmp.height, d: x.getImageData(0, 0, bmp.width, bmp.height).data }
+  }
+  const A = await read(a64),
+    B = await read(b64)
+  // (device pixels a CSS px, as the shot was taken: Playwright's Firefox shoots at one whatever the device's scale)
+  const dpr = A.w / slotW
+  const inside = (px, py, m) =>
+    bands.some(
+      ([x0, y0, x1, y1]) => px >= (x0 - m) * dpr && px < (x1 + m) * dpr && py >= (y0 - m) * dpr && py < (y1 + m) * dpr,
+    )
+  let outside = 0,
+    offTint = 0,
+    tinted = 0
+  const seen = []
+  for (let py = 0; py < A.h; py++)
+    for (let px = 0; px < A.w; px++) {
+      const i = (py * A.w + px) * 4
+      const changed =
+        Math.abs(A.d[i] - B.d[i]) > 2 || Math.abs(A.d[i + 1] - B.d[i + 1]) > 2 || Math.abs(A.d[i + 2] - B.d[i + 2]) > 2
+      if (!inside(px, py, 0)) {
+        if (changed && !inside(px, py, 1)) outside++
+        continue
+      }
+      // (a band's antialiased edge, its device pixel each side, aside)
+      if (!inside(px, py, -1 / dpr) || A.d[i] < 250 || A.d[i + 1] < 250 || A.d[i + 2] < 250) continue
+      tinted++
+      // (the tint over the paper's pixel, multiplied into it as the layer blends, within 3 a channel)
+      const off = [0, 1, 2].some((c) => Math.abs(B.d[i + c] - (A.d[i + c] * tint[c]) / 255) > 3)
+      if (off) {
+        offTint++
+        if (seen.length < 4) seen.push([px, py, B.d[i], B.d[i + 1], B.d[i + 2]])
+      }
+    }
+  return { outside, offTint, tinted, seen }
+}
+const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16)
+/** a selection check's shot kept where AXT_SEL_OUT names a directory (the lab's comparison of the look; none by default) */
+const selShot = (name, png) => {
+  if (process.env.AXT_SEL_OUT) writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-${name}.png`), png)
+}
+
+await check(
+  'compose: a translated span as wide as its run is drawn: every translated character of a laid page within a quarter of its em of its glyph (s1-columns, de; docs/PDF-READER.md §11.11)',
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      const m = await page.evaluate(glyphOffsets, [1, 'de'])
+      assert(!errors.length, errors.join('; '))
+      assert(m.chars > 100, `characters measured ${JSON.stringify(m)}`)
+      assert(m.far === 0, `characters past a quarter em of their glyph ${JSON.stringify(m)}`)
+      return m
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "compose: a translated span as wide as its run is drawn in the served faces, a bold heading's in its bold face: every translated character of a laid page within a quarter of its em of its glyph (s1-columns laid by the reader's own typesetter in de, the served faces; docs/PDF-READER.md §11.11)",
+  async () => {
+    if (!siteHas) return { skipped: siteNone }
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns', { typeset: true, target: 'de' }))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const m = await page.evaluate(glyphOffsets, [1, 'de'])
+      // (the bold runs drawn: the heading's, whose spans were laid out and measured in the regular face of its family)
+      const bold = await page.evaluate(
+        () =>
+          [...window.__h.panes.right.page(1).querySelectorAll('.axt-over > svg tspan')].filter(
+            (t) => Number(getComputedStyle(t).fontWeight) >= 600,
+          ).length,
+      )
+      assert(!errors.length, errors.join('; '))
+      assert(m.chars > 100 && bold > 0, `characters measured ${JSON.stringify({ ...m, bold })}`)
+      assert(m.far === 0, `characters past a quarter em of their glyph ${JSON.stringify({ ...m, bold })}`)
+      return { ...m, bold }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "selection: a laid page's selection painted by the reader, one band a line in the original's tint, the browser's own paint transparent; cleared with it, kept through a zoom step, across pages and panes, its cost (s1-columns, de; docs/PDF-READER.md §11.11)",
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const slot = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const a = await slot.screenshot({ animations: 'disabled' })
+      const made = await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
+      await frames(page)
+      const sel = await page.evaluate(() => ({
+        pages: window.__h.highlight.selection?.().pages ?? {},
+        native: getComputedStyle(
+          document.querySelector('.axt-pane.right .axt-over > .textLayer span[lang="de"]'),
+          '::selection',
+        ).backgroundColor,
+        slot: (() => {
+          const s = window.__h.panes.right.page(1).getBoundingClientRect()
+          const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
+          return [p.left - s.left, p.top - s.top]
+        })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
+      }))
+      const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
+        x0 + sel.slot[0],
+        y0 + sel.slot[1],
+        x1 + sel.slot[0],
+        y1 + sel.slot[1],
+      ])
+      const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('de-sel', b)
+      const paint = await page.evaluate(paintOf, [
+        a.toString('base64'),
+        b.toString('base64'),
+        bands,
+        sel.slotW,
+        [199, 219, 255],
+      ])
+      // (bands one a line: no two standing on one line, more than half of the lower's height shared up and down; a heading's
+      // band and its paragraph's first line's may touch, painted once as one path)
+      const rows = bands.filter(
+        (p, i) =>
+          !bands.some(
+            (q, j) => j < i && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > Math.min(p[3] - p[1], q[3] - q[1]) / 2,
+          ),
+      )
+      // (a zoom step: drawn again at the new scale, the same boxes of the page)
+      await page.evaluate(() => window.__h.panes.zoomBy(1.25))
+      await page.waitForTimeout(900)
+      await frames(page)
+      const zoomed = await page.evaluate(() => window.__h.highlight.selection?.().pages?.[1] ?? [])
+      await page.evaluate(() => window.__h.panes.zoomBy(0.8))
+      await page.waitForTimeout(900)
+      // (a selection from the left pane's page 1 into the right's: the right's part painted)
+      const across = await page.evaluate(() => {
+        const left = document.querySelector(
+          '.axt-pane.left .page[data-page-number="1"] .textLayer span[role="presentation"]',
+        )
+        const right = [...window.__h.panes.right.page(1).querySelectorAll('.axt-over > .textLayer span[lang="de"]')].at(
+          -1,
+        )
+        const r = document.createRange()
+        r.setStart(left.firstChild, 0)
+        r.setEnd(right.firstChild, 2)
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        return !!left && !!right
+      })
+      await frames(page)
+      const panes = await page.evaluate(() => Object.keys(window.__h.highlight.selection?.().pages ?? {}))
+      await page.evaluate(() => getSelection().removeAllRanges())
+      await frames(page)
+      const cleared = await page.evaluate(() => window.__h.highlight.selection?.().pages ?? {})
+      // (a drag by the pointer across the paragraph: each reading's cost)
+      const box = await page.evaluate(() => {
+        const spans = [
+          ...window.__h.panes.right.page(1).querySelectorAll('.axt-over > .textLayer span[lang="de"]'),
+        ].filter((s) => (s.textContent ?? '').trim().length > 6)
+        const p = spans[0].getBoundingClientRect(),
+          q = spans[Math.min(spans.length - 1, 4)].getBoundingClientRect()
+        return [p.left + 2, p.top + p.height / 2, q.right - 2, q.top + q.height / 2]
+      })
+      const before = await page.evaluate(() => (window.__h.highlight.selection?.().ms ?? []).length)
+      await page.mouse.move(box[0], box[1])
+      await page.mouse.down()
+      // (60 steps, a frame's time apart: a reading a step, as a reader's drag gives them)
+      for (let i = 1; i <= 60; i++) {
+        await page.mouse.move(box[0] + ((box[2] - box[0]) * i) / 60, box[1] + ((box[3] - box[1]) * i) / 60)
+        await page.waitForTimeout(17)
+      }
+      await page.mouse.up()
+      await frames(page)
+      const ms = await page.evaluate((k) => (window.__h.highlight.selection?.().ms ?? []).slice(k), before)
+      const dragged = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      // (a selection from page 1's last translated span into page 2's first: each laid page near painted its part)
+      await page.evaluate(() => window.__h.panes.goToPage('right', 2))
+      await laidShown(page, 2)
+      await page.waitForTimeout(400)
+      const pages = await page.evaluate(() => {
+        const spans = (n) => [
+          ...window.__h.panes.right.page(n).querySelectorAll('.axt-over > .textLayer span[lang="de"]'),
+        ]
+        const a = spans(1).at(-1),
+          b = spans(2)[0]
+        const r = document.createRange()
+        r.setStart(a.firstChild, 0)
+        r.setEnd(b.firstChild, Math.min(3, b.firstChild.length))
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        return [1, 2].filter((n) => window.__h.panes.right.near(n))
+      })
+      await frames(page)
+      const painted = await page.evaluate(() => Object.keys(window.__h.highlight.selection?.().pages ?? {}).map(Number))
+      await page.evaluate(() => getSelection().removeAllRanges())
+      ms.sort((x, y) => x - y)
+      assert(!errors.length, errors.join('; '))
+      assert(sel.native === 'rgba(0, 0, 0, 0)', `the layer's own selection paint ${sel.native}`)
+      assert(
+        pages.includes(2) && pages.every((n) => painted.includes(n)),
+        `across pages: near ${pages}, painted ${painted}`,
+      )
+      assert(
+        bands.length >= 3 && rows.length === bands.length,
+        `bands ${JSON.stringify(bands)} (${made.text.length} chars)`,
+      )
+      assert(paint.tinted > 1000 && !paint.outside && !paint.offTint, `paint ${JSON.stringify(paint)}`)
+      const k = zoomed.length === sel.pages[1].length ? zoomed[0][2] / sel.pages[1][0][2] : 0
+      assert(
+        Math.abs(k - 1.25) < 0.01,
+        `after a zoom step ${JSON.stringify(zoomed[0])} against ${JSON.stringify(sel.pages[1][0])}`,
+      )
+      assert(across && panes.includes('1'), `from the left into the right: pages painted ${panes}`)
+      assert(!Object.keys(cleared).length, `cleared: ${JSON.stringify(cleared)}`)
+      assert(dragged > 0 && ms.length >= 10, `the drag: ${dragged} bands, ${ms.length} readings`)
+      return {
+        bands: bands.length,
+        paint,
+        zoom: Math.round(k * 1000) / 1000,
+        pages: painted,
+        drag: { readings: ms.length, p50: ms[ms.length >> 1]?.toFixed(3), max: ms.at(-1)?.toFixed(3) },
+      }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'selection: a laid page kept off the view and back near has its selection painted again, its drawing the very one kept (s1-columns, de; docs/PDF-READER.md §11.11)',
+  async () => {
+    const { page, context, errors } = await newPage({
+      viewport: { width: 1400, height: 500 },
+      screen: { width: 2560, height: 1600 },
+    })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.evaluate(() => window.__h.panes.zoomTo(2))
+      await page.waitForTimeout(1200)
+      await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
+      await frames(page)
+      const before = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      await page.evaluate(() => {
+        const c = document.querySelector('.axt-pane.right')
+        c.scrollTop = c.scrollHeight
+      })
+      await waitFor(page, () => !window.__h.panes.right.near(1))
+      await page.waitForTimeout(600)
+      await frames(page)
+      const far = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      await page.evaluate(() => {
+        document.querySelector('.axt-pane.right').scrollTop = 0
+      })
+      await waitFor(page, () => window.__h.panes.right.near(1))
+      await page.waitForTimeout(600)
+      await frames(page)
+      const back = await page.evaluate(() => ({
+        bands: (window.__h.highlight.selection?.().pages?.[1] ?? []).length,
+        text: getSelection().toString().length,
+      }))
+      const facts = { before, far, back }
+      assert(!errors.length, errors.join('; '))
+      assert(before >= 3 && back.text > 0 && back.bands === before, JSON.stringify(facts))
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "selection: two passages of one paragraph selected as two ranges (Firefox's Ctrl and a drag) painted each by itself, one band each, no device px tinted between them; the copy as the engine gives it (s1-columns, de; docs/PDF-READER.md §11.11)",
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const slot = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const a = await slot.screenshot({ animations: 'disabled' })
+      // (the abstract's first line's characters 4 to 14 and its third line's 3 to 15, two ranges of one selection: the second
+      // line between them, and the rest of the first and the third, not selected)
+      const made = await page.evaluate(() => {
+        const spans = [...window.__h.panes.right.page(1).querySelectorAll('.axt-over > .textLayer span[lang="de"]')]
+        const i = spans.findIndex((s) => (s.textContent ?? '').startsWith('Zur ni owt'))
+        const [p1, p2, p3] = [spans[i], spans[i + 1], spans[i + 2]]
+        const range = (s, a, b) => {
+          const r = document.createRange()
+          r.setStart(s.firstChild, a)
+          r.setEnd(s.firstChild, b)
+          return r
+        }
+        const r1 = range(p1, 4, 14),
+          r2 = range(p3, 3, 15)
+        const sel = getSelection()
+        sel.removeAllRanges()
+        sel.addRange(r1)
+        sel.addRange(r2)
+        const s = window.__h.panes.right.page(1).getBoundingClientRect()
+        const rects = [r1, r2].map((r) => {
+          const c = r.getBoundingClientRect()
+          return [c.left - s.left, c.top - s.top, c.right - s.left, c.bottom - s.top]
+        })
+        return {
+          ranges: sel.rangeCount,
+          passages: [r1.toString(), r2.toString()],
+          between: p2.textContent,
+          copy: sel.toString(),
+          rects,
+        }
+      })
+      if (made.ranges < 2) return { skipped: `the engine keeps ${made.ranges} range a selection` }
+      await frames(page)
+      const sel = await page.evaluate(() => ({
+        pages: window.__h.highlight.selection?.().pages ?? {},
+        slot: (() => {
+          const s = window.__h.panes.right.page(1).getBoundingClientRect()
+          const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
+          return [p.left - s.left, p.top - s.top]
+        })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
+      }))
+      const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
+        x0 + sel.slot[0],
+        y0 + sel.slot[1],
+        x1 + sel.slot[0],
+        y1 + sel.slot[1],
+      ])
+      // (each passage's own band: across, its characters' boxes; up and down, the band the reader drew on its line)
+      const own = made.rects.map(([x0, y0, x1, y1]) => {
+        const b = bands.find((q) => Math.min(q[3], y1) - Math.max(q[1], y0) > 0)
+        return b ? [x0, b[1], x1, b[3]] : null
+      })
+      const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('de-two-ranges', b)
+      const paint = await page.evaluate(paintOf, [
+        a.toString('base64'),
+        b.toString('base64'),
+        own.filter(Boolean),
+        sel.slotW,
+        [199, 219, 255],
+      ])
+      const facts = {
+        ranges: made.ranges,
+        bands: bands.length,
+        own: own.map((o) => !!o),
+        outside: paint.outside,
+        offTint: paint.offTint,
+        tinted: paint.tinted,
+        copy: made.copy,
+      }
+      assert(!errors.length, errors.join('; '))
+      assert(own.every(Boolean) && bands.length === 2, JSON.stringify(facts))
+      assert(paint.outside === 0 && paint.offTint === 0 && paint.tinted > 0, JSON.stringify(facts))
+      assert(
+        made.passages.every((p) => made.copy.includes(p)) && !made.copy.includes(made.between.slice(4, 24)),
+        JSON.stringify(facts),
+      )
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'selection: what the paint does not change on a laid page: the copy, the accessibility tree, the spans, the links over the layer, a double and a triple click, the left pane (s1-columns, de; docs/PDF-READER.md §11.11)',
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const r = await page.evaluate(() => {
+        const slot = window.__h.panes.right.page(1)
+        const tl = slot.querySelector('.axt-over > .textLayer')
+        const all = document.createRange()
+        all.selectNodeContents(tl)
+        getSelection().removeAllRanges()
+        getSelection().addRange(all)
+        const copy = getSelection().toString()
+        // (PDF.js's own copy handler's text, as a copy gives it)
+        const data = new DataTransfer()
+        const e = new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true })
+        tl.dispatchEvent(e)
+        getSelection().removeAllRanges()
+        // (each link's middle reaches the link, over the layer and the selection's paint)
+        const links = [...slot.querySelectorAll('a.axt-link > .axt-link-box')]
+        const reached = links.filter((b) => {
+          const q = b.getBoundingClientRect()
+          return (
+            document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest('a.axt-link') ===
+            b.parentElement
+          )
+        }).length
+        const word = [...tl.querySelectorAll('span[lang="de"]')].find((s) => /\p{L}{6,}/u.test(s.textContent ?? ''))
+        const q = word.getBoundingClientRect()
+        return {
+          copy: copy.length,
+          copySha: copy,
+          handler: data.getData('text/plain'),
+          spans: tl.querySelectorAll('span[role="presentation"]').length,
+          links: links.length,
+          reached,
+          at: [q.left + Math.min(12, q.width / 3), q.top + q.height / 2],
+        }
+      })
+      await page.mouse.dblclick(r.at[0], r.at[1])
+      const dbl = await page.evaluate(() => getSelection().toString())
+      await page.mouse.click(r.at[0], r.at[1], { clickCount: 3 })
+      const triple = await page.evaluate(() => getSelection().toString())
+      await page.evaluate(() => getSelection().removeAllRanges())
+      const tree = await page.locator('.axt-pane.right .axt-slot[data-page-number="1"]').ariaSnapshot()
+      const left = await page.locator('.axt-pane.left .page[data-page-number="1"]').ariaSnapshot()
+      // (AXT_SEL_OUT=<dir>: the snapshots written, the lab's to compare between two trees)
+      if (process.env.AXT_SEL_OUT) {
+        writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-tree.txt`), tree)
+        writeFileSync(join(process.env.AXT_SEL_OUT, `${browserName}-de-left.txt`), left)
+      }
+      assert(!errors.length, errors.join('; '))
+      assert(r.reached === r.links && r.links > 0, `links reached ${r.reached} of ${r.links}`)
+      assert(/^\p{L}+$/u.test(dbl.trim()), `a double click selected "${dbl}"`)
+      return {
+        copy: r.copy,
+        copySha: sha(r.copySha),
+        handlerSha: sha(r.handler),
+        spans: r.spans,
+        links: `${r.reached}/${r.links}`,
+        dbl: dbl.trim(),
+        tripleSha: sha(triple),
+        treeSha: sha(tree),
+        leftSha: sha(left),
+      }
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "selection: a CJK target's laid page: every translated character within a quarter of its em of its glyph but in a run that compresses a mark inside it (PDF.js's one scale a span), the selection painted one band a line, the copy, the spans and a double click as they were (s1-columns laid by the reader's own typesetter in zh, the served faces; docs/PDF-READER.md §11.11)",
+  async () => {
+    if (!siteHas) return { skipped: siteNone }
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.evaluate(() => {
+        document.documentElement.lang = 'zh-CN'
+      })
+      await page.evaluate((u) => window.__h.open(u), indexOf['s1-columns'].original)
+      await page.evaluate(() => window.__h.layer('s1-columns', { typeset: true, target: 'zh' }))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const m = await page.evaluate(glyphOffsets, [1, 'zh'])
+      const slot = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const a = await slot.screenshot({ animations: 'disabled' })
+      await page.evaluate(selectAcross, [1, 'zh', 2, 3, 3])
+      await frames(page)
+      const sel = await page.evaluate(() => ({
+        pages: window.__h.highlight.selection?.().pages ?? {},
+        slot: (() => {
+          const s = window.__h.panes.right.page(1).getBoundingClientRect()
+          const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
+          return [p.left - s.left, p.top - s.top]
+        })(),
+        slotW: window.__h.panes.right.page(1).getBoundingClientRect().width,
+      }))
+      const bands = (sel.pages[1] ?? []).map(([x0, y0, x1, y1]) => [
+        x0 + sel.slot[0],
+        y0 + sel.slot[1],
+        x1 + sel.slot[0],
+        y1 + sel.slot[1],
+      ])
+      const b = await slot.screenshot({ animations: 'disabled' })
+      selShot('zh-sel', b)
+      const paint = await page.evaluate(paintOf, [
+        a.toString('base64'),
+        b.toString('base64'),
+        bands,
+        sel.slotW,
+        [199, 219, 255],
+      ])
+      const r = await page.evaluate(() => {
+        const tl = window.__h.panes.right.page(1).querySelector('.axt-over > .textLayer')
+        const all = document.createRange()
+        all.selectNodeContents(tl)
+        getSelection().removeAllRanges()
+        getSelection().addRange(all)
+        const copy = getSelection().toString()
+        getSelection().removeAllRanges()
+        const word = [...tl.querySelectorAll('span[lang="zh"]')].find((s) =>
+          /\p{Script=Han}{4,}/u.test(s.textContent ?? ''),
+        )
+        const q = word.getBoundingClientRect()
+        return {
+          copy,
+          spans: tl.querySelectorAll('span[role="presentation"]').length,
+          at: [q.left + Math.min(15, q.width / 3), q.top + q.height / 2],
+        }
+      })
+      await page.mouse.dblclick(r.at[0], r.at[1])
+      const dbl = await page.evaluate(() => getSelection().toString())
+      await page.mouse.click(r.at[0], r.at[1], { clickCount: 3 })
+      const triple = await page.evaluate(() => getSelection().toString())
+      await page.evaluate(() => getSelection().removeAllRanges())
+      const tree = await page.locator('.axt-pane.right .axt-slot[data-page-number="1"]').ariaSnapshot()
+      const facts = {
+        offsets: m,
+        bands: bands.length,
+        paint,
+        copy: r.copy.length,
+        copySha: sha(r.copy),
+        spans: r.spans,
+        dbl,
+        tripleSha: sha(triple),
+        treeSha: sha(tree),
+      }
+      assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
+      assert(
+        m.chars > 100 && !m.plain && bands.length >= 3 && paint.tinted > 1000 && !paint.outside && !paint.offTint,
+        JSON.stringify(facts),
+      )
+      return facts
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** page-side: the device pixels two screenshots differ in (decoded in the page), and those of them that took a blue hue */
+async function changedPx([a64, b64]) {
+  const read = async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    return x.getImageData(0, 0, bmp.width, bmp.height).data
+  }
+  const A = await read(a64),
+    B = await read(b64)
+  // (changed; and changed to a hue of the system's selection colour (its blue over its red and green, as forced colours'
+  // Highlight is), what a reader sees as selected)
+  let changed = 0,
+    tinted = 0
+  for (let i = 0; i < A.length; i += 4) {
+    if (![0, 1, 2].some((c) => Math.abs(A[i + c] - B[i + c]) > 8)) continue
+    changed++
+    if (B[i + 2] - Math.max(B[i], B[i + 1]) > 16 && !(A[i + 2] - Math.max(A[i], A[i + 1]) > 16)) tinted++
+  }
+  return { changed, tinted }
+}
+
+await check(
+  "selection: forced colours: a laid page's bands in the system's selection colour, seen; the original's pages, whose PDF.js selection rendering forced colours take away, painted by the browser in it (s1-columns, de; docs/PDF-READER.md §11.11)",
+  async () => {
+    const { page, context, errors } = await newPage({ dpr: 2 })
+    try {
+      await page.emulateMedia({ forcedColors: 'active' })
+      await page.evaluate((u) => window.__h.open(u), S1)
+      await page.evaluate(() => window.__h.layer('s1-columns'))
+      await laidShown(page, 1)
+      await page.waitForTimeout(400)
+      const right = page.locator('.axt-pane.right .axt-slot[data-page-number="1"]')
+      const left = page.locator('.axt-pane.left .page[data-page-number="1"]')
+      const r0 = await right.screenshot({ animations: 'disabled' })
+      const l0 = await left.screenshot({ animations: 'disabled' })
+      await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
+      await frames(page)
+      const fill = await page.evaluate(() => {
+        const p = document.querySelector('.axt-pane.right .axt-sel > path')
+        const probe = document.createElement('div')
+        probe.style.cssText = 'forced-color-adjust: none; color: Highlight'
+        document.body.append(probe)
+        const want = getComputedStyle(probe).color
+        probe.remove()
+        return {
+          fill: p ? getComputedStyle(p).fill : null,
+          want,
+          forced: matchMedia('(forced-colors: active)').matches,
+        }
+      })
+      const r1 = await right.screenshot({ animations: 'disabled' })
+      selShot('forced-right', r1)
+      // (a range inside the left's page 1: its text layer is PDF.js's, marked for its selection rendering)
+      const leftLayer = await page.evaluate(() => {
+        const tl = document.querySelector('.axt-pane.left .page[data-page-number="1"] .textLayer')
+        const spans = [...tl.querySelectorAll('span[role="presentation"]')].filter(
+          (s) => (s.textContent ?? '').length > 8,
+        )
+        const r = document.createRange()
+        r.setStart(spans[0].firstChild, 0)
+        r.setEnd(spans[Math.min(3, spans.length - 1)].firstChild, 4)
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+        return { rendering: tl.classList.contains('selectionRendering'), text: getSelection().toString().length }
+      })
+      await frames(page)
+      const l1 = await left.screenshot({ animations: 'disabled' })
+      selShot('forced-left', l1)
+      await page.evaluate(() => getSelection().removeAllRanges())
+      const seenRight = await page.evaluate(changedPx, [r0.toString('base64'), r1.toString('base64')])
+      const seenLeft = await page.evaluate(changedPx, [l0.toString('base64'), l1.toString('base64')])
+      const facts = { fill, seenRight, seenLeft, leftLayer }
+      assert(!errors.length, errors.join('; '))
+      assert(fill.forced && fill.fill === fill.want, JSON.stringify(facts))
+      assert(seenRight.tinted > 1000 && seenLeft.tinted > 1000 && leftLayer.rendering, JSON.stringify(facts))
+      return facts
+    } finally {
+      await context.close()
+    }
   },
 )
 
