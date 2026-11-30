@@ -1,8 +1,8 @@
 // The previews made over a reader (link previews, phase 1): what the preview layer reads, from what the reader holds. A chunk of
 // its own, imported once the composer is made (never on the first paint's path). Nothing new is fetched from anywhere but our
-// own storage: a target's page part, which the reader fetches anyway on reaching that page, asked at the pointer's first entry
-// on a link to it (the dwell is its head start; a reader who never hovers costs nothing), and kept
-// for the session as every part is.
+// own storage: a target's page part and, where its rows are in, the faces' slices its translation is drawn in, which the reader
+// fetches anyway on reaching that page, asked at the pointer's first entry on a link to it (the dwell is its head start; a
+// reader who never hovers costs nothing), and kept for the session as every part and slice is.
 //
 // - Targets: the head's (preview/targets.ts), read anew with each head.
 // - A link's bracket: on the left and on a right page not laid, by its box in its page's part (Link.owner: one owner's one

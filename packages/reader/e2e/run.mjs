@@ -10539,10 +10539,9 @@ await check(
     const d = await run(true)
     assert(!d.waiting.shown && d.waiting.asked === 1, `(d) while the face is held: ${JSON.stringify(d)}`)
     assert(d.gone && d.left === 0, `(d) a preview left: ${JSON.stringify(d)}`)
-    assert(
-      !d.after.laid5 && d.after.laidPages === d.before.laidPages,
-      `(d) a page committed for a card nobody sees: ${JSON.stringify(d)}`,
-    )
+    // (page 5 laid once, the card's lay that waited for the face; never again once the face came: nothing committed for it.
+    // The reader's own pages near the view are laid meanwhile as ever)
+    assert(d.after.lays[5] === 1 && !d.after.laid5, `(d) page 5 laid for a card nobody sees: ${JSON.stringify(d)}`)
     assert(d.after.listeners === d.listeners, `(d) listeners ${d.listeners} -> ${d.after.listeners}`)
     assert(
       d.again.shown?.segs[0] > 0 && d.again.asked === 1,
@@ -10560,7 +10559,10 @@ await check(
       const { page, context, errors } = await chromeLaid('s6-seams', { ui: 'zh-CN' })
       try {
         await pvHover(page, pvSel('right', 'section.3'), 1500)
-        const held = { shown: await pvLang(page, true), rows: await page.evaluate(() => window.__c.reader.probe().rows) }
+        const held = {
+          shown: await pvLang(page, true),
+          rows: await page.evaluate(() => window.__c.reader.probe().rows),
+        }
         // (the pointer kept on the link while the rest of the rows come)
         await waitFor(page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
         await page.waitForTimeout(1500)

@@ -2,10 +2,12 @@
 // §20.7). Its region (PDF units on A) is the head's target box, and on a laid right page that box widened by the
 // drawn extent of every member laid there whose lines on A stand inside it (a float's translated caption, its figure texts, a
 // note: what the translation draws, never only the original's box). The left's crop is arXiv's drawing (the left's own canvas
-// where it is drawn, else a fresh drawing of the region); the right's is what that pane draws: a laid page's drawing (the
-// composer's `lay`, then its `region`, which reads the page's drawing wherever it stands: in view, parked off the view, or drawn
-// for the read where it is not, and draws the box anew at a scale past that drawing's pixels), else what it shows for a page not
-// laid, arXiv's drawing, never waiting for a translation. A section's window runs on to the next page and fades at its foot (the one
+// where it is drawn, else a fresh drawing of the region); the right's is in one language, as the reader would see that place on
+// arriving there now: where every page the target stands on is laid (the composer's `lay`, as a page coming near is laid,
+// however far), the laid pages' drawing (its `region`, which reads the page's drawing wherever it stands: in view, parked off
+// the view, or drawn for the read where it is not, and draws the box anew at a scale past that drawing's pixels); where any of
+// them is not (its translation not arrived), the original whole, as the left cuts it. Decided once a crop, never swapped while
+// it is open (a kept panel's redraws included). A section's window runs on to the next page and fades at its foot (the one
 // fade); a figure, a table or a display never fades. Its two parts are joined as one column would hold them (the seam): each
 // holds its lines whole as the pane draws them, and the part after stands under the part before at the distance TeX keeps
 // between those two lines in one column. Drawn at the page's own scale, widened past the card up to the pane less its
@@ -49,24 +51,24 @@ const union = (a: Box, b: Box): Box => [
   Math.max(a[3], b[3]),
 ]
 
-/** what a region reads of page n: its laid Page on the right (null: not laid, or the left) and its part */
+/** what a region reads of page n: its laid Page where the crop is drawn from the laid pages (null: drawn as the original) and
+ *  its part */
 export type RegionPage = (n: number) => { laid: Page | null; part: Part | null }
 
 /** a line at a seam as its pane draws it: its baseline, its member, the member's lowest (highest) baseline of A in the part,
  *  and the baselines its member draws in the part (a laid member's own lines there; A's where it is drawn as the original) */
 type Edge = { y: number; m: Placed; a: number; ys: number[] }
 
-/** one part of a region (page n, box `box`) as its pane draws it: widened on a laid right page by the extent of each member laid
+/** one part of a region (page n, box `box`) as its pane draws it: widened on a laid page by the extent of each member laid
  *  there whose every line on A on that page stands inside it; at its seam (`seam`: its foot for the part before, its head for the
- *  part after), out to what the lines of each member standing in it draw there, each by its own: on a laid right page each
- *  laid line of the member in the part's across (not past its far edge) by its extent (`Laid.lineExtents`), never the member's
+ *  part after), out to what the lines of each member standing in it draw there, each by its own: on a laid page each laid
+ *  line of the member in the part's across (not past its far edge) by its extent (`Laid.lineExtents`), never the member's
  *  one box, which spans both columns where it goes on in the next on the same page; else the fonts' box of each of its lines of
  *  A standing inside it. With the line so drawn standing lowest in it (its head's: highest) */
 function partOf(
   n: number,
   box: Box,
   measured: boolean,
-  side: Side,
   at: RegionPage,
   seam: 'foot' | 'head' | null,
 ): { box: Box; edge: Edge | null; low: number; drawnFoot: number } {
@@ -74,8 +76,8 @@ function partOf(
   let b: Box = [...box] as Box
   const placed = new Map<number, Placed>()
   for (const flow of part?.flows ?? []) for (const m of flow) placed.set(m.ord, m)
-  const laidOf = new Map((side === 'right' && laid ? laid.members : []).map((m) => [m.ord, m]))
-  if (side === 'right' && laid)
+  const laidOf = new Map((laid?.members ?? []).map((m) => [m.ord, m]))
+  if (laid)
     for (const m of laid.members) {
       const p = placed.get(m.ord)
       if (m.state !== 'laid' || !m.extent || !p) continue
@@ -124,23 +126,24 @@ const pitchOf = (ys: number[]): number | null => {
 }
 
 /**
- * A target's region on a pane: its box on A (and the next page's for a heading that runs on), widened on a laid right page by
- * the extent of each member laid there whose every line on A on that page stands inside the box (`at`: each page's committed
- * Page on the right, and its part). A heading's window that runs on is joined as one column (docs/PDF-READER.md §20.7, the
- * seam): its part before holds its lines down to what they draw, its part after from what its first lines draw, and between
- * them the white that leaves the line after the seam under the line before it at the distance one column of that pane would
- * set between them, less what the two parts hold under and over those two baselines, never under nothing. The member going
+ * A target's region as its crop draws it: its box on A (and the next page's for a heading that runs on), widened on a laid page
+ * by the extent of each member laid there whose every line on A on that page stands inside the box (`at`: each page's
+ * committed Page where the crop is drawn from the laid pages, and its part). A heading's window that runs on is joined as one
+ * column (docs/PDF-READER.md §20.7, the seam): its part before holds its lines down to what they draw, its part after from
+ * what its first lines draw, and between them the white that leaves the line after the seam under the line before it at the
+ * distance one column of that pane would set between them, less what the two parts hold under and over those two baselines,
+ * never under nothing. The member going
  * on: its own pitch as the pane draws it (a laid member's lines on either side of the seam, else its lead on A). A new
  * paragraph: the separation where the member before ends (Room.sep, else its lead), from its last baseline on A, since the
  * next member's first line stands where A sets it on either pane (the typesetter lays a member from its own first line)
  */
-export function regionOf(t: Target, side: Side, at: RegionPage): Region {
+export function regionOf(t: Target, at: RegionPage): Region {
   const [, kind, page, , box] = t
   const measured = kind === 'heading' || kind === 'display'
   const runs = t.length === 7
-  const before = partOf(page, box, measured, side, at, runs ? 'foot' : null)
+  const before = partOf(page, box, measured, at, runs ? 'foot' : null)
   if (!runs) return { page, box: before.box, fade: kind === 'heading' }
-  const after = partOf(t[5], t[6], measured, side, at, 'head')
+  const after = partOf(t[5], t[6], measured, at, 'head')
   let seam = 0
   const L = before.edge,
     F = after.edge
@@ -176,24 +179,6 @@ export interface CropDeps {
   label(t: Target): string
 }
 
-/** one segment of a crop on a pane at a scale, or null */
-async function segmentOf(
-  side: Side,
-  page: number,
-  box: Box,
-  scale: number,
-  signal: AbortSignal,
-  d: CropDeps,
-): Promise<HTMLElement | null> {
-  if (side === 'left') return d.original(page, box, scale, signal)
-  const c = d.composer()
-  const laid = c ? await c.lay(page, signal).catch(() => null) : null
-  if (signal.aborted) return null
-  // (a laid page: its drawing, wherever it stands; a page not laid: what the pane shows for it, arXiv's drawing)
-  if (laid && c) return c.region(page, box, scale, signal).catch(() => null)
-  return d.original(page, box, scale, signal)
-}
-
 /** a crop's content for a target on a pane: kept by a click or Enter where it is a preview, a plain cut in the sheet */
 export async function cropContent(
   t: Target,
@@ -219,7 +204,9 @@ export async function cropContent(
     ),
   )
   if (o.signal.aborted) return null
-  const r = regionOf(t, o.side, (n) => read.get(n) ?? { laid: null, part: null })
+  // (one language: the laid pages' drawing where every page is laid, else the original whole, cut as the left cuts it)
+  const laidBy = c && pages.every((n) => read.get(n)?.laid) ? c : null
+  const r = regionOf(t, (n) => ({ laid: laidBy && (read.get(n)?.laid ?? null), part: read.get(n)?.part ?? null }))
   const segs: [number, Box][] = [[r.page, r.box], ...(r.next ? [r.next] : [])]
   const seam = r.seam ?? 0
   const w = Math.max(...segs.map(([, b]) => b[2] - b[0])),
@@ -246,7 +233,9 @@ export async function cropContent(
   const label = d.label(t)
   /** the crop at scale `at` from the same segments: null where any of it cannot be drawn */
   const drawAt = async (at: number, signal: AbortSignal): Promise<HTMLElement | null> => {
-    const drawn = await Promise.all(segs.map(([p, b]) => segmentOf(o.side, p, b, at, signal, d)))
+    const drawn = await Promise.all(
+      segs.map(([p, b]) => (laidBy ? laidBy.region(p, b, at, signal).catch(() => null) : d.original(p, b, at, signal))),
+    )
     if (signal.aborted || drawn.some((x) => !x)) return null
     const crop = document.createElement('div')
     crop.className = 'axt-pv-crop'

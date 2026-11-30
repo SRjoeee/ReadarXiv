@@ -1,10 +1,10 @@
-// A crop's region on each pane (preview/crop.ts regionOf; link previews' §3.2, L12): the target's box on A on the left and on a
-// right page not laid; on a laid right page, that box widened by the extent of every member laid there whose lines on A stand
+// A crop's region (preview/crop.ts regionOf; link previews' §3.2, L12): the target's box on A where the crop is drawn as the
+// original; drawn from the laid pages, that box widened by the extent of every member laid there whose lines on A stand
 // inside it (a float's translated caption, longer than the original's); a section's window runs on to the next page and fades
 // at its foot (the one fade); a figure, a table, a display never fade. A section's window joined over a break (docs/PDF-READER.md
 // §20.7, the seam): each part holds its lines whole as the pane draws them, and the two parts stand as their lines would in one
 // column. And the content made of it (contentOf over stand-ins): a far right page warmed (laid and drawn off the view) before
-// it is cut; a crop that cannot be drawn shows no preview.
+// it is cut; a crop that cannot be drawn shows no preview; the right's in one language (every page laid, or the original whole).
 import type { Part, Placed, Target } from '@readarxiv/format'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '../../src/compose/page.ts'
@@ -66,7 +66,7 @@ const laid = (extent: [number, number, number, number]): Page => ({
 
 describe('regionOf', () => {
   it('the right’s region of a laid float widens by its translated caption’s extent', () => {
-    const r = regionOf(FIG, 'right', only(3, laid([60, 380, 560, 420]), part))
+    const r = regionOf(FIG, only(3, laid([60, 380, 560, 420]), part))
     expect(r.box).toEqual([60, 380, 560, 700])
     expect(r.fade).toBe(false)
   })
@@ -76,20 +76,19 @@ describe('regionOf', () => {
     const tight: Target = ['"figure.1"', 'float', 3, 4, [72, 400, 540, 700]]
     const cap = placed(4, [line(410, 100, 500), line(400, 100, 300)])
     const p: Part = { ...part, flows: [[cap, para]] }
-    const r = regionOf(tight, 'right', only(3, laid([100, 396, 500, 420]), p))
+    const r = regionOf(tight, only(3, laid([100, 396, 500, 420]), p))
     expect(r.box[1]).toBe(396)
   })
-  it('a page not laid crops the target’s box alone, and so does the left', () => {
-    expect(regionOf(FIG, 'right', only(3, null, part)).box).toEqual(FIG[4])
-    expect(regionOf(FIG, 'left', only(3, laid([60, 380, 560, 420]), part)).box).toEqual(FIG[4])
+  it('a page not laid crops the target’s box alone', () => {
+    expect(regionOf(FIG, only(3, null, part)).box).toEqual(FIG[4])
   })
   it('a section runs on to the next page and fades', () => {
-    const r = regionOf(SEC, 'left', only(3, null, null))
+    const r = regionOf(SEC, only(3, null, null))
     expect(r.next).toEqual([4, [72, 700, 300, 740]])
     expect(r.fade).toBe(true)
   })
   it('a display never fades', () => {
-    expect(regionOf(EQ, 'right', only(3, null, null)).fade).toBe(false)
+    expect(regionOf(EQ, only(3, null, null)).fade).toBe(false)
   })
 })
 
@@ -191,7 +190,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 describe('regionOf: a section’s window joined over a break', () => {
   it('the left: the part before holds its last line down to its depth, and the two stand one pitch apart (the member going on: its lead)', () => {
     const p10 = para10(true)
-    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p10])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p10])))
     // (its last line's descenders, under TeX's foot, are the part's)
     expect(r.box).toEqual([72, 97.92, 540, 140])
     expect(r.next).toEqual([4, [72, 600, 540, 727.25]])
@@ -201,10 +200,10 @@ describe('regionOf: a section’s window joined over a break', () => {
   it('a new paragraph after the break: the paragraph’s own separation (its room’s sep), not its lines’ pitch', () => {
     const p10 = para10(false, { below: 0, sep: 16.39 })
     const p11 = member(11, [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 708, 7.25, 2.08)])
-    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p11])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p11])))
     expect(r2(r.seam ?? 0)).toBe(r2(16.39 - 2.08 - 7.25))
     // (no separation stated: its lines' own pitch)
-    const q = regionOf(RUNS, 'left', at(partsOf(para10(false), [p11])))
+    const q = regionOf(RUNS, at(partsOf(para10(false), [p11])))
     expect(r2(q.seam ?? 0)).toBe(2.67)
   })
   it('the right: each part widened by what its translation draws, the part after too; a line standing in the window by its measure though its ink overhangs it', () => {
@@ -221,7 +220,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       // (on page 4 its first line rises over A's top, to 729.4)
       [4, laidOn(4, [[10, [72, 704, 541, 729.4]]])],
     ])
-    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p10]), laid))
+    const r = regionOf(RUNS, at(partsOf(p10, [p10]), laid))
     expect(r.box).toEqual([71, 96.5, 545, 141.2])
     expect(r.next).toEqual([4, [72, 600, 541, 729.4]])
     // (12 less the 3.5 the part before holds under its baseline and the 9.4 the part after holds over its own: nothing between,
@@ -235,7 +234,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       [720, 72, 541, [72, 716, 541, 729.4]],
       [590, 70, 560, [70, 570, 560, 600]],
     ])
-    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p11]), new Map([[4, m11]])))
+    const r = regionOf(RUNS, at(partsOf(p10, [p11]), new Map([[4, m11]])))
     expect(r.next).toEqual([4, [72, 600, 540, 729.4]])
   })
   it('the right, a paragraph going on in the next column of its page: the part after’s head is its first line’s there, never the member’s one box, whose top is its lines in the column before (two reviewers on #718)', () => {
@@ -258,7 +257,7 @@ describe('regionOf: a section’s window joined over a break', () => {
       [260, 312, 540, [312, 257, 540, 270]],
       [248, 312, 540, [312, 245, 540, 258]],
     ])
-    const r = regionOf(COL, 'right', at(parts, new Map([[4, m10]])))
+    const r = regionOf(COL, at(parts, new Map([[4, m10]])))
     expect(r.next).toEqual([4, [312, 140, 540, 270]])
     expect(r.box[1]).toBe(97)
   })
@@ -275,7 +274,6 @@ describe('regionOf: a section’s window joined over a break', () => {
     ])
     const r = regionOf(
       RUNS,
-      'right',
       at(
         partsOf(p10, [p10]),
         new Map([
@@ -297,7 +295,6 @@ describe('regionOf: a section’s window joined over a break', () => {
     ])
     const r = regionOf(
       RUNS,
-      'right',
       at(
         partsOf(p10, [p10]),
         new Map([
@@ -310,10 +307,10 @@ describe('regionOf: a section’s window joined over a break', () => {
     // (14.2 less the 2.6 under 112 and the 9.8 over 720)
     expect(r2(r.seam ?? 0)).toBe(1.8)
     // (on the left the slot is A's line, drawn: the part keeps it)
-    expect(regionOf(RUNS, 'left', at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
+    expect(regionOf(RUNS, at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
   })
   it('a crop that joins nothing has no seam, and its box is the target’s on the left', () => {
-    const r = regionOf(FIG, 'left', only(3, null, part))
+    const r = regionOf(FIG, only(3, null, part))
     expect(r.seam ?? 0).toBe(0)
     expect(r.box).toEqual(FIG[4])
   })
@@ -374,16 +371,6 @@ describe('cropContent', () => {
     expect(c?.el.getAttribute('aria-label') ?? c?.el.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Figure 1: keep on screen',
     )
-  })
-  it('a right page not laid shows what the pane shows for it: the original’s drawing, never waiting for a translation', async () => {
-    const s = stand({ laid: null, region: null, original: seg() })
-    const c = await cropContent(
-      FIG,
-      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
-      s.deps,
-    )
-    expect(s.original).toHaveBeenCalled()
-    expect(c).not.toBeNull()
   })
   it('a crop that cannot be drawn shows no preview, and is asked again at the next hover (nothing remembered)', async () => {
     const o = { laid: laid([60, 380, 560, 420]), region: null as HTMLElement | null, original: null }
@@ -512,11 +499,12 @@ describe('cropContent', () => {
   })
   it('the right, a target on one page not laid: the original', async () => {
     const s = stand({ laid: null, region: seg(), original: seg() })
-    await cropContent(
+    const c = await cropContent(
       FIG,
       { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
       s.deps,
     )
+    expect(c?.kind).toBe('crop')
     expect(s.region).not.toHaveBeenCalled()
     expect(s.original).toHaveBeenCalledTimes(1)
   })
