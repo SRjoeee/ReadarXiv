@@ -12148,6 +12148,92 @@ if (browserName !== 'firefox') {
   )
 }
 
+/** how many pixel columns at each edge of a pane's band show no paper (no white pixel: the pane's ground where the view holds
+ *  nothing), from a screenshot of the band */
+async function blankEdges(page, box) {
+  const clip = { x: box.left, y: box.top + 80, width: box.width, height: 160 }
+  const buf = await page.screenshot({ clip })
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    const paper = (col) => {
+      for (let r = 0; r < bmp.height; r++) {
+        const p = (r * bmp.width + col) * 4
+        if (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2] >= 252) return true
+      }
+      return false
+    }
+    let left = 0,
+      right = 0
+    while (left < bmp.width && !paper(left)) left++
+    while (right < bmp.width && !paper(bmp.width - 1 - right)) right++
+    const k = devicePixelRatio
+    return { left: Math.round(left / k), right: Math.round(right / k) }
+  }, buf.toString('base64'))
+}
+
+if (browserName === 'chromium') {
+  await check(
+    "fit: a two-finger pan keeps the text's fit chosen and its scale, as it keeps the page's (Chromium's own touches)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = await context.newCDPSession(page)
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        await page.waitForTimeout(700)
+        const v0 = await fitView(page)
+        // (two fingers 120 px apart carried 80 px up together: a pan, no spread)
+        await fingers(page, cdp, pinchSteps(196, 420, 120, 120, 10, 0, -80))
+        await page.waitForTimeout(800)
+        const v1 = await fitView(page)
+        const out = { before: [v0.scale, v0.zoom], after: [v1.scale, v1.zoom], vv: v1.vv }
+        assert(v0.zoom === 'text-width' && v1.zoom === 'text-width', `the fit not kept ${JSON.stringify(out)}`)
+        assert(v1.scale === v0.scale && v1.vv === 1, `zoomed ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  // (a reading, not a gate: the pane's edges while a double tap's motion runs. The preview scales what the view held as the
+  // motion began (growing, the scroller, §6.8): where the view it lands on reaches past that, the strip is the pane's ground
+  // until the commit, as two fingers carrying the preview leave one (the review of #724, kept for a round of its own))
+  await check(
+    "tap: the pane's edges while a double tap's motion runs from the text's fit to a column, and after it lands (s1-columns; a reading)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = await context.newCDPSession(page)
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        await page.waitForTimeout(800)
+        const pageW = textOf('s1-columns').pageW
+        const v = await fitView(page)
+        const k = v.page.width / pageW
+        const [x, y] = [v.page.left + 150 * k, v.page.top + (v.page.height / k - 572) * k]
+        const before = await blankEdges(page, v.pane)
+        await doubleTap(page, cdp, x, y)
+        const t0 = Date.now()
+        const during = await blankEdges(page, v.pane)
+        const ms = Date.now() - t0
+        await page.waitForTimeout(900)
+        const after = await blankEdges(page, v.pane)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return { from: +v.scale.toFixed(4), to: await scaleOf(page), before, during, shotMs: ms, after }
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
+
 // (a reading, not a gate: the open's cost on a coarse pointer against a fine one's at the same width, today's fit: ms from the
 // open to page 1 drawn on the right, how many times page 1 is drawn there, and when the head and the first page's part were read
 // against the first lay; at 1x and 4x CPU)

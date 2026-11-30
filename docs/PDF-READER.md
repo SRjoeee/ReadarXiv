@@ -754,7 +754,11 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   cell's its table's; outside every measure the paper's text T; nothing known of the page, the natural size. From that fit a
   double tap goes to the page fit, and from it to the block again. What is under the finger stays under it, the block in the
   pane's middle where it fits it. It is shown through the pinch's preview, moving 240 ms on the reader's curve (none under
-  reduced motion), and committed once (the pages drawn again once, both panes together). A double tap whose first or second
+  reduced motion), and committed once (the pages drawn again once, both panes together). Growing, the preview scales the view
+  the motion began on (the scroller's): where the view it lands on reaches past it (a column fitted from the text's fit, the
+  column's margin wider than the text fit's 20 px), the strip at the pane's edge it moves from shows the pane's ground until the
+  commit, up to 14 px for the 240 ms (read 4 px at 96 ms in the harness), as two fingers carrying the preview leave one: the
+  preview's mode's, kept for a round of its own. A double tap whose first or second
   tap was on a link or a control zooms nothing: that tap acted (a link's preview, its jump). **The reading** is the platform's
   interval and slops, Android's (AOSP ViewConfiguration: DOUBLE_TAP_TIMEOUT 300 ms from a tap's lift to the next touch down,
   DOUBLE_TAP_SLOP 100 dp between the two, TOUCH_SLOP 8 dp of a tap's travel; GestureDetector's isConsideredDoubleTap), read from
