@@ -151,7 +151,9 @@ ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet:
 .axt-reader .axt-sheet-go { flex: 1; height: 46px; margin: 0; border: 0; border-radius: 12px; background: var(--axt-pv-fill); color: var(--axt-pv-ink); font: 500 15px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; transition: scale 150ms ease-out; cursor: pointer; }
 .axt-reader .axt-sheet-go[data-axt-primary] { background: var(--axt-pv-ink); color: var(--raised, #fff); }
 .axt-reader .axt-sheet-go:active { scale: 0.96; }
-.axt-reader .axt-sheet-go:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; }
+/* its ring the keyboard's alone, as the chrome's (the pointer's turn marked on <html>, @readarxiv/ui modality.ts): WebKit rang
+   it after a tap */
+html:not([data-axt-pointer]) .axt-reader .axt-sheet-go:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; }
 @keyframes axt-sheet-in { from { translate: 0 100%; } }
 @keyframes axt-sheet-out { to { translate: 0 100%; } }
 @keyframes axt-fade-in { from { opacity: 0; } }

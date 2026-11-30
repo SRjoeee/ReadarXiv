@@ -55,8 +55,9 @@
      the same inset at both ends, the same in every menu */
   .pop .item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
   .pop .item[data-active] { background: var(--fill); }
-  /* the item the keyboard moves is the focus (aria-activedescendant), and carries the ring a focused control does */
-  .pop :is([role="menu"], [role="listbox"]):focus-visible .item[data-active],
+  /* the item the keyboard moves is the focus (aria-activedescendant), and carries the ring a focused control does: the
+     keyboard's alone, as its search's (WebKit rang the checked row after a tap) */
+  html:not([data-axt-pointer]) .pop :is([role="menu"], [role="listbox"]):focus-visible .item[data-active],
   html:not([data-axt-pointer]) .pop .search:focus-visible ~ [role="listbox"] .item[data-active] { outline: 2px solid var(--focus); outline-offset: -2px; }
   .pop .item[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
   .pop .item .hint { margin-inline-start: auto; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }

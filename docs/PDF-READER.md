@@ -270,7 +270,8 @@ Buttons are 30 × 30 with a 7 px radius and a hit area grown to the bar's height
 and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a touch screen it latched after a tap).
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
-after 500 ms of hover, at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
+after 500 ms of a mouse's hover (a finger's or a pen's touch arms none: WebKit left a pill arrow's standing after a tap,
+the phone review's finding 11), at once on keyboard focus; one line always (a tooltip wrapped when it was measured at its last
 place near the window's edge); the shortcut, or the value the button shows, in a lighter `kbd` after the words. The
 zoom's value, the language and the service are labelled by what is on them — the value first, then their words, hidden
 (83% 缩放比例, 简体中文 译为: WCAG 2.5.3, by `aria-labelledby`). 设置 is a link, opened in a new tab. The bar is the page's banner: each control a Tab stop of its own (an
@@ -2689,7 +2690,8 @@ Each before the stage's pull request, on the heaviest demo paper, in a real wind
 - Tooltips on keyboard focus as on hover; everything a pointer does, a keyboard does; focus rings are 2 px `--focus`,
   2 px offset, in the ink, and the keyboard's alone: a text field rings on a click too (the browser's rule), so under
   the pointer a field shows its caret and its fill, and its ring, a Tab away, hugs it (offset 0) so that it crosses no
-  word beside it (`modality.ts`; the maintainer, 2026-09-26).
+  word beside it (`modality.ts`; the maintainer, 2026-09-26). So does a menu's active row and the preview sheet's go-to,
+  each guarded as its neighbours are (the phone review, 2026-11-30, finding 11: WebKit rang them after a tap).
 - The display switch is a radio group (§6.2); the zoom, download and language/service menus are menus or listboxes with
   the shared `Menu`'s fixed keyboard behaviour; the reading options are a dialog, which takes the focus to its first
   control that shows. A popover closes when the focus leaves it for another control, a press on its own button left to
