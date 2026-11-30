@@ -204,9 +204,31 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
   reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
   number; the arXiv link out of the bar", the last the website's own slot). When the
-  document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
+  document area is too narrow for two pages side by side, 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
-  暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
+  暂按上下显示). **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own
+  iPhone, which sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a
+  fine pointer the document area is narrow under 840 px, where two pages side by side are too small to read and a mouse can
+  widen its window; under a finger (the primary pointer coarse) under 720 px. A finger cannot widen its screen, so below
+  840 px it could never see the two languages together, and it has what makes a narrow pane readable: the double tap that
+  fits the text to the pane, and the pinch (§6.8). 720 px is two panes of 360, the narrowest width the design serves one
+  pane at, and the width under which the contents lie over the document (§6.3). A phone's browser keeps the page clear of
+  the screen's cut-out when held sideways, so the page is given less than the screen's long side: the lead's trials on
+  staging under touch emulation, 734 × 340 (the translation alone before) and 852 × 393 (side by side already); by his
+  arithmetic, not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx
+  `narrowAt`: the document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading
+  `coarsePointer`); a pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's
+  change (the kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the
+  switch shows, a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid
+  again) follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
+  iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the switch
+  of three, no words; at 719 × 340 the translation alone; under a mouse at 734 and 839 × 340 the translation alone and at
+  840 × 340 two panes of 416, as before; a fine pointer's reader at 700, 780, 839, 840 and 1400 px the same as before in its
+  narrow mark, its panes, its scale and every control's box. What follows from the rule as it stands: from 720 to 899 px the
+  bar holds no swap and no sync (they leave the bar below 900 px, above), and the two panes keep the sync as stored; the
+  contents, which push the document area by their 240 px from a window of 720 px, leave it under 720 while they are open:
+  the translation alone then, both panes again as they close (as a mouse's window under 1080 px shows while they are open);
+  a laid link's hit area, widened on the narrow layout (§20.7), is not widened under a finger from 720 px, as at 852 before. The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
   focus, and the rest of it runs once neither does (the maintainer, 2026-10-01); holding no action, the capsule is a
   stop of its own for the keyboard while it is shown (Codex and Devin on #307). That is the extension's rule; the rule is
   the host's (`Parts.narrow` of the reader package's chrome), so that each host keeps the behaviour its readers have today
@@ -285,8 +307,9 @@ so that no two hit areas meet; a link of the id's dress in the bar (the id, a ho
 its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
 link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
 the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
-a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
-appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
+a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 (where the window
+shows the three, under a finger from a document area of 720 px, §5, its middle one 40 × 44, measured at 720, 734, 839 and
+852 × 340) and the appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
 capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
 for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
 the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
@@ -886,7 +909,12 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   never narrower, wider in 4 (a table's cells past the block, 1 to 7 pt; a paper whose later pages are narrower); a measure
   read off the page (Placed.read `measure`) never widened it; the block's left edge moves between pages of its width by 0 pt
   at the 90th percentile, 24.5 at the 99th (a two-sided layout). On a phone upright (393 px) a letter page of a 396 pt block
-  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %.
+  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %. Held sideways, two panes from a document
+  area of 720 px under a finger (§5), each pane is fitted so: at 734 × 340 (two panes of 363 px, 296 px tall; the harness, the
+  fixtures' letter pages of a 468 pt block, 10 pt lines 12 pt apart, Chromium) the open at the page fit, 39.6 % (a line 5.3
+  px, 47 lines a pane), the text unknown then (below); after a turn from 393 × 760 the text's fit, 52 % (6.9 px, 36 lines);
+  a double tap on a column of two 100 % (13.3 px, 18.5 lines); on a paper of one column the text's fit is its column's, and
+  a double tap goes to the page fit, 40 %. Before, one pane of 734 px: 85 %, 100 % and 100 % (11.3 and 13.3 px).
 - **When the text is known.** The panes first lay the pages as the original opens, and no part of the layer is held then: the
   layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the first page drawn in a pane
   shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
@@ -1000,7 +1028,7 @@ No state that tells the reader nothing is shown (no "done").
 | Cannot be had | no bilingual version can be made of the paper (no source, no PDF, a prepare that cannot succeed, one this version of the reader cannot read) | 对照 and 译文 greyed in the switch; the reader shows 原文, with the capsule: 这篇论文暂不支持 PDF 翻译, and 改用 HTML 翻译 where arXiv has an HTML version (opened where `reading.openIn` says); no close |
 | No paper | the address names none (a hand-typed one) | the phase is ready, not loading; 对照 and 译文 greyed and 原文 selected whatever the saved display; a card in the document area: 找不到这篇论文 · 前往 arXiv (a link, opened where `reading.openIn` says) |
 | Settings cannot be read | storage did not answer in a page's first 1,500 ms, or its value cannot be used | the defaults in use and the PDF opened on them, not held for the storage; capsule: 设置读取失败，当前使用默认设置 · 设置, for as long as it is so, beside an address with no paper's card too; the controls that write the settings greyed, with the reason in their tooltips; the menus keep their places |
-| Narrow window | 对照 chosen, the document area under 840 px (§5) | the translation alone; capsule, once: 窗口较窄，暂只显示译文 |
+| Narrow window | 对照 chosen, the document area under 840 px, under a finger under 720 px (§5) | the translation alone; capsule, once: 窗口较窄，暂只显示译文 |
 | A font lost | a face the translation is set in could not be had (an answer no ask would mend, or a failure met twice: the reader's `faces`). With the served faces, both hosts' readers' (§11.5), its passages stay the original's: a file not there or not a font (a 404, a 410, a body past its bound, bytes no face is made of) or a table not to be had, until the page is loaded again; a file that failed for now, until it comes, asked again by the reader itself while a page that needs it is near, its passages then laid in place, translated. With a host's own faces (an engine's table), its passages drawn in their fallback until the page is loaded again | the chrome's own toast, once a visit, for 8 s, with the information sign and no action: 部分字体加载失败，恢复后会自动显示译文 (UI.md S-R-28, the owner's sentence, approved 2026-11-21: no reload asked, a font lost for now being asked again by itself), on both hosts in the catalogue's one sentence; the website no longer words it |
 
 - **The website's words** (its reader's own table, given to the chrome as `StateWords` by its
@@ -15546,7 +15574,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link. Enter
   on a link is its tap; a jump made from the keyboard (the go-to button pressed by Enter or Space, Enter on a link whose sheet
   has nothing to show) takes the focus to the page jumped to, as Enter on a link does where no sheet stands. On the reader's
-  narrow layout (`data-axt-narrow`: the chrome's one pane under 840 px; a wide window with no hover opens the sheet and widens
+  narrow layout (`data-axt-narrow`: the chrome's one pane, a document area under 840 px, under a finger under 720 px, §5; a
+  wider window with no hover opens the sheet and widens
   nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint
   to another link of its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside
   it on its line, across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area

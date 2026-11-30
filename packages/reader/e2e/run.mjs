@@ -11394,7 +11394,7 @@ const phoneErrors = (errors) =>
   browserName === 'webkit'
     ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
     : errors
-/** a tablet's: wide enough for both panes side by side (the document area 840 px or more, §5) */
+/** a tablet's: wide enough for both panes side by side (under a finger the document area 720 px or more, §5) */
 const TABLET = { viewport: { width: 1100, height: 800 }, dpr: 2, touch: true }
 /**
  * Fingers on the screen as Chromium's own input sends them: CDP Input.dispatchTouchEvent, into the browser's input pipeline (its
@@ -14562,11 +14562,17 @@ await check(
           await page.waitForTimeout(1500)
           const v = await sidewaysView(page)
           const b = await barDrawn(page, 0)
+          // (the pixels twice, a second apart: `steady` says whether the window still moved, a page being drawn or the
+          // translation's progress running, which a comparison of two runs must leave out)
           const hash = async (clip) =>
             createHash('sha256')
               .update(await page.screenshot(clip ? { clip } : {}))
               .digest('hex')
               .slice(0, 16)
+          const bar = { x: 0, y: 0, width, height: 44 }
+          const first = [await hash(bar), await hash(null)]
+          await page.waitForTimeout(1000)
+          const second = [await hash(bar), await hash(null)]
           rows[`${rule} ${width}`] = {
             narrow: v.narrow,
             panes: [v.doc, v.left, v.right],
@@ -14574,8 +14580,9 @@ await check(
             coarse: v.coarse,
             scale: await scaleOf(page),
             controls: b.controls.map((c) => `${c.name} ${c.box.join(',')}`),
-            bar: await hash({ x: 0, y: 0, width, height: 44 }),
-            window: await hash(null),
+            bar: second[0],
+            window: second[1],
+            steady: first[0] === second[0] && first[1] === second[1],
           }
           assert(!errors.length, errors.join('; '))
         } finally {
