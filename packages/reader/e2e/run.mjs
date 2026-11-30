@@ -12455,6 +12455,193 @@ await check(
   },
 )
 
+/** the right pane's pill as drawn: its words as shown (spaces out), its controls drawn, what in it can take the focus, its
+ *  lines */
+const pillDrawn = (page) =>
+  page.evaluate(() => {
+    const pill = document.querySelector('.pane[data-side="right"] .pill')
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility === 'visible'
+    }
+    const focusable = [...pill.querySelectorAll('button, input, a[href], [tabindex]')].filter(
+      (el) => drawn(el) && el.tabIndex >= 0 && !el.closest('[inert]'),
+    )
+    return {
+      text: pill.innerText.replace(/\s+/g, ''),
+      controls: [...pill.querySelectorAll('button, input')].filter(drawn).map((el) => el.className || el.tagName),
+      focusable: focusable.map((el) => (el.classList.contains('back') ? 'back' : el.className || el.tagName)),
+    }
+  })
+
+await check(
+  `finger: the page pill on a coarse pointer at 360 px reads the page out, 9 / 15, 10 / 15, 100 / 163, and with the way back joined, one line; no arrows, no field; nothing in it takes the focus but the way back (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360))
+    try {
+      const rows = [],
+        wrong = []
+      const pill = '.pane[data-side="right"] .pill'
+      for (const joined of [false, true]) {
+        if (joined) {
+          await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+          await waitFor(page, () => !!document.querySelector('.pane[data-side="right"] .pill .back'))
+        }
+        for (const [n, total] of [
+          [9, 15],
+          [10, 15],
+          [100, 163],
+        ]) {
+          await page.evaluate(
+            ([n, total]) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: total }),
+            [n, total],
+          )
+          await page.waitForTimeout(150)
+          const d = { joined, n, total, ...(await pillDrawn(page)), lines: await linesOf(page, pill) }
+          rows.push(d)
+          const want = `${n}/${total}`
+          if (!d.text.endsWith(want)) wrong.push(`${n}/${total}: read ${d.text}`)
+          if (d.controls.length !== (joined ? 1 : 0)) wrong.push(`${n}/${total}: controls ${d.controls}`)
+          if (JSON.stringify(d.focusable) !== JSON.stringify(joined ? ['back'] : []))
+            wrong.push(`${n}/${total}: focusable ${d.focusable}`)
+          if (d.lines !== 1) wrong.push(`${n}/${total}: ${d.lines} lines`)
+        }
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return rows.map((r) => `${r.joined ? 'back+' : ''}${r.text}`)
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the page pill on a fine pointer at 360 px keeps its arrows and its field, each a stop of the keyboard (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360, false))
+    try {
+      await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+      await page.waitForTimeout(150)
+      const d = await pillDrawn(page)
+      assert(d.controls.length === 3 && d.focusable.length === 3 && d.text === '/15', JSON.stringify(d))
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return d
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** the right pane's scroll indicator: its thumb's box, its track's, the hit area of the thumb as the browser hits it over the
+ *  pane's last 64 px and 40 px round the thumb, and whether a touch at its middle reaches it */
+const thumbDrawn = (page) =>
+  page.evaluate(() => {
+    const ind = document.querySelector('.pane[data-side="right"] .indicator')
+    const thumb = ind.querySelector('i')
+    const t = thumb.getBoundingClientRect(),
+      r = ind.getBoundingClientRect()
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity
+    for (let y = Math.floor(t.top - 40); y <= t.bottom + 40; y++)
+      for (let x = Math.floor(r.right - 64); x < r.right; x++) {
+        if (y < 0 || y >= innerHeight) continue
+        const h = document.elementFromPoint(x + 0.5, y + 0.5)
+        if (h && thumb.contains(h)) {
+          x0 = Math.min(x0, x)
+          y0 = Math.min(y0, y)
+          x1 = Math.max(x1, x + 1)
+          y1 = Math.max(y1, y + 1)
+        }
+      }
+    const mid = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)
+    return {
+      thumb: [t.left, t.top, t.width, t.height].map(Math.round),
+      track: [r.left, r.top, r.width, r.height].map(Math.round),
+      hit: x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null,
+      reaches: !!mid && ind.contains(mid),
+      live: ind.hasAttribute('data-live'),
+    }
+  })
+
+await check(
+  `finger: the scroll indicator's thumb on a coarse pointer is a handle of 44 x 44 or more from the pane's edge while the pane scrolls, and at rest a touch there is the page's (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (at rest: shown by nothing for 1.5 s)
+      await page.waitForTimeout(1500)
+      const rest = await thumbDrawn(page)
+      await page.evaluate(() => {
+        document.getElementById('right').scrollTop += 40
+      })
+      await page.waitForTimeout(100)
+      const live = await thumbDrawn(page)
+      const out = { rest, live }
+      assert(!rest.live && !rest.reaches, `a touch at rest is the indicator's ${JSON.stringify(out)}`)
+      assert(
+        live.live && live.reaches && live.hit && live.hit[2] >= 44 && live.hit[3] >= 44,
+        `not a 44 px handle ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+if (browserName === 'chromium')
+  await check(
+    "finger: the scroll indicator's thumb dragged by a finger from the first page to the last, the page it stands at read beside it while it is dragged and not after (Chromium's own touches)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+      try {
+        const cdp = await context.newCDPSession(page)
+        await page.evaluate(() => {
+          document.getElementById('right').scrollTop += 40
+        })
+        await page.waitForTimeout(100)
+        const t = await thumbDrawn(page)
+        const x = t.thumb[0] + t.thumb[2] / 2,
+          y = t.thumb[1] + t.thumb[3] / 2,
+          to = t.track[1] + t.track[3] + 20
+        const lift = await fingers(
+          page,
+          cdp,
+          Array.from({ length: 13 }, (_, k) => [[x, y + ((to - y) * k) / 12]]),
+          { hold: true },
+        )
+        await page.waitForTimeout(300)
+        const read = () =>
+          page.evaluate(() => {
+            const at = document.querySelector('.pane[data-side="right"] .indicator i .at')
+            const s = window.__c.controller.getState().sides.right
+            const r = at?.getBoundingClientRect()
+            return {
+              label: at && getComputedStyle(at).display !== 'none' && r.width > 0 ? at.textContent : null,
+              page: s.page,
+              pages: s.pages,
+            }
+          })
+        const held = await read()
+        await lift()
+        await page.waitForTimeout(400)
+        const after = await read()
+        const out = { t, held, after }
+        assert(held.page === held.pages && held.label === String(held.pages), `the drag ${JSON.stringify(out)}`)
+        assert(after.label === null, `read after the lift ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
 
