@@ -694,7 +694,13 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
   ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
   { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
-  anew). Over the interface (the toolbar, the contents, a capsule) nothing reads them and nothing zooms (the lead's ruling).
+  anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
+  that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
+  preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at
+  each of the browser's scroll events). No release of fingers two of which have been down is a tap: a pinch's planted
+  finger lifted first had levelled the other pane to it (the review of #724).
   **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
   is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
   down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
