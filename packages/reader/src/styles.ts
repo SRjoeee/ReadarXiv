@@ -184,7 +184,8 @@ html:not([data-axt-pointer]) .axt-reader .axt-sheet-go:focus-visible { outline: 
 export const READER_CSS = `
 /* a touch in the reader (docs/PDF-READER.md §6.8): one finger pans, as the browser pans it, its momentum its own; two are never
    the browser's (no page zoom, no multi-finger pan, no double tap's zoom: touch-action without pinch-zoom, which the platform
-   groups them under), over the pages the reader's own zoom (chrome/pinch.ts) and over the interface nothing. Every element of
+   groups them under), over the pages the reader's own zoom (the panes read two fingers themselves: panes/panes.ts) and over the
+   interface nothing. Every element of
    the reader declares it, not its root alone: WebKit takes up an element's touch-action anew at each scroll container (the
    panes, the contents, a menu's list, a preview's text), where Chromium and Firefox keep an ancestor's zoom refused through
    them. Of no weight (:where), so that a surface that runs its own drag says touch-action: none and has it (a kept panel, the

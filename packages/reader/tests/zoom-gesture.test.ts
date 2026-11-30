@@ -48,7 +48,7 @@ function setUp() {
     where.delete(id)
     return send(type, [id], on)
   }
-  return { el, other, start, change, end, down, move, up, add, ac }
+  return { el, other, start, change, end, down, move, up, add, ac, where }
 }
 
 describe('readTouchZoom: two fingers, their spread and their midpoint', () => {
@@ -130,20 +130,70 @@ describe('readTouchZoom: two fingers, their spread and their midpoint', () => {
     expect(t.change).not.toHaveBeenCalled()
   })
 
-  it("every listener is passive, and no touchmove is listened for but while two fingers are down: a finger's scroll meets nothing that may block it", () => {
+  it("from the second finger down until they lift the gesture is the reader's alone: its touchmove blocking and its default prevented, added at the second finger and gone at the lift; every other listener passive, so that a finger's scroll meets nothing that may block it", () => {
     const t = setUp()
-    const moves = () => t.add.mock.calls.filter((c) => c[0] === 'touchmove').length
-    expect(moves()).toBe(0)
+    const moves = () => t.add.mock.calls.filter((c) => c[0] === 'touchmove')
+    expect(moves().length).toBe(0)
     t.down(1, 100, 100)
-    t.move({ 1: [100, 60] })
-    expect(moves()).toBe(0)
+    // (one finger: the browser's, nothing listened for its moves)
+    expect(t.move({ 1: [100, 60] }).defaultPrevented).toBe(false)
+    expect(moves().length).toBe(0)
     t.down(2, 200, 100)
-    expect(moves()).toBe(1)
-    for (const [, , o] of t.add.mock.calls) expect((o as AddEventListenerOptions).passive).toBe(true)
-    // (lifted: its touchmove's listener is gone, a finger's move after it reaches no reading)
+    expect(moves().length).toBe(1)
+    expect((moves()[0]?.[2] as AddEventListenerOptions | undefined)?.passive).toBe(false)
+    for (const [type, , o] of t.add.mock.calls)
+      if (type !== 'touchmove') expect((o as AddEventListenerOptions).passive).toBe(true)
+    // (two fingers: each move the reader's, the browser scrolls and zooms nothing meanwhile)
+    expect(t.move({ 2: [220, 100] }).defaultPrevented).toBe(true)
+    // (lifted: its touchmove's listener is gone, a finger's move after it reaches no reading and is the browser's again)
     t.up(2)
-    t.move({ 1: [100, 20] })
+    expect(t.move({ 1: [100, 20] }).defaultPrevented).toBe(false)
+    expect(t.change).toHaveBeenCalledTimes(1)
+  })
+
+  it('two fingers its start does not take (false) are not read: no listener for their moves, nothing prevented, no end', () => {
+    const t = setUp()
+    t.start.mockReturnValue(false)
+    t.down(1, 100, 100)
+    t.down(2, 200, 100)
+    expect(t.start).toHaveBeenCalledTimes(1)
+    expect(t.add.mock.calls.filter((c) => c[0] === 'touchmove').length).toBe(0)
+    expect(t.move({ 2: [260, 100] }).defaultPrevented).toBe(false)
+    t.up(2)
     expect(t.change).not.toHaveBeenCalled()
+    expect(t.end).not.toHaveBeenCalled()
+    // (two down again: asked again)
+    t.start.mockReturnValue(undefined)
+    t.down(3, 150, 100)
+    expect(t.start).toHaveBeenCalledTimes(2)
+  })
+
+  it("the element the fingers came down on taken out of the document while they zoom: its moves, the blocking one's prevented default and its end still read, from the element itself (Touch.target holds it for the touch's life)", () => {
+    const t = setUp()
+    const page = document.createElement('span')
+    t.el.append(page)
+    t.down(1, 100, 100, page)
+    t.down(2, 200, 100, page)
+    expect(t.start).toHaveBeenCalledTimes(1)
+    // (the page laid again under the fingers: the element they came down on gone, its events no longer reaching any ancestor)
+    page.remove()
+    expect(t.move({ 1: [80, 100], 2: [240, 100] }).defaultPrevented).toBe(true)
+    expect(t.change).toHaveBeenCalledTimes(1)
+    expect(t.change.mock.calls[0]?.[0]).toBeCloseTo(160 / 100, 9)
+    t.up(2)
+    expect(t.end).toHaveBeenCalledTimes(1)
+  })
+
+  it("a finger the platform no longer lists has lifted, its end heard or not: a touch coming down elsewhere with the fingers' list ends the zoom", () => {
+    const t = setUp()
+    t.down(1, 100, 100)
+    t.down(2, 200, 100)
+    t.move({ 2: [220, 100] })
+    // (both lifted with no end heard; a new finger down on another element, the platform's list holding it alone)
+    t.where.clear()
+    t.down(7, 50, 50, t.other)
+    expect(t.end).toHaveBeenCalledTimes(1)
+    expect(t.start).toHaveBeenCalledTimes(1)
   })
 
   it('its signal takes every listener away', () => {
@@ -245,6 +295,18 @@ describe("readDoubleTap: two taps of one finger, Android's interval and slops", 
     t.send('touchstart', c, [c], 500, t.el)
     t.send('touchcancel', c, [], 520, t.el)
     expect(t.tapped).not.toHaveBeenCalled()
+  })
+
+  it("a tap whose element is taken out of the document between its finger's down and up still counts: its lift read on the element itself", () => {
+    const t = tapSetUp()
+    const word = document.createElement('span')
+    t.el.append(word)
+    const a = new Touch({ identifier: 41, target: word, clientX: 100, clientY: 100 })
+    t.send('touchstart', a, [a], 1000, word)
+    word.remove()
+    t.send('touchend', a, [], 1040, word)
+    t.tap(102, 101, 1150)
+    expect(t.tapped).toHaveBeenCalledTimes(1)
   })
 
   it('every listener passive, none for touchmove; its signal takes them away', () => {
