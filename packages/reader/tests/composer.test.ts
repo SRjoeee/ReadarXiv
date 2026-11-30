@@ -2105,6 +2105,49 @@ describe('a page laid and cut for a preview (link previews: lay, region)', () =>
     expect(w.composer.laid(4)).not.toBeNull()
     expect(await w.composer.lay(9, signal)).toBeNull()
   })
+  /** pages 1 (near) and 4 (far), page 4's member drawn in a face of its own (`z`) no page near asked */
+  const farFace = () => {
+    const loaded = new Set<string>()
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [4, partOf(4, [member(40, 4, 0, 'face:z')])],
+    ])
+    const faces = heldFaces(loaded)
+    const lay = waitingLay(loaded)
+    const w = world({ pages, lay, faces, ahead: 0 })
+    w.stack.setNear([1])
+    return { w, faces, lay }
+  }
+  it('a far page laid by the composer’s lay (a kept panel’s redraw) whose lay met a slice lost for now: when it comes near, the slice is asked again while it is near, as for a page laid there', async () => {
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [4, partOf(4, [member(40, 4, 0)])],
+    ])
+    const heal = vi.fn((_keys: readonly string[], _wanted: () => boolean) => {})
+    const faces = { ...facesStub(), lostIn: <T>(f: () => T): [T, string[]] => [f(), ['k']], heal }
+    const w = world({ pages, faces, ahead: 0 })
+    w.stack.setNear([1])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(await w.composer.lay(4, new AbortController().signal)).not.toBeNull()
+    const asked = heal.mock.calls.length
+    w.stack.setNear([1, 4])
+    await settle()
+    const mine = heal.mock.calls.slice(asked)
+    expect(mine.map(([keys]) => keys)).toEqual([['k']])
+    expect(mine[0]?.[1]()).toBe(true)
+    w.stack.setNear([1])
+    expect(mine[0]?.[1]()).toBe(false)
+  })
+  it('a far page still waiting for rows answers none at once: no face asked for it (its translation has not arrived)', async () => {
+    const { w, faces } = farFace()
+    open(w, rowsOf('de', ['u10']))
+    await settle()
+    const asked = faces.asked.length
+    expect(await w.composer.lay(4, new AbortController().signal)).toBeNull()
+    expect(faces.asked.length).toBe(asked)
+    expect(w.composer.laid(4)).toBeNull()
+  })
   it('a region copies what the right draws of a page inside a box, read through the stack: its pixels, its crops (from their copy while the page is parked), its translation; none of a page not laid', async () => {
     const w = world()
     w.stack.setNear([2])
