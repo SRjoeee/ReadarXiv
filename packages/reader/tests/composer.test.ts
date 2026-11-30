@@ -2138,6 +2138,27 @@ describe('a page laid and cut for a preview (link previews: lay, region)', () =>
     expect(w.composer.probe().lays).toBe(lays)
     expect(w.composer.laid(4)).not.toBeNull()
   })
+  it('a far page laid for a preview whose lay met a slice lost for now: when it comes near, the slice is asked again while it is near, as for a page laid there', async () => {
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [4, partOf(4, [member(40, 4, 0)])],
+    ])
+    const heal = vi.fn((_keys: readonly string[], _wanted: () => boolean) => {})
+    const faces = { ...facesStub(), lostIn: <T>(f: () => T): [T, string[]] => [f(), ['k']], heal }
+    const w = world({ pages, faces, ahead: 0 })
+    w.stack.setNear([1])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(await w.composer.lay(4, new AbortController().signal)).not.toBeNull()
+    const asked = heal.mock.calls.length
+    w.stack.setNear([1, 4])
+    await settle()
+    const mine = heal.mock.calls.slice(asked)
+    expect(mine.map(([keys]) => keys)).toEqual([['k']])
+    expect(mine[0]?.[1]()).toBe(true)
+    w.stack.setNear([1])
+    expect(mine[0]?.[1]()).toBe(false)
+  })
   it('a far page still waiting for rows answers none at once: no face asked for it (its translation has not arrived)', async () => {
     const { w, faces } = farFace()
     open(w, rowsOf('de', ['u10']))
