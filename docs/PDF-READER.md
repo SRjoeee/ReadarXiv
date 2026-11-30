@@ -15208,6 +15208,30 @@ alone, a kept panel and twenty hovers: 179 of 179 on each pane (a card is never 
 listeners on the window, the document and the scrollers as many as before); before this fix 63 of the right's failed, every crop whose page was parked. Not measured: the same over corpus papers (their stored bundles state no targets until
 they are prepared again at this engine).
 
+**One language, what it costs, measured** (2026-11-30, the built reader over three papers in Chinese prepared at the line,
+1706.03762v7, 2608.06701v1 and 2608.25210v2, their stored rows of the free chain, the reader's own typesetter over the
+served faces; one fresh open at each page a link to a crop two pages or more away stands on, each such link of the right
+pane hovered once, the rows all in, 1,400 x 900; the time from the pointer's entry): the content ready, median and worst,
+110 and 218 ms, 214 and 296, 266 and 588 at 1x (the line before, the card arXiv's or mixed: 31 and 102, 62 and 353, 101 and
+206), and shown 367 and 401, 338 and 363, 352 and 666 (the dwell hides the lay: 349 to 367 at the median before); at 4x CPU
+ready 310 and 757, 672 and 1,521, 1,067 and 2,134 (a second run of the third: 1,178 and 2,176; the line 94 and 281, 1,128 and
+1,581, 446 and 1,397), the prototype the owner saw within that (340 and 838, 951 and 2,900, 934 and 1,689). Every card of a
+page not laid, 30, in one language, the translation (the line: of 32 shown, 7 translated, 1 mixed, 24 arXiv's though their
+rows were in). The face slices those cards fetched: 794 KB, 850 KB and 10.1 MB (14, 8 and 110 slices, over 5, 5 and 20
+cards). **A slow link** (the browser's own network emulation, set once the rows were in, the far pages' slices not yet
+fetched): a card whose page's slices must come first waits for them, and shows once they are in (no spinner, no time bound,
+as every card), ready median and worst at Fast 4G (1,012,500 bytes a second down, 168,750 up, 165 ms) 746 and 1,187 ms,
+1,183 and 1,230, 1,584 and 3,211; at Slow 4G (180,000 down, 84,375 up, 562.5 ms) 3,062 and 4,662 ms, 7,263 and 17,767,
+8,629 and 16,410; the bytes fetched while it waited (its slices and its part, and the near pages' own going on) 296 to
+1,343 KB at Fast 4G and 348 to 2,314 KB at Slow 4G; the pointer gone, the wait ends with it. On the line those cards showed
+arXiv's drawing at the dwell. What bounds it: a page laid for a card is a commit as any, kept by the reader's keep
+(`PAGES_KEPT`, a Page each; at most 9 committed in one open here) and drawn for the read within the stack's keep budget
+(§11.8): the right pane's canvas pixels at the worst 5.6, 5.6 and 6.7 million (the line 4.5 to 5.6). Every page a card laid
+was laid when the reader reached it (8 of 8, 5 of 5, 24 of 24), and was not laid again: reaching them the reader laid 8, 8
+and 40 pages on the way (the line 18, 12 and 81). The harness holds the rule
+(`previews: a card in one language`: s5-links' page 5 drawn in a face of its own that the stand-in typesetter waits for;
+s6-seams' section 3 with the rows of page 3 held back).
+
 Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
 (packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity
 alone; forced colours draw the surfaces as `Canvas` with a `CanvasText` border. Nothing new is fetched but a target page's part
