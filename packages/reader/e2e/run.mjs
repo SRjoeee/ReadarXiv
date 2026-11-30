@@ -10202,7 +10202,9 @@ await check(
         // (a wheel's pinch: six notches up, then nine down, past the default)
         await row(`${at}: Ctrl-wheel larger`, async () => pvPinch(page, ...(await centre()), 6, -40, 0))
         await row(`${at}: Ctrl-wheel smaller`, async () => pvPinch(page, ...(await centre()), 9, 40, 0))
-        // (WebKit's gesture: larger, then smaller, held there and read from the screen against its ink at rest)
+        // (WebKit's gesture: larger, then smaller, held there and read from the screen against the drawing made at that scale
+        // once it ends: the same picture, soft while held. Not against the one before it: a translation's text drawn at another
+        // size reaches its own share across, 0.946 at 89 % and 0.922 at 53 % on the section)
         await row(`${at}: WebKit gesture larger`, async () => {
           await pvGesture(page, 1.5, false)
           await page.waitForTimeout(120)
@@ -10212,17 +10214,17 @@ await check(
         await page.waitForTimeout(300)
         if (PV_SHOTS) mkdirSync(PV_SHOTS, { recursive: true })
         const shot = (n) => (PV_SHOTS ? join(PV_SHOTS, `kept-${side}-${dest}-${n}.png`) : null)
-        const rest = await pvInkAcross(page, shot('rest'))
         await row(`${at}: WebKit gesture smaller`, async () => {
           await pvGesture(page, 0.6, false)
           await page.waitForTimeout(300)
           const held = await pvInkAcross(page, shot('held-smaller'))
           await pvGesture(page, null, true)
-          return { ink: { rest, held } }
+          return { ink: { held } }
         })
         const ink = out.rows[`${at}: WebKit gesture smaller`].ink
-        if (!(ink.held >= ink.rest - 0.02))
-          bad.push(`${at}: held smaller, its ink across ${ink.held} of its box (${ink.rest} at rest)`)
+        ink.drawn = await pvInkAcross(page, shot('drawn-smaller'))
+        if (!(ink.held >= ink.drawn - 0.02))
+          bad.push(`${at}: held smaller, its ink across ${ink.held} of its box (${ink.drawn} once drawn at that scale)`)
         // (a key's step: + twice, then - three times)
         await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
         await row(`${at}: key + larger`, async () => {
