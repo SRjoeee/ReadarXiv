@@ -111,15 +111,31 @@ beforeEach(() => {
     return digest(algorithm, data).finally(() => digesting--)
   }) as typeof crypto.subtle.digest)
 })
-afterEach(() => {
-  vi.restoreAllMocks()
-  digesting = 0
+/** every digest the test started answered before the next test begins: one answered later was counted off the next test's
+ *  digests, whose settle then ended with one of its own under way */
+afterEach(async () => {
+  try {
+    await settle()
+  } finally {
+    vi.restoreAllMocks()
+  }
 })
-/** every answer and digest given meanwhile settled: turns until no digest is under way, ten in a row */
+/** every answer and digest given meanwhile settled: turns until no digest is under way, ten in a row. Bounded by real time,
+ *  and a throw past it: a bound of turns let a late digest through unanswered, and the test then read the state before it */
 async function settle() {
-  for (let quiet = 0, turns = 0; quiet < 10 && turns < 100_000; turns++) {
+  const end = performance.now() + 3_000
+  for (let quiet = 0; quiet < 10; ) {
+    if (performance.now() > end) throw new Error(`${digesting} digests still under way after 3 s`)
     await new Promise<void>((r) => setImmediate(r))
     quiet = digesting === 0 ? quiet + 1 : 0
+  }
+}
+/** turns until `ok`, bounded by real time, and a throw past it (`said` the state in its message) */
+async function until(ok: () => boolean, said: () => string) {
+  const end = performance.now() + 3_000
+  while (!ok()) {
+    if (performance.now() > end) throw new Error(`not so after 3 s: ${said()}`)
+    await new Promise<void>((r) => setImmediate(r))
   }
 }
 /** a read watched: whether it is settled, and with what */
@@ -674,7 +690,11 @@ describe('the proven source: the network, the download, the edges', () => {
   it('a download cancelled reads no more of the file: the chunks the store let go asked a window at a time, none after the cancel', async () => {
     const BIG = bytesOf(40 * CHUNK, 8)
     const facts = { bytes: BIG.length, chunks: chunkDigests(BIG) }
-    const net = scripted((a) => (a.range ? { file: BIG } : { file: BIG, manual: true }))
+    // (the whole GET fed by the test, the tail answered at once, the download's first window held until the test feeds it:
+    // the cancel comes while that window is under way, waited on as asked, never on a turn its digests may beat)
+    const net = scripted((a) =>
+      !a.range || a.range.startsWith('bytes=0-') ? { file: BIG, manual: true } : { file: BIG },
+    )
     const src = provenSource({ fetch: net.fetch, origins: [ONE], facts, store: chunkStore(3 * CHUNK) })
     await settle()
     ;(net.asks[0] as Ask).feed(BIG.length, 16_384)
@@ -683,8 +703,13 @@ describe('the proven source: the network, the download, the edges', () => {
     const cancel = new AbortController()
     const w = src.whole(cancel.signal)
     w.catch(() => {})
-    await new Promise((r) => setTimeout(r, 0))
+    await until(
+      () => net.asks.length === 3,
+      () => JSON.stringify(net.asks.map((a) => a.range)),
+    )
     cancel.abort()
+    // (the window's answer given after the cancel: the download ended all the same, nothing more asked of the file)
+    ;(net.asks[2] as Ask).feed(16 * CHUNK, 16_384)
     await expect(w).rejects.toBeDefined()
     await settle()
     const asked = net.asks.slice(2).map((a) => a.range)

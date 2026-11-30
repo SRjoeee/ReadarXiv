@@ -208,6 +208,9 @@ export type Laid = {
    *  box; a turned line's along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
    *  right pane cuts round it (the translation's own extent, never only the original's box) */
   extent?: Box
+  /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: a preview's seam reads the
+   *  lines at a page's or a column's break by their own, where the member's one box spans both of its parts */
+  lineExtents?: (Box | null)[]
 }
 
 /** a page, laid or waiting; `ledger` where the call asked for a trace */
