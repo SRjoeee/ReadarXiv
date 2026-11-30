@@ -14,6 +14,7 @@ const words = {
   reset: 'Reset size',
   go: 'Go to',
   search: 'Search for this paper',
+  read: 'Read the paper',
 }
 afterEach(() => {
   document.body.innerHTML = ''

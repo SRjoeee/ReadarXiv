@@ -138,6 +138,27 @@ describe('the directions between packages', () => {
     ])
     expect(refused('engine', "import { a } from '../../format/src/index.ts'\n")).toEqual(['../../format/src/index.ts'])
   })
+  it('lets a package import another’s second entry, one that package’s manifest exports', () => {
+    const format = manifest('format', { exports: { '.': './src/index.ts', './cites': './src/cites.ts' } })
+    expect(
+      violations({ 'packages/format/package.json': format, 'packages/engine/src/x.ts': "import { a } from '@readarxiv/format/cites'\n" }),
+    ).toEqual([])
+    // (a path the manifest does not export is a deep path; so is one no manifest is read for)
+    expect(
+      violations({ 'packages/format/package.json': format, 'packages/engine/src/x.ts': "import { a } from '@readarxiv/format/other'\n" }),
+    ).toEqual([{ file: 'packages/engine/src/x.ts', spec: '@readarxiv/format/other' }])
+    expect(refused('engine', "import { a } from '@readarxiv/format/cites'\n")).toEqual(['@readarxiv/format/cites'])
+    // (the direction holds for a second entry as for the first)
+    expect(
+      violations({ 'packages/engine/package.json': manifest('engine', { exports: { './cite': './src/cite/index.ts' } }), 'packages/format/src/x.ts': "import { a } from '@readarxiv/engine/cite'\n" }),
+    ).toEqual([{ file: 'packages/format/src/x.ts', spec: '@readarxiv/engine/cite' }])
+  })
+  it('refuses the engine’s transition paths to a package, though its manifest exports them', () => {
+    const engine = manifest('engine', { exports: { '.': './src/index.ts', './today/source/tar.ts': './src/source/tar.ts' } })
+    expect(
+      violations({ 'packages/engine/package.json': engine, 'packages/reader/src/export/x.ts': "import { a } from '@readarxiv/engine/today/source/tar.ts'\n" }),
+    ).toEqual([{ file: 'packages/reader/src/export/x.ts', spec: '@readarxiv/engine/today/source/tar.ts' }])
+  })
   it('refuses a package nobody listed', () => {
     expect(refused('engine', "import { a } from '@readarxiv/unlisted'\n")).toEqual(['@readarxiv/unlisted'])
   })

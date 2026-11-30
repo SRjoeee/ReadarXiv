@@ -5,41 +5,22 @@
 // that states neither is nothing, and counted (`lost`: how often a reference loses text so is measured by the browser probe).
 // White space collapsed. Its label (the bibliography's number or key, Label.num) apart: the card shows the text, the search's
 // query leaves the label out.
-import type { El, Part, Piece, Placed, Unit } from '@readarxiv/format'
+// The reading itself is format's (`@readarxiv/format/cites` referenceText, over every member given), the one the citation rule
+// reads too: the card reads the member on its page, the rule every member that places the reference, so a reference set over
+// two pages shows its first page's elements where the rule reads both pages'.
+import type { Part, Unit } from '@readarxiv/format'
+import { memberOf, referenceText as textOf } from '@readarxiv/format/cites'
+
+export { memberOf }
 
 /** the search's query at most, characters [start], cut at a word */
 export const QUERY_MAX = 300
 
-/** the member of a part that places a unit, or null */
-export function memberOf(part: Part, unitId: string): Placed | null {
-  for (const flow of part.flows) for (const m of flow) if (m.text === unitId) return m
-  return null
-}
-
-/** a reference's text, its label apart, and how many of its elements stated no text; null where the part places no member of
- *  the unit */
+/** a reference's text in a page's part, its label apart, and how many of its elements stated no text; null where the part places
+ *  no member of the unit */
 export function referenceText(unit: Unit, part: Part): { text: string; label: string | null; lost: number } | null {
   const m = memberOf(part, unit.id)
-  if (!m) return null
-  const els = new Map<string, El>(m.els ?? [])
-  let lost = 0
-  const walk = (pieces: readonly Piece[]): string => {
-    let out = ''
-    for (const p of pieces) {
-      if (p.t === 'text') out += p.s
-      else if (p.t === 'span') out += walk(p.content)
-      else if (p.t === 'el') {
-        const el = els.get(p.id)
-        if (p.kind === 'break' || el?.brk) out += ' '
-        else if (el?.text !== undefined) out += el.text
-        else if (el?.copy !== undefined) out += el.copy
-        else lost++
-      }
-    }
-    return out
-  }
-  const text = walk(unit.content).replace(/\s+/g, ' ').trim()
-  return { text, label: m.label?.num?.[0] ?? null, lost }
+  return m ? textOf(unit, [m]) : null
 }
 
 /** the search's query of a reference's text: its label off its head, cut at the last word boundary within QUERY_MAX */

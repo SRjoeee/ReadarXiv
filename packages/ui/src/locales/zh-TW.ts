@@ -357,6 +357,7 @@ const R: Locale['R'] = {
   preview: {
     go: '前往',
     search: '搜尋這篇論文',
+    read: '閱讀全文',
     keep: label => `${label}：留在畫面上`,
     close: label => `關閉${label}`,
     reset: '恢復原始大小',

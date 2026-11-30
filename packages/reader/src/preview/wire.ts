@@ -8,7 +8,12 @@
 // - A link's bracket: on the left and on a right page not laid, by its box in its page's part (Link.owner: one owner's one
 //   element, the numbers of one \cite); on a laid right page, Page.links' owner and piece; the line its box stands on, for a
 //   superscript's foot.
-// - A citation's card: the reference's own text (preview/reference-text.ts) of the member the target names.
+// - A citation's card: the cited paper the citation file ties to the reference's unit (phase 2: docs/PDF-READER.md §20.8), else
+//   the reference's own text (preview/reference-text.ts) of the member the target names. The file (preview/cites.ts) is asked
+//   beside the reference page's part, at the first entry on a citation of the session; a card waits for it at most
+//   CITE_WAIT_MS from the entry once the part is in hand, then shows the reference's text, never swapped while it stands.
+// - An arXiv address in the reference list: the card of its reference's cited paper, where the address's id is
+//   that paper's arXiv id; nothing else (its click opens it as any link out).
 // - A crop: preview/crop.ts over the composer's lay and region, and arXiv's drawing of a region: the left's own canvas where it
 //   is drawn at the crop's scale or finer, else a fresh drawing of the region by PDF.js on the original's document.
 // - Labels (S-R-33): the accessible names of a crop and of its kept panel and sheet, from the member's label as A prints it.
@@ -19,7 +24,8 @@ import type { Box } from '../compose/page.ts'
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
 import { PDF_TO_CSS } from '../stack/stack.ts'
-import { cardOf, SEARCH_URL } from './card.ts'
+import type { Cite } from '@readarxiv/format/cites'
+import { cardOf, metaOf, SEARCH_URL } from './card.ts'
 import { cropContent } from './crop.ts'
 import { createKeep } from './keep.ts'
 import { CARD_W, CROP_PAD, EDGE_PX } from './place.ts'
@@ -29,6 +35,12 @@ import { createSheet } from './sheet.ts'
 import { targetsOf } from './targets.ts'
 import { previewWords } from './words.ts'
 
+export { citesFileOf } from './cites.ts'
+
+/** the longest a card waits for the citation file once its reference's part is in hand, from the pointer's entry, ms [start]:
+ *  past it the card is the reference's own text, and the next show of the link uses the file */
+export const CITE_WAIT_MS = 400
+
 export interface WireOptions {
   root: HTMLElement
   panes: Panes
@@ -37,6 +49,11 @@ export interface WireOptions {
   head(): Head | null
   part(n: number): Promise<Part | null>
   units(): readonly Unit[] | null
+  /** the citation file's entries by reference unit, once a session (null: none named, not readable, or failed; absent: no
+   *  reader of the file, every card the reference's own text) */
+  cites?(): Promise<ReadonlyMap<string, Cite> | null>
+  /** the address of the host's reader of an arXiv paper (absent: arXiv's abstract page) */
+  paperAddress?(arxivId: string): string
   jump(o: {
     side: Side
     dest: string | unknown[]
@@ -86,6 +103,43 @@ export function labelOf(t: Target, m: Placed | null, unit: Unit | null, fallback
       return /^\(?[\w.-]+\)?$/.test(fallback) ? P.equation(fallback.replace(/^\(|\)$/g, '')) : fallback
   }
 }
+/** whether an address is arXiv's abstract or PDF page of a paper of that id (any version): the address's id equal to the cite's,
+ *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, a version `v<n>` and `.pdf` after it); an old-style id that
+ *  prints its subject class (`math.AG/0211159`) is arXiv's `math/0211159`, the form a cite's id has (the rule's ids.ts) */
+export function namesArxiv(url: string, id: string): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  if (!/^(www\.|export\.)?arxiv\.org$/i.test(u.hostname)) return false
+  const path = u.pathname.replace(/\/$/, '').replace(/\.pdf$/i, '')
+  for (const at of ['/abs/', '/pdf/'])
+    if (path.startsWith(at)) {
+      // (an old-style id's archive, a period and its two capitals: the archive alone)
+      const rest = path.slice(at.length).replace(/^([a-z-]+)\.[A-Z]{2}\//, '$1/')
+      return rest === id || (rest.startsWith(`${id}v`) && /^\d+$/.test(rest.slice(id.length + 1)))
+    }
+  return false
+}
+/** an address arXiv's abstract or PDF page, of some paper: what a link out must be to preview */
+const isArxivPage = (url: string): boolean => {
+  try {
+    const u = new URL(url)
+    return /^(www\.|export\.)?arxiv\.org$/i.test(u.hostname) && /^\/(abs|pdf)\/./.test(u.pathname)
+  } catch {
+    return false
+  }
+}
+const sameUrl = (a: string, b: string): boolean => {
+  try {
+    return new URL(a).href === new URL(b).href
+  } catch {
+    return a === b
+  }
+}
+
 /** a unit's text pieces, white space collapsed (a heading's title for its name) */
 function plainText(u: Unit): string {
   const walk = (ps: Unit['content']): string =>
@@ -129,6 +183,8 @@ export function wirePreviews(o: WireOptions): Previews {
   // ---------------------------------------------------------------- a link's bracket
   async function bracket(l: PreviewLink): Promise<Bracket> {
     const none: Bracket = { key: null, boxes: [], foot: null }
+    // (a link out is its own)
+    if (l.url !== undefined) return none
     const at = l.el.dataset.axtAt
     if (l.side === 'right' && at !== undefined) {
       const page = o.composer()?.laid(l.page) ?? null
@@ -240,6 +296,56 @@ export function wirePreviews(o: WireOptions): Previews {
     return signal.aborted ? null : el
   }
 
+  // ---------------------------------------------------------------- the citation file, in time
+  /** the file's entries where they are in hand by CITE_WAIT_MS after `from` (the pointer's entry), else null: the card that
+   *  shows then is the reference's own text, and stands */
+  const citesIn = (file: Promise<ReadonlyMap<string, Cite> | null>, from: number) =>
+    new Promise<ReadonlyMap<string, Cite> | null>((resolve) => {
+      const timer = o.clock.later(() => resolve(null), Math.max(0, from + CITE_WAIT_MS - o.clock.now()))
+      file.then(
+        (m) => {
+          o.clock.clear(timer)
+          resolve(m)
+        },
+        () => {
+          o.clock.clear(timer)
+          resolve(null)
+        },
+      )
+    })
+  /** the member that owns a link out on its page: on a laid right page by Page.links' owner, else the owner of the link the
+   *  pointer is on among its page's part's links of its address (by the box it is drawn over where the address stands twice);
+   *  null where that link has none (a link no member owns is the page's, never a reference's) */
+  async function ownerOf(l: PreviewLink & { url: string }): Promise<{ part: Part; m: Placed } | null> {
+    const part = await o.part(l.page).catch(() => null)
+    if (!part) return null
+    const at = l.el.dataset.axtAt
+    let ord: number | null = null
+    if (l.side === 'right' && at !== undefined) ord = o.composer()?.laid(l.page)?.links[Number(at)]?.[2] ?? null
+    else {
+      const here = (part.links ?? []).filter(
+        (x) => (x.page ?? part.page) === l.page && 'url' in x.to && sameUrl(x.to.url, l.url),
+      )
+      let best = here.length === 1 ? here[0] : undefined
+      if (here.length > 1) {
+        const r = l.el.getBoundingClientRect()
+        const a = { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+        let most = 0
+        for (const x of here) {
+          const sb = screenOf(l.side, l.page, x.box as Box)
+          const v = sb ? overlap(a, sb) : 0
+          if (v > most) {
+            most = v
+            best = x
+          }
+        }
+      }
+      ord = best?.owner?.[0] ?? null
+    }
+    const m = ord === null ? null : (part.flows.flat().find((x) => x.ord === ord) ?? null)
+    return m ? { part, m } : null
+  }
+
   // ---------------------------------------------------------------- what a preview shows
   async function content(x: {
     link: PreviewLink
@@ -250,6 +356,11 @@ export function wirePreviews(o: WireOptions): Previews {
   }): Promise<PreviewContent | null> {
     const { target: t } = x
     const fallback = x.link.el.getAttribute('aria-label') ?? ''
+    const from = o.clock.now()
+    // (an arXiv address: its reference's card, the file asked once the link's owner is a reference's member)
+    if (x.link.url !== undefined) return paperCard({ ...x, link: { ...x.link, url: x.link.url } }, from)
+    // (a citation's file asked at the entry, beside its reference's part)
+    const file = t[1] === 'reference' ? (o.cites?.() ?? null) : null
     const { part, m } = await memberAt(t)
     if (x.signal.aborted) return null
     const unit = m && typeof m.text === 'string' ? unitOf(m.text) : null
@@ -258,15 +369,20 @@ export function wirePreviews(o: WireOptions): Previews {
       if (!part || !unit || !memberOf(part, unit.id)) return null
       const ref = referenceText(unit, part)
       if (!ref?.text) return null
+      const cite = file ? ((await citesIn(file, from))?.get(unit.id) ?? null) : null
+      if (x.signal.aborted) return null
       const query = queryOf(ref.text, ref.label)
       queries.set(t[0], query)
+      const meta = cite ? metaOf(cite, o.paperAddress) : null
       const c = cardOf({
         text: ref.text,
         search: SEARCH_URL ? SEARCH_URL(query) : null,
+        meta,
+        sheet: x.sheet,
         words: previewWords(),
         open: o.open,
       })
-      return { el: c.el, kind: 'card', label, described: c.described, fit: c.fit }
+      return { el: c.el, kind: 'card', label, described: c.described, fit: c.fit, ...(meta ? { href: meta.href } : {}) }
     }
     return cropContent(
       t,
@@ -285,6 +401,26 @@ export function wirePreviews(o: WireOptions): Previews {
         label: () => label,
       },
     )
+  }
+
+  /** an arXiv address in the reference list: its reference's cited paper's card, where the paper's arXiv id is the address's;
+   *  the citation file asked only for a link a reference's member owns (an address elsewhere in the paper asks nothing) */
+  async function paperCard(
+    x: { link: PreviewLink & { url: string }; target: Target; sheet: boolean; signal: AbortSignal },
+    from: number,
+  ): Promise<PreviewContent | null> {
+    if (!o.cites) return null
+    const own = await ownerOf(x.link)
+    const unit = own && typeof own.m.text === 'string' ? unitOf(own.m.text) : null
+    if (x.signal.aborted || !own || !unit || (unit.kind !== 'reference' && unit.kind !== 'inkreferences')) return null
+    const map = await citesIn(o.cites(), from)
+    if (x.signal.aborted) return null
+    const cite = map?.get(unit.id) ?? null
+    if (!cite?.arxiv || !namesArxiv(x.link.url, cite.arxiv)) return null
+    const meta = metaOf(cite, o.paperAddress)
+    const c = cardOf({ text: '', search: null, meta, sheet: x.sheet, words: previewWords(), open: o.open })
+    const label = labelOf(x.target, own.m, unit, R.linkName.internal)
+    return { el: c.el, kind: 'card', label, described: c.described, fit: c.fit, href: meta.href }
   }
 
   const jump = (j: {
@@ -318,6 +454,8 @@ export function wirePreviews(o: WireOptions): Previews {
       return w > 0 && w < CARD_W + 2 * EDGE_PX
     },
     keep: createKeep({ clock: o.clock, words: previewWords }),
+    // (an arXiv address: its reference's card where the citation file ties that paper to it; the content decides)
+    outTarget: (url) => (isArxivPage(url) ? [url, 'reference', 0, -1, [0, 0, 0, 0]] : null),
     sheet: createSheet({
       root: o.root,
       words: previewWords,

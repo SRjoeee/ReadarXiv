@@ -59,15 +59,26 @@ const PREVIEW_CSS = `
 /* the citation's card (the compact one the owner chose): 416 px, never wider than the pane less 24 px; its text the abstract's type, seven lines in view */
 .axt-reader .axt-pv[data-axt-kind="card"] { width: min(416px, calc(100vw - 24px)); padding: 11px 14px 12px; cursor: auto; }
 .axt-reader .axt-pv-head[hidden] { display: none; }
+/* its head, a cited paper's (phase 2): the title, the card's one link, 14 px / 1.3, 600, balanced, a long unbroken word broken
+   anywhere; 2 px; the quiet line, 12 px / 1.35, one line, tabular figures, the authors giving way and the year and the identifier
+   never; 7 px down to the abstract */
+.axt-reader .axt-pv-title { display: block; width: fit-content; max-width: 100%; margin: 0; font-size: 14px; line-height: 1.3; font-weight: 600; letter-spacing: -0.004em; color: var(--axt-pv-ink); text-decoration: none; text-wrap: balance; overflow: hidden; overflow-wrap: anywhere; }
+.axt-reader a.axt-pv-title { cursor: pointer; }
+.axt-reader a.axt-pv-title:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; border-radius: 3px; }
+.axt-reader .axt-pv-tail { white-space: nowrap; }
+.axt-reader .axt-pv-by { display: flex; margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; cursor: text; }
+.axt-reader .axt-pv-au { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.axt-reader .axt-pv-rest { flex: none; white-space: pre; }
+.axt-reader .axt-pv-head:not([hidden]) + .axt-pv-textf { margin-top: 7px; }
 .axt-reader .axt-pv-textf { border-radius: 4px; }
 .axt-reader .axt-pv-textf[data-axt-ring] { outline: 2px solid var(--axt-pv-focus); outline-offset: 3px; }
 .axt-reader .axt-pv-text { --axt-ft: 0; --axt-fb: 0; max-height: calc(7 * 1.5 * 12.5px); overflow-y: auto; overscroll-behavior: contain; outline: none; scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--axt-ft))), #000 var(--axt-fade), #000 calc(100% - var(--axt-fade)), rgb(0 0 0 / calc(1 - var(--axt-fb))));
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--axt-ft))), #000 var(--axt-fade), #000 calc(100% - var(--axt-fade)), rgb(0 0 0 / calc(1 - var(--axt-fb)))); }
-.axt-reader .axt-pv-ref { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--axt-pv-read); text-wrap: pretty; hyphens: none; -webkit-user-select: text; user-select: text; cursor: text; }
+.axt-reader .axt-pv-ref, .axt-reader .axt-pv-abs { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--axt-pv-read); text-wrap: pretty; hyphens: none; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
 .axt-reader .axt-pv-search { display: inline-block; margin-top: 7px; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); text-decoration: none; cursor: pointer; }
 .axt-reader .axt-pv-ne { display: inline-block; width: 0.5em; height: 0.5em; margin-inline-start: 0.28em; vertical-align: 0.02em; overflow: visible; fill: none; stroke: var(--axt-pv-ink-3); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-@media (hover: hover) { .axt-reader .axt-pv-search:hover { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.16em; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); } }
+@media (hover: hover) { .axt-reader .axt-pv-search:hover, .axt-reader a.axt-pv-title:hover { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.16em; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); } }
 /* a crop: the page's own cut, on the page's own paper, dimmed as the page is; a click keeps it */
 .axt-reader .axt-pv[data-axt-kind="crop"] { background: var(--axt-pv-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .axt-reader .axt-pv-keep { display: block; margin: 0; padding: 10px; border: 0; border-radius: inherit; background: none; font: inherit; color: inherit; cursor: pointer; }

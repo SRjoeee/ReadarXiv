@@ -184,6 +184,12 @@ const docs = {},
   rowsObjects = new Map(),
   modes = {},
   v2log = []
+/** each fixture's citation file (its `cites.json`, link previews phase 2: PDF-READER §20.8), by seg, at its object path; named
+ *  in a paper's document only while a check has its seg in `citing` (every other check reads phase 1's cards) */
+const citesRefOf = {},
+  citing = new Set()
+const withCites = (d) =>
+  d && citing.has(d.pv) && citesRefOf[d.pv] ? { ...d, layer: { ...d.layer, cites: citesRefOf[d.pv] } } : d
 /** each corpus paper's rows in DELTAS objects (`modes[seg]` 'deltas') */
 const DELTAS = 10
 const deltasOf = {}
@@ -270,6 +276,12 @@ for (const [name, f] of Object.entries(fixtures)) {
     return { path: `p/${seg}/fx/${sha256}`, sha256, bytes: b.length }
   })()
   indexOf[name].source = sourceRef.sha256
+  if (existsSync(join(f.files, 'cites.json'))) {
+    const b = readFileSync(join(f.files, 'cites.json'))
+    const sha256 = createHash('sha256').update(b).digest('hex')
+    citesRefOf[seg] = { path: `p/${seg}/fx/${sha256}`, sha256, bytes: b.length }
+    objects.set(`/api/v2/o/p/${seg}/fx/${sha256}`, join(f.files, 'cites.json'))
+  }
   const targets = {}
   const sources = Object.keys(f.dumps).length ? Object.keys(f.dumps).map((t) => [t, null]) : [['de', 'de.rows.json']]
   for (const [t, rf] of sources) {
@@ -533,7 +545,7 @@ const v2Route = {
     if (url.pathname.startsWith('/api/v2/papers/')) {
       const seg = url.pathname.slice('/api/v2/papers/'.length)
       v2log.push({ what: 'follow', seg, query: url.search, at: performance.now() })
-      const d = docs[seg] ?? Object.values(docs).find((x) => x.pv.replace(/v\d+$/, '') === seg)
+      const d = withCites(docs[seg] ?? Object.values(docs).find((x) => x.pv.replace(/v\d+$/, '') === seg))
       if (!d) return json(404, { error: 'not-found' })
       const m = modes[d.pv]
       // (a paper not opened, whose open is refused for now: the visitor's new papers spent, an hour on, in the open's answer as our
@@ -8517,7 +8529,7 @@ const pvPane = (page, side) =>
   }, side)
 /** the previews' words in the interface the checks open the chrome in (zh-CN, UI.md S-R-30, S-R-33): the labels the checks
  *  locate controls by */
-const ZH = { go: '前往', figure: (n) => `图 ${n}` }
+const ZH = { go: '前往', read: '阅读全文', figure: (n) => `图 ${n}` }
 const ENTRY = { 'cite.a': 'A. Author', 'cite.b': 'C. Reader', 'cite.c': 'D. Typesetter', 'cite.d': 'G. Linker' }
 
 await check(
@@ -10982,6 +10994,461 @@ await check(
     }
   },
 )
+
+// ---------------------------------------------------------------- link previews, phase 2: a citation's cited paper
+/** s5-links with its citation file named in its document (`citing`): [1] by title with an arXiv id and an abstract, [2] a DOI
+ *  alone and no abstract, [3] neither id and an abstract, [4] untied (fixtures' cites.json, made by the engine's rule) */
+const CITED = {
+  'cite.a': {
+    title: 'A Study of Reading in Two Languages',
+    quiet: 'Author, Writer · 2020 · arXiv:2001.00001',
+    link: 'https://arxiv.org/abs/2001.00001',
+    abstract: true,
+  },
+  'cite.b': {
+    title: 'Figures, Tables and Where They Stand: A Measure of the Page',
+    quiet: 'Reader · 2021 · doi:10.5555/fx.2021.2',
+    link: 'https://doi.org/10.5555/fx.2021.2',
+    abstract: false,
+  },
+  'cite.c': { title: 'Lines, Columns', quiet: 'Typesetter, Printer, Binder +2 · 2019', link: null, abstract: true },
+}
+const S5 = () => indexOf['s5-links'].seg
+const citesPath = () => `/api/v2/o/${citesRefOf[S5()].path}`
+/** a chrome page over s5-links with its citation file named */
+async function chromeCited(o = {}, page0 = {}) {
+  citing.add(S5())
+  return chromeLaid('s5-links', { ui: 'zh-CN', ...o }, page0)
+}
+const cardOf = (page) =>
+  page.evaluate(() => {
+    const pv = document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)')
+    if (!pv) return null
+    const t = pv.querySelector('.axt-pv-title')
+    const lh = t ? Number.parseFloat(getComputedStyle(t).lineHeight) : 0
+    return {
+      kind: pv.dataset.axtKind,
+      title: t?.textContent ?? null,
+      tag: t?.tagName ?? null,
+      href: t?.getAttribute('href') ?? null,
+      name: t?.getAttribute('aria-label') ?? null,
+      lines: t && lh ? Math.round(t.getBoundingClientRect().height / lh) : 0,
+      glyph: !!t?.querySelector('svg.axt-pv-ne'),
+      quiet: pv.querySelector('.axt-pv-by')?.textContent ?? null,
+      abstract: pv.querySelector('.axt-pv-abs')?.textContent ?? null,
+      ref: pv.querySelector('.axt-pv-ref')?.textContent ?? null,
+      wide:
+        pv.scrollWidth <= pv.clientWidth + 1 &&
+        [...pv.querySelectorAll('.axt-pv-text')].every((s) => s.scrollWidth <= s.clientWidth + 1),
+      lang: [...pv.querySelectorAll('.axt-pv-title, .axt-pv-by, .axt-pv-abs')].every((e) => e.lang === 'en'),
+    }
+  })
+const CARD_OK = (dest, s) => {
+  const want = CITED[dest]
+  if (!want) return s?.kind === 'card' && s.title === null && s.ref?.startsWith(ENTRY[dest])
+  return (
+    s?.kind === 'card' &&
+    s.title?.startsWith(want.title) &&
+    s.quiet === want.quiet &&
+    (want.link ? s.tag === 'A' && s.href === want.link && s.glyph : s.tag === 'P' && !s.glyph) &&
+    !!s.abstract === want.abstract &&
+    s.ref === null &&
+    s.lines >= 1 &&
+    s.lines <= 2 &&
+    s.wide &&
+    s.lang
+  )
+}
+
+await check(
+  'cites: each card on each pane (the cited paper’s title, quiet line and abstract; its head alone; a plain title; the reference’s own text where nothing is tied)',
+  async () => {
+    const { page, context, errors } = await chromeCited()
+    const seen = {}
+    try {
+      for (const side of ['left', 'right'])
+        for (const dest of Object.keys(ENTRY)) {
+          await pvHover(page, pvSel(side, dest), 900)
+          const s = await cardOf(page)
+          assert(CARD_OK(dest, s), `${side} ${dest}: ${JSON.stringify(s)}`)
+          seen[`${side} ${dest}`] = { lines: s.lines, cut: s.name !== null }
+        }
+      // ([3]'s title, longer than two lines of the card, cut at a word before its glyph, its whole title the text it stands for)
+      assert(!errors.length, errors.join('; '))
+      return seen
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'cites: the quiet line keeps its year and identifier whole at a narrow card, the authors giving way with an ellipsis',
+  async () => {
+    const { page, context, errors } = await chromeCited()
+    try {
+      await pvHover(page, pvSel('right', 'cite.c'), 900)
+      const at = (w) =>
+        page.evaluate((w) => {
+          const pv = document.querySelector('.axt-pv:not([data-axt-out])')
+          pv.style.width = `${w}px`
+          const by = pv.querySelector('.axt-pv-by').getBoundingClientRect()
+          const rest = pv.querySelector('.axt-pv-rest')
+          const au = pv.querySelector('.axt-pv-au')
+          const r = rest.getBoundingClientRect()
+          return {
+            restWhole: r.right <= by.right + 0.5 && rest.scrollWidth <= rest.clientWidth + 1,
+            restText: rest.textContent,
+            auCut: au.scrollWidth > au.clientWidth,
+            auEllipsis: getComputedStyle(au).textOverflow,
+            oneLine: by.height < 20,
+          }
+        }, w)
+      const wide = await at(416),
+        narrow = await at(200)
+      assert(wide.restWhole && !wide.auCut && wide.oneLine, `416: ${JSON.stringify(wide)}`)
+      assert(
+        narrow.restWhole &&
+          narrow.auCut &&
+          narrow.auEllipsis === 'ellipsis' &&
+          narrow.oneLine &&
+          narrow.restText === ' · 2019',
+        `200: ${JSON.stringify(narrow)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return { wide, narrow }
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'cites: the abstract scrolls inside the card, the page does not; a selection and a double click',
+  async () => {
+    const { page, context, errors } = await chromeCited()
+    try {
+      await pvHover(page, pvSel('right', 'cite.a'), 900)
+      const box = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv .axt-pv-text').getBoundingClientRect()
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      })
+      await page.mouse.move(box.x, box.y, { steps: 2 })
+      const pane0 = await page.evaluate(() => document.getElementById('right').scrollTop)
+      for (let i = 0; i < 3; i++) {
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
+      }
+      const s = await page.evaluate(() => {
+        const t = document.querySelector('.axt-pv .axt-pv-text')
+        return {
+          top: t.scrollTop,
+          room: t.scrollHeight - t.clientHeight,
+          contain: getComputedStyle(t).overscrollBehaviorY,
+          tab: t.tabIndex,
+          ft: Number(t.style.getPropertyValue('--axt-ft')),
+          pane: document.getElementById('right').scrollTop,
+        }
+      })
+      assert(
+        s.top > 0 && s.room > 0 && s.contain === 'contain' && s.tab === 0 && s.ft > 0 && s.pane === pane0,
+        `the scroll ${JSON.stringify({ ...s, pane0 })}`,
+      )
+      // (a double click on the identifier selects it whole)
+      const id = await page.evaluate(() => {
+        const r = document.querySelector('.axt-pv .axt-pv-aid').getBoundingClientRect()
+        return { x: r.x + r.width * 0.8, y: r.y + r.height / 2 }
+      })
+      await page.mouse.dblclick(id.x, id.y)
+      await page.waitForTimeout(200)
+      const sel = await page.evaluate(() => getSelection().toString())
+      assert(sel === 'arXiv:2001.00001', `selected ${JSON.stringify(sel)}`)
+      assert(!errors.length, errors.join('; '))
+      return { ...s, pane0, sel }
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  },
+)
+
+await check('cites: the title opens one new tab at its address and the reader stays', async () => {
+  const { page, context, errors } = await chromeCited()
+  // (the new tab's arXiv page answered here: no request leaves the machine)
+  await context.route('https://arxiv.org/**', (r) =>
+    r.fulfill({ status: 200, contentType: 'text/html', body: '<p>arXiv</p>' }),
+  )
+  const opened = []
+  context.on('page', (p) => opened.push(p))
+  try {
+    const before = page.url()
+    await pvHover(page, pvSel('right', 'cite.a'), 900)
+    const t = await page.evaluate(() => {
+      const r = document.querySelector('.axt-pv .axt-pv-title').getBoundingClientRect()
+      return { x: r.x + 20, y: r.y + r.height / 2 }
+    })
+    await page.mouse.click(t.x, t.y)
+    await page.waitForTimeout(800)
+    const urls = opened.map((p) => p.url())
+    assert(
+      opened.length === 1 && urls[0] === 'https://arxiv.org/abs/2001.00001' && page.url() === before,
+      JSON.stringify({ urls, before, now: page.url() }),
+    )
+    assert(!errors.length, errors.join('; '))
+    return { urls }
+  } finally {
+    citing.delete(S5())
+    await context.close()
+  }
+})
+
+await check('cites: the file is asked once, at the first hover over a citation, and nothing else leaves', async () => {
+  const { page, context, errors } = await chromeCited()
+  const asked = []
+  page.on('request', (r) => asked.push(r.url()))
+  try {
+    const before = violations.length
+    const path = citesPath()
+    await page.waitForTimeout(1500)
+    const atOpen = asked.filter((u) => u.endsWith(path)).length
+    for (const dest of ['figure.1', 'table.1']) await pvHover(page, pvSel('right', dest), 600)
+    const atCrops = asked.filter((u) => u.endsWith(path)).length
+    for (const side of ['left', 'right'])
+      for (const dest of Object.keys(ENTRY)) await pvHover(page, pvSel(side, dest), 500)
+    const files = asked.filter((u) => u.endsWith(path)).length
+    const other = asked.filter((u) => !u.startsWith(server.origin) && !u.startsWith('blob:') && !u.startsWith('data:'))
+    assert(
+      atOpen === 0 && atCrops === 0 && files === 1 && !other.length && violations.length === before,
+      JSON.stringify({ atOpen, atCrops, files, other }),
+    )
+    assert(!errors.length, errors.join('; '))
+    return { atOpen, atCrops, files, requests: asked.length }
+  } finally {
+    citing.delete(S5())
+    await context.close()
+  }
+})
+
+await check('cites: a file that fails shows the reference’s text, and the next first hover asks it again', async () => {
+  const { page, context, errors } = await chromeCited()
+  let n = 0
+  // (a 404, our server's `gone`: a failure the reader's client does not ask again by itself, as it does a 5xx)
+  await page.route(`**${citesPath()}`, (r) =>
+    ++n === 1 ? r.fulfill({ status: 404, body: '{"error":"gone"}' }) : r.fallback(),
+  )
+  try {
+    await pvHover(page, pvSel('right', 'cite.a'), 900)
+    const first = await cardOf(page)
+    await page.waitForTimeout(2000)
+    const between = n
+    await pvHover(page, pvSel('right', 'cite.a'), 900)
+    const second = await cardOf(page)
+    assert(first?.ref?.startsWith(ENTRY['cite.a']) && first.title === null, `first ${JSON.stringify(first)}`)
+    assert(
+      between === 1 && n === 2 && CARD_OK('cite.a', second),
+      `asked ${between}, ${n}; second ${JSON.stringify(second)}`,
+    )
+    // (the browser's own line for the file this check refused, and nothing else)
+    const other = errors.filter((e) => !/status of 404/.test(e))
+    assert(!other.length && errors.length <= 1, errors.join('; '))
+    return { asks: n }
+  } finally {
+    citing.delete(S5())
+    await context.close()
+  }
+})
+
+await check(
+  'cites: narrow (390 × 844): the paper’s button first and filled, then the go-to button; the go-to button alone for a reference with no cite or a cite with no address',
+  async () => {
+    const { page, context, errors } = await chromeCited({}, { viewport: { width: 390, height: 844 } })
+    try {
+      const sheet = () =>
+        page.evaluate(() => {
+          const d = document.querySelector('dialog.axt-sheet[open]')
+          return d
+            ? {
+                title: d.querySelector('.axt-pv-title')?.textContent ?? null,
+                tag: d.querySelector('.axt-pv-title')?.tagName ?? null,
+                buttons: [...d.querySelectorAll('button')].map((b) => [
+                  b.textContent,
+                  b.hasAttribute('data-axt-primary'),
+                ]),
+                head: (() => {
+                  const h = d.querySelector('.axt-pv-head')?.getBoundingClientRect()
+                  return h ? h.height : 0
+                })(),
+              }
+            : null
+        })
+      const seen = {}
+      for (const dest of ['cite.a', 'cite.c', 'cite.d']) {
+        const c = await pvCentre(page, pvSel('right', dest))
+        await page.mouse.click(c.x, c.y)
+        await page.waitForTimeout(700)
+        seen[dest] = await sheet()
+        if (PV_SHOTS && dest !== 'cite.d') await page.screenshot({ path: join(PV_SHOTS, `cites-narrow-${dest}.png`) })
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(400)
+      }
+      assert(
+        seen['cite.a']?.tag === 'P' &&
+          JSON.stringify(seen['cite.a'].buttons) ===
+            JSON.stringify([
+              [ZH.read, true],
+              [ZH.go, false],
+            ]),
+        `cite.a ${JSON.stringify(seen['cite.a'])}`,
+      )
+      assert(
+        seen['cite.c']?.title && JSON.stringify(seen['cite.c'].buttons) === JSON.stringify([[ZH.go, false]]),
+        `cite.c ${JSON.stringify(seen['cite.c'])}`,
+      )
+      assert(
+        seen['cite.d']?.title === null && JSON.stringify(seen['cite.d'].buttons) === JSON.stringify([[ZH.go, false]]),
+        `cite.d ${JSON.stringify(seen['cite.d'])}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return seen
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  },
+)
+
+/** WCAG's contrast of two colours, each resolved by the page's canvas (any CSS colour, its alpha composited): the ink over the
+ *  card's surface, the surface (96 %) over `paper`, the page it floats over (white; the dimmed page's rgb(29 29 29), D §3.12) */
+const contrastIn = (page, pairs, paper) =>
+  page.evaluate(
+    ([pairs, paper]) => {
+      const c = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+      const rgb = (css, ground) => {
+        c.clearRect(0, 0, 1, 1)
+        c.fillStyle = ground ?? '#fff'
+        c.fillRect(0, 0, 1, 1)
+        c.fillStyle = css
+        c.fillRect(0, 0, 1, 1)
+        return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }
+      const lum = ([r, g, b]) => {
+        const f = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+      }
+      const out = {}
+      for (const [name, sel, prop, bgSel] of pairs) {
+        const el = document.querySelector(sel)
+        const bgEl = document.querySelector(bgSel)
+        if (!el || !bgEl) continue
+        const bg = rgb(getComputedStyle(bgEl).backgroundColor, paper)
+        const fg = rgb(getComputedStyle(el)[prop], `rgb(${bg.join(' ')})`)
+        const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x)
+        out[name] = Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100
+      }
+      return out
+    },
+    [pairs, paper],
+  )
+
+await check('cites: dark and reduced motion; the inks’ contrast on the card (a reading, light and dark)', async () => {
+  const { page, context, errors } = await chromeCited()
+  try {
+    const pairs = [
+      ['title', '.axt-pv .axt-pv-title', 'color', '.axt-pv', '#right'],
+      ['quiet', '.axt-pv .axt-pv-by', 'color', '.axt-pv', '#right'],
+      ['abstract', '.axt-pv .axt-pv-abs', 'color', '.axt-pv', '#right'],
+      ['glyph', '.axt-pv .axt-pv-ne', 'stroke', '.axt-pv', '#right'],
+    ]
+    await pvHover(page, pvSel('right', 'cite.a'), 900)
+    const light = await contrastIn(page, pairs, '#fff')
+    if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'cites-card-light.png') })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'dark')
+      document.documentElement.setAttribute('data-axt-dim', '')
+    })
+    await pvHover(page, pvSel('right', 'cite.a'), 900)
+    const dark = await contrastIn(page, pairs, 'rgb(29 29 29)')
+    const ground = await page.evaluate(() => getComputedStyle(document.querySelector('.axt-pv')).backgroundColor)
+    if (PV_SHOTS) await page.screenshot({ path: join(PV_SHOTS, 'cites-card-dark.png') })
+    // (D §3.3's measured ratios: the title 16.66 and 11.75, the abstract 9.60 and 8.71, the quiet line 5.87 and 5.53; the glyph
+    // as a graphic against 3:1, a reading the owner sees)
+    assert(light.title >= 16 && light.abstract >= 9.3 && light.quiet >= 5.6, `light ${JSON.stringify(light)}`)
+    assert(dark.title >= 11.3 && dark.abstract >= 8.3 && dark.quiet >= 5.2, `dark ${JSON.stringify(dark)} on ${ground}`)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.mouse.move(2, 300)
+    await page.waitForTimeout(900)
+    const c = await pvCentre(page, pvSel('right', 'cite.b'))
+    await page.mouse.move(c.x, c.y)
+    const frames = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const look = () => {
+            const pv = document.querySelector('.axt-pv:not([data-axt-out])')
+            const a = pv?.getAnimations()[0]
+            if (pv && a)
+              done(
+                a.effect
+                  .getKeyframes()
+                  .map((k) =>
+                    Object.keys(k).filter((x) => !['offset', 'easing', 'composite', 'computedOffset'].includes(x)),
+                  ),
+              )
+            else if (pv) done([])
+            else requestAnimationFrame(look)
+          }
+          look()
+        }),
+    )
+    assert(
+      frames.flat().every((p) => p === 'opacity'),
+      `reduced motion ${JSON.stringify(frames)}`,
+    )
+    assert(!errors.length, errors.join('; '))
+    return { light, dark, ground }
+  } finally {
+    citing.delete(S5())
+    await context.close()
+  }
+})
+
+await check('cites: the cards shot beside the approved prototype’s (AXT_SHOTS): light, dark, each kind', async () => {
+  if (!PV_SHOTS) return 'no AXT_SHOTS'
+  const shots = []
+  for (const theme of ['light', 'dark']) {
+    const { page, context } = await chromeCited({}, { dpr: 2 })
+    try {
+      if (theme === 'dark') {
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await page.evaluate(() => {
+          document.documentElement.setAttribute('data-theme', 'dark')
+          document.documentElement.setAttribute('data-axt-dim', '')
+        })
+      }
+      for (const [dest, name] of [
+        ['cite.a', 'abstract'],
+        ['cite.b', 'doi-alone'],
+        ['cite.c', 'neither-id'],
+        ['cite.d', 'phase1'],
+      ]) {
+        await pvHover(page, pvSel('right', dest), 900)
+        const r = await page.evaluate(() => {
+          const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+          return { x: Math.max(0, b.x - 24), y: Math.max(0, b.y - 40), width: b.width + 48, height: b.height + 64 }
+        })
+        const path = join(PV_SHOTS, `cites-${name}-${theme}.png`)
+        await page.screenshot({ path, clip: r })
+        shots.push(path)
+      }
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  }
+  return shots
+})
 
 await check(
   'previews: a hover sweep over every link fetches at most one part a target page, and nothing from any other origin',

@@ -12,7 +12,7 @@ The extension also runs on the pages of Read arXiv's own website (`readarxiv.com
 
 ## PDF papers and Read arXiv's website
 
-When the PDF reader shows a translation of a paper, the extension sends the paper's arXiv identifier and version (for example `2401.00418v2`) to Read arXiv's website, `readarxiv.com`, to download the files that describe the paper's pages, or to ask for them to be made if no one has opened that paper before. No text of the paper, no translation, no API key and no diagnostics are sent there, and the requests carry no cookie.
+When the PDF reader shows a translation of a paper, the extension sends the paper's arXiv identifier and version (for example `2401.00418v2`) to Read arXiv's website, `readarxiv.com`, to download the files that describe the paper's pages and the papers it cites, or to ask for them to be made if no one has opened that paper before. No text of the paper, no translation, no API key and no diagnostics are sent there, and the requests carry no cookie.
 
 The website fetches the paper's source and PDF from arXiv itself and makes these files: they say where each paragraph and figure is and how to draw a translation over it, hold no translation, and are the same for every reader. The extension downloads them, and also:
 

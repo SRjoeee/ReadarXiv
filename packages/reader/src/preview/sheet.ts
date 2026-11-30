@@ -3,10 +3,13 @@
 // with a target opens its preview from the bottom as a native modal dialog (showModal: the focus held in it, the page inert, the
 // system's back gesture and Esc close it, and a tap on its backdrop, which acts on nothing under it: the kit's sheets' one rule,
 // `closeOnBackdrop`), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
-// the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: the search (UI.md
-// S-R-31: filled, only where the card's search is set) then the go-to button (S-R-30: quiet, always last) for a citation; the
-// go-to button alone for a float, a display, a section or a note. Named by its target's label (never by the bibliography's word
-// for a citation's).
+// the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: for a citation the
+// cited paper's (UI.md S-R-35: filled, first, where its cite has an address) or else the search (S-R-31: filled, only where the
+// card's search is set), then the go-to button (S-R-30: quiet, always last); the go-to button alone for a float, a display, a
+// section or a note; the paper's alone for an arXiv address in the reference list (it has no place in the paper to go to), whose
+// tap opens the address itself where it has no card (the tap was the sheet's). A tap whose sheet has nothing to show does what
+// its link does: a link inside the paper jumps as the go-to button would, a link out opens its address; never a dead link.
+// Named by its target's label (never by the bibliography's word for a citation's).
 import type { Target } from '@readarxiv/format'
 import { closeOnBackdrop } from '@readarxiv/ui'
 import type { Side } from '../panes/panes.ts'
@@ -62,11 +65,13 @@ export function createSheet(o: {
         .content({ link, target, sheet: true, max: { width: w - 32 - 24, height: h * 0.52 }, signal: ac.signal })
         .then((c) => {
           if (current !== mine || !c) {
-            // (nothing to show for a tap still standing: it jumps as the go-to button does, never a dead link; Enter's jump
-            // takes the focus with it, as Enter on a link does where no sheet stands)
+            // (nothing to show for a tap still standing: a link out opens its address, as a link out's tap does; a link inside
+            // the paper jumps as the go-to button does; never a dead link; Enter's jump takes the focus with it, as Enter on a
+            // link does where no sheet stands)
             if (current === mine) {
               current = null
-              o.jump({ side: link.side, dest: link.dest, keyboard, origin: null })
+              if (link.url) o.open(link.url)
+              else o.jump({ side: link.side, dest: link.dest, keyboard, origin: null })
             }
             return
           }
@@ -86,18 +91,25 @@ export function createSheet(o: {
             acts.append(b)
           }
           const words = o.words()
-          const url = target[1] === 'reference' ? o.search(target, link) : null
-          if (url)
+          const read = c.href
+          const url = read === undefined && target[1] === 'reference' ? o.search(target, link) : null
+          if (read)
+            button(words.read, true, () => {
+              close()
+              o.open(read)
+            })
+          else if (url)
             button(words.search, true, () => {
               close()
               o.open(url)
             })
           // (pressed by Enter or Space, or an assistive technology's click: the jump takes the focus to the page jumped to, as a
           // keyboard's jump does from a link; the dialog's close gives it back to the link first)
-          button(words.go, false, (e) => {
-            close()
-            o.jump({ side: link.side, dest: link.dest, keyboard: e.detail === 0, origin: null })
-          })
+          if (!link.url)
+            button(words.go, false, (e) => {
+              close()
+              o.jump({ side: link.side, dest: link.dest, keyboard: e.detail === 0, origin: null })
+            })
           dialog.append(body, acts)
           o.root.append(dialog)
           dialog.addEventListener('close', () => {

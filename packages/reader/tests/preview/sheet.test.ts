@@ -5,7 +5,7 @@
 // go-to button (S-R-30: quiet, always last) for a citation, the go-to button alone for a float, a display, a section or a note;
 // named by its target's label; the go-to button jumps and closes it; a link with no target jumps on a tap as today. Reduced motion: the sheet fades, nothing moves.
 import type { Target } from '@readarxiv/format'
-import { R, setLocale } from '@readarxiv/ui'
+import { LOCALE_CODES, LOCALES, R, setLocale } from '@readarxiv/ui'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createPreviews } from '../../src/preview/previews.ts'
 import { createSheet } from '../../src/preview/sheet.ts'
@@ -35,7 +35,9 @@ const clock: Clock = {
 const CITE: Target = ['"cite.a"', 'reference', 1, 2, [72, 100, 300, 120]]
 const FIG: Target = ['"figure.1"', 'float', 1, 3, [72, 400, 540, 700]]
 
-function setUp(o: { empty?: boolean } = {}) {
+/** `href`: where a citation's card's cited paper opens (none: no cite, or a cite with no address); `card`: whether a link out to
+ *  a paper has a card; `empty`: no content for any link (a crop that cannot be drawn) */
+function setUp(o: { href?: string | null; card?: boolean; empty?: boolean } = {}) {
   const root = document.createElement('div')
   const pane = document.createElement('div')
   const page = document.createElement('div')
@@ -51,9 +53,10 @@ function setUp(o: { empty?: boolean } = {}) {
     return a
   }
   const jumps: unknown[] = []
+  const opened: string[] = []
   const targets = new Map([CITE, FIG].map((t) => [t[0], t] as const))
-  const content = async ({ target }: { target: Target }) => {
-    if (o.empty) return null
+  const content = async ({ target, link }: { target: Target; link: { url?: string } }) => {
+    if (o.empty || (link.url && !o.card)) return null
     const el = document.createElement('div')
     el.textContent = target[0]
     return {
@@ -61,10 +64,12 @@ function setUp(o: { empty?: boolean } = {}) {
       kind: target[1] === 'reference' ? ('card' as const) : ('crop' as const),
       label: target[1] === 'reference' ? R.preview.reference('2') : R.preview.figure('1'),
       described: el,
+      ...(target[1] === 'reference' && o.href !== undefined ? { href: o.href } : {}),
     }
   }
   const jump = (j: unknown) => jumps.push(j)
-  const sheet = createSheet({ root, words: previewWords, content, jump, open: () => {}, search: () => null })
+  const open = (u: string) => opened.push(u)
+  const sheet = createSheet({ root, words: previewWords, content, jump, open, search: () => null })
   createPreviews({
     root,
     panes: { containerOf: () => pane, pageElement: () => page, boxOf: () => null, on: () => () => {} },
@@ -74,11 +79,16 @@ function setUp(o: { empty?: boolean } = {}) {
     clock,
     words: previewWords,
     jump,
-    open: () => {},
+    open,
     narrow: () => true,
     sheet,
+    outTarget: (url) => (url.startsWith('https://arxiv.org/abs/') ? [url, 'reference', 1, -1, [0, 0, 0, 0]] : null),
   })
-  return { root, cite: link('"cite.a"'), fig: link('"figure.1"'), thm: link('"theorem.1"'), jumps }
+  const out = document.createElement('a')
+  out.className = 'axt-link'
+  out.href = 'https://arxiv.org/abs/1607.06450'
+  page.append(out)
+  return { root, cite: link('"cite.a"'), fig: link('"figure.1"'), thm: link('"theorem.1"'), out, jumps, opened }
 }
 /** a click: a pointer's (detail 1), or Enter's and an assistive technology's (detail 0) */
 const tap = (a: Element, detail = 1) => {
@@ -194,6 +204,43 @@ describe('the sheet', () => {
     // (a touch's pinch: the sheet pans, never zooms)
     expect(READER_CSS).toMatch(/\.axt-reader \.axt-sheet \{[^}]*touch-action: pan-x pan-y;/)
   })
+  it('a cite with an address: the paper’s button first and filled, the go-to button last', async () => {
+    const t = setUp({ href: 'https://arxiv.org/abs/1607.06450' })
+    tap(t.cite)
+    await settle()
+    const d = t.root.querySelector('dialog.axt-sheet') as HTMLDialogElement
+    const buttons = [...d.querySelectorAll('button')]
+    expect(buttons.map((b) => [b.textContent, b.hasAttribute('data-axt-primary')])).toEqual([
+      [R.preview.read, true],
+      [R.preview.go, false],
+    ])
+    // (it opens where the card's title goes, and closes the sheet)
+    buttons[0]!.click()
+    expect(t.opened).toEqual(['https://arxiv.org/abs/1607.06450'])
+    expect(d.open).toBe(false)
+    expect(t.jumps).toEqual([])
+  })
+  it('a cite with no address: the go-to button alone', async () => {
+    const t = setUp({ href: null })
+    tap(t.cite)
+    await settle()
+    const d = t.root.querySelector('dialog.axt-sheet') as HTMLDialogElement
+    expect([...d.querySelectorAll('button')].map((b) => b.textContent)).toEqual([R.preview.go])
+  })
+  it('an arXiv address in the reference list with a card: the paper’s button alone', async () => {
+    const t = setUp({ href: 'https://arxiv.org/abs/1607.06450', card: true })
+    expect(tap(t.out).defaultPrevented).toBe(true)
+    await settle()
+    const d = t.root.querySelector('dialog.axt-sheet') as HTMLDialogElement
+    expect([...d.querySelectorAll('button')].map((b) => b.textContent)).toEqual([R.preview.read])
+  })
+  it('an arXiv address with no card: its tap opens it, as a link out does', async () => {
+    const t = setUp()
+    tap(t.out)
+    await settle()
+    expect(t.root.querySelector('dialog.axt-sheet[open]')).toBeNull()
+    expect(t.opened).toEqual(['https://arxiv.org/abs/1607.06450'])
+  })
   it('a link with no target jumps on a tap as today (its click not taken)', () => {
     const t = setUp()
     expect(tap(t.thm).defaultPrevented).toBe(false)
@@ -222,6 +269,11 @@ describe('the sheet', () => {
 })
 
 describe('each name as listed, in zh-CN and en (S-R-30 to S-R-33)', () => {
+  it('S-R-35, the paper’s button, in all five packs as the owner approved them', () => {
+    expect(LOCALE_CODES.join(' | ')).toBe('zh-CN | zh-TW | ja | ko | en')
+    const read = LOCALE_CODES.map((c) => LOCALES[c].R.preview.read).join(' | ')
+    expect(read).toBe('阅读全文 | 閱讀全文 | 全文を読む | 전문 읽기 | Read the paper')
+  })
   it('zh-CN', () => {
     setLocale('zh-CN')
     const w = previewWords()
