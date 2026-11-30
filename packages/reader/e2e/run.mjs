@@ -10019,6 +10019,283 @@ await check(
     return out
   },
 )
+// ---------------------------------------------------------------- a kept panel's picture whole at every frame of a zoom
+/** from now on, on every frame (requestAnimationFrame) until pvFramesRead: the kept panel's percentage, its image's box, its
+ *  crop's box as shown (its transform included), the union of its segments' boxes as shown, and whether its drawing is scaled */
+const pvFramesWatch = (page) =>
+  page.evaluate(() => {
+    const w = { on: true, list: [] }
+    window.__pvf = w
+    const box = (b) => [b.left, b.top, b.right, b.bottom]
+    const tick = () => {
+      if (!w.on) return
+      const pv = document.querySelector('.axt-pv-kept:not([data-axt-out])')
+      const kv = pv?.querySelector('.axt-pv-kv')
+      const crop = kv?.querySelector(':scope > .axt-pv-crop')
+      const segs = crop
+        ? [...crop.querySelectorAll(':scope > .axt-pv-seg')].map((s) => box(s.getBoundingClientRect()))
+        : []
+      if (segs.length)
+        w.list.push({
+          pct: pv.querySelector('.axt-pv-chip')?.textContent ?? null,
+          scaled: crop.style.transform !== '',
+          kv: box(kv.getBoundingClientRect()),
+          crop: box(crop.getBoundingClientRect()),
+          segs: [
+            Math.min(...segs.map((s) => s[0])),
+            Math.min(...segs.map((s) => s[1])),
+            Math.max(...segs.map((s) => s[2])),
+            Math.max(...segs.map((s) => s[3])),
+          ],
+        })
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+const pvFramesRead = (page) =>
+  page.evaluate(() => {
+    window.__pvf.on = false
+    return window.__pvf.list
+  })
+/** the frames read: how many, how many scaled, the percentage at the first and the last, and the frames whose drawing as shown is
+ *  not its image's box: the crop's own box (its paper, a fading window's mask, the dim's filter) or its segments' union more than
+ *  1 px off the image's box on any side, either way (short of it, a band left blank; past it, a part of the drawing cut by the
+ *  box, whose overflow is hidden); the worst of them by that distance, with the crop's share of the box's width and height */
+function pvCover(frames) {
+  const bad = []
+  for (const f of frames) {
+    const off = Math.max(...[0, 1, 2, 3].flatMap((i) => [Math.abs(f.crop[i] - f.kv[i]), Math.abs(f.segs[i] - f.kv[i])]))
+    if (off > 1)
+      bad.push({
+        pct: f.pct,
+        off: +off.toFixed(1),
+        across: +((f.crop[2] - f.crop[0]) / (f.kv[2] - f.kv[0])).toFixed(3),
+        down: +((f.crop[3] - f.crop[1]) / (f.kv[3] - f.kv[1])).toFixed(3),
+      })
+  }
+  bad.sort((a, b) => b.off - a.off)
+  return {
+    frames: frames.length,
+    scaled: frames.filter((f) => f.scaled).length,
+    pcts: [frames[0]?.pct ?? null, frames.at(-1)?.pct ?? null],
+    bad: bad.length,
+    worst: bad[0] ?? null,
+  }
+}
+/** the share of the kept panel's image's width its ink reaches, read from the screen (its screenshot decoded in the page): the
+ *  rightmost column with a pixel off the paper (luma, Rec. 709, under 230: a glyph's edge drawn smaller is lighter than its
+ *  stem), under its top 24 CSS px (the chip and the × stand over its top corners); its screenshot at `shot` where given */
+async function pvInkAcross(page, shot = null) {
+  const clip = await page.evaluate(() => {
+    const b = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv').getBoundingClientRect()
+    return { x: b.left, y: b.top, width: b.width, height: b.height }
+  })
+  const buf = await page.screenshot({ clip, ...(shot ? { path: shot } : {}) })
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    const luma = (k) => 0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]
+    let right = -1
+    for (let j = Math.round(24 * devicePixelRatio); j < bmp.height; j++)
+      for (let i = bmp.width - 1; i > right; i--)
+        if (luma((j * bmp.width + i) * 4) < 230) {
+          right = i
+          break
+        }
+    return +((right + 1) / bmp.width).toFixed(3)
+  }, buf.toString('base64'))
+}
+/** WebKit's gesture events on the kept panel's image, as Safari sends a trackpad's pinch: its start, a change to `scale` (from the
+ *  start), and its end where `end` */
+const pvGesture = (page, scale, end) =>
+  page.evaluate(
+    ([scale, end]) => {
+      const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+      const r = kv.getBoundingClientRect()
+      const ev = (type, s) => {
+        const e = new Event(type, { bubbles: true, cancelable: true })
+        Object.assign(e, { scale: s, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })
+        kv.dispatchEvent(e)
+      }
+      if (scale !== null) {
+        ev('gesturestart', 1)
+        ev('gesturechange', scale)
+      }
+      if (end) ev('gestureend', scale ?? 1)
+    },
+    [scale, end],
+  )
+/** whether this browser makes a Touch (WebKit's has no constructor, and Firefox's touch events are off without a touch screen:
+ *  there the two fingers' reading is held by its unit rows and by the panes' rows of Chromium's own touches) */
+const pvTouchable = (page) =>
+  page.evaluate(() => {
+    try {
+      new Touch({ identifier: 0, target: document.body })
+      return true
+    } catch {
+      return false
+    }
+  })
+/** two touch pointers on the kept panel's image, their spread from 80 px to 80 `k` px about its middle in six moves, a frame
+ *  apart, then held two frames and lifted (each finger's pointer event first and then its touch event, in a browser's order) */
+const pvTouchZoom = (page, k) =>
+  page.evaluate(async (k) => {
+    const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
+    const r = kv.getBoundingClientRect()
+    const y = r.top + r.height / 2,
+      x = r.left + r.width / 2
+    const at = new Map()
+    const touch = (id) => new Touch({ identifier: id, target: kv, clientX: at.get(id) ?? 0, clientY: y })
+    const p = (type, id, px) => {
+      if (px !== null) at.set(id, px)
+      kv.dispatchEvent(
+        new PointerEvent(`pointer${type}`, {
+          pointerId: id,
+          pointerType: 'touch',
+          isPrimary: id === 11,
+          clientX: at.get(id),
+          clientY: y,
+          bubbles: true,
+          button: 0,
+        }),
+      )
+      const changed = [touch(id)]
+      if (type === 'up') at.delete(id)
+      kv.dispatchEvent(
+        new TouchEvent(`touch${type === 'down' ? 'start' : type === 'up' ? 'end' : 'move'}`, {
+          bubbles: true,
+          touches: [...at.keys()].map(touch),
+          changedTouches: changed,
+        }),
+      )
+    }
+    const frame = () => new Promise((f) => requestAnimationFrame(() => f()))
+    p('down', 11, x - 40)
+    p('down', 12, x + 40)
+    for (let i = 1; i <= 6; i++) {
+      p('move', 12, x - 40 + 80 * (1 + ((k - 1) * i) / 6))
+      await frame()
+    }
+    await frame()
+    await frame()
+    p('up', 12, null)
+    p('up', 11, null)
+  }, k)
+await check(
+  'previews: a kept panel’s picture whole at every frame of a zoom, made smaller as made larger (the owner’s look at staging, 2026-12-01: a section’s panel made smaller showed its picture over the left part of its box, cut, white beside it, for 200 to 700 ms until drawn again): by a Ctrl-wheel, WebKit’s gesture, a key’s step, a drag on its rim, two touch pointers and the window shrunk, on a section’s fading window and on a figure, the crop’s own box and its segments’ the image’s box within 1 px on each side at every frame, neither short of it (a blank band) nor past it (a part cut by the box); held smaller, its ink as far across as the drawing made at that scale; at rest drawn at its size',
+  async () => {
+    const out = { rows: {} }
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const bad = []
+    /** one row: the frames of `act` read until the drawing is drawn again at its size, then its canvases' pixels */
+    const row = async (name, act) => {
+      await pvFramesWatch(page)
+      const extra = await act()
+      // (its last step's first frame past: a settle read before it would read the step before)
+      await page.waitForTimeout(60)
+      await waitFor(page, () => window.__pvf.list.some((f) => f.scaled), null, 3000).catch(() => {})
+      await pvSettled(page)
+      await page.waitForTimeout(80)
+      const r = { ...pvCover(await pvFramesRead(page)), backed: pvBacked(await pvBacking(page)), ...(extra ?? {}) }
+      out.rows[name] = r
+      if (!r.scaled) bad.push(`${name}: no frame scaled (the row zoomed nothing)`)
+      if (r.bad) bad.push(`${name}: ${r.bad} frames not the image's box, the worst ${JSON.stringify(r.worst)}`)
+      if (!r.backed) bad.push(`${name}: at rest not drawn at its size`)
+    }
+    const centre = async () => {
+      const k = await pvKept(page)
+      return [k.img.left + k.img.w / 2, k.img.top + k.img.h / 2]
+    }
+    try {
+      for (const [side, dest] of [
+        ['right', 'section.2'],
+        ['left', 'figure.1'],
+      ]) {
+        const at = `${side} ${dest}`
+        const k0 = await pvKeep(page, side, dest)
+        assert(k0?.img, `${at}: not kept`)
+        // (a wheel's pinch: six notches up, then nine down, past the default)
+        await row(`${at}: Ctrl-wheel larger`, async () => pvPinch(page, ...(await centre()), 6, -40, 0))
+        await row(`${at}: Ctrl-wheel smaller`, async () => pvPinch(page, ...(await centre()), 9, 40, 0))
+        // (WebKit's gesture: larger, then smaller, held there and read from the screen against the drawing made at that scale
+        // once it ends: the same picture, soft while held. Not against the one before it: a translation's text drawn at another
+        // size reaches its own share across, 0.946 at 89 % and 0.922 at 53 % on the section)
+        await row(`${at}: WebKit gesture larger`, async () => {
+          await pvGesture(page, 1.5, false)
+          await page.waitForTimeout(120)
+          await pvGesture(page, null, true)
+        })
+        await page.mouse.move(2, 300)
+        await page.waitForTimeout(300)
+        if (PV_SHOTS) mkdirSync(PV_SHOTS, { recursive: true })
+        const shot = (n) => (PV_SHOTS ? join(PV_SHOTS, `kept-${side}-${dest}-${n}.png`) : null)
+        await row(`${at}: WebKit gesture smaller`, async () => {
+          await pvGesture(page, 0.6, false)
+          await page.waitForTimeout(300)
+          const held = await pvInkAcross(page, shot('held-smaller'))
+          await pvGesture(page, null, true)
+          return { ink: { held } }
+        })
+        const ink = out.rows[`${at}: WebKit gesture smaller`].ink
+        ink.drawn = await pvInkAcross(page, shot('drawn-smaller'))
+        // (either way: short of it, a band blank; past it, a part of the drawing cut by the box)
+        if (!(Math.abs(ink.held - ink.drawn) <= 0.02))
+          bad.push(`${at}: held smaller, its ink across ${ink.held} of its box (${ink.drawn} once drawn at that scale)`)
+        // (a key's step: + twice, then - three times)
+        await page.evaluate(() => document.querySelector('.axt-pv-kept:not([data-axt-out])').focus())
+        await row(`${at}: key + larger`, async () => {
+          await page.keyboard.press('+')
+          await page.waitForTimeout(200)
+          await page.keyboard.press('+')
+        })
+        await row(`${at}: key - smaller`, async () => {
+          for (let i = 0; i < 3; i++) {
+            await page.keyboard.press('-')
+            await page.waitForTimeout(200)
+          }
+        })
+        // (its rim: the bottom-right corner dragged out, held, released; then in)
+        await pvDragTo(page, 'tl')
+        const rim = async (dx, dy) => {
+          const k = await pvKept(page)
+          const [x, y] = pvRimPoint(k.box, 'se')
+          await page.mouse.move(x, y, { steps: 3 })
+          await page.waitForTimeout(60)
+          await page.mouse.down()
+          await page.mouse.move(x + dx, y + dy, { steps: 10 })
+          await page.waitForTimeout(200)
+          await page.mouse.up()
+        }
+        await row(`${at}: rim larger`, () => rim(120, 60))
+        await row(`${at}: rim smaller`, () => rim(-160, -80))
+        // (two touch pointers: spread to 1.5 times, then to 0.6; under a coarse pointer no panel is kept, a tap opens the sheet)
+        if (await pvTouchable(page)) {
+          await row(`${at}: two fingers larger`, () => pvTouchZoom(page, 1.5))
+          await row(`${at}: two fingers smaller`, () => pvTouchZoom(page, 0.6))
+        } else out.rows[`${at}: two fingers`] = 'no Touch made here'
+        // (the window shrunk under a panel at its most, at the window's foot and right: brought down to the new most)
+        if (side === 'right') {
+          await pvPinch(page, ...(await centre()), 60, -40, 0)
+          await pvSettled(page)
+          await pvDragTo(page, 'br')
+          await row(`${at}: the window shrunk`, () => page.setViewportSize({ width: 1000, height: 640 }))
+          await page.setViewportSize({ width: 1400, height: 900 })
+          await page.waitForTimeout(400)
+        }
+        await pvClose(page)
+      }
+      assert(!bad.length, `${bad.join('; ')} ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+    } finally {
+      await context.close()
+    }
+    return out
+  },
+)
 await check(
   'previews: a kept panel resized by its rim (the owner’s approved ninth prototype): each corner out to its most and in to its least, the opposite corner held to a pixel, its proportions kept, the chip glass under the default; each edge, the size following the pointer along its axis, the opposite edge’s midpoint held; drawn again at its size once released; the system’s cursor on each zone and held over the reader while a drag runs; a drag in a band never moves it, one inside never resizes it; from 8 px outside to 3 px inside each top corner a press reaches the rim alone (nothing closed, nothing reset), the × and the chip still take their own; the chip never woken from the rim; a touch on the rim does nothing; no drag reaches the page',
   async () => {
