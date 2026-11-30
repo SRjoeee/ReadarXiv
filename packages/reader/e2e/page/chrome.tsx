@@ -55,6 +55,8 @@ interface Options {
   languages?: boolean
   /** the display the stored preferences hold at the open (none: the defaults') */
   display?: Prefs['display']
+  /** whether the stored preferences scroll the sides together at the open (none: the defaults') */
+  sync?: boolean
 }
 
 /** a host's target languages, each by its own name */
@@ -151,6 +153,7 @@ const c = {
     const prefs: Prefs = {
       ...DEFAULTS,
       ...(o.display ? { display: o.display } : {}),
+      ...(o.sync !== undefined ? { sync: o.sync } : {}),
       target,
       ui,
       bands: [

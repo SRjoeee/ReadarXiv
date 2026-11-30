@@ -2549,19 +2549,23 @@ function gateHeld(r, sight) {
 }
 const PHONE_OPEN = { width: 393, height: 760 }
 const WIDE_OPEN = { width: 1400, height: 900 }
-/** the windows: a phone's (the narrow rule: the translation alone), a wide one showing the translation alone, side by side */
+/** the windows: a phone's (the narrow rule: the translation alone), a wide one showing the translation alone, side by side,
+ *  and side by side with the sync off (the right's pages its own page views: no copy of the left's) */
 const OPENS = [
   ['phone', PHONE_OPEN, {}, "at a phone's width the translation alone"],
   ['wide-translation', WIDE_OPEN, { display: 'translation' }, 'a wide window showing the translation alone'],
   ['wide', WIDE_OPEN, {}, 'side by side'],
+  ['wide-unsynced', WIDE_OPEN, { sync: false }, 'side by side with the sync off'],
 ]
 for (const rate of [1, 4]) {
   for (const [key, viewport, o, what] of OPENS) {
-    const alone = key !== 'wide'
+    const alone = key === 'phone' || key === 'wide-translation'
     await check(
       alone
         ? `first sight: ${what}, the layer's code held: page 1 drawn (the original's own view) no later than page 2, the first page drawn in the pane opens the session's gate (the code asked after it, its bound only where none is drawn), the left out of the display draws nothing (s1-columns, ${rate}x CPU)`
-        : `first sight: ${what} as before, the layer's code held: the left's page 1 first, the right's page 1 its copy after it, the gate opened by it (the code asked after it) (s1-columns, ${rate}x CPU)`,
+        : key === 'wide'
+          ? `first sight: ${what} as before, the layer's code held: the left's page 1 first, the right's page 1 its copy after it, the gate opened by it (the code asked after it) (s1-columns, ${rate}x CPU)`
+          : `first sight: ${what}, the layer's code held: the right's page 1 drawn by its own view, the first page drawn in either pane opens the gate (the code asked after it, its bound only where none is drawn) (s1-columns, ${rate}x CPU)`,
       async () => {
         const r = await openRead(key, viewport, rate, o, true)
         assert(
@@ -2572,12 +2576,15 @@ for (const rate of [1, 4]) {
           assert(r.leftP1 === null, `the left drew while out of the display: ${JSON.stringify(r)}`)
           assert(r.slotP2 === null || r.slotP1 <= r.slotP2, `page 1 drawn after page 2: ${JSON.stringify(r)}`)
           gateHeld(r, r.rightP1)
-        } else {
+        } else if (key === 'wide') {
           assert(
             r.leftP1 !== null && r.rightP1 !== null && r.rightP1 >= r.leftP1,
             `the left's page 1 not first: ${JSON.stringify(r)}`,
           )
           gateHeld(r, r.leftP1)
+        } else {
+          assert(r.leftP1 !== null && r.rightP1 !== null, `a pane's page 1 not drawn: ${JSON.stringify(r)}`)
+          gateHeld(r, Math.min(r.leftP1, r.rightP1))
         }
         return r
       },
