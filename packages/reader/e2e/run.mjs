@@ -13035,7 +13035,7 @@ if (browserName !== 'firefox') {
   )
 
   await check(
-    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove (${browserName})`,
+    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove, read while each finger is down on the pane, the document and the touch's own element, where the touch follower listens (${browserName})`,
     async () => {
       const { page, context, errors } = await chromeLaid('s5-links', {}, FIT_PHONE)
       const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
@@ -13058,7 +13058,43 @@ if (browserName !== 'firefox') {
         assert(link, 'no link in view')
         const s0 = await scaleOf(page)
         await touchWatch(page)
-        await doubleTap(page, cdp, link.x, link.y)
+        /** the touch listeners of the object `expression` names, `type` and `:blocking` where it is not passive (Chromium) */
+        const touchListeners = async (expression) => {
+          const { result } = await cdp.send('Runtime.evaluate', { expression })
+          if (!result.objectId) return null
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          return listeners
+            .filter((x) => x.type.startsWith('touch'))
+            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+            .sort()
+        }
+        // (Chromium: each tap's finger down, the listeners read on the pane, the document and the element the touch came down
+        // on, where the touch follower binds its own while the finger is down (zoom-gesture.ts followTouches), then lifted)
+        const during = []
+        if (cdp)
+          for (let i = 0; i < 2; i++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [{ x: link.x, y: link.y, id: 1 }],
+            })
+            during.push({
+              pane: await touchListeners("document.getElementById('right')"),
+              document: await touchListeners('document'),
+              element: await touchListeners(`document.elementFromPoint(${link.x}, ${link.y})`),
+              on: await page.evaluate(
+                ([x, y]) => {
+                  const e = document.elementFromPoint(x, y)
+                  return e
+                    ? `${e.tagName.toLowerCase()}${e.className ? `.${String(e.className).split(' ')[0]}` : ''}`
+                    : null
+                },
+                [link.x, link.y],
+              ),
+            })
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            if (!i) await page.waitForTimeout(120)
+          }
+        else await doubleTap(page, cdp, link.x, link.y)
         await page.waitForTimeout(900)
         const w = await page.evaluate(() => window.__touch)
         const out = {
@@ -13066,20 +13102,23 @@ if (browserName !== 'firefox') {
           s1: await scaleOf(page),
           sheet: await page.evaluate(() => window.__sheet),
           vvMax: Math.max(...w.vv),
-        }
-        if (cdp) {
-          const { result } = await cdp.send('Runtime.evaluate', { expression: "document.getElementById('right')" })
-          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
-          out.listeners = listeners
-            .filter((x) => x.type.startsWith('touch'))
-            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+          during,
         }
         assert(out.s1 === s0, `zoomed ${JSON.stringify(out)}`)
         assert(!cdp || out.sheet, `the link's preview not opened ${JSON.stringify(out)}`)
         assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
         assert(
-          !out.listeners?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+          during.every((d) =>
+            [d.pane, d.document, d.element].every(
+              (l) => !l?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+            ),
+          ),
           `listeners ${JSON.stringify(out)}`,
+        )
+        // (the reading sees the follower: the first finger down on the link, its element holds the follower's end, passive)
+        assert(
+          !cdp || during[0]?.element?.includes('touchend'),
+          `the touch's element read no follower ${JSON.stringify(out)}`,
         )
         assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
         return out
