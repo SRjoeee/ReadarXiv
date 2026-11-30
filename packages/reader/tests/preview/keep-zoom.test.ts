@@ -260,6 +260,29 @@ describe('a kept panel’s own zoom', () => {
     await t.pass(1200)
     expect(t.pv.dataset.axtChip).toBe('none')
   })
+  it('while a zoom runs, larger or smaller, its drawing is scaled from its own box onto its image’s box, each side by its own ratio, and the crop’s box is its drawing’s whatever holds it (the owner’s look at staging, 2026-12-01: made smaller, its picture over the left part of its box, white beside it)', async () => {
+    // (an image whose sides round up to a whole pixel differently at each scale: 201.3 x 97.7 CSS px at 100 %, drawn at 202 x 98)
+    const t = setUp({ w: 201.3, h: 97.7 })
+    const drawn = { width: 202, height: 98 }
+    const factors = () => {
+      const m = /^scale\(([\d.]+)(?:, ([\d.]+))?\)$/.exec(
+        t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform,
+      )
+      return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null
+    }
+    // (a trackpad's small deltas: up, then down past the size it opened at, never back on it)
+    for (const dy of [-7, 13, 13, 13]) {
+      t.wheel(210, 260, dy)
+      await t.pass(16)
+      const f = factors()
+      const to = t.size()
+      expect(f, `${dy}: ${t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform}`).not.toBeNull()
+      expect(drawn.width * f![0]).toBeCloseTo(to.width, 6)
+      expect(drawn.height * f![1]).toBeCloseTo(to.height, 6)
+    }
+    // (its box its segments', never the width of the image's box it stands in, which a zoom's transform would scale again)
+    expect(READER_CSS).toMatch(/\.axt-reader \.axt-pv-crop \{[^}]*\bwidth: max-content;/)
+  })
   it('the drawing it replaced is let go (its canvases emptied)', async () => {
     const t = setUp()
     const old = t.pv.querySelector('canvas')!
