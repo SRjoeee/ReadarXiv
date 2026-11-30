@@ -12442,6 +12442,12 @@ await check(
         `not one sheet at the foot ${JSON.stringify(open)}`,
       )
       assert(s.box[1] > at.y + 8, `the link is under the sheet ${JSON.stringify({ at, open })}`)
+      // (opened by a tap: the sheet holds the focus itself, no control of it ringed or its tooltip shown)
+      const focus = await page.evaluate(() => ({
+        sheet: document.activeElement === document.getElementById('pop-options'),
+        tips: [...document.querySelectorAll('.tip')].filter((t) => t.matches(':popover-open')).length,
+      }))
+      assert(focus.sheet && !focus.tips, `the focus on opening ${JSON.stringify(focus)}`)
       await page.touchscreen.tap(at.x, at.y)
       await page.waitForTimeout(800)
       const after = await page.evaluate(() => ({

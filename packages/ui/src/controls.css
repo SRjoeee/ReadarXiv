@@ -77,6 +77,8 @@
        share of the menu's width once it is laid out, and contain */
     .pop .search { contain: inline-size; width: 0; min-width: calc(100% / 0.8125); height: calc(30px / 0.8125); margin-block-end: calc(4px + 30px - 30px / 0.8125); margin-inline-end: calc(100% - 100% / 0.8125); padding: 0 calc(10px / 0.8125); border-radius: calc(8px / 0.8125); font-size: 16px; outline-width: calc(2px / 0.8125); transform: scale(0.8125); transform-origin: 0 0; }
     .pop[data-sheet] .item, .pop[data-sheet] .row { height: 44px; }
+    /* the sheet itself, which takes the focus when a pointer opens it (Popover): no ring of its own; its controls are the keyboard's to ring */
+    .pop[data-sheet]:focus { outline: none; }
     .pop[data-sheet] .item.two { min-height: 44px; }
     .chrome .seg > button::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
     .chrome .seg > button:first-of-type::before { inset-inline-start: min(0px, 100% - 44px); }

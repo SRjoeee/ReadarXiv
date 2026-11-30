@@ -284,6 +284,23 @@ describe("under a finger, where its host has a sheet: the one sheet at the thumb
     expect(sheet.open).toBe(false)
   })
 
+  it("takes the focus itself when a pointer opens it (the kit's modality mark), so that no control of it is ringed or tipped for a tap; a key's opening puts it on its control", async () => {
+    finger(true)
+    const { container, host } = await mountSheet()
+    const trigger = container.querySelector<HTMLButtonElement>('[data-trigger="outer"]')!
+    const sheet = host.querySelector<HTMLDialogElement>('#pop-outer')!
+    document.documentElement.setAttribute('data-axt-pointer', '')
+    try {
+      await tap(trigger)
+      expect([document.activeElement === sheet, sheet.tabIndex]).toEqual([true, -1])
+    } finally {
+      document.documentElement.removeAttribute('data-axt-pointer')
+    }
+    await act(async () => shut('pop-outer'))
+    await tap(trigger)
+    expect(document.activeElement).toBe(sheet.querySelector('[data-inside="outer"]'))
+  })
+
   it("closes by the kit's `shut` as a popover does, the focus back on its button", async () => {
     finger(true)
     const { container, host } = await mountSheet()

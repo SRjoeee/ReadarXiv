@@ -185,7 +185,12 @@ export function Popover({
       returnTo.set(el, back)
       el.showModal()
       onOpenChange(true)
-      const target = own(el, '[data-autofocus]')[0] ?? (role === 'dialog' ? firstShown(el) : undefined)
+      // the focus in it: opened by a pointer (the kit's modality mark), the sheet itself, named, Tab going on into it, so
+      // that no control of it is ringed or its tooltip shown for a tap; opened by a key, its control as a popover's
+      const byPointer = document.documentElement.hasAttribute('data-axt-pointer')
+      const target = byPointer
+        ? el
+        : (own(el, '[data-autofocus]')[0] ?? (role === 'dialog' ? firstShown(el) : undefined))
       if (target && document.activeElement !== target) target.focus()
     }
     const onClick = (e: MouseEvent) => {
@@ -230,6 +235,7 @@ export function Popover({
         ref={ref}
         id={id}
         aria-label={label}
+        tabIndex={-1}
         data-sheet=""
         className={`pop ${host.className} chrome ${className}`}
       >

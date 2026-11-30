@@ -46,9 +46,11 @@ describe('the reader\'s style sheet (the interface review, 2026-09-26)', () => {
       const reader = readFileSync(join(import.meta.dirname, own), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
       expect(reader, own).not.toMatch(/@import[^;]*ui\.css/)
     }
-    expect(all.filter(r => /\[role="(listbox|menu)"\]/.test(r.selector) && /max-height/.test(r.body)).map(r => r.selector)).toEqual(['.pop .search ~ [role="listbox"]'])
+    expect(all.filter(r => /\[role="(listbox|menu)"\]/.test(r.selector) && /max-height/.test(r.body)).map(r => r.selector)).toEqual(['.pop .search ~ [role="listbox"]', '.pop[data-sheet] .search ~ [role="listbox"]'])
     // 30 px rows (controls.css .pop .item): eight whole and the half that says there is more
     expect(ruleOf(all, '.pop .search ~ [role="listbox"]', ['@layer components'])).toEqual({ 'max-height': `${8.5 * 30}px`, overflow: 'auto', 'overscroll-behavior': 'contain', 'scrollbar-width': 'none' })
+    // and in its sheet under a finger, its rows 44 px (PDF-READER §6.7): the same eight and a half
+    expect(ruleOf(all, '.pop[data-sheet] .search ~ [role="listbox"]', ['@media (pointer: coarse)'])).toEqual({ 'max-height': 'calc(8.5 * 44px)' })
   })
 
   it('leaves a text field\'s ring, and the active option\'s beside it, to the keyboard: a click shows the caret', () => {
