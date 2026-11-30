@@ -14797,6 +14797,115 @@ await check(
   },
 )
 
+// ---------------------------------------------------------------- the paper's text known wherever the reader is (§6.8)
+// The text's width (T) is the extent of the measures of the paper's first page that has a part. A reader who left that page
+// before the layer came (a slow link, a quick scroll, a jump from the contents, a place opened at) had none for the visit, and
+// every fit was the page's (the lead's trial on staging, 2026-11-30). The layer's code held as the first sight's rows hold it
+// (CODE_CHUNK), the pane taken to page 12 of s7-long meanwhile, the code let in, then a turn
+/** s7-long opened under a finger at 393 x 760, its parts read as the composer lays their pages (the host page's `lazy`, as the
+ *  reader's own typesetter reads them), the layer's code held, the right pane at page `n`'s middle before it comes
+ *  (`n` 1: the first page, read where it stands), then the code let in, the layer laid; the layer's objects asked meanwhile,
+ *  each by its digest, with its bytes */
+async function textOpen(n) {
+  const opened = await newPage({ ...sidewaysAt(393, 760), path: 'chrome.html' })
+  const { page, context } = opened
+  const routes = []
+  await context.route(CODE_CHUNK, (route) => {
+    routes.push(route)
+  })
+  const objects = []
+  page.on('requestfinished', async (req) => {
+    const m = /\/fx\/([0-9a-f]{64})$/.exec(new URL(req.url()).pathname)
+    if (!m) return
+    const res = await req.response()
+    objects.push({ digest: m[1], bytes: res ? (await res.body()).length : 0 })
+  })
+  await page.evaluate(([name, x]) => window.__c.open(name, x), ['s7-long', { lazy: true }])
+  await waitFor(page, () => document.querySelectorAll('#right .page').length >= 24, null, 25_000)
+  await page.waitForTimeout(600)
+  if (n > 1) {
+    await page.evaluate((k) => window.__c.reader.do({ do: 'page', side: 'right', page: k }), n)
+    await page.waitForTimeout(400)
+    await page.evaluate(() => {
+      const c = document.getElementById('right')
+      c.scrollTop += c.clientHeight / 2
+    })
+    await page.waitForTimeout(400)
+  }
+  const before = await page.evaluate(() => ({ code: window.__c.reader.probe()['at.code'] ?? null }))
+  assert(routes.length && before.code === null, `the layer's code not held: ${JSON.stringify(before)}`)
+  await context.unroute(CODE_CHUNK)
+  for (const r of routes) await r.continue()
+  await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 25_000)
+  await page.waitForTimeout(1200)
+  const head = JSON.parse(readFileSync(join(fixtures['s7-long'].bundle, 'head.json'), 'utf8'))
+  return { ...opened, objects, firstPart: head.parts.find(Boolean) }
+}
+await check(
+  `text: a reader who left the first page before the layer came (its code held, the pane at page 12, then let in) has the paper's text width at the next fit: a phone turned 393 x 760 to 734 x 340 and back lands at the text's fit, in two panes and in one (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors, objects, firstPart } = await textOpen(12)
+    try {
+      const t = textOf('s7-long')
+      const fit = (v) => Math.round(fitRule(v.right, t.pageW, t.block[1] - t.block[0]) * 10000) / 10000
+      const known = await page.evaluate(() => window.__c.reader.probe()['at.text'] ?? null)
+      const at = (await sidewaysLook(page)).at.right
+      await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
+      await page.waitForTimeout(900)
+      const turned = await sidewaysLook(page)
+      await page.setViewportSize({ width: 393, height: 760 })
+      await page.waitForTimeout(900)
+      const back = await sidewaysLook(page)
+      const out = {
+        known,
+        at,
+        turned: { scale: turned.scale, zoom: turned.zoom, fit: fit(turned), at: turned.at.right },
+        back: { scale: back.scale, zoom: back.zoom, fit: fit(back), at: back.at.right },
+        firstPartAsked: objects.filter((o) => o.digest === firstPart).length,
+      }
+      assert(at && at.page >= 12, `not past page 12 ${JSON.stringify(out)}`)
+      assert(twoPanes(turned) && oneOfTranslation(back), `the panes ${JSON.stringify(out)}`)
+      assert(
+        turned.zoom === 'text-width' && Math.abs(turned.scale - fit(turned)) <= 0.002,
+        `turned: not the text's fit ${JSON.stringify(out)}`,
+      )
+      assert(
+        back.zoom === 'text-width' && Math.abs(back.scale - fit(back)) <= 0.002,
+        `back: not the text's fit ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  `text: what the paper's text width costs at the open, the layer's objects asked and their bytes: an open that stays at the first page and one that left it before the layer came (a reading; s7-long, ${browserName})`,
+  async () => {
+    const out = {}
+    for (const [where, n] of [
+      ['stays', 1],
+      ['left', 12],
+    ]) {
+      const { context, errors, objects, firstPart } = await textOpen(n)
+      try {
+        const digests = new Set(objects.map((o) => o.digest))
+        out[where] = {
+          asked: objects.length,
+          distinct: digests.size,
+          bytes: objects.reduce((a, o) => a + o.bytes, 0),
+          firstPart: objects.filter((o) => o.digest === firstPart).map((o) => o.bytes),
+        }
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
+
 if (browserName === 'chromium')
   await check(
     `sideways: a pointer that changes while the reader is open is followed: a mouse's window of 734 x 340 shows the translation alone, given a touch screen (its primary pointer coarse) the two panes at the line it read, the mouse again the translation alone at that line (s7-long; Chromium: CDP's touch emulation, the suites' one way to change the pointer of an open page)`,
