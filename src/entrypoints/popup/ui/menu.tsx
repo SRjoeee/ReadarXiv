@@ -121,7 +121,7 @@ export function MenuRow({ kind, label, row, menu, open, actions, onPick, onActio
         className="group-row"
         {...pop.trigger}
         style={anchors(pop.anchor, tipAnchor(tip))}
-        onPointerEnter={() => { if (cut()) tip.props.onPointerEnter() }}
+        onPointerEnter={e => { if (cut()) tip.props.onPointerEnter(e) }}
         onPointerLeave={tip.props.onPointerLeave}
         onPointerDown={tip.props.onPointerDown}
         onFocus={e => { if (cut()) tip.props.onFocus(e) }}

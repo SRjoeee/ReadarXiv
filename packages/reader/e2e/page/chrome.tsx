@@ -19,6 +19,7 @@ import {
   type Reader,
   type ReaderController,
   type ReaderState,
+  type SessionEvent,
   type Slots,
   type StateWords,
   ToolbarButton,
@@ -50,6 +51,20 @@ interface Options {
   inks?: boolean
   /** these pages laid with nothing: the right shows them as arXiv's, its own page view with PDF.js's links */
   unlaid?: number[]
+  /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
+  languages?: boolean
+}
+
+/** a host's target languages, each by its own name */
+const HOST_LANGUAGES: Parts['languages'] = {
+  name: (tag) => ({ de: 'Deutsch', fr: 'Français', es: 'Español' })[tag] ?? tag,
+  tag: (tag) => tag,
+  items: (current) =>
+    [
+      ['de', 'Deutsch'],
+      ['fr', 'Français'],
+      ['es', 'Español'],
+    ].map(([id, name]) => ({ id: id as string, name: name as string, keywords: '', selected: id === current })),
 }
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
@@ -98,6 +113,8 @@ const SIGNS = { info: signOf(Info), clock: signOf(Clock), alert: signOf(CircleAl
 const c = {
   reader: null as Reader | null,
   controller: null as ReaderController | null,
+  /** the session's events told to the chrome, as the reader tells them (a check's own: a page of a count no fixture has) */
+  emit: null as ((e: SessionEvent) => void) | null,
   /** the sign an element's own icon draws (its first svg child), by name; null where it is none of these */
   signOf(el: Element | null) {
     const svg = el?.querySelector(':scope > svg')
@@ -194,6 +211,7 @@ const c = {
           panes: { left: chrome.left, right: chrome.right },
         })
         c.reader = reader
+        c.emit = chrome.emit
         let told: ReaderState | null = null
         const tell = () => {
           const s = reader.state()
@@ -229,7 +247,8 @@ const c = {
           lead: (side) => reader.do({ do: 'lead', side }),
           retry: () => reader.do({ do: 'retry' }),
           setNarrow: (on) => reader.do({ do: 'narrow', on }),
-          pinch: (side, factor, at) => reader.do({ do: 'pinch', side, factor, at }),
+          pinch: (side, factor, at, o) =>
+            reader.do({ do: 'pinch', side, factor, at, ...(o?.from ? { from: o.from } : {}) }),
           hold: (on) => reader.do({ do: 'hold', on }),
         }
       },
@@ -252,6 +271,7 @@ const c = {
       ...(o.slots ? { slots: hostSlots(controller) } : {}),
       ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
+      ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site
         ? {
             signs: 'by-state' as const,

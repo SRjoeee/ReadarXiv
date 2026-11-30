@@ -318,7 +318,8 @@ export interface Session {
   lead(which: Side): void
   retry(): void
   setNarrow(on: boolean): void
-  pinch(which: Side, factor: number, origin: [number, number]): void
+  /** a step of a pinch over a side (§6.8): `from`, a touch's, the point the fingers were over, carried to `origin` */
+  pinch(which: Side, factor: number, origin: [number, number], o?: { from?: [number, number] }): void
   /** the original held on screen for now, whatever display is chosen, or let go (a host's rule, parts.tsx `narrow` and
    *  `refusal`): never written; the reader's own choice of a display ends it. A session that has none holds nothing (the
    *  extension's, whose rules ask for none) */
@@ -628,8 +629,9 @@ export interface ReaderController {
   back(): void
   /** a patch of the preferences, on top of what the store holds when its turn comes */
   setPrefs(patch: PrefsPatch): void
-  /** a pinch over a side: both sides zoom together about the pointer, one call a frame (ui/pinch.ts) */
-  pinch(side: Side, factor: number, origin: [number, number]): void
+  /** a pinch over a side: both sides zoom together about the pointer, one call a frame (chrome/pinch.ts); `from`, two fingers':
+   *  the point they were over at the last call, carried to `origin` with the zoom (what is under them stays under them) */
+  pinch(side: Side, factor: number, origin: [number, number], o?: { from?: [number, number] }): void
   /** translate again what is missing, in place: the rows held stay, the missing alone are asked (reader.ts `rows`) */
   retry(): void
   /** the window too narrow for two sides, or wide enough again: told once per change */
@@ -795,9 +797,10 @@ export function createController({
         (s) => s.retry(),
         () => location.reload(),
       ),
-    pinch: (side, factor, origin) => {
-      set({ zoom: null })
-      later((s) => s.pinch(side, factor, origin))
+    pinch: (side, factor, origin, o) => {
+      // (a step that asks no scale, fingers carrying the pages, leaves the zoom chosen as it is)
+      if (factor !== 1) set({ zoom: null })
+      later((s) => (o?.from ? s.pinch(side, factor, origin, { from: o.from }) : s.pinch(side, factor, origin)))
     },
     setNarrow(on) {
       if (state.narrow === on) return
