@@ -249,11 +249,11 @@ describe('a contents entry gone to with the focus, its page’s part read first'
   it("after its layer is read again under the same catalog (a part gone, the document told anew), a heading's part read for the jump still places it: the jump lands on the heading", async () => {
     const s = server()
     const r = await opened(s)
-    const onPage1 = r.state().view.outline.find((e) => e.page === 1)?.id as number
-    // (page 1's part answered gone: the layer let go, the follow woken, our server's document told again, a newer revision
-    // naming the same catalog, its head read again)
-    s.goneOnce(`${dir}/${head.parts[0]}`)
-    r.do({ do: 'heading', id: onPage1, focus: false })
+    // (page 2's part answered gone as the jump reads it: the layer let go, the follow woken, our server's document told again, a
+    // newer revision naming the same catalog, its head read again. Page 2's, not page 1's: page 1's part is read as the head is,
+    // for the paper's text width, PDF-READER §6.8, and its bytes are held before any jump)
+    s.goneOnce(`${dir}/${head.parts[1]}`)
+    r.do({ do: 'heading', id: onPage2(r), focus: false })
     await until(() => r.state().layer.s !== 'ready')
     const units = files.filter((f) => f.endsWith('.units')).map((f) => at(bytesOf(f)))
     s.tell(
