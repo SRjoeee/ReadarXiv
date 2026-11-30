@@ -11229,6 +11229,8 @@ async function fingers(page, cdp, steps, o = {}) {
     await send('touchMove', pts(s))
   }
   await page.waitForTimeout(o.ms ?? 16)
+  // (`hold`: the fingers left down, for the check to read the page under them, then lifted by `lift`)
+  if (o.hold) return () => send('touchEnd', [])
   await send('touchEnd', [])
 }
 /** a pinch's steps: two fingers about (x, y), `from` px apart across to `to`, in `n` moves, their midpoint carried by (dx, dy) */
@@ -11346,7 +11348,10 @@ if (browserName === 'chromium') {
         const s0 = await scaleOf(page)
         await touchWatch(page)
         // (80 px apart to 200: a ratio of 2.5, the midpoint carried 40 px down)
-        await fingers(page, cdp, pinchSteps(m0[0], m0[1], 80, 200, 12, 0, drift))
+        const lift = await fingers(page, cdp, pinchSteps(m0[0], m0[1], 80, 200, 12, 0, drift), { hold: true })
+        // (the point as the preview shows it, the fingers still down)
+        const shown = await screenOfPagePoint(page, under)
+        await lift()
         await page.waitForTimeout(900)
         const w = await page.evaluate(() => window.__touch)
         const s1 = await scaleOf(page)
@@ -11364,6 +11369,9 @@ if (browserName === 'chromium') {
           s0,
           s1,
           want: +(s0 * 2.5).toFixed(3),
+          m1,
+          shown: shown && { x: +shown.x.toFixed(2), y: +shown.y.toFixed(2) },
+          now: now && { x: +now.x.toFixed(2), y: +now.y.toFixed(2) },
           vvMax: Math.max(...w.vv),
           vvMin: Math.min(...w.vv),
           off: off === null ? null : +off.toFixed(2),
@@ -11493,17 +11501,19 @@ if (browserName === 'chromium') {
         const blocking = Object.values(listeners)
           .flat()
           .filter((x) => x.includes(':blocking') && !x.endsWith(':suite'))
+        const moves = w.events.filter((e) => e.type === 'touchmove')
         const out = {
           moved: Math.round(w.atLift - top0),
           momentum: Math.round(top1 - w.atLift),
-          movesBlocking: w.events.filter((e) => e.type === 'touchmove' && e.cancelable).length,
-          moves: w.events.filter((e) => e.type === 'touchmove').length,
-          // (the touchstart's and touchend's, dispatched blocking for the suite's own listener alone)
-          othersBlocking: w.events.filter((e) => e.type !== 'touchmove' && e.cancelable).length,
+          moves: moves.length,
+          // (the touchstart and the first touchmove are dispatched blocking for the suite's own blocking touchstart on the window,
+          // Playwright's: Chromium sends a sequence's first move as its start was; every move after it is the scroll's)
+          firstBlocking: moves[0]?.cancelable ?? null,
+          laterBlocking: moves.slice(1).filter((e) => e.cancelable).length,
           listeners,
         }
         assert(out.moved > 200 && out.momentum > 10, `not the browser's scroll ${JSON.stringify(out)}`)
-        assert(out.movesBlocking === 0, `touchmoves dispatched blocking ${JSON.stringify(out)}`)
+        assert(out.laterBlocking === 0, `touchmoves dispatched blocking ${JSON.stringify(out)}`)
         assert(!blocking.length, `blocking touch listeners ${blocking}`)
         assert(!errors.length, errors.join('; '))
         return out

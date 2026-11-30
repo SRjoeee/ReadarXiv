@@ -402,7 +402,8 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   at once, with no fade, from the zoom's first Ctrl-wheel over the pages or its first change of scale, whatever asked
   it: a pinch, a key, the menu or a fit. A scroll shows its pane's handle again once the reader's own input has come since
   the zoom's last change of scale: a wheel without Ctrl, a key other than the zoom's, a touch, a press anywhere (a
-  link, the contents, the page pill). The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
+  link, the contents, the page pill); two fingers' own touches come before their pinch's first change of scale, so its
+  commit leaves the handles hidden. The zoom's own scrolls come with none (each step's anchoring, a commit's, and the
   panes' level once the zoom settles, a glide's end 150 ms or more on) and leave them hidden; a scroll begun at once after a
   step shows from its first frame. The handle comes back already at its length and place, on the auto-hide timing above; a
   press on it shows it too, so its drag always works, and so does the pointer resting on it.
@@ -631,10 +632,14 @@ The states are §8's.
 ### 6.8 Pinch zoom
 
 A trackpad pinch (or Ctrl with the wheel) over the pages zooms both panes together around the pointer, as EmbedPDF
-does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. While
+does (「直接双指捏合滑动就可以放大缩小」): a trackpad's small deltas zoom continuously, a mouse notch steps a tenth. Two
+fingers on a touch screen over the pages zoom them through the same path, by the ratio of their spread, about the point
+between them, which carries the point they came down over with it: what is under the fingers stays under them. While
 the fingers move the pinch is shown by transform; `PINCH_COMMIT_MS` (200 ms) after its last step it is committed: the scale
 written once (`updateScale({ scaleFactor, drawingDelay: 0 })`), both panes put, the pages drawn once. The browser's own zoom
-is taken only over the pages. The overlays follow the pinch exactly (§10.1).
+is never the reader's: a zoom wheel's default is prevented over the pages, and a touch's page zoom is refused everywhere in
+the reader, over the pages and over its interface. The overlays follow the pinch exactly (§10.1). The scale the reader states
+(the toolbar's value) is the one the pinch shows, step by step, then its commit's.
 
 - **Only Ctrl makes a wheel a zoom.** A trackpad pinch arrives in Chrome as a wheel event with Ctrl held, and Ctrl with the
   wheel is a mouse's zoom; ⌘ with the wheel is no zoom gesture on macOS. A wheel with ⌘ held is a scroll like any other,
@@ -644,6 +649,36 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   zoom. The keys are unchanged: ⌘ or Ctrl with − and + zoom by a tenth (§7). The reading is one (`zoom-gesture.ts`
   `isZoomWheel`, its factor `wheelStep`): the chrome's pinch zooms the panes by it, a kept panel its own image, and over any
   other preview surface it zooms nothing (§20.7).
+- **Two fingers are the reader's, one is the browser's** (the owner's report of 2026-11-30, from his iPhone:
+  「双指缩放会把整个连同阅读器界面一起缩放，而不是缩放内容」: the page zoomed with the toolbar cut off, or shrank with white around it). The
+  reader declares `touch-action: pan-x pan-y` (styles.ts) on every element of its own: one finger pans as the browser pans it,
+  momentum and all, and two are refused the browser's page zoom, its multi-finger pan and its double tap's zoom (the platform
+  groups the three under `pinch-zoom`, which the reader leaves out). On every element and not on the root alone: WebKit
+  takes up an element's touch-action anew at each scroll container (its style adjuster's `computeEffectiveTouchActions`),
+  where Chromium and Firefox keep an ancestor's refusal of the zoom through it, and the reader holds several (the panes, the
+  contents, a menu's list, a preview's text). Over the pages the two fingers are read as a zoom (`zoom-gesture.ts`
+  `readTouchZoom`, the one reading of a touch zoom; a kept panel's own zoom reads them too, §20.7): the fingers that came down
+  on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
+  ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
+  { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
+  anew). Over the interface (the toolbar, the contents, a capsule) nothing reads them and nothing zooms (the lead's ruling).
+  **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
+  is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
+  down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
+  events are WebKit's alone, and on a touch screen they mirror the fingers: a kept panel takes them only while no finger is
+  down, so that two fingers zoom it once. **Why passive** (measured 2026-11-30 with Chromium's own touches, CDP
+  `Input.dispatchTouchEvent`): every touch listener of the reader is passive, and the touchmove's is added only while two
+  fingers are down, so that a finger's scroll meets nothing that may hold it. A blocking touchmove added at the first
+  finger's touchstart made the scroll's first move wait on the page (dispatched blocking, the drag's scroll 2,285 px against
+  2,407); PDF.js's own viewer reads a pinch through a blocking touchstart on its container (`TouchManager`, pdfjs-dist
+  6.3.289). Under the reader's touch-action Chromium neither zooms nor pans two fingers (the visual viewport's scale stays 1,
+  the scroll where it was), so their moves need no `preventDefault`. **The guidance's side**: Modern Web Guidance keeps the
+  user's own zoom (typography's "Support user zoom preferences", resizing text to 200 %; text-scale's "the user can still
+  utilize standard manual page zoom or pinch-to-zoom"); the reader takes the page's pinch, its text still resizes by the
+  browser's text size and the system's (nothing here caps the viewport's scale), and Chrome's "Force enable zoom" setting
+  still lets a reader who needs it pinch the page. What a real phone must confirm: that iOS Safari refuses its page zoom
+  under the declaration as Chromium does, and Firefox for Android likewise (neither engine takes two fingers from the
+  suites' Playwright).
 - **No step lays anything out.** From the page boxes read at the gesture's first step, a step works out the layout the
   commit will make at its scale — each page box scaled, the gaps between them not, a page narrower than the view centred,
   the scroll put so that the point under the gesture stays under it, then held within the scroll's ends — and shows it by
@@ -662,7 +697,7 @@ is taken only over the pages. The overlays follow the pinch exactly (§10.1).
   other pane, the same place in its view: the same point of the same page while the pair is level), wherever it lies — on a
   page, in the gap between two, beside one: a share of the page box it is level with, or px from its edge where it is
   outside (the gaps and margins do not scale). The pair stays level through the gesture, and its rest finds nothing to level.
-- **The follower stands aside.** A wheel with Ctrl is no scroll input; the pinch's first step ends whatever the
+- **The follower stands aside.** A wheel with Ctrl, or two fingers, is no scroll input; the pinch's first step ends whatever the
   follower moves, calls its rest off (and a zoom's before it still to be levelled: this one's end levels the pair) and holds
   it from binding until the commit; the commit's scrolls are the view's own puts, and the pair is levelled only once the
   zoom settles.
@@ -15153,7 +15188,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
 - **A kept panel's own zoom** (the owner's approved eighth prototype, 2026-11-28: no scrolling inside the panel, one plain
   limit on its size, its place its natural behaviour): a zoom gesture with the pointer on it (§6.8's one reading,
   `zoom-gesture.ts`: Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's `gesturestart`/`gesturechange`/`gestureend`;
-  two touch pointers, by their spread about their midpoint) zooms its image about the pointer, never the browser's page, both
+  two fingers, by their spread about their midpoint, read as the panes read them, `readTouchZoom`, WebKit's gesture events
+  then left unread, which on a touch screen mirror the fingers) zooms its image about the pointer, never the browser's page, both
   ways about the size it opened at, its **default** (the owner's approved ninth prototype, 2026-11-28: before it the opening
   size was the least). From its **least**, the smaller of the default and the size at which its shorter side, its padding
   included, is 96 px (`LEAST_SIDE`, `leastScale`: the × and the chip never meet and the image is still an image; a note's strip

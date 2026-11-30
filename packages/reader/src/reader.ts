@@ -125,7 +125,8 @@ export type Command =
   | { do: 'set'; prefs: Partial<Prefs> }
   | { do: 'zoom'; to: Zoom }
   | { do: 'zoomBy'; factor: number }
-  | { do: 'pinch'; side: Side; factor: number; at: [number, number] }
+  /** a step of a pinch over a side (§6.8), about `at`; `from`, two fingers': the point they were over, carried to `at` */
+  | { do: 'pinch'; side: Side; factor: number; at: [number, number]; from?: [number, number] }
   /** a page gone to; `jump`, a page typed (the pill's field): one of the reader's jumps, with its way back; the pill's arrows
    *  are none */
   | { do: 'page'; side: Side; page: number; jump?: true }
@@ -457,6 +458,8 @@ export function openReader(
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
+  /** the scale the panes last told (their `scale` event), null before the first */
+  let scaleShown: number | null = null
   const ready = kitReady.then((k) => {
     // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
     // let go. Everything below waits on `ready` and finds no panes, or its released ticket)
@@ -485,6 +488,12 @@ export function openReader(
       if (e.side === 'right' && e.page === 1) mark('rightDrawn')
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
+    // (the scale shown is the one the panes tell: a pinch's preview's as it shows, then its commit's. Their viewer's own stands
+    // where it was until the commit, and a commit at the scale its last step told tells nothing new: read from the viewer, the
+    // state kept the scale from before the pinch, and the toolbar with it)
+    panes.on('scale', (e) => {
+      scaleShown = e.scale
+    })
     // (whether the sides can scroll together: the original open and its pages laid out on both, as the panes tell it)
     panes.on('sync', (e) => {
       syncAvailable = e.available
@@ -1460,7 +1469,7 @@ export function openReader(
       view: {
         display: displayOf(s),
         sync: { on: s.visit.sync ?? s.prefs.value.sync, available: !!p?.doc && syncAvailable },
-        scale: p?.scale ?? 1,
+        scale: scaleShown ?? p?.scale ?? 1,
         zoom: p?.zoom ?? null,
         narrow: root.hasAttribute('data-axt-narrow'),
         sides: {
@@ -1515,7 +1524,7 @@ export function openReader(
       const p = panes
       if (c.do === 'zoom') p.zoomTo(c.to)
       else if (c.do === 'zoomBy') p.zoomBy(c.factor)
-      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at)
+      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at, c.from ? { from: c.from } : {})
       else if (c.do === 'page') {
         if (c.jump) oneJump.page(c.side, c.page)
         else p.goToPage(c.side, c.page)

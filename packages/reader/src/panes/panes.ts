@@ -203,7 +203,10 @@ export interface Panes {
   setSwapped(on: boolean): void
   zoomTo(z: Zoom): void
   zoomBy(factor: number): void
-  pinch(side: Side, factor: number, origin: [number, number]): void
+  /** a step of a pinch over a side, shown by transform and committed once it stops (§6.8): `factor` about `origin`, a point of
+   *  the window; `from`, two fingers': the point they were over at the step before, carried to `origin` (the point under them
+   *  is held from the step that begins the preview); none, a wheel's: the point under `origin` now */
+  pinch(side: Side, factor: number, origin: [number, number], o?: { from?: [number, number] }): void
   goToPage(side: Side, n: number): void
   /** the first rectangle [page, x0, y0, x1, y1] of a heading on the pane read, gone to with a line of room above it */
   goToRect(r: [number, number, number, number, number]): void
@@ -1134,7 +1137,16 @@ export function createPanes(o: PanesOptions): Panes {
   let pinchRest = 1,
     pinchScale = 0,
     pinchWay = 0
-  let preview: { want: number; next: number; k: number; timer: number; panes: PinchPane[] } | null = null
+  /** the pinch shown: the factor asked, the scale it shows, its ratio to the scale now, its commit's timer, each pane's view of
+   *  it; `carried`, whether two fingers carried a point (its commit puts each pane's at the fingers, its scale changed or not) */
+  let preview: {
+    want: number
+    next: number
+    k: number
+    timer: number
+    panes: PinchPane[]
+    carried: boolean
+  } | null = null
   const pagesOf = (t: PaneSide): HTMLElement[] => {
     const out: HTMLElement[] = []
     for (let n = 1; n <= pageCount(t); n++) {
@@ -1143,7 +1155,7 @@ export function createPanes(o: PanesOptions): Panes {
     }
     return out
   }
-  function pinch(which: Side, factor: number, origin: [number, number]) {
+  function pinch(which: Side, factor: number, origin: [number, number], o: { from?: [number, number] } = {}) {
     if (disposed || !laid || !(factor > 0)) return
     const s = which === 'left' ? L : R
     if (preview ? !preview.panes.some((p) => p.t === s) : !shown(s)) return
@@ -1151,7 +1163,7 @@ export function createPanes(o: PanesOptions): Panes {
     if (!preview) {
       follower.zooming(s)
       right.holdNear(true)
-      preview = { want: 1, next: cur, k: 1, timer: 0, panes: [] }
+      preview = { want: 1, next: cur, k: 1, timer: 0, panes: [], carried: false }
       for (const t of sides) if (shown(t)) preview.panes.push(readPane(t))
     }
     const pv = preview
@@ -1162,11 +1174,18 @@ export function createPanes(o: PanesOptions): Panes {
     pv.k = pv.next / cur
     const b = pv.panes.find((p) => p.t === s)?.box
     for (const p of pv.panes) {
-      const q = {
-        x: Math.min(p.box.w, Math.max(0, origin[0] - (b ?? p.box).left)),
-        y: Math.min(p.box.h, Math.max(0, origin[1] - (b ?? p.box).top)),
-      }
-      if (!p.kept || !p.q || q.x !== p.q.x || q.y !== p.q.y) {
+      const at = (x: number, y: number) => ({
+        x: Math.min(p.box.w, Math.max(0, x - (b ?? p.box).left)),
+        y: Math.min(p.box.h, Math.max(0, y - (b ?? p.box).top)),
+      })
+      const q = at(...origin)
+      // (two fingers: the point under them where the preview began held and carried to where they are; a wheel: the point
+      // under the pointer now, taken again as it moves)
+      if (o.from) {
+        p.kept ??= keptAt(p, at(...o.from))
+        p.q = q
+        pv.carried = true
+      } else if (!p.kept || !p.q || q.x !== p.q.x || q.y !== p.q.y) {
         p.kept = keptAt(p, q)
         p.q = q
       }
@@ -1368,11 +1387,6 @@ export function createPanes(o: PanesOptions): Panes {
       next = Math.min(25, Math.max(0.1, Math.round(cur * want * 100) / 100))
     pinchRest = (want * cur) / next
     pinchScale = cur
-    if (next === cur) {
-      tellScale(cur)
-      follower.zoomed()
-      return
-    }
     const anchors = p0.panes
       .filter((p) => p.kept && p.q && shown(p.t))
       .map((p) => ({
@@ -1383,6 +1397,13 @@ export function createPanes(o: PanesOptions): Panes {
         x: (p.q as { x: number }).x,
         y: (p.q as { y: number }).y,
       }))
+    if (next === cur) {
+      // (fingers that carried the page and end at the scale they began at: each pane where they took it)
+      if (p0.carried) for (const a of anchors) keepAnchor(a)
+      tellScale(cur)
+      follower.zoomed()
+      return
+    }
     stepDelay = 0
     try {
       viewer.updateScale({ scaleFactor: next / cur, drawingDelay: 0 })

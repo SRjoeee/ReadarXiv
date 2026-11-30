@@ -174,6 +174,13 @@ ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet:
 `
 
 export const READER_CSS = `
+/* a touch in the reader (docs/PDF-READER.md §6.8): one finger pans, as the browser pans it, its momentum its own; two are never
+   the browser's (no page zoom, no multi-finger pan, no double tap's zoom: touch-action without pinch-zoom, which the platform
+   groups them under), over the pages the reader's own zoom (chrome/pinch.ts) and over the interface nothing. Every element of
+   the reader declares it, not its root alone: WebKit takes up an element's touch-action anew at each scroll container (the
+   panes, the contents, a menu's list, a preview's text), where Chromium and Firefox keep an ancestor's zoom refused through
+   them. A surface that runs its own drag says touch-action: none (a kept panel) */
+.axt-reader, .axt-reader * { touch-action: pan-x pan-y; }
 .axt-reader { --axt-green: oklch(0.693 0.17 162.48); --axt-sk: oklch(0.945 0.004 255); --axt-sk-paper: #fff; }
 ${DIMMED} { --axt-sk: oklch(0.275 0.004 255); --axt-sk-paper: rgb(29 29 29); }
 .axt-reader { position: relative; }
