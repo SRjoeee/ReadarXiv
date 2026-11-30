@@ -708,7 +708,37 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   a pinch as any: Chromium goes on with its pan of that scroll (its moves no longer cancelable), and each step's transform
   stands on the scroll it moved, the point the fingers hold kept under them, committed once as they lift. No release of
   fingers two of which have been down is a tap: a pinch's planted finger lifted first had levelled the other pane to it (the
-  review of #724).
+  review of #724). Whether two have been down is read from each touchstart's own list of the fingers on the surface (two or
+  more: none of their releases is a tap, until a finger comes down alone), never from a count of the pointers' ends, which
+  an end that never reached the pane would have left standing.
+- **A gesture's events whatever becomes of the page under it** (the lead's trial on staging of 2026-11-30, a phone's width,
+  Chromium's own touches over a stored paper: fingers that came down 600 ms or 1.2 s after the first page drawn, while the
+  translation's pages were still being laid over the original's, lost their moves after the 27th or the 7th and their end,
+  and left the stack transformed at 2.08 or 1.28 until the next gesture). A touch's events go to the element it came down
+  on for the touch's whole life, even once that element has left the document (Touch Events, `Touch.target`: "even if the
+  touch point has since moved outside the interactive area of that element or even been removed from the document"), and
+  once it has left, no ancestor hears them: the pane and the document heard nothing more of fingers whose page was laid or
+  drawn again under them, so it is no matter of a paper's first seconds (every commit draws its pages again). Every touch
+  the reader reads is followed to its end on that element itself and on the document (zoom-gesture.ts `followTouches`):
+  each touch's end and cancel, and the two fingers' moves while they zoom (the blocking touchmove too), listened for on the
+  element it came down on, where Chromium and WebKit dispatch them whether it is in the document or not, and on the
+  document, which hears them while it is and where an engine that will not dispatch to a node out of the document sends
+  them, each event told once; and a finger that the platform's own list of the fingers on the surface (any later touch
+  event's `touches`) no longer holds has lifted, its end heard or not. The two fingers' zoom, the double tap, the
+  follower's count of fingers and a kept panel's reading of WebKit's gesture events all read touches so. **A preview never
+  outlives its gesture**: two fingers' preview ends in one place, the end of their reading (their lift or cancel, or a
+  later touch event's list that no longer holds them), and every other preview in another, `settle`, which every input
+  and every command that moves the panes runs first (a display, a narrow window, the panes swapped, the original let go,
+  the reader let go). One finger's tap reads pointer events, which go to the element under the finger where the one it
+  came down on has left (Chromium: a tap after a gesture whose page was replaced levelled the other pane); its "two fingers
+  have been down" is the touchstart's list above. The rows (the harness, Chromium's own touches): the element under the
+  first finger removed, or replaced by a copy, while two fingers zoom; two fingers resting while the translation's page is
+  laid over the original's (a paper being prepared); the element removed and the touch then cancelled; an end that never
+  reaches the reader, ended by the next touch; the panes swapped or the display changed under the fingers; a double tap
+  whose first tap's element is replaced; one finger's tap after a gesture whose page was replaced. On the code before:
+  the moves after the change followed 0 times of 14 and of 12, no commit, the stack left at 1.525 and 1.375; the cancel
+  lost; the swap's preview going on, committed twice after the lift; the double tap lost. After: every move followed, one
+  commit, nothing left on the stack.
   **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
   is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
   down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture
@@ -848,8 +878,8 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   zoom settles.
 - **Anything else commits first.** Another input on a pane (a wheel without Ctrl, a key, a press, a touch: a third finger
   ends two fingers' pinch so), a scroll the view did not make while a wheel's pinch or a double tap's motion is shown, and
-  every command that reads or moves the panes (a zoom from the menu or the keys, a jump, a page, a heading, a display, a
-  click's level, the original let go) commit the pinch before they run; a pane another has scrolled (the find bar, a script)
+  every command that reads or moves the panes (a zoom from the menu or the keys, a jump, a page, a heading, a display, the
+  panes swapped, a click's level, the original let go) commit the pinch before they run; a pane another has scrolled (the find bar, a script)
   keeps the place that scroll took it to, the held point committed where the preview shows it after that scroll. The
   pointer's highlight finds the page under it through the preview's transform; its band is in the page and moves with the
   transform, painted again once, at the commit.
