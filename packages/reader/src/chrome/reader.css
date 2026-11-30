@@ -124,6 +124,8 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .divider { width: 0.5px; height: 18px; margin-inline: 6px; flex: none; background: var(--chrome-line); }
 
   .seg.display > button { width: 40px; padding: 0; }
+  /* the thumb on the chosen display among all three (DisplaySwitch's --at); under a finger, among those drawn (below) */
+  .seg.display { --i: var(--at, 0); }
   /* 17 px, whole, as the capsule's words: on the 16.8 px line it inherited (12 px at 1.4) Chromium set its words 0.91 px
      off the bar's centre line, where Firefox and WebKit set them on it */
   .arxiv-id { display: inline-flex; flex: none; align-items: center; gap: 2px; margin: -2px -4px; padding: 2px 4px; border-radius: 5px; color: var(--ink-2); font-size: 12px; line-height: 17px; font-variant-numeric: tabular-nums; text-decoration: none; transition: color 150ms, background-color 150ms; }
@@ -340,6 +342,20 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
    a control more in its lead (§5) */
 @media (width < 400px) { header.bar { gap: 8px; } }
 @media (width < 360px) { header.bar { gap: 6px; } }
+/* ----- under a finger (§5, §6.1-§6.5): the primary pointer coarse. What the bar holds follows the room (the widths above);
+   how a control is drawn and hit follows the pointer, here, in one block, of no layer so that it holds over the utilities
+   (Modern Web Guidance's form-factor-adaptation: touch targets for the input, media queries for what a container cannot know).
+   A fine pointer meets none of it ----- */
+@media (pointer: coarse) {
+  /* the zoom's value and its menu are not drawn: the pinch and the double tap are the zoom (§6.8), and a fixed percentage
+     means nothing on a screen of unknown width (the owner, 2026-11-30); the divider that grouped them goes with them. ⌘±
+     stay with a keyboard */
+  [data-zoom], [data-zoom] + .divider { display: none; }
+  /* a display the host's window cannot show is not drawn (DisplaySwitch's data-off): its reason is a hover's tooltip, which
+     a finger never sees; the switch shows the displays the window can show, the thumb among them (§6.2) */
+  .seg.display > button[data-off] { display: none; }
+  .seg.display { --i: var(--at-shown, 0); --n: var(--n-shown, 3); }
+}
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */
 @media (forced-colors: active) {

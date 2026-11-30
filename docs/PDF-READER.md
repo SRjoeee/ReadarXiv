@@ -196,7 +196,13 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   no line between them (the phone review, 2026-11-30, finding 9: it had stood between them from 360 to 500 px). Narrower
   still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, so that the bar holds at 320 px with
   a control more in its lead, as the website's home bar has (the maintainer, 2026-10-04;
-  `packages/reader/src/chrome/reader.css`). When the
+  `packages/reader/src/chrome/reader.css`). **Under a finger** (the primary pointer coarse, `@media (pointer: coarse)`: no
+  device, no browser named) what the bar holds still follows the room, by these widths; how each control is drawn and hit
+  follows the pointer (§6.1 to §6.5, §6.7): the zoom is not drawn at any width and a display the host greys is not drawn,
+  so that from 360 to 500 px the bar holds the way home, the contents, a host's slots, the switch of the two displays the
+  window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
+  reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
+  number; the arXiv link out of the bar", the last the website's own slot). When the
   document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
@@ -233,7 +239,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 2. Zoom: − · the value with a chevron · +. The value keeps the width of its widest, 000 %, in tabular figures, its
    figures at the trailing edge, so that nothing on the bar moves as it changes (at 99 % → 100 % the button grew 3 px and
    shifted everything beside it: better-typography, 2026-09-26). The value opens a menu: 适合宽度, 适合页面, 实际大小, then 50 %–200 %; the
-   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems).
+   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems). **Under a finger none of the three is drawn**, nor the
+   divider after them: the pinch and the double tap are the zoom there (§6.8), and a fixed percentage means nothing on a
+   screen of unknown width (the owner's removal of 2026-11-30, §5); ⌘± stay where a keyboard is.
 3. The target language (its name and a chevron, **no icon**: the translation mark belongs to the display switch alone,
    and the name says what the menu is) and the service (its name and a chevron). Their menus are §6.7's.
 4. 阅读选项 (`sliders-horizontal`), a popover: 对照高亮 (switch), 高亮颜色 (a swatch for each highlight profile: the
@@ -316,7 +324,12 @@ maintainer removed them, 2026-09-26). A display that cannot be had (§8) is `ari
 A host can grey a display its window cannot show the same way: `DisplaySwitch`'s `off` (`readonly Display[]`, none by
 default), which the website gives side by side on a phone, where its translation alone is shown (the interface review
 of 2026-11-03, v-phone-mode b). Greyed by either, a segment stays a focusable radio, named, its press doing nothing;
-the extension's reader passes none (its narrow window keeps §5's rule).
+the extension's reader passes none (its narrow window keeps §5's rule). **Under a finger a display the host greys is not
+drawn** (`data-off`): the reason it is greyed is a hover's tooltip, which a finger never sees, so it was a dead 40 px on
+every phone (the phone review of 2026-11-30, proposal 2); the switch shows the displays the window can show, two segments
+of the same icons, 40 px each whatever the language, the thumb among them (`--at-shown`, `--n-shown`; `--at` among all
+three where a mouse is). Greyed for want of a translation, a segment is drawn under a finger too: the translation is to
+come. On a fine pointer the greyed segment stays, its tooltip saying why.
 
 ### 6.3 The contents sidebar
 
