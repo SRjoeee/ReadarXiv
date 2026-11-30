@@ -380,7 +380,18 @@ the extension's reader passes none (its narrow window keeps §5's rule).
 ### 6.4 The page pills
 
 One per pane at its bottom centre (EmbedPDF's idea, the maintainer: 「把页码直接放在PDF显示区中间会更好」), a 30 px
-capsule on the floating surface: ‹ · the page number (an input, 3.2 ch, select-all on focus) · / total · ›.
+capsule on the floating surface: ‹ · the page number (an input as wide as its digits, select-all on focus) · / total · ›.
+
+- **The field is as wide as the digits it holds** (the owner's report, 2026-11-30: page 10 read "1C / 23" on his iPhone),
+  for one digit to four, in the face and weight it draws them in, on every platform: its value is drawn again in the same
+  cell, hidden, and sizes the field; the input lies over it and fills it, 2 px of padding a side its own and no look of the
+  platform's (`appearance: none`). An empty field keeps one digit's room for its caret. Tabular figures (the pill's), so it
+  holds one width while the page changes within a count of digits; the total after the slash is its own text's width.
+  **Why**: a width of 3.2 ch held the platform's own padding too. Measured 2026-11-30 at 12 px, weight 500, SF Pro, with
+  the harness's built sheet: the field 24.88 px; its content box 20.88 px in Chromium and Firefox (2 px a side) and 22.88 px
+  in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
+  platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
+  theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
 
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a

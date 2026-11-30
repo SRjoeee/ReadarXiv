@@ -193,10 +193,17 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   @media (hover: hover) { .pill:hover { opacity: 1; pointer-events: auto; } }
   .pill button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; color: var(--ink-3); transition: background-color 150ms, color 150ms; }
   @media (hover: hover) { .pill button:hover { background: var(--fill); color: var(--ink); } }
-  .pill input { width: 3.2ch; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 500; text-align: end; }
-  @media (hover: hover) { .pill input:hover { background: var(--fill); } }
+  /* the page's field as wide as the digits it holds, in any face, on any platform (§6.4): its value drawn again, hidden, in the
+     field's own face sizes the box, and the input lies over it, filling it, its padding the field's own (a platform's text
+     field had its own: 1 px a side in WebKit, 2 in Chromium and Firefox) and no look of the platform's. A width of 3.2 ch had
+     held two digits on a desktop and cut a third everywhere (23.2 px of digits in 20.9 to 22.9 px), and cut a second on the
+     owner's iPhone */
+  .pill .field { position: relative; display: inline-block; height: 22px; padding-inline: 2px; border-radius: 6px; color: var(--ink); font-weight: 500; }
+  .pill .field > .digits { display: block; visibility: hidden; white-space: pre; line-height: 22px; }
+  .pill input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 2px; border: 0; border-radius: inherit; background: none; appearance: none; font-weight: 500; text-align: end; }
+  @media (hover: hover) { .pill .field:hover { background: var(--fill); } }
   /* being edited: the fill stays, the field's own sign of the focus under the pointer, where it has no ring */
-  .pill input:focus { background: var(--fill); }
+  .pill .field:focus-within { background: var(--fill); }
   .pill .of { padding-inline: 3px 5px; }
   /* the way back (BackCapsule.tsx, link previews' §3.7): one capsule in the pills' dress, 30 px, 12 px words of weight 500, a
      14 px arrow in ink-3; side by side at the document area's foot centre, 16 px up, moved with the area by the contents

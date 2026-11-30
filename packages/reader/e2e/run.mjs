@@ -11670,7 +11670,9 @@ await check(
       await page.waitForTimeout(100)
       const draft = await read()
       await page.keyboard.press('Escape')
-      const cut = [...rows, draft].filter((x) => x.digits > x.content + 0.01 || (x !== draft && x.over > 0) || x.of > 0)
+      // (the digits' advance in the field's own face against its content box; the scroll width beside it is read, not judged:
+      // WebKit's text field adds 2 px of the caret's room to it, its digits drawn whole where they fit, as a span draws them)
+      const cut = [...rows, draft].filter((x) => x.digits > x.content + 0.01 || x.of > 0)
       const by = Object.fromEntries(rows.map((x) => [x.value, x.pill]))
       const out = { rows, draft }
       assert(draft.value === '1188', `the draft ${JSON.stringify(draft)}`)
