@@ -459,6 +459,80 @@ describe('cropContent', () => {
     expect(z?.size(1).height).toBeCloseTo(59 + Math.ceil((128.75 * 4) / 3) + gap, 3)
     expect(z?.extent.height).toBeCloseTo(((43.58 + 128.75 + 1.17) * 4) / 3, 6)
   })
+  // ---------------------------------------------------------------- one language a card (docs/PDF-READER.md §20.7)
+  /** a section's window over pages 3 and 4 on the right, each page laid where `laid` holds it: the pages drawn by the composer
+   *  (`region`) and those drawn as arXiv's (`original`), at the crop and at a kept panel's redraw */
+  const overTwo = async (laid: Map<number, Page>) => {
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const s = stand({ laid: null, region: null, original: null })
+    s.lay.mockImplementation(async (n: number) => laid.get(n) ?? null)
+    s.region.mockImplementation(async () => seg())
+    s.original.mockImplementation(async () => seg())
+    const c = await cropContent(
+      RUNS,
+      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
+    )
+    const drawn = () => ({
+      region: s.region.mock.calls.map(([n]) => n),
+      original: s.original.mock.calls.map(([n]) => n),
+    })
+    return { s, c, drawn }
+  }
+  const both = () =>
+    new Map([
+      [3, laidOn(3, [[10, [72, 96.5, 545, 121]]])],
+      [4, laidOn(4, [[10, [72, 704, 541, 729.4]]])],
+    ])
+  it('the right, every page the target stands on laid: every part cut from the laid pages, none from the original', async () => {
+    const { c, drawn } = await overTwo(both())
+    expect(c?.kind).toBe('crop')
+    expect(drawn()).toEqual({ region: [3, 4], original: [] })
+  })
+  it('the right, one of its two pages lays none (its translation not arrived): every part is the original’s, none laid, its region the left’s (never a mix)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { c, drawn } = await overTwo(laid)
+    expect(c?.kind).toBe('crop')
+    expect(drawn()).toEqual({ region: [], original: [3, 4] })
+    // (the boxes the left cuts: page 3's laid extents read nowhere)
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const l = stand({ laid: null, region: null, original: null })
+    l.original.mockImplementation(async () => seg())
+    await cropContent(
+      RUNS,
+      { side: 'left', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      { ...l.deps, part: async (n: number) => parts.get(n) ?? null },
+    )
+    const boxes = (calls: unknown[][]) => calls.map(([n, b]) => [n, ...(b as number[]).map(r2)])
+    const { s } = await overTwo(laid)
+    expect(boxes(s.original.mock.calls)).toEqual(boxes(l.original.mock.calls))
+  })
+  it('the right, a target on one page not laid: the original', async () => {
+    const s = stand({ laid: null, region: seg(), original: seg() })
+    await cropContent(
+      FIG,
+      { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      s.deps,
+    )
+    expect(s.region).not.toHaveBeenCalled()
+    expect(s.original).toHaveBeenCalledTimes(1)
+  })
+  it('a crop drawn as the original is drawn again as the original at a kept panel’s zoom, though its pages are laid since; one drawn from the laid pages, from them (never swapped while open)', async () => {
+    const laid = both()
+    laid.delete(4)
+    const { s, c, drawn } = await overTwo(laid)
+    // (page 4's translation arrived and laid meanwhile)
+    laid.set(4, both().get(4)!)
+    await c!.zoom!.draw(2, new AbortController().signal)
+    expect(drawn()).toEqual({ region: [], original: [3, 4, 3, 4] })
+    expect(s.lay).toHaveBeenCalledTimes(2)
+    const t = await overTwo(both())
+    await t.c!.zoom!.draw(2, new AbortController().signal)
+    expect(t.drawn()).toEqual({ region: [3, 4, 3, 4], original: [] })
+  })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })
     const c = await cropContent(

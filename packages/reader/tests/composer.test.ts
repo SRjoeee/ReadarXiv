@@ -2104,6 +2104,63 @@ describe('a page laid and cut for a preview (link previews: lay, region)', () =>
     expect(w.composer.laid(4)).not.toBeNull()
     expect(await w.composer.lay(9, signal)).toBeNull()
   })
+  /** pages 1 (near) and 4 (far), page 4's member drawn in a face of its own (`z`) no page near asked */
+  const farFace = () => {
+    const loaded = new Set<string>()
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [4, partOf(4, [member(40, 4, 0, 'face:z')])],
+    ])
+    const faces = heldFaces(loaded)
+    const lay = waitingLay(loaded)
+    const w = world({ pages, lay, faces, ahead: 0 })
+    w.stack.setNear([1])
+    return { w, faces, lay }
+  }
+  it('a far page whose rows are all in and which waits for its faces alone: its faces asked through the one loader while the asker wants them, then laid and committed as any page; when it comes near, not laid again', async () => {
+    const { w, faces, lay } = farFace()
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    const ac = new AbortController()
+    const got = w.composer.lay(4, ac.signal)
+    await settle()
+    expect(faces.asked.at(-1)).toEqual(['z'])
+    // (the asker's demand: its signal)
+    expect(faces.wants.at(-1)?.()).toBe(true)
+    faces.load('z')
+    expect(await got).not.toBeNull()
+    expect(w.composer.laid(4)).not.toBeNull()
+    const calls = lay.calls,
+      lays = w.composer.probe().lays
+    w.stack.setNear([1, 4])
+    await settle()
+    expect(lay.calls).toBe(calls)
+    expect(w.composer.probe().lays).toBe(lays)
+    expect(w.composer.laid(4)).not.toBeNull()
+  })
+  it('a far page still waiting for rows answers none at once: no face asked for it (its translation has not arrived)', async () => {
+    const { w, faces } = farFace()
+    open(w, rowsOf('de', ['u10']))
+    await settle()
+    const asked = faces.asked.length
+    expect(await w.composer.lay(4, new AbortController().signal)).toBeNull()
+    expect(faces.asked.length).toBe(asked)
+    expect(w.composer.laid(4)).toBeNull()
+  })
+  it('the asker gone while its faces load (the pointer left the link): its demand ends, and the lay answers none once the load ends, committing nothing for it', async () => {
+    const { w, faces } = farFace()
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    const ac = new AbortController()
+    const got = w.composer.lay(4, ac.signal)
+    await settle()
+    const want = faces.wants.at(-1)
+    ac.abort()
+    expect(want?.()).toBe(false)
+    faces.load('z')
+    expect(await got).toBeNull()
+    expect(w.composer.laid(4)).toBeNull()
+  })
   it('a region copies what the right draws of a page inside a box, read through the stack: its pixels, its crops (from their copy while the page is parked), its translation; none of a page not laid', async () => {
     const w = world()
     w.stack.setNear([2])
