@@ -14275,6 +14275,34 @@ await check(
 )
 
 await check(
+  `finger: the page pill read out under a finger is read out to assistive technology too, its page and its count; on a fine pointer its field is named, its hidden copy not read twice (${browserName})`,
+  async () => {
+    const out = {}
+    for (const [name, touch] of [
+      ['coarse', true],
+      ['fine', false],
+    ]) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393, touch))
+      try {
+        await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+        await page.waitForTimeout(150)
+        out[name] = await page.locator('.pane[data-side="right"] .pill').ariaSnapshot()
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    const field = out.fine.match(/textbox "([^"]+)"/)?.[1] ?? null
+    assert(/\b10\b/.test(out.coarse) && /\/ 15/.test(out.coarse), `under a finger: ${JSON.stringify(out.coarse)}`)
+    assert(
+      field && /\/ 15/.test(out.fine) && !/text: 10\b/.test(out.fine),
+      `on a fine pointer: ${JSON.stringify(out.fine)}`,
+    )
+    return out
+  },
+)
+
+await check(
   `finger: the page pill on a fine pointer at 360 px keeps its arrows and its field, each a stop of the keyboard (${browserName})`,
   async () => {
     const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360, false))
