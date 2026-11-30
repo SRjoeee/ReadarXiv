@@ -10,8 +10,8 @@
 // `generation`).
 // Under a finger (the primary pointer coarse), where its host has a sheet (`PopoverSheet`: the reader's chrome, whose link
 // previews are one), it is that sheet instead: a native modal dialog at the thumb, its backdrop taking the dismissing tap so
-// that it acts on nothing under it (a popover's light dismiss let the tap open what was under it: the phone review of
-// 2026-11-30, finding 5), Escape and the system's back closing it, the focus held in it and given back to its button. One
+// that it acts on nothing under it (a popover's light dismiss lets the tap act on what is under it: PDF-READER §6.7),
+// Escape and the system's back closing it, the focus held in it and given back to its button. One
 // sheet at a time: a sheet opened while another is open replaces it (the reading options' language row), and the focus goes
 // back to the first one's button
 import {
@@ -226,7 +226,13 @@ export function Popover({
   }, [id, role, onOpenChange, onClosed, sheet])
   if (sheet)
     return createPortal(
-      <dialog ref={ref} id={id} aria-label={label} data-sheet="" className={`pop ${host.className} chrome ${className}`}>
+      <dialog
+        ref={ref}
+        id={id}
+        aria-label={label}
+        data-sheet=""
+        className={`pop ${host.className} chrome ${className}`}
+      >
         {children}
       </dialog>,
       host.container,

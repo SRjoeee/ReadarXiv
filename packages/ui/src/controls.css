@@ -67,7 +67,7 @@
      its targets (Popover's data-sheet: the reader's menus under a finger); a segment 44 tall by its hit area, across its own
      width (segments touch: no hit area may take a neighbour's), the first and the last grown outward to 44; a swatch 44 x 44
      by its hit area. The targets are the reader's chrome's (`.chrome`, `.pop[data-sheet]`): the popup and the settings page
-     are not drawn under a finger here. The search field's 16 px is every menu's (#724) */
+     are not drawn under a finger here. The search field's 16 px is every menu's */
   @media (pointer: coarse) {
     /* a touch screen's: set at 16 px and drawn at the menu's 13 (iOS Safari zooms the whole page when a field under 16 px takes
        the focus, and never back: better-typography's inputs at 16 px, its transform's recipe), scaled by 13 / 16 from its

@@ -344,7 +344,7 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
    A fine pointer meets none of it ----- */
 @media (pointer: coarse) {
   /* the zoom's value and its menu are not drawn: the pinch and the double tap are the zoom (§6.8), and a fixed percentage
-     means nothing on a screen of unknown width (the owner, 2026-11-30); the divider that grouped them goes with them. ⌘±
+     means nothing on a screen of unknown width (§6.1); the divider that grouped them goes with them. ⌘±
      stay with a keyboard */
   [data-zoom], [data-zoom] + .divider { display: none; }
   /* a display the host's window cannot show is not drawn (DisplaySwitch's data-off): its reason is a hover's tooltip, which
@@ -372,15 +372,15 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
   /* the page is read out, not typed (§6.4): the pill shows the page and the count, its field's hidden copy drawn as the
      page's digits, and the way back when there is one; its arrows and its field are not drawn, so that nothing in it that
-     does nothing takes the focus (the owner's removal of typing a page number; stepping by an arrow is a desk's idiom, and
-     the field was the door of iOS Safari's focus zoom). Its words 10 px from its ends, the way back's own padding where it
+     does nothing takes the focus (§6.4: stepping by an arrow is a desk's idiom, and the field was the door of iOS Safari's
+     focus zoom). Its words 10 px from its ends, the way back's own padding where it
      leads */
   .pill > button:not(.back), .pill input { display: none; }
   .pill .field > .digits { visibility: visible; }
   .pill { padding-inline: 8px 5px; }
   .pill[data-held] { padding-inline-start: 3px; }
   /* travel is the scroll indicator's (§6.5): its thumb a handle of 44 px from the pane's edge, taking a finger while it is
-     shown (the pane scrolling, today's rule) and while it is dragged, never at rest, where the pane's edge is the page's to
+     shown (the pane scrolling, §6.5's showing rule) and while it is dragged, never at rest, where the pane's edge is the page's to
      scroll; while dragged the page it stands at is read beside it, digits alone */
   .indicator { pointer-events: none; }
   .indicator[data-drag], .indicator[data-drag] i, .indicator[data-live]:not([data-zoomed]) i { pointer-events: auto; }
