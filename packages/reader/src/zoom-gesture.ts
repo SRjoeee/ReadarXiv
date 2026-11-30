@@ -50,9 +50,9 @@ export interface FollowedTouches {
  * The touches that come down on `el` followed to their end, whatever becomes of the element each came down on (§6.8). A touch's
  * events go to its target, the element it came down on, for the touch's whole life, even once that element has left the
  * document (Touch Events, Touch.target: "even if the touch point has since moved outside the interactive area of that element
- * or even been removed from the document"), where no ancestor hears them: the page under two fingers replaced while they were
- * down (the translation's page laid over the original's, a page drawn again) took the rest of the gesture, its end included,
- * from every reading on the pane and the document, and left its preview standing (staging, 2026-11-30). So each touch's end,
+ * or even been removed from the document"), where no ancestor hears them: a page laid or drawn again under the fingers (the
+ * translation's page over the original's) takes the rest of their gesture, its end included, from every reading on the pane or
+ * the document (PDF-READER §6.8). So each touch's end,
  * its cancel and, where asked, its moves are listened for on its own target and on the document (which hears them while the
  * target is in it, and where an engine that will not dispatch to a node out of the document sends them), each event told
  * once; and a touch the platform's own list of the fingers on the surface (any later touch event's `touches`) no longer holds
