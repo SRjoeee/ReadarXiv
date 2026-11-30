@@ -3,6 +3,7 @@
 
 // the control kit, and its one reading of the primary pointer
 export * from './coarse.ts'
+export * from './controls/backdrop.ts'
 export * from './controls/Button.tsx'
 export * from './controls/display-glyphs.ts'
 export * from './controls/Field.tsx'
