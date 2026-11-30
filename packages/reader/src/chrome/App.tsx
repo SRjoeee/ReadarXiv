@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { localeInUse, onLocale, reveal } from '@readarxiv/ui'
+import { coarsePointer, localeInUse, onLocale, onPointerChange, reveal } from '@readarxiv/ui'
 import type { ReaderController, Side } from './model.ts'
 import { type Appearance, applyAppearance, dimmed, themeOf, withoutTransitions } from './appearance.ts'
 import { FailureCard, OriginalCard } from './FailureCard.tsx'
@@ -32,6 +32,15 @@ export function App({ controller, parts }: { controller: ReaderController; parts
 }
 const subscribeLocale = (told: () => void) => onLocale(() => told())
 
+/**
+ * Whether a document area `width` px wide is too narrow for the two panes side by side (the design, §5): the one rule, the
+ * pointer read by the kit's one reading. Under a fine pointer under 840 px, where two pages side by side are too small to read
+ * and a mouse can widen its window; under a finger (the primary pointer coarse) under 720 px, two panes of 360 px, the
+ * narrowest the design serves one pane at: a finger cannot widen its screen, and it has the double tap and the pinch that make
+ * a narrow pane readable (§6.8)
+ */
+const narrowAt = (width: number): boolean => width < (coarsePointer() ? 720 : 840)
+
 function Page({ controller }: { controller: ReaderController }) {
   const { reason, probe, words } = useParts()
   const left = useRef<HTMLDivElement>(null)
@@ -52,15 +61,26 @@ function Page({ controller }: { controller: ReaderController }) {
   }))
   const doc = useRef<HTMLElement>(null)
   usePinch(controller, doc)
-  // a document area under 840 px shows the translation alone in side by side (the design, §5); the session applies it
+  // a document area too narrow for two panes shows the translation alone in side by side (the design, §5; narrowAt); the
+  // session applies it. Told as the area is laid out again, and as the primary pointer changes, at the width last laid out
   useEffect(() => {
     const el = doc.current
     if (!el) return
+    let width: number | null = null
+    const tell = () => {
+      if (width !== null) controller.setNarrow(narrowAt(width))
+    }
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) controller.setNarrow(entry.contentRect.width < 840)
+      if (!entry) return
+      width = entry.contentRect.width
+      tell()
     })
     observer.observe(el)
-    return () => observer.disconnect()
+    const off = onPointerChange(tell)
+    return () => {
+      observer.disconnect()
+      off()
+    }
   }, [controller])
   useLayoutEffect(() => {
     if (!left.current || !right.current) return

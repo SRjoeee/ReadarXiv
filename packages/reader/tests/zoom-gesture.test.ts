@@ -196,6 +196,23 @@ describe('readTouchZoom: two fingers, their spread and their midpoint', () => {
     expect(t.start).toHaveBeenCalledTimes(1)
   })
 
+  it("a pinch ended leaves nothing on the reading's own signal: what it added there goes with its end", () => {
+    const t = setUp()
+    const add = vi.spyOn(t.ac.signal, 'addEventListener')
+    for (let k = 0; k < 3; k++) {
+      t.down(1, 100, 100)
+      t.down(2, 200, 100)
+      t.move({ 2: [220, 100] })
+      t.up(2)
+      t.up(1)
+    }
+    expect(t.end).toHaveBeenCalledTimes(3)
+    const kept = add.mock.calls.filter(
+      ([type, , o]) => type === 'abort' && !(typeof o === 'object' && o?.signal?.aborted),
+    )
+    expect(kept).toEqual([])
+  })
+
   it('its signal takes every listener away', () => {
     const t = setUp()
     t.ac.abort()
