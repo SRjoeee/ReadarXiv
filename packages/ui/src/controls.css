@@ -46,10 +46,11 @@
   /* a touch screen's: set at 16 px and drawn at the menu's 13 (iOS Safari zooms the whole page when a field under 16 px takes
      the focus, and never back: better-typography's inputs at 16 px, its transform's recipe), scaled by 13 / 16 from its
      top-left corner, its box, its padding, its corners and its ring grown by the inverse and its margins taking back what
-     it grew, so that it is drawn and laid out where and as it is under a mouse; its own width none of the menu's (contain), which
-     WebKit had widened by the 16 px field's own */
+     it grew, so that it is drawn and laid out where and as it is under a mouse; its own width none of the menu's, which the
+     16 px field's own had widened (WebKit; Chromium with Linux's faces): a width of 0 grown to the menu's by its minimum, a
+     share of the menu's width once it is laid out, and contain */
   @media (pointer: coarse) {
-    .pop .search { contain: inline-size; width: calc(100% / 0.8125); height: calc(30px / 0.8125); margin-block-end: calc(4px + 30px - 30px / 0.8125); margin-inline-end: calc(100% - 100% / 0.8125); padding: 0 calc(10px / 0.8125); border-radius: calc(8px / 0.8125); font-size: 16px; outline-width: calc(2px / 0.8125); transform: scale(0.8125); transform-origin: 0 0; }
+    .pop .search { contain: inline-size; width: 0; min-width: calc(100% / 0.8125); height: calc(30px / 0.8125); margin-block-end: calc(4px + 30px - 30px / 0.8125); margin-inline-end: calc(100% - 100% / 0.8125); padding: 0 calc(10px / 0.8125); border-radius: calc(8px / 0.8125); font-size: 16px; outline-width: calc(2px / 0.8125); transform: scale(0.8125); transform-origin: 0 0; }
   }
   /* a row's words 10 px in, on the search field's words, and the check's slot 10 px from its end (PDF-READER §6.7):
      the same inset at both ends, the same in every menu */

@@ -209,10 +209,11 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   /* a touch screen's: set at 16 px, drawn at the pill's 12 (iOS Safari zooms the whole page when a field under 16 px takes the
      focus, and never back: better-typography's inputs at 16 px, its transform's recipe). Scaled by 12 / 16 about its end, its
      box, its padding and its ring grown by the inverse, so that it is drawn where and as it is under a mouse; the field draws
-     its fill, and its hidden copy at 12 px its width. Its digits from the field's start: the face's 16 px digits scaled stand
-     a third of a pixel narrower or wider than its 12 px ones (SF Pro, measured), their start where the copy's is */
+     its fill, and its hidden copy at 12 px its width. Its digits from the field's start, their room to the field's end: a
+     face's 16 px digits scaled are not its 12 px ones (SF Pro a third of a pixel narrower; Linux's faces 0.02 px wider over
+     three digits, measured), their start where the copy's is, none of their ink past the field's box */
   @media (pointer: coarse) {
-    .pill input { inset: 0 0 auto auto; width: calc(100% / 0.75); height: calc(100% / 0.75); padding-inline: calc(2px / 0.75); font-size: 16px; outline-width: calc(2px / 0.75); transform: scale(0.75); transform-origin: 100% 0; }
+    .pill input { inset: 0 0 auto auto; width: calc(100% / 0.75); height: calc(100% / 0.75); padding-inline: calc(2px / 0.75) 0; font-size: 16px; outline-width: calc(2px / 0.75); transform: scale(0.75); transform-origin: 100% 0; }
   }
   .pill .of { padding-inline: 3px 5px; }
   /* the way back (BackCapsule.tsx, link previews' §3.7): one capsule in the pills' dress, 30 px, 12 px words of weight 500, a
