@@ -600,11 +600,13 @@ export function createPanes(o: PanesOptions): Panes {
   const widths = observe(new ResizeObserver(readShown))
   for (const s of sides) widths.observe(s.container)
   /**
-   * Each pane's place as it last stood: the height whose reading line it stands at and the pane's scroll, where its place was
-   * put (putAtPlace) or the pane scrolled (its scroll event: the height its last layout gave, `heightNow`, no layout read in a
-   * scroll). Read by the place's one reader (readingPlace): where the pane's height is another (inside a resize, which the
-   * browser lays out at the new height before any code of the reader runs, holding the scroll within the pane's new end, whose
-   * scroll event comes after) the place is read as it stood, the place the reader was at before the resize (§11.7)
+   * Each pane's place as it last stood: the pane's height and its scroll, where its place was put (putAtPlace) or the pane
+   * scrolled (its scroll event: the height its last layout gave, `heightNow`, no layout read in a scroll), and as the pane
+   * stands once a resize of it is handled (the refit's observer, whatever it laid: its first observation seeds it). Read by the
+   * place's one reader (readingPlace): where the pane's height is another (inside a resize, which the browser lays out at the
+   * new height before any code of the reader runs, holding the scroll within the pane's new end, whose scroll event comes
+   * after) the place is read as it stood, the place the reader was at before the resize (§11.7); once the resize is handled,
+   * the pane as it is
    */
   const placedAt = new Map<PaneSide, { height: number; top: number }>()
   /** the page at `y` (the pane's scroll coordinates), read off its kept places as pageAt reads the layout */
@@ -874,12 +876,15 @@ export function createPanes(o: PanesOptions): Panes {
   followTouches(document.documentElement, (e, how) => how !== 'start' && follower.touches(e.touches.length), signal)
   const refit = observe(
     new ResizeObserver((entries) => {
-      if (!laid || relaying || preview || typeof zoomChosen !== 'string') return
-      for (const { target } of entries) {
-        const s = target === L.container ? L : target === R.container ? R : null
-        if (!s || !shown(s) || (s === R && shown(L))) continue
-        scaled(() => fitShown(zoomChosen as Exclude<Zoom, number>))
-      }
+      const resized = entries.map(({ target }) => (target === L.container ? L : target === R.container ? R : null))
+      if (laid && !relaying && !preview && typeof zoomChosen === 'string')
+        for (const s of resized) {
+          if (!s || !shown(s) || (s === R && shown(L))) continue
+          scaled(() => fitShown(zoomChosen as Exclude<Zoom, number>))
+        }
+      // (the resize handled, whatever it laid, a fixed zoom's included: each pane's place is the pane as it now is, so that
+      // no later reading, a zoom's or a jump's, takes it for a resize under way)
+      for (const s of resized) if (s) placedAt.set(s, { height: s.container.clientHeight, top: s.container.scrollTop })
     }),
   )
   for (const s of sides) refit.observe(s.container)
@@ -1244,7 +1249,8 @@ export function createPanes(o: PanesOptions): Panes {
       h = place.page ? pageHeight(s, place.page) : 0
     if (top != null && h) follower.put(c, top + place.at * h - lineHeight * readingLine)
     else follower.put(c, place.doc * (c.scrollHeight - c.clientHeight))
-    placedAt.set(s, { height: lineHeight, top: c.scrollTop })
+    // (the pane as it now is: a place put where it was read, at the line of the height before, stands at no resize under way)
+    placedAt.set(s, { height: c.clientHeight, top: c.scrollTop })
   }
   function placesNow() {
     if (!laid) return null
