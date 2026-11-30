@@ -616,8 +616,8 @@ export function fileName(id: string, which: ExportForm | 'original', lang: strin
 }
 
 export interface ReaderController {
-  /** false where the reader the controller opens reads no finger (no pinch of its own, no double tap, no text fit): today's
-   *  session, the extension's way back, which goes with it. The chrome's finger form is then not drawn (mount.tsx, App.tsx
+  /** false where the reader the controller opens reads no finger (no pinch of its own, no double tap, no text fit): the
+   *  extension's way back, its rollback build's session, which goes with it. The chrome's finger form is then not drawn (mount.tsx, App.tsx
    *  narrowAt, PagePill), and a finger meets the fine pointer's chrome (PDF-READER §5). Absent, the reader reads one */
   readonly fingers?: false
   getState(): ReaderState
@@ -672,8 +672,8 @@ const NO_PAPER: Partial<ReaderState> = { noPaper: true, phase: 'ready', availabl
  * first read of the preferences, made before the first paint and not waiting for the session: the chrome is drawn with what
  * the store holds from its first frame. A read that did not answer in the time the page gave it (`prefs` null) paints the
  * defaults (`DEFAULTS`), and so does one whose value cannot be read: both said to be unreadable (S-R-21). Without `first`
- * nothing is known until the session says. `fingers`: false where the session `open` makes reads no finger (today's, the way
- * back: ReaderController `fingers`)
+ * nothing is known until the session says. `fingers`: false where the session `open` makes reads no finger (the extension's
+ * way back: ReaderController `fingers`)
  */
 export function createController({
   open,

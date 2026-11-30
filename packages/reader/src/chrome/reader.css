@@ -343,7 +343,7 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
    (Modern Web Guidance's form-factor-adaptation: touch targets for the input, media queries for what a container cannot know).
    A fine pointer meets none of it ----- */
 @media (pointer: coarse) {
-  /* drawn only where the reader behind the chrome reads a finger: over today's session (the way back), which reads none, the
+  /* drawn only where the reader behind the chrome reads a finger: over the extension's way back, which reads none, the
      chrome is the fine pointer's at every pointer (mount.tsx's `data-axt-no-fingers` on the root, the controller's `fingers`;
      §5). `:where()`, so that the rules keep their own specificity; this wrapper goes with the way back */
   :where(:root:not([data-axt-no-fingers])) {
