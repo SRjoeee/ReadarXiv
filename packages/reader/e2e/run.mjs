@@ -2526,6 +2526,8 @@ async function openRead(key, viewport, rate, o = {}, held = false) {
       gateBound: at('gateBound'),
     }
     if (!held) opens[`${key}@${rate}x${LINK ? `@${LINK.latency},${LINK.bytesPerS / 1024}` : ''}`] = out
+    // (the hold itself: the code never in while its chunk is held, else the chunk's name moved and the rows read nothing held)
+    else assert(out.codeIn === null, `the layer's code came in while held (CODE_CHUNK): ${JSON.stringify(out)}`)
     return out
   } finally {
     await context.close()
