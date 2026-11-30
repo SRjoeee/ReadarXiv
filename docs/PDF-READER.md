@@ -430,8 +430,9 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   page by an arrow is a desk's idiom, and the field was the door of iOS Safari's focus zoom: a field under 16 px that takes
   the focus zooms the whole page and never back (the phone review, finding 3). Its words stand 10 px from its ends, the way
   back's own padding where it leads. Travel is the scroll indicator's (§6.5). A fine pointer keeps the arrows and the field.
-  (Before this, on #724, the field under a finger was set at 16 px and drawn at 12 by better-typography's transform recipe;
-  with no field there, the rule went with it. The language list's search keeps it, §6.7.)
+  (Before this, on #724, the field under a finger was set at 16 px and drawn at 12 by better-typography's transform recipe,
+  its digits from its start with the room to its end: Linux's 16 px digits scaled had cut three by 0.02 px on the hosted run.
+  With no field there, the rule went with it. The language list's search keeps it, §6.7.)
 - **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
   middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
   joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
@@ -710,8 +711,10 @@ The states are §8's.
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
   into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
   2026-11-30, finding 3; better-typography's transform recipe, the look kept, never the viewport's zoom capped): a tap on it
-  zoomed iOS Safari's whole page. Measured (the harness, Chromium and WebKit with touch): the computed size 16 px, the
-  surface's height and the ink within its surface as a mouse's screen draws them, within 0.5 and 1 px. The extension's popup and settings page
+  zoomed iOS Safari's whole page. Its own width is none of the menu's there (a width of 0 grown to the menu's by its minimum):
+  the 16 px field's own had widened the menu, in WebKit and in Chromium with Linux's faces, by 10 to 13 px. Measured (the
+  harness, Chromium and WebKit with touch): the computed size 16 px, the surface's height and the ink within its surface as a
+  mouse's screen draws them, within 0.5 and 1 px. The extension's popup and settings page
   draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
 - A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
   made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
@@ -752,7 +755,13 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   on the document area, exactly two (a third ends the zoom, as either lifting does), each move a factor of their spread's
   ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
   { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
-  anew). Over the interface (the toolbar, the contents, a capsule) nothing reads them and nothing zooms (the lead's ruling).
+  anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
+  that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
+  preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at
+  each of the browser's scroll events). No release of fingers two of which have been down is a tap: a pinch's planted
+  finger lifted first had levelled the other pane to it (the review of #724).
   **Why touch events.** iOS Safari, Chrome and Firefox for Android all send them, and none cancels them as it pans; a pointer
   is cancelled once the browser has begun anything (Chromium's own touches: a finger that scrolled before the second came
   down got `pointercancel` and one `pointermove` in all, while its twelve two-finger touchmoves all came). WebKit's gesture

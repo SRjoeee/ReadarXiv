@@ -50,8 +50,11 @@ export function usePinch(controller: ReaderController, doc: RefObject<HTMLElemen
     readTouchZoom(
       el,
       {
+        // (over the pages alone, the pane's scroller: over its pill or its scroll indicator, the pane's own interface, two
+        // fingers zoom nothing)
         start(x, y, target) {
-          const pane = (target as Element | null)?.closest?.<HTMLElement>('.pane')
+          const pages = (target as Element | null)?.closest?.('.viewerContainer')
+          const pane = pages?.closest<HTMLElement>('.pane')
           touch = pane ? { side: pane.dataset.side as Side, at: [x, y] } : null
           origin = [x, y]
         },
