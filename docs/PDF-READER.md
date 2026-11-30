@@ -15108,9 +15108,12 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   every part of the card is the laid pages' drawing: the composer's `region` (its page view's pixels, its crops and its SVG
   copied). Where any one is not (a row of it still to come: its translation has not arrived; or the page is the original's
   by the rule, settled, or the translation is not shown), the card is the original, whole: every part arXiv's drawing, cut as
-  the left cuts it. "Arrived" is the one fact the page itself goes by: its lay waits for no row. Never a mix of the two in one
-  card; decided once a crop and never swapped while it is open (a kept panel's redraws are drawn as it was: its pages laid
-  since, or let go, change nothing in it); a later hover shows what is true then. No second lay, no cache, no timer and no
+  the left cuts it, decided by the first page that lays none: the other pages' waits are let go then (a card never waits for
+  faces it will not draw). "Arrived" is the one fact the page itself goes by: its lay waits for no row. Never a mix of the
+  two in one card; decided once a crop and never swapped while it is open: a kept panel's redraws are drawn as it was, the
+  original's as arXiv's though its pages are laid since, the translation's from the laid pages of its generation, each laid
+  again where it was let go since (a row stated again otherwise, the keep's bound), never another generation's (another
+  target, the toggles: the panel keeps what it shows; two reviewers on #723); a later hover shows what is true then. No second lay, no cache, no timer and no
   state of the card's own: a page laid for a card is the work that page needs when the reader reaches it, which then lays it
   no more. Before (the owner's shots on staging, 2026-11-30, 1706.03762v7 in Chinese): each part chose for itself, so that
   section 3.2's card from page 2 showed page 3's part translated and page 4's English, a subsection's heading among it, and

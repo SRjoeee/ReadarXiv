@@ -170,6 +170,7 @@ export interface CropDeps {
   composer(): {
     lay(n: number, signal: AbortSignal): Promise<Page | null>
     region(n: number, box: Box, scale: number, signal: AbortSignal): Promise<HTMLElement | null>
+    generation(): number
   } | null
   part(n: number): Promise<Part | null>
   /** arXiv's drawing of a region of page n at a scale (the left's own canvas, else a fresh drawing); null where none can be had */
@@ -185,28 +186,31 @@ export async function cropContent(
   o: { side: Side; max: { width: number; height: number }; sheet: boolean; signal: AbortSignal },
   d: CropDeps,
 ): Promise<PreviewContent | null> {
-  // (each page the target stands on: on the right laid where it can be, its region read once it is (the extents are its
-  // lay's); its part on either pane, whose lines tell a seam)
+  // (each page the target stands on: its part on either pane, whose lines tell a seam; on the right laid where it can be, its
+  // region read once it is (the extents are its lay's). One language: the laid pages' drawing where every page lays, else
+  // the original whole, cut as the left cuts it, decided by the first page that lays none: the others' waits let go then)
   const pages = [...new Set([t[2], ...(t.length === 7 ? [t[5]] : [])])]
   const c = o.side === 'right' ? d.composer() : null
-  const read = new Map(
-    await Promise.all(
-      pages.map(
-        async (n) =>
-          [
-            n,
-            {
-              laid: c ? await c.lay(n, o.signal).catch(() => null) : null,
-              part: await d.part(n).catch(() => null),
-            },
-          ] as const,
-      ),
-    ),
-  )
+  const gen = c?.generation()
+  const parts = Promise.all(pages.map(async (n) => [n, await d.part(n).catch(() => null)] as const))
+  const lays = new AbortController()
+  const stop = () => lays.abort()
+  o.signal.addEventListener('abort', stop, { once: true })
+  const laid = new Map<number, Page>()
+  const all = await new Promise<boolean>((done) => {
+    if (!c) return done(false)
+    for (const n of pages)
+      void c
+        .lay(n, lays.signal)
+        .catch(() => null)
+        .then((p) => (p ? laid.set(n, p).size === pages.length && done(true) : done(false)))
+  })
+  stop()
+  o.signal.removeEventListener('abort', stop)
+  const part = new Map(await parts)
   if (o.signal.aborted) return null
-  // (one language: the laid pages' drawing where every page is laid, else the original whole, cut as the left cuts it)
-  const laidBy = c && pages.every((n) => read.get(n)?.laid) ? c : null
-  const r = regionOf(t, (n) => ({ laid: laidBy && (read.get(n)?.laid ?? null), part: read.get(n)?.part ?? null }))
+  const laidBy = all ? c : null
+  const r = regionOf(t, (n) => ({ laid: (laidBy && laid.get(n)) ?? null, part: part.get(n) ?? null }))
   const segs: [number, Box][] = [[r.page, r.box], ...(r.next ? [r.next] : [])]
   const seam = r.seam ?? 0
   const w = Math.max(...segs.map(([, b]) => b[2] - b[0])),
@@ -233,8 +237,18 @@ export async function cropContent(
   const label = d.label(t)
   /** the crop at scale `at` from the same segments: null where any of it cannot be drawn */
   const drawAt = async (at: number, signal: AbortSignal): Promise<HTMLElement | null> => {
+    // (drawn as it was: from the laid pages of its generation, each laid again where it was let go since (a row stated again
+    // otherwise, the keep's bound), as a page coming near is; another generation's never)
+    if (laidBy && laidBy.generation() !== gen) return null
     const drawn = await Promise.all(
-      segs.map(([p, b]) => (laidBy ? laidBy.region(p, b, at, signal).catch(() => null) : d.original(p, b, at, signal))),
+      segs.map(([p, b]) =>
+        laidBy
+          ? laidBy
+              .lay(p, signal)
+              .then((l) => (l ? laidBy.region(p, b, at, signal) : null))
+              .catch(() => null)
+          : d.original(p, b, at, signal),
+      ),
     )
     if (signal.aborted || drawn.some((x) => !x)) return null
     const crop = document.createElement('div')
