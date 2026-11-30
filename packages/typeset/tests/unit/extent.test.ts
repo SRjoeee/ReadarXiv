@@ -176,6 +176,37 @@ describe('layPage states each laid member’s extent', () => {
     expect(Math.max(...boxes.map((b) => b[2]))).toBeCloseTo(e[2], 9)
     expect(Math.max(...boxes.map((b) => b[3]))).toBeCloseTo(e[3], 9)
   })
+  it('each laid line’s extent, in its lines’ order: what that line draws, edge for edge; the member’s extent their union (a preview’s seam reads a line by its own)', () => {
+    const p = layPage(
+      part([member({ els: [cite] })]),
+      rowsOf([
+        row([
+          { t: 'text', s: 'Ein Satz mit ' },
+          { t: 'el', id: '5' },
+          { t: 'text', s: ' darin, der weiter und weiter läuft, bis die Zeile bricht und noch eine kommt.' },
+        ]),
+      ]),
+      rules,
+      metrics,
+    )
+    const [m] = p.members
+    const le = m!.lineExtents!
+    expect(m!.lines.length).toBeGreaterThan(1)
+    expect(le.length).toBe(m!.lines.length)
+    m!.lines.forEach(([y, , , items], i) => {
+      const boxes = items
+        .filter((it) => !('s' in it && /^\s*$/.test(it.s) && !('src' in it)))
+        .map((it) => drawnBox(it, y))
+      const b = le[i]!
+      expect(Math.min(...boxes.map((x) => x[1]))).toBeCloseTo(b[1], 9)
+      expect(Math.max(...boxes.map((x) => x[3]))).toBeCloseTo(b[3], 9)
+      expect(Math.min(...boxes.map((x) => x[0]))).toBeCloseTo(b[0], 9)
+      expect(Math.max(...boxes.map((x) => x[2]))).toBeCloseTo(b[2], 9)
+    })
+    const e = m!.extent!
+    expect(Math.min(...le.map((b) => b![1]))).toBeCloseTo(e[1], 9)
+    expect(Math.max(...le.map((b) => b![3]))).toBeCloseTo(e[3], 9)
+  })
   it('a member not laid has no extent (its rows ended without its own; a page that waits)', () => {
     expect(layPage(part([member()]), rowsOf([], true), rules, metrics).members[0]!.extent).toBeUndefined()
     expect(layPage(part([member()]), rowsOf([]), rules, metrics).members[0]!.extent).toBeUndefined()

@@ -23,8 +23,9 @@
 // The translation is the original's words, each written backwards (the same letters: the same width in the same face), with a
 // word put before some units' text so that their elements move; its rows are the translate package's Result shape. The
 // reader dump (the baseline's dump spec §4) is laid by a greedy breaker over Helvetica's widths on
-// the member's own lines, then the room below, the size stepped down to fit: the stand-in of lane L3's typesetter, which the
-// reader's converter turns into `Page`s exactly as it turns the baseline's own dumps.
+// the member's own lines (on each page it stands on: a paragraph TeX broke over a page or a column goes on there), then the room
+// below its last, the size stepped down to fit: the stand-in of lane L3's typesetter, which the reader's converter turns into
+// `Page`s exactly as it turns the baseline's own dumps.
 //   node --import tsx lab/pdf/reader-fixtures/make.mjs [--check] [--only=<paper>]
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -199,6 +200,70 @@ const PAPERS = {
           { at: 6, s: '2', kind: 'cite', src: '\\cite{b}', links: [['2', 'cite.b']] },
         ] },
         { point: 'be6' },
+      ] },
+    ],
+  },
+  // (a section's window joined over a break, every way TeX breaks one: a heading near a page's foot whose paragraph ends there
+  // on TeX's text block bottom (its last baseline the frame's foot) and the next page's body opening with a new paragraph under
+  // a float TeX set at the top (\@makecol's top list, outside the body's bracket: \textfloatsep between); a heading whose
+  // paragraph goes on over the page break; one whose paragraph goes on over a column break, the next column's body on the same
+  // page. Each linked from the first page)
+  's6-seams': {
+    id: '2600.00014', version: 1,
+    note: "A section's window that runs on, each way TeX breaks one: section 2's paragraph ends on page 1's foot and page 2 opens with a table at its top (outside the column's body) and a new paragraph under it; section 3's paragraph goes on from page 2's foot to page 3; section 4's from the foot of page 4's left column to its right column. Each linked from page 1.",
+    tex: { frames: [
+      { block: [72, 540], columns: [[72, 540]], foot: 100 },
+      { block: [72, 540], columns: [[72, 540]], foot: 100 },
+      { block: [72, 540], columns: [[72, 540]], foot: 100 },
+      { block: [72, 540], columns: [[72, 300], [312, 540]], foot: 100 },
+    ] },
+    dests: {
+      'section.2': [1, 72, 132],
+      'section.3': [2, 72, 144],
+      'section.4': [4, 72, 144],
+    },
+    pages: [
+      { size: [612, 792], blocks: [
+        { point: 'bs1' },
+        { u: 'h1', kind: 'heading', font: 'HB', size: 12, x: 72, y: 720, w: 468, label: '1', text: 'Seams' },
+        { u: 'p1', kind: 'para', size: 10, x: 72, y: 700, w: 468, lead: 12, text: words(40, 3), els: [
+          { at: 6, s: '2', kind: 'ref', src: '\\ref{sec:float}', dest: 'section.2' },
+          { at: 14, s: '3', kind: 'ref', src: '\\ref{sec:page}', dest: 'section.3' },
+          { at: 22, s: '4', kind: 'ref', src: '\\ref{sec:column}', dest: 'section.4' },
+        ] },
+        { u: 'p2', kind: 'para', size: 10, x: 72, y: 640, w: 468, lead: 12, text: words(200, 7) },
+        { u: 'h2', kind: 'heading', font: 'HB', size: 12, x: 72, y: 120, w: 468, label: '2', text: 'A Float Between' },
+        { u: 'p3', kind: 'para', size: 10, x: 72, y: 100, w: 468, lead: 12, text: words(9, 2) },
+        { point: 'be1' },
+      ] },
+      { size: [612, 792], blocks: [
+        { point: 'fs1' },
+        { u: 'tab1', kind: 'caption', float: 'table', size: 9, x: 150, y: 730, w: 312, lead: 10.8, label: 'Table 1:', text: words(12, 17) },
+        { rules: [[150, 720, 462], [150, 702, 462], [150, 660, 462]] },
+        { point: 'fe1' },
+        { point: 'bs2' },
+        { u: 'p4', kind: 'para', size: 10, x: 72, y: 630, w: 468, lead: 12, runIn: { u: 'r4', text: 'Residue.' }, text: words(60, 11) },
+        { u: 'p5', kind: 'para', size: 10, x: 72, y: 560, w: 468, lead: 12, text: words(120, 5) },
+        { u: 'h3', kind: 'heading', font: 'HB', size: 12, x: 72, y: 132, w: 468, label: '3', text: 'A Paragraph Going On' },
+        { u: 'p6', kind: 'para', size: 10, x: 72, y: 112, w: 468, lead: 12, text: words(30, 0) },
+        { point: 'be2' },
+      ] },
+      { size: [612, 792], blocks: [
+        { point: 'bs3' },
+        { u: 'p6', kind: 'para', size: 10, x: 72, y: 720, w: 468, lead: 12, text: words(30, 29) },
+        { u: 'p7', kind: 'para', size: 10, x: 72, y: 670, w: 468, lead: 12, text: words(120, 3) },
+        { point: 'be3' },
+      ] },
+      { size: [612, 792], blocks: [
+        { point: 'bs4' },
+        { u: 'p8', kind: 'para', size: 10, x: 72, y: 720, w: 228, lead: 12, text: words(100, 1) },
+        { u: 'h4', kind: 'heading', font: 'HB', size: 12, x: 72, y: 132, w: 228, label: '4', text: 'A Column Break' },
+        { u: 'p9', kind: 'para', size: 10, x: 72, y: 112, w: 228, lead: 12, text: words(16, 13) },
+        { point: 'be4' },
+        { point: 'bs5' },
+        { u: 'p9', kind: 'para', size: 10, x: 312, y: 720, w: 228, lead: 12, text: words(30, 21) },
+        { u: 'p10', kind: 'para', size: 10, x: 312, y: 640, w: 228, lead: 12, text: words(80, 6) },
+        { point: 'be5' },
       ] },
     ],
   },
@@ -532,13 +597,13 @@ function layMember(m, row, els, widthOf) {
     }
   }
   walk(row.content)
-  const lines = m.lines.filter(l => l[0] === m.lines[0][0])
-  const page = lines[0][0]
+  // (its own lines on every page it stands on, in order: a paragraph TeX broke over a page or a column goes on in its lines there)
+  const lines = m.lines
   for (let k = 1; k >= 0.7; k -= 0.05) {
     const size = r2(m.style.size * k), lead = r2(m.lead * k), sp = widthOf(' ', size)
     const out = []
     let li = 0, line = [], x = null
-    const slot = i => (i < lines.length ? { base: lines[i][4], m0: lines[i][7], m1: lines[i][8] } : { base: r2(lines.at(-1)[4] - (i - lines.length + 1) * lead), m0: lines.at(-1)[7], m1: lines.at(-1)[8] })
+    const slot = i => (i < lines.length ? { page: lines[i][0], base: lines[i][4], m0: lines[i][7], m1: lines[i][8] } : { page: lines.at(-1)[0], base: r2(lines.at(-1)[4] - (i - lines.length + 1) * lead), m0: lines.at(-1)[7], m1: lines.at(-1)[8] })
     let ok = true
     for (const t of toks) {
       const tw = t.el ? r2(t.ink[3] - t.ink[1]) : widthOf(t.w, size)
@@ -559,7 +624,7 @@ function layMember(m, row, els, widthOf) {
     const last = out.at(-1)
     if (last && last.base < lines.at(-1)[4] - (m.room.below ?? 0) + 0.01 - 0.0001 && out.length > lines.length) ok = false
     if (!ok) continue
-    return { page, size, lead: r2(lead / m.lead), lines: out }
+    return { size, lead: r2(lead / m.lead), lines: out }
   }
   return null
 }
@@ -602,8 +667,8 @@ async function make(name, paper) {
       const text = l => l.items.map(it => (it.el ? '￼' : it.w)).join(' ')
       dumpUnits.push({
         id: m.text, ord: m.ord, kind: m.kind, size: laid.size, leading: laid.lead,
-        lines: laid.lines.map(l => ({ page: laid.page, x0: l.items[0].x, x1: r2(l.items.at(-1).x + (l.items.at(-1).el ? l.items.at(-1).ink[3] - l.items.at(-1).ink[1] : widthOf(l.items.at(-1).w, laid.size))), baseline: l.base, text: text(l) })),
-        elements: laid.lines.flatMap(l => l.items.filter(it => it.el).map(it => ({ k: Number(it.el), page: laid.page, x0: it.x, x1: r2(it.x + it.ink[3] - it.ink[1]), top: r2(l.base + it.ink[4] - it.ink[5]), bottom: r2(l.base - (it.ink[5] - it.ink[2])) }))),
+        lines: laid.lines.map(l => ({ page: l.page, x0: l.items[0].x, x1: r2(l.items.at(-1).x + (l.items.at(-1).el ? l.items.at(-1).ink[3] - l.items.at(-1).ink[1] : widthOf(l.items.at(-1).w, laid.size))), baseline: l.base, text: text(l) })),
+        elements: laid.lines.flatMap(l => l.items.filter(it => it.el).map(it => ({ k: Number(it.el), page: l.page, x0: it.x, x1: r2(it.x + it.ink[3] - it.ink[1]), top: r2(l.base + it.ink[4] - it.ink[5]), bottom: r2(l.base - (it.ink[5] - it.ink[2])) }))),
       })
     }
   })

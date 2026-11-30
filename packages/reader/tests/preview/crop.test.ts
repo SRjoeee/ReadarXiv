@@ -1,12 +1,20 @@
 // A crop's region on each pane (preview/crop.ts regionOf; link previews' §3.2, L12): the target's box on A on the left and on a
 // right page not laid; on a laid right page, that box widened by the extent of every member laid there whose lines on A stand
 // inside it (a float's translated caption, longer than the original's); a section's window runs on to the next page and fades
-// at its foot (the one fade); a figure, a table, a display never fade. And the content made of it (contentOf over stand-ins):
-// a far right page warmed (laid and drawn off the view) before it is cut; a crop that cannot be drawn shows no preview.
+// at its foot (the one fade); a figure, a table, a display never fade. A section's window joined over a break (docs/PDF-READER.md
+// §20.7, the seam): each part holds its lines whole as the pane draws them, and the two parts stand as their lines would in one
+// column. And the content made of it (contentOf over stand-ins): a far right page warmed (laid and drawn off the view) before
+// it is cut; a crop that cannot be drawn shows no preview.
 import type { Part, Placed, Target } from '@readarxiv/format'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page } from '../../src/compose/page.ts'
 import { cropContent, regionOf } from '../../src/preview/crop.ts'
+
+/** what regionOf reads of page `n` alone: its laid Page and its part; nothing of any other page */
+const only =
+  (n: number, laid: Page | null, part: Part | null) =>
+  (q: number): { laid: Page | null; part: Part | null } =>
+    q === n ? { laid, part } : { laid: null, part: null }
 
 const FIG: Target = ['"figure.1"', 'float', 3, 4, [72, 400, 540, 700]]
 const SEC: Target = ['"section.2"', 'heading', 3, 9, [72, 60, 300, 140], 4, [72, 700, 300, 740]]
@@ -58,7 +66,7 @@ const laid = (extent: [number, number, number, number]): Page => ({
 
 describe('regionOf', () => {
   it('the right’s region of a laid float widens by its translated caption’s extent', () => {
-    const r = regionOf(FIG, 'right', laid([60, 380, 560, 420]), part)
+    const r = regionOf(FIG, 'right', only(3, laid([60, 380, 560, 420]), part))
     expect(r.box).toEqual([60, 380, 560, 700])
     expect(r.fade).toBe(false)
   })
@@ -68,20 +76,246 @@ describe('regionOf', () => {
     const tight: Target = ['"figure.1"', 'float', 3, 4, [72, 400, 540, 700]]
     const cap = placed(4, [line(410, 100, 500), line(400, 100, 300)])
     const p: Part = { ...part, flows: [[cap, para]] }
-    const r = regionOf(tight, 'right', laid([100, 396, 500, 420]), p)
+    const r = regionOf(tight, 'right', only(3, laid([100, 396, 500, 420]), p))
     expect(r.box[1]).toBe(396)
   })
   it('a page not laid crops the target’s box alone, and so does the left', () => {
-    expect(regionOf(FIG, 'right', null, part).box).toEqual(FIG[4])
-    expect(regionOf(FIG, 'left', laid([60, 380, 560, 420]), part).box).toEqual(FIG[4])
+    expect(regionOf(FIG, 'right', only(3, null, part)).box).toEqual(FIG[4])
+    expect(regionOf(FIG, 'left', only(3, laid([60, 380, 560, 420]), part)).box).toEqual(FIG[4])
   })
   it('a section runs on to the next page and fades', () => {
-    const r = regionOf(SEC, 'left', null, null)
+    const r = regionOf(SEC, 'left', only(3, null, null))
     expect(r.next).toEqual([4, [72, 700, 300, 740]])
     expect(r.fade).toBe(true)
   })
   it('a display never fades', () => {
-    expect(regionOf(EQ, 'right', null, null).fade).toBe(false)
+    expect(regionOf(EQ, 'right', only(3, null, null)).fade).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------- a section's window joined over a break (the seam)
+// (TeX's frame foot is its last line's baseline: the window's first part ends there, its line's depth outside it; its next
+// part begins at the next column's first line's top (its fonts' box on A). Lines: [page, col, x0, x1 (ink), baseline, top,
+// bottom (fonts' boxes), m0, m1 (TeX's measure), flags, size])
+const ln = (p: number, x0: number, x1: number, y: number, up: number, down: number): Placed['lines'][number] => [
+  p,
+  0,
+  x0,
+  x1,
+  y,
+  y + up,
+  y - down,
+  72,
+  540,
+  0,
+  10,
+]
+const member = (ord: number, lines: Placed['lines'], room: Placed['room'] = { below: 0 }): Placed => ({
+  ord,
+  kind: 'para',
+  text: String(ord).repeat(64).slice(0, 64),
+  lead: 12,
+  style: { role: 'serif', size: 10 },
+  align: 'j',
+  lines,
+  room,
+})
+const RUNS: Target = ['"section.2"', 'heading', 3, 9, [72, 100, 540, 140], 4, [72, 600, 540, 727.25]]
+const head9 = { ...member(9, [ln(3, 72, 200, 132, 8, 2.5)]), kind: 'heading' as const, lead: 14.4 }
+/** the heading's paragraph: its first line's ink a fraction left of the measure (a W's overhang), its last on TeX's foot (100,
+ *  its descenders to 97.92); `goes` its next lines on page 4 (the member going on), else it ends on page 3 */
+const para10 = (goes: boolean, room?: Placed['room']) =>
+  member(
+    10,
+    [
+      ln(3, 71.5, 530, 112, 7.25, 2.08),
+      ln(3, 72, 520, 100, 7.25, 2.08),
+      ...(goes ? [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 708, 7.25, 2.08)] : []),
+    ],
+    room,
+  )
+const partsOf = (p10: Placed, onFour: Placed[]): Map<number, Part> =>
+  new Map([
+    [3, { format: 1, page: 3, paper: { faces: { fonts: [] } }, flows: [[head9, p10]] }],
+    [4, { format: 1, page: 4, paper: { faces: { fonts: [] } }, flows: [onFour] }],
+  ])
+const laidOn = (n: number, extents: [number, [number, number, number, number]][]): Page => ({
+  page: n,
+  wait: { rows: [], faces: [] },
+  members: extents.map(([ord, extent]) => ({
+    ord,
+    page: n,
+    state: 'laid' as const,
+    off: 1,
+    lines: [],
+    lit: { left: [], right: [], own: [] },
+    extent,
+  })),
+  links: [],
+})
+/** page n with member `ord` laid in these lines, each [baseline, x0, x1, its extent], the member's extent their union */
+const laidLines = (
+  n: number,
+  ord: number,
+  lines: [number, number, number, [number, number, number, number]][],
+): Page => {
+  const ext = lines.map(([, , , e]) => e)
+  return {
+    page: n,
+    wait: { rows: [], faces: [] },
+    links: [],
+    members: [
+      {
+        ord,
+        page: n,
+        state: 'laid',
+        off: 1,
+        lines: lines.map(([y, x0, x1]) => [y, x0, x1, []]),
+        lit: { left: [], right: [], own: [] },
+        extent: [
+          Math.min(...ext.map((e) => e[0])),
+          Math.min(...ext.map((e) => e[1])),
+          Math.max(...ext.map((e) => e[2])),
+          Math.max(...ext.map((e) => e[3])),
+        ],
+        lineExtents: ext,
+      },
+    ],
+  }
+}
+const at =
+  (parts: Map<number, Part>, laid: Map<number, Page> = new Map()) =>
+  (q: number) => ({ laid: laid.get(q) ?? null, part: parts.get(q) ?? null })
+const r2 = (v: number) => Math.round(v * 100) / 100
+
+describe('regionOf: a section’s window joined over a break', () => {
+  it('the left: the part before holds its last line down to its depth, and the two stand one pitch apart (the member going on: its lead)', () => {
+    const p10 = para10(true)
+    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p10])))
+    // (its last line's descenders, under TeX's foot, are the part's)
+    expect(r.box).toEqual([72, 97.92, 540, 140])
+    expect(r.next).toEqual([4, [72, 600, 540, 727.25]])
+    // (in one column 720 stands 12 under 100: 2.08 of it is the part before's, 7.25 the part after's, 2.67 between)
+    expect(r2(r.seam ?? 0)).toBe(2.67)
+  })
+  it('a new paragraph after the break: the paragraph’s own separation (its room’s sep), not its lines’ pitch', () => {
+    const p10 = para10(false, { below: 0, sep: 16.39 })
+    const p11 = member(11, [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 708, 7.25, 2.08)])
+    const r = regionOf(RUNS, 'left', at(partsOf(p10, [p11])))
+    expect(r2(r.seam ?? 0)).toBe(r2(16.39 - 2.08 - 7.25))
+    // (no separation stated: its lines' own pitch)
+    const q = regionOf(RUNS, 'left', at(partsOf(para10(false), [p11])))
+    expect(r2(q.seam ?? 0)).toBe(2.67)
+  })
+  it('the right: each part widened by what its translation draws, the part after too; a line standing in the window by its measure though its ink overhangs it', () => {
+    const p10 = para10(true)
+    const laid = new Map([
+      // (the translation of the paragraph on page 3 starts left of the measure and its last line's foot is 96.5)
+      [
+        3,
+        laidOn(3, [
+          [9, [72, 129, 210, 141.2]],
+          [10, [71, 96.5, 545, 121]],
+        ]),
+      ],
+      // (on page 4 its first line rises over A's top, to 729.4)
+      [4, laidOn(4, [[10, [72, 704, 541, 729.4]]])],
+    ])
+    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p10]), laid))
+    expect(r.box).toEqual([71, 96.5, 545, 141.2])
+    expect(r.next).toEqual([4, [72, 600, 541, 729.4]])
+    // (12 less the 3.5 the part before holds under its baseline and the 9.4 the part after holds over its own: nothing between,
+    // never less)
+    expect(r.seam).toBe(0)
+  })
+  it('the right: a member that runs past the part after’s foot lifts its head to what its first line draws there, and widens nothing else', () => {
+    const p10 = para10(false)
+    const p11 = member(11, [ln(4, 72, 530, 720, 7.25, 2.08), ln(4, 72, 530, 590, 7.25, 2.08)])
+    const m11 = laidLines(4, 11, [
+      [720, 72, 541, [72, 716, 541, 729.4]],
+      [590, 70, 560, [70, 570, 560, 600]],
+    ])
+    const r = regionOf(RUNS, 'right', at(partsOf(p10, [p11]), new Map([[4, m11]])))
+    expect(r.next).toEqual([4, [72, 600, 540, 729.4]])
+  })
+  it('the right, a paragraph going on in the next column of its page: the part after’s head is its first line’s there, never the member’s one box, whose top is its lines in the column before (two reviewers on #718)', () => {
+    // (a heading in the left column, its paragraph to the column's foot and on in the right column under a tall float TeX set at
+    // its top: the paragraph's lines in the left column stand higher than its first in the right)
+    const COL: Target = ['"section.4"', 'heading', 4, 9, [72, 100, 300, 348], 4, [312, 140, 540, 267.25]]
+    const lc = (y: number) => [4, 0, 72, 300, y, y + 7.25, y - 2.08, 72, 300, 0, 10] as Placed['lines'][number]
+    const rc = (y: number) => [4, 1, 312, 540, y, y + 7.25, y - 2.08, 312, 540, 0, 10] as Placed['lines'][number]
+    const h = {
+      ...member(9, [[4, 0, 72, 200, 340, 348, 337.5, 72, 300, 0, 12] as Placed['lines'][number]]),
+      kind: 'heading' as const,
+    }
+    const p = member(10, [lc(320), lc(308), lc(100), rc(260), rc(248)])
+    const parts = new Map<number, Part>([[4, { format: 1, page: 4, paper: { faces: { fonts: [] } }, flows: [[h, p]] }]])
+    // (its laid lines in both columns, each its own extent; the member's one box from 97 to 329)
+    const m10 = laidLines(4, 10, [
+      [320, 72, 300, [72, 317, 300, 329]],
+      [308, 72, 300, [72, 305, 300, 317]],
+      [100, 72, 300, [72, 97, 300, 109]],
+      [260, 312, 540, [312, 257, 540, 270]],
+      [248, 312, 540, [312, 245, 540, 258]],
+    ])
+    const r = regionOf(COL, 'right', at(parts, new Map([[4, m10]])))
+    expect(r.next).toEqual([4, [312, 140, 540, 270]])
+    expect(r.box[1]).toBe(97)
+  })
+  it('the right, the member going on: its own pitch as its translation is laid (the typesetter’s lead over its slots), not its lead on A (a reviewer on #718)', () => {
+    const p10 = para10(true)
+    // (laid at 14.2 a line, wider than A's 12: two lines on page 3, the last on TeX's foot, two on page 4 from its first slot)
+    const m3 = laidLines(3, 10, [
+      [114.2, 72, 530, [72, 111.4, 530, 124]],
+      [100, 72, 530, [72, 97.2, 530, 109.8]],
+    ])
+    const m4 = laidLines(4, 10, [
+      [720, 72, 530, [72, 717.2, 530, 729.8]],
+      [705.8, 72, 530, [72, 703, 530, 715.6]],
+    ])
+    const r = regionOf(
+      RUNS,
+      'right',
+      at(
+        partsOf(p10, [p10]),
+        new Map([
+          [3, m3],
+          [4, m4],
+        ]),
+      ),
+    )
+    // (14.2 less the 2.8 under the last baseline and the 9.8 over the first: 1.6 between)
+    expect(r2(r.seam ?? 0)).toBe(1.6)
+  })
+  it('the right, the member going on, its translation shorter: the last slot of A it left empty at the foot is no blank line at the seam, the part ending at its last drawn line’s foot (the lead on #718, section 3.2’s card)', () => {
+    const p10 = para10(true)
+    // (A sets two lines on page 3 (112, 100); its translation one there, at 112, and goes on on page 4 at 14.2 a line)
+    const m3 = laidLines(3, 10, [[112, 72, 530, [72, 109.4, 530, 121.6]]])
+    const m4 = laidLines(4, 10, [
+      [720, 72, 530, [72, 717.2, 530, 729.8]],
+      [705.8, 72, 530, [72, 703, 530, 715.6]],
+    ])
+    const r = regionOf(
+      RUNS,
+      'right',
+      at(
+        partsOf(p10, [p10]),
+        new Map([
+          [3, m3],
+          [4, m4],
+        ]),
+      ),
+    )
+    expect(r.box[1]).toBe(109.4)
+    // (14.2 less the 2.6 under 112 and the 9.8 over 720)
+    expect(r2(r.seam ?? 0)).toBe(1.8)
+    // (on the left the slot is A's line, drawn: the part keeps it)
+    expect(regionOf(RUNS, 'left', at(partsOf(p10, [p10]))).box[1]).toBe(97.92)
+  })
+  it('a crop that joins nothing has no seam, and its box is the target’s on the left', () => {
+    const r = regionOf(FIG, 'left', only(3, null, part))
+    expect(r.seam ?? 0).toBe(0)
+    expect(r.box).toEqual(FIG[4])
   })
 })
 
@@ -199,6 +433,32 @@ describe('cropContent', () => {
     // (a drawing that cannot be had at that scale: null, the panel keeps what it shows)
     s.region.mockImplementation(async () => null)
     expect(await z!.draw(2.5, new AbortController().signal)).toBeNull()
+  })
+  it('a section’s window joined over a break: its two parts set apart by the white at the seam, less the pixel each holds round it and what the part before gained in being rounded up, in its image’s size too', async () => {
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const s = stand({ laid: null, region: null, original: null })
+    s.original.mockImplementation(async () => seg())
+    const c = await cropContent(
+      RUNS,
+      { side: 'left', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+      { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
+    )
+    const segs = [...(c?.el.querySelectorAll<HTMLElement>('.axt-pv-seg') ?? [])]
+    expect(segs.length).toBe(2)
+    // (each part padded by one CSS px of the page (0.75 PDF units at scale 1): the seam's 2.67 less 1.5, 1.17, is 1.56 px; the
+    // part before, 43.58 units, 58.11 px, drawn in 59: 0.67 px between them)
+    expect(s.original.mock.calls.map(([n, b]) => [n, ...(b as number[]).map(r2)])).toEqual([
+      [3, 71.25, 97.17, 540.75, 140.75],
+      [4, 71.25, 599.25, 540.75, 728],
+    ])
+    const gap = (1.17 * 4) / 3 - (59 - (43.58 * 4) / 3)
+    expect(segs[0]!.style.marginTop).toBe('')
+    expect(Number.parseFloat(segs[1]!.style.marginTop)).toBeCloseTo(gap, 3)
+    const z = c?.zoom
+    expect(z?.segs).toBe(2)
+    expect(z?.size(1).height).toBeCloseTo(59 + Math.ceil((128.75 * 4) / 3) + gap, 3)
+    expect(z?.extent.height).toBeCloseTo(((43.58 + 128.75 + 1.17) * 4) / 3, 6)
   })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })

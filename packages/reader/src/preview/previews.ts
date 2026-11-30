@@ -73,7 +73,8 @@ export interface PreviewContent {
   href?: string | null
   dispose?(): void
   /** a crop's own zoom, once kept (preview/keep.ts): the scale it was drawn at, its image's size in CSS px at scale 1 and at any
-   *  scale (`segs` segments, each rounded up to a whole pixel), and the same crop drawn at a scale (null where it cannot be) */
+   *  scale (`segs` segments, each rounded up to a whole pixel; the white at a seam between two in its height), and the same
+   *  crop drawn at a scale (null where it cannot be) */
   zoom?: {
     scale: number
     extent: { width: number; height: number }

@@ -65,7 +65,7 @@ describe('checkOf: not below the free chain on the same sample', () => {
   })
 })
 
-describe('what a check reports beside its pass line: by unit kind, the replies equal to their source', () => {
+describe('what a check reports: by unit kind, the replies equal to their source, and the units the model left', () => {
   const said = (id: string, s: string | OutPiece[], by: string): Result => ({
     id,
     ok: true,
@@ -112,13 +112,13 @@ describe('what a check reports beside its pass line: by unit kind, the replies e
     ]
     const c = checkOf({ model, free, of: 5, identity: ID, units })
     expect(c.unchanged).toEqual({
-      heading: { of: 2, model: 1, free: 1 },
-      author: { of: 1, model: 1, free: 0 },
-      para: { of: 1, model: 1, free: 0 },
-      '-': { of: 1, model: 0, free: 1 },
+      heading: { of: 2, model: 1, free: 1, left: ['h0'] },
+      author: { of: 1, model: 1, free: 0, left: ['a0'] },
+      para: { of: 1, model: 1, free: 0, left: ['p0'] },
+      '-': { of: 1, model: 0, free: 1, left: [] },
     })
-    // (the pass line is as before: every unit accepted on both sides)
-    expect(c).toMatchObject({ ok: true, accepted: 5, of: 5, free: 5 })
+    // (every unit accepted on both sides, but the model left an author and a paragraph the free chain translated)
+    expect(c).toMatchObject({ ok: false, accepted: 5, of: 5, free: 5 })
   })
   it('no reply of a side: another translator’s answer, a refusal, a unit no translator is asked for', () => {
     const model = [
@@ -137,11 +137,102 @@ describe('what a check reports beside its pass line: by unit kind, the replies e
     ]
     const free = [said('a0', 'Ada Lovelace', 'self'), no('h0')]
     expect(checkOf({ model, free, of: 5, identity: ID, units }).unchanged).toEqual({
-      heading: { of: 2, model: 0, free: 0 },
-      author: { of: 1, model: 0, free: 0 },
-      para: { of: 1, model: 1, free: 0 },
-      '-': { of: 1, model: 0, free: 0 },
+      heading: { of: 2, model: 0, free: 0, left: [] },
+      author: { of: 1, model: 0, free: 0, left: [] },
+      para: { of: 1, model: 1, free: 0, left: ['p0'] },
+      '-': { of: 1, model: 0, free: 0, left: [] },
     })
+  })
+})
+
+describe('the pass line reads kinds: in no kind does the model leave more units as their source than the free chain', () => {
+  const said = (id: string, s: string, by: string): Result => ({ id, ok: true, content: [{ t: 'text', s }], by })
+  const units: UnitIn[] = [
+    { ...unit('h0', [t('A Title of Our Own')]), kind: 'heading' },
+    { ...unit('h1', [t('Method')]), kind: 'heading' },
+    { ...unit('a0', [t('Ada Lovelace')]), kind: 'author' },
+    { ...unit('f0', [t('Analytical Engine Works, London')]), kind: 'affiliation' },
+    { ...unit('c0', [t('ResNet-50')]), kind: 'cell' },
+    { ...unit('p0', [t('We study it here.')]), kind: 'para' },
+  ]
+  const free = [
+    said('h0', 'Ein Titel von uns', 'google:x'),
+    said('h1', 'Methode', 'google:x'),
+    said('a0', 'Ада Лавлейс', 'google:x'),
+    said('f0', 'Werkstatt der Analytischen Maschine, London', 'microsoft:y'),
+    said('c0', 'ResNet-50', 'google:x'),
+    said('p0', 'Wir untersuchen es hier.', 'google:x'),
+  ]
+  it('the shape of 2026-11-29: a title and an author left by the model, translated by the free chain, is no pass', () => {
+    const model = [
+      said('h0', 'A Title of Our Own', ID),
+      said('h1', 'Methode', ID),
+      said('a0', 'Ada Lovelace', ID),
+      said('f0', 'Werkstatt der Analytischen Maschine, London', ID),
+      said('c0', 'ResNet-50', ID),
+      said('p0', 'Wir untersuchen es hier.', ID),
+    ]
+    const c = checkOf({ model, free, of: 6, identity: ID, units })
+    expect(c).toMatchObject({ ok: false, accepted: 6, of: 6, free: 6 })
+    expect(c.unchanged.heading).toEqual({ of: 2, model: 1, free: 0, left: ['h0'] })
+    expect(c.unchanged.author).toEqual({ of: 1, model: 1, free: 0, left: ['a0'] })
+    // (one kind is enough: the author alone)
+    const titled = model.map((r) => (r.id === 'h0' ? said('h0', 'Ein Titel von uns', ID) : r))
+    expect(checkOf({ model: titled, free, of: 6, identity: ID, units }).ok).toBe(false)
+  })
+  it('a kind both leave alike (a model’s name in a table cell) is a pass', () => {
+    const model = free.map((r) => ({ ...r, by: ID }))
+    const c = checkOf({ model, free, of: 6, identity: ID, units })
+    expect(c).toMatchObject({ ok: true, accepted: 6, of: 6, free: 6 })
+    expect(c.unchanged.cell).toEqual({ of: 1, model: 1, free: 1, left: ['c0'] })
+  })
+  it('a kind the model leaves less often than the free chain is a pass', () => {
+    const model = [
+      ...free.slice(0, 4).map((r) => ({ ...r, by: ID })),
+      said('c0', 'ResNet-50-Netz', ID),
+      said('p0', 'x', ID),
+    ]
+    expect(checkOf({ model, free, of: 6, identity: ID, units })).toMatchObject({
+      ok: true,
+      unchanged: { cell: { of: 1, model: 0, free: 1, left: [] } },
+    })
+  })
+  it('accepted below the free chain is no pass, as before, with no unit left', () => {
+    const model = [...free.slice(0, 5).map((r) => ({ ...r, by: ID })), no('p0')]
+    const c = checkOf({ model, free, of: 6, identity: ID, units })
+    expect(c).toMatchObject({ ok: false, accepted: 5, of: 6, free: 6 })
+    expect(Object.values(c.unchanged).every((k) => k.model <= k.free)).toBe(true)
+  })
+})
+
+describe('the check’s contract with its caller: a sample holds only units a right translation changes', () => {
+  const said = (id: string, s: string, by: string): Result => ({ id, ok: true, content: [{ t: 'text', s }], by })
+  it('a unit whose right translation is its source tells the check nothing, and fails it against a free chain that changes it', () => {
+    // (an author unit that is nothing but a name: the prompt keeps a person's name as written, so the model that is right
+    // leaves it, and a free chain that transliterates it counts against the model)
+    const units: UnitIn[] = [
+      { ...unit('a0', [t('Given Surname')]), kind: 'author' },
+      { ...unit('p0', [t('We study it here.')]), kind: 'para' },
+    ]
+    const model = [said('a0', 'Given Surname', ID), said('p0', 'Мы изучаем это здесь.', ID)]
+    const free = [said('a0', 'Гивен Сёрнейм', 'google:x'), said('p0', 'Мы изучаем это здесь.', 'google:x')]
+    const c = checkOf({ model, free, of: 2, identity: ID, units })
+    expect(c).toMatchObject({ ok: false, accepted: 2, of: 2, free: 2 })
+    expect(c.unchanged.author).toEqual({ of: 1, model: 1, free: 0, left: ['a0'] })
+  })
+  it('an author unit with words between its names is one a right translation changes: it tells the check something', () => {
+    const units: UnitIn[] = [{ ...unit('a1', [t('Given Surname and Other Name')]), kind: 'author' }]
+    // (the model keeps the names and translates the word between them; the free chain transliterates them as well)
+    const model = [said('a1', 'Given Surname и Other Name', ID)]
+    const free = [said('a1', 'Гивен Сёрнейм и Азер Нейм', 'google:x')]
+    expect(checkOf({ model, free, of: 1, identity: ID, units })).toMatchObject({
+      ok: true,
+      unchanged: { author: { of: 1, model: 0, free: 0, left: [] } },
+    })
+    // (a model that left the word between them too is seen)
+    expect(
+      checkOf({ model: [said('a1', 'Given Surname and Other Name', ID)], free, of: 1, identity: ID, units }),
+    ).toMatchObject({ ok: false, unchanged: { author: { of: 1, model: 1, free: 0, left: ['a1'] } } })
   })
 })
 
