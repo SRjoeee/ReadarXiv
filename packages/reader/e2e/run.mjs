@@ -13502,7 +13502,7 @@ if (browserName !== 'firefox') {
   )
 
   await check(
-    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove (${browserName})`,
+    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove, read while each finger is down on the pane, the document and the touch's own element, where the touch follower listens (${browserName})`,
     async () => {
       const { page, context, errors } = await chromeLaid('s5-links', {}, FIT_PHONE)
       const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
@@ -13525,7 +13525,43 @@ if (browserName !== 'firefox') {
         assert(link, 'no link in view')
         const s0 = await scaleOf(page)
         await touchWatch(page)
-        await doubleTap(page, cdp, link.x, link.y)
+        /** the touch listeners of the object `expression` names, `type` and `:blocking` where it is not passive (Chromium) */
+        const touchListeners = async (expression) => {
+          const { result } = await cdp.send('Runtime.evaluate', { expression })
+          if (!result.objectId) return null
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          return listeners
+            .filter((x) => x.type.startsWith('touch'))
+            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+            .sort()
+        }
+        // (Chromium: each tap's finger down, the listeners read on the pane, the document and the element the touch came down
+        // on, where the touch follower binds its own while the finger is down (zoom-gesture.ts followTouches), then lifted)
+        const during = []
+        if (cdp)
+          for (let i = 0; i < 2; i++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [{ x: link.x, y: link.y, id: 1 }],
+            })
+            during.push({
+              pane: await touchListeners("document.getElementById('right')"),
+              document: await touchListeners('document'),
+              element: await touchListeners(`document.elementFromPoint(${link.x}, ${link.y})`),
+              on: await page.evaluate(
+                ([x, y]) => {
+                  const e = document.elementFromPoint(x, y)
+                  return e
+                    ? `${e.tagName.toLowerCase()}${e.className ? `.${String(e.className).split(' ')[0]}` : ''}`
+                    : null
+                },
+                [link.x, link.y],
+              ),
+            })
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            if (!i) await page.waitForTimeout(120)
+          }
+        else await doubleTap(page, cdp, link.x, link.y)
         await page.waitForTimeout(900)
         const w = await page.evaluate(() => window.__touch)
         const out = {
@@ -13533,20 +13569,23 @@ if (browserName !== 'firefox') {
           s1: await scaleOf(page),
           sheet: await page.evaluate(() => window.__sheet),
           vvMax: Math.max(...w.vv),
-        }
-        if (cdp) {
-          const { result } = await cdp.send('Runtime.evaluate', { expression: "document.getElementById('right')" })
-          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
-          out.listeners = listeners
-            .filter((x) => x.type.startsWith('touch'))
-            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+          during,
         }
         assert(out.s1 === s0, `zoomed ${JSON.stringify(out)}`)
         assert(!cdp || out.sheet, `the link's preview not opened ${JSON.stringify(out)}`)
         assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
         assert(
-          !out.listeners?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+          during.every((d) =>
+            [d.pane, d.document, d.element].every(
+              (l) => !l?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+            ),
+          ),
           `listeners ${JSON.stringify(out)}`,
+        )
+        // (the reading sees the follower: the first finger down on the link, its element holds the follower's end, passive)
+        assert(
+          !cdp || during[0]?.element?.includes('touchend'),
+          `the touch's element read no follower ${JSON.stringify(out)}`,
         )
         assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
         return out
@@ -15094,6 +15133,153 @@ await check(
             steady: first[0] === second[0] && first[1] === second[1],
           }
           assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    return rows
+  },
+)
+
+/** the laid links of the right pane in its view, the first one put at the pane's middle first: each one's drawn box, its hit
+ *  area as the browser hits it (elementFromPoint over its box and 12 px round it, at whole CSS px) and the box of its widened
+ *  area (its box's ::before, null where none is drawn); and every pair of neighbours whose widened areas overlap */
+const linkHits = (page) =>
+  page.evaluate(async () => {
+    const c = document.getElementById('right')
+    const first = c.querySelector('a.axt-link > .axt-link-box')
+    if (first) {
+      const r = first.getBoundingClientRect(),
+        v = c.getBoundingClientRect()
+      c.scrollTop += r.top - (v.top + v.height / 2)
+      await new Promise((ok) => setTimeout(ok, 600))
+    }
+    const v = c.getBoundingClientRect()
+    const round = (r) => [r[0], r[1], r[2] - r[0], r[3] - r[1]].map((x) => Math.round(x * 10) / 10)
+    const links = [...c.querySelectorAll('a.axt-link')].filter((a) => {
+      const r = a.getBoundingClientRect()
+      return (
+        r.width > 0 &&
+        r.top >= v.top + 12 &&
+        r.bottom <= v.bottom - 12 &&
+        r.left >= v.left + 12 &&
+        r.right <= v.right - 12
+      )
+    })
+    const rows = links.map((a) => {
+      const box = a.querySelector('.axt-link-box'),
+        r = box.getBoundingClientRect(),
+        cs = getComputedStyle(box, '::before')
+      const before =
+        cs.content === 'none' || cs.position !== 'absolute'
+          ? null
+          : [
+              r.left + Number.parseFloat(cs.left),
+              r.top + Number.parseFloat(cs.top),
+              r.right - Number.parseFloat(cs.right),
+              r.bottom - Number.parseFloat(cs.bottom),
+            ]
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity
+      for (let y = Math.floor(r.top - 12); y <= r.bottom + 12; y++)
+        for (let x = Math.floor(r.left - 12); x <= r.right + 12; x++)
+          if (document.elementFromPoint(x + 0.5, y + 0.5)?.closest('a.axt-link') === a) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x + 1)
+            y1 = Math.max(y1, y + 1)
+          }
+      return {
+        name: a.getAttribute('aria-label')?.slice(0, 24),
+        box: round([r.left, r.top, r.right, r.bottom]),
+        hit: x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null,
+        before: before && round(before),
+        raw: before,
+      }
+    })
+    const over = []
+    for (let i = 0; i < rows.length; i++)
+      for (let j = i + 1; j < rows.length; j++) {
+        const a = rows[i].raw,
+          b = rows[j].raw
+        if (!a || !b) continue
+        const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]),
+          h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
+        if (w > 0.01 && h > 0.01)
+          over.push(`${rows[i].name} / ${rows[j].name}: ${Math.round(w * 100) / 100} x ${Math.round(h * 100) / 100}`)
+      }
+    return { links: rows.map(({ raw, ...x }) => x), over, narrow: document.body.hasAttribute('data-axt-narrow') }
+  })
+
+await check(
+  `finger: a laid link's hit area is widened under a finger at any width, two panes at 734 x 340 as on the narrow layout (393 x 760), never over a neighbour's; a mouse's as it was, widened on the narrow layout (734 x 340) and not in two panes (1400 x 900) (s5-links, ${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const [name, at, widened] of [
+      ['finger 734 x 340', sidewaysAt(734), true],
+      ['finger 393 x 760', sidewaysAt(393, 760), true],
+      ['mouse 734 x 340', sidewaysAt(734, SIDEWAYS_H, false), true],
+      ['mouse 1400 x 900', { viewport: { width: 1400, height: 900 }, touch: false }, false],
+    ]) {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, at)
+      try {
+        await page.waitForTimeout(600)
+        const h = await linkHits(page)
+        rows[name] = h
+        if (!h.links.length) wrong.push(`${name}: no link in view`)
+        for (const l of h.links) {
+          if (widened !== !!l.before) wrong.push(`${name}: ${l.name} ${widened ? 'not widened' : 'widened'}`)
+          if (!l.hit) wrong.push(`${name}: ${l.name} not hit`)
+        }
+        if (h.over.length) wrong.push(`${name}: over a neighbour's ${h.over.join('; ')}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: the bar under a finger at 393 x 760 and 734 x 340, as it was (a reading, to be compared with the line's: every control of the bar, its box and its hit area, the bar's pixels and the window's; s5-links, both hosts' parts, ${browserName})`,
+  async () => {
+    const rows = {}
+    for (const [rule, parts] of [
+      ['extension', {}],
+      ['website', SITE_PARTS],
+    ])
+      for (const [width, height] of [
+        [393, 760],
+        [734, SIDEWAYS_H],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(width, height))
+        try {
+          await page.waitForTimeout(2500)
+          const b = await barDrawn(page)
+          // (the pixels twice, a second apart: `steady` says whether the window still moved, which a comparison of two runs
+          // must leave out)
+          const hash = async (clip) =>
+            createHash('sha256')
+              .update(await page.screenshot(clip ? { clip } : {}))
+              .digest('hex')
+              .slice(0, 16)
+          const bar = { x: 0, y: 0, width, height: 44 }
+          const first = [await hash(bar), await hash(null)]
+          await page.waitForTimeout(1000)
+          const second = [await hash(bar), await hash(null)]
+          rows[`${rule} ${width} x ${height}`] = {
+            coarse: await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+            controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',') ?? 'none'}`),
+            bar: second[0],
+            window: second[1],
+            steady: first[0] === second[0] && first[1] === second[1],
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
         } finally {
           await context.close()
         }
