@@ -362,8 +362,12 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
     .tbtn::before { inset: -7px; }
     /* a link in the bar of the id's dress (the id, a host's short link): its 21 px line 44 tall and 7 px each side, as a
        button's; its margin across none, which keeps its words where its hover's fill is drawn, a finger having no hover (its
-       padding box 4 px into the spacing took 4 px of the contents button's hit area beside it) */
-    .arxiv-id { position: relative; margin-inline: 0; }
+       padding box 4 px into the spacing took 4 px of the contents button's hit area beside it). Its margin box the bar's
+       height (its 17 px line and 2 px of padding each side, above), so that its line stands at the bar's middle and its hit
+       area on the bar's height whatever the faces: the title beside the id keeps its baseline to the id's and no longer moves
+       it (the title's line had set the shared baseline, and hosted CI's Linux faces the id 0.6 px above the middle, its area
+       cut by the window's top to 43 px) */
+    .arxiv-id { position: relative; margin-inline: 0; margin-block: calc((var(--bar) - 17px - 2 * 2px) / 2); }
     .arxiv-id::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: -7px; }
     /* the way back (the pill's first segment, 24 px; its own capsule, 30 px) 44 tall */
     .back { position: relative; }
