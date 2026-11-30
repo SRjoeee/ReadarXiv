@@ -2502,7 +2502,12 @@ async function openRead(key, viewport, rate, o = {}, held = false) {
   try {
     const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
     if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-    if (held) await context.route(CODE_CHUNK, () => {})
+    // (the chunk's ask met and held, never answered: `caught` once it is)
+    let hit = () => {}
+    const caught = new Promise((f) => {
+      hit = () => f(true)
+    })
+    if (held) await context.route(CODE_CHUNK, () => hit())
     await watchSlots(page)
     await page.evaluate(([n, x]) => window.__c.open(n, x), ['s1-columns', o])
     await waitFor(
@@ -2541,8 +2546,12 @@ async function openRead(key, viewport, rate, o = {}, held = false) {
       gateBound: at('gateBound'),
     }
     if (!held) opens[`${key}@${rate}x${LINK ? `@${LINK.latency},${LINK.bytesPerS / 1024}` : ''}`] = out
-    // (the hold itself: the code never in while its chunk is held, else the chunk's name moved and the rows read nothing held)
-    else assert(out.codeIn === null, `the layer's code came in while held (CODE_CHUNK): ${JSON.stringify(out)}`)
+    else {
+      // (the hold itself: the chunk's ask met by the route and the code never in, else the chunk's name moved and the rows
+      // read an open with nothing held)
+      const met = await Promise.race([caught, new Promise((f) => setTimeout(() => f(false), LINK ? 60_000 : 10_000))])
+      assert(met && out.codeIn === null, `the layer's code not held (CODE_CHUNK met: ${met}): ${JSON.stringify(out)}`)
+    }
     return out
   } finally {
     await context.close()
