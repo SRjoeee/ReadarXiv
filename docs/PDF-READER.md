@@ -683,7 +683,10 @@ The states are §8's.
   dismiss lets the dismissing tap act on what is under it; a tap beside the open options opened a citation's preview
   (measured in both engines). The sheet's backdrop takes that tap: the dialog takes the click outside its box and closes,
   nothing under it hears it (not `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release,
-  before the click, which then landed on the link under it; measured 2026-11-30). Escape and the system's back close it;
+  before the click, which then landed on the link under it; measured 2026-11-30). The previews' own sheet takes its
+  backdrop's tap by the same means, the one function both call (the kit's `closeOnBackdrop`): it had asked `closedby`, and
+  a tap on its backdrop over another citation closed it and opened that citation's sheet (the harness, the three engines,
+  2026-11-30). Escape and the system's back close it;
   the focus goes into it and back to its button, by the dialog's own. **One sheet at a time**: a sheet opened from inside
   another replaces it, never a layer over a layer: the options' language row closes the options and opens the list, a
   pick closes the list (as below), and the focus goes back to the options' button. One rule in one place: the kit's
@@ -15412,7 +15415,8 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   `Canvas` with a `CanvasText` border.
 - **The sheet** (`sheet.ts`), where the device has no hover or the pane is narrower than the card with its margins (the lead's
   ruling on open item 8; the reader's own one-pane switch at 840 px is not moved): a tap on a link with a target opens a native
-  modal `<dialog>` (`showModal`, `closedby="any"`, the pointer-position fallback where the browser lacks it) from the bottom,
+  modal `<dialog>` (`showModal`; a tap on its backdrop closes it and acts on nothing under it, by the menus' sheet's own
+  means, never `closedby`: §6.7) from the bottom,
   over an 8 % dim, the same content, one row of buttons: the search (UI.md S-R-31, only once `SEARCH_URL` is set) then the
   go-to button (S-R-30), which jumps and closes it. A link with no target jumps on a tap, and so does one whose sheet has
   nothing to show (its crop cannot be drawn: a page turned by /Rotate), as its go-to button would: never a dead link. Enter

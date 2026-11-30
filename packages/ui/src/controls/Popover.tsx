@@ -88,6 +88,22 @@ export const shut = (id: string): void => {
   } else el?.hidePopover()
 }
 
+/** A sheet's dismissing tap, the one rule of every sheet (the kit's menus', a host's link previews'): a click on its
+ *  backdrop, which the dialog takes (the click is the dialog's, the pointer's place outside its box: Modern Web Guidance's
+ *  light-dismiss-a-dialog fallback), runs `close`, and nothing under it hears the tap (the page is inert under a modal
+ *  dialog). Never `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release, before the
+ *  click, which then lands on what is under it (PDF-READER §6.7; the harness: a tap over a link opened its preview) */
+export const closeOnBackdrop = (dialog: HTMLDialogElement, close: () => void, signal: AbortSignal): void =>
+  dialog.addEventListener(
+    'click',
+    (e) => {
+      if (e.target !== dialog) return
+      const r = dialog.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close()
+    },
+    { signal },
+  )
+
 /** The popover `id` opened by another part of the page than its button (the capsule's choose-language action): a sheet
  *  as its button opens it, else the browser's popover */
 export const reveal = (id: string): void => {
@@ -166,10 +182,8 @@ export function Popover({
     }
   }, [id, role, onOpenChange, onClosed, sheet])
   // the sheet: opened by its button's press (whose popovertarget names no popover here, so the browser does nothing) or by
-  // `reveal`, modal; closed by Escape and the system's back (a modal dialog's own close requests), `shut`, and a click on its
-  // backdrop, which the dialog takes (the pointer's place outside its box: Modern Web Guidance's light-dismiss-a-dialog
-  // fallback). Not `closedby="any"`: Chromium, Firefox and WebKit close it on the pointer's release, before the click, which
-  // then lands on what is under it (measured 2026-11-30, the harness: the tap over a link opened its preview's sheet)
+  // `reveal`, modal; closed by Escape and the system's back (a modal dialog's own close requests), `shut`, and a tap on its
+  // backdrop, which acts on nothing under it (`closeOnBackdrop`)
   useEffect(() => {
     const el = ref.current
     if (!el || !sheet) return
@@ -212,20 +226,16 @@ export function Popover({
         back?.focus()
       onClosed?.()
     }
-    const onBackdrop = (e: MouseEvent) => {
-      if (e.target !== el) return
-      const r = el.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) el.close()
-    }
+    const backdrop = new AbortController()
     sheets.set(id, open)
     document.addEventListener('click', onClick, true)
     el.addEventListener('close', onClose)
-    el.addEventListener('click', onBackdrop)
+    closeOnBackdrop(el, () => el.close(), backdrop.signal)
     return () => {
       if (sheets.get(id) === open) sheets.delete(id)
       document.removeEventListener('click', onClick, true)
       el.removeEventListener('close', onClose)
-      el.removeEventListener('click', onBackdrop)
+      backdrop.abort()
       if (el.open) el.close()
     }
   }, [id, role, onOpenChange, onClosed, sheet])
