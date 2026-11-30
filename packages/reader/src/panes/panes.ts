@@ -233,10 +233,9 @@ export interface Panes {
   setSwapped(on: boolean): void
   zoomTo(z: Zoom): void
   zoomBy(factor: number): void
-  /** a step of a pinch over a side, shown by transform and committed once it stops (§6.8): `factor` about `origin`, a point of
-   *  the window; `from`, two fingers': the point they were over at the step before, carried to `origin` (the point under them
-   *  is held from the step that begins the preview); none, a wheel's: the point under `origin` now */
-  pinch(side: Side, factor: number, origin: [number, number], o?: { from?: [number, number] }): void
+  /** a step of a wheel's pinch over a side, shown by transform and committed once its steps stop (§6.8): `factor` about
+   *  `origin`, a point of the window, the point under it now. Two fingers are read by the panes themselves */
+  pinch(side: Side, factor: number, origin: [number, number]): void
   goToPage(side: Side, n: number): void
   /** the first rectangle [page, x0, y0, x1, y1] of a heading on the pane read, gone to with a line of room above it */
   goToRect(r: [number, number, number, number, number]): void
@@ -1301,7 +1300,7 @@ export function createPanes(o: PanesOptions): Panes {
   }
   /** a step of a zoom gesture over side `which` (a wheel's from the chrome, once a frame): its preview begun at its first, the
    *  step shown, committed PINCH_COMMIT_MS after its last */
-  function pinch(which: Side, factor: number, origin: [number, number], o: { from?: [number, number] } = {}) {
+  function pinch(which: Side, factor: number, origin: [number, number]) {
     if (disposed || !laid || !(factor > 0)) return
     const s = which === 'left' ? L : R
     // (two fingers' preview is theirs until they lift)
@@ -1309,7 +1308,7 @@ export function createPanes(o: PanesOptions): Panes {
     if (!preview && !beginPinch(s)) return
     const pv = preview as Preview
     if (!pv.panes.some((p) => p.t === s)) return
-    stepPinch(pv, s, factor, origin, o.from, true)
+    stepPinch(pv, s, factor, origin, undefined, true)
     clock.clear(pv.timer)
     pv.timer = clock.later(commitPinch, PINCH_COMMIT_MS)
   }

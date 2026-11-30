@@ -126,8 +126,8 @@ export type Command =
   | { do: 'set'; prefs: Partial<Prefs> }
   | { do: 'zoom'; to: Zoom }
   | { do: 'zoomBy'; factor: number }
-  /** a step of a pinch over a side (§6.8), about `at`; `from`, two fingers': the point they were over, carried to `at` */
-  | { do: 'pinch'; side: Side; factor: number; at: [number, number]; from?: [number, number] }
+  /** a step of a wheel's pinch over a side (§6.8), about `at` (two fingers are the panes' own) */
+  | { do: 'pinch'; side: Side; factor: number; at: [number, number] }
   /** a page gone to; `jump`, a page typed (the pill's field): one of the reader's jumps, with its way back; the pill's arrows
    *  are none */
   | { do: 'page'; side: Side; page: number; jump?: true }
@@ -1557,7 +1557,7 @@ export function openReader(
       const p = panes
       if (c.do === 'zoom') p.zoomTo(c.to)
       else if (c.do === 'zoomBy') p.zoomBy(c.factor)
-      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at, c.from ? { from: c.from } : {})
+      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at)
       else if (c.do === 'page') {
         if (c.jump) oneJump.page(c.side, c.page)
         else p.goToPage(c.side, c.page)
