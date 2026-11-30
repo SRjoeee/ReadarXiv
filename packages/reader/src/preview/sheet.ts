@@ -1,8 +1,8 @@
 // A preview as a sheet (PDF-READER §20.7; Modern Web Guidance's guides `light-dismiss-a-dialog` and `dialog`): where the
 // device has no hover, or the pane is narrower than the card with its margins, a tap on a link
 // with a target opens its preview from the bottom as a native modal dialog (showModal: the focus held in it, the page inert, the
-// system's back gesture and Esc close it; closedby="any" for a tap outside where the browser has it, the guide's pointer-position
-// fallback elsewhere), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
+// system's back gesture and Esc close it, and a tap on its backdrop, which acts on nothing under it: the kit's sheets' one rule,
+// `closeOnBackdrop`), over an 8 % dim (30 % in the dark), at most 80 % of the window. The same content and type, selectable;
 // the head never giving way to the scroller. Here, and only here, actions stand as buttons, one row, 46 px: for a citation the
 // cited paper's (UI.md S-R-35: filled, first, where its cite has an address) or else the search (S-R-31: filled, only where the
 // card's search is set), then the go-to button (S-R-30: quiet, always last); the go-to button alone for a float, a display, a
@@ -11,6 +11,7 @@
 // its link does: a link inside the paper jumps as the go-to button would, a link out opens its address; never a dead link.
 // Named by its target's label (never by the bibliography's word for a citation's).
 import type { Target } from '@readarxiv/format'
+import { closeOnBackdrop } from '@readarxiv/ui'
 import type { Side } from '../panes/panes.ts'
 import { keepZoomFromPage } from '../zoom-gesture.ts'
 import type { PreviewContent, PreviewLink, PreviewWords, SheetHost } from './previews.ts'
@@ -54,7 +55,6 @@ export function createSheet(o: {
       const ac = new AbortController()
       const dialog = document.createElement('dialog')
       dialog.className = 'axt-sheet'
-      dialog.setAttribute('closedby', 'any')
       // (a zoom gesture over the sheet: never the page's)
       keepZoomFromPage(dialog, ac.signal)
       current = { dialog, ac }
@@ -115,19 +115,7 @@ export function createSheet(o: {
           dialog.addEventListener('close', () => {
             if (current === mine) close()
           })
-          // (a tap outside where the browser has no closedby: the guide's fallback, by the pointer's place)
-          if (!('closedBy' in HTMLDialogElement.prototype))
-            dialog.addEventListener(
-              'click',
-              (e) => {
-                if (e.target !== dialog) return
-                const r = dialog.getBoundingClientRect()
-                const inside =
-                  r.top <= e.clientY && e.clientY <= r.bottom && r.left <= e.clientX && e.clientX <= r.right
-                if (!inside) close()
-              },
-              { signal: ac.signal },
-            )
+          closeOnBackdrop(dialog, close, ac.signal)
           dialog.showModal()
           c.fit?.(Math.max(0, h * 0.8 - 16 - 16 - 46 - 16))
         })

@@ -4,7 +4,8 @@
 // anywhere on the page: 1, 2 and 3 did, which a stray keystroke or a spoken word could set off (WCAG 2.1.4;
 // §6.2). A display that cannot be had is greyed, `aria-disabled` and still focusable, the arrows passing
 // it: the translated ones with no translation, and those the host says this window cannot show (`off`: the website's
-// side by side on a phone, §6.2)
+// side by side on a phone, §6.2). Under a finger an `off` one is not drawn (reader.css, `data-off`): its reason is a
+// hover's tooltip, which a finger never sees; the thumb then stands among the displays shown (`--at-shown`, `--n-shown`)
 import { useRef } from 'react'
 import { DisplayIcon, R, radioKeys, useTip } from '@readarxiv/ui'
 import type { Display } from './model.ts'
@@ -41,12 +42,19 @@ export function DisplaySwitch({
     bilingual: R.display.bilingual,
     translation: R.display.translation,
   }
+  const shown = ORDER.filter((d) => !off?.includes(d))
   return (
     <div
       role="radiogroup"
       aria-label={R.display.name}
       className="seg display"
-      style={{ '--i': ORDER.indexOf(value) } as React.CSSProperties}
+      style={
+        {
+          '--at': ORDER.indexOf(value),
+          '--at-shown': Math.max(0, shown.indexOf(value)),
+          '--n-shown': shown.length,
+        } as React.CSSProperties
+      }
       onKeyDown={onKey}
     >
       <span className="thumb" aria-hidden="true" />
@@ -57,6 +65,7 @@ export function DisplaySwitch({
           name={names[d]}
           checked={d === value}
           disabled={!can(d)}
+          off={off?.includes(d) ?? false}
           onPick={() => choose(d)}
           buttonRef={(el) => {
             buttons.current[i] = el
@@ -72,6 +81,7 @@ function Segment({
   name,
   checked,
   disabled,
+  off,
   onPick,
   buttonRef,
 }: {
@@ -79,6 +89,8 @@ function Segment({
   name: string
   checked: boolean
   disabled: boolean
+  /** the host's window cannot show it: not drawn under a finger */
+  off: boolean
   onPick: () => void
   buttonRef: (el: HTMLButtonElement | null) => void
 }) {
@@ -92,6 +104,7 @@ function Segment({
         role="radio"
         aria-checked={checked}
         aria-disabled={disabled || undefined}
+        data-off={off || undefined}
         aria-label={name}
         tabIndex={checked ? 0 : -1}
         onClick={onPick}

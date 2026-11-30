@@ -386,7 +386,11 @@ Rules:
 - S-P-74 depends on `mode !== preference` only.
 - A menu is the shared popover under its row; the popup takes a minimum height while it is open, so that its window
   or the panel's frame holds it, cleared as it closes; the style menu opens upward (the redesign's §5.3). The row
-  toggles it, a press outside or Escape closes it.
+  toggles it, a press outside or Escape closes it. Under a finger it stays this popover: the kit's `Popover` is a sheet
+  only where its host gives it one (`PopoverSheet`: the PDF reader's chrome, PDF-READER §6.7), and the popup and the
+  settings page give none (their menus are opened from the popup's view model and grow its window; not rendered under a
+  finger, so not changed there). The kit's coarse targets (`controls.css`: a sheet's rows 44 px, a segment's and a swatch's
+  44 px hit areas) are the reader's chrome's alone for the same reason (`.pop[data-sheet]`, `.chrome`).
 - A menu's rows, every menu's — the popup's, the settings page's, the PDF reader's (`packages/ui/src/controls/MenuList.tsx`),
   and the website's, whose rows are taller (36 px) at the same insets: the words at the row's start, 10 px in, on the
   words of the search field above them; then a hint, a sample (the style menu), a button (S-P-40) or its spinner

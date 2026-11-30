@@ -109,4 +109,22 @@ describe("the display switch (the reader's design, §6.2)", () => {
       'true',
     ])
   })
+
+  it("marks a display the host's window cannot show (`off`), which a coarse pointer does not draw (reader.css), and places the thumb among the displays shown as well as among all three (the owner's removals of 2026-11-30)", async () => {
+    const { container } = await mount('translation', true, ['bilingual'])
+    const group = container.querySelector<HTMLElement>('[role="radiogroup"]')!
+    expect([...container.querySelectorAll('[role="radio"]')].map((r) => r.hasAttribute('data-off'))).toEqual([
+      false,
+      true,
+      false,
+    ])
+    // (all three under a mouse, the greyed one among them; the two shown under a finger)
+    expect(['--at', '--at-shown', '--n-shown'].map((p) => group.style.getPropertyValue(p))).toEqual(['2', '1', '2'])
+    document.body.innerHTML = ''
+    // (greyed for want of a translation is not off: it is drawn under a finger too, the translation still to come)
+    const none = await mount('original', false)
+    const g = none.container.querySelector<HTMLElement>('[role="radiogroup"]')!
+    expect([...none.container.querySelectorAll('[data-off]')].length).toBe(0)
+    expect(['--at', '--at-shown', '--n-shown'].map((p) => g.style.getPropertyValue(p))).toEqual(['0', '0', '3'])
+  })
 })

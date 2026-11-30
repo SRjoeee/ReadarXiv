@@ -49,7 +49,7 @@ export function ReadingOptions({ controller, bare = false }: { controller: Reade
             {/* below 900 px the toolbar's language and service menus live here, first (the design, §5) */}
             <div className="row narrow-only">
               {S.rows.language}
-              <LanguageMenu controller={controller} name="options-language" />
+              <LanguageMenu controller={controller} name="options-language" within={pop.popover.id} />
             </div>
             {slots.beforeOptions?.('options')}
             <div className="sep narrow-only" />
@@ -67,7 +67,7 @@ export function ReadingOptions({ controller, bare = false }: { controller: Reade
             </label>
             <div className="row">
               {R.options.color}
-              <span className="flex gap-2">
+              <span className="flex gap-2" data-swatches="">
                 {prefs.bands.map((h) => (
                   <Swatch
                     key={h.id}

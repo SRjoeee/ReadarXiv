@@ -47,3 +47,19 @@ describe("ScrollIndicator: the thumb's drag", () => {
     })
   }
 })
+
+describe("ScrollIndicator: the page read beside the thumb (a finger's drag, the reader's design §6.5)", () => {
+  it('holds the page its side stands at, digits alone, hidden from assistive technology with the indicator, following the page', async () => {
+    const fake = fakeController()
+    fake.set({ sides: { ...fake.controller.getState().sides, left: { page: 9, pages: 163 } } })
+    const { container } = await mountElement(
+      createElement(ScrollIndicator, { controller: fake.controller, side: 'left' }),
+    )
+    const at = container.querySelector<HTMLElement>('.indicator i .at')
+    expect([at?.textContent, container.querySelector('.indicator')?.getAttribute('aria-hidden')]).toEqual(['9', 'true'])
+    await act(async () => {
+      fake.set({ sides: { ...fake.controller.getState().sides, left: { page: 100, pages: 163 } } })
+    })
+    expect(container.querySelector('.indicator i .at')?.textContent).toBe('100')
+  })
+})

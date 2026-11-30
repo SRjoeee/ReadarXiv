@@ -1201,8 +1201,9 @@ async function newPage(o = {}) {
   const context = await browser.newContext({
     viewport: o.viewport ?? { width: 1400, height: 900 },
     ...(o.screen ? { screen: o.screen } : {}),
-    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation)
-    ...(o.touch ? { hasTouch: true, isMobile: true } : {}),
+    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation; Firefox has
+    // no mobile emulation, and a touch screen alone makes its primary pointer coarse)
+    ...(o.touch ? { hasTouch: true, ...(browserName === 'firefox' ? {} : { isMobile: true }) } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
   await context.route('**/*', async (route) => {
@@ -9236,33 +9237,55 @@ await check(
       await page.waitForTimeout(1600)
       await page.keyboard.press('0')
       await page.waitForTimeout(600)
-      // (two touch pointers: by their spread, about their midpoint)
+      // (two fingers, by their spread, about their midpoint: the reader's one touch reading, zoom-gesture.ts; each finger's pointer
+      // event first and then its touch event, in a browser's order. WebKit's Touch has no constructor and Firefox's touch events
+      // are off without a touch screen: there the reading is held by its unit rows and by the panes' rows of Chromium's own
+      // touches)
       out.touch = await page.evaluate(() => {
         const kv = document.querySelector('.axt-pv-kept:not([data-axt-out]) .axt-pv-kv')
         const r = kv.getBoundingClientRect()
         const y = r.top + r.height / 2,
           x = r.left + r.width / 2
-        const p = (type, id, px) =>
+        const at = new Map()
+        let touch
+        try {
+          touch = (id) => new Touch({ identifier: id, target: kv, clientX: at.get(id) ?? 0, clientY: y })
+          touch(0)
+        } catch {
+          return { ratio: null, why: 'no Touch made here' }
+        }
+        const p = (type, id, px) => {
+          if (px !== null) at.set(id, px)
           kv.dispatchEvent(
-            new PointerEvent(type, {
+            new PointerEvent(`pointer${type}`, {
               pointerId: id,
               pointerType: 'touch',
               isPrimary: id === 11,
-              clientX: px,
+              clientX: at.get(id),
               clientY: y,
               bubbles: true,
               button: 0,
             }),
           )
-        p('pointerdown', 11, x - 40)
-        p('pointerdown', 12, x + 40)
-        p('pointermove', 12, x + 80)
+          const changed = [touch(id)]
+          if (type === 'up') at.delete(id)
+          kv.dispatchEvent(
+            new TouchEvent(`touch${type === 'down' ? 'start' : type === 'up' ? 'end' : 'move'}`, {
+              bubbles: true,
+              touches: [...at.keys()].map(touch),
+              changedTouches: changed,
+            }),
+          )
+        }
+        p('down', 11, x - 40)
+        p('down', 12, x + 40)
+        p('move', 12, x + 80)
         const w = kv.getBoundingClientRect().width
-        p('pointerup', 12, x + 80)
-        p('pointerup', 11, x - 40)
+        p('up', 12, null)
+        p('up', 11, null)
         return { ratio: w / r.width }
       })
-      assert(Math.abs(out.touch.ratio - 1.5) < 0.02, `touch ${JSON.stringify(out.touch)}`)
+      assert(out.touch.ratio === null || Math.abs(out.touch.ratio - 1.5) < 0.02, `touch ${JSON.stringify(out.touch)}`)
       await page.waitForTimeout(1600)
       // (reduced motion: a key's step at once, the chip's wake 0 ms)
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -11642,6 +11665,2229 @@ for (const side of ['left', 'right'])
         assert(!fails.length, `${fails.length} failed: ${fails.slice(0, 12).join(' | ')}`)
         assert(!errors.length, errors.join('; '))
         return { rows: rows.length, disturbances: PV_DISTURB.length, listeners: baseline }
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+// ---------------------------------------------------------------- a phone: two fingers over the pages (§6.8), the page pill (§6.4)
+/** a phone's window: 390 x 844 CSS px at 3 device pixels each, a touch screen and no hover (Chromium's and WebKit's mobile
+ *  emulation; Firefox has none, its window the size alone) */
+const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
+/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which it gives as the reader opens there (the
+ *  scroll indicator's observer of the pane and its pages' stack, 2026-11-30, on the line before this section's changes): not
+ *  these rows' subject, and told apart so that every other error still fails them */
+const phoneErrors = (errors) =>
+  browserName === 'webkit'
+    ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
+    : errors
+/** a tablet's: wide enough for both panes side by side (the document area 840 px or more, §5) */
+const TABLET = { viewport: { width: 1100, height: 800 }, dpr: 2, touch: true }
+/**
+ * Fingers on the screen as Chromium's own input sends them: CDP Input.dispatchTouchEvent, into the browser's input pipeline (its
+ * touch-action, its gesture detector, its scroller and its page zoom), as a touch screen feeds it. `steps`: each step's points
+ * (a finger by its place in the step); the first finger down, the second `gap` ms after it, each step after `ms` apart, then
+ * every finger lifted. The suites' WebKit and Firefox take no fingers but one, by a tap (Playwright's touchscreen): these rows
+ * run in Chromium
+ */
+async function fingers(page, cdp, steps, o = {}) {
+  const pts = (s) => s.map(([x, y], i) => ({ x, y, id: i + 1 }))
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await send('touchStart', pts(steps[0].slice(0, 1)))
+  if (steps[0].length > 1) {
+    await page.waitForTimeout(o.gap ?? 30)
+    await send('touchStart', pts(steps[0]))
+  }
+  for (const s of steps.slice(1)) {
+    await page.waitForTimeout(o.ms ?? 16)
+    await send('touchMove', pts(s))
+  }
+  await page.waitForTimeout(o.ms ?? 16)
+  // (`hold`: the fingers left down, for the check to read the page under them, then lifted by `lift`)
+  if (o.hold) return () => send('touchEnd', [])
+  await send('touchEnd', [])
+}
+/** a pinch's steps: two fingers about (x, y), `from` px apart across to `to`, in `n` moves, their midpoint carried by (dx, dy) */
+const pinchSteps = (x, y, from, to, n, dx = 0, dy = 0) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const h = (from + ((to - from) * i) / n) / 2,
+      mx = x + (dx * i) / n,
+      my = y + (dy * i) / n
+    return [
+      [mx - h, my],
+      [mx + h, my],
+    ]
+  })
+/** what the page does while fingers are on it, read in the page: the visual viewport's scale at every frame, the canvases added
+ *  to either pane and each pane's --scale-factor written (with the time of each), the touch events (whether each was
+ *  dispatched cancelable, i.e. blocking) and the times of the first move and the last finger lifted */
+const touchWatch = (page) =>
+  page.evaluate(() => {
+    const w = { vv: [], canvases: [], scales: [], events: [], firstMove: null, lifted: null, frames: [] }
+    const now = () => Math.round(performance.now() * 10) / 10
+    const factor = (style) => /--scale-factor:\s*([\d.]+)/.exec(style ?? '')?.[1] ?? null
+    const mo = new MutationObserver((list) => {
+      for (const m of list)
+        if (m.type === 'childList') {
+          for (const n of m.addedNodes)
+            if (n.nodeName === 'CANVAS' || n.querySelector?.('canvas')) w.canvases.push(now())
+        } else if (
+          m.target.classList.contains('pdfViewer') &&
+          /^(left|right)$/.test(m.target.parentElement?.id ?? '')
+        ) {
+          // (the pane's own pages' scale: its viewer's, which PDF.js and the stack write once a zoom is applied)
+          const v = factor(m.target.getAttribute('style'))
+          if (v !== null && v !== factor(m.oldValue))
+            w.scales.push({ side: m.target.parentElement.id, v: Number(v), at: now() })
+        }
+    })
+    for (const id of ['left', 'right'])
+      mo.observe(document.getElementById(id), {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style'],
+        attributeOldValue: true,
+      })
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'])
+      addEventListener(
+        type,
+        (e) => {
+          w.events.push({ type, n: e.touches.length, cancelable: e.cancelable })
+          if (type === 'touchmove') w.firstMove ??= now()
+          if (type === 'touchend' && !e.touches.length) w.lifted = now()
+        },
+        { capture: true, passive: true },
+      )
+    const frame = (t) => {
+      w.vv.push(visualViewport.scale)
+      w.frames.push(Math.round(t * 10) / 10)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    window.__touch = w
+    return true
+  })
+/** the page of a pane under a point of the screen and the point as a share of its box (null: none there) */
+const pagePointAt = (page, x, y) =>
+  page.evaluate(
+    ([x, y]) => {
+      const el = document
+        .elementsFromPoint(x, y)
+        .find((e) => e.matches('#left .page[data-page-number], #right .page[data-page-number]'))
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return {
+        side: el.closest('#left') ? 'left' : 'right',
+        n: Number(el.dataset.pageNumber),
+        fx: (x - r.left) / r.width,
+        fy: (y - r.top) / r.height,
+      }
+    },
+    [x, y],
+  )
+/** where a page's point (as `pagePointAt` gave it) is on the screen now */
+const screenOfPagePoint = (page, p) =>
+  page.evaluate((p) => {
+    const el = document.querySelector(`#${p.side} .page[data-page-number="${p.n}"]`)
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: r.left + p.fx * r.width, y: r.top + p.fy * r.height }
+  }, p)
+/** the chrome laid over `name` in a window `o`, the right pane taken to page `n`'s middle, and its CDP session */
+async function touchLaid(name, o, n = 3) {
+  const opened = await chromeLaid(name, {}, o)
+  const { page, context } = opened
+  await page.evaluate((n) => window.__c.reader.do({ do: 'page', side: 'right', page: n }), n)
+  await page.waitForTimeout(800)
+  const cdp = await context.newCDPSession(page)
+  return { ...opened, cdp }
+}
+const scaleOf = (page) => page.evaluate(() => window.__c.reader.state().view.scale)
+
+if (browserName === 'chromium') {
+  await check(
+    "touch: a pinch out over a page zooms the reader by the fingers' ratio, about the point between them carried with them; the browser's page never zooms; drawn again once, nothing drawn while the fingers move (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const box = await page.evaluate(() => {
+          const r = document.getElementById('right').getBoundingClientRect()
+          return { left: r.left, top: r.top, width: r.width, height: r.height }
+        })
+        const m0 = [box.left + box.width / 2, box.top + box.height * 0.45]
+        const drift = 40
+        const under = await pagePointAt(page, ...m0)
+        assert(under, `no page under the fingers at ${m0}`)
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        // (80 px apart to 200: a ratio of 2.5, the midpoint carried 40 px down)
+        const lift = await fingers(page, cdp, pinchSteps(m0[0], m0[1], 80, 200, 12, 0, drift), { hold: true })
+        // (the point as the preview shows it, the fingers still down)
+        const shown = await screenOfPagePoint(page, under)
+        await lift()
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const s1 = await scaleOf(page)
+        const m1 = [m0[0], m0[1] + drift]
+        const now = await screenOfPagePoint(page, under)
+        const off = now ? Math.hypot(now.x - m1[0], now.y - m1[1]) : null
+        const during = w.canvases.filter((t) => t >= w.firstMove && t <= w.lifted).length
+        const scalesDuring = w.scales.filter((s) => s.at <= w.lifted).length
+        const after = w.scales.filter((s) => s.at > w.lifted)
+        const per = {
+          left: after.filter((s) => s.side === 'left').length,
+          right: after.filter((s) => s.side === 'right').length,
+        }
+        const out = {
+          s0,
+          s1,
+          want: +(s0 * 2.5).toFixed(3),
+          m1,
+          shown: shown && { x: +shown.x.toFixed(2), y: +shown.y.toFixed(2) },
+          now: now && { x: +now.x.toFixed(2), y: +now.y.toFixed(2) },
+          vvMax: Math.max(...w.vv),
+          vvMin: Math.min(...w.vv),
+          off: off === null ? null : +off.toFixed(2),
+          canvasesWhileMoving: during,
+          canvasesAfter: w.canvases.filter((t) => t > w.lifted).length,
+          scaleWritesWhileMoving: scalesDuring,
+          scaleWritesAfter: per,
+        }
+        assert(Math.abs(s1 - Math.round(s0 * 2.5 * 100) / 100) <= 0.011, `the scale ${JSON.stringify(out)}`)
+        assert(out.vvMax === 1 && out.vvMin === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(off !== null && off <= 2, `the point between the fingers left them ${JSON.stringify(out)}`)
+        assert(during === 0 && scalesDuring === 0, `drawn while the fingers moved ${JSON.stringify(out)}`)
+        assert(per.left === 1 && per.right === 1 && out.canvasesAfter > 0, `not committed once ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch in to the reader's least scale stops there, and the browser's page is never shrunk (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        for (let i = 0; i < 2; i++) {
+          await fingers(page, cdp, pinchSteps(195, 450, 300, 20, 16))
+          await page.waitForTimeout(500)
+        }
+        await page.waitForTimeout(400)
+        const w = await page.evaluate(() => window.__touch)
+        const out = {
+          s0,
+          s1: await scaleOf(page),
+          vvMax: Math.max(...w.vv),
+          vvMin: Math.min(...w.vv),
+          width: await page.evaluate(() => document.documentElement.clientWidth),
+        }
+        assert(out.s1 === 0.1, `not at the least ${JSON.stringify(out)}`)
+        assert(out.vvMax === 1 && out.vvMin === 1 && out.width === 390, `the page shrunk ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch over the page pill or the scroll indicator's shown thumb zooms nothing: the pane's own interface (Chromium's own touches)",
+    async () => {
+      const out = {}
+      for (const what of ['pill', 'indicator']) {
+        const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+        try {
+          // (shown, as a scroll of the reader's own shows them: a touch, then the pane scrolled; under a finger the indicator is
+          // the pane's interface where it takes one, its thumb while it is shown, §6.5: hidden, its strip is the pages')
+          await page.touchscreen.tap(4, 500)
+          await page.evaluate(() => {
+            document.getElementById('right').scrollTop += 30
+          })
+          await page.waitForTimeout(150)
+          const s0 = await scaleOf(page)
+          const b = await page.evaluate((what) => {
+            const el = document.querySelector(
+              `.pane[data-side="right"] .${what === 'indicator' ? 'indicator i' : what}`,
+            )
+            const r = el.getBoundingClientRect()
+            return { x: r.left, y: r.top, w: r.width, h: r.height }
+          }, what)
+          // (both fingers come down on it; the pill's across its width, the indicator's along its length)
+          const steps =
+            what === 'pill'
+              ? pinchSteps(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.5, b.w * 1.6, 10)
+              : Array.from({ length: 11 }, (_, i) => [
+                  [b.x + b.w / 2, b.y + b.h / 2 - 40 - 6 * i],
+                  [b.x + b.w / 2, b.y + b.h / 2 + 40 + 6 * i],
+                ])
+          await touchWatch(page)
+          await fingers(page, cdp, steps)
+          await page.waitForTimeout(600)
+          const w = await page.evaluate(() => window.__touch)
+          out[what] = { s0, s1: await scaleOf(page), vvMax: Math.max(...w.vv), scaleWrites: w.scales.length }
+          assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const wrong = Object.entries(out).filter(([, r]) => r.s1 !== r.s0 || r.scaleWrites || r.vvMax !== 1)
+      assert(!wrong.length, `zoomed ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+  await check(
+    "touch: two fingers moving together carry the pages and change no scale: the fit chosen stays chosen (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const m0 = [195, 450]
+        const under = await pagePointAt(page, ...m0)
+        const before = await page.evaluate(() => ({
+          scale: window.__c.reader.state().view.scale,
+          zoom: window.__c.reader.state().view.zoom,
+        }))
+        await touchWatch(page)
+        // (60 px apart, both moved 80 px up together)
+        await fingers(
+          page,
+          cdp,
+          Array.from({ length: 9 }, (_, i) => [
+            [m0[0] - 30, m0[1] - 10 * i],
+            [m0[0] + 30, m0[1] - 10 * i],
+          ]),
+        )
+        await page.waitForTimeout(700)
+        const w = await page.evaluate(() => window.__touch)
+        const after = await page.evaluate(() => ({
+          scale: window.__c.reader.state().view.scale,
+          zoom: window.__c.reader.state().view.zoom,
+        }))
+        const now = await screenOfPagePoint(page, under)
+        const out = {
+          before,
+          after,
+          off: now ? +Math.hypot(now.x - m0[0], now.y - (m0[1] - 80)).toFixed(2) : null,
+          scaleWrites: w.scales.length,
+          vvMax: Math.max(...w.vv),
+        }
+        assert(
+          after.scale === before.scale && after.zoom === before.zoom && !out.scaleWrites,
+          `the scale or the fit changed ${JSON.stringify(out)}`,
+        )
+        assert(out.off !== null && out.off <= 2 && out.vvMax === 1, `the pages not carried ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a second finger joining a finger's scroll makes a pinch drawn once, after it, as any (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        // (one finger drags 100 px up; a second comes down 80 px to its right; the first goes on up and out, the second
+        // stays: a pinch begun inside a scroll)
+        await send('touchStart', [{ x: 160, y: 600, id: 1 }])
+        for (let i = 1; i <= 5; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [{ x: 160, y: 600 - 20 * i, id: 1 }])
+        }
+        await page.waitForTimeout(16)
+        await send('touchStart', [
+          { x: 160, y: 500, id: 1 },
+          { x: 240, y: 500, id: 2 },
+        ])
+        for (let i = 1; i <= 12; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [
+            { x: 160 - 6 * i, y: 500 - 8 * i, id: 1 },
+            { x: 240, y: 500, id: 2 },
+          ])
+        }
+        await page.waitForTimeout(16)
+        const atLift = await page.evaluate(() => ({ ...window.__touch, now: performance.now() }))
+        await send('touchEnd', [])
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const out = {
+          s0,
+          s1: await scaleOf(page),
+          scaleWritesWhileDown: w.scales.filter((s) => s.at <= atLift.now).length,
+          canvasesWhileDown: w.canvases.filter((t) => t <= atLift.now).length,
+          scaleWritesAfter: w.scales.filter((s) => s.at > atLift.now).length,
+          vvMax: Math.max(...w.vv),
+        }
+        assert(out.s1 > s0 && out.vvMax === 1, `no zoom ${JSON.stringify(out)}`)
+        assert(
+          !out.scaleWritesWhileDown && !out.canvasesWhileDown,
+          `drawn while the fingers were down ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch's planted finger lifted first is no tap: the other pane is not levelled to it (sync off, two panes; Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', TABLET)
+      try {
+        const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+        await page.evaluate(() => window.__c.reader.do({ do: 'set', prefs: { sync: false } }))
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 5 }))
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 2 }))
+        await page.waitForTimeout(800)
+        const r = await page.evaluate(() => {
+          const b = document.getElementById('right').getBoundingClientRect()
+          const l = document.getElementById('left').getBoundingClientRect()
+          return {
+            x: b.left + b.width / 2,
+            y: b.top + b.height / 2,
+            lx: l.left + l.width / 2,
+            ly: l.top + l.height / 2,
+          }
+        })
+        const leftBefore = await pagePointAt(page, r.lx, r.ly)
+        // (the second finger planted; the first spreads away from it; the planted one lifted first, at once)
+        await send('touchStart', [{ x: r.x - 40, y: r.y, id: 1 }])
+        await page.waitForTimeout(30)
+        await send('touchStart', [
+          { x: r.x - 40, y: r.y, id: 1 },
+          { x: r.x + 40, y: r.y, id: 2 },
+        ])
+        for (let i = 1; i <= 8; i++) {
+          await page.waitForTimeout(16)
+          await send('touchMove', [
+            { x: r.x - 40 - 8 * i, y: r.y, id: 1 },
+            { x: r.x + 40, y: r.y, id: 2 },
+          ])
+        }
+        await send('touchEnd', [{ x: r.x + 40, y: r.y, id: 2 }])
+        await page.waitForTimeout(50)
+        await send('touchEnd', [])
+        await page.waitForTimeout(900)
+        const leftAfter = await pagePointAt(page, r.lx, r.ly)
+        const out = { leftBefore, leftAfter }
+        assert(leftBefore && leftAfter && leftAfter.n === leftBefore.n, `the left pane levelled ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch over the toolbar zooms nothing, neither the reader nor the browser's page (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+      try {
+        const s0 = await scaleOf(page)
+        const y = await page.evaluate(() => {
+          const r = document.querySelector('header.bar').getBoundingClientRect()
+          return r.top + r.height / 2
+        })
+        await touchWatch(page)
+        await fingers(page, cdp, pinchSteps(195, y, 60, 220, 12))
+        await page.waitForTimeout(600)
+        const w = await page.evaluate(() => window.__touch)
+        const out = { s0, s1: await scaleOf(page), vvMax: Math.max(...w.vv), scaleWrites: w.scales.length }
+        assert(out.s1 === s0 && out.scaleWrites === 0, `the reader zoomed ${JSON.stringify(out)}`)
+        assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: one finger scrolls the pages as the browser scrolls them, its momentum kept; its touchmoves dispatched non-blocking, and no touch listener of the page's may block one (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE, 2)
+      try {
+        const top0 = await page.evaluate(() => document.getElementById('right').scrollTop)
+        await touchWatch(page)
+        await page.evaluate(() =>
+          addEventListener(
+            'touchend',
+            () => {
+              window.__touch.atLift = document.getElementById('right').scrollTop
+            },
+            { capture: true, passive: true },
+          ),
+        )
+        await fingers(
+          page,
+          cdp,
+          Array.from({ length: 9 }, (_, i) => [[195, 700 - 40 * i]]),
+        )
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const top1 = await page.evaluate(() => document.getElementById('right').scrollTop)
+        // (the touch listeners on the window, the document, the reader's root, the document area and the pane's scroller,
+        // each with how it is registered)
+        const listeners = {}
+        const scripts = new Map()
+        cdp.on('Debugger.scriptParsed', (e) => scripts.set(e.scriptId, e.url))
+        await cdp.send('Debugger.enable')
+        for (const [name, expr] of [
+          ['window', 'window'],
+          ['document', 'document'],
+          ['body', 'document.body'],
+          ['doc', "document.querySelector('main.doc')"],
+          ['pane', "document.querySelector('.pane[data-side=right]')"],
+          ['scroller', "document.getElementById('right')"],
+        ]) {
+          const { result } = await cdp.send('Runtime.evaluate', { expression: expr })
+          const { listeners: l } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          await cdp.send('Runtime.releaseObject', { objectId: result.objectId })
+          // (a listener of a script our server served is the page's; one of a script of no address is the suite's own: Playwright's
+          // hit-target check, blocking, on the window for touchstart, touchend and touchcancel, in every page it drives)
+          listeners[name] = l
+            .filter((x) => x.type.startsWith('touch'))
+            .map(
+              (x) =>
+                `${x.type}${x.passive ? '' : ':blocking'}${(scripts.get(x.scriptId) ?? '').startsWith(server.origin) ? '' : ':suite'}`,
+            )
+        }
+        const blocking = Object.values(listeners)
+          .flat()
+          .filter((x) => x.includes(':blocking') && !x.endsWith(':suite'))
+        const moves = w.events.filter((e) => e.type === 'touchmove')
+        const out = {
+          moved: Math.round(w.atLift - top0),
+          momentum: Math.round(top1 - w.atLift),
+          moves: moves.length,
+          // (the touchstart and the first touchmove are dispatched blocking for the suite's own blocking touchstart on the window,
+          // Playwright's: Chromium sends a sequence's first move as its start was; every move after it is the scroll's)
+          firstBlocking: moves[0]?.cancelable ?? null,
+          laterBlocking: moves.slice(1).filter((e) => e.cancelable).length,
+          listeners,
+        }
+        assert(out.moved > 200 && out.momentum > 10, `not the browser's scroll ${JSON.stringify(out)}`)
+        assert(out.laterBlocking === 0, `touchmoves dispatched blocking ${JSON.stringify(out)}`)
+        assert(!blocking.length, `blocking touch listeners ${blocking}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    "touch: a pinch in the two-pane display zooms both panes together, each drawn again once (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', TABLET)
+      try {
+        const shown = await page.evaluate(() =>
+          ['left', 'right'].map((s) => document.getElementById(s).getBoundingClientRect().width),
+        )
+        assert(
+          shown.every((x) => x > 300),
+          `not two panes ${shown}`,
+        )
+        const s0 = await scaleOf(page)
+        const r = await page.evaluate(() => {
+          const b = document.getElementById('right').getBoundingClientRect()
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 }
+        })
+        await touchWatch(page)
+        await fingers(page, cdp, pinchSteps(r.x, r.y, 100, 180, 10))
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const factor = await page.evaluate(() =>
+          ['left', 'right'].map((s) =>
+            Number(document.querySelector(`#${s} > .pdfViewer`).style.getPropertyValue('--scale-factor')),
+          ),
+        )
+        const s1 = await scaleOf(page)
+        const after = w.scales.filter((s) => s.at > w.lifted)
+        const out = {
+          s0,
+          s1,
+          factor,
+          writes: {
+            left: after.filter((s) => s.side === 'left').length,
+            right: after.filter((s) => s.side === 'right').length,
+          },
+          vvMax: Math.max(...w.vv),
+        }
+        assert(Math.abs(s1 - Math.round(s0 * 1.8 * 100) / 100) <= 0.011, `the scale ${JSON.stringify(out)}`)
+        assert(
+          factor.every((f) => Math.abs(f - s1 * (96 / 72)) < 1e-6),
+          `the panes' scales ${JSON.stringify(out)}`,
+        )
+        assert(
+          out.writes.left === 1 && out.writes.right === 1 && out.vvMax === 1,
+          `not once, together ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  // (a reading, not a gate: the frames a pinch's fingers take at 1x and 4x CPU, the transform's path; nothing drawn meanwhile)
+  for (const rate of [1, 4])
+    await check(
+      `touch: the frames of a pinch out, the fingers 16 ms apart, at ${rate}x CPU (s5-links laid; a reading)`,
+      async () => {
+        const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
+        try {
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+          await touchWatch(page)
+          await fingers(page, cdp, pinchSteps(195, 450, 80, 240, 30, 0, 20))
+          await page.waitForTimeout(1200)
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+          const w = await page.evaluate(() => window.__touch)
+          const frames = w.frames.filter((t) => t >= w.firstMove && t <= w.lifted)
+          const gaps = frames.slice(1).map((t, i) => t - (frames[i] ?? t))
+          const out = {
+            ms: Math.round(w.lifted - w.firstMove),
+            frames: frames.length,
+            dropped: gaps.reduce((a, g) => a + Math.max(0, Math.round(g / (1000 / 60)) - 1), 0),
+            longest: Math.round(Math.max(0, ...gaps)),
+            canvasesWhileMoving: w.canvases.filter((t) => t >= w.firstMove && t <= w.lifted).length,
+            canvasesAfter: w.canvases.filter((t) => t > w.lifted).length,
+          }
+          assert(out.canvasesWhileMoving === 0, `drawn while the fingers moved ${JSON.stringify(out)}`)
+          assert(!errors.length, errors.join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+}
+
+// ---------------------------------------------------------------- a touch screen's fits (§6.8): the paper opened at its text's
+// width, a double tap fitting the block under the finger. Each row in Chromium (its own touches, CDP) and WebKit (Playwright's
+// taps, touch events alone: no click follows them there); Firefox has no touch screen to emulate. The fit's rule, as the panes
+// apply it: max(the page fit, min(1, (the pane - 40) / the text's width)), 40 px PDF.js's own page-width padding
+/** an iPhone 15's window as Safari's expanded bars leave it (393 x 659 CSS px at 3 device pixels), a touch screen */
+const FIT_PHONE = { viewport: { width: 393, height: 659 }, dpr: 3, touch: true }
+/** the text of a fixture's paper by TeX's measure, as its parts state it: the extent of its first page's lines' measures (PDF
+ *  units), and each page's lines (their measure and band); its first page's width (PDF units), as its PDF states it (our
+ *  fixtures' MediaBox, written plain) */
+function textOf(name) {
+  const b = fixtures[name].bundle
+  const head = JSON.parse(readFileSync(join(b, 'head.json'), 'utf8'))
+  const pages = head.parts.map((d, i) =>
+    d
+      ? JSON.parse(readFileSync(join(b, `${d}.part`), 'utf8'))
+          .flows.flat()
+          .flatMap((m) =>
+            m.lines.filter((l) => l[0] === i + 1).map((l) => ({ m0: l[7], m1: l[8], y0: l[6], y1: l[5] })),
+          )
+      : [],
+  )
+  const first = pages.find((p) => p.length) ?? []
+  const box = /\/MediaBox \[\s*([\d.]+) [\d.]+ ([\d.]+)/.exec(readFileSync(fixtures[name].pdf, 'latin1'))
+  return {
+    block: [Math.min(...first.map((l) => l.m0)), Math.max(...first.map((l) => l.m1))],
+    pages,
+    pageW: box ? Number(box[2]) - Number(box[1]) : null,
+  }
+}
+/** the right pane's view: its box, page n's box, the scale and the zoom the reader states, the visual viewport's scale,
+ *  whether the primary pointer is coarse */
+const fitView = (page, n = 1) =>
+  page.evaluate((n) => {
+    const c = document.getElementById('right')
+    const b = c.getBoundingClientRect()
+    const p = c.querySelector(`.page[data-page-number="${n}"]`).getBoundingClientRect()
+    const scale = window.__c.reader.state().view.scale
+    return {
+      pane: { left: b.left + c.clientLeft, width: c.clientWidth, top: b.top, height: c.clientHeight },
+      page: { left: p.left, top: p.top, width: p.width, height: p.height },
+      scale,
+      zoom: window.__c.reader.state().view.zoom,
+      vv: visualViewport.scale,
+      coarse: matchMedia('(pointer: coarse)').matches,
+    }
+  }, n)
+/** the fit's scale in a pane of width `w` for a block `b` PDF units wide, the page `pt` wide: the rule's */
+const fitRule = (w, pt, b) => Math.max((w - 40) / (pt * (96 / 72)), Math.min(1, (w - 40) / (b * (96 / 72))))
+/** where a block [x0, x1] of page n (PDF units) stands on the screen, as the view shows it, the page `pt` wide */
+const blockOnScreen = (v, [x0, x1], pt) => {
+  const k = v.page.width / pt
+  return { left: v.page.left + x0 * k, right: v.page.left + x1 * k }
+}
+/** two taps at (x, y): Chromium's own touches (CDP), WebKit's taps (Playwright's touchscreen), `gap` ms between them */
+async function doubleTap(page, cdp, x, y, gap = 120) {
+  for (let i = 0; i < 2; i++) {
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] })
+      await page.waitForTimeout(40)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else await page.touchscreen.tap(x, y)
+    if (!i) await page.waitForTimeout(gap)
+  }
+}
+
+if (browserName !== 'firefox') {
+  for (const name of ['s1-columns', 's5-links'])
+    await check(
+      `fit: on a coarse pointer at 393 px the paper opens at the page's fit while its text is unknown (no part is read before the layer's gate) and nothing changes by itself once it is known; the next fit (a display chosen) lands at the text's width, no line of the text block outside the pane, the browser's page unzoomed (${name}, ${browserName})`,
+      async () => {
+        const { page, context, errors } = await chromeLaid(name, {}, FIT_PHONE)
+        try {
+          const t = textOf(name)
+          const v0 = await fitView(page)
+          const pageFit = (v0.pane.width - 40) / (t.pageW * (96 / 72))
+          // (the paper's text known: its first page's part read, as the composer lays it)
+          await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+          await page.waitForTimeout(400)
+          const known = await fitView(page)
+          await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+          await page.waitForTimeout(700)
+          const v = await fitView(page)
+          const want = fitRule(v.pane.width, t.pageW, t.block[1] - t.block[0])
+          const on = blockOnScreen(v, t.block, t.pageW)
+          const out = {
+            pane: v.pane.width,
+            open: +v0.scale.toFixed(4),
+            known: +known.scale.toFixed(4),
+            scale: +v.scale.toFixed(4),
+            want: +want.toFixed(4),
+            pageFit: +pageFit.toFixed(4),
+            zoom: v.zoom,
+            body10pt: +(10 * (96 / 72) * v.scale).toFixed(2),
+            block: {
+              left: +(on.left - v.pane.left).toFixed(1),
+              right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+            },
+            vv: v.vv,
+            coarse: v.coarse,
+          }
+          assert(v.coarse, `the pointer not coarse ${JSON.stringify(out)}`)
+          assert(
+            Math.abs(v0.scale - pageFit) < 0.002 && known.scale === v0.scale && v0.zoom === 'text-width',
+            `not the page's fit at the open, kept as the text came ${JSON.stringify(out)}`,
+          )
+          assert(Math.abs(v.scale - want) < 0.002, `not the text's width ${JSON.stringify(out)}`)
+          assert(
+            out.block.left >= 0 && out.block.right >= 0,
+            `a line of the text block outside the pane ${JSON.stringify(out)}`,
+          )
+          assert(
+            Math.abs(out.block.left - out.block.right) <= 2,
+            `the block not in the pane's middle ${JSON.stringify(out)}`,
+          )
+          assert(v.vv === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+  await check(
+    `fit: a fine pointer at 393 px and a coarse one at 1180 px in one display open as today, at the page's fit (the coarse one's the text's fit, the page's there) (${browserName})`,
+    async () => {
+      const out = {}
+      for (const [k, o, display] of [
+        ['fine-393', { ...FIT_PHONE, touch: false }, null],
+        ['coarse-1180', { viewport: { width: 1180, height: 820 }, dpr: 2, touch: true }, 'translation'],
+        ['fine-1180', { viewport: { width: 1180, height: 820 }, dpr: 2, touch: false }, 'translation'],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s1-columns', {}, o)
+        try {
+          if (display) {
+            await page.evaluate((d) => window.__c.controller.setDisplay(d), display)
+            await page.waitForTimeout(600)
+          }
+          const v = await fitView(page)
+          const room = v.pane.width - 40
+          out[k] = {
+            scale: +v.scale.toFixed(4),
+            pageFit: +(Math.min(room, 1060) / (textOf('s1-columns').pageW * (96 / 72)) || 0).toFixed(4),
+            zoom: v.zoom,
+            coarse: v.coarse,
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const wrong = Object.entries(out).filter(
+        ([, x]) => Math.abs(x.scale - x.pageFit) > 0.002 || x.zoom !== (x.coarse ? 'text-width' : 'page-width'),
+      )
+      assert(!wrong.length, `not today's page fit ${JSON.stringify(out)}`)
+      assert(out['coarse-1180'].coarse && !out['fine-393'].coarse, `the pointers ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+  await check(
+    `fit: a rotation fits the text's width again once it is known, 393 x 659 to 734 x 343 and back (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      try {
+        const t = textOf('s1-columns')
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        const rows = []
+        for (const [w, h] of [
+          [734, 343],
+          [393, 659],
+        ]) {
+          await page.setViewportSize({ width: w, height: h })
+          await page.waitForTimeout(700)
+          const v = await fitView(page)
+          const want = fitRule(v.pane.width, t.pageW, t.block[1] - t.block[0])
+          const on = blockOnScreen(v, t.block, t.pageW)
+          rows.push({
+            w,
+            scale: +v.scale.toFixed(4),
+            want: +want.toFixed(4),
+            zoom: v.zoom,
+            left: +(on.left - v.pane.left).toFixed(1),
+            right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+          })
+        }
+        const wrong = rows.filter((r) => Math.abs(r.scale - r.want) > 0.002 || r.left < 0 || r.right < 0)
+        assert(!wrong.length, `not fitted again ${JSON.stringify(rows)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return rows
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    `tap: a double tap on a paragraph of the two-column fixture fits its column about the finger, a second goes to the page fit, a third back; each committed once; the browser's page unzoomed throughout (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+      try {
+        // (the page's text known: its part read, as the composer lays it)
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.waitForTimeout(400)
+        const t = textOf('s1-columns')
+        // (a line of the left column's second paragraph, ord 3: PDF units 150 across, its band about 570 up)
+        const column = [72, 293],
+          at = [150, 572]
+        const pointOf = (v) => {
+          const k = v.page.width / t.pageW
+          return [v.page.left + at[0] * k, v.page.top + (v.page.height / k - at[1]) * k]
+        }
+        const v0 = await fitView(page)
+        const [x, y] = pointOf(v0)
+        await touchWatch(page)
+        const rows = []
+        for (let i = 0; i < 3; i++) {
+          const before = await page.evaluate(() => window.__touch.scales.length)
+          // (the point of the page under the finger, before: where it is after the double tap, its height on the screen)
+          const under = await pagePointAt(page, x, y)
+          await doubleTap(page, cdp, x, y)
+          await page.waitForTimeout(900)
+          const v = await fitView(page)
+          const writes = await page.evaluate((n) => {
+            // (each pane's scale as written, a value once however many of the element's style changes its task makes)
+            const w = window.__touch.scales.slice(n)
+            const changes = (side) =>
+              w.filter((s) => s.side === side).filter((s, i, all) => i === 0 || s.v !== all[i - 1].v).length
+            return { left: changes('left'), right: changes('right') }
+          }, before)
+          const on = blockOnScreen(v, column, t.pageW)
+          const now = under && (await screenOfPagePoint(page, under))
+          rows.push({
+            scale: +v.scale.toFixed(4),
+            zoom: v.zoom,
+            left: +(on.left - v.pane.left).toFixed(1),
+            right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+            dy: now ? +(now.y - y).toFixed(1) : null,
+            writes,
+          })
+        }
+        const w = await page.evaluate(() => window.__touch)
+        const pageFit = (v0.pane.width - 40) / (t.pageW * (96 / 72))
+        const fit = Math.round(fitRule(v0.pane.width, t.pageW, column[1] - column[0]) * 100) / 100
+        const out = { open: +v0.scale.toFixed(4), fit, pageFit: +pageFit.toFixed(4), rows, vvMax: Math.max(...w.vv) }
+        const [a, b, c] = rows
+        // (opened at the page's fit: the text unknown when the panes first laid the pages)
+        assert(Math.abs(v0.scale - pageFit) < 0.002, `the open ${JSON.stringify(out)}`)
+        assert(a.scale === fit && c.scale === fit, `the column not fitted ${JSON.stringify(out)}`)
+        assert(
+          Math.abs(b.scale - Math.round(pageFit * 100) / 100) <= 0.0051 && b.zoom === 'page-width',
+          `not the page fit ${JSON.stringify(out)}`,
+        )
+        // (in the pane's middle within 2 px: the commit's scroll lands on a whole px, the page's box is rounded to the device's
+        // pixels, 815 px of a page 816 wide at its natural size, and the preview plans in exact numbers)
+        for (const r of [a, c])
+          assert(
+            r.left >= 0 && r.right >= 0 && Math.abs(r.left - r.right) <= 4,
+            `the column not in the pane ${JSON.stringify(out)}`,
+          )
+        // (zooming in, what is under the finger stays under it; zooming out to the page fit near the paper's top, the scroll's
+        // end holds the page lower, read and not judged)
+        assert(
+          [a, c].every((r) => r.dy !== null && Math.abs(r.dy) <= 2),
+          `the point under the finger moved ${JSON.stringify(out)}`,
+        )
+        assert(
+          rows.every((r) => r.writes.left === 1 && r.writes.right === 1),
+          `not committed once ${JSON.stringify(out)}`,
+        )
+        assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, FIT_PHONE)
+      const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+      try {
+        await page.waitForTimeout(600)
+        const link = await page.evaluate(() => {
+          window.__sheet = false
+          new MutationObserver(() => {
+            if (document.querySelector('dialog.axt-sheet[open]')) window.__sheet = true
+          }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] })
+          const c = document.getElementById('right')
+          const b = c.getBoundingClientRect()
+          const a = [...c.querySelectorAll('a.axt-link')].find((x) => {
+            const r = x.getBoundingClientRect()
+            return r.width > 0 && r.top > b.top && r.bottom < b.bottom
+          })
+          const r = a?.getBoundingClientRect()
+          return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+        })
+        assert(link, 'no link in view')
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        await doubleTap(page, cdp, link.x, link.y)
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const out = {
+          s0,
+          s1: await scaleOf(page),
+          sheet: await page.evaluate(() => window.__sheet),
+          vvMax: Math.max(...w.vv),
+        }
+        if (cdp) {
+          const { result } = await cdp.send('Runtime.evaluate', { expression: "document.getElementById('right')" })
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          out.listeners = listeners
+            .filter((x) => x.type.startsWith('touch'))
+            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+        }
+        assert(out.s1 === s0, `zoomed ${JSON.stringify(out)}`)
+        assert(!cdp || out.sheet, `the link's preview not opened ${JSON.stringify(out)}`)
+        assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(
+          !out.listeners?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+          `listeners ${JSON.stringify(out)}`,
+        )
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
+
+/** how many pixel columns at each edge of a pane's band show no paper (no white pixel: the pane's ground where the view holds
+ *  nothing), from a screenshot of the band */
+async function blankEdges(page, box) {
+  const clip = { x: box.left, y: box.top + 80, width: box.width, height: 160 }
+  const buf = await page.screenshot({ clip })
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    const paper = (col) => {
+      for (let r = 0; r < bmp.height; r++) {
+        const p = (r * bmp.width + col) * 4
+        if (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2] >= 252) return true
+      }
+      return false
+    }
+    let left = 0,
+      right = 0
+    while (left < bmp.width && !paper(left)) left++
+    while (right < bmp.width && !paper(bmp.width - 1 - right)) right++
+    const k = devicePixelRatio
+    return { left: Math.round(left / k), right: Math.round(right / k) }
+  }, buf.toString('base64'))
+}
+
+if (browserName === 'chromium') {
+  await check(
+    "fit: a two-finger pan keeps the text's fit chosen and its scale, as it keeps the page's (Chromium's own touches)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = await context.newCDPSession(page)
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        await page.waitForTimeout(700)
+        const v0 = await fitView(page)
+        // (two fingers 120 px apart carried 80 px up together: a pan, no spread)
+        await fingers(page, cdp, pinchSteps(196, 420, 120, 120, 10, 0, -80))
+        await page.waitForTimeout(800)
+        const v1 = await fitView(page)
+        const out = { before: [v0.scale, v0.zoom], after: [v1.scale, v1.zoom], vv: v1.vv }
+        assert(v0.zoom === 'text-width' && v1.zoom === 'text-width', `the fit not kept ${JSON.stringify(out)}`)
+        assert(v1.scale === v0.scale && v1.vv === 1, `zoomed ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  // (a reading, not a gate: the pane's edges while a double tap's motion runs. The preview scales what the view held as the
+  // motion began (growing, the scroller, §6.8): where the view it lands on reaches past that, the strip is the pane's ground
+  // until the commit, as two fingers carrying the preview leave one (the review of #724, kept for a round of its own))
+  await check(
+    "tap: the pane's edges while a double tap's motion runs from the text's fit to a column, and after it lands (s1-columns; a reading)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = await context.newCDPSession(page)
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        await page.waitForTimeout(800)
+        const pageW = textOf('s1-columns').pageW
+        const v = await fitView(page)
+        const k = v.page.width / pageW
+        const [x, y] = [v.page.left + 150 * k, v.page.top + (v.page.height / k - 572) * k]
+        const before = await blankEdges(page, v.pane)
+        await doubleTap(page, cdp, x, y)
+        const t0 = Date.now()
+        const during = await blankEdges(page, v.pane)
+        const ms = Date.now() - t0
+        await page.waitForTimeout(900)
+        const after = await blankEdges(page, v.pane)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return { from: +v.scale.toFixed(4), to: await scaleOf(page), before, during, shotMs: ms, after }
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
+
+// (a reading, not a gate: the open's cost on a coarse pointer against a fine one's at the same width, today's fit: ms from the
+// open to page 1 drawn on the right, how many times page 1 is drawn there, and when the head and the first page's part were read
+// against the first lay; at 1x and 4x CPU)
+if (browserName === 'chromium')
+  for (const rate of [1, 4])
+    await check(
+      `fit: the open's cost on a coarse pointer and a fine one at 393 px, at ${rate}x CPU (s1-columns; a reading)`,
+      async () => {
+        const out = {}
+        for (const [k, touch] of [
+          ['fine', false],
+          ['coarse', true],
+        ]) {
+          const { page, context, errors } = await newPage({ ...FIT_PHONE, touch, path: 'chrome.html' })
+          try {
+            const cdp = await context.newCDPSession(page)
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+            await page.evaluate(() => {
+              window.__drawn = []
+              // (each canvas page 1 of the right is drawn in: a page view draws into a canvas of its own, put in place once
+              // drawn, alone or in an element of its own)
+              new MutationObserver((list) => {
+                for (const m of list)
+                  for (const n of m.addedNodes)
+                    for (const cv of n.nodeName === 'CANVAS' ? [n] : [...(n.querySelectorAll?.('canvas') ?? [])])
+                      if (cv.closest('#right .page[data-page-number="1"]'))
+                        window.__drawn.push({ at: Math.round(performance.now()), width: cv.width })
+              }).observe(document.body, { subtree: true, childList: true })
+              // (what page 1 of the right shows each frame: when it is laid out first, and the skeleton's last frame)
+              window.__shown = { laid: null, skeleton: null }
+              const look = () => {
+                const p = document.querySelector('#right .page[data-page-number="1"]')
+                if (p && window.__shown.laid === null) window.__shown.laid = Math.round(performance.now())
+                if (p?.querySelector('.axt-sk')) window.__shown.skeleton = Math.round(performance.now())
+                if (performance.now() < 20_000) requestAnimationFrame(look)
+              }
+              requestAnimationFrame(look)
+            })
+            const t0 = await page.evaluate(() => performance.now())
+            await page.evaluate(() => window.__c.open('s1-columns'))
+            await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 40_000)
+            await page.waitForTimeout(1500)
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+            const p = await page.evaluate(() => window.__c.reader.probe())
+            const drawn = await page.evaluate(() => window.__drawn)
+            const shown = await page.evaluate(() => window.__shown)
+            const open = p['at.open']
+            const since = (v) => (v === null || v === undefined ? null : Math.round(v - t0))
+            out[k] = {
+              scale: +(await scaleOf(page)).toFixed(4),
+              page1Drawn: drawn.length,
+              widths: drawn.map((d) => d.width),
+              // (ms from the open's call: page 1's slot laid out, its skeleton's last frame, its first canvas)
+              slotLaid: since(shown.laid),
+              skeletonTill: since(shown.skeleton),
+              firstDrawnMs: since(drawn[0]?.at),
+              // (the reader's moments, ms from its own open)
+              originalOpen: p['at.originalOpen'] ?? null,
+              leftDrawn: p['at.leftDrawn'] ?? null,
+              rightDrawn: p['at.rightDrawn'] ?? null,
+              code: p['at.code'] ?? null,
+              head: p['at.head'] ?? null,
+              text: p['at.text'] ?? null,
+              firstLaid: p['at.firstLaid'] ?? null,
+              sinceOpen: Math.round(open - t0),
+            }
+            assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          } finally {
+            await context.close()
+          }
+        }
+        return out
+      },
+    )
+
+await check(
+  `pill: the page's field as wide as its digits at a phone's width, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
+  async () => {
+    // (a phone's width under a mouse: under a finger the field is not drawn, the page read out, §6.4)
+    const { page, context, errors } = await chromeLaid('s5-links', {}, { ...PHONE, touch: false })
+    try {
+      const read = () =>
+        page.evaluate(() => {
+          const pill = document.querySelector('.pane[data-side="right"] .pill')
+          const i = pill.querySelector('input'),
+            cs = getComputedStyle(i)
+          const s = document.createElement('span')
+          s.textContent = i.value
+          s.style.cssText = 'position:absolute;white-space:pre;visibility:hidden'
+          for (const k of [
+            'fontFamily',
+            'fontSize',
+            'fontWeight',
+            'fontStyle',
+            'fontStretch',
+            'fontVariantNumeric',
+            'letterSpacing',
+          ])
+            s.style[k] = cs[k]
+          document.body.append(s)
+          const digits = s.getBoundingClientRect().width
+          s.remove()
+          // (in the field's own frame, before any transform: a touch screen's field is set at 16 px and scaled, §6.4)
+          const px = (v) => Number.parseFloat(v) || 0
+          const content =
+            px(cs.width) - px(cs.paddingLeft) - px(cs.paddingRight) - px(cs.borderLeftWidth) - px(cs.borderRightWidth)
+          const of = pill.querySelector('.of')
+          return {
+            value: i.value,
+            content: +content.toFixed(2),
+            digits: +digits.toFixed(2),
+            over: i.scrollWidth - i.clientWidth,
+            of: of.scrollWidth - of.clientWidth,
+            pill: +pill.getBoundingClientRect().width.toFixed(2),
+          }
+        })
+      const rows = []
+      for (const n of [9, 10, 18, 100, 188, 1000]) {
+        await page.evaluate((n) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: 1200 }), n)
+        await page.waitForTimeout(100)
+        rows.push(await read())
+      }
+      // (a draft of four digits typed into the field)
+      await page.focus('.pane[data-side="right"] .pill input')
+      await page.keyboard.type('1188')
+      await page.waitForTimeout(100)
+      const draft = await read()
+      await page.keyboard.press('Escape')
+      // (the digits' advance in the field's own face against its content box; the scroll width beside it is read, not judged:
+      // WebKit's text field adds 2 px of the caret's room to it, its digits drawn whole where they fit, as a span draws them)
+      const cut = [...rows, draft].filter((x) => x.digits > x.content + 0.01 || x.of > 0)
+      const by = Object.fromEntries(rows.map((x) => [x.value, x.pill]))
+      const out = { rows, draft }
+      assert(draft.value === '1188', `the draft ${JSON.stringify(draft)}`)
+      assert(!cut.length, `digits outside the field ${JSON.stringify(cut)}`)
+      assert(
+        by['10'] === by['18'] && by['100'] === by['188'],
+        `the pill's width moved within a count ${JSON.stringify(by)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// ---------------------------------------------------------------- a phone's chrome (the phone review's plain defects, §5, §6)
+/** the one-line test of an element's text: the tops of the line boxes its text nodes' ranges give (its icons apart), one value
+ *  where one line */
+const linesOf = (page, sel) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel)
+    if (!el) return null
+    const tops = new Set()
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim()) continue
+      const r = document.createRange()
+      r.selectNodeContents(n)
+      for (const b of r.getClientRects()) if (b.width > 0) tops.add(Math.round(b.top))
+    }
+    return tops.size
+  }, sel)
+
+await check(
+  `pill: one line with the way back joined, at 360, 393 and 412 px, for counts of 2, 3 and 4 digits (${browserName})`,
+  async () => {
+    const rows = [],
+      wrong = []
+    for (const width of [360, 393, 412]) {
+      const { page, context, errors } = await chromeLaid(
+        's5-links',
+        { ui: 'zh-CN' },
+        { ...PHONE, viewport: { width, height: 800 } },
+      )
+      try {
+        // (a page typed is a jump: the way back joins the pill of the one pane shown)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+        await waitFor(page, () => !!document.querySelector('.pane[data-side="right"] .pill .back'))
+        for (const [n, total] of [
+          [10, 15],
+          [100, 163],
+          [1000, 1200],
+        ]) {
+          await page.evaluate(
+            ([n, total]) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: total }),
+            [n, total],
+          )
+          await page.waitForTimeout(150)
+          const pill = '.pane[data-side="right"] .pill'
+          const r = {
+            width,
+            n,
+            total,
+            back: await linesOf(page, `${pill} .back`),
+            of: await linesOf(page, `${pill} .of`),
+            ...(await page.evaluate((sel) => {
+              const p = document.querySelector(sel)
+              const b = p.getBoundingClientRect()
+              return { pill: +b.width.toFixed(1), height: +b.height.toFixed(1), over: p.scrollWidth - p.clientWidth }
+            }, pill)),
+          }
+          rows.push(r)
+          if (r.back !== 1 || r.of !== 1 || r.height > 30.5 || r.over > 0) wrong.push(r)
+        }
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `the pill on two lines ${JSON.stringify(wrong)}`)
+    return rows.map((r) => `${r.width}:${r.n}/${r.total}=${r.pill}px`)
+  },
+)
+
+/** a field of the chrome as drawn: its computed size, its surface's box (the box its fill is drawn in, transforms read) and the
+ *  box of its ink (its digits' or its placeholder's), from a screenshot of the surface less 1 px, the caret hidden */
+async function fieldDrawn(page, sel, surfaceSel) {
+  // (the pill shown as a scroll shows it, for its screenshot)
+  await page.addStyleTag({
+    content: `${sel} { caret-color: transparent !important; } .pill { opacity: 1 !important; transition: none !important; }`,
+  })
+  const m = await page.evaluate(
+    ([sel, surfaceSel]) => {
+      const i = document.querySelector(sel)
+      const s = i.closest(surfaceSel) ?? i
+      const b = s.getBoundingClientRect()
+      return {
+        size: Number.parseFloat(getComputedStyle(i).fontSize),
+        surface: { x: b.left, y: b.top, w: b.width, h: b.height },
+      }
+    },
+    [sel, surfaceSel],
+  )
+  const clip = { x: m.surface.x + 1, y: m.surface.y + 1, width: m.surface.w - 2, height: m.surface.h - 2 }
+  const buf = await page.screenshot({ clip })
+  const ink = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const c = new OffscreenCanvas(bmp.width, bmp.height)
+    const x = c.getContext('2d')
+    x.drawImage(bmp, 0, 0)
+    const d = x.getImageData(0, 0, bmp.width, bmp.height).data
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -1,
+      y1 = -1
+    for (let p = 0; p < d.length; p += 4)
+      if (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2] < 150) {
+        const px = (p / 4) % bmp.width,
+          py = Math.floor(p / 4 / bmp.width)
+        x0 = Math.min(x0, px)
+        y0 = Math.min(y0, py)
+        x1 = Math.max(x1, px)
+        y1 = Math.max(y1, py)
+      }
+    return x1 < 0 ? null : { x0, y0, x1, y1, scale: bmp.width }
+  }, buf.toString('base64'))
+  const k = ink ? ink.scale / clip.width : 1
+  const r = (v) => +v.toFixed(2)
+  return {
+    size: m.size,
+    surface: { x: r(m.surface.x), y: r(m.surface.y), w: r(m.surface.w), h: r(m.surface.h) },
+    ink: ink && {
+      x: r(clip.x + ink.x0 / k),
+      y: r(clip.y + ink.y0 / k),
+      w: r((ink.x1 - ink.x0 + 1) / k),
+      h: r((ink.y1 - ink.y0 + 1) / k),
+    },
+  }
+}
+
+if (browserName !== 'firefox')
+  await check(
+    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus): the page's field is not drawn there (the page read out, §6.4), and the language list's search, in its sheet, is drawn as on a mouse's screen, its surface's height within 0.5 px and its ink within 1 of its surface's start (${browserName})`,
+    async () => {
+      const out = {}
+      for (const [name, o] of [
+        ['mouse', { ...PHONE, touch: false }],
+        ['touch', PHONE],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' }, o)
+        try {
+          await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+          await page.waitForTimeout(150)
+          // (the page's field: drawn under a mouse, not under a finger)
+          const drawn = await page.evaluate(
+            () => getComputedStyle(document.querySelector('.pane[data-side="right"] .pill input')).display !== 'none',
+          )
+          const field = drawn ? await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field') : null
+          // (the language list's search, where it stands on a phone: in the reading options, below 900 px; each opened as its
+          // screen's pointer opens it)
+          const press = (sel) => (o.touch ? page.tap(sel) : page.click(sel))
+          await press(`button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`)
+          await page.waitForTimeout(300)
+          await press('#pop-options .row.narrow-only button')
+          await page.waitForTimeout(400)
+          const search = await fieldDrawn(page, '#pop-options-language .search', '.search-field')
+          out[name] = { field, search }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      // (the surface's height within 0.5 px; the ink within 1 px of the surface's start: a face's own spacing at 16 px against its
+      // 13, scaled, measured 0.57 px over the search's placeholder in WebKit. The sheet is the window's width, the popover
+      // its own: the surface's place and width are the menu's, not the field's)
+      const inSurface = (f) => f.ink && { x: f.ink.x - f.surface.x, y: f.ink.y - f.surface.y, w: f.ink.w, h: f.ink.h }
+      const near = (a, b, d) => a && b && Object.keys(a).every((k) => Math.abs(a[k] - b[k]) <= d)
+      const wrong = []
+      if (!out.mouse.field || out.touch.field)
+        wrong.push(`the page's field ${out.touch.field ? 'drawn under a finger' : 'not drawn under a mouse'}`)
+      const [t, m] = [out.touch.search, out.mouse.search]
+      if (t.size < 16) wrong.push(`the search set at ${t.size} px on a touch screen`)
+      if (Math.abs(t.surface.h - m.surface.h) > 0.5) wrong.push("the search's surface's height moved")
+      if (!near(inSurface(t), inSurface(m), 1)) wrong.push("the search's ink moved in its surface")
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+if (browserName === 'chromium') {
+  await check(
+    "indicator: a finger's drag on the scroll indicator's thumb moves the pane by the drag, never cancelled (Chromium's own touches)",
+    async () => {
+      const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE, 1)
+      try {
+        // (shown: the pane scrolled a little by the reader's own input, a wheel, as a finger's scroll shows it; a scroll by script
+        // leaves it hidden through the opening fit's zoom, and under a finger a hidden thumb takes no touch, §6.5)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
+        const t = await page.evaluate(() => {
+          const i = document.querySelector('.pane[data-side="right"] .indicator')
+          const thumb = i.querySelector('i').getBoundingClientRect(),
+            track = i.getBoundingClientRect()
+          const c = document.getElementById('right')
+          window.__ind = []
+          for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'])
+            i.addEventListener(type, (e) => window.__ind.push(e.type), { passive: true })
+          return {
+            x: thumb.left + thumb.width / 2,
+            y: thumb.top + thumb.height / 2,
+            thumb: thumb.height,
+            track: track.height,
+            range: c.scrollHeight - c.clientHeight,
+            top: c.scrollTop,
+            action: getComputedStyle(i).touchAction,
+          }
+        })
+        const drag = 200
+        await fingers(
+          page,
+          cdp,
+          Array.from({ length: 11 }, (_, k) => [[t.x, t.y + (drag * k) / 10]]),
+        )
+        await page.waitForTimeout(300)
+        const after = await page.evaluate(() => ({
+          top: document.getElementById('right').scrollTop,
+          events: window.__ind,
+        }))
+        const want = (drag * t.range) / (t.track - t.thumb)
+        const out = {
+          action: t.action,
+          moved: Math.round(after.top - t.top),
+          want: Math.round(want),
+          cancelled: after.events.includes('pointercancel'),
+          moves: after.events.filter((e) => e === 'pointermove').length,
+        }
+        assert(
+          !out.cancelled && Math.abs(out.moved - want) <= Math.max(4, want * 0.03),
+          `the drag ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check('bar: no divider is left in the trail below 500 px; the dividers above it stand as before', async () => {
+    const rows = {}
+    for (const width of [360, 393, 412, 499, 500, 700, 900, 1200]) {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, { viewport: { width, height: 800 } })
+      try {
+        rows[width] = await page.evaluate(
+          () =>
+            [...document.querySelectorAll('header.bar [data-zone="trail"] > .divider')].filter(
+              (d) => getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().height > 0,
+            ).length,
+        )
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    const wrong = Object.entries(rows).filter(([w, n]) => (Number(w) < 500 ? n !== 0 : n === 0))
+    assert(!wrong.length, `dividers ${JSON.stringify(rows)}`)
+    return rows
+  })
+
+  await check(
+    'options: a language picked in the reading options (below 900 px) closes the options with its list',
+    async () => {
+      const { page, context, errors } = await chromeLaid(
+        's5-links',
+        { ui: 'zh-CN', languages: true },
+        { viewport: { width: 393, height: 800 } },
+      )
+      try {
+        await page.click(`button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`)
+        await page.waitForTimeout(300)
+        await page.click('#pop-options .row.narrow-only button')
+        await page.waitForTimeout(400)
+        const before = await page.evaluate(() => ({
+          options: document.getElementById('pop-options').matches(':popover-open'),
+          list: document.getElementById('pop-options-language').matches(':popover-open'),
+        }))
+        const pick = await page.evaluate(() => {
+          const o = document.querySelector('#pop-options-language [role="option"]:not([aria-selected="true"])')
+          return o?.id ?? null
+        })
+        assert(before.options && before.list && pick, `not opened ${JSON.stringify({ before, pick })}`)
+        await page.click(`[id="${pick}"]`)
+        await page.waitForTimeout(400)
+        const after = await page.evaluate(() => ({
+          options: document.getElementById('pop-options').matches(':popover-open'),
+          list: document.getElementById('pop-options-language').matches(':popover-open'),
+          target: window.__c.reader.state().prefs.target,
+        }))
+        const out = { before, after }
+        assert(after.target !== 'de' && !after.list && !after.options, `the options stayed open ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
+
+// ---------------------------------------------------------------- the reader under a finger (§5, §6.1-§6.5, §6.7)
+// What a finger meets, where the primary pointer is coarse: the bar it holds, the menus as one sheet at the thumb, every target
+// 44 px, the page read out and travelled by the indicator's handle; and the same widths under a mouse, as they were. Each row
+// in the engine's own phone: WebKit an iPhone's descriptor, Chromium a Pixel's (their viewport's height, their scale, a touch
+// screen); Firefox, which has no mobile emulation, a window of the iPhone's size with a touch screen, its primary pointer
+// coarse (probed 2026-11-30). A host's parts as the website's: its slots, its narrow rule (`shown`: side by side greyed)
+const FINGER = { webkit: 'iPhone 15', chromium: 'Pixel 7' }[browserName] ?? 'iPhone 15'
+/** the engine's phone at `width`, a finger's (`touch`) or a mouse's */
+const fingerAt = (width, touch = true) => {
+  const d = pw.devices[FINGER]
+  return { viewport: { width, height: d.viewport.height }, dpr: d.deviceScaleFactor, touch }
+}
+const FINGER_WIDTHS = [360, 393, 412]
+/** the website's parts in the harness's host page: its slots, its narrow rule, its words, the host's languages */
+const SITE_PARTS = { slots: true, narrow: 'shown', ui: 'zh-CN', languages: true }
+/** the website's short link to arXiv out of the bar below 500 px, as its own lane moves it into the reading options (the
+ *  owner's third removal of 2026-11-30, the website's slot): stood in by a style of the row's own, the host page's slots
+ *  being every check's */
+const asTheSite = (page) =>
+  page.addStyleTag({ content: '@media (width < 500px) { [data-host="short"] { display: none; } }' })
+/** the bar as drawn: every control shown in it (a link, a button, a radio), by its name, its box and its hit area as the
+ *  browser hits it (elementFromPoint over its box and `reach` px round it), the zoom's controls drawn and the switch's segments */
+const barDrawn = (page, reach = 24) =>
+  page.evaluate((reach) => {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+    }
+    const nameOf = (el) =>
+      el.getAttribute('aria-label') || el.dataset.host || el.textContent.trim().slice(0, 24) || el.tagName
+    const hitOf = (el) => {
+      const r = el.getBoundingClientRect()
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity
+      for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+        for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+          const h = document.elementFromPoint(x + 0.5, y + 0.5)
+          if (h && (h === el || el.contains(h))) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x + 1)
+            y1 = Math.max(y1, y + 1)
+          }
+        }
+      return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+    }
+    const bar = document.querySelector('header.bar')
+    const controls = [...bar.querySelectorAll('a[href], button, [role="radio"]')].filter(drawn)
+    return {
+      width: innerWidth,
+      controls: controls.map((el) => {
+        const r = el.getBoundingClientRect()
+        return {
+          name: nameOf(el),
+          box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+          hit: hitOf(el),
+          disabled: el.getAttribute('aria-disabled') === 'true',
+        }
+      }),
+      zoom: [...bar.querySelectorAll('[data-zoom] > *')].filter(drawn).length,
+      segments: [...bar.querySelectorAll('.seg.display [role="radio"]')]
+        .filter(drawn)
+        .map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-disabled') === 'true']),
+      dividers: [...bar.querySelectorAll('.divider')].filter(drawn).length,
+      over: bar.scrollWidth - bar.clientWidth,
+    }
+  }, reach)
+
+await check(
+  `finger: the bar on a coarse pointer at 360, 393 and 412 px holds the way home, the contents, a host's slots, the switch of the displays the window shows (two, the greyed one not drawn) and the options; no zoom value, no divider (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        await asTheSite(page)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        rows[width] = {
+          coarse,
+          names: b.controls.map((c) => c.name),
+          zoom: b.zoom,
+          segments: b.segments,
+          dividers: b.dividers,
+        }
+        if (!coarse) wrong.push(`${width}: not a coarse pointer`)
+        if (b.zoom) wrong.push(`${width}: the zoom drawn (${b.zoom})`)
+        if (b.dividers) wrong.push(`${width}: a divider drawn`)
+        if (
+          JSON.stringify(b.segments) !==
+          JSON.stringify([
+            [words.original, false],
+            [words.translation, false],
+          ])
+        )
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        for (const want of ['Home', words.contents, words.options])
+          if (!b.controls.some((c) => c.name === want)) wrong.push(`${width}: ${want} not drawn`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: the bar on a fine pointer at 360, 393 and 412 px is today's: the zoom's value drawn, the switch's three segments with side by side greyed among them (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width, false))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        // (every control's box and hit area, logged: the line's own before and after are compared by them)
+        rows[width] = {
+          zoom: b.zoom,
+          segments: b.segments,
+          controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        }
+        if (coarse) wrong.push(`${width}: a coarse pointer`)
+        if (b.zoom !== 1) wrong.push(`${width}: the zoom's value not drawn alone (${b.zoom})`)
+        const want = [
+          [words.original, false],
+          [words.bilingual, true],
+          [words.translation, false],
+        ]
+        if (JSON.stringify(b.segments) !== JSON.stringify(want))
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+/** the menus open as sheets, and each one's place: its element, whether it is modal, its box against the window */
+const sheetsOf = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.pop')]
+      .filter((p) => p.matches('[open], :popover-open'))
+      .map((p) => {
+        const r = p.getBoundingClientRect()
+        return {
+          id: p.id,
+          tag: p.tagName.toLowerCase(),
+          modal: p.matches(':modal'),
+          box: [r.left, r.top, r.width, r.height].map(Math.round),
+          window: [innerWidth, innerHeight],
+        }
+      }),
+  )
+/** the options' button, by its name in the interface's words */
+const optionsButton = async (page) =>
+  `header.bar button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`
+
+/** the targets in a surface: its rows' heights (a row of the menus, `.row`, shown) and every control in it (a button, a
+ *  radio, a link; a switch's row, which is its target, apart; a host's own controls apart, its own to size), each with its box
+ *  and its hit area as the browser hits it */
+const targetsIn = (page, scope, reach = 24) =>
+  page.evaluate(
+    ([scope, reach]) => {
+      const root = document.querySelector(scope)
+      const drawn = (el) => {
+        const r = el.getBoundingClientRect(),
+          cs = getComputedStyle(el)
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+      }
+      const hitOf = (el) => {
+        const r = el.getBoundingClientRect()
+        let x0 = Infinity,
+          y0 = Infinity,
+          x1 = -Infinity,
+          y1 = -Infinity
+        for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+          for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+            const h = document.elementFromPoint(x + 0.5, y + 0.5)
+            if (h && (h === el || el.contains(h))) {
+              x0 = Math.min(x0, x)
+              y0 = Math.min(y0, y)
+              x1 = Math.max(x1, x + 1)
+              y1 = Math.max(y1, y + 1)
+            }
+          }
+        return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+      }
+      const controls = [...root.querySelectorAll('a[href], button, [role="radio"]')].filter(
+        (el) => drawn(el) && !el.matches('.switch, [data-host], [data-host] *'),
+      )
+      return {
+        rows: [...root.querySelectorAll('.row')]
+          .filter((el) => drawn(el) && !el.closest('[data-host]'))
+          .map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10),
+        controls: controls.map((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            name: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24) || el.tagName,
+            box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+            hit: hitOf(el),
+          }
+        }),
+      }
+    },
+    [scope, reach],
+  )
+/** what is under 44 x 44: each control's name and its hit (none: a 44-px target) */
+const under44 = (controls, allow = {}) =>
+  controls.filter((c) => !c.hit || c.hit[2] < (allow[c.name] ?? 44) || c.hit[3] < 44)
+
+await check(
+  `finger: the reading options open at the thumb as one sheet (a modal dialog at the window's foot, its width); a tap on its backdrop over a link closes it and opens nothing (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a link of the page put 40 px under the bar, above where the sheet will stand)
+      const sel = pvSel('right', 'figure.1')
+      await waitFor(page, (s) => !!document.querySelector(s), sel)
+      await page.evaluate((s) => {
+        const pane = document.getElementById('right')
+        const bar = document.querySelector('header.bar').getBoundingClientRect().bottom
+        pane.scrollTop += document.querySelector(s).getBoundingClientRect().top - (bar + 40)
+      }, sel)
+      await page.waitForTimeout(600)
+      const at = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, sel)
+      const before = await page.evaluate(() => ({
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const open = await sheetsOf(page)
+      const s = open[0]
+      assert(
+        open.length === 1 &&
+          s.id === 'pop-options' &&
+          s.tag === 'dialog' &&
+          s.modal &&
+          s.box[0] === 0 &&
+          s.box[2] === s.window[0] &&
+          Math.abs(s.box[1] + s.box[3] - s.window[1]) <= 1,
+        `not one sheet at the foot ${JSON.stringify(open)}`,
+      )
+      assert(s.box[1] > at.y + 8, `the link is under the sheet ${JSON.stringify({ at, open })}`)
+      // (opened by a tap: the sheet holds the focus itself, no control of it ringed or its tooltip shown)
+      const focus = await page.evaluate(() => ({
+        sheet: document.activeElement === document.getElementById('pop-options'),
+        tips: [...document.querySelectorAll('.tip')].filter((t) => t.matches(':popover-open')).length,
+      }))
+      assert(focus.sheet && !focus.tips, `the focus on opening ${JSON.stringify(focus)}`)
+      await page.touchscreen.tap(at.x, at.y)
+      await page.waitForTimeout(800)
+      const after = await page.evaluate(() => ({
+        open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+        sheet: !!document.querySelector('dialog.axt-sheet[open]'),
+        preview: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      const out = { at, open, before, after }
+      assert(
+        !after.open && !after.sheet && !after.preview && after.n === before.n && after.page === before.page,
+        `the tap acted on the page ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: a tap on the backdrop of a link's preview sheet, over another citation, closes the sheet and opens nothing, as the menus' sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (the cite of three numbers put 40 px under the bar, above where a sheet will stand: its first number opens its
+      // sheet, its second then lies under the sheet's backdrop)
+      const first = pvSel('right', 'cite.a'),
+        second = pvSel('right', 'cite.b')
+      await waitFor(page, (s) => !!document.querySelector(s), second)
+      await page.evaluate((s) => {
+        const pane = document.getElementById('right')
+        const bar = document.querySelector('header.bar').getBoundingClientRect().bottom
+        pane.scrollTop += document.querySelector(s).getBoundingClientRect().top - (bar + 40)
+      }, first)
+      await page.waitForTimeout(600)
+      const centre = (s) =>
+        page.evaluate((s) => {
+          const r = document.querySelector(s).getBoundingClientRect()
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        }, s)
+      const at = { first: await centre(first), second: await centre(second) }
+      const state = () =>
+        page.evaluate(() => {
+          const d = document.querySelector('dialog.axt-sheet[open]')
+          return {
+            sheet: d?.getAttribute('aria-label') ?? null,
+            top: d ? Math.round(d.getBoundingClientRect().top) : null,
+            menus: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+            preview: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+            n: history.state?.axt?.n ?? 0,
+            page: window.__c.controller.getState().sides.right.page,
+          }
+        })
+      await page.touchscreen.tap(at.first.x, at.first.y)
+      await page.waitForTimeout(800)
+      const opened = await state()
+      assert(
+        opened.sheet && opened.top > at.second.y + 8,
+        `no sheet standing below the second number ${JSON.stringify({ at, opened })}`,
+      )
+      await page.touchscreen.tap(at.second.x, at.second.y)
+      await page.waitForTimeout(800)
+      const after = await state()
+      const out = { at, opened, after }
+      assert(
+        !after.sheet && !after.menus && after.n === opened.n && after.page === opened.page,
+        `the tap acted on the page ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the options' language row replaces them with the list, one sheet at a time; a pick closes it, the language changes and the focus is back on the options' button (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      const options = await optionsButton(page)
+      await page.locator(options).tap()
+      await page.waitForTimeout(400)
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await sheetsOf(page)
+      const pick = await page.evaluate(
+        () => document.querySelector('#pop-options-language [role="option"]:not([aria-selected="true"])')?.id ?? null,
+      )
+      assert(
+        list.length === 1 && list[0].id === 'pop-options-language' && list[0].modal && pick,
+        `not the list alone ${JSON.stringify({ list, pick })}`,
+      )
+      await page.locator(`[id="${pick}"]`).tap()
+      await page.waitForTimeout(500)
+      const after = await page.evaluate(
+        (options) => ({
+          open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+          target: window.__c.reader.state().prefs.target,
+          focus: document.activeElement === document.querySelector(options),
+        }),
+        options,
+      )
+      const out = { list, after }
+      assert(!after.open && after.target !== 'de' && after.focus, `${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: on a fine pointer the reading options are today's popover under their button, not a sheet, its rows 34 px and its controls as they were (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393, false))
+    try {
+      await page.click(await optionsButton(page))
+      await page.waitForTimeout(400)
+      const open = await sheetsOf(page)
+      const targets = await targetsIn(page, '#pop-options')
+      const out = {
+        open,
+        dialogs: await page.evaluate(() => document.querySelectorAll('dialog').length),
+        rows: targets.rows,
+        controls: targets.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+      }
+      assert(
+        open.length === 1 && open[0].tag === 'div' && !open[0].modal && open[0].box[1] < 60 && !out.dialogs,
+        `${JSON.stringify(out)}`,
+      )
+      assert(
+        targets.rows.every((h) => h === 34),
+        `the rows ${JSON.stringify(targets.rows)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: every target of the bar on a coarse pointer at 360, 393 and 412 px, and with a host's short link right after the contents, is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    // (and at 412 px as the website lays its lead where the title is cramped out: its short link right after the contents, the
+    // id's dress drawn 4 px into its spacing by its margin)
+    for (const [width, short] of [...FINGER_WIDTHS.map((w) => [w, false]), [412, true]]) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        if (short) await page.addStyleTag({ content: '[data-zone="lead"] > .paper-title { display: none; }' })
+        else await asTheSite(page)
+        const b = await barDrawn(page)
+        rows[`${width}${short ? '+short' : ''}`] = b.controls.map(
+          (c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`,
+        )
+        for (const c of under44(b.controls))
+          wrong.push(`${width}${short ? '+short' : ''}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+        for (const c of b.controls)
+          if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${width}: ${c.name} outside ${c.box}`)
+        for (const [i, a] of b.controls.entries())
+          for (const c of b.controls.slice(i + 1))
+            if (
+              a.box[0] < c.box[0] + c.box[2] &&
+              c.box[0] < a.box[0] + a.box[2] &&
+              a.box[1] < c.box[1] + c.box[3] &&
+              c.box[1] < a.box[1] + a.box[3]
+            )
+              wrong.push(`${width}: ${a.name} over ${c.name}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: in the options' sheet every row is 44 px and every control a target of 44 x 44 or more (the appearance's middle segment 36 across: its segments touch); the language list's rows 44 px (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const options = await targetsIn(page, '#pop-options')
+      const names = await page.evaluate(() => window.__c.words('zh-CN'))
+      const middle = await page.evaluate(
+        () => document.querySelectorAll('#pop-options .seg [role="radio"]')[1]?.getAttribute('aria-label') ?? null,
+      )
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await page.evaluate(() =>
+        [...document.querySelectorAll('#pop-options-language [role="option"]')]
+          .slice(0, 6)
+          .map((o) => Math.round(o.getBoundingClientRect().height * 10) / 10),
+      )
+      const wrong = [
+        ...options.rows.filter((h) => h !== 44).map((h) => `a row ${h} px`),
+        ...under44(options.controls, middle ? { [middle]: 36 } : {}).map(
+          (c) => `${c.name} hit ${JSON.stringify(c.hit)}`,
+        ),
+        ...list.filter((h) => h !== 44).map((h) => `a language's row ${h} px`),
+      ]
+      const out = {
+        rows: options.rows,
+        controls: options.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        list,
+        names: names.options,
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: on a coarse pointer the page pill's way back is a target of 44 x 44 or more, the capsule's close and action fill the capsule's height (it clips them); the capsule's choose-language action opens the language list as the one sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a translation with passages lost: the capsule's notice and its close; a page typed: the way back in the pill)
+      await page.evaluate(() => window.__c.emit({ type: 'translated', got: 10, total: 12, lost: 2, stopped: null }))
+      await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+      await waitFor(page, () => !!document.querySelector('.capsule .close') && !!document.querySelector('.pill .back'))
+      await page.waitForTimeout(400)
+      const close = await targetsIn(page, '.capsule-slot')
+      const pill = await targetsIn(page, '.pane[data-side="right"] .pill')
+      // (the way back is the pill's first segment where one pane is shown)
+      const back = pill.controls.slice(0, 1)
+      // (a language the layer does not set: the capsule's choose-language action)
+      await page.evaluate(() => window.__c.emit({ type: 'unavailable', why: 'target', retryAt: null }))
+      await waitFor(page, () => !!document.querySelector('.capsule .chip'))
+      await page.waitForTimeout(400)
+      const action = await targetsIn(page, '.capsule-slot')
+      await page.locator('.capsule .chip').tap()
+      await page.waitForTimeout(500)
+      const sheets = await sheetsOf(page)
+      const out = {
+        close: close.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        action: action.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        back: back.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        sheets,
+      }
+      // (the capsule clips what it holds, for its motion: its action and close fill its own height, 34 px)
+      const capsuleH = await page.evaluate(() =>
+        Math.floor(document.querySelector('.capsule').getBoundingClientRect().height),
+      )
+      const short = [...close.controls, ...action.controls].filter(
+        (c) => !c.hit || c.hit[3] < capsuleH || c.hit[2] < Math.min(capsuleH, c.box[2] + 8),
+      )
+      const wrong = [...short, ...under44(back)].map((c) => `${c.name} hit ${JSON.stringify(c.hit)}`)
+      assert(close.controls.length && action.controls.length && back.length, `not drawn ${JSON.stringify(out)}`)
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(
+        sheets.length === 1 && sheets[0].id === 'pop-options-language' && sheets[0].modal,
+        `the action's list ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** the right pane's pill as drawn: its words as shown (spaces out), its controls drawn, what in it can take the focus, its
+ *  lines */
+const pillDrawn = (page) =>
+  page.evaluate(() => {
+    const pill = document.querySelector('.pane[data-side="right"] .pill')
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility === 'visible'
+    }
+    const focusable = [...pill.querySelectorAll('button, input, a[href], [tabindex]')].filter(
+      (el) => drawn(el) && el.tabIndex >= 0 && !el.closest('[inert]'),
+    )
+    return {
+      text: pill.innerText.replace(/\s+/g, ''),
+      controls: [...pill.querySelectorAll('button, input')].filter(drawn).map((el) => el.className || el.tagName),
+      focusable: focusable.map((el) => (el.classList.contains('back') ? 'back' : el.className || el.tagName)),
+    }
+  })
+
+await check(
+  `finger: the page pill on a coarse pointer at 360 px reads the page out, 9 / 15, 10 / 15, 100 / 163, and with the way back joined, one line; no arrows, no field; nothing in it takes the focus but the way back (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360))
+    try {
+      const rows = [],
+        wrong = []
+      const pill = '.pane[data-side="right"] .pill'
+      for (const joined of [false, true]) {
+        if (joined) {
+          await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+          await waitFor(page, () => !!document.querySelector('.pane[data-side="right"] .pill .back'))
+        }
+        for (const [n, total] of [
+          [9, 15],
+          [10, 15],
+          [100, 163],
+        ]) {
+          await page.evaluate(
+            ([n, total]) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: total }),
+            [n, total],
+          )
+          await page.waitForTimeout(150)
+          const d = {
+            joined,
+            n,
+            total,
+            ...(await pillDrawn(page)),
+            // (one line: the pill its own 30 px, nothing past its width)
+            ...(await page.evaluate((sel) => {
+              const p = document.querySelector(sel)
+              return { height: +p.getBoundingClientRect().height.toFixed(1), over: p.scrollWidth - p.clientWidth }
+            }, pill)),
+          }
+          rows.push(d)
+          const want = `${n}/${total}`
+          if (!d.text.endsWith(want)) wrong.push(`${n}/${total}: read ${d.text}`)
+          if (d.controls.length !== (joined ? 1 : 0)) wrong.push(`${n}/${total}: controls ${d.controls}`)
+          if (JSON.stringify(d.focusable) !== JSON.stringify(joined ? ['back'] : []))
+            wrong.push(`${n}/${total}: focusable ${d.focusable}`)
+          if (d.height > 30.5 || d.over > 0) wrong.push(`${n}/${total}: ${d.height} px tall, ${d.over} px over`)
+        }
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return rows.map((r) => `${r.joined ? 'back+' : ''}${r.text}`)
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the page pill on a fine pointer at 360 px keeps its arrows and its field, each a stop of the keyboard (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360, false))
+    try {
+      await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+      await page.waitForTimeout(150)
+      const d = await pillDrawn(page)
+      assert(d.controls.length === 3 && d.focusable.length === 3 && d.text === '/15', JSON.stringify(d))
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return d
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** the right pane's scroll indicator: its thumb's box, its track's, the hit area of the thumb as the browser hits it over the
+ *  pane's last 64 px and 40 px round the thumb, and whether a touch at its middle reaches it */
+const thumbDrawn = (page) =>
+  page.evaluate(() => {
+    const ind = document.querySelector('.pane[data-side="right"] .indicator')
+    const thumb = ind.querySelector('i')
+    const t = thumb.getBoundingClientRect(),
+      r = ind.getBoundingClientRect()
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity
+    for (let y = Math.floor(t.top - 40); y <= t.bottom + 40; y++)
+      for (let x = Math.floor(r.right - 64); x < r.right; x++) {
+        if (y < 0 || y >= innerHeight) continue
+        const h = document.elementFromPoint(x + 0.5, y + 0.5)
+        if (h && thumb.contains(h)) {
+          x0 = Math.min(x0, x)
+          y0 = Math.min(y0, y)
+          x1 = Math.max(x1, x + 1)
+          y1 = Math.max(y1, y + 1)
+        }
+      }
+    const mid = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)
+    return {
+      thumb: [t.left, t.top, t.width, t.height].map(Math.round),
+      track: [r.left, r.top, r.width, r.height].map(Math.round),
+      hit: x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null,
+      reaches: !!mid && ind.contains(mid),
+      live: ind.hasAttribute('data-live'),
+    }
+  })
+
+await check(
+  `finger: the scroll indicator's thumb on a coarse pointer is a handle of 44 x 44 or more from the pane's edge while the pane scrolls, and at rest a touch there is the page's (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (at rest: shown by nothing for 1.5 s)
+      await page.waitForTimeout(1500)
+      const rest = await thumbDrawn(page)
+      // (shown as a scroll of the reader's own shows it: a touch, then the pane scrolled, as a finger's scroll; a scroll by script
+      // alone is the opening fit's zoom's, which hides it. The touch a tap on the page's margin, the suites' WebKit and Firefox
+      // taking no finger's move)
+      await page.touchscreen.tap(4, 500)
+      await page.evaluate(() => {
+        document.getElementById('right').scrollTop += 40
+      })
+      await page.waitForTimeout(150)
+      const live = await thumbDrawn(page)
+      const out = { rest, live }
+      assert(!rest.live && !rest.reaches, `a touch at rest is the indicator's ${JSON.stringify(out)}`)
+      assert(
+        live.live && live.reaches && live.hit && live.hit[2] >= 44 && live.hit[3] >= 44,
+        `not a 44 px handle ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+if (browserName === 'chromium')
+  await check(
+    "finger: the scroll indicator's thumb dragged by a finger from the first page to the last, the page it stands at read beside it while it is dragged and not after (Chromium's own touches)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+      try {
+        const cdp = await context.newCDPSession(page)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
+        const t = await thumbDrawn(page)
+        const x = t.thumb[0] + t.thumb[2] / 2,
+          y = t.thumb[1] + t.thumb[3] / 2,
+          to = t.track[1] + t.track[3] + 20
+        const lift = await fingers(
+          page,
+          cdp,
+          Array.from({ length: 13 }, (_, k) => [[x, y + ((to - y) * k) / 12]]),
+          { hold: true },
+        )
+        await page.waitForTimeout(300)
+        const read = () =>
+          page.evaluate(() => {
+            const at = document.querySelector('.pane[data-side="right"] .indicator i .at')
+            const s = window.__c.controller.getState().sides.right
+            const r = at?.getBoundingClientRect()
+            return {
+              label: at && getComputedStyle(at).display !== 'none' && r.width > 0 ? at.textContent : null,
+              page: s.page,
+              pages: s.pages,
+            }
+          })
+        const held = await read()
+        await lift()
+        await page.waitForTimeout(400)
+        const after = await read()
+        const out = { t, held, after }
+        assert(held.page === held.pages && held.label === String(held.pages), `the drag ${JSON.stringify(out)}`)
+        assert(after.label === null, `read after the lift ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
       } finally {
         await context.close()
       }

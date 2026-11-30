@@ -8,7 +8,7 @@
 // previews.ts), the focus back to the link it came from. One at a time: keeping another replaces it. To assistive technology a
 // dialog named by its label, its × named to close it (UI.md S-R-32).
 // Its own zoom (docs/PDF-READER.md §20.7): a zoom gesture on it (zoom-gesture.ts: Ctrl
-// and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two touch pointers) zooms its image about the pointer,
+// and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two fingers, read as the panes read them) zooms its image about the pointer,
 // never the browser's page, both ways about the size it opened at (its default), between its least and its most (panel.ts
 // leastScale, mostScale), the image always whole; the keys + and - by the panes' tenth, 0 back to the default. Its rim resizes
 // it: a drag (mouse or pen, the primary button: not a touch target) on a band straddling an edge, or on a square at a corner,
@@ -25,7 +25,7 @@
 // default in RESET_MS. A window too small for the default holds it at its most, which is its default there. Where the least is
 // the most a gesture does nothing and no chip shows.
 import type { Clock } from '../stack/clock.ts'
-import { isZoomWheel, readGestureZoom, zoomFactor } from '../zoom-gesture.ts'
+import { isZoomWheel, readGestureZoom, readTouchZoom, zoomFactor } from '../zoom-gesture.ts'
 import {
   CHIP_AFTER_MS,
   ease,
@@ -574,14 +574,10 @@ export function createKeep(o: {
       pv.append(x)
       kept = { el: pv, link, back, off, zoom }
       // (a drag anywhere on it but its controls and its rim: grabbed, lifted in the hand, through the one rule; touch: one finger
-      // moves it, two zoom its image by their spread about their midpoint)
+      // moves it, two zoom its image by their spread about their midpoint, read as the panes read them: zoom-gesture.ts
+      // readTouchZoom)
       let from: { x: number; y: number; left: number; top: number; id: number } | null = null
-      const touches = new Map<number, { x: number; y: number }>()
-      let spread = 0
-      const twoOf = () => {
-        const [a, b] = [...touches.values()] as [{ x: number; y: number }, { x: number; y: number }]
-        return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-      }
+      let fingers = false
       const capture = (id: number) => {
         try {
           pv.setPointerCapture(id)
@@ -593,18 +589,7 @@ export function createKeep(o: {
         'pointerdown',
         (e) => {
           if ((e.target as Element).closest?.('.axt-pv-x, .axt-pv-chip, .axt-pv-rim')) return
-          if (e.pointerType === 'touch') {
-            touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-            if (touches.size === 2) {
-              from = null
-              pv.removeAttribute('data-axt-drag')
-              capture(e.pointerId)
-              spread = twoOf().d
-              if (zoom && !inert(zoom)) begin(pv, zoom)
-              return
-            }
-          }
-          if (e.button !== 0) return
+          if (e.button !== 0 || fingers) return
           const p = at(pv)
           from = { x: e.clientX, y: e.clientY, left: p.left, top: p.top, id: e.pointerId }
           capture(e.pointerId)
@@ -615,25 +600,34 @@ export function createKeep(o: {
       pv.addEventListener(
         'pointermove',
         (e) => {
-          if (touches.has(e.pointerId)) {
-            touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
-            if (touches.size === 2) {
-              const t = twoOf()
-              if (zoom && spread > 0 && !inert(zoom)) apply(pv, zoom, soft(zoom, t.d / spread), t.x, t.y)
-              spread = t.d
-              return
-            }
-          }
           if (from && e.pointerId === from.id)
             put(pv, zoom, from.left + e.clientX - from.x, from.top + e.clientY - from.y)
         },
         { signal },
       )
+      // (two fingers: the drag the first began is let go, and the zoom read until either lifts; a control's own touch is none)
+      readTouchZoom(
+        pv,
+        {
+          start(_x, _y, target) {
+            if ((target as Element | null)?.closest?.('.axt-pv-x, .axt-pv-chip, .axt-pv-rim')) return
+            fingers = true
+            from = null
+            pv.removeAttribute('data-axt-drag')
+            if (zoom && !inert(zoom)) begin(pv, zoom)
+          },
+          change(f, x, y) {
+            if (fingers && zoom && !inert(zoom)) apply(pv, zoom, soft(zoom, f), x, y)
+          },
+          end() {
+            if (!fingers) return
+            fingers = false
+            if (zoom?.zooming) end(pv, zoom)
+          },
+        },
+        signal,
+      )
       const endOf = (e: PointerEvent) => {
-        if (touches.delete(e.pointerId) && touches.size === 1 && spread) {
-          spread = 0
-          if (zoom?.zooming) end(pv, zoom)
-        }
         if (!from || e.pointerId === from.id) {
           from = null
           pv.removeAttribute('data-axt-drag')
