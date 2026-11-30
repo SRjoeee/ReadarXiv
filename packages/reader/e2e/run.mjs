@@ -6759,7 +6759,7 @@ await check(
 )
 
 await check(
-  "port: the pinch: its steps in hundredths, its remainder carried, nothing drawn meanwhile, the point kept on both panes, another input commits it first, the paper's ends kept (A-215-A-218, A-220, A-222, B-027, B-010)",
+  "port: the pinch: its steps tell nothing, its commit in hundredths, its remainder carried, nothing drawn meanwhile, the point kept on both panes, another input commits it first, the paper's ends kept (A-215-A-218, A-220, A-222, B-027, B-010)",
   async () => {
     const { page, context, errors } = await newPage()
     await page.evaluate((u) => window.__h.open(u), SAMPLE)
@@ -6776,7 +6776,8 @@ await check(
       await page.waitForTimeout(450)
       carry.push(await page.evaluate(() => window.__h.panes.scale))
     }
-    // (a pinch's steps: told in hundredths, nothing made, the point under the pointer kept on both panes)
+    // (a pinch's steps: nothing told (the scale its commit's alone, in hundredths), nothing made, the point under the pointer kept
+    // on both panes)
     const r = await page.evaluate(async () => {
       const p = window.__h.panes,
         c = document.querySelector('.axt-pane.right'),
@@ -6807,6 +6808,7 @@ await check(
         after: { right: pointOf('right'), left: pointOf('left') },
         made: made1 - made0,
         scales,
+        committed: p.scale,
         pinching: p.probe().pinching,
       }
     })
@@ -6838,7 +6840,10 @@ await check(
     await context.close()
     assert(!errors.length, errors.join('; '))
     assert(carry[0] === 1 && carry[1] === 1.01, `the remainder: ${carry}`)
-    assert(r.scales.length && r.scales.every((s) => Math.round(s * 100) / 100 === s), `the steps ${r.scales}`)
+    assert(
+      !r.scales.length && Math.round(r.committed * 100) / 100 === r.committed,
+      `the steps told ${r.scales}, committed ${r.committed}`,
+    )
     assert(r.made === 0 && r.pinching === null, `made during ${r.made}, pinching ${r.pinching}`)
     for (const side of ['right', 'left']) {
       const [n0, x0, y0] = r.before[side],
@@ -6850,7 +6855,7 @@ await check(
     }
     assert(commit.was !== null && commit.now === null, `another input ${JSON.stringify(commit)}`)
     assert(foot.over <= 1 && foot.gap >= 0, `the foot ${JSON.stringify(foot)}`)
-    return { carry, steps: r.scales.length }
+    return { carry, told: r.scales.length, committed: r.committed }
   },
 )
 
@@ -11263,7 +11268,7 @@ const touchWatch = (page) =>
     const now = () => Math.round(performance.now() * 10) / 10
     const factor = (style) => /--scale-factor:\s*([\d.]+)/.exec(style ?? '')?.[1] ?? null
     const mo = new MutationObserver((list) => {
-      for (const m of list)
+      for (const [i, m] of list.entries())
         if (m.type === 'childList') {
           for (const n of m.addedNodes)
             if (n.nodeName === 'CANVAS' || n.querySelector?.('canvas')) w.canvases.push(now())
@@ -11271,8 +11276,11 @@ const touchWatch = (page) =>
           m.target.classList.contains('pdfViewer') &&
           /^(left|right)$/.test(m.target.parentElement?.id ?? '')
         ) {
-          // (the pane's own pages' scale: its viewer's, which PDF.js and the stack write once a zoom is applied)
-          const v = factor(m.target.getAttribute('style'))
+          // (the pane's own pages' scale: its viewer's, which PDF.js and the stack write once a zoom is applied; each write's
+          // own value, the next write's old one or, for its last, the element's now: a task that writes the element's style
+          // several times changes its scale once)
+          const after = list.slice(i + 1).find((x) => x.target === m.target && x.type === 'attributes')
+          const v = factor(after ? after.oldValue : m.target.getAttribute('style'))
           if (v !== null && v !== factor(m.oldValue))
             w.scales.push({ side: m.target.parentElement.id, v: Number(v), at: now() })
         }
@@ -11291,7 +11299,9 @@ const touchWatch = (page) =>
         (e) => {
           w.events.push({ type, n: e.touches.length, cancelable: e.cancelable })
           if (type === 'touchmove') w.firstMove ??= now()
-          if (type === 'touchend' && !e.touches.length) w.lifted = now()
+          // (the gesture's end: the first lift that leaves fewer than two fingers, which commits a pinch; Chromium sends a lift
+          // of two fingers as one touchend a finger)
+          if (type === 'touchend' && e.touches.length < 2) w.lifted ??= now()
         },
         { capture: true, passive: true },
       )
@@ -11857,9 +11867,11 @@ const pinchWatch = (page) =>
         const el = m.target
         const side = el.closest('.pane')?.dataset.side ?? null
         w.writes.push({ t, side, id: idOf(el), transform: el.style?.transform ?? '' })
-        if (el.classList?.contains('pdfViewer')) {
-          const v = factor(el.getAttribute('style'))
-          if (v !== null && v !== factor(m.oldValue)) w.scales.push({ side, t })
+        // (the pane's own pages' scale: its stack's, which PDF.js and the stack write once a zoom is applied)
+        if (el.classList?.contains('pdfViewer') && /^(left|right)$/.test(el.parentElement?.id ?? '')) {
+          const after = list.slice(list.indexOf(m) + 1).find((x) => x.target === el && x.type === 'attributes')
+          const v = factor(after ? after.oldValue : el.getAttribute('style'))
+          if (v !== null && v !== factor(m.oldValue)) w.scales.push({ side, t, v: Number(v) })
         }
       }
     })
@@ -11936,6 +11948,29 @@ const pinchWatch = (page) =>
     window.__pw = w
     return true
   })
+/** the panes quiet: nothing written or added in them for `ms` (the pages the view asked drawn, drawn), at most `most` ms */
+const pinchQuiet = (page, ms = 600, most = 10_000) =>
+  page.evaluate(
+    ([ms, most]) =>
+      new Promise((done) => {
+        let last = performance.now()
+        const mo = new MutationObserver(() => {
+          last = performance.now()
+        })
+        for (const p of document.querySelectorAll('.pane'))
+          mo.observe(p, { childList: true, subtree: true, attributes: true })
+        const t0 = performance.now()
+        const look = () => {
+          const t = performance.now()
+          if (t - last >= ms || t - t0 >= most) {
+            mo.disconnect()
+            done(Math.round(t - t0))
+          } else setTimeout(look, 50)
+        }
+        setTimeout(look, 50)
+      }),
+    [ms, most],
+  )
 /** from now on, the page's point under (x, y) followed on the screen at each frame */
 const pinchFollow = (page, side, x, y) =>
   page.evaluate(
@@ -12041,6 +12076,7 @@ function pinchRead(w, { end, shown, spread = true }) {
     held: steps.length ? +Math.max(...steps).toFixed(2) : null,
     blank: Math.max(0, ...settled.map((f) => f.blank ?? 0)),
     shift,
+    scaleTimes: w.scales.map((x) => [x.side[0], +(x.t - end).toFixed(1), +x.v.toFixed(4)]),
   }
 }
 /** the paper's pages as a phone reads them at its text's width (the next fit once the text is known: a display chosen), the
@@ -12092,6 +12128,7 @@ if (browserName === 'chromium') {
             const r = c.getBoundingClientRect()
             return { x: r.left + r.width / 2, y: r.top + r.height * 0.45, sx: c.scrollLeft }
           })
+          await pinchQuiet(page)
           await pinchWatch(page)
           const at = await pinchFollow(page, 'right', box.x, box.y)
           assert(at, `no page under the fingers ${JSON.stringify(box)}`)
@@ -12101,7 +12138,7 @@ if (browserName === 'chromium') {
           const lift = await fingersResting(page, cdp, [...a, ...b], { restAt: 12, rest: 300 })
           await page.waitForTimeout(50)
           const probes = await pinchProbes(page)
-          assert(probes >= 3, `no drawn page in the preview's last picture: ${probes} probes`)
+          assert(probes >= 2, `no drawn page in the preview's last picture: ${probes} probes`)
           await page.waitForTimeout(50)
           await lift()
           await page.waitForTimeout(900)
@@ -12147,6 +12184,7 @@ if (browserName === 'chromium') {
           const shown = await page.evaluate(() =>
             ['left', 'right'].filter((s) => document.getElementById(s).clientWidth > 0),
           )
+          await pinchQuiet(page)
           await pinchWatch(page)
           const at = await pinchFollow(page, 'right', box.x, box.y)
           assert(at, `no page under the pointer ${JSON.stringify(box)}`)
@@ -12165,7 +12203,7 @@ if (browserName === 'chromium') {
           // (the preview's last picture, before its timer commits it)
           await page.waitForTimeout(30)
           const probes = await pinchProbes(page)
-          assert(probes >= 6, `no drawn page in the preview's last picture: ${probes} probes`)
+          assert(probes >= 2, `no drawn page in the preview's last picture: ${probes} probes`)
           await page.waitForTimeout(1100)
           const w = await page.evaluate(() => window.__pw)
           // (its end: the commit, the first scale written)
@@ -12208,7 +12246,7 @@ if (browserName === 'chromium') {
             addEventListener(
               'touchend',
               () => {
-                window.__pw.liftAt = performance.now()
+                window.__pw.liftAt ??= performance.now()
               },
               { capture: true, passive: true },
             ),

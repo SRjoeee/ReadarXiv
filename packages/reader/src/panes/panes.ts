@@ -23,7 +23,7 @@ import {
   type ViewContent,
 } from '../stack/stack.ts'
 import { createFollower, type Follower, type FollowPane } from '../stack/sync.ts'
-import { readDoubleTap } from '../zoom-gesture.ts'
+import { readDoubleTap, readTouchZoom } from '../zoom-gesture.ts'
 import { blockAt, FIT_PADDING, fitOf, type Measures, tapScale } from './fit.ts'
 import { type AheadHold, aheadHeld, eagerPages, letAheadGo, quietRoot } from './left.ts'
 
@@ -46,8 +46,9 @@ const ACTS = 'a, button, input, select, textarea, label, summary, [role="button"
 const READING_WIDTH = 1060
 /** a zoom's or a pinch's step: scaled by CSS at once, drawn this long after the last step (one redraw a burst) */
 const STEP_DELAY = 400
-/** a pinch is shown by transform while the fingers move, and committed this long after its last step, ms (PDF-READER
- *  §6.8); a ruling, unmeasured */
+/** a wheel's pinch (a trackpad's, which has no end event) is shown by transform while its wheels come, and committed this long
+ *  after its last step, ms (PDF-READER §6.8); a ruling, unmeasured. Two fingers are committed as they lift: no timer runs under
+ *  fingers at rest */
 const PINCH_COMMIT_MS = 200
 /** the reading line, as a share of the view's height, until a click moves it */
 const READING_LINE = 0.25
@@ -108,20 +109,34 @@ interface PaneSide extends FollowPane {
   scrollX: number
   scrollY: number
 }
+/** a pane's view of a pinch: its page boxes, the gaps between them and its stack's box as the gesture began (scroll
+ *  coordinates); the layout the commit will make and where its scroll will stand (`plan`); the point held and where it goes;
+ *  the pane's box; its scroll, read as the gesture began and kept by its scroll events (`scroll`), and the scroll its shown
+ *  transform was worked out for (`stepped`); the foot below its last page; `width`, the stack's width held at the scroll's
+ *  right edge while the transform shrinks it (null: the view is not scrolled across, nothing to hold) */
 interface PinchPane {
   t: PaneSide
   pages: { div: HTMLElement; left: number; top: number; w: number; h: number; centred: boolean }[]
   gaps: number[]
   stack: { x: number; y: number; w: number }
-  mode: 'scroller' | 'stack' | null
-  hold: HTMLElement | null
-  moved: Set<number>
   plan: { lay: Layout; sx: number; sy: number } | null
   kept: Kept | null
   q: { x: number; y: number } | null
   box: { left: number; top: number; w: number; h: number }
   scroll: { x: number; y: number; w: number; h: number }
+  stepped: { x: number; y: number }
   foot: number
+  width: number | null
+}
+/** a pinch shown (panes.ts `preview`) */
+interface Preview {
+  want: number
+  k: number
+  timer: number
+  panes: PinchPane[]
+  carried: boolean
+  touch: boolean
+  fit?: Zoom | null
 }
 interface Layout {
   boxes: { left: number; top: number; w: number; h: number }[]
@@ -728,14 +743,15 @@ export function createPanes(o: PanesOptions): Panes {
     c.addEventListener(
       'scroll',
       () => {
-        // (a pinch two fingers carry: a scroll under it is the browser's own pan of a scroll its first finger began before the
-        // second came down, which it goes on with; the preview stands on it, the point the fingers hold kept. Any other scroll
-        // the view did not make commits a pinch first)
-        if (preview?.carried) followScroll()
-        else if (preview) {
-          rescrolled()
-          settle()
-        }
+        // (nothing of the reader scrolls a pane while a pinch is shown. Two fingers': a scroll under them is the browser's own pan
+        // of a scroll the first finger began before the second came down (Chromium goes on with it, its moves no longer
+        // cancelable), and the next step's transform stands on it, the point the fingers hold kept under them. Any other
+        // preview's (a wheel's, a double tap's): a scroll another made (the find bar, a script) commits it first, the pane kept
+        // where that scroll took it)
+        const p = preview?.panes.find((x) => x.t === s)
+        if (p) p.scroll = { ...p.scroll, x: c.scrollLeft, y: c.scrollTop }
+        if (preview?.touch) stepSoon()
+        else if (preview) settle()
         s.scrollX = c.scrollLeft
         s.scrollY = c.scrollTop
         follower.scrolled(s)
@@ -808,6 +824,40 @@ export function createPanes(o: PanesOptions): Panes {
     // (a finger's double tap fits the block under it, §6.8: a mouse's double click stays what it is)
     readDoubleTap(c, (x, y, on) => tapZoom(s, x, y, on), signal)
   }
+  // two fingers over the pages (§6.8): the gesture is the reader's alone from the second finger down until they lift. Read on
+  // the reader's root, so that two fingers come down anywhere around the panes; taken where the first came down on a pane's
+  // pages (its scroller: never its pill, its scroll indicator, the toolbar or a card), the preview begun there (every box read,
+  // the one layer made ready), each frame's moves one step of it, committed once as they lift
+  readTouchZoom(
+    root,
+    {
+      start(x, y, target) {
+        const s = target instanceof Node ? sides.find((t) => t.container.contains(target)) : undefined
+        if (!s || disposed || !laid || !shown(s)) return false
+        settle()
+        if (!beginPinch(s)) return false
+        const pv = preview as Preview
+        pv.touch = true
+        touch = { s, pv, at: [x, y], f: 1, q: [x, y], frame: 0 }
+      },
+      change(f, x, y) {
+        if (!touch) return
+        touch.f *= f
+        touch.q = [x, y]
+        stepSoon()
+      },
+      end() {
+        const t = touch
+        touch = null
+        if (!t || preview !== t.pv) return
+        clock.cancel(t.frame)
+        // (the moves its frame still held, taken in the commit: the fingers' last step)
+        if (t.f !== 1 || t.q[0] !== t.at[0] || t.q[1] !== t.at[1]) stepPinch(t.pv, t.s, t.f, t.q, t.at, false)
+        commitPinch()
+      },
+    },
+    signal,
+  )
   for (const type of ['touchstart', 'touchend', 'touchcancel'])
     globalThis.addEventListener(
       type,
@@ -1221,20 +1271,27 @@ export function createPanes(o: PanesOptions): Panes {
   }
 
   // ---------------------------------------------------------------- the pinch (docs/PDF-READER.md §6.8)
+  // One preview for every zoom gesture (a wheel's pinch, two fingers, a double tap): from its start until its commit it moves one
+  // thing, each pane's stack by one transform, the zoom and the pan together (uniform: what is under the gesture stays under it);
+  // every box is read as it begins, a step writes that transform alone, nothing scrolls, nothing is drawn or told; one commit
   let pinchRest = 1,
     pinchScale = 0,
     pinchWay = 0
-  /** the pinch shown: the factor asked, the scale it shows, its ratio to the scale now, its commit's timer, each pane's view of
-   *  it; `carried`, whether two fingers carried a point (its commit puts each pane's at the fingers, its scale changed or not);
-   *  `fit`, a double tap's fit, the zoom chosen once it is committed (a pinch's: none) */
-  let preview: {
-    want: number
-    next: number
-    k: number
-    timer: number
-    panes: PinchPane[]
-    carried: boolean
-    fit?: Zoom | null
+  /** the pinch shown: the factor asked, the factor shown (what the last pinch's rounding left with it), its commit's timer (a
+   *  wheel's and a double tap's: two fingers are committed as they lift), each pane's view of it; `carried`, whether two fingers
+   *  carried a point (its commit puts each pane's at the fingers, its scale changed or not); `touch`, two fingers' (the
+   *  gesture the reader's alone until they lift); `fit`, a double tap's fit, the zoom chosen once it is committed (a pinch's:
+   *  none) */
+  let preview: Preview | null = null
+  /** two fingers down over a pane's pages: the pane, the preview they began, the point they were over at the last step, the
+   *  factor and the point their moves since make, the frame that steps them */
+  let touch: {
+    s: PaneSide
+    pv: Preview
+    at: [number, number]
+    f: number
+    q: [number, number]
+    frame: number
   } | null = null
   const pagesOf = (t: PaneSide): HTMLElement[] => {
     const out: HTMLElement[] = []
@@ -1244,24 +1301,68 @@ export function createPanes(o: PanesOptions): Panes {
     }
     return out
   }
+  /** a step of a zoom gesture over side `which` (a wheel's from the chrome, once a frame): its preview begun at its first, the
+   *  step shown, committed PINCH_COMMIT_MS after its last */
   function pinch(which: Side, factor: number, origin: [number, number], o: { from?: [number, number] } = {}) {
     if (disposed || !laid || !(factor > 0)) return
     const s = which === 'left' ? L : R
-    if (preview ? !preview.panes.some((p) => p.t === s) : !shown(s)) return
-    const cur = viewer.currentScale
-    if (!preview) {
-      follower.zooming(s)
-      right.holdNear(true)
-      preview = { want: 1, next: cur, k: 1, timer: 0, panes: [], carried: false }
-      for (const t of sides) if (shown(t)) preview.panes.push(readPane(t))
+    // (two fingers' preview is theirs until they lift)
+    if (preview?.touch) return
+    if (!preview && !beginPinch(s)) return
+    const pv = preview as Preview
+    if (!pv.panes.some((p) => p.t === s)) return
+    stepPinch(pv, s, factor, origin, o.from, true)
+    clock.clear(pv.timer)
+    pv.timer = clock.later(commitPinch, PINCH_COMMIT_MS)
+  }
+  /** a preview begun over pane s: the follower held, the near window held, every pane shown read (its pages' boxes, its scroll,
+   *  its stack), then each one's layer made ready, the stack's width held where the view is scrolled across (all the reads,
+   *  then the writes: no layout read between two writes) */
+  function beginPinch(s: PaneSide): boolean {
+    if (!shown(s)) return false
+    follower.zooming(s)
+    right.holdNear(true)
+    const pv: Preview = { want: 1, k: 1, timer: 0, panes: [], carried: false, touch: false }
+    for (const t of sides) if (shown(t)) pv.panes.push(readPane(t))
+    for (const p of pv.panes) {
+      const st = p.t.stack.style
+      st.setProperty('transform-origin', '0 0')
+      st.setProperty('will-change', 'transform')
+      if (p.width !== null) st.setProperty('min-width', `${p.width}px`)
     }
-    const pv = preview
+    preview = pv
+    return true
+  }
+  /** two fingers' moves stepped in the next frame: one step a frame however many moves it holds */
+  function stepSoon() {
+    const t = touch
+    if (!t || t.frame) return
+    t.frame = clock.frame(() => {
+      t.frame = 0
+      if (touch !== t || preview !== t.pv) return
+      stepPinch(t.pv, t.s, t.f, t.q, t.at, true)
+      t.at = t.q
+      t.f = 1
+    })
+  }
+  /** a step: the factor carried whole (the fingers' own, never rounded: a step rounded to PDF.js's hundredth held the picture for
+   *  frames between its changes), the point under the gesture held (two fingers: the point they were over at the step before,
+   *  carried to where they are now; a wheel: the point under the pointer now, taken again as it moves), the layout the commit
+   *  will make worked out from the boxes read as the preview began, and shown where `show` */
+  function stepPinch(
+    pv: Preview,
+    s: PaneSide,
+    factor: number,
+    origin: [number, number],
+    from: [number, number] | undefined,
+    show: boolean,
+  ) {
+    const cur = viewer.currentScale
     pv.want = Math.min(25 / cur, Math.max(0.1 / cur, pv.want * factor))
     const way = Math.sign(pv.want - 1),
       rest = cur === pinchScale && way === pinchWay ? pinchRest : 1
     // (fingers that carry the pages and ask no scale keep the one they began at, unrounded, and the fit chosen with it)
-    pv.next = pv.want === 1 ? cur : Math.min(25, Math.max(0.1, Math.round(cur * pv.want * rest * 100) / 100))
-    pv.k = pv.next / cur
+    pv.k = pv.want === 1 ? 1 : Math.min(25 / cur, Math.max(0.1 / cur, pv.want * rest))
     const b = pv.panes.find((p) => p.t === s)?.box
     for (const p of pv.panes) {
       const at = (x: number, y: number) => ({
@@ -1269,10 +1370,8 @@ export function createPanes(o: PanesOptions): Panes {
         y: Math.min(p.box.h, Math.max(0, y - (b ?? p.box).top)),
       })
       const q = at(...origin)
-      // (two fingers: the point under them where the preview began held and carried to where they are; a wheel: the point
-      // under the pointer now, taken again as it moves)
-      if (o.from) {
-        p.kept ??= keptAt(p, at(...o.from))
+      if (from) {
+        p.kept ??= keptAt(p, at(...from))
         p.q = q
         pv.carried = true
       } else if (!p.kept || !p.q || q.x !== p.q.x || q.y !== p.q.y) {
@@ -1280,12 +1379,9 @@ export function createPanes(o: PanesOptions): Panes {
         p.q = q
       }
       p.plan = planOf(p, pv.k)
-      showPreview(p, pv.k)
+      if (show) showPreview(p, pv.k)
     }
     if (pv.want !== 1) zoomChosen = null
-    tellScale(pv.next)
-    clock.clear(pv.timer)
-    pv.timer = clock.later(commitPinch, PINCH_COMMIT_MS)
   }
   function readPane(t: PaneSide): PinchPane {
     const c = t.container,
@@ -1308,20 +1404,26 @@ export function createPanes(o: PanesOptions): Panes {
     const last = pages.at(-1),
       stack = { x: sb.left - ox, y: sb.top - oy, w: sb.width }
     for (const g of pages) g.centred = Math.abs(g.left - stack.x - Math.max(0, (stack.w - g.w) / 2)) < 1.5
+    // (a page wider than the pane overflows its stack, and the scroll across stands on that page's box alone: shrunk by the
+    // transform, it no longer reaches the scroll's right edge, and the browser takes the scroll back (Chromium, WebKit and
+    // Firefox alike). The stack's own box holds it, widened to that edge: in the block axis its in-flow box holds the range
+    // already. A page as wide as the paper's stays where it is: wider than that edge, it overflows the widened stack as before)
+    const need = c.scrollLeft + c.clientWidth - stack.x
+    const width =
+      c.scrollLeft > 0 && need > sb.width ? Number.parseFloat(getComputedStyle(t.stack).width) + need - sb.width : null
     return {
       t,
       pages,
       gaps,
       stack,
-      mode: null,
-      hold: null,
-      moved: new Set(),
       plan: null,
       kept: null,
       q: null,
       box: { left: cb.left + c.clientLeft, top: cb.top + c.clientTop, w: c.clientWidth, h: c.clientHeight },
       scroll: { x: c.scrollLeft, y: c.scrollTop, w: c.scrollWidth, h: c.scrollHeight },
+      stepped: { x: c.scrollLeft, y: c.scrollTop },
       foot: last ? footOf(c, t.stack, sb.bottom - oy) - last.top - last.h : 0,
+      width,
     }
   }
   function footOf(c: HTMLElement, stack: HTMLElement, stackEnd: number) {
@@ -1366,6 +1468,8 @@ export function createPanes(o: PanesOptions): Panes {
           : { share: (Y - r.top) / r.h }
     return { n, v, across: (X - r.left) / r.w }
   }
+  /** the layout the commit will make at factor k and where its scroll will stand: the point held at the gesture's place, the
+   *  scroll held within the paper's ends (a page that ends narrower than the pane centred, as the layout centres it) */
   function planOf(p: PinchPane, k: number) {
     const lay = layoutAt(p, k),
       a = p.kept
@@ -1377,98 +1481,45 @@ export function createPanes(o: PanesOptions): Panes {
       sx = Math.min(Math.max(0, lay.width - p.box.w), Math.max(0, X - p.q.x))
     return { lay, sx, sy }
   }
+  /**
+   * A step shown: the pane's stack scaled by k and moved, one transform, so that the held point's page stands where the commit
+   * will put it (under the gesture, or where the paper's ends hold it; a page that ends narrower than the pane at its middle),
+   * for the scroll the pane holds now. Every other page moves with it: the gaps between the pages are scaled with them until the
+   * commit lays them unscaled (§6.8, the shift at the commit)
+   */
   function showPreview(p: PinchPane, k: number) {
-    const c = p.t.container,
-      st = p.t.stack,
-      plan = p.plan,
+    const plan = p.plan,
       n = p.kept?.n ?? 0
-    if (!plan) return
-    const m = k >= 1 ? 'scroller' : 'stack'
-    if (!p.hold) {
-      p.hold = document.createElement('div')
-      p.hold.className = 'axt-pinch-hold'
-      p.hold.setAttribute('aria-hidden', 'true')
-      Object.assign(p.hold.style, {
-        position: 'absolute',
-        left: '0',
-        top: '0',
-        width: `${p.scroll.w}px`,
-        height: `${p.scroll.h}px`,
-        visibility: 'hidden',
-        pointerEvents: 'none',
-      })
-      c.append(p.hold)
-    }
-    if (m !== p.mode) {
-      for (const el of [c, st]) {
-        el.style.removeProperty('transform')
-        el.style.removeProperty('transform-origin')
-        el.style.removeProperty('will-change')
-      }
-      const el = m === 'scroller' ? c : st
-      el.style.setProperty('transform-origin', '0 0')
-      el.style.setProperty('will-change', 'transform')
-      p.mode = m
-    }
-    const was = (g: { left: number; top: number }) => ({ x: g.left - p.scroll.x, y: g.top - p.scroll.y }),
-      now = (r: { left: number; top: number }) => ({ x: r.left - plan.sx, y: r.top - plan.sy })
     const g0 = p.pages[n],
-      r0 = plan.lay.boxes[n]
-    if (!g0 || !r0) return
-    const a = was(g0),
-      z = now(r0),
-      bx = z.x - k * a.x,
-      by = z.y - k * a.y
-    if (m === 'scroller') c.style.setProperty('transform', `translate(${bx}px, ${by}px) scale(${k})`)
-    else {
-      const tx = (k - 1) * (p.stack.x - p.scroll.x) + bx,
-        ty = (k - 1) * (p.stack.y - p.scroll.y) + by
-      st.style.setProperty('transform', `translate(${tx}px, ${ty}px) scale(${k})`)
-    }
-    const near = new Set<number>()
-    for (let i = 0; i < p.pages.length; i++) {
-      const r = plan.lay.boxes[i] as Layout['boxes'][number],
-        v = now(r)
-      if (v.y + r.h < -p.box.h || v.y > 2 * p.box.h) continue
-      const w = was(p.pages[i] as { left: number; top: number }),
-        dx = (v.x - (k * w.x + bx)) / k,
-        dy = (v.y - (k * w.y + by)) / k
-      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) continue
-      ;(p.pages[i] as { div: HTMLElement }).div.style.setProperty('translate', `${dx}px ${dy}px`)
-      near.add(i)
-    }
-    for (const i of p.moved)
-      if (!near.has(i)) (p.pages[i] as { div: HTMLElement }).div.style.removeProperty('translate')
-    p.moved = near
+      r0 = plan?.lay.boxes[n]
+    if (!plan || !g0 || !r0) return
+    const tx = r0.left - plan.sx + p.scroll.x - p.stack.x - k * (g0.left - p.stack.x),
+      ty = r0.top - plan.sy + p.scroll.y - p.stack.y - k * (g0.top - p.stack.y)
+    p.stepped = { x: p.scroll.x, y: p.scroll.y }
+    p.t.stack.style.setProperty('transform', `translate(${tx}px, ${ty}px) scale(${k})`)
   }
   function clearPreview(p: PinchPane) {
     // (a double tap's motion taken off with its transform, in the same task: the layout committed under it is not animated)
-    for (const el of [p.t.container, p.t.stack]) {
-      el.style.removeProperty('transition')
-      el.style.removeProperty('transform')
-      el.style.removeProperty('transform-origin')
-      el.style.removeProperty('will-change')
-    }
-    for (const i of p.moved) {
-      const st = (p.pages[i] as { div: HTMLElement }).div.style
-      st.removeProperty('transition')
-      st.removeProperty('translate')
-    }
-    p.moved.clear()
-    p.hold?.remove()
-    p.hold = null
+    const st = p.t.stack.style
+    for (const k of ['transition', 'transform', 'transform-origin', 'will-change', 'min-width']) st.removeProperty(k)
   }
   function commitPinch() {
     const p0 = preview
     if (!p0) return
     preview = null
+    if (touch?.pv === p0) {
+      clock.cancel(touch.frame)
+      touch = null
+    }
     try {
       commitAt(p0)
     } finally {
       right.holdNear(false)
     }
   }
-  function commitAt(p0: NonNullable<typeof preview>) {
+  /** the commit, in one task: the transform taken off, the scale written once (PDF.js's hundredth of what the last step showed,
+   *  what it leaves carried to the next pinch), each pane's scroll put so that the held point stands where the preview showed it */
+  function commitAt(p0: Preview) {
     clock.clear(p0.timer)
     for (const p of p0.panes) clearPreview(p)
     if (disposed || !laid) {
@@ -1485,6 +1536,8 @@ export function createPanes(o: PanesOptions): Panes {
       pinchRest = (want * cur) / next
       pinchScale = cur
     }
+    // (where the held point stands: under the gesture; a wheel's or a double tap's moved with a scroll another made since its last
+    // step, which keeps the place it took the pane to)
     const anchors = p0.panes
       .filter((p) => p.kept && p.q && shown(p.t))
       .map((p) => ({
@@ -1492,8 +1545,8 @@ export function createPanes(o: PanesOptions): Panes {
         n: (p.kept as Kept).n + 1,
         v: (p.kept as Kept).v,
         across: (p.kept as Kept).across,
-        x: (p.q as { x: number }).x,
-        y: (p.q as { y: number }).y,
+        x: (p.q as { x: number }).x - (p0.touch ? 0 : p.scroll.x - p.stepped.x),
+        y: (p.q as { y: number }).y - (p0.touch ? 0 : p.scroll.y - p.stepped.y),
       }))
     // (a double tap's fit, chosen as it lands)
     if (p0.fit !== undefined) zoomChosen = p0.fit
@@ -1519,9 +1572,9 @@ export function createPanes(o: PanesOptions): Panes {
    * A finger's double tap on pane s at (x, y) (§6.8): the block under it fitted, max(the page fit, min(1, (the pane - FIT_PADDING)
    * / the block)), the block its line's measure as TeX set it (fit.ts blockAt), the paper's where none holds the point, the
    * natural size where nothing of its text is known; from that fit, the page's. What is under the finger stays under it, the
-   * block in the pane's middle where it fits it (its left edge FIT_PADDING / 2 in). Shown through the pinch's preview, moving
-   * TAP_MS on the reader's curve (none under reduced motion), and committed once, as a pinch is. Nothing where either tap was
-   * on a link or a control (it acted: a link's preview, its jump)
+   * block in the pane's middle where it fits it (its left edge FIT_PADDING / 2 in). Shown through the pinch's preview, its one
+   * transform moving TAP_MS on the reader's curve (none under reduced motion), and committed once, as a pinch is. Nothing where
+   * either tap was on a link or a control (it acted: a link's preview, its jump)
    */
   function tapZoom(s: PaneSide, x: number, y: number, on: readonly (EventTarget | null)[]) {
     if (disposed || !laid || !shown(s) || on.some((t) => !!(t as Element | null)?.closest?.(ACTS))) return
@@ -1559,47 +1612,19 @@ export function createPanes(o: PanesOptions): Panes {
       if ((b - a) * k <= c.clientWidth - FIT_PADDING + 1) tx = left + (c.clientWidth - (b - a) * k) / 2 + (at.x - a) * k
     }
     pinchRest = 1
-    pinch(s.name, to / cur, [tx, y], { from: [x, y] })
-    const pv = preview
-    if (!pv) return
+    if (!beginPinch(s)) return
+    const pv = preview as Preview
     pv.fit = to === fit ? null : 'page-width'
-    clock.clear(pv.timer)
     if (reduced.matches) {
+      stepPinch(pv, s, to / cur, [tx, y], [x, y], false)
       commitPinch()
       return
     }
+    // (the motion on the one element, set with the transform it runs to: one style change, which the transition takes)
     const motion = `${TAP_MS}ms ${CONSTANTS.ease}`
-    for (const p of pv.panes) {
-      // (on the element the preview scales: the scroller growing, the pages' stack shrinking)
-      ;(p.mode === 'scroller' ? p.t.container : p.t.stack).style.setProperty('transition', `transform ${motion}`)
-      for (const i of p.moved)
-        (p.pages[i] as { div: HTMLElement }).div.style.setProperty('transition', `translate ${motion}`)
-    }
+    for (const p of pv.panes) p.t.stack.style.setProperty('transition', `transform ${motion}`)
+    stepPinch(pv, s, to / cur, [tx, y], [x, y], true)
     pv.timer = clock.later(commitPinch, TAP_MS)
-  }
-  /** a carried pinch's panes stood again on the scroll the browser moved under it: the point the fingers hold kept where they
-   *  are */
-  function followScroll() {
-    if (!preview) return
-    for (const p of preview.panes) {
-      const c = p.t.container
-      if (Math.abs(c.scrollLeft - p.scroll.x) < 0.5 && Math.abs(c.scrollTop - p.scroll.y) < 0.5) continue
-      p.scroll = { ...p.scroll, x: c.scrollLeft, y: c.scrollTop }
-      p.plan = planOf(p, preview.k)
-      showPreview(p, preview.k)
-    }
-  }
-  function rescrolled() {
-    if (!preview) return
-    for (const p of preview.panes) {
-      const c = p.t.container,
-        x = c.scrollLeft,
-        y = c.scrollTop
-      if (!p.q || (Math.abs(x - p.scroll.x) < 0.5 && Math.abs(y - p.scroll.y) < 0.5)) continue
-      p.scroll = { ...p.scroll, x, y }
-      p.plan = null
-      p.kept = keptAt(p, p.q)
-    }
   }
   const settle = () => {
     if (preview) commitPinch()
@@ -2015,6 +2040,8 @@ export function createPanes(o: PanesOptions): Panes {
         for (const p of preview.panes) clearPreview(p)
         preview = null
       }
+      if (touch) clock.cancel(touch.frame)
+      touch = null
       disposed = true
       opening?.done(false)
       follower.stop()

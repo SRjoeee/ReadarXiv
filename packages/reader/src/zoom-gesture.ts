@@ -3,7 +3,8 @@
 // (macOS's screenshot keys hold ⌘ while a scroll runs: chrome/pinch.ts). Its factor: a trackpad's small deltas zoom continuously,
 // a mouse notch a tenth. WebKit sends a trackpad's pinch as its own gesture events (`gesturestart`, `gesturechange`,
 // `gestureend`), which zoom the page unless their default is prevented. Two fingers on a touch screen are read from their touch
-// events (readTouchZoom). The panes zoom by these (chrome/pinch.ts); a kept panel by them zooms its own image (preview/keep.ts);
+// events (readTouchZoom). The panes zoom by these (the wheel through chrome/pinch.ts, two fingers over the pages read by the panes
+// themselves, panes.ts); a kept panel by them zooms its own image (preview/keep.ts);
 // over any other preview surface (a card, a hover's crop, the sheet) they zoom nothing, and never the browser's page. A double
 // tap of one finger is read from touch events too (readDoubleTap): the panes fit the block under it (panes/fit.ts).
 
@@ -29,9 +30,9 @@ export function keepZoomFromPage(el: HTMLElement, signal?: AbortSignal): void {
 }
 
 /** what a zoom gesture over an element asks of it: its start (the point of the window it began about, and the element under
- *  it), each change (a factor about a point of the window), its end */
+ *  it; false: not taken, nothing of it read or held), each change (a factor about a point of the window), its end */
 export interface ZoomHandlers {
-  start(x: number, y: number, target: EventTarget | null): void
+  start(x: number, y: number, target: EventTarget | null): false | undefined
   change(f: number, x: number, y: number): void
   end(): void
 }
@@ -83,15 +84,20 @@ export function readGestureZoom(el: HTMLElement, h: ZoomHandlers, signal: AbortS
  * came down on), each move a factor, the ratio of their spread to its last, about their midpoint now; ended as either lifts or a
  * third comes down (three fingers are no zoom), begun again as two are down again. Read from touch events, which iOS Safari,
  * Chrome and Firefox for Android all send and none cancels as it pans (a pointer is cancelled once the browser has begun
- * anything: Chromium's own touches, a finger that scrolled before the second came down); every listener passive, and none for
- * touchmove but while two fingers are down, so that a finger's scroll meets nothing that may hold it. What the browser does with
- * the fingers is the element's `touch-action`'s (the reader's: styles.ts): reading them takes nothing from it
+ * anything: Chromium's own touches, a finger that scrolled before the second came down). From the second finger down until they
+ * lift the gesture is the reader's alone: its touchmove is listened for blocking from that touchstart on, and each move's
+ * default prevented, so that the browser scrolls and zooms nothing meanwhile (the reference viewer's pinch, the open-source
+ * EmbedPDF's, holds its fingers so); every other listener is passive and none listens for a touchmove while one finger is down,
+ * so that a finger's scroll, momentum and all, meets nothing that may hold it (a blocking touchmove from the first finger made
+ * a drag's first move wait on the page: §6.8). Fingers `start` does not take (false) are read no further: nothing listened for,
+ * nothing prevented. What the browser does with one finger is the element's `touch-action`'s (the reader's: styles.ts)
  */
 export function readTouchZoom(el: HTMLElement, h: ZoomHandlers, signal: AbortSignal): void {
   /** the fingers down that came down on the element, in the order they did, with the element each came down on */
   const mine = new Map<number, EventTarget | null>()
-  /** the zoom read: its two fingers, their spread at its last move, and what takes its touchmove's listener away */
-  let g: { a: number; b: number; d: number; off: AbortController } | null = null
+  /** the zoom read: its two fingers, their spread at its last move, what takes its touchmove's listener away, whether `start`
+   *  took it */
+  let g: { a: number; b: number; d: number; off: AbortController; taken: boolean } | null = null
   const pair = (list: TouchList, a: number, b: number) => {
     let ta: Touch | null = null,
       tb: Touch | null = null
@@ -104,13 +110,15 @@ export function readTouchZoom(el: HTMLElement, h: ZoomHandlers, signal: AbortSig
   }
   const stop = () => {
     if (!g) return
+    const taken = g.taken
     g.off.abort()
     g = null
-    h.end()
+    if (taken) h.end()
   }
   const move = (e: Event) => {
     const t = g && pair((e as TouchEvent).touches, g.a, g.b)
     if (!g || !t) return
+    if (e.cancelable) e.preventDefault()
     const [ta, tb] = t
     const d = Math.hypot(tb.clientX - ta.clientX, tb.clientY - ta.clientY)
     if (!(d > 0)) return
@@ -136,9 +144,10 @@ export function readTouchZoom(el: HTMLElement, h: ZoomHandlers, signal: AbortSig
     if (!t) return
     const [ta, tb] = t
     const off = new AbortController()
-    g = { a, b, d: Math.hypot(tb.clientX - ta.clientX, tb.clientY - ta.clientY), off }
-    el.addEventListener('touchmove', move, { passive: true, signal: off.signal })
-    h.start((ta.clientX + tb.clientX) / 2, (ta.clientY + tb.clientY) / 2, mine.get(a) ?? null)
+    const d = Math.hypot(tb.clientX - ta.clientX, tb.clientY - ta.clientY)
+    const taken = h.start((ta.clientX + tb.clientX) / 2, (ta.clientY + tb.clientY) / 2, mine.get(a) ?? null) !== false
+    g = { a, b, d, off, taken }
+    if (taken) el.addEventListener('touchmove', move, { passive: false, signal: off.signal })
   }
   for (const type of ['touchstart', 'touchend', 'touchcancel'])
     el.addEventListener(type, fingers, { passive: true, signal })

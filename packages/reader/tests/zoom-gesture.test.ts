@@ -140,7 +140,7 @@ describe('readTouchZoom: two fingers, their spread and their midpoint', () => {
     expect(moves().length).toBe(0)
     t.down(2, 200, 100)
     expect(moves().length).toBe(1)
-    expect((moves()[0]?.[2] as AddEventListenerOptions).passive).toBe(false)
+    expect((moves()[0]?.[2] as AddEventListenerOptions | undefined)?.passive).toBe(false)
     for (const [type, , o] of t.add.mock.calls)
       if (type !== 'touchmove') expect((o as AddEventListenerOptions).passive).toBe(true)
     // (two fingers: each move the reader's, the browser scrolls and zooms nothing meanwhile)
