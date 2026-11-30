@@ -226,7 +226,7 @@ export function Popover({
   }, [id, role, onOpenChange, onClosed, sheet])
   if (sheet)
     return createPortal(
-      <dialog ref={ref} id={id} aria-label={label} className={`pop ${host.className} chrome ${className}`}>
+      <dialog ref={ref} id={id} aria-label={label} data-sheet="" className={`pop ${host.className} chrome ${className}`}>
         {children}
       </dialog>,
       host.container,

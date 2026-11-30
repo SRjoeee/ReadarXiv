@@ -141,6 +141,8 @@ ${DIMMED} .axt-pv[data-axt-kind="crop"], ${DIMMED} .axt-pv-paper { background: r
    dialog and on its backdrop, a scroll container of its own) */
 .axt-reader .axt-sheet { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 80%; margin: 0; display: flex; flex-direction: column; border: 0; border-radius: 28px 28px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; overscroll-behavior: contain; animation: axt-sheet-in 240ms var(--axt-pv-ease); }
 .axt-reader .axt-sheet.pop { font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); }
+/* a menu's rows keep their height in it, and it scrolls: a preview's body gives way to the room (below), a menu's rows do not */
+.axt-reader .axt-sheet.pop > * { flex: none; }
 .axt-reader .axt-sheet:not([open]) { display: none; }
 .axt-reader .axt-sheet[data-axt-out] { animation: axt-sheet-out 160ms ease-out forwards; }
 .axt-reader .axt-sheet::backdrop { overflow: hidden; overscroll-behavior: contain; background: oklch(0 0 0 / 0.08); animation: axt-fade-in 240ms var(--axt-pv-ease); }

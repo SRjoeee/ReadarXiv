@@ -355,6 +355,25 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
      a finger never sees; the switch shows the displays the window can show, the thumb among them (§6.2) */
   .seg.display > button[data-off] { display: none; }
   .seg.display { --i: var(--at-shown, 0); --n: var(--n-shown, 3); }
+  /* every target 44 px, its drawing kept (better-accessibility's hit areas; the segments', the swatches' and the sheet's rows
+     are the kit's, controls.css): a bar's button 30 px, its hit area 7 px round it, and 14 px between the bar's controls so
+     that no two hit areas meet (the bar's 4 px between them made 34 x 44) */
+  header.bar [data-zone] { gap: 14px; }
+  .tbtn::before { inset: -7px; }
+  /* a link in the bar of the id's dress (the id, a host's short link): its 21 px line 44 tall, 7 px each side */
+  .arxiv-id { position: relative; }
+  .arxiv-id::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: -7px; }
+  /* the way back (the pill's first segment, 24 px; its own capsule, 30 px) 44 tall */
+  .back { position: relative; }
+  .back::before { content: ""; position: absolute; inset-block: calc(50% - 22px); inset-inline: 0; }
+  /* the capsule's action and close, 24 px: as tall as the capsule (it clips what it holds, for its motion: 34 px, not 44)
+     and 4 px towards each other, the 8 px between them halved */
+  .capsule .chip, .capsule .close { position: relative; }
+  .capsule .chip::before, .capsule .close::before { content: ""; position: absolute; inset: -5px -4px; }
+  /* a highlight's swatches 28 px apart: 16 + 28, their 44 px hit areas meeting none */
+  [data-swatches] { gap: 28px; }
+  /* the language list in its sheet: eight rows and a half of 44 px, the half saying there is more */
+  .pop[data-sheet] .search ~ [role="listbox"] { max-height: calc(8.5 * 44px); }
 }
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */

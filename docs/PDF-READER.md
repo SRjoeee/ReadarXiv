@@ -276,6 +276,21 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 
 Buttons are 30 × 30 with a 7 px radius and a hit area grown to the bar's height; hover, open and pressed take the fill,
 and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a touch screen it latched after a tap).
+**Under a finger every target is 44 px, its drawing kept** (Modern Web Guidance's form-factor-adaptation and Apple's
+44 pt; the phone review of 2026-11-30, finding 4: the bar's buttons were 34 × 44, the segments 40 × 27, the menus' rows 30,
+the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in `reader.css` and one in the kit's
+`controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
+so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side;
+the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
+a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
+appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
+capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
+for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
+the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
+and 412 px): every target of the bar 44 × 44 or more, none over another, none outside the window; the options' rows 44 and
+their controls 44 × 44 but the appearance's middle segment (36 × 44). On a fine pointer each box and hit area is as before
+(the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
+target.
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
 after 500 ms of a mouse's hover (a finger's or a pen's touch arms none: WebKit left a pill arrow's standing after a tap,
@@ -665,7 +680,8 @@ The states are §8's.
   any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
   (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
   every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
-- Items are 30 px rows with an 8 px radius, their words 10 px in, on the search field's words; the chosen one's check
+- Items are 30 px rows with an 8 px radius (44 px in a sheet under a finger, a row being a finger's target; the reading
+  options' rows 34, 44 there), their words 10 px in, on the search field's words; the chosen one's check
   at the row's end, 10 px in, in a 14 px slot every row of the menu keeps, after anything else the row holds (UI.md §4).
   Until 2026-10-25 it led the row (the maintainer: 「对勾都在前方…我们应该把它放在字的后边」).
 - 译为 (the target language): a search field, then the languages the reader supports (the engine's rules TARGETS), each in its own language,
@@ -674,7 +690,7 @@ The states are §8's.
   Polski, Português, Svenska, Türkçe; Български, Русский, Українська. The ten after the first nine are the languages of a
   script the engine already set (the owner's ruling of 2026-10-29): each has babel's names, TeX's hyphenation patterns and
   minimums (rules/layout.mjs, tests/fixtures/hyph/README.md) and the letters every served face draws a translation in.
-  The list shows eight rows and a half, the half saying there is more, and scrolls in a box of its own under the field,
+  The list shows eight rows and a half (of 44 px in a sheet), the half saying there is more, and scrolls in a box of its own under the field,
   which stays in view; it opens with the chosen language in view and keeps the active one there as the arrows walk it
   (`MenuList`'s reveal). Uncapped while the languages were nine, the nineteen ran to the window's foot, on a phone past
   it (the owner, 2026-11-03: a shorter list, the search kept). The field takes the focus as the menu opens, so that
