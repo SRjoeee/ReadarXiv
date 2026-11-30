@@ -284,6 +284,7 @@ const facesStub = (loaded?: Set<string>): Faces & { waves: string[][]; probes: s
     probes,
     classOf: () => 'f',
     familyOf: () => 'sans-serif',
+    fontOf: () => '100px sans-serif',
     // (the text rendering's probe face, asked with the probe's text: none here, so the sheet's geometricPrecision)
     probeFace: async (text: string) => {
       probes.push(text)
