@@ -12972,6 +12972,63 @@ await check(
 )
 
 await check(
+  `finger: a tap on the backdrop of a link's preview sheet, over another citation, closes the sheet and opens nothing, as the menus' sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (the cite of three numbers put 40 px under the bar, above where a sheet will stand: its first number opens its
+      // sheet, its second then lies under the sheet's backdrop)
+      const first = pvSel('right', 'cite.a'),
+        second = pvSel('right', 'cite.b')
+      await waitFor(page, (s) => !!document.querySelector(s), second)
+      await page.evaluate((s) => {
+        const pane = document.getElementById('right')
+        const bar = document.querySelector('header.bar').getBoundingClientRect().bottom
+        pane.scrollTop += document.querySelector(s).getBoundingClientRect().top - (bar + 40)
+      }, first)
+      await page.waitForTimeout(600)
+      const centre = (s) =>
+        page.evaluate((s) => {
+          const r = document.querySelector(s).getBoundingClientRect()
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        }, s)
+      const at = { first: await centre(first), second: await centre(second) }
+      const state = () =>
+        page.evaluate(() => {
+          const d = document.querySelector('dialog.axt-sheet[open]')
+          return {
+            sheet: d?.getAttribute('aria-label') ?? null,
+            top: d ? Math.round(d.getBoundingClientRect().top) : null,
+            menus: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+            preview: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+            n: history.state?.axt?.n ?? 0,
+            page: window.__c.controller.getState().sides.right.page,
+          }
+        })
+      await page.touchscreen.tap(at.first.x, at.first.y)
+      await page.waitForTimeout(800)
+      const opened = await state()
+      assert(
+        opened.sheet && opened.top > at.second.y + 8,
+        `no sheet standing below the second number ${JSON.stringify({ at, opened })}`,
+      )
+      await page.touchscreen.tap(at.second.x, at.second.y)
+      await page.waitForTimeout(800)
+      const after = await state()
+      const out = { at, opened, after }
+      assert(
+        !after.sheet && !after.menus && after.n === opened.n && after.page === opened.page,
+        `the tap acted on the page ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
   `finger: the options' language row replaces them with the list, one sheet at a time; a pick closes it, the language changes and the focus is back on the options' button (${browserName})`,
   async () => {
     const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
