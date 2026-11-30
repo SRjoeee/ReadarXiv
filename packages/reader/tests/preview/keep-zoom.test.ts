@@ -270,7 +270,7 @@ describe('a kept panel’s own zoom', () => {
       const m = /^scale\(([\d.]+)(?:, ([\d.]+))?\)$/.exec(
         t.pv.querySelector<HTMLElement>('.axt-pv-crop')!.style.transform,
       )
-      return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null
+      return m ? ([Number(m[1]), Number(m[2] ?? m[1])] as const) : null
     }
     // (a trackpad's small deltas: up, then down past the size it opened at, never back on it)
     for (const dy of [-7, 13, 13, 13]) {
