@@ -23,7 +23,7 @@ import {
   type ViewContent,
 } from '../stack/stack.ts'
 import { createFollower, type Follower, type FollowPane } from '../stack/sync.ts'
-import { readDoubleTap, readTouchZoom } from '../zoom-gesture.ts'
+import { followTouches, readDoubleTap, readTouchZoom } from '../zoom-gesture.ts'
 import { blockAt, FIT_PADDING, fitOf, type Measures, tapScale } from './fit.ts'
 import { type AheadHold, aheadHeld, eagerPages, letAheadGo, quietRoot } from './left.ts'
 
@@ -734,9 +734,20 @@ export function createPanes(o: PanesOptions): Panes {
   })
 
   // ---------------------------------------------------------------- the panes' inputs
-  /** the fingers down on either pane, and whether two have been since the last all lifted: no release of theirs is a tap */
-  let fingersDown = 0,
-    manyFingers = false
+  /** whether two fingers have been down since a finger last came down alone: no release of theirs is a tap. Read from each
+   *  touchstart's own list of the fingers on the surface, so that no lost end leaves it standing (§6.8: a count of the
+   *  pointers' ends stood where an end never reached the pane, the element its finger came down on replaced under it, and
+   *  every tap after it would have been none) */
+  let manyFingers = false
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      const n = e.touches.length
+      if (n > 1) manyFingers = true
+      else if (n === 1) manyFingers = false
+    },
+    { capture: true, passive: true, signal },
+  )
   for (const s of sides) {
     const c = s.container,
       opts = { passive: true, signal }
@@ -785,18 +796,7 @@ export function createPanes(o: PanesOptions): Panes {
     c.addEventListener(
       'pointerdown',
       (e) => {
-        if (e.pointerType === 'touch' && ++fingersDown > 1) manyFingers = true
-        press = e.button === 0 && !manyFingers ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
-      },
-      opts,
-    )
-    c.addEventListener(
-      'pointercancel',
-      (e) => {
-        if (e.pointerType === 'touch' && --fingersDown <= 0) {
-          fingersDown = 0
-          manyFingers = false
-        }
+        press = e.button === 0 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null
       },
       opts,
     )
@@ -805,12 +805,9 @@ export function createPanes(o: PanesOptions): Panes {
       (e) => {
         const p = press
         press = null
-        if (e.pointerType === 'touch' && --fingersDown <= 0) {
-          fingersDown = 0
-          manyFingers = false
-        }
         if (
           !p ||
+          (e.pointerType === 'touch' && manyFingers) ||
           Math.hypot(e.clientX - p.x, e.clientY - p.y) > 4 ||
           e.timeStamp - p.t > 600 ||
           !(globalThis.getSelection?.()?.isCollapsed ?? true)
@@ -858,12 +855,13 @@ export function createPanes(o: PanesOptions): Panes {
     },
     signal,
   )
-  for (const type of ['touchstart', 'touchend', 'touchcancel'])
-    globalThis.addEventListener(
-      type,
-      (e) => follower.touches((e as TouchEvent).touches?.length ?? (type === 'touchstart' ? 1 : 0)),
-      { passive: true, capture: true, signal },
-    )
+  globalThis.addEventListener('touchstart', (e) => follower.touches((e as TouchEvent).touches?.length ?? 1), {
+    passive: true,
+    capture: true,
+    signal,
+  })
+  // (the fingers' lifts told the follower whatever becomes of the element they came down on: followTouches, §6.8)
+  followTouches(document.documentElement, (e, how) => how !== 'start' && follower.touches(e.touches.length), signal)
   const refit = observe(
     new ResizeObserver((entries) => {
       if (!laid || relaying || preview || typeof zoomChosen !== 'string') return
@@ -1821,6 +1819,8 @@ export function createPanes(o: PanesOptions): Panes {
       reportSync()
     },
     setSwapped(onNow) {
+      // (the panes trade places: a pinch shown about their old places committed first)
+      if (root.hasAttribute('data-axt-swapped') !== !!onNow) settle()
       root.toggleAttribute('data-axt-swapped', onNow)
     },
     zoomTo,
