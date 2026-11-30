@@ -1189,8 +1189,9 @@ async function newPage(o = {}) {
   const context = await browser.newContext({
     viewport: o.viewport ?? { width: 1400, height: 900 },
     ...(o.screen ? { screen: o.screen } : {}),
-    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation)
-    ...(o.touch ? { hasTouch: true, isMobile: true } : {}),
+    // (a touch device with no hover: the primary pointer coarse, `(hover: none)` true, Chromium's mobile emulation; Firefox has
+    // no mobile emulation, and a touch screen alone makes its primary pointer coarse)
+    ...(o.touch ? { hasTouch: true, ...(browserName === 'firefox' ? {} : { isMobile: true }) } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
   await context.route('**/*', async (route) => {
@@ -11431,20 +11432,24 @@ if (browserName === 'chromium') {
   )
 
   await check(
-    "touch: a pinch over the page pill or the scroll indicator zooms nothing: the pane's own interface (Chromium's own touches)",
+    "touch: a pinch over the page pill or the scroll indicator's shown thumb zooms nothing: the pane's own interface (Chromium's own touches)",
     async () => {
       const out = {}
       for (const what of ['pill', 'indicator']) {
         const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE)
         try {
-          // (shown, as a scroll shows them)
+          // (shown, as a scroll of the reader's own shows them: a touch, then the pane scrolled; under a finger the indicator is
+          // the pane's interface where it takes one, its thumb while it is shown, §6.5: hidden, its strip is the pages')
+          await page.touchscreen.tap(4, 500)
           await page.evaluate(() => {
             document.getElementById('right').scrollTop += 30
           })
           await page.waitForTimeout(150)
           const s0 = await scaleOf(page)
           const b = await page.evaluate((what) => {
-            const el = document.querySelector(`.pane[data-side="right"] .${what}`)
+            const el = document.querySelector(
+              `.pane[data-side="right"] .${what === 'indicator' ? 'indicator i' : what}`,
+            )
             const r = el.getBoundingClientRect()
             return { x: r.left, y: r.top, w: r.width, h: r.height }
           }, what)
@@ -12310,9 +12315,10 @@ if (browserName === 'chromium')
     )
 
 await check(
-  `pill: the page's field as wide as its digits on a phone, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
+  `pill: the page's field as wide as its digits at a phone's width, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
   async () => {
-    const { page, context, errors } = await chromeLaid('s5-links', {}, PHONE)
+    // (a phone's width under a mouse: under a finger the field is not drawn, the page read out, §6.4)
+    const { page, context, errors } = await chromeLaid('s5-links', {}, { ...PHONE, touch: false })
     try {
       const read = () =>
         page.evaluate(() => {
@@ -12508,7 +12514,7 @@ async function fieldDrawn(page, sel, surfaceSel) {
 
 if (browserName !== 'firefox')
   await check(
-    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus), and each is drawn as on a mouse's screen, its surface within 0.5 px and its ink within 1 (the page's field, the language list's search; ${browserName})`,
+    `fields: on a touch screen no field of the reader is set under 16 px (iOS Safari zooms the page for one that takes the focus): the page's field is not drawn there (the page read out, §6.4), and the language list's search, in its sheet, is drawn as on a mouse's screen, its surface's height within 0.5 px and its ink within 1 of its surface's start (${browserName})`,
     async () => {
       const out = {}
       for (const [name, o] of [
@@ -12519,7 +12525,11 @@ if (browserName !== 'firefox')
         try {
           await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
           await page.waitForTimeout(150)
-          const field = await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field')
+          // (the page's field: drawn under a mouse, not under a finger)
+          const drawn = await page.evaluate(
+            () => getComputedStyle(document.querySelector('.pane[data-side="right"] .pill input')).display !== 'none',
+          )
+          const field = drawn ? await fieldDrawn(page, '.pane[data-side="right"] .pill input', '.field') : null
           // (the language list's search, where it stands on a phone: in the reading options, below 900 px; each opened as its
           // screen's pointer opens it)
           const press = (sel) => (o.touch ? page.tap(sel) : page.click(sel))
@@ -12534,15 +12544,18 @@ if (browserName !== 'firefox')
           await context.close()
         }
       }
-      // (the surface within 0.5 px; the ink within 1 px: a face's own spacing at 16 px against its 12 or 13, scaled, measured
-      // 0.57 px over the search's placeholder in WebKit)
-      const near = (a, b, d) => a && b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= d)
+      // (the surface's height within 0.5 px; the ink within 1 px of the surface's start: a face's own spacing at 16 px against its
+      // 13, scaled, measured 0.57 px over the search's placeholder in WebKit. The sheet is the window's width, the popover
+      // its own: the surface's place and width are the menu's, not the field's)
+      const inSurface = (f) => f.ink && { x: f.ink.x - f.surface.x, y: f.ink.y - f.surface.y, w: f.ink.w, h: f.ink.h }
+      const near = (a, b, d) => a && b && Object.keys(a).every((k) => Math.abs(a[k] - b[k]) <= d)
       const wrong = []
-      for (const f of ['field', 'search']) {
-        if (out.touch[f].size < 16) wrong.push(`${f} set at ${out.touch[f].size} px on a touch screen`)
-        if (!near(out.touch[f].surface, out.mouse[f].surface, 0.5)) wrong.push(`${f}'s surface moved`)
-        if (!near(out.touch[f].ink, out.mouse[f].ink, 1)) wrong.push(`${f}'s ink moved`)
-      }
+      if (!out.mouse.field || out.touch.field)
+        wrong.push(`the page's field ${out.touch.field ? 'drawn under a finger' : 'not drawn under a mouse'}`)
+      const [t, m] = [out.touch.search, out.mouse.search]
+      if (t.size < 16) wrong.push(`the search set at ${t.size} px on a touch screen`)
+      if (Math.abs(t.surface.h - m.surface.h) > 0.5) wrong.push("the search's surface's height moved")
+      if (!near(inSurface(t), inSurface(m), 1)) wrong.push("the search's ink moved in its surface")
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
       return out
     },
@@ -12554,11 +12567,11 @@ if (browserName === 'chromium') {
     async () => {
       const { page, context, errors, cdp } = await touchLaid('s5-links', PHONE, 1)
       try {
-        // (shown: the pane scrolled a little, by the view)
-        await page.evaluate(() => {
-          document.getElementById('right').scrollTop += 40
-        })
-        await page.waitForTimeout(100)
+        // (shown: the pane scrolled a little by the reader's own input, a wheel, as a finger's scroll shows it; a scroll by script
+        // leaves it hidden through the opening fit's zoom, and under a finger a hidden thumb takes no touch, §6.5)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
         const t = await page.evaluate(() => {
           const i = document.querySelector('.pane[data-side="right"] .indicator')
           const thumb = i.querySelector('i').getBoundingClientRect(),
@@ -12668,6 +12681,694 @@ if (browserName === 'chromium') {
     },
   )
 }
+
+// ---------------------------------------------------------------- the reader under a finger (§5, §6.1-§6.5, §6.7)
+// What a finger meets, where the primary pointer is coarse: the bar it holds, the menus as one sheet at the thumb, every target
+// 44 px, the page read out and travelled by the indicator's handle; and the same widths under a mouse, as they were. Each row
+// in the engine's own phone: WebKit an iPhone's descriptor, Chromium a Pixel's (their viewport's height, their scale, a touch
+// screen); Firefox, which has no mobile emulation, a window of the iPhone's size with a touch screen, its primary pointer
+// coarse (probed 2026-11-30). A host's parts as the website's: its slots, its narrow rule (`shown`: side by side greyed)
+const FINGER = { webkit: 'iPhone 15', chromium: 'Pixel 7' }[browserName] ?? 'iPhone 15'
+/** the engine's phone at `width`, a finger's (`touch`) or a mouse's */
+const fingerAt = (width, touch = true) => {
+  const d = pw.devices[FINGER]
+  return { viewport: { width, height: d.viewport.height }, dpr: d.deviceScaleFactor, touch }
+}
+const FINGER_WIDTHS = [360, 393, 412]
+/** the website's parts in the harness's host page: its slots, its narrow rule, its words, the host's languages */
+const SITE_PARTS = { slots: true, narrow: 'shown', ui: 'zh-CN', languages: true }
+/** the website's short link to arXiv out of the bar below 500 px, as its own lane moves it into the reading options (the
+ *  owner's third removal of 2026-11-30, the website's slot): stood in by a style of the row's own, the host page's slots
+ *  being every check's */
+const asTheSite = (page) =>
+  page.addStyleTag({ content: '@media (width < 500px) { [data-host="short"] { display: none; } }' })
+/** the bar as drawn: every control shown in it (a link, a button, a radio), by its name, its box and its hit area as the
+ *  browser hits it (elementFromPoint over its box and `reach` px round it), the zoom's controls drawn and the switch's segments */
+const barDrawn = (page, reach = 24) =>
+  page.evaluate((reach) => {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+    }
+    const nameOf = (el) =>
+      el.getAttribute('aria-label') || el.dataset.host || el.textContent.trim().slice(0, 24) || el.tagName
+    const hitOf = (el) => {
+      const r = el.getBoundingClientRect()
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity
+      for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+        for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+          const h = document.elementFromPoint(x + 0.5, y + 0.5)
+          if (h && (h === el || el.contains(h))) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x + 1)
+            y1 = Math.max(y1, y + 1)
+          }
+        }
+      return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+    }
+    const bar = document.querySelector('header.bar')
+    const controls = [...bar.querySelectorAll('a[href], button, [role="radio"]')].filter(drawn)
+    return {
+      width: innerWidth,
+      controls: controls.map((el) => {
+        const r = el.getBoundingClientRect()
+        return {
+          name: nameOf(el),
+          box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+          hit: hitOf(el),
+          disabled: el.getAttribute('aria-disabled') === 'true',
+        }
+      }),
+      zoom: [...bar.querySelectorAll('[data-zoom] > *')].filter(drawn).length,
+      segments: [...bar.querySelectorAll('.seg.display [role="radio"]')]
+        .filter(drawn)
+        .map((el) => [el.getAttribute('aria-label'), el.getAttribute('aria-disabled') === 'true']),
+      dividers: [...bar.querySelectorAll('.divider')].filter(drawn).length,
+      over: bar.scrollWidth - bar.clientWidth,
+    }
+  }, reach)
+
+await check(
+  `finger: the bar on a coarse pointer at 360, 393 and 412 px holds the way home, the contents, a host's slots, the switch of the displays the window shows (two, the greyed one not drawn) and the options; no zoom value, no divider (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        await asTheSite(page)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        rows[width] = {
+          coarse,
+          names: b.controls.map((c) => c.name),
+          zoom: b.zoom,
+          segments: b.segments,
+          dividers: b.dividers,
+        }
+        if (!coarse) wrong.push(`${width}: not a coarse pointer`)
+        if (b.zoom) wrong.push(`${width}: the zoom drawn (${b.zoom})`)
+        if (b.dividers) wrong.push(`${width}: a divider drawn`)
+        if (
+          JSON.stringify(b.segments) !==
+          JSON.stringify([
+            [words.original, false],
+            [words.translation, false],
+          ])
+        )
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        for (const want of ['Home', words.contents, words.options])
+          if (!b.controls.some((c) => c.name === want)) wrong.push(`${width}: ${want} not drawn`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: the bar on a fine pointer at 360, 393 and 412 px is today's: the zoom's value drawn, the switch's three segments with side by side greyed among them (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of FINGER_WIDTHS) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width, false))
+      try {
+        const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+        const b = await barDrawn(page)
+        const words = await page.evaluate(() => window.__c.words('zh-CN'))
+        // (every control's box and hit area, logged: the line's own before and after are compared by them)
+        rows[width] = {
+          zoom: b.zoom,
+          segments: b.segments,
+          controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        }
+        if (coarse) wrong.push(`${width}: a coarse pointer`)
+        if (b.zoom !== 1) wrong.push(`${width}: the zoom's value not drawn alone (${b.zoom})`)
+        const want = [
+          [words.original, false],
+          [words.bilingual, true],
+          [words.translation, false],
+        ]
+        if (JSON.stringify(b.segments) !== JSON.stringify(want))
+          wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+/** the menus open as sheets, and each one's place: its element, whether it is modal, its box against the window */
+const sheetsOf = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.pop')]
+      .filter((p) => p.matches('[open], :popover-open'))
+      .map((p) => {
+        const r = p.getBoundingClientRect()
+        return {
+          id: p.id,
+          tag: p.tagName.toLowerCase(),
+          modal: p.matches(':modal'),
+          box: [r.left, r.top, r.width, r.height].map(Math.round),
+          window: [innerWidth, innerHeight],
+        }
+      }),
+  )
+/** the options' button, by its name in the interface's words */
+const optionsButton = async (page) =>
+  `header.bar button[aria-label="${await page.evaluate(() => window.__c.words('zh-CN').options)}"]`
+
+/** the targets in a surface: its rows' heights (a row of the menus, `.row`, shown) and every control in it (a button, a
+ *  radio, a link; a switch's row, which is its target, apart; a host's own controls apart, its own to size), each with its box
+ *  and its hit area as the browser hits it */
+const targetsIn = (page, scope, reach = 24) =>
+  page.evaluate(
+    ([scope, reach]) => {
+      const root = document.querySelector(scope)
+      const drawn = (el) => {
+        const r = el.getBoundingClientRect(),
+          cs = getComputedStyle(el)
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+      }
+      const hitOf = (el) => {
+        const r = el.getBoundingClientRect()
+        let x0 = Infinity,
+          y0 = Infinity,
+          x1 = -Infinity,
+          y1 = -Infinity
+        for (let y = Math.floor(r.top - reach); y <= r.bottom + reach; y++)
+          for (let x = Math.floor(r.left - reach); x <= r.right + reach; x++) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue
+            const h = document.elementFromPoint(x + 0.5, y + 0.5)
+            if (h && (h === el || el.contains(h))) {
+              x0 = Math.min(x0, x)
+              y0 = Math.min(y0, y)
+              x1 = Math.max(x1, x + 1)
+              y1 = Math.max(y1, y + 1)
+            }
+          }
+        return x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null
+      }
+      const controls = [...root.querySelectorAll('a[href], button, [role="radio"]')].filter(
+        (el) => drawn(el) && !el.matches('.switch, [data-host], [data-host] *'),
+      )
+      return {
+        rows: [...root.querySelectorAll('.row')]
+          .filter((el) => drawn(el) && !el.closest('[data-host]'))
+          .map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10),
+        controls: controls.map((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            name: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 24) || el.tagName,
+            box: [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10),
+            hit: hitOf(el),
+          }
+        }),
+      }
+    },
+    [scope, reach],
+  )
+/** what is under 44 x 44: each control's name and its hit (none: a 44-px target) */
+const under44 = (controls, allow = {}) =>
+  controls.filter((c) => !c.hit || c.hit[2] < (allow[c.name] ?? 44) || c.hit[3] < 44)
+
+await check(
+  `finger: the reading options open at the thumb as one sheet (a modal dialog at the window's foot, its width); a tap on its backdrop over a link closes it and opens nothing (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a link of the page put 40 px under the bar, above where the sheet will stand)
+      const sel = pvSel('right', 'figure.1')
+      await waitFor(page, (s) => !!document.querySelector(s), sel)
+      await page.evaluate((s) => {
+        const pane = document.getElementById('right')
+        const bar = document.querySelector('header.bar').getBoundingClientRect().bottom
+        pane.scrollTop += document.querySelector(s).getBoundingClientRect().top - (bar + 40)
+      }, sel)
+      await page.waitForTimeout(600)
+      const at = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect()
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+      }, sel)
+      const before = await page.evaluate(() => ({
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const open = await sheetsOf(page)
+      const s = open[0]
+      assert(
+        open.length === 1 &&
+          s.id === 'pop-options' &&
+          s.tag === 'dialog' &&
+          s.modal &&
+          s.box[0] === 0 &&
+          s.box[2] === s.window[0] &&
+          Math.abs(s.box[1] + s.box[3] - s.window[1]) <= 1,
+        `not one sheet at the foot ${JSON.stringify(open)}`,
+      )
+      assert(s.box[1] > at.y + 8, `the link is under the sheet ${JSON.stringify({ at, open })}`)
+      // (opened by a tap: the sheet holds the focus itself, no control of it ringed or its tooltip shown)
+      const focus = await page.evaluate(() => ({
+        sheet: document.activeElement === document.getElementById('pop-options'),
+        tips: [...document.querySelectorAll('.tip')].filter((t) => t.matches(':popover-open')).length,
+      }))
+      assert(focus.sheet && !focus.tips, `the focus on opening ${JSON.stringify(focus)}`)
+      await page.touchscreen.tap(at.x, at.y)
+      await page.waitForTimeout(800)
+      const after = await page.evaluate(() => ({
+        open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+        sheet: !!document.querySelector('dialog.axt-sheet[open]'),
+        preview: !!document.querySelector('.axt-pv:not([data-axt-out])'),
+        n: history.state?.axt?.n ?? 0,
+        page: window.__c.controller.getState().sides.right.page,
+      }))
+      const out = { at, open, before, after }
+      assert(
+        !after.open && !after.sheet && !after.preview && after.n === before.n && after.page === before.page,
+        `the tap acted on the page ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the options' language row replaces them with the list, one sheet at a time; a pick closes it, the language changes and the focus is back on the options' button (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      const options = await optionsButton(page)
+      await page.locator(options).tap()
+      await page.waitForTimeout(400)
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await sheetsOf(page)
+      const pick = await page.evaluate(
+        () => document.querySelector('#pop-options-language [role="option"]:not([aria-selected="true"])')?.id ?? null,
+      )
+      assert(
+        list.length === 1 && list[0].id === 'pop-options-language' && list[0].modal && pick,
+        `not the list alone ${JSON.stringify({ list, pick })}`,
+      )
+      await page.locator(`[id="${pick}"]`).tap()
+      await page.waitForTimeout(500)
+      const after = await page.evaluate(
+        (options) => ({
+          open: [...document.querySelectorAll('.pop')].filter((p) => p.matches('[open], :popover-open')).length,
+          target: window.__c.reader.state().prefs.target,
+          focus: document.activeElement === document.querySelector(options),
+        }),
+        options,
+      )
+      const out = { list, after }
+      assert(!after.open && after.target !== 'de' && after.focus, `${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: on a fine pointer the reading options are today's popover under their button, not a sheet, its rows 34 px and its controls as they were (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393, false))
+    try {
+      await page.click(await optionsButton(page))
+      await page.waitForTimeout(400)
+      const open = await sheetsOf(page)
+      const targets = await targetsIn(page, '#pop-options')
+      const out = {
+        open,
+        dialogs: await page.evaluate(() => document.querySelectorAll('dialog').length),
+        rows: targets.rows,
+        controls: targets.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+      }
+      assert(
+        open.length === 1 && open[0].tag === 'div' && !open[0].modal && open[0].box[1] < 60 && !out.dialogs,
+        `${JSON.stringify(out)}`,
+      )
+      assert(
+        targets.rows.every((h) => h === 34),
+        `the rows ${JSON.stringify(targets.rows)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: every target of the bar on a coarse pointer at 360, 393 and 412 px, and with a host's short link right after the contents, is 44 x 44 or more, none drawn over another, none outside the window (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    // (and at 412 px as the website lays its lead where the title is cramped out: its short link right after the contents, the
+    // id's dress drawn 4 px into its spacing by its margin)
+    for (const [width, short] of [...FINGER_WIDTHS.map((w) => [w, false]), [412, true]]) {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(width))
+      try {
+        if (short) await page.addStyleTag({ content: '[data-zone="lead"] > .paper-title { display: none; }' })
+        else await asTheSite(page)
+        const b = await barDrawn(page)
+        rows[`${width}${short ? '+short' : ''}`] = b.controls.map(
+          (c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`,
+        )
+        for (const c of under44(b.controls))
+          wrong.push(`${width}${short ? '+short' : ''}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+        for (const c of b.controls)
+          if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${width}: ${c.name} outside ${c.box}`)
+        for (const [i, a] of b.controls.entries())
+          for (const c of b.controls.slice(i + 1))
+            if (
+              a.box[0] < c.box[0] + c.box[2] &&
+              c.box[0] < a.box[0] + a.box[2] &&
+              a.box[1] < c.box[1] + c.box[3] &&
+              c.box[1] < a.box[1] + a.box[3]
+            )
+              wrong.push(`${width}: ${a.name} over ${c.name}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: in the options' sheet every row is 44 px and every control a target of 44 x 44 or more (the appearance's middle segment 36 across: its segments touch); the language list's rows 44 px (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const options = await targetsIn(page, '#pop-options')
+      const names = await page.evaluate(() => window.__c.words('zh-CN'))
+      const middle = await page.evaluate(
+        () => document.querySelectorAll('#pop-options .seg [role="radio"]')[1]?.getAttribute('aria-label') ?? null,
+      )
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const list = await page.evaluate(() =>
+        [...document.querySelectorAll('#pop-options-language [role="option"]')]
+          .slice(0, 6)
+          .map((o) => Math.round(o.getBoundingClientRect().height * 10) / 10),
+      )
+      const wrong = [
+        ...options.rows.filter((h) => h !== 44).map((h) => `a row ${h} px`),
+        ...under44(options.controls, middle ? { [middle]: 36 } : {}).map(
+          (c) => `${c.name} hit ${JSON.stringify(c.hit)}`,
+        ),
+        ...list.filter((h) => h !== 44).map((h) => `a language's row ${h} px`),
+      ]
+      const out = {
+        rows: options.rows,
+        controls: options.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        list,
+        names: names.options,
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: on a coarse pointer the page pill's way back is a target of 44 x 44 or more, the capsule's close and action fill the capsule's height (it clips them); the capsule's choose-language action opens the language list as the one sheet (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (a translation with passages lost: the capsule's notice and its close; a page typed: the way back in the pill)
+      await page.evaluate(() => window.__c.emit({ type: 'translated', got: 10, total: 12, lost: 2, stopped: null }))
+      await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+      await waitFor(page, () => !!document.querySelector('.capsule .close') && !!document.querySelector('.pill .back'))
+      await page.waitForTimeout(400)
+      const close = await targetsIn(page, '.capsule-slot')
+      const pill = await targetsIn(page, '.pane[data-side="right"] .pill')
+      // (the way back is the pill's first segment where one pane is shown)
+      const back = pill.controls.slice(0, 1)
+      // (a language the layer does not set: the capsule's choose-language action)
+      await page.evaluate(() => window.__c.emit({ type: 'unavailable', why: 'target', retryAt: null }))
+      await waitFor(page, () => !!document.querySelector('.capsule .chip'))
+      await page.waitForTimeout(400)
+      const action = await targetsIn(page, '.capsule-slot')
+      await page.locator('.capsule .chip').tap()
+      await page.waitForTimeout(500)
+      const sheets = await sheetsOf(page)
+      const out = {
+        close: close.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        action: action.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        back: back.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`),
+        sheets,
+      }
+      // (the capsule clips what it holds, for its motion: its action and close fill its own height, 34 px)
+      const capsuleH = await page.evaluate(() =>
+        Math.floor(document.querySelector('.capsule').getBoundingClientRect().height),
+      )
+      const short = [...close.controls, ...action.controls].filter(
+        (c) => !c.hit || c.hit[3] < capsuleH || c.hit[2] < Math.min(capsuleH, c.box[2] + 8),
+      )
+      const wrong = [...short, ...under44(back)].map((c) => `${c.name} hit ${JSON.stringify(c.hit)}`)
+      assert(close.controls.length && action.controls.length && back.length, `not drawn ${JSON.stringify(out)}`)
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(
+        sheets.length === 1 && sheets[0].id === 'pop-options-language' && sheets[0].modal,
+        `the action's list ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** the right pane's pill as drawn: its words as shown (spaces out), its controls drawn, what in it can take the focus, its
+ *  lines */
+const pillDrawn = (page) =>
+  page.evaluate(() => {
+    const pill = document.querySelector('.pane[data-side="right"] .pill')
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect(),
+        cs = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && cs.visibility === 'visible'
+    }
+    const focusable = [...pill.querySelectorAll('button, input, a[href], [tabindex]')].filter(
+      (el) => drawn(el) && el.tabIndex >= 0 && !el.closest('[inert]'),
+    )
+    return {
+      text: pill.innerText.replace(/\s+/g, ''),
+      controls: [...pill.querySelectorAll('button, input')].filter(drawn).map((el) => el.className || el.tagName),
+      focusable: focusable.map((el) => (el.classList.contains('back') ? 'back' : el.className || el.tagName)),
+    }
+  })
+
+await check(
+  `finger: the page pill on a coarse pointer at 360 px reads the page out, 9 / 15, 10 / 15, 100 / 163, and with the way back joined, one line; no arrows, no field; nothing in it takes the focus but the way back (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360))
+    try {
+      const rows = [],
+        wrong = []
+      const pill = '.pane[data-side="right"] .pill'
+      for (const joined of [false, true]) {
+        if (joined) {
+          await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 3, jump: true }))
+          await waitFor(page, () => !!document.querySelector('.pane[data-side="right"] .pill .back'))
+        }
+        for (const [n, total] of [
+          [9, 15],
+          [10, 15],
+          [100, 163],
+        ]) {
+          await page.evaluate(
+            ([n, total]) => window.__c.emit({ type: 'page', side: 'right', page: n, pages: total }),
+            [n, total],
+          )
+          await page.waitForTimeout(150)
+          const d = {
+            joined,
+            n,
+            total,
+            ...(await pillDrawn(page)),
+            // (one line: the pill its own 30 px, nothing past its width)
+            ...(await page.evaluate((sel) => {
+              const p = document.querySelector(sel)
+              return { height: +p.getBoundingClientRect().height.toFixed(1), over: p.scrollWidth - p.clientWidth }
+            }, pill)),
+          }
+          rows.push(d)
+          const want = `${n}/${total}`
+          if (!d.text.endsWith(want)) wrong.push(`${n}/${total}: read ${d.text}`)
+          if (d.controls.length !== (joined ? 1 : 0)) wrong.push(`${n}/${total}: controls ${d.controls}`)
+          if (JSON.stringify(d.focusable) !== JSON.stringify(joined ? ['back'] : []))
+            wrong.push(`${n}/${total}: focusable ${d.focusable}`)
+          if (d.height > 30.5 || d.over > 0) wrong.push(`${n}/${total}: ${d.height} px tall, ${d.over} px over`)
+        }
+      }
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return rows.map((r) => `${r.joined ? 'back+' : ''}${r.text}`)
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `finger: the page pill on a fine pointer at 360 px keeps its arrows and its field, each a stop of the keyboard (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(360, false))
+    try {
+      await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
+      await page.waitForTimeout(150)
+      const d = await pillDrawn(page)
+      assert(d.controls.length === 3 && d.focusable.length === 3 && d.text === '/15', JSON.stringify(d))
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return d
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+/** the right pane's scroll indicator: its thumb's box, its track's, the hit area of the thumb as the browser hits it over the
+ *  pane's last 64 px and 40 px round the thumb, and whether a touch at its middle reaches it */
+const thumbDrawn = (page) =>
+  page.evaluate(() => {
+    const ind = document.querySelector('.pane[data-side="right"] .indicator')
+    const thumb = ind.querySelector('i')
+    const t = thumb.getBoundingClientRect(),
+      r = ind.getBoundingClientRect()
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity
+    for (let y = Math.floor(t.top - 40); y <= t.bottom + 40; y++)
+      for (let x = Math.floor(r.right - 64); x < r.right; x++) {
+        if (y < 0 || y >= innerHeight) continue
+        const h = document.elementFromPoint(x + 0.5, y + 0.5)
+        if (h && thumb.contains(h)) {
+          x0 = Math.min(x0, x)
+          y0 = Math.min(y0, y)
+          x1 = Math.max(x1, x + 1)
+          y1 = Math.max(y1, y + 1)
+        }
+      }
+    const mid = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)
+    return {
+      thumb: [t.left, t.top, t.width, t.height].map(Math.round),
+      track: [r.left, r.top, r.width, r.height].map(Math.round),
+      hit: x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null,
+      reaches: !!mid && ind.contains(mid),
+      live: ind.hasAttribute('data-live'),
+    }
+  })
+
+await check(
+  `finger: the scroll indicator's thumb on a coarse pointer is a handle of 44 x 44 or more from the pane's edge while the pane scrolls, and at rest a touch there is the page's (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+    try {
+      // (at rest: shown by nothing for 1.5 s)
+      await page.waitForTimeout(1500)
+      const rest = await thumbDrawn(page)
+      // (shown as a scroll of the reader's own shows it: a touch, then the pane scrolled, as a finger's scroll; a scroll by script
+      // alone is the opening fit's zoom's, which hides it. The touch a tap on the page's margin, the suites' WebKit and Firefox
+      // taking no finger's move)
+      await page.touchscreen.tap(4, 500)
+      await page.evaluate(() => {
+        document.getElementById('right').scrollTop += 40
+      })
+      await page.waitForTimeout(150)
+      const live = await thumbDrawn(page)
+      const out = { rest, live }
+      assert(!rest.live && !rest.reaches, `a touch at rest is the indicator's ${JSON.stringify(out)}`)
+      assert(
+        live.live && live.reaches && live.hit && live.hit[2] >= 44 && live.hit[3] >= 44,
+        `not a 44 px handle ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+if (browserName === 'chromium')
+  await check(
+    "finger: the scroll indicator's thumb dragged by a finger from the first page to the last, the page it stands at read beside it while it is dragged and not after (Chromium's own touches)",
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, fingerAt(393))
+      try {
+        const cdp = await context.newCDPSession(page)
+        await page.mouse.move(195, 450)
+        await page.mouse.wheel(0, 40)
+        await page.waitForTimeout(150)
+        const t = await thumbDrawn(page)
+        const x = t.thumb[0] + t.thumb[2] / 2,
+          y = t.thumb[1] + t.thumb[3] / 2,
+          to = t.track[1] + t.track[3] + 20
+        const lift = await fingers(
+          page,
+          cdp,
+          Array.from({ length: 13 }, (_, k) => [[x, y + ((to - y) * k) / 12]]),
+          { hold: true },
+        )
+        await page.waitForTimeout(300)
+        const read = () =>
+          page.evaluate(() => {
+            const at = document.querySelector('.pane[data-side="right"] .indicator i .at')
+            const s = window.__c.controller.getState().sides.right
+            const r = at?.getBoundingClientRect()
+            return {
+              label: at && getComputedStyle(at).display !== 'none' && r.width > 0 ? at.textContent : null,
+              page: s.page,
+              pages: s.pages,
+            }
+          })
+        const held = await read()
+        await lift()
+        await page.waitForTimeout(400)
+        const after = await read()
+        const out = { t, held, after }
+        assert(held.page === held.pages && held.label === String(held.pages), `the drag ${JSON.stringify(out)}`)
+        assert(after.label === null, `read after the lift ${JSON.stringify(out)}`)
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
 
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)

@@ -9,7 +9,7 @@
 // own words, so that a language's own name or a sample in another script is read and drawn as that language. The active
 // row stays in view as it moves and as the list opens. A search
 // field takes the focus as its menu opens, but not under a finger, where it would raise the on-screen keyboard over the
-// list (`touchFirst`)
+// list (`useCoarsePointer`, the kit's one reading of the primary pointer, followed)
 import { Check, Loader } from 'lucide'
 import {
   type CSSProperties,
@@ -20,10 +20,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 import { useMenuNav } from './menu-nav.ts'
 import { Icon } from './Icon.tsx'
+import { useCoarsePointer } from './Popover.tsx'
 
 /**
  * A row brought into view inside the scroll boxes between it and `stop` (its popover): the list under a search field,
@@ -54,25 +54,6 @@ function reveal(row: Element | null | undefined, stop: Element) {
     }
     if (box === stop) return
   }
-}
-
-/**
- * Whether the primary pointer is a finger (a phone, a tablet), followed as it changes: there a search field that takes the
- * focus as the menu opens raises the on-screen keyboard over half the list, so the list takes it instead, as a menu
- * with no search does, and the field waits for a tap (PDF-READER §6.7: the search stays, no keyboard on opening).
- * The primary pointer, `(pointer: coarse)`, and not `(any-hover: none)` or `(any-pointer: coarse)`: those answer for
- * every input the device has, so a phone with a stylus that hovers (an S Pen) or a paired mouse reads as able to hover
- * and would get the keyboard, and a laptop with a touch screen, whose keyboard is in front of it, would lose the focus
- * its typing needs. Nor `(hover: none)` with it: it adds nothing to the question of a keyboard, and lets through a phone
- * that reports a hover it does not have. Followed, not read once: a tablet given a trackpad, or a laptop folded into a
- * tablet, answers at the next opening
- */
-const COARSE = '(pointer: coarse)'
-const touchFirst = () => globalThis.matchMedia?.(COARSE).matches ?? false
-const onPointerChange = (changed: () => void) => {
-  const query = globalThis.matchMedia?.(COARSE)
-  query?.addEventListener('change', changed)
-  return () => query?.removeEventListener('change', changed)
 }
 
 export interface MenuListItem {
@@ -118,8 +99,17 @@ export function MenuList({
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
+  // Whether the primary pointer is a finger (a phone, a tablet), followed as it changes: there a search field that takes the
+  // focus as the menu opens raises the on-screen keyboard over half the list, so the list takes it instead, as a menu
+  // with no search does, and the field waits for a tap (PDF-READER §6.7: the search stays, no keyboard on opening).
+  // The primary pointer, `(pointer: coarse)`, and not `(any-hover: none)` or `(any-pointer: coarse)`: those answer for
+  // every input the device has, so a phone with a stylus that hovers (an S Pen) or a paired mouse reads as able to hover
+  // and would get the keyboard, and a laptop with a touch screen, whose keyboard is in front of it, would lose the focus
+  // its typing needs. Nor `(hover: none)` with it: it adds nothing to the question of a keyboard, and lets through a phone
+  // that reports a hover it does not have. Followed, not read once: a tablet given a trackpad, or a laptop folded into a
+  // tablet, answers at the next opening
   /** the list holds the focus as the menu opens: always without a search field, and with one under a finger */
-  const listFocus = useSyncExternalStore(onPointerChange, touchFirst, () => false) || !search
+  const listFocus = useCoarsePointer() || !search
   const q = query.trim().toLowerCase()
   const shown = q ? items.filter((i) => `${i.name} ${i.keywords ?? ''}`.toLowerCase().includes(q)) : items
   /** a row with an action is picked for its action, disabled or not, unless the action is already running; any other

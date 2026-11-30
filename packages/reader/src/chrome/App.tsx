@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { localeInUse, onLocale } from '@readarxiv/ui'
+import { localeInUse, onLocale, reveal } from '@readarxiv/ui'
 import type { ReaderController, Side } from './model.ts'
 import { type Appearance, applyAppearance, dimmed, themeOf, withoutTransitions } from './appearance.ts'
 import { FailureCard, OriginalCard } from './FailureCard.tsx'
@@ -96,7 +96,7 @@ function Page({ controller }: { controller: ReaderController }) {
   /** a menu or popover of the page open (its Escape its own) */
   const menuOpen = () => {
     try {
-      return !!document.querySelector('.pop[data-open], .pop:popover-open')
+      return !!document.querySelector('.pop[data-open], .pop:popover-open, dialog.pop[open]')
     } catch {
       return !!document.querySelector('.pop[data-open]')
     }
@@ -165,15 +165,15 @@ function Page({ controller }: { controller: ReaderController }) {
 
 /** the capsule's choose-language action: the language menu itself, the toolbar's, or below 900 px the one the reading
  *  options hold (§5), opened in them — its search takes the focus, whatever rows come before it (else, below 500 px, the
- *  focus goes to the download) */
+ *  focus goes to the download). Under a finger each is a sheet, and the list's replaces the options' (the kit's reveal) */
 function chooseLanguage() {
   const inBar = document.querySelector<HTMLElement>('[popovertarget="pop-language"]')
   if (inBar?.offsetParent) {
-    document.getElementById('pop-language')?.showPopover()
+    reveal('pop-language')
     return
   }
-  document.getElementById('pop-options')?.showPopover()
-  document.getElementById('pop-options-language')?.showPopover()
+  reveal('pop-options')
+  reveal('pop-options-language')
 }
 
 /**

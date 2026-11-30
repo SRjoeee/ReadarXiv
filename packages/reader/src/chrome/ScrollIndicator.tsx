@@ -2,9 +2,17 @@
 // track and a 4 px thumb whose place follows the scroll on the compositor (a scroll-driven animation, reader.css) and
 // whose length is set here, in the frame the pane's size or its pages' height changes — never on a scroll. Hidden at
 // rest, and through a zoom until the reader next scrolls; the thumb drags, a press on the track turns a screen towards it,
-// and a press makes its pane the leading side
+// and a press makes its pane the leading side. Under a finger the thumb is a 44 px handle, and while it is dragged the page
+// it stands at is read beside it (`.at`, reader.css), digits alone
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import type { ReaderController, Side } from './model.ts'
+import { useReader } from './use-reader.ts'
+
+/** the page the side stands at, as its pill reads it: drawn beside the thumb while a finger drags it */
+function PageAt({ controller, side }: { controller: ReaderController; side: Side }) {
+  const page = useReader(controller, (s) => s.sides[side].page)
+  return <span className="at">{page}</span>
+}
 
 /** the pane's scroller the engine shows now (it replaces the right one as translations come) */
 const scrollerOf = (track: HTMLElement | null) =>
@@ -134,7 +142,9 @@ export const ScrollIndicator = forwardRef<HTMLDivElement, { controller: ReaderCo
     }
     return (
       <div ref={track} className="chrome indicator" aria-hidden="true" onPointerDown={onDown}>
-        <i />
+        <i>
+          <PageAt controller={controller} side={side} />
+        </i>
       </div>
     )
   },

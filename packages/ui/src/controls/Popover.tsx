@@ -7,15 +7,55 @@
 // then, the click would open it again. Its contents are drawn from the start, so that it never
 // shows empty for a frame and a key pressed as it opens is not lost; opening puts the focus on its [data-autofocus]
 // element, or a dialog's first control that shows, and a menu's contents start afresh after each close (their key,
-// `generation`)
-import { type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+// `generation`).
+// Under a finger (the primary pointer coarse), where its host has a sheet (`PopoverSheet`: the reader's chrome, whose link
+// previews are one), it is that sheet instead: a native modal dialog at the thumb, its backdrop taking the dismissing tap so
+// that it acts on nothing under it (a popover's light dismiss lets the tap act on what is under it: PDF-READER §6.7),
+// Escape and the system's back closing it, the focus held in it and given back to its button. One
+// sheet at a time: a sheet opened while another is open replaces it (the reading options' language row), and the focus goes
+// back to the first one's button
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { coarsePointer } from '../coarse.ts'
 
 /** a popover's own elements matching `selector`: not those of a popover it holds (the reading options hold menus) */
 const own = (el: HTMLElement, selector: string) =>
-  [...el.querySelectorAll<HTMLElement>(selector)].filter((e) => e.parentElement?.closest('[popover]') === el)
+  [...el.querySelectorAll<HTMLElement>(selector)].filter((e) => e.parentElement?.closest('[popover], dialog') === el)
 /** a dialog's first control that shows: its rows for a narrow window are there, hidden in a wide one (reader.css) */
 const firstShown = (el: HTMLElement) =>
   own(el, 'button, a[href], input').find((e) => !e.closest('[hidden]') && (e.checkVisibility?.() ?? true))
+
+/** the primary pointer's changes, so that a reading follows them: a tablet given a trackpad, a laptop folded into a
+ *  tablet, answers at the next render */
+const onPointerChange = (changed: () => void) => {
+  const query = globalThis.matchMedia?.('(pointer: coarse)')
+  query?.addEventListener('change', changed)
+  return () => query?.removeEventListener('change', changed)
+}
+/** whether the primary pointer is a finger, followed as it changes (the one reading, `coarsePointer`) */
+export const useCoarsePointer = (): boolean => useSyncExternalStore(onPointerChange, coarsePointer, () => false)
+
+/** a host's sheet for its menus under a finger: the class the sheet wears (its look is the host's, the one its previews
+ *  wear) and the element it is put in, out of any other menu's, so that one sheet may replace the one it was opened from */
+export const PopoverSheet = createContext<{ className: string; container: HTMLElement } | null>(null)
+
+/** the sheets drawn now, by id: how each opens (its button's press, the kit's `reveal`) */
+const sheets = new Map<string, () => void>()
+/** where the focus goes back to as a sheet closes: its button, or the button of the sheet it replaced */
+const returnTo = new WeakMap<HTMLDialogElement, HTMLElement | null>()
+/** sheets closed to give way to another: their close gives no focus back */
+const replaced = new WeakSet<HTMLDialogElement>()
 
 /** `name`: a fixed id for a popover another part of the page opens (the capsule's choose-language action); one per page */
 export function usePopover(kind: 'menu' | 'listbox' | 'dialog', name?: string) {
@@ -40,8 +80,21 @@ export function usePopover(kind: 'menu' | 'listbox' | 'dialog', name?: string) {
 }
 
 /** The popover `id` closed, as a pick closes it: through the browser's popover, whose `toggle` then runs the closing
- *  every opener relies on (`onOpenChange`, `onClosed`, the focus back to its button) */
-export const shut = (id: string): void => document.getElementById(id)?.hidePopover()
+ *  every opener relies on (`onOpenChange`, `onClosed`, the focus back to its button); a sheet through its dialog's close */
+export const shut = (id: string): void => {
+  const el = document.getElementById(id)
+  if (el instanceof HTMLDialogElement) {
+    if (el.open) el.close()
+  } else el?.hidePopover()
+}
+
+/** The popover `id` opened by another part of the page than its button (the capsule's choose-language action): a sheet
+ *  as its button opens it, else the browser's popover */
+export const reveal = (id: string): void => {
+  const sheet = sheets.get(id)
+  if (sheet) sheet()
+  else document.getElementById(id)?.showPopover()
+}
 
 export function Popover({
   id,
@@ -62,7 +115,10 @@ export function Popover({
   className?: string
   children?: ReactNode
 }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const host = useContext(PopoverSheet)
+  const finger = useCoarsePointer()
+  const sheet = host !== null && finger
+  const ref = useRef<HTMLDivElement & HTMLDialogElement>(null)
   // the element to focus carries the HTML autofocus attribute, which the browser's popover honours as it shows, in the
   // same step: a key pressed at once goes to it (React's autoFocus writes no attribute). Set again as contents start afresh
   useLayoutEffect(() => {
@@ -71,7 +127,7 @@ export function Popover({
   })
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!el || sheet) return
     const onToggle = (e: Event) => {
       const now = (e as Event & { newState?: string }).newState === 'open'
       onOpenChange(now)
@@ -108,7 +164,85 @@ export function Popover({
       for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
         document.removeEventListener(type, onPress, true)
     }
-  }, [id, role, onOpenChange, onClosed])
+  }, [id, role, onOpenChange, onClosed, sheet])
+  // the sheet: opened by its button's press (whose popovertarget names no popover here, so the browser does nothing) or by
+  // `reveal`, modal; closed by Escape and the system's back (a modal dialog's own close requests), `shut`, and a click on its
+  // backdrop, which the dialog takes (the pointer's place outside its box: Modern Web Guidance's light-dismiss-a-dialog
+  // fallback). Not `closedby="any"`: Chromium, Firefox and WebKit close it on the pointer's release, before the click, which
+  // then lands on what is under it (measured 2026-11-30, the harness: the tap over a link opened its preview's sheet)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !sheet) return
+    const open = () => {
+      if (el.open) return
+      let back = document.querySelector<HTMLElement>(`[popovertarget="${id}"]`)
+      for (const other of document.querySelectorAll<HTMLDialogElement>('dialog.pop[open]')) {
+        if (other === el) continue
+        back = returnTo.get(other) ?? back
+        replaced.add(other)
+        other.close()
+      }
+      returnTo.set(el, back)
+      el.showModal()
+      onOpenChange(true)
+      // the focus in it: opened by a pointer (the kit's modality mark), the sheet itself, named, Tab going on into it, so
+      // that no control of it is ringed or its tooltip shown for a tap; opened by a key, its control as a popover's
+      const byPointer = document.documentElement.hasAttribute('data-axt-pointer')
+      const target = byPointer
+        ? el
+        : (own(el, '[data-autofocus]')[0] ?? (role === 'dialog' ? firstShown(el) : undefined))
+      if (target && document.activeElement !== target) target.focus()
+    }
+    const onClick = (e: MouseEvent) => {
+      const at = e.target as Element | null
+      if (!at?.closest?.(`[popovertarget="${id}"]`)) return
+      e.preventDefault()
+      open()
+    }
+    const onClose = () => {
+      onOpenChange(false)
+      const back = returnTo.get(el)
+      returnTo.delete(el)
+      if (replaced.has(el)) replaced.delete(el)
+      else if (
+        el.contains(document.activeElement) ||
+        document.activeElement === document.body ||
+        !document.activeElement
+      )
+        back?.focus()
+      onClosed?.()
+    }
+    const onBackdrop = (e: MouseEvent) => {
+      if (e.target !== el) return
+      const r = el.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) el.close()
+    }
+    sheets.set(id, open)
+    document.addEventListener('click', onClick, true)
+    el.addEventListener('close', onClose)
+    el.addEventListener('click', onBackdrop)
+    return () => {
+      if (sheets.get(id) === open) sheets.delete(id)
+      document.removeEventListener('click', onClick, true)
+      el.removeEventListener('close', onClose)
+      el.removeEventListener('click', onBackdrop)
+      if (el.open) el.close()
+    }
+  }, [id, role, onOpenChange, onClosed, sheet])
+  if (sheet)
+    return createPortal(
+      <dialog
+        ref={ref}
+        id={id}
+        aria-label={label}
+        tabIndex={-1}
+        data-sheet=""
+        className={`pop ${host.className} chrome ${className}`}
+      >
+        {children}
+      </dialog>,
+      host.container,
+    )
   // a dialog is the popover itself; a menu or a list is the element inside it, which carries the role and the name, so
   // that there is one menu and not a menu in a menu
   const dialog = role === 'dialog'

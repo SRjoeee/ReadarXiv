@@ -197,7 +197,13 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   no line between them (the phone review, 2026-11-30, finding 9: it had stood between them from 360 to 500 px). Narrower
   still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, so that the bar holds at 320 px with
   a control more in its lead, as the website's home bar has (the maintainer, 2026-10-04;
-  `packages/reader/src/chrome/reader.css`). When the
+  `packages/reader/src/chrome/reader.css`). **Under a finger** (the primary pointer coarse, `@media (pointer: coarse)`: no
+  device, no browser named) what the bar holds still follows the room, by these widths; how each control is drawn and hit
+  follows the pointer (§6.1 to §6.5, §6.7): the zoom is not drawn at any width and a display the host greys is not drawn,
+  so that from 360 to 500 px the bar holds the way home, the contents, a host's slots, the switch of the two displays the
+  window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
+  reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
+  number; the arXiv link out of the bar", the last the website's own slot). When the
   document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
@@ -234,7 +240,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 2. Zoom: − · the value with a chevron · +. The value keeps the width of its widest, 000 %, in tabular figures, its
    figures at the trailing edge, so that nothing on the bar moves as it changes (at 99 % → 100 % the button grew 3 px and
    shifted everything beside it: better-typography, 2026-09-26). The value opens a menu: 适合宽度, 适合页面, 实际大小, then 50 %–200 %; the
-   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems).
+   current one checked. Shortcuts ⌘− and ⌘+ (Ctrl on other systems). **Under a finger none of the three is drawn**, nor the
+   divider after them: the pinch and the double tap are the zoom there (§6.8), and a fixed percentage means nothing on a
+   screen of unknown width (the owner's removal of 2026-11-30, §5); ⌘± stay where a keyboard is.
 3. The target language (its name and a chevron, **no icon**: the translation mark belongs to the display switch alone,
    and the name says what the menu is) and the service (its name and a chevron). Their menus are §6.7's.
 4. 阅读选项 (`sliders-horizontal`), a popover: 对照高亮 (switch), 高亮颜色 (a swatch for each highlight profile: the
@@ -269,6 +277,23 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 
 Buttons are 30 × 30 with a 7 px radius and a hit area grown to the bar's height; hover, open and pressed take the fill,
 and a hover's look only where a pointer hovers (`@media (hover: hover)`: on a touch screen it latched after a tap).
+**Under a finger every target is 44 px, its drawing kept** (Modern Web Guidance's form-factor-adaptation and Apple's
+44 pt; the phone review of 2026-11-30, finding 4: the bar's buttons were 34 × 44, the segments 40 × 27, the menus' rows 30,
+the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in `reader.css` and one in the kit's
+`controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
+so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side,
+its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
+link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
+the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
+a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
+appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
+capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
+for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
+the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
+and 412 px): every target of the bar 44 × 44 or more, none over another, none outside the window; the options' rows 44 and
+their controls 44 × 44 but the appearance's middle segment (36 × 44). On a fine pointer each box and hit area is as before
+(the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
+target.
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
 after 500 ms of a mouse's hover (a finger's or a pen's touch arms none: WebKit left a pill arrow's standing after a tap,
@@ -317,7 +342,12 @@ maintainer removed them, 2026-09-26). A display that cannot be had (§8) is `ari
 A host can grey a display its window cannot show the same way: `DisplaySwitch`'s `off` (`readonly Display[]`, none by
 default), which the website gives side by side on a phone, where its translation alone is shown (the interface review
 of 2026-11-03, v-phone-mode b). Greyed by either, a segment stays a focusable radio, named, its press doing nothing;
-the extension's reader passes none (its narrow window keeps §5's rule).
+the extension's reader passes none (its narrow window keeps §5's rule). **Under a finger a display the host greys is not
+drawn** (`data-off`): the reason it is greyed is a hover's tooltip, which a finger never sees, so it was a dead 40 px on
+every phone (the phone review of 2026-11-30, proposal 2); the switch shows the displays the window can show, two segments
+of the same icons, 40 px each whatever the language, the thumb among them (`--at-shown`, `--n-shown`; `--at` among all
+three where a mouse is). Greyed for want of a translation, a segment is drawn under a finger too: the translation is to
+come. On a fine pointer the greyed segment stays, its tooltip saying why.
 
 ### 6.3 The contents sidebar
 
@@ -396,17 +426,16 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
   in WebKit, an iPhone's descriptor or not (1 px); two digits 15.45 px, three 23.17. Three digits were cut on every
   platform; two fit everywhere but the owner's iPhone, which a desktop WebKit cannot show: iOS's own form-control sheet and
   theme are not in its build. His shot ("1C", about 3 px of the second digit's 7.7) fits a content box of about 11 px.
-- **On a touch screen the field is set at 16 px and drawn at 12** (the phone review, 2026-11-30, finding 3): iOS Safari
-  zooms the whole page when a field under 16 px takes the focus, and does not zoom back, the owner's report by another door.
-  The field is 16 px and scaled by 12 / 16 about its end, its box, padding and ring grown by the inverse
-  (`@media (pointer: coarse)`; better-typography's transform recipe, the look kept, never the viewport's zoom capped); the
-  field draws its fill and its hidden copy at 12 px its width, and its digits stand from the field's start with the room to
-  its end (a face's 16 px digits scaled are not its 12 px ones: SF Pro's a third of a pixel narrower, Linux's 0.02 px wider
-  over three digits, which the hosted run's field had cut). The language list's search takes the same (§6.7). Measured
-  (harness, Chromium and WebKit with touch): the computed size 16 px, the surface where a mouse's screen draws it within
-  0.5 px and the ink within 1 (a face's spacing at 16 px is not its 12's scaled: 0.57 px over the search's placeholder in
-  WebKit, a third of a pixel over two digits, which the field starts where its copy starts). Emulation cannot show the
-  focus zoom itself: a real iPhone confirms it.
+- **Under a finger the page is read out, not typed** (the owner's removal of 2026-11-30, "typing a page number"; the phone
+  review's proposal 5): the pill shows the page and the count, "10 / 163" in the same tabular digits (the field's hidden copy
+  drawn as the page's digits, so that it holds the width the field had), and the way back when there is one; its arrows and
+  its field are not drawn, so that nothing in it that does nothing takes the focus (only the way back is a stop). Stepping a
+  page by an arrow is a desk's idiom, and the field was the door of iOS Safari's focus zoom: a field under 16 px that takes
+  the focus zooms the whole page and never back (the phone review, finding 3). Its words stand 10 px from its ends, the way
+  back's own padding where it leads. Travel is the scroll indicator's (§6.5). A fine pointer keeps the arrows and the field.
+  (Before this, on #724, the field under a finger was set at 16 px and drawn at 12 by better-typography's transform recipe,
+  its digits from its start with the room to its end: Linux's 16 px digits scaled had cut three by 0.02 px on the hosted run.
+  With no field there, the rule went with it. The language list's search keeps it, §6.7.)
 - **The pill is its content's width**, by the same rule (the phone review, 2026-11-30, finding 1). Placed from the pane's
   middle, its width had been fitted to what is left of the pane, half of it (197 px of 393, 191 of 360): with the way back
   joined (S-R-29's words in Chinese, then ‹ 10 / 15 ›), its words and "/ 15" each went onto a second line at 360 to 393 px, for the rest of
@@ -415,7 +444,7 @@ capsule on the floating surface: ‹ · the page number (an input as wide as its
 - Shown while its pane scrolls and for 2.5 s after, and while hovered or focused; otherwise transparent and not in the
   way of the pointer. Updated from PDF.js's `pagechanging`, never read ahead of it (the harness's first pill lagged a
   page behind for that reason).
-- Typing a number and Enter goes there; the arrows step a page.
+- Typing a number and Enter goes there; the arrows step a page (where a mouse is: not drawn under a finger, above).
 - Named 原文页码 and 译文页码; the buttons 上一页 and 下一页, whose tooltips stand above them (the pill is at the pane's foot).
 
 ### 6.5 The scroll indicators
@@ -441,6 +470,15 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
   screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
   surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
   after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
+- **Under a finger the thumb is the page's travel** (the phone review's proposal 5, as Android's fast scroll and iOS's
+  scrubbing indicator; the pill reads the page out, §6.4): a handle of 44 × 44 at least from the pane's edge (its hit area,
+  the drawing kept: 4 px, 7 while dragged), taking a finger while it is shown, by the rule above, and while it is dragged;
+  at rest, hidden, it takes none, and a finger at the pane's edge scrolls the page (with `touch-action: none` the track's
+  14 px had been a strip no scroll could start on). While it is dragged the page it stands at is read beside it, 16 px to
+  its left on its middle, in the pill's dress: digits alone, the page its pill reads (no new word; hidden from assistive
+  technology with the indicator). A press on the track turns no screen under a finger: only the thumb takes one. Measured
+  (the harness, Chromium's own touches at 393 px): the handle 44 × 221 on s5-links, the thumb dragged from the first page to
+  the last, "6" read beside it while held and gone after. A fine pointer keeps today's indicator.
 - The thumb's position is a CSS scroll-driven animation on the pane's scroll timeline (`scroll-timeline` on the
   scroller, `timeline-scope` on the pane): it moves on the compositor, and no script runs while scrolling. Script sets
   only its length, in the frame the pane's size or its pages' height changes: a ResizeObserver over the pane and over the
@@ -637,7 +675,26 @@ The states are §8's.
 
 - Anchored under their button, 6 px below it, kept within the window; they grow from the button (scale 0.97 → 1 and
   4 px, 150 ms). Escape and a press outside close them; focus returns to the button.
-- Items are 30 px rows with an 8 px radius, their words 10 px in, on the search field's words; the chosen one's check
+- **Under a finger they are one sheet at the thumb** (the phone review of 2026-11-30, finding 5 and proposal 4; the owner's
+  approval of the same day): the reading options, the language list, the service and download menus of the extension's
+  host and whatever a host opens through the kit's `Popover` in the chrome (the website's share menu) open as the sheet
+  the previews already are (§20.7: `.axt-sheet` of `styles.ts`, one look for both, a native modal dialog from the window's
+  foot over its dim, its safe area kept, no scroll of it reaching the page). **Why**: a popover's light
+  dismiss lets the dismissing tap act on what is under it; a tap beside the open options opened a citation's preview
+  (measured in both engines). The sheet's backdrop takes that tap: the dialog takes the click outside its box and closes,
+  nothing under it hears it (not `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release,
+  before the click, which then landed on the link under it; measured 2026-11-30). Escape and the system's back close it;
+  the focus goes into it and back to its button, by the dialog's own. **One sheet at a time**: a sheet opened from inside
+  another replaces it, never a layer over a layer: the options' language row closes the options and opens the list, a
+  pick closes the list (as below), and the focus goes back to the options' button. One rule in one place: the kit's
+  `Popover` (`packages/ui/src/controls/Popover.tsx`), under `pointer: coarse` (the kit's one reading of it,
+  `packages/ui/src/coarse.ts`, followed as it changes) and where its host gives it a sheet (the kit's `PopoverSheet`,
+  which the chrome's mount gives: the class `axt-sheet` and the chrome's element, so that a sheet put there stands out of
+  any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
+  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
+  every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
+- Items are 30 px rows with an 8 px radius (44 px in a sheet under a finger, a row being a finger's target; the reading
+  options' rows 34, 44 there), their words 10 px in, on the search field's words; the chosen one's check
   at the row's end, 10 px in, in a 14 px slot every row of the menu keeps, after anything else the row holds (UI.md §4).
   Until 2026-10-25 it led the row (the maintainer: 「对勾都在前方…我们应该把它放在字的后边」).
 - 译为 (the target language): a search field, then the languages the reader supports (the engine's rules TARGETS), each in its own language,
@@ -646,7 +703,7 @@ The states are §8's.
   Polski, Português, Svenska, Türkçe; Български, Русский, Українська. The ten after the first nine are the languages of a
   script the engine already set (the owner's ruling of 2026-10-29): each has babel's names, TeX's hyphenation patterns and
   minimums (rules/layout.mjs, tests/fixtures/hyph/README.md) and the letters every served face draws a translation in.
-  The list shows eight rows and a half, the half saying there is more, and scrolls in a box of its own under the field,
+  The list shows eight rows and a half (of 44 px in a sheet), the half saying there is more, and scrolls in a box of its own under the field,
   which stays in view; it opens with the chosen language in view and keeps the active one there as the arrows walk it
   (`MenuList`'s reveal). Uncapped while the languages were nine, the nineteen ran to the window's foot, on a phone past
   it (the owner, 2026-11-03: a shorter list, the search kept). The field takes the focus as the menu opens, so that
@@ -656,9 +713,11 @@ The states are §8's.
   and not `any-hover`/`any-pointer`, which answer for every input a device has: a phone with a stylus that hovers would
   read as able to hover and get the keyboard, and a laptop with a touch screen would lose the focus its keyboard types
   into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
-  2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. Its own width is none of the menu's there
-  (a width of 0 grown to the menu's by its minimum): the 16 px field's own had widened the menu, in WebKit and in Chromium
-  with Linux's faces, by 10 to 13 px. The extension's popup and settings page
+  2026-11-30, finding 3; better-typography's transform recipe, the look kept, never the viewport's zoom capped): a tap on it
+  zoomed iOS Safari's whole page. Its own width is none of the menu's there (a width of 0 grown to the menu's by its minimum):
+  the 16 px field's own had widened the menu, in WebKit and in Chromium with Linux's faces, by 10 to 13 px. Measured (the
+  harness, Chromium and WebKit with touch): the computed size 16 px, the surface's height and the ink within its surface as a
+  mouse's screen draws them, within 0.5 and 1 px. The extension's popup and settings page
   draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
 - A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
   made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
@@ -700,7 +759,9 @@ the reader, over the pages and over its interface. The overlays follow the pinch
   ratio, about their midpoint now, the point they were over at the step before carried there (`pinch(side, factor, origin,
   { from })`: the point under them is held from the step that begins the preview, as a wheel's is taken under the pointer
   anew). Over the pages alone, the pane's scroller: over the interface (the toolbar, the contents, a capsule, the pane's own
-  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Fingers that carry the pages and ask
+  pill and scroll indicator) nothing reads them and nothing zooms (the lead's ruling). Under a finger the indicator is the
+  pane's interface where it takes one, its thumb while it is shown (§6.5): hidden, it takes no touch and its strip is the
+  pages', a pinch there theirs. Fingers that carry the pages and ask
   no scale (their spread unchanged) keep the scale they began at, unrounded, and the fit chosen with it. A second finger
   that comes down on a scroll the first began is a pinch as any: the browser goes on with its pan of that scroll, and the
   preview stands on the scroll it moves, the point the fingers hold kept, committed once after (it had been committed at

@@ -1,7 +1,8 @@
 // `@readarxiv/ui`: the controls, the tokens and the strings the extension, the reader and the website share. The kit's
 // sheet and the generated token sheet are the package's `./controls.css` and `./tokens.css`
 
-// the control kit
+// the control kit, and its one reading of the primary pointer
+export * from './coarse.ts'
 export * from './controls/Button.tsx'
 export * from './controls/display-glyphs.ts'
 export * from './controls/Field.tsx'
@@ -18,8 +19,6 @@ export * from './controls/Segmented.tsx'
 export * from './controls/Switch.tsx'
 export * from './controls/tip.tsx'
 export * from './controls/transitions.ts'
-// the primary pointer: a finger or not
-export * from './coarse.ts'
 // the catalogue: the packs, the interface's languages, the lookup and its live bindings
 export * from './locales/index.ts'
 export * from './locales/preview.ts'
