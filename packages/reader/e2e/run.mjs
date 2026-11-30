@@ -845,6 +845,21 @@ const standInRoute = {
     return res.end(STAND_IN_BYTES)
   },
 }
+/** the chrome page's face `late` (chrome.tsx `late`: the pages drawn in it wait for it, as a page waits for its CJK slices):
+ *  PDF.js's own Liberation Sans, answered once `hold` (a check's) settles; each ask counted */
+const lateFace = { asked: 0, hold: null }
+const lateFaceRoute = {
+  prefix: '/fonts/',
+  handle(_req, res, url) {
+    if (url.pathname !== '/fonts/late.ttf') return false
+    lateFace.asked++
+    Promise.resolve(lateFace.hold).then(() => {
+      res.writeHead(200, { 'content-type': 'font/ttf' })
+      res.end(STAND_IN_BYTES)
+    })
+    return true
+  },
+}
 /**
  * The proven source's paper (docs/PDF-READER.md §11.5): s1-columns' layer over an original of several chunks, so that its
  * stream, its tail and a failover between two origins can be seen (every fixture's original is one chunk). Its original is
@@ -1072,7 +1087,7 @@ const longRoute = {
 const server = await startServer({
   out: join(HERE, '.out'),
   objects,
-  routes: [longRoute, lateRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
+  routes: [longRoute, lateRoute, lateFaceRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
 })
 /**
  * The storage check's second origin (design-reduction 3g(2)): another server of ours on the loopback, at its own port, serving
@@ -12318,6 +12333,136 @@ if (browserName === 'chromium') {
     },
   )
 }
+
+// ---------------------------------------------------------------- a card in one language (docs/PDF-READER.md §20.7)
+/** the preview open now: each of its segments' translated runs (the laid drawing's SVG text it holds; none: arXiv's drawing),
+ *  and whether its crop is the one `window.__pvCrop` holds (`keep`: held from now) */
+const pvLang = (page, keep = false) =>
+  page.evaluate((k) => {
+    const pv = document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)')
+    const crop = pv?.querySelector('.axt-pv-crop')
+    if (!crop) return null
+    const same = crop === window.__pvCrop
+    if (k) window.__pvCrop = crop
+    return { segs: [...crop.querySelectorAll('.axt-pv-seg')].map((s) => s.querySelectorAll('svg text').length), same }
+  }, keep)
+const pvLays = (page) =>
+  page.evaluate(() => ({ lays: { ...window.__c.lays }, laidPages: window.__c.reader.probe().laidPages }))
+const pvLaidOn = (page, n) =>
+  page.evaluate((k) => !!document.querySelector(`#right .axt-slot[data-page-number="${k}"] .axt-over`), n)
+/** how far a card may show after the same link's card on the line's path, ms: the check's polling (50 ms) and the pointer's
+ *  three steps, twice over */
+const PV_SAME_MS = 150
+await check(
+  "previews: a card in one language, a far page (s5-links, figure 2 on page 5 linked from page 1, page 5's translation drawn in a face no other page draws, the stand-in's `late`, at hand): (e) page 5 not laid: the card shows when the same link's card shows with page 5 arXiv's by the rule (`unlaid`: no lay to wait for), within PV_SAME_MS, the original whole, and the hover asks no face and begins no lay of page 5; the next hover the same; (a) page 5 laid by the reader's coming near: the translation whole",
+  async () => {
+    const shownAt = async (page) => {
+      await pvAway(page)
+      const c = await pvCentre(page, pvOn('right', 'figure.2', 1))
+      const t0 = Date.now()
+      await page.mouse.move(c.x, c.y, { steps: 3 })
+      return waitFor(
+        page,
+        () => !!document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)'),
+        null,
+        4000,
+      ).then(
+        () => Date.now() - t0,
+        () => null,
+      )
+    }
+    const base = await chromeLaid('s5-links', { ui: 'zh-CN', unlaid: [5] })
+    let today = null
+    try {
+      await waitFor(base.page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
+      today = await shownAt(base.page)
+    } finally {
+      await base.context.close()
+    }
+    lateFace.asked = 0
+    lateFace.hold = null
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN', late: [5] })
+    try {
+      await waitFor(page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
+      const ms = await shownAt(page)
+      const first = { ...(await pvLang(page)), asked: lateFace.asked, lays: (await pvLays(page)).lays[5] ?? 0 }
+      await page.waitForTimeout(1500)
+      const second = { ms: await shownAt(page), ...(await pvLang(page)), asked: lateFace.asked }
+      await page.waitForTimeout(600)
+      second.lays = (await pvLays(page)).lays[5] ?? 0
+      // (the reader comes near page 5, which is laid as it comes near, and back)
+      await pvAway(page)
+      await pvToPage(page, 'right', 5, pvOn('right', 'figure.1', 5))
+      await waitFor(page, () => !!document.querySelector('#right .axt-slot[data-page-number="5"] .axt-over'))
+      await pvToPage(page, 'right', 1, pvOn('right', 'figure.2', 1))
+      await pvHover(page, pvOn('right', 'figure.2', 1), 1200)
+      const laid = await pvLang(page)
+      assert(!errors.length, errors.join('; '))
+      assert(
+        today !== null && ms !== null && ms <= today + PV_SAME_MS,
+        `(e) shown at ${ms} ms, the line's path ${today}`,
+      )
+      assert(first?.segs?.length === 1 && first.segs[0] === 0, `(e) not the original whole: ${JSON.stringify(first)}`)
+      assert(
+        first.asked === 0 && first.lays === 0,
+        `(e) the hover asked a face or laid page 5: ${JSON.stringify(first)}`,
+      )
+      assert(
+        second.segs?.[0] === 0 && second.asked === 0 && second.lays === 0 && second.ms <= today + PV_SAME_MS,
+        `(e) the next hover: ${JSON.stringify(second)}`,
+      )
+      assert(
+        laid?.segs?.length === 1 && laid.segs[0] > 0,
+        `(a) page 5 laid, the card not the translation: ${JSON.stringify(laid)}`,
+      )
+      return { today, ms, second: second.ms, first: first.segs, laid: laid.segs, asked: lateFace.asked }
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  "previews: a card in one language, a target over two pages (s6-seams, section 3's window from page 2 onto page 3, linked from page 1; the rows of the units page 3 alone holds held back 12 s): (b) one page's translation not arrived, the card is the original whole, no translated run in any part; (c) the rows arriving while that card is open leave it as it is; a new hover shows the translation in both parts",
+  async () => {
+    const seg = indexOf['s6-seams'].seg
+    modes[seg] = { kind: 'late-page', page: 3, after: 12_000 }
+    try {
+      const { page, context, errors } = await chromeLaid('s6-seams', { ui: 'zh-CN' })
+      try {
+        await pvHover(page, pvSel('right', 'section.3'), 1500)
+        const held = {
+          shown: await pvLang(page, true),
+          rows: await page.evaluate(() => window.__c.reader.probe().rows),
+        }
+        // (the pointer kept on the link while the rest of the rows come)
+        await waitFor(page, () => window.__c.reader.probe().rows === 'complete', null, 25_000)
+        await page.waitForTimeout(1500)
+        const open = await pvLang(page)
+        await pvHover(page, pvSel('right', 'section.3'), 1500)
+        const again = await pvLang(page)
+        assert(!errors.length, errors.join('; '))
+        assert(held.rows !== 'complete', `the rows not held: ${JSON.stringify(held)}`)
+        assert(
+          held.shown?.segs.length === 2 && held.shown.segs.every((n) => n === 0),
+          `(b) the card not the original whole: ${JSON.stringify(held)}`,
+        )
+        assert(
+          open?.same && JSON.stringify(open.segs) === JSON.stringify(held.shown.segs),
+          `(c) the open card changed: ${JSON.stringify({ held, open })}`,
+        )
+        assert(
+          again?.segs.length === 2 && again.segs.every((n) => n > 0),
+          `(c) the next hover not the translation: ${JSON.stringify(again)}`,
+        )
+        return { held: held.shown.segs, open: open.segs, again: again.segs }
+      } finally {
+        await context.close()
+      }
+    } finally {
+      delete modes[seg]
+    }
+  },
+)
 
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
