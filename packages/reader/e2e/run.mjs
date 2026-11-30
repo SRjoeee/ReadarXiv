@@ -11618,6 +11618,374 @@ if (browserName === 'chromium') {
     )
 }
 
+// ---------------------------------------------------------------- a touch screen's fits (§6.8): the paper opened at its text's
+// width, a double tap fitting the block under the finger. Each row in Chromium (its own touches, CDP) and WebKit (Playwright's
+// taps, touch events alone: no click follows them there); Firefox has no touch screen to emulate. The fit's rule, as the panes
+// apply it: max(the page fit, min(1, (the pane - 40) / the text's width)), 40 px PDF.js's own page-width padding
+/** an iPhone 15's window as Safari's expanded bars leave it (393 x 659 CSS px at 3 device pixels), a touch screen */
+const FIT_PHONE = { viewport: { width: 393, height: 659 }, dpr: 3, touch: true }
+/** the text of a fixture's paper by TeX's measure, as its parts state it: the extent of its first page's lines' measures (PDF
+ *  units), and each page's lines (their measure and band) */
+function textOf(name) {
+  const b = fixtures[name].bundle
+  const head = JSON.parse(readFileSync(join(b, 'head.json'), 'utf8'))
+  const pages = head.parts.map((d, i) =>
+    d
+      ? JSON.parse(readFileSync(join(b, `${d}.part`), 'utf8'))
+          .flows.flat()
+          .flatMap((m) =>
+            m.lines.filter((l) => l[0] === i + 1).map((l) => ({ m0: l[7], m1: l[8], y0: l[6], y1: l[5] })),
+          )
+      : [],
+  )
+  const first = pages.find((p) => p.length) ?? []
+  return { block: [Math.min(...first.map((l) => l.m0)), Math.max(...first.map((l) => l.m1))], pages }
+}
+/** the right pane's view: its box, page n's box and its width in PDF units at the scale the reader states, the visual
+ *  viewport's scale, whether the primary pointer is coarse */
+const fitView = (page, n = 1) =>
+  page.evaluate((n) => {
+    const c = document.getElementById('right')
+    const b = c.getBoundingClientRect()
+    const p = c.querySelector(`.page[data-page-number="${n}"]`).getBoundingClientRect()
+    const scale = window.__c.reader.state().view.scale
+    return {
+      pane: { left: b.left + c.clientLeft, width: c.clientWidth, top: b.top, height: c.clientHeight },
+      page: { left: p.left, top: p.top, width: p.width, height: p.height, pt: p.width / (scale * (96 / 72)) },
+      scale,
+      zoom: window.__c.reader.state().view.zoom,
+      vv: visualViewport.scale,
+      coarse: matchMedia('(pointer: coarse)').matches,
+    }
+  }, n)
+/** the fit's scale in a pane of width `w` for a block `b` PDF units wide, the page `pt` wide: the rule's */
+const fitRule = (w, pt, b) => Math.max((w - 40) / (pt * (96 / 72)), Math.min(1, (w - 40) / (b * (96 / 72))))
+/** where a block [x0, x1] of page n (PDF units) stands on the screen, as the view shows it */
+const blockOnScreen = (v, [x0, x1]) => {
+  const k = v.page.width / v.page.pt
+  return { left: v.page.left + x0 * k, right: v.page.left + x1 * k }
+}
+/** two taps at (x, y): Chromium's own touches (CDP), WebKit's taps (Playwright's touchscreen), `gap` ms between them */
+async function doubleTap(page, cdp, x, y, gap = 120) {
+  for (let i = 0; i < 2; i++) {
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] })
+      await page.waitForTimeout(40)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else await page.touchscreen.tap(x, y)
+    if (!i) await page.waitForTimeout(gap)
+  }
+}
+
+if (browserName !== 'firefox') {
+  for (const name of ['s1-columns', 's5-links'])
+    await check(
+      `fit: on a coarse pointer at 393 px the reader opens at the text's width, no line of the text block outside the pane, the browser's page unzoomed (${name}, ${browserName})`,
+      async () => {
+        const { page, context, errors } = await chromeLaid(name, {}, FIT_PHONE)
+        try {
+          await page.waitForTimeout(400)
+          const v = await fitView(page)
+          const t = textOf(name)
+          const want = fitRule(v.pane.width, v.page.pt, t.block[1] - t.block[0])
+          const on = blockOnScreen(v, t.block)
+          const out = {
+            scale: +v.scale.toFixed(4),
+            want: +want.toFixed(4),
+            pageFit: +((v.pane.width - 40) / (v.page.pt * (96 / 72))).toFixed(4),
+            zoom: v.zoom,
+            body10pt: +(10 * (96 / 72) * v.scale).toFixed(2),
+            block: {
+              left: +(on.left - v.pane.left).toFixed(1),
+              right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+            },
+            vv: v.vv,
+            coarse: v.coarse,
+          }
+          assert(v.coarse, `the pointer not coarse ${JSON.stringify(out)}`)
+          assert(Math.abs(v.scale - want) < 0.002, `not the text's width ${JSON.stringify(out)}`)
+          assert(
+            out.block.left >= 0 && out.block.right >= 0,
+            `a line of the text block outside the pane ${JSON.stringify(out)}`,
+          )
+          assert(
+            Math.abs(out.block.left - out.block.right) <= 2,
+            `the block not in the pane's middle ${JSON.stringify(out)}`,
+          )
+          assert(v.vv === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+  await check(
+    `fit: a fine pointer at 393 px and a coarse one at 1180 px in one display open as today, at the page's fit (${browserName})`,
+    async () => {
+      const out = {}
+      for (const [k, o, display] of [
+        ['fine-393', { ...FIT_PHONE, touch: false }, null],
+        ['coarse-1180', { viewport: { width: 1180, height: 820 }, dpr: 2, touch: true }, 'translation'],
+        ['fine-1180', { viewport: { width: 1180, height: 820 }, dpr: 2, touch: false }, 'translation'],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s1-columns', {}, o)
+        try {
+          if (display) {
+            await page.evaluate((d) => window.__c.controller.setDisplay(d), display)
+            await page.waitForTimeout(600)
+          }
+          const v = await fitView(page)
+          const room = v.pane.width - 40
+          out[k] = {
+            scale: +v.scale.toFixed(4),
+            pageFit: +(Math.min(room, 1060) / (v.page.pt * (96 / 72)) || 0).toFixed(4),
+            zoom: v.zoom,
+            coarse: v.coarse,
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+      const wrong = Object.entries(out).filter(
+        ([, x]) => Math.abs(x.scale - x.pageFit) > 0.002 || x.zoom !== 'page-width',
+      )
+      assert(!wrong.length, `not today's page fit ${JSON.stringify(out)}`)
+      assert(out['coarse-1180'].coarse && !out['fine-393'].coarse, `the pointers ${JSON.stringify(out)}`)
+      return out
+    },
+  )
+
+  await check(
+    `fit: a rotation fits the text's width again, 393 x 659 to 734 x 343 and back (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      try {
+        const t = textOf('s1-columns')
+        const rows = []
+        for (const [w, h] of [
+          [393, 659],
+          [734, 343],
+          [393, 659],
+        ]) {
+          await page.setViewportSize({ width: w, height: h })
+          await page.waitForTimeout(700)
+          const v = await fitView(page)
+          const want = fitRule(v.pane.width, v.page.pt, t.block[1] - t.block[0])
+          const on = blockOnScreen(v, t.block)
+          rows.push({
+            w,
+            scale: +v.scale.toFixed(4),
+            want: +want.toFixed(4),
+            zoom: v.zoom,
+            left: +(on.left - v.pane.left).toFixed(1),
+            right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+          })
+        }
+        const wrong = rows.filter((r) => Math.abs(r.scale - r.want) > 0.002 || r.left < 0 || r.right < 0)
+        assert(!wrong.length, `not fitted again ${JSON.stringify(rows)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return rows
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    `tap: a double tap on a paragraph of the two-column fixture fits its column about the finger, a second goes to the page fit, a third back; each committed once; the browser's page unzoomed throughout (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s1-columns', {}, FIT_PHONE)
+      const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+      try {
+        await page.waitForTimeout(400)
+        const t = textOf('s1-columns')
+        // (a line of the left column's second paragraph, ord 3: PDF units 150 across, its band about 570 up)
+        const column = [72, 293],
+          at = [150, 572]
+        const pointOf = (v) => {
+          const k = v.page.width / v.page.pt
+          return [v.page.left + at[0] * k, v.page.top + (v.page.height / k - at[1]) * k]
+        }
+        const v0 = await fitView(page)
+        const [x, y] = pointOf(v0)
+        await touchWatch(page)
+        const rows = []
+        for (let i = 0; i < 3; i++) {
+          const before = await page.evaluate(() => window.__touch.scales.length)
+          // (the point of the page under the finger, before: where it is after the double tap, its height on the screen)
+          const under = await pagePointAt(page, x, y)
+          await doubleTap(page, cdp, x, y)
+          await page.waitForTimeout(900)
+          const v = await fitView(page)
+          const writes = await page.evaluate((n) => {
+            const w = window.__touch.scales.slice(n)
+            return {
+              left: w.filter((s) => s.side === 'left').length,
+              right: w.filter((s) => s.side === 'right').length,
+            }
+          }, before)
+          const on = blockOnScreen(v, column)
+          const now = under && (await screenOfPagePoint(page, under))
+          rows.push({
+            scale: +v.scale.toFixed(4),
+            zoom: v.zoom,
+            left: +(on.left - v.pane.left).toFixed(1),
+            right: +(v.pane.left + v.pane.width - on.right).toFixed(1),
+            dy: now ? +(now.y - y).toFixed(1) : null,
+            writes,
+          })
+        }
+        const w = await page.evaluate(() => window.__touch)
+        const pageFit = (v0.pane.width - 40) / (v0.page.pt * (96 / 72))
+        const fit = Math.round(fitRule(v0.pane.width, v0.page.pt, column[1] - column[0]) * 100) / 100
+        const out = { open: +v0.scale.toFixed(4), fit, pageFit: +pageFit.toFixed(4), rows, vvMax: Math.max(...w.vv) }
+        const [a, b, c] = rows
+        assert(
+          Math.abs(v0.scale - fitRule(v0.pane.width, v0.page.pt, t.block[1] - t.block[0])) < 0.002,
+          `the open ${JSON.stringify(out)}`,
+        )
+        assert(a.scale === fit && c.scale === fit, `the column not fitted ${JSON.stringify(out)}`)
+        assert(
+          Math.abs(b.scale - Math.round(pageFit * 100) / 100) <= 0.0051 && b.zoom === 'page-width',
+          `not the page fit ${JSON.stringify(out)}`,
+        )
+        for (const r of [a, c])
+          assert(
+            r.left >= 0 && r.right >= 0 && Math.abs(r.left - r.right) <= 2,
+            `the column not in the pane ${JSON.stringify(out)}`,
+          )
+        // (zooming in, what is under the finger stays under it; zooming out to the page fit near the paper's top, the scroll's
+        // end holds the page lower, read and not judged)
+        assert(
+          [a, c].every((r) => r.dy !== null && Math.abs(r.dy) <= 2),
+          `the point under the finger moved ${JSON.stringify(out)}`,
+        )
+        assert(
+          rows.every((r) => r.writes.left === 1 && r.writes.right === 1),
+          `not committed once ${JSON.stringify(out)}`,
+        )
+        assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+  await check(
+    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove (${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, FIT_PHONE)
+      const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+      try {
+        await page.waitForTimeout(600)
+        const link = await page.evaluate(() => {
+          window.__sheet = false
+          new MutationObserver(() => {
+            if (document.querySelector('dialog.axt-sheet[open]')) window.__sheet = true
+          }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] })
+          const c = document.getElementById('right')
+          const b = c.getBoundingClientRect()
+          const a = [...c.querySelectorAll('a.axt-link')].find((x) => {
+            const r = x.getBoundingClientRect()
+            return r.width > 0 && r.top > b.top && r.bottom < b.bottom
+          })
+          const r = a?.getBoundingClientRect()
+          return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+        })
+        assert(link, 'no link in view')
+        const s0 = await scaleOf(page)
+        await touchWatch(page)
+        await doubleTap(page, cdp, link.x, link.y)
+        await page.waitForTimeout(900)
+        const w = await page.evaluate(() => window.__touch)
+        const out = {
+          s0,
+          s1: await scaleOf(page),
+          sheet: await page.evaluate(() => window.__sheet),
+          vvMax: Math.max(...w.vv),
+        }
+        if (cdp) {
+          const { result } = await cdp.send('Runtime.evaluate', { expression: "document.getElementById('right')" })
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          out.listeners = listeners
+            .filter((x) => x.type.startsWith('touch'))
+            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+        }
+        assert(out.s1 === s0, `zoomed ${JSON.stringify(out)}`)
+        assert(!cdp || out.sheet, `the link's preview not opened ${JSON.stringify(out)}`)
+        assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
+        assert(
+          !out.listeners?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+          `listeners ${JSON.stringify(out)}`,
+        )
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+}
+
+// (a reading, not a gate: the open's cost on a coarse pointer against a fine one's at the same width, today's fit: ms from the
+// open to page 1 drawn on the right, how many times page 1 is drawn there, and when the head and the first page's part were read
+// against the first lay; at 1x and 4x CPU)
+if (browserName === 'chromium')
+  for (const rate of [1, 4])
+    await check(
+      `fit: the open's cost on a coarse pointer and a fine one at 393 px, at ${rate}x CPU (s1-columns; a reading)`,
+      async () => {
+        const out = {}
+        for (const [k, touch] of [
+          ['fine', false],
+          ['coarse', true],
+        ]) {
+          const { page, context, errors } = await newPage({ ...FIT_PHONE, touch, path: 'chrome.html' })
+          try {
+            const cdp = await context.newCDPSession(page)
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+            await page.evaluate(() => {
+              window.__drawn = []
+              new MutationObserver((list) => {
+                for (const m of list)
+                  for (const n of m.addedNodes)
+                    if (n.nodeName === 'CANVAS' && n.closest?.('#right .page[data-page-number="1"]'))
+                      window.__drawn.push({ at: Math.round(performance.now()), width: n.width })
+              }).observe(document.body, { subtree: true, childList: true })
+            })
+            const t0 = await page.evaluate(() => performance.now())
+            await page.evaluate(() => window.__c.open('s1-columns'))
+            await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 40_000)
+            await page.waitForTimeout(1500)
+            await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+            const p = await page.evaluate(() => window.__c.reader.probe())
+            const drawn = await page.evaluate(() => window.__drawn)
+            const open = p['at.open']
+            out[k] = {
+              scale: +(await scaleOf(page)).toFixed(4),
+              page1Drawn: drawn.length,
+              widths: drawn.map((d) => d.width),
+              firstDrawnMs: drawn[0] ? Math.round(drawn[0].at - t0) : null,
+              rightDrawn: p['at.rightDrawn'] ?? null,
+              originalOpen: p['at.originalOpen'] ?? null,
+              head: p['at.head'] ?? null,
+              text: p['at.text'] ?? null,
+              sinceOpen: Math.round(open - t0),
+            }
+            assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          } finally {
+            await context.close()
+          }
+        }
+        return out
+      },
+    )
+
 await check(
   `pill: the page's field as wide as its digits on a phone, pages 9, 10, 18, 100, 188 and 1000 of 1200 and a draft of four, no digit outside its box, the pill one width within a count of digits (${browserName})`,
   async () => {
