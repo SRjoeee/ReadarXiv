@@ -361,6 +361,7 @@ const R: Locale['R'] = {
   preview: {
     go: '이동',
     search: '이 논문 검색',
+    read: '전문 읽기',
     keep: label => `${label}: 화면에 고정`,
     close: label => `${label} 닫기`,
     reset: '크기 재설정',

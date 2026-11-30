@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./fonts": "./src/fonts/index.ts",
+    "./cite": "./src/cite/index.ts",
     "./today/source/latex-front.ts": "./src/source/latex-front.ts",
     "./today/source/paper-meta.ts": "./src/source/paper-meta.ts",
     "./today/source/tex-kernel.ts": "./src/source/tex-kernel.ts",
@@ -39,6 +40,7 @@
   },
   "dependencies": {
     "@readarxiv/format": "workspace:*",
-    "@readarxiv/text": "workspace:*"
+    "@readarxiv/text": "workspace:*",
+    "zod": "^4.5.4"
   }
 }

@@ -86,8 +86,10 @@ export function storedFetch(o: { fetch: Host['fetch']; store: PaperStore | null;
     told.add(pv)
     store?.opened(pv).catch(() => {})
   }
-  /** the last catalog kept of each paper version this visit: a document is kept again only where its layer changed */
-  const keptCatalog = new Map<string, string>()
+  /** the last layer kept of each paper version this visit, its catalog and its citation file: a document is kept again only where
+   *  its layer changed, or its citation file moved under the same catalog (link previews, phase 2: a kept paper's cards keep
+   *  their cited papers offline) */
+  const keptLayer = new Map<string, string>()
   /** a document heard (format's PaperDoc, as the reader reads it): kept where it has a layer */
   const seen = (text: string) => {
     let d: PaperDoc | null = null
@@ -101,8 +103,9 @@ export function storedFetch(o: { fetch: Host['fetch']; store: PaperStore | null;
     const catalog = d?.layer?.catalog.path
     if (!store || !pv || !catalog) return
     opened(pv)
-    if (keptCatalog.get(pv) === catalog) return
-    keptCatalog.set(pv, catalog)
+    const layer = `${catalog} ${d?.layer?.cites?.path ?? ''}`
+    if (keptLayer.get(pv) === layer) return
+    keptLayer.set(pv, layer)
     store.putDoc(pv, text, catalog.slice(0, catalog.lastIndexOf('/'))).catch(() => {})
   }
   /** a stream's frames (`data:` lines, a frame each blank line), each document seen */

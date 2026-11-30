@@ -17,7 +17,9 @@
 //   last stop to the next link, closing it; Shift+Tab back to the link;
 // - a crop is kept on screen by a click or Enter (preview/keep.ts); on a device with no hover, or a pane narrower than the card
 //   with its margins, a tap opens the preview as a sheet instead (preview/sheet.ts), and a link with no target jumps at once.
-// A link whose destination the head does not state shows nothing: its half tint and its jump are the page's, untouched.
+// A link whose destination the head does not state shows nothing: its half tint and its jump are the page's, untouched. A link
+// out of the paper shows nothing either, but where the reader names it as one that previews (an arXiv address in the reference
+// list: its reference's cited paper): then its card shows as a citation's, and its click still opens the address.
 // Placement is this script's own, one path (CSS anchor positioning and interest invokers are under the floors of both hosts).
 import type { Target } from '@readarxiv/format'
 import type { Box } from '../compose/page.ts'
@@ -46,6 +48,8 @@ export interface PreviewLink {
   side: Side
   page: number
   dest: string
+  /** a link out of the paper that previews (PreviewDeps.outTarget): its address, also its `dest` */
+  url?: string
 }
 /** the links a citation's card is anchored to (its bracket: one owner's one element on the page, Link.owner / Page.links'
  *  fifth member), their boxes on the link's page (PDF units), and the foot of the line they stand on (a superscript's
@@ -65,6 +69,8 @@ export interface PreviewContent {
   described: HTMLElement
   /** a card's text giving way to the room on its side (never below three lines) */
   fit?(room: number): void
+  /** a citation's cited paper: where it opens (the sheet's S-R-35 button); null a cite with no address; absent no cite */
+  href?: string | null
   dispose?(): void
   /** a crop's own zoom, once kept (preview/keep.ts): the scale it was drawn at, its image's size in CSS px at scale 1 and at any
    *  scale (`segs` segments, each rounded up to a whole pixel; the white at a seam between two in its height), and the same
@@ -85,6 +91,8 @@ export interface PreviewWords {
   reset: string
   go: string
   search: string
+  /** S-R-35: the sheet's button that opens a cited paper */
+  read: string
 }
 /** what the previews read of the panes */
 export interface PreviewPanes {
@@ -125,6 +133,8 @@ export interface PreviewDeps {
   keep?: KeepHost
   /** a preview as a sheet (preview/sheet.ts), where the reader gives one */
   sheet?: SheetHost
+  /** the target a link out of the paper previews by, by its address, or null (none: no link out previews) */
+  outTarget?(url: string): Target | null
 }
 /** the kept panel's controller, as the previews hand it a crop */
 export interface KeepHost {
@@ -203,9 +213,16 @@ export function createPreviews(d: PreviewDeps): Previews {
         ? 'right'
         : null
     const page = Number((a.closest('[data-page-number]') as HTMLElement | null)?.dataset.pageNumber)
+    if (!side || !page) return null
     const dest = destOfLink(a)
-    return side && page && dest ? { el: a, side, page, dest } : null
+    if (dest) return { el: a, side, page, dest }
+    // (a link out of the paper, where the reader names its address as one that previews)
+    const url = a.getAttribute('href') ?? ''
+    return /^https?:/i.test(url) && d.outTarget?.(url) ? { el: a, side, page, dest: url, url } : null
   }
+  /** a link's target: the head's by its destination, a link out's the reader's by its address */
+  const targetFor = (l: PreviewLink): Target | null =>
+    l.url !== undefined ? (d.outTarget?.(l.url) ?? null) : targetOf(d.targets(), l.dest)
   const rectOf = (el: Element): Rect => {
     const r = el.getBoundingClientRect()
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
@@ -370,7 +387,7 @@ export function createPreviews(d: PreviewDeps): Previews {
   }
   function enter(link: PreviewLink) {
     if (link.el === quiet || dragging) return
-    const target = targetOf(d.targets(), link.dest)
+    const target = targetFor(link)
     if (!target) {
       cancelPending()
       if (pv) later()
@@ -577,7 +594,7 @@ export function createPreviews(d: PreviewDeps): Previews {
     (e) => {
       if (!d.narrow() || !d.sheet) return
       const l = linkAt(e.target)
-      const t = l ? targetOf(d.targets(), l.dest) : null
+      const t = l ? targetFor(l) : null
       if (!l || !t) return
       e.preventDefault()
       e.stopPropagation()

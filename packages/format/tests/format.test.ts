@@ -498,4 +498,17 @@ describe('the documents our server gives a reader: a word that decides what the 
     expect(PaperDoc.safeParse(doc({}, { state: 'paused' })).success).toBe(false)
     expect(PaperDoc.safeParse(doc({ v: 2 })).success).toBe(false)
   })
+  const ref = (c: string) => ({ path: `p/x/${c}`, sha256: c.repeat(64), bytes: 10 })
+  const layer = { catalog: ref('a'), units: [ref('b')], format: 1, build: 'b', stale: false }
+  it('a document with layer.cites reads under v 1', () => {
+    expect(PaperDoc.parse(doc({ layer: { ...layer, cites: ref('c') } })).layer?.cites).toEqual(ref('c'))
+    expect(PaperDoc.parse(doc({ layer })).layer?.cites).toBeUndefined()
+  })
+  it('a reader of before strips layer.cites', () => {
+    // (the document's schema before the field: its layer without `cites`)
+    const before = PaperDoc.extend({ layer: PaperDoc.shape.layer.unwrap().omit({ cites: true }).nullable() })
+    const d = before.parse(doc({ layer: { ...layer, cites: ref('c') } }))
+    expect(d.layer).toEqual(layer)
+    expect(d.layer && 'cites' in d.layer).toBe(false)
+  })
 })

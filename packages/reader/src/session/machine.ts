@@ -143,6 +143,9 @@ export type LayerRegion =
       s: 'ready'
       catalog: Ref
       units: Ref[]
+      /** the layer's citation file, where our server names one (link previews, phase 2: PDF-READER §20.8): asked by the previews
+       *  at the first hover over a citation, never by the session */
+      cites: Ref | null
       head: Head | null
       code: Ticket | null
       loaded: boolean
@@ -425,12 +428,16 @@ export const PREPARE_WHY: Readonly<Record<FailureReason, LayerWhy>> = {
 function layerOfDoc(s: State, d: Doc): LayerRegion {
   const l = s.layer
   if (d.layer && (FORMATS as readonly number[]).includes(d.layer.format)) {
-    if (l.s === 'ready' && l.catalog.sha256 === d.layer.catalog.sha256) return l
+    const cites = d.layer.cites ?? null
+    if (l.s === 'ready' && l.catalog.sha256 === d.layer.catalog.sha256)
+      // (the same catalog: its citation file, made after the layer, moved alone; nothing read or opened again)
+      return l.cites?.sha256 === cites?.sha256 && l.cites?.path === cites?.path ? l : { ...l, cites }
     // (a newer catalog: its head read again, its composed document opened anew)
     return {
       s: 'ready',
       catalog: d.layer.catalog,
       units: d.layer.units,
+      cites,
       head: null,
       code: l.s === 'ready' ? l.code : null,
       loaded: l.s === 'ready' && l.loaded,

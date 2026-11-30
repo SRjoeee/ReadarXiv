@@ -10,7 +10,8 @@
 // reach the same destination test, so a forbidden module cannot come back by being spelled differently.
 //
 // The workspace packages (packages/*) are held by the same scanner: they import nothing of the extension, of WXT or of a
-// package that PACKAGES does not allow them (packageViolations).
+// package that PACKAGES does not allow them (packageViolations), and another package only by its entry or a second entry its
+// manifest exports.
 //
 // No parser: TypeScript 7 exposes none publicly, and a transitive Babel is not a dependency this repository declares.
 // Comments and literals are removed by a small scanner, the import forms are matched tolerantly (compact syntax,
@@ -305,9 +306,19 @@ const MANIFEST_DEPENDENCIES = ['dependencies', 'devDependencies', 'peerDependenc
 /** a package name the platform layer is made of: WXT and its helpers, and the extension API polyfill */
 const isPlatformPackage = name => name === 'wxt' || name.startsWith('@wxt-dev/') || name === 'webextension-polyfill'
 
+/** The second entries of the workspace package `dep` (`@readarxiv/<dep>/<sub>`): the subpaths its manifest's `exports` names
+ *  but the engine's transition paths (TRANSITION), which only the old paths and the lab take. None where no manifest is read */
+function secondEntriesOf(dep, root) {
+  let manifest
+  try { manifest = JSON.parse(readFileSync(resolve(root, `packages/${dep}/package.json`), 'utf8')) } catch { return new Set() }
+  const exports = manifest.exports && typeof manifest.exports === 'object' ? Object.keys(manifest.exports) : []
+  return new Set(exports.filter(k => k.startsWith('./')).map(k => `${SCOPE}${dep}/${k.slice(2)}`).filter(s => !s.startsWith(TRANSITION)))
+}
+
 /** Why package `pkg` may not name a module so, or null: a `node:` module, a relative path that stays inside the package, a
- *  package of another origin that is not the platform's, or a `@readarxiv/` package PACKAGES lets it import, by its entry */
-function whyPackageRefused(file, pkg, spec) {
+ *  package of another origin that is not the platform's, or a `@readarxiv/` package PACKAGES lets it import, by its entry or a
+ *  second entry its manifest exports */
+function whyPackageRefused(file, pkg, spec, root = '.') {
   if (spec.startsWith('node:')) return null
   if (spec.startsWith('./') || spec.startsWith('../')) {
     const target = dropExtension(norm(relative('.', resolve(dirname(file), spec.replace(QUERY, '')))))
@@ -324,7 +335,7 @@ function whyPackageRefused(file, pkg, spec) {
   if (isPlatformPackage(name)) return 'the platform layer (WXT, the extension API): a package is platform-free'
   if (!name.startsWith(SCOPE)) return null
   const dep = name.slice(SCOPE.length)
-  if (spec !== name) return `a deep path into ${name}: import its entry, "${name}"`
+  if (spec !== name && !secondEntriesOf(dep, root).has(spec)) return `a deep path into ${name}: import its entry, "${name}", or a second entry its manifest exports`
   if (dep === pkg) return 'the package itself by name: it imports its own files by relative path'
   if (!(dep in PACKAGES)) return `${name}, which PACKAGES does not list`
   if (!PACKAGES[pkg].includes(dep)) return `${name}, a direction PACKAGES does not allow (${pkg} may import ${PACKAGES[pkg].length > 0 ? PACKAGES[pkg].map(d => SCOPE + d).join(', ') : 'no other package'})`
@@ -366,7 +377,7 @@ export function packageViolations(files, { root = '.' } = {}) {
     const text = readFileSync(resolve(root, file), 'utf8')
     for (const { spec, display, why: given } of STYLESHEET.test(file) ? stylesheetModulesOf(text) : namedModulesOf(text)) {
       if (spec === null) { out.push({ file, spec: display, why: given ?? 'a module named by a computed specifier: the imports of a package are literal, so that where they lead can be told' }); continue }
-      const why = whyPackageRefused(file, pkg, spec)
+      const why = whyPackageRefused(file, pkg, spec, root)
       if (why !== null) out.push({ file, spec, why })
     }
   }
