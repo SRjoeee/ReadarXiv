@@ -655,6 +655,8 @@ The states are §8's.
   into. On a touch screen the field is set at 16 px and drawn at 13, its box laid out as before (the phone review,
   2026-11-30, finding 3; §6.4's rule): a tap on it zoomed iOS Safari's whole page. The extension's popup and settings page
   draw the same menu (UI.md S-P-22, S-O-23), at five rows and a half.
+- A language picked where the list stands in the reading options (below 900 px) closes the options with it: the choice is
+  made, and they had stayed open over the page, a tap more to close them (the phone review, 2026-11-30, finding 8; any width).
 - 翻译服务: the same list and labels as the popup's service menu. Its check and the button's value are the translator the
   reader asks first (UI.md S-P-46): Google's until the reader picks one (DESIGN §8.5), then the pick; the popup checks the
   stored one, Microsoft until a pick.
