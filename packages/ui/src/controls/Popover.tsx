@@ -28,6 +28,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { coarsePointer } from '../coarse.ts'
+import { closeOnBackdrop } from './backdrop.ts'
 
 /** a popover's own elements matching `selector`: not those of a popover it holds (the reading options hold menus) */
 const own = (el: HTMLElement, selector: string) =>
@@ -87,22 +88,6 @@ export const shut = (id: string): void => {
     if (el.open) el.close()
   } else el?.hidePopover()
 }
-
-/** A sheet's dismissing tap, the one rule of every sheet (the kit's menus', a host's link previews'): a click on its
- *  backdrop, which the dialog takes (the click is the dialog's, the pointer's place outside its box: Modern Web Guidance's
- *  light-dismiss-a-dialog fallback), runs `close`, and nothing under it hears the tap (the page is inert under a modal
- *  dialog). Never `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release, before the
- *  click, which then lands on what is under it (PDF-READER §6.7; the harness: a tap over a link opened its preview) */
-export const closeOnBackdrop = (dialog: HTMLDialogElement, close: () => void, signal: AbortSignal): void =>
-  dialog.addEventListener(
-    'click',
-    (e) => {
-      if (e.target !== dialog) return
-      const r = dialog.getBoundingClientRect()
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close()
-    },
-    { signal },
-  )
 
 /** The popover `id` opened by another part of the page than its button (the capsule's choose-language action): a sheet
  *  as its button opens it, else the browser's popover */
