@@ -944,6 +944,17 @@ try {
           zoom: [...document.querySelectorAll('[data-zoom] > .tbtn')].filter(drawn).length,
           field: [...right.querySelectorAll('.pill input')].filter(drawn).length,
           indicator: getComputedStyle(right.querySelector('.indicator')).pointerEvents,
+          // (the indicator's own touch-action: the released extension's reader declared none, so that a finger at the pane's
+          // edge pans the page)
+          indicatorTouch: getComputedStyle(right.querySelector('.indicator')).touchAction,
+          // (every control of the bar hit on its own drawing: its middle and the middle of each edge, 1.5 px in; the kit's
+          // segments keep a finger's 44 px hit areas, which must reach over nothing)
+          barCovered: [...document.querySelectorAll('header.bar a[href], header.bar button, header.bar [role="radio"]')].filter(drawn).flatMap(el => {
+            const r = el.getBoundingClientRect(), mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2
+            return [[mx, my], [r.left + 1.5, my], [r.right - 1.5, my], [mx, r.top + 1.5], [mx, r.bottom - 1.5]]
+              .filter(([x, y]) => { const hit = document.elementFromPoint(x, y); return !hit || !(hit === el || el.contains(hit)) })
+              .map(([x, y]) => `${el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 12)} at ${Math.round(x)},${Math.round(y)}`)
+          }),
           touchAction: [document.documentElement, document.getElementById('right'), document.querySelector('#right .page')].map(el => el && getComputedStyle(el).touchAction),
           bar: [...document.querySelectorAll('header.bar a[href], header.bar button, header.bar [role="radio"]')].filter(drawn).map(box),
         }
@@ -988,10 +999,10 @@ try {
       await fp.setViewportSize({ width: 760, height: 700 })
       const narrowed = await fp.waitForFunction(() => window.__reader.controller.getState().narrow === true, null, { timeout: 5000 }).then(() => true, () => false)
       await fcdp.detach()
-      check('under a finger today\'s reader keeps the fine pointer\'s chrome, as the released extension\'s: the zoom drawn and working, the reading options a popover, each of their controls hit on its own drawing, the page field typed into, the indicator taking the pointer at rest, the bar\'s boxes a mouse\'s, a window under 840 px the translation alone, no touch-action of the reader\'s',
+      check('under a finger today\'s reader keeps the fine pointer\'s chrome, as the released extension\'s: the zoom drawn and working, the reading options a popover, each of their controls hit on its own drawing, the page field typed into, the indicator taking the pointer at rest, the bar\'s boxes a mouse\'s and each of its controls hit on its own drawing, a window under 840 px the translation alone, no touch-action of the reader\'s, the indicator\'s none',
         fOpened && f0.coarse && !byMouse.coarse && zoomed && options.popover && !options.sheet && options.covered.length === 0 && f0.field === 1 && typed && f0.indicator !== 'none' &&
-          JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar) && narrowed && f0.touchAction.every(t => t === 'auto'),
-        JSON.stringify({ opened: fOpened, coarse: [f0.coarse, byMouse.coarse], zoom: f0.zoom, zoomed, options, field: f0.field, focused, typed, indicator: f0.indicator, touchAction: f0.touchAction, sameBar: JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar), bar: [f0.bar, byMouse.bar], narrowed }))
+          JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar) && f0.barCovered.length === 0 && narrowed && f0.touchAction.every(t => t === 'auto') && f0.indicatorTouch === 'auto',
+        JSON.stringify({ opened: fOpened, coarse: [f0.coarse, byMouse.coarse], zoom: f0.zoom, zoomed, options, field: f0.field, focused, typed, indicator: f0.indicator, indicatorTouch: f0.indicatorTouch, barCovered: f0.barCovered, touchAction: f0.touchAction, sameBar: JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar), bar: [f0.bar, byMouse.bar], narrowed }))
       await fp.close()
     }
     // a link out of the paper on the right: drawn by the place's own page view, which a place draws where the left does not show the
