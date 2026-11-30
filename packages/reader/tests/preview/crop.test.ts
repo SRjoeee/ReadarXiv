@@ -330,13 +330,16 @@ describe('cropContent', () => {
       async (_n: number, _box: [number, number, number, number], _scale: number, _signal: AbortSignal) => o.region,
     )
     const original = vi.fn(async (_n: number, _box: unknown, _scale: number, _signal: AbortSignal) => o.original)
+    /** the composer's generation (a target or the toggles changed: another) */
+    const gen = { now: 1 }
     return {
       lay,
       region,
       original,
+      gen,
       deps: {
         scale: () => 1,
-        composer: () => ({ lay, region }),
+        composer: () => ({ lay, region, generation: () => gen.now }),
         part: async () => part,
         original,
         words: () => words,
@@ -520,6 +523,50 @@ describe('cropContent', () => {
     const t = await overTwo(both())
     await t.c!.zoom!.draw(2, new AbortController().signal)
     expect(t.drawn()).toEqual({ region: [3, 4, 3, 4], original: [] })
+  })
+  it('a kept crop drawn from the laid pages, its page let go since (laid again for a row stated otherwise, the keep’s bound): at a zoom its pages are laid again before their drawing is read (a reviewer on #723)', async () => {
+    const { s, c } = await overTwo(both())
+    // (the composer's region: a drawing only of a page committed now; its lay commits it again)
+    const held = new Set([3, 4])
+    s.lay.mockImplementation(async (n: number) => {
+      held.add(n)
+      return both().get(n) ?? null
+    })
+    s.region.mockImplementation(async (n: number) => (held.has(n) ? seg() : null))
+    held.clear()
+    expect(await c!.zoom!.draw(2, new AbortController().signal)).not.toBeNull()
+  })
+  it('a kept crop drawn from the laid pages of one generation is never drawn from another’s (another target, the toggles): it keeps what it shows (a reviewer on #723)', async () => {
+    const { s, c } = await overTwo(both())
+    const read = s.region.mock.calls.length
+    s.gen.now = 2
+    expect(await c!.zoom!.draw(2, new AbortController().signal)).toBeNull()
+    expect(s.region.mock.calls.length).toBe(read)
+  })
+  it('the right, one page laying none while another still waits for its faces: the original whole at once, the other’s wait let go (a reviewer on #723)', async () => {
+    const p10 = para10(true)
+    const parts = partsOf(p10, [p10])
+    const s = stand({ laid: null, region: null, original: null })
+    s.original.mockImplementation(async () => seg())
+    let waited: AbortSignal | null = null
+    s.lay.mockImplementation(async (n: number, signal: AbortSignal) => {
+      if (n === 4) return null
+      waited = signal
+      // (page 3's faces held: answered only once its asker is gone)
+      await new Promise((go) => signal.addEventListener('abort', go, { once: true }))
+      return null
+    })
+    const c = await Promise.race([
+      cropContent(
+        RUNS,
+        { side: 'right', max: { width: 800, height: 600 }, sheet: false, signal: new AbortController().signal },
+        { ...s.deps, part: async (n: number) => parts.get(n) ?? null },
+      ),
+      new Promise<'waited'>((go) => setTimeout(() => go('waited'), 200)),
+    ])
+    expect(c === 'waited' ? c : c?.kind).toBe('crop')
+    expect(s.original.mock.calls.map(([n]) => n)).toEqual([3, 4])
+    expect((waited as AbortSignal | null)?.aborted).toBe(true)
   })
   it('the sheet’s crop does not zoom', async () => {
     const s = stand({ laid: null, region: null, original: seg() })
