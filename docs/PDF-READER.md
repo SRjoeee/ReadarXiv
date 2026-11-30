@@ -647,6 +647,24 @@ The states are §8's.
 
 - Anchored under their button, 6 px below it, kept within the window; they grow from the button (scale 0.97 → 1 and
   4 px, 150 ms). Escape and a press outside close them; focus returns to the button.
+- **Under a finger they are one sheet at the thumb** (the phone review of 2026-11-30, finding 5 and proposal 4; the owner's
+  approval of the same day): the reading options, the language list, the service and download menus of the extension's
+  host and whatever a host opens through the kit's `Popover` in the chrome (the website's share menu) open as the sheet
+  the previews already are (§20.7: `.axt-sheet` of `styles.ts`, one look for both, a native modal dialog from the window's
+  foot over its dim, its safe area kept, no scroll of it reaching the page). **Why**: a popover's light
+  dismiss lets the dismissing tap act on what is under it; a tap beside the open options opened a citation's preview
+  (measured in both engines). The sheet's backdrop takes that tap: the dialog takes the click outside its box and closes,
+  nothing under it hears it (not `closedby="any"`: Chromium, Firefox and WebKit close the dialog on the pointer's release,
+  before the click, which then landed on the link under it; measured 2026-11-30). Escape and the system's back close it;
+  the focus goes into it and back to its button, by the dialog's own. **One sheet at a time**: a sheet opened from inside
+  another replaces it, never a layer over a layer: the options' language row closes the options and opens the list, a
+  pick closes the list (as below), and the focus goes back to the options' button. One rule in one place: the kit's
+  `Popover` (`packages/ui/src/controls/Popover.tsx`), under `pointer: coarse` (the kit's one reading of it,
+  `packages/ui/src/coarse.ts`, followed as it changes) and where its host gives it a sheet (the kit's `PopoverSheet`,
+  which the chrome's mount gives: the class `axt-sheet` and the chrome's element, so that a sheet put there stands out of
+  any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
+  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
+  every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
 - Items are 30 px rows with an 8 px radius, their words 10 px in, on the search field's words; the chosen one's check
   at the row's end, 10 px in, in a 14 px slot every row of the menu keeps, after anything else the row holds (UI.md §4).
   Until 2026-10-25 it led the row (the maintainer: 「对勾都在前方…我们应该把它放在字的后边」).

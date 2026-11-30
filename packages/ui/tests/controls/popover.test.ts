@@ -210,9 +210,14 @@ describe("under a finger, where its host has a sheet: the one sheet at the thumb
       addEventListener() {},
       removeEventListener() {},
     }))
-  afterEach(() => vi.unstubAllGlobals())
+  /** each row's roots, unmounted after it: a sheet's listeners are its document's, and the rows' menus share their ids */
+  const roots: { unmount(): Promise<void> }[] = []
+  afterEach(async () => {
+    for (const r of roots.splice(0)) await r.unmount()
+    vi.unstubAllGlobals()
+  })
 
-  function Menu({ name, label }: { name: string; label: string }) {
+  function Menu({ name, label }: { name: string; label: string }): ReturnType<typeof createElement> {
     const pop = usePopover('menu', name)
     return createElement(
       'span',
@@ -237,6 +242,7 @@ describe("under a finger, where its host has a sheet: the one sheet at the thumb
     const host = document.createElement('div')
     document.body.append(host)
     const m = await mountElement(withSheet(host))
+    roots.push(m)
     return { ...m, host }
   }
   const tap = (el: Element) =>
@@ -253,12 +259,29 @@ describe("under a finger, where its host has a sheet: the one sheet at the thumb
     expect([
       sheet.className.split(' ').slice(0, 3),
       sheet.getAttribute('aria-label'),
-      sheet.getAttribute('closedby'),
-    ]).toEqual([['pop', 'axt-sheet', 'chrome'], 'Outer', 'any'])
+      sheet.hasAttribute('closedby'),
+    ]).toEqual([['pop', 'axt-sheet', 'chrome'], 'Outer', false])
     const modal = vi.spyOn(sheet, 'showModal')
     await tap(trigger)
     expect([modal.mock.calls.length, sheet.open, trigger.getAttribute('aria-expanded')]).toEqual([1, true, 'true'])
     expect(document.activeElement).toBe(sheet.querySelector('[data-inside="outer"]'))
+  })
+
+  it("closes by a click on its backdrop, which it takes itself: the click is the dialog's, outside its box (the harness shows it reaches nothing under it)", async () => {
+    finger(true)
+    const { container, host } = await mountSheet()
+    await tap(container.querySelector('[data-trigger="outer"]')!)
+    const sheet = host.querySelector<HTMLDialogElement>('#pop-outer')!
+    sheet.getBoundingClientRect = () => new DOMRect(0, 400, 393, 259)
+    // (inside its box, on its padding: it stays)
+    await act(async () => {
+      sheet.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 410 }))
+    })
+    expect(sheet.open).toBe(true)
+    await act(async () => {
+      sheet.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 100 }))
+    })
+    expect(sheet.open).toBe(false)
   })
 
   it("closes by the kit's `shut` as a popover does, the focus back on its button", async () => {
