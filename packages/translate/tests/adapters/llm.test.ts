@@ -229,9 +229,9 @@ describe('llm: identity', () => {
     expect(tr.context).toBe(true)
     expect(tr.wire).toBe('tags')
   })
-  it('the identity of the staging entry, moved by the prompt’s lines by kind (was llm:6fa7b06ca5ba979f, its producer c0d3426399c1; before the request stated each unit’s kind llm:b759c91127a4414c, 42b880cf97d0)', async () => {
-    expect(llmIdentityOf(haiku)).toBe('llm:6faa3a4d275a0960')
-    expect(await producerIdentityOf([make(scriptedFetch(echo).fetch)])).toBe('6d7cfab841d4')
+  it('the identity of the staging entry, moved by a person’s name kept as written (was llm:6faa3a4d275a0960, its producer 6d7cfab841d4; before the lines by kind llm:6fa7b06ca5ba979f, c0d3426399c1; before the request stated each unit’s kind llm:b759c91127a4414c, 42b880cf97d0)', async () => {
+    expect(llmIdentityOf(haiku)).toBe('llm:c6c40ee7a1fb4887')
+    expect(await producerIdentityOf([make(scriptedFetch(echo).fetch)])).toBe('3379bce75fdb')
   })
 })
 

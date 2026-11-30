@@ -29,6 +29,9 @@ export interface Faces {
   classOf(id: FaceId): string
   /** the CSS family a run of `id` is measured and drawn in */
   familyOf(id: FaceId): string
+  /** the CSS font a run of `id` is measured in at 100 px: the style, small capitals and weight its class draws it in (classOf)
+   *  before its family (familyOf), so that a measure resolves the face the drawing does, a bold or an italic one of its family */
+  fontOf(id: FaceId): string
   /** the faces loaded (each once), in the order given, WAVE_SLOTS at a time; a face that cannot be read is left to its
    *  fallback, and told. A face given with a text (`[face, text]`: what a page waits for, what it draws) is loaded as far as that
    *  text needs (the served faces' slices: compose/served.ts); a face of a table is its one file either way. `wanted`, the
@@ -128,6 +131,10 @@ export function createFaces(o: {
   const faces: Faces = {
     classOf,
     familyOf,
+    fontOf(id) {
+      const e = o.table[id] ?? {}
+      return `${e.style ?? 'normal'} ${e.weight ?? 'normal'} 100px ${familyOf(id)}`
+    },
     // (the table's first face read from a file: a host's own, the e2e's Liberation Sans)
     async probeFace() {
       const id = Object.keys(o.table).find((k) => o.table[k]?.src)

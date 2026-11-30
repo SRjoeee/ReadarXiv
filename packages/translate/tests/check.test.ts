@@ -205,6 +205,37 @@ describe('the pass line reads kinds: in no kind does the model leave more units 
   })
 })
 
+describe('the check’s contract with its caller: a sample holds only units a right translation changes', () => {
+  const said = (id: string, s: string, by: string): Result => ({ id, ok: true, content: [{ t: 'text', s }], by })
+  it('a unit whose right translation is its source tells the check nothing, and fails it against a free chain that changes it', () => {
+    // (an author unit that is nothing but a name: the prompt keeps a person's name as written, so the model that is right
+    // leaves it, and a free chain that transliterates it counts against the model)
+    const units: UnitIn[] = [
+      { ...unit('a0', [t('Given Surname')]), kind: 'author' },
+      { ...unit('p0', [t('We study it here.')]), kind: 'para' },
+    ]
+    const model = [said('a0', 'Given Surname', ID), said('p0', 'Мы изучаем это здесь.', ID)]
+    const free = [said('a0', 'Гивен Сёрнейм', 'google:x'), said('p0', 'Мы изучаем это здесь.', 'google:x')]
+    const c = checkOf({ model, free, of: 2, identity: ID, units })
+    expect(c).toMatchObject({ ok: false, accepted: 2, of: 2, free: 2 })
+    expect(c.unchanged.author).toEqual({ of: 1, model: 1, free: 0, left: ['a0'] })
+  })
+  it('an author unit with words between its names is one a right translation changes: it tells the check something', () => {
+    const units: UnitIn[] = [{ ...unit('a1', [t('Given Surname and Other Name')]), kind: 'author' }]
+    // (the model keeps the names and translates the word between them; the free chain transliterates them as well)
+    const model = [said('a1', 'Given Surname и Other Name', ID)]
+    const free = [said('a1', 'Гивен Сёрнейм и Азер Нейм', 'google:x')]
+    expect(checkOf({ model, free, of: 1, identity: ID, units })).toMatchObject({
+      ok: true,
+      unchanged: { author: { of: 1, model: 0, free: 0, left: [] } },
+    })
+    // (a model that left the word between them too is seen)
+    expect(
+      checkOf({ model: [said('a1', 'Given Surname and Other Name', ID)], free, of: 1, identity: ID, units }),
+    ).toMatchObject({ ok: false, unchanged: { author: { of: 1, model: 1, free: 0, left: ['a1'] } } })
+  })
+})
+
 const entry: LlmEntry = {
   provider: 'anthropic',
   model: 'claude-haiku-5-5',

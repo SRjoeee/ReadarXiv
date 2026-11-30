@@ -2,11 +2,13 @@
 // against the free chain on the same sample. It shows a model keeps the translator's contract; it says nothing about
 // quality. Its pass line reads kinds: it reports, by unit kind, the replies that came back as their source went, the free
 // chain's beside the model's for the same units and the ids of the model's, and a model that leaves more of a kind so
-// than the free chain does not pass: an accepted reply may be the source itself (a title or an author left in English),
-// which a line of acceptance alone does not see. The sample is the host's file (papers of mixed licences stay out of this
-// repository); its schema, its digest and the pass line are here. A check is stored with what it ran against, and lapses
-// when the entry, the prompt, the wire or the sample changes: the model's identity holds the first three, the sample's
-// digest the last.
+// than the free chain does not pass: an accepted reply may be the source itself (a title left in English), which a line of
+// acceptance alone does not see. So a sample holds only units a right translation changes: a unit whose right translation
+// is its source (an author unit that is nothing but names, which the prompt keeps as written) tells the check nothing, and
+// fails it against a free chain that transliterates them. The sample is the host's file (papers of mixed licences stay
+// out of this repository); its schema, its digest and the pass line are here. A check is stored with what it ran
+// against, and lapses when the entry, the prompt, the wire or the sample changes: the model's identity holds the first
+// three, the sample's digest the last.
 import { z } from 'zod'
 import { textOf } from './accept.ts'
 import { llmIdentityOf } from './adapters/llm.ts'
@@ -101,7 +103,7 @@ const plainOf = (content: Parameters<typeof textOf>[0]): string => textOf(conten
 /** the pass line: the share of the sample the model's chain accepted (after one re-ask; `by` its identity
  *  or `runs:` it) is not below the free chain's on the same sample, and in no kind of unit of `units` (the sample's) did
  *  the model leave more replies equal to their source than the free chain did on the same units (`unchanged`, which
- *  names the units the model left): an accepted reply may be the source itself, a title or an author left as it went */
+ *  names the units the model left): an accepted reply may be the source itself, a title left as it went */
 export function checkOf(o: {
   model: readonly Result[]
   free: readonly Result[]

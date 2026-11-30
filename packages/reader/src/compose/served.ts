@@ -752,6 +752,10 @@ export function createServed(o: {
       return c
     },
     familyOf,
+    fontOf(id) {
+      const f = parseFont(id)
+      return `${f?.style ?? 'normal'} ${f?.caps ? 'small-caps' : 'normal'} ${f?.weight ?? 400} 100px ${familyOf(id)}`
+    },
     async probeFace(text) {
       addIn(
         await load(PROBE_FACE, text, () => true, true).catch((e) => {

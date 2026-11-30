@@ -38,6 +38,10 @@ const PX_PER_UNIT = 4 / 3
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 type LayerText = 'auto' | 'precise'
+/** the overlay's text rendering as the sheet reads it off the reader's root: `auto` where the probe said so, else geometricPrecision
+ *  (styles.ts): what the drawing, the laid page's text layer and the measure of its spans are all laid out in */
+export const renderingOf = (root: Element | null | undefined): 'auto' | 'geometricPrecision' =>
+  root?.getAttribute(ATTRIBUTE) === 'auto' ? 'auto' : 'geometricPrecision'
 /** a run of one place, as the probe lays it out again: its text, its face's class, its size (PDF units) */
 export interface ProbeWord {
   text: string
