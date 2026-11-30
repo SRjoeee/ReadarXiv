@@ -107,8 +107,6 @@ export interface PreviewDeps {
     sheet: boolean
     max: { width: number; height: number }
     signal: AbortSignal
-    /** the moment it is shown (the dwell's end; none: at once): what is ready then decides a crop's language */
-    due?: Promise<unknown> | null
   }): Promise<PreviewContent | null>
   clock: Clock
   words(): PreviewWords
@@ -389,18 +387,14 @@ export function createPreviews(d: PreviewDeps): Previews {
     const quick = !!pv || clock.now() - lastGone < AGAIN_MS
     const p: Pend = { link, target, ac: new AbortController(), due: quick, timer: 0, got: null }
     pend = p
-    // (the moment it is shown, told to its content: what is ready then decides a crop's language)
-    let dwelt = () => {}
-    const due = quick ? null : new Promise<void>((go) => (dwelt = go))
     if (!quick)
       p.timer = clock.later(() => {
         p.due = true
-        dwelt()
         tryShow(p)
       }, DWELL_MS)
     Promise.all([
       d.bracket(link).catch((): Bracket => ({ key: null, boxes: [], foot: null })),
-      d.content({ link, target, sheet: false, max: maxOf(link), signal: p.ac.signal, due }).catch(() => null),
+      d.content({ link, target, sheet: false, max: maxOf(link), signal: p.ac.signal }).catch(() => null),
     ]).then(([bracket, content]) => {
       if (pend !== p) {
         content?.dispose?.()
