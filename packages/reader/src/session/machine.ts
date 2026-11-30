@@ -12,7 +12,8 @@
 // and no open asked meanwhile of a paper the follow says is not opened; the open (our server's: a follow never starts work, the
 // open starts what is missing) once for each need of the visit the document shows that nothing in flight will meet, while the
 // link would be wanted (`needsOf`: as our server's open would start it), with a timer for the soonest wait our server names for
-// one; the gate open on the left's first page drawn, its 1.5 s, or the original's failure; the layer's code while it is ready and
+// one; the gate open on the first page drawn in a pane shown (the reader's first sight: the left's beside the right, the right's
+// shown alone), its 1.5 s, or the original's failure; the layer's code while it is ready and
 // the gate open; the composed document while the code is in, the head read and drawing, and the original open; the rows while
 // engaged, for a target the reader sets, once a units digest is known (rows made here: once a head that draws is read), until
 // complete or failed for that target (and again for a run our server starts again; rows made here, for a newer layer of other
@@ -283,6 +284,7 @@ export type Input =
   /** the paper's title as the original's document names it, or the abstract page's ('' for none): the first one known stays */
   | { i: 'paper.title'; title: string }
   | { i: 'html.answered'; t: Ticket; url: string | null }
+  /** the first page drawn in a pane shown, whichever pane: the reader's first sight, which opens the gate */
   | { i: 'panes.drawn' }
   | { i: 'panes.laid'; laid: number; total: number }
   | { i: 'cmd.set'; prefs: Partial<Prefs> }
