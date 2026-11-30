@@ -277,8 +277,7 @@ const c = {
           lead: (side) => reader.do({ do: 'lead', side }),
           retry: () => reader.do({ do: 'retry' }),
           setNarrow: (on) => reader.do({ do: 'narrow', on }),
-          pinch: (side, factor, at, o) =>
-            reader.do({ do: 'pinch', side, factor, at, ...(o?.from ? { from: o.from } : {}) }),
+          pinch: (side, factor, at) => reader.do({ do: 'pinch', side, factor, at }),
           hold: (on) => reader.do({ do: 'hold', on }),
         }
       },

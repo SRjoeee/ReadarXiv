@@ -32,6 +32,7 @@ import type { Highlight } from './compose/highlight.ts'
 import type { Lay } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
+import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
 import { type Kit, loadKit, type PdfBuild } from './pdfjs/kit.ts'
 import { follow, objectStore, open, Refused, segOf } from './session/client.ts'
@@ -125,8 +126,8 @@ export type Command =
   | { do: 'set'; prefs: Partial<Prefs> }
   | { do: 'zoom'; to: Zoom }
   | { do: 'zoomBy'; factor: number }
-  /** a step of a pinch over a side (§6.8), about `at`; `from`, two fingers': the point they were over, carried to `at` */
-  | { do: 'pinch'; side: Side; factor: number; at: [number, number]; from?: [number, number] }
+  /** a step of a wheel's pinch over a side (§6.8), about `at` (two fingers are the panes' own) */
+  | { do: 'pinch'; side: Side; factor: number; at: [number, number] }
   /** a page gone to; `jump`, a page typed (the pill's field): one of the reader's jumps, with its way back; the pill's arrows
    *  are none */
   | { do: 'page'; side: Side; page: number; jump?: true }
@@ -479,6 +480,7 @@ export function openReader(
       pageName: (s, n) => words().pageName(s === 'left' ? 'original' : 'translation', n),
       openExternal: (url) => openExternal(url),
       jump: (j) => void oneJump.link(j),
+      text,
     })
     panes.on('drawn', (e) => {
       if (e.side === 'left' && e.page === 1) mark('leftDrawn')
@@ -490,9 +492,9 @@ export function openReader(
       if (!rt.state.panes.drawn) rt.input({ i: 'panes.drawn' })
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
-    // (the scale shown is the one the panes tell: a pinch's preview's as it shows, then its commit's. Their viewer's own stands
-    // where it was until the commit, and a commit at the scale its last step told tells nothing new: read from the viewer, the
-    // state kept the scale from before the pinch, and the toolbar with it)
+    // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
+    // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
+    // toolbar with it)
     panes.on('scale', (e) => {
       scaleShown = e.scale
     })
@@ -562,11 +564,18 @@ export function openReader(
    *  the layer). One function for every layer laid a newer catalog's composed document with the parts of the head before it,
    *  whose members its groups lack, each page then settled as arXiv's for good (on staging, 1706.03762v7 once its catalog
    *  moved: laid 0 and two pages arXiv's for 18 minutes) */
-  let layerParts: { catalog: string; part: (n: number) => Promise<Part | null> } | null = null
+  let layerParts: {
+    catalog: string
+    part: (n: number) => Promise<Part | null>
+    /** each page's lines by TeX's measure, as its part read states them (panes/fit.ts): a touch screen's fits read them */
+    measures: Map<number, Measures>
+  } | null = null
   const partsOf = (c: Ref, h: Head) => {
-    if (layerParts?.catalog !== c.sha256)
+    if (layerParts?.catalog !== c.sha256) {
+      const measures = new Map<number, Measures>()
       layerParts = {
         catalog: c.sha256,
+        measures,
         part: async (n) => {
           const d = h.parts[n - 1]
           if (!d) return null
@@ -578,10 +587,33 @@ export function openReader(
           // (the contents' headings placed by the part's members on the page, its frames' turned onto it (membersOnPage): the
           // contents of this layer's alone, by its catalog: its head read again (a retry) is another object of the same)
           if (catalogOf()?.sha256 === c.sha256 && contents?.place(membersOnPage(part))) outlineSoon()
+          if (!measures.has(n)) {
+            measures.set(n, measuresOf(part))
+            if (n === firstPartOf(h)) mark('text')
+          }
           return part
         },
       }
+    }
     return layerParts.part
+  }
+  /** the paper's first page that has a part (its text block's, panes/fit.ts), 0 where none has */
+  const firstPartOf = (h: Head) => h.parts.findIndex(Boolean) + 1
+  /** the paper's text by TeX's measure as the layer now's parts read so far state it, for a touch screen's fits (PDF-READER
+   *  §6.8): its block, the extent of its first page with a part's measures; page n's measures */
+  const textOf = () => {
+    const l = rt.state.layer
+    return l.s === 'ready' && l.head && layerParts?.catalog === l.catalog.sha256
+      ? { head: l.head, measures: layerParts.measures }
+      : null
+  }
+  const text = {
+    block: () => {
+      const t = textOf()
+      const m = t ? t.measures.get(firstPartOf(t.head)) : null
+      return m ? extentOf(m) : null
+    },
+    measures: (n: number) => textOf()?.measures.get(n) ?? null,
   }
   /** the parts of the layer now, where its head is read */
   const partOf = (n: number): Promise<Part | null> => {
@@ -1328,6 +1360,7 @@ export function openReader(
             fetching.delete(r.sha256)
             if (!held()) return
             head = h
+            mark('head')
             if (original?.doc) void original.source.prove(h.original)
             rt.input({ i: 'head', digest: r.sha256, head: h })
           },
@@ -1534,7 +1567,7 @@ export function openReader(
       const p = panes
       if (c.do === 'zoom') p.zoomTo(c.to)
       else if (c.do === 'zoomBy') p.zoomBy(c.factor)
-      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at, c.from ? { from: c.from } : {})
+      else if (c.do === 'pinch') p.pinch(c.side, c.factor, c.at)
       else if (c.do === 'page') {
         if (c.jump) oneJump.page(c.side, c.page)
         else p.goToPage(c.side, c.page)

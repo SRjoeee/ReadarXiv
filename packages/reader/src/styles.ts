@@ -135,11 +135,17 @@ ${DIMMED} .axt-pv[data-axt-kind="crop"], ${DIMMED} .axt-pv-paper { background: r
 .axt-reader[data-axt-resizing="ew-resize"], .axt-reader[data-axt-resizing="ew-resize"] * { cursor: ew-resize !important; }
 .axt-reader[data-axt-resizing="nwse-resize"], .axt-reader[data-axt-resizing="nwse-resize"] * { cursor: nwse-resize !important; }
 .axt-reader[data-axt-resizing="nesw-resize"], .axt-reader[data-axt-resizing="nesw-resize"] * { cursor: nesw-resize !important; }
-/* narrow, or no hover: the sheet from the bottom, a native modal dialog over an 8 % dim (30 % dark) */
-.axt-reader .axt-sheet { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 80%; margin: 0; display: flex; flex-direction: column; border: 0; border-radius: 28px 28px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; animation: axt-sheet-in 240ms var(--axt-pv-ease); }
+/* narrow, or no hover: the sheet from the bottom, a native modal dialog over an 8 % dim (30 % dark). The one sheet of the
+   reader: a link's preview, and under a finger its menus (the kit's Popover in the chrome's PopoverSheet, chrome/mount.tsx),
+   in the chrome's face. No scroll over it or in it reaches the page (Modern Web Guidance's dialog: overscroll-behavior on the
+   dialog and on its backdrop, a scroll container of its own) */
+.axt-reader .axt-sheet { position: fixed; inset: auto 0 0 0; box-sizing: border-box; width: 100%; max-width: none; max-height: 80%; margin: 0; display: flex; flex-direction: column; border: 0; border-radius: 28px 28px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); touch-action: pan-x pan-y; overscroll-behavior: contain; animation: axt-sheet-in 240ms var(--axt-pv-ease); }
+.axt-reader .axt-sheet.pop { font-family: var(--font, -apple-system, BlinkMacSystemFont, system-ui, sans-serif); }
+/* a menu's rows keep their height in it, and it scrolls: a preview's body gives way to the room (below), a menu's rows do not */
+.axt-reader .axt-sheet.pop > * { flex: none; }
 .axt-reader .axt-sheet:not([open]) { display: none; }
 .axt-reader .axt-sheet[data-axt-out] { animation: axt-sheet-out 160ms ease-out forwards; }
-.axt-reader .axt-sheet::backdrop { background: oklch(0 0 0 / 0.08); animation: axt-fade-in 240ms var(--axt-pv-ease); }
+.axt-reader .axt-sheet::backdrop { overflow: hidden; overscroll-behavior: contain; background: oklch(0 0 0 / 0.08); animation: axt-fade-in 240ms var(--axt-pv-ease); }
 ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet::backdrop { background: oklch(0 0 0 / 0.3); }
 .axt-reader .axt-sheet-body { display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .axt-reader .axt-sheet .axt-pv-card { display: flex; flex-direction: column; min-height: 0; padding: 4px 4px 0; }
@@ -178,7 +184,8 @@ html:not([data-axt-pointer]) .axt-reader .axt-sheet-go:focus-visible { outline: 
 export const READER_CSS = `
 /* a touch in the reader (docs/PDF-READER.md §6.8): one finger pans, as the browser pans it, its momentum its own; two are never
    the browser's (no page zoom, no multi-finger pan, no double tap's zoom: touch-action without pinch-zoom, which the platform
-   groups them under), over the pages the reader's own zoom (chrome/pinch.ts) and over the interface nothing. Every element of
+   groups them under), over the pages the reader's own zoom (the panes read two fingers themselves: panes/panes.ts) and over the
+   interface nothing. Every element of
    the reader declares it, not its root alone: WebKit takes up an element's touch-action anew at each scroll container (the
    panes, the contents, a menu's list, a preview's text), where Chromium and Firefox keep an ancestor's zoom refused through
    them. Of no weight (:where), so that a surface that runs its own drag says touch-action: none and has it (a kept panel, the

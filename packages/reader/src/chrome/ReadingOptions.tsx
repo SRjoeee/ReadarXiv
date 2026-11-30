@@ -67,7 +67,7 @@ export function ReadingOptions({ controller, bare = false }: { controller: Reade
             </label>
             <div className="row">
               {R.options.color}
-              <span className="flex gap-2">
+              <span className="flex gap-2" data-swatches="">
                 {prefs.bands.map((h) => (
                   <Swatch
                     key={h.id}
