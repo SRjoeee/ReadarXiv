@@ -103,7 +103,8 @@ export function openSession(o: ChromeOpen): (chrome: SessionHost) => Promise<Ses
       lead: (side) => reader.do({ do: 'lead', side }),
       retry: () => reader.do({ do: 'retry' }),
       setNarrow: (on) => reader.do({ do: 'narrow', on }),
-      pinch: (side, factor, at) => reader.do({ do: 'pinch', side, factor, at }),
+      pinch: (side, factor, at, o) =>
+        reader.do({ do: 'pinch', side, factor, at, ...(o?.from ? { from: o.from } : {}) }),
       ...(o.hold ? { hold: (on: boolean) => reader.do({ do: 'hold', on }) } : {}),
     }
   }

@@ -185,18 +185,35 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   [data-level="1"] :is(.n, .t) { font-size: 12.5px; }
   [data-level="1"] .t { font-weight: 600; }
   .toc-list .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 11px; line-height: 16px; }
-  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused */
-  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
+  /* a pane's page pill (§6.4): its bottom centre, 16 px up; shown while the pane scrolls, hovered or focused. Its content's
+     width, as its field's is its digits': placed from the pane's middle, its width fitted to what is left of the pane was half
+     of it, and with the way back joined "/ 15" went onto a second line at 360 to 393 px */
+  .pill { position: absolute; z-index: 5; inset-block-end: 16px; inset-inline-start: 50%; translate: -50% 0; width: max-content; display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px;
     background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums;
     opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
   .pill[data-live], .pill:focus-within { opacity: 1; pointer-events: auto; }
   @media (hover: hover) { .pill:hover { opacity: 1; pointer-events: auto; } }
   .pill button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; color: var(--ink-3); transition: background-color 150ms, color 150ms; }
   @media (hover: hover) { .pill button:hover { background: var(--fill); color: var(--ink); } }
-  .pill input { width: 3.2ch; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--ink); font-weight: 500; text-align: end; }
-  @media (hover: hover) { .pill input:hover { background: var(--fill); } }
+  /* the page's field as wide as the digits it holds, in any face, on any platform (§6.4): its value drawn again, hidden, in the
+     field's own face sizes the box, and the input lies over it, filling it, its padding the field's own (a platform's text
+     field had its own: 1 px a side in WebKit, 2 in Chromium and Firefox) and no look of the platform's. A width of 3.2 ch had
+     held two digits on a desktop and cut a third everywhere (23.2 px of digits in 20.9 to 22.9 px), and cut a second on the
+     owner's iPhone */
+  .pill .field { position: relative; display: inline-block; height: 22px; padding-inline: 2px; border-radius: 6px; color: var(--ink); font-weight: 500; }
+  .pill .field > .digits { display: block; visibility: hidden; white-space: pre; line-height: 22px; }
+  .pill input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 2px; border: 0; border-radius: inherit; background: none; appearance: none; font-weight: 500; text-align: start; }
+  @media (hover: hover) { .pill .field:hover { background: var(--fill); } }
   /* being edited: the fill stays, the field's own sign of the focus under the pointer, where it has no ring */
-  .pill input:focus { background: var(--fill); }
+  .pill .field:focus-within { background: var(--fill); }
+  /* a touch screen's: set at 16 px, drawn at the pill's 12 (iOS Safari zooms the whole page when a field under 16 px takes the
+     focus, and never back: better-typography's inputs at 16 px, its transform's recipe). Scaled by 12 / 16 about its end, its
+     box, its padding and its ring grown by the inverse, so that it is drawn where and as it is under a mouse; the field draws
+     its fill, and its hidden copy at 12 px its width. Its digits from the field's start: the face's 16 px digits scaled stand
+     a third of a pixel narrower or wider than its 12 px ones (SF Pro, measured), their start where the copy's is */
+  @media (pointer: coarse) {
+    .pill input { inset: 0 0 auto auto; width: calc(100% / 0.75); height: calc(100% / 0.75); padding-inline: calc(2px / 0.75); font-size: 16px; outline-width: calc(2px / 0.75); transform: scale(0.75); transform-origin: 100% 0; }
+  }
   .pill .of { padding-inline: 3px 5px; }
   /* the way back (BackCapsule.tsx, link previews' §3.7): one capsule in the pills' dress, 30 px, 12 px words of weight 500, a
      14 px arrow in ink-3; side by side at the document area's foot centre, 16 px up, moved with the area by the contents
@@ -313,15 +330,16 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
 @media (width < 900px) { [data-zone="trail"] > [data-side-by-side] { display: none; } }
 /* below 500 px the download, the settings and the way back are the reading options' first rows, and the zoom keeps its
    value's menu, − and + giving way (⌘± and the pinch stay): the bar holds at 320 px, a window at 400 % (§5; with them in
-   the bar, the trail runs out of a window under 413 px) */
+   the bar, the trail runs out of a window under 413 px). The trail's divider goes with the controls it grouped: what is
+   left is the zoom's value and the options, which no line divides */
 @media (width < 500px) {
   .pop .row.narrowest-only { display: flex; } .pop .sep.narrowest-only { display: block; }
-  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value) { display: none; }
+  [data-zone="trail"] > [data-wide], [data-zoom] > .tbtn:not(.zoom-value), [data-zone="trail"] > .divider { display: none; }
 }
-/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px, where the trail's last
-   divider goes too: the bar holds at 320 px with a control more in its lead (§5) */
+/* narrower still, the bar's three zones close up, 8 px apart below 400 px and 6 px below 360 px: the bar holds at 320 px with
+   a control more in its lead (§5) */
 @media (width < 400px) { header.bar { gap: 8px; } }
-@media (width < 360px) { header.bar { gap: 6px; } [data-zone="trail"] > .divider { display: none; } }
+@media (width < 360px) { header.bar { gap: 6px; } }
 /* forced colours (Windows' contrast themes) drop the fills and the rings: a pressed button takes the system's
    Highlight, as a selection does */
 @media (forced-colors: active) {
@@ -329,6 +347,10 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .tbtn[aria-disabled="true"] { color: GrayText; }
 }
 @keyframes thumb { from { translate: 0 0; } to { translate: 0 calc(var(--track, 100px) - var(--thumb, 40px)); } }
+/* the scroll indicator runs its own drag (§6.5, ScrollIndicator.tsx): a finger's on its thumb is its own, not the browser's
+   pan, which cancelled it after two moves. Out of the components' layer: the reader's own pan-only rule (styles.ts) is of no
+   layer, and would win over a layer's */
+.indicator { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .pill, .indicator { transition: none; } }
 @keyframes capsule-in { from { opacity: 0; translate: 0 10px; scale: 0.96; } }
 @keyframes capsule-out { to { opacity: 0; translate: 0 6px; } }

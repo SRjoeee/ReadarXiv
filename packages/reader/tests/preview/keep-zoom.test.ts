@@ -1,5 +1,5 @@
 // A kept panel's own zoom, its rim and its percentage (preview/keep.ts; the approved prototype's ninth pass): a zoom gesture on a
-// kept panel (Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two touch pointers) zooms its image
+// kept panel (Ctrl and the wheel, a trackpad's pinch in Chrome; WebKit's gesture events; two fingers) zooms its image
 // about the pointer, never the browser's page, both ways about the size it opened at (its default) between its least and its
 // most (preview/panel.ts), its image always whole; a drag on its rim (mouse and pen) resizes it, one scale, the opposite corner or
 // the opposite edge's midpoint held; the bitmap scaled while the gesture runs, the crop drawn again at the settled scale; the keys
@@ -13,6 +13,44 @@ import { KEEP_EDGE, KEEP_TOP, mostScale, PANEL_PAD, SETTLE_MS } from '../../src/
 import type { PreviewContent } from '../../src/preview/previews.ts'
 import type { Clock } from '../../src/stack/clock.ts'
 import { READER_CSS } from '../../src/styles.ts'
+
+/** fingers on `on` as a browser sends them: each touch's pointer events first, then its touch event */
+function fingers(on: Element) {
+  const at = new Map<number, { x: number; y: number }>()
+  const touch = (id: number) => {
+    const w = at.get(id) ?? { x: 0, y: 0 }
+    return new Touch({ identifier: id, target: on, clientX: w.x, clientY: w.y })
+  }
+  const send = (pointer: string, type: string, id: number) => {
+    const w = at.get(id) ?? { x: 0, y: 0 }
+    on.dispatchEvent(
+      new PointerEvent(pointer, {
+        pointerId: id,
+        pointerType: 'touch',
+        clientX: w.x,
+        clientY: w.y,
+        bubbles: true,
+        button: 0,
+      }),
+    )
+    const changed = [touch(id)]
+    if (type !== 'touchmove' && type !== 'touchstart') at.delete(id)
+    on.dispatchEvent(
+      new TouchEvent(type, { bubbles: true, touches: [...at.keys()].map(touch), changedTouches: changed }),
+    )
+  }
+  return {
+    down: (id: number, x: number, y: number) => {
+      at.set(id, { x, y })
+      send('pointerdown', 'touchstart', id)
+    },
+    move: (id: number, x: number, y: number) => {
+      at.set(id, { x, y })
+      send('pointermove', 'touchmove', id)
+    },
+    up: (id: number) => send('pointerup', 'touchend', id),
+  }
+}
 
 function testClock() {
   let now = 0,
@@ -325,27 +363,38 @@ describe('a kept panel’s own zoom', () => {
     expect(t.pv.dataset.axtChip).toBe('ghost')
     expect(t.draw).toHaveBeenCalledTimes(1)
   })
-  it('two touch pointers zoom it, by their spread, about their midpoint', async () => {
+  it('two fingers zoom it, by their spread, about their midpoint (the reader’s one touch reading, zoom-gesture.ts); its drag is let go', async () => {
     const t = setUp()
-    const p = (type: string, id: number, x: number, y: number) =>
-      t.kv().dispatchEvent(
-        new PointerEvent(type, {
-          pointerId: id,
-          pointerType: 'touch',
-          clientX: x,
-          clientY: y,
-          bubbles: true,
-          button: 0,
-        }),
-      )
-    p('pointerdown', 1, 150, 250)
-    p('pointerdown', 2, 250, 250)
-    p('pointermove', 2, 300, 250)
+    const f = fingers(t.kv())
+    f.down(1, 150, 250)
+    f.down(2, 250, 250)
+    expect(t.pv.hasAttribute('data-axt-drag')).toBe(false)
+    f.move(2, 300, 250)
     expect(t.size().width).toBe(300)
     expect(t.pv.dataset.axtChip).toBe('live')
-    p('pointerup', 2, 300, 250)
+    f.up(2)
     await t.pass(16)
     expect(t.pv.dataset.axtChip).toBe('ghost')
+  })
+  it('a touch device’s gesture events, which mirror its two fingers (iOS sends both), are not read again: the zoom is the fingers’ alone', async () => {
+    const t = setUp()
+    const f = fingers(t.kv())
+    const ev = (type: string, scale: number) => {
+      const e = new Event(type, { bubbles: true, cancelable: true })
+      Object.assign(e, { scale, clientX: 200, clientY: 250 })
+      t.kv().dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    f.down(1, 150, 250)
+    f.down(2, 250, 250)
+    const prevented = [ev('gesturestart', 1)]
+    f.move(2, 300, 250)
+    prevented.push(ev('gesturechange', 1.5))
+    expect(t.size().width).toBe(300)
+    prevented.push(ev('gestureend', 1.5))
+    f.up(2)
+    f.up(1)
+    expect(prevented).toEqual([true, true, true])
   })
 })
 
@@ -602,7 +651,7 @@ describe('both ways about its default (the approved ninth prototype)', () => {
     await t.pass(400)
     expect(t.size()).toEqual({ width: 200, height: 100 })
   })
-  it('WebKit’s gesture and two touch pointers go under the default too', async () => {
+  it('WebKit’s gesture and two fingers go under the default too', async () => {
     const t = setUp()
     const ev = (type: string, scale: number) => {
       const e = new Event(type, { bubbles: true, cancelable: true })
@@ -614,23 +663,13 @@ describe('both ways about its default (the approved ninth prototype)', () => {
     expect(t.size().width).toBe(180)
     ev('gestureend', 0.9)
     await t.pass(400)
-    const p = (type: string, id: number, x: number) =>
-      t.kv().dispatchEvent(
-        new PointerEvent(type, {
-          pointerId: id,
-          pointerType: 'touch',
-          clientX: x,
-          clientY: 250,
-          bubbles: true,
-          button: 0,
-        }),
-      )
-    p('pointerdown', 1, 150)
-    p('pointerdown', 2, 250)
-    p('pointermove', 2, 240)
+    const f = fingers(t.kv())
+    f.down(1, 150, 250)
+    f.down(2, 250, 250)
+    f.move(2, 240, 250)
     expect(t.size().width).toBe(162)
-    p('pointerup', 2, 240)
-    p('pointerup', 1, 150)
+    f.up(2)
+    f.up(1)
   })
   it('the soft stop at the least too: slowed over its last stretch; under reduced motion a plain stop', async () => {
     for (const reduced of [false, true]) {

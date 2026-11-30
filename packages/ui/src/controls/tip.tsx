@@ -3,12 +3,12 @@
 // popover (it closes no menu) anchored to its control by CSS anchor positioning, below it and kept inside the window by
 // position-try (controls.css .tip), so nothing is measured; above or aside where below has no room.
 // Its words are the control's name already, so the tip is hidden from assistive technology
-import { type CSSProperties, type FocusEvent, type ReactNode, useId, useRef } from 'react'
+import { type CSSProperties, type FocusEvent, type PointerEvent, type ReactNode, useId, useRef } from 'react'
 
 export interface Tip {
   props: {
     style: CSSProperties
-    onPointerEnter(): void
+    onPointerEnter(e: PointerEvent): void
     onPointerLeave(): void
     onPointerDown(): void
     onFocus(e: FocusEvent): void
@@ -50,7 +50,9 @@ export function useTip(
   return {
     props: {
       style: { anchorName: name } as CSSProperties,
-      onPointerEnter: () => {
+      // (a hover's wait is a mouse's: a finger's or a pen's touch arms none, which WebKit left standing after a tap)
+      onPointerEnter: (e) => {
+        if (e.pointerType !== 'mouse') return
         clearTimeout(timer.current)
         timer.current = window.setTimeout(show, 500)
       },
