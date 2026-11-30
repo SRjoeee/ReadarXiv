@@ -51,6 +51,10 @@ interface Options {
   inks?: boolean
   /** these pages laid with nothing: the right shows them as arXiv's, its own page view with PDF.js's links */
   unlaid?: number[]
+  /** these pages' translation drawn in a face of their own, `late`, which no other page draws (the stand-in typesetter never
+   *  waits for a face; the reader's own waits for each CJK slice a page's text needs): their lay waits for it, once their rows
+   *  are in, until it is in the document; its file the harness's `/fonts/late.ttf`, which a check may hold */
+  late?: number[]
   /** a host's target languages in the language menus (HOST_LANGUAGES); none: the defaults' empty list */
   languages?: boolean
 }
@@ -104,7 +108,10 @@ interface Fixture {
 const FACES = {
   sans: { src: '/pdfjs/6.3.289/standard_fonts/LiberationSans-Regular.ttf', fallback: 'sans-serif' },
   cjk: { local: 'Songti SC', fallback: '"STSong", "Noto Serif CJK SC", serif' },
+  late: { src: '/fonts/late.ttf', fallback: 'sans-serif' },
 }
+/** whether the face `late` is in the document (faces.ts names its family `axt-<reader>-late`) */
+const lateIn = () => [...document.fonts].some((f) => /-late"?$/.test(f.family) && f.status === 'loaded')
 
 /** a sign as drawn, by its shapes' attributes: the checks name the capsule's and the cards' signs by it */
 const signOf = (node: typeof Info) => JSON.stringify(node.map(([, a]) => a))
@@ -126,6 +133,8 @@ const c = {
   },
   /** what the chrome's state was, a row each time one of these changed (the checks read what came before what) */
   trail: [] as Record<string, unknown>[],
+  /** the stand-in typesetter's lays of each page (a page laid twice is laid here twice) */
+  lays: {} as Record<number, number>,
   /** what the host's own controls were pressed for, and the preferences' writes the reader asked of the host */
   clicked: [] as string[],
   writes: [] as Partial<Prefs>[],
@@ -192,13 +201,28 @@ const c = {
           parts,
         )
         const kept = o.inks ? inked(laid, 1) : laid
-        const unlaid = new Set(o.unlaid ?? [])
-        return unlaid.size
-          ? (part: Part, rows: Parameters<typeof kept>[1]) =>
-              unlaid.has(part.page)
-                ? { page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }
-                : kept(part, rows)
-          : kept
+        const unlaid = new Set(o.unlaid ?? []),
+          late = new Set(o.late ?? [])
+        c.lays = {}
+        return (part: Part, rows: Parameters<typeof kept>[1]): ReturnType<typeof kept> => {
+          c.lays[part.page] = (c.lays[part.page] ?? 0) + 1
+          if (unlaid.has(part.page)) return { page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }
+          const p = kept(part, rows)
+          if (!late.has(part.page) || p.wait.rows.length || lateIn()) return p
+          // (its rows in, its face not: waiting for it, as a page of the reader's own typesetter waits for its slices)
+          return {
+            ...p,
+            wait: { rows: [], faces: [['late', 'x']] },
+            members: p.members.map((l) => ({
+              ...l,
+              state: 'waiting',
+              off: 0,
+              lines: [],
+              lit: { left: l.lit.left, right: l.lit.left, own: l.lit.own },
+            })),
+            links: [],
+          }
+        }
       },
     }
     const controller = createController({

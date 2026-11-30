@@ -15269,14 +15269,14 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
   the foot only once `SEARCH_URL` is set (none yet). Text behaves as text: a selection in it or a drag begun in it keeps it; a
   press elsewhere clears that selection and lets it go.
-- **A crop** (`crop.ts`): the target's box on A, on a laid right page widened by the drawn extent (`Laid.extent`, §20.6) of each
+- **A crop** (`crop.ts`): the target's box on A, drawn from laid pages widened by the drawn extent (`Laid.extent`, §20.6) of each
   member laid there whose every line on A stands inside it (where the box is stated to stand across: TeX's measure for it in a
   heading's window and a display's box, whose across is the measure (§20.3), so that a paragraph whose first letter overhangs
   the measure, a W, is the window's; its ink in the others; and its baseline: the head states a float's box by its ink, which a
-  caption's last line with no descender meets at its baseline). The left's and a right page not laid: arXiv's drawing (the left's
-  canvas where it is drawn at the crop's scale or finer, else a fresh PDF.js drawing of the region); a laid right page: the
-  composer's `region` (its page view's pixels, its crops and its SVG copied), after `lay` lays a page not laid yet. The region is
-  read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
+  caption's last line with no descender meets at its baseline). The left's: arXiv's drawing (the left's canvas where it is drawn
+  at the crop's scale or finer, else a fresh PDF.js drawing of the region); the right's, the laid pages' drawing (the
+  composer's `region`: its page view's pixels, its crops and its SVG copied) or arXiv's, by the next item. A laid page's
+  region is read through the stack's `read`, the one answer to whether a page's drawing can be read: a drawing parked off the view (§11.8)
   is read where it stands, its crops from the copy of their box it keeps (`cropsNow`), and stays parked; a page with no drawing
   is drawn for the read as a page ahead is, read in the task it is whole (before the keep's budget may let it go), then kept
   or let go as any far drawing; one a zoom reset while it was parked is drawn again; a near page's is read once its own turn has
@@ -15290,6 +15290,24 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   stood where the 70 % stands, `CROP_FIT_H`); a
   section's window runs on to the next page's head and fades at its foot; a figure, a table or a display never fades. None
   where any part of it cannot be drawn (a page turned by /Rotate included): the jump stays.
+- **The right's, in one language** (the owner, 2026-11-30: "when the translation has not arrived, showing the original whole
+  is enough; keep the engineering simple and long-term"; his condition for it: "it must not harm any user experience;
+  first of all it must not cost performance; on that basis the best experience"): a card shows its target as the reader's
+  pages stand when its content is made. Where every page the target stands on is laid in this generation (read once for
+  every page of the target: `composer.laid`, not `muted`), every part of the card is the laid pages' drawing: the
+  composer's `region` (its page view's pixels, its crops and its SVG copied). Otherwise (a page not laid yet: the reader
+  has not come near it, its rows or its faces not in; the original's by the rule; the translation not shown) the card is
+  the original, whole: every part arXiv's drawing, cut as the left cuts it. **A hover begins no lay, asks no face and waits
+  for nothing on the translation's account**: its path to the card shown is the original card's, plus that read, so that
+  its time is the line's by construction. A far page becomes laid as it always does, as the reader comes near it; the next
+  hover then shows its translation. Never a mix of the two in one card; decided once a crop and never swapped while it is
+  open: a kept panel's redraws are drawn as it was, the original's as arXiv's though its pages are laid since, the
+  translation's from the laid pages of its generation, each asked of the composer's `lay` again where it was let go since
+  (a row stated again otherwise, the keep's bound), never another generation's (another target, the toggles: the panel
+  keeps what it shows; two reviewers on #723); a later hover shows what is true then. No lay, no cache, no timer and no
+  state of the card's own. Before (the owner's shots on staging, 2026-11-30, 1706.03762v7 in Chinese): each part chose for
+  itself, so that section 3.2's card from page 2 showed page 3's part translated and page 4's English, a subsection's
+  heading among it, and all Chinese once he had scrolled there and back.
 - **Its seam** (`crop.ts` `regionOf`): a section's window that runs on (the only preview of two parts: every other target is
   one box on one page, §20.3) is joined as one column would hold it. The rule: each part holds its lines whole as its pane
   draws them, and the part after stands under the part before at the distance TeX keeps between those two lines in one column.
@@ -15463,6 +15481,25 @@ in view, near and far, through a wheel, a wheel of pages, a zoom, a jump and its
 alone, a kept panel and twenty hovers: 179 of 179 on each pane (a card is never kept), nothing left behind (no surface, no kept panel, the
 listeners on the window, the document and the scrollers as many as before); before this fix 63 of the right's failed, every crop whose page was parked. Not measured: the same over corpus papers (their stored bundles state no targets until
 they are prepared again at this engine).
+
+**One language, measured** (2026-11-30, the built reader over three papers in Chinese prepared at the line, 1706.03762v7,
+2608.06701v1 and 2608.25210v2, their stored rows, the reader's own typesetter over the served faces; one fresh open at each
+page a link to a crop two pages or more away stands on, each such link of the right pane hovered, the rows all in; the
+time from the pointer's entry to the card shown, median and worst; the line's reader measured twice for the noise): at 1x
+356/379, 346/372 and 349/385 ms (the line 364/374 and 339/365, 350/380 and 340/354, 348/470 and 350/398); at 4x CPU 407/472,
+832/1,751 and 682/1,366 (the line 371/408 and 355/411, 1,350/1,796 and 726/881, 918/2,462 and 704/1,707); over the browser's
+network emulation set once the rows were in, Fast 4G (1,012,500 bytes a second down, 168,750 up, 165 ms) 367/642, 436/1,144
+and 636/1,990 (the line 363/629 and 333/648, 426/1,140 and 422/1,180, 660/2,096 and 642/2,056), Slow 4G (180,000, 84,375,
+562.5 ms) 878/2,164, 1,961/7,119 and 2,118/11,250 (the line 899/2,188 and 898/2,159, 1,988/6,854 and 1,995/6,853,
+2,170/11,311 and 2,152/11,219): the line's own spread. Translated at the first hover: the cards whose pages were laid, 2 of
+5, 2 of 6 and 2 of 22 on every profile (the line 2 of 5, 3 of 6 and 3 of 22, the third a page it laid at the hover where its
+faces were in); mixed cards none (the line 2 or 3 of 5 on the first paper, on every profile). The harness holds the rule
+(`previews: a card in one language`: s5-links' page 5, not laid, shown at the line's path's time with no face asked and no
+lay begun, then laid by the reader's coming near and shown translated; s6-seams' section 3 with the rows of page 3 held
+back). **Two forms tried and dropped** (2026-11-30), so that nobody builds them again: the hover lays the target's pages and
+the card waits for their faces: a card that fetched slices ready in 3.1 to 8.6 s at the median and 17.8 s at the worst on
+Slow 4G; the hover lays them in the background and the moment shown decides: shown at the median in 3,696 and 3,736 ms on
+Slow 4G against the line's 1,988 and 2,170, for 2 of 5, 3 of 5 and 6 of 21 translated at the first hover on Fast 4G.
 
 Surfaces wear the chrome's tokens `--surface`, `--surface-blur`, `--hairline`, `--shadow`, `--shadow-lift`, `--ink-read`
 (packages/ui tokens.ts; the reader core reads them with the prototype's values as fallbacks); reduced motion keeps opacity
