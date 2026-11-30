@@ -10121,6 +10121,17 @@ const pvGesture = (page, scale, end) =>
     },
     [scale, end],
   )
+/** whether this browser makes a Touch (WebKit's has no constructor, and Firefox's touch events are off without a touch screen:
+ *  there the two fingers' reading is held by its unit rows and by the panes' rows of Chromium's own touches) */
+const pvTouchable = (page) =>
+  page.evaluate(() => {
+    try {
+      new Touch({ identifier: 0, target: document.body })
+      return true
+    } catch {
+      return false
+    }
+  })
 /** two touch pointers on the kept panel's image, their spread from 80 px to 80 `k` px about its middle in six moves, a frame
  *  apart, then held two frames and lifted (each finger's pointer event first and then its touch event, in a browser's order) */
 const pvTouchZoom = (page, k) =>
@@ -10252,9 +10263,11 @@ await check(
         }
         await row(`${at}: rim larger`, () => rim(120, 60))
         await row(`${at}: rim smaller`, () => rim(-160, -80))
-        // (two touch pointers: spread to 1.5 times, then to 0.6)
-        await row(`${at}: two fingers larger`, () => pvTouchZoom(page, 1.5))
-        await row(`${at}: two fingers smaller`, () => pvTouchZoom(page, 0.6))
+        // (two touch pointers: spread to 1.5 times, then to 0.6; under a coarse pointer no panel is kept, a tap opens the sheet)
+        if (await pvTouchable(page)) {
+          await row(`${at}: two fingers larger`, () => pvTouchZoom(page, 1.5))
+          await row(`${at}: two fingers smaller`, () => pvTouchZoom(page, 0.6))
+        } else out.rows[`${at}: two fingers`] = 'no Touch made here'
         // (the window shrunk under a panel at its most, at the window's foot and right: brought down to the new most)
         if (side === 'right') {
           await pvPinch(page, ...(await centre()), 60, -40, 0)
