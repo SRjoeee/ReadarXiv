@@ -11905,7 +11905,11 @@ const pinchWatch = (page) =>
       document
         .elementsFromPoint(x, y)
         .find((e) => e.matches('#left .page[data-page-number], #right .page[data-page-number]'))
-    const drawn = (pg) => !!pg && [...pg.querySelectorAll('canvas')].some((c) => c.width > 0)
+    // (a page drawn: not its skeleton, and a drawing in it, the original's canvas or a laid page's own text and crops)
+    const drawn = (pg) =>
+      !!pg &&
+      !pg.querySelector('.axt-sk') &&
+      ([...pg.querySelectorAll('canvas')].some((c) => c.width > 0) || pg.textContent.trim() !== '')
     window.__pwPages = { pageUnder, drawn }
     const frame = () => {
       const f = { t: now(), scroll: {} }
@@ -11986,21 +11990,24 @@ function pinchRead(w, { end, shown, spread = true }) {
   const written = {}
   for (const side of ['left', 'right'])
     written[side] = new Set(w.writes.filter((x) => x.side === side && during(x.t)).map((x) => x.id)).size
-  // (each frame an input came in: the write of its frame, on the one element, moved the transform, and its scale where the
-  // fingers spread)
+  // (each frame an input came in: a write of its frame moved an element's transform from what that element held, and its scale
+  // where the fingers spread)
   const frames = w.frames.map((f) => f.t)
+  const held = new Map()
   let still = 0,
     unscaled = 0,
-    inputFrames = 0
+    inputFrames = 0,
+    seen = 0
   for (let i = 1; i + 1 < frames.length; i++) {
     if (!(frames[i] < end)) break
+    for (; seen < w.writes.length && w.writes[seen].t < frames[i]; seen++)
+      if (w.writes[seen].side === shown[0]) held.set(w.writes[seen].id, w.writes[seen].transform)
     if (!w.inputs.some((t) => t > frames[i - 1] && t <= frames[i])) continue
     inputFrames++
-    const before = w.writes.filter((x) => x.side === shown[0] && x.t < frames[i] && during(x.t)).at(-1)
     const mine = w.writes.filter((x) => x.side === shown[0] && x.t >= frames[i] && x.t < frames[i + 1])
-    const last = mine.at(-1)
-    if (!last || last.transform === (before?.transform ?? '')) still++
-    else if (spread && scaleIn(last.transform) === scaleIn(before?.transform)) unscaled++
+    const moved = mine.filter((x) => x.transform !== (held.get(x.id) ?? ''))
+    if (!moved.length) still++
+    else if (spread && !moved.some((x) => scaleIn(x.transform) !== scaleIn(held.get(x.id)))) unscaled++
   }
   const lastInput = w.inputs.filter((t) => t < end).at(-1) ?? w.second
   const after = w.frames.filter((f) => f.t > lastInput)
