@@ -1640,6 +1640,21 @@ describe('bundle', () => {
     const p2 = read('part', parts[1]!.bytes)
     expect(p2.flows.flat().map((m) => m.ord)).toEqual([0, 1])
   })
+  it('holds a member that runs on over a page whole in each part that holds it: one placement, its lines on both pages', () => {
+    // (a reference set over two pages is so one member, its every element and its label in either page's part: its card reads
+    // all of it from either page's part, as the citation rule reads it over its pages, docs/PDF-READER.md §20.8)
+    const parts = objects.filter((o) => o.kind === 'part') as Extract<(typeof objects)[number], { kind: 'part' }>[]
+    const ord = L.members.find((m) => m.unit === 0)!.ord
+    const [one, two] = [1, 2].map((n) => {
+      const p = parts.find((x) => x.page === n)!
+      const { words: _, ...m } = read('part', p.bytes, p.digest)
+        .flows.flat()
+        .find((x) => x.ord === ord)!
+      return m
+    })
+    expect(new Set(one!.lines.map((l) => l[0]))).toEqual(new Set([1, 2]))
+    expect(two).toEqual(one)
+  })
   it('states why a member stays the original’s: not located, its page refused', () => {
     const refused = [
       ...bundle({
