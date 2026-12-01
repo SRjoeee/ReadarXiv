@@ -1099,10 +1099,29 @@ const longRoute = {
     return true
   },
 }
+/** our server's copies of the proven source's paper at the address of their digest (`/api/v2/o/arxiv/<seg>/<sha256>.pdf`):
+ *  each address the bytes it names, whichever of them `longModes.ours` serves at the address that names the paper alone (our
+ *  server keeps a copy of a file arXiv remade at the address of its digest, the first copy where it was); another digest 404 */
+const longCopyRoute = {
+  prefix: `/api/v2/o/arxiv/${LONG.seg}/`,
+  handle(req, res, url) {
+    const sha = (b) => createHash('sha256').update(b).digest('hex')
+    const bytes = [LONG.original, LONG.changed, LONG.trailer].find(
+      (b) => url.pathname === `/api/v2/o/arxiv/${LONG.seg}/${sha(b)}.pdf`,
+    )
+    if (!bytes) {
+      res.writeHead(404, { 'content-type': 'application/json' })
+      res.end('{"error":"gone"}')
+      return true
+    }
+    answerBytes(req, res, bytes, { type: 'application/pdf' })
+    return true
+  },
+}
 const server = await startServer({
   out: join(HERE, '.out'),
   objects,
-  routes: [longRoute, lateRoute, lateFaceRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
+  routes: [longRoute, longCopyRoute, lateRoute, lateFaceRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
 })
 /**
  * The storage check's second origin (design-reduction 3g(2)): another server of ours on the loopback, at its own port, serving
@@ -2843,6 +2862,108 @@ await check(
       Object.assign(longModes, { hidden: 'right', ours: 'right' })
       await context.close()
     }
+  },
+)
+// ---------------------------------------------------------------- our copy of the original by the digest the head states
+// (docs/PDF-READER.md §11.5, "Our copy once a head is read"): a host that forms our copy's address for the bytes of a digest
+// (Host.copy) is asked it for every source of the original opened after a head; one written before it reads our copy as before
+/** a reader of the proven source's paper over the website's host (our copy of its original, by ranges), naming our copy by
+ *  digest (`copy`) or not */
+const copyReader = (page, copy) =>
+  page.evaluate(([paper, copy]) => window.__h.reader('s1-columns', { host: 'web', paper, copy }), [LONG.paper, copy])
+/** the asks of our server's copies of the proven source's paper since `from` (the log's length then): at the address that names
+ *  the paper alone, at an address that names a digest; all of them and the bytes they asked */
+const copyAsks = (from) => {
+  const asks = server.log.slice(from).filter((x) => x.path.startsWith(`/api/v2/o/arxiv/${LONG.seg}`))
+  const bytesOf = (x) => {
+    const m = /^bytes=(\d+)-(\d+)$/.exec(x.range ?? '')
+    return m ? Number(m[2]) - Number(m[1]) + 1 : 0
+  }
+  return {
+    first: asks.filter((x) => x.path === `/api/v2/o/arxiv/${LONG.seg}.pdf`),
+    byDigest: asks.filter((x) => x.path.startsWith(`/api/v2/o/arxiv/${LONG.seg}/`)),
+    requests: asks.length,
+    bytes: asks.reduce((n, x) => n + bytesOf(x), 0),
+  }
+}
+/** the head's original's digest: the address our copy of it is asked at once the head is read */
+const longCopy = `/api/v2/o/arxiv/${LONG.seg}/${createHash('sha256').update(LONG.original).digest('hex')}.pdf`
+await check(
+  "copy by digest: our first copy other bytes than the head's original (a file arXiv remade after it was stored): the re-open after the mismatch asks the copy at the head's digest, proven, the layer laid",
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'trailer' })
+    const { page, context } = await newPage()
+    try {
+      const from = server.log.length
+      await copyReader(page, true)
+      await readerLaid(page)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const p = await probe(page)
+      const asks = copyAsks(from)
+      assert(
+        st.layer.s === 'ready' && st.original.s === 'open' && st.original.ours,
+        `state ${JSON.stringify([st.original, st.layer])}`,
+      )
+      assert(
+        asks.byDigest.length > 0 && asks.byDigest.every((x) => x.path === longCopy),
+        `asked by digest ${JSON.stringify(asks.byDigest.map((x) => x.path))}`,
+      )
+      assert(p['at.composedOpen'] > 0 && p.laidPages > 0, `pages laid ${p.laidPages}`)
+      return { first: asks.first.length, byDigest: asks.byDigest.length, laid: p.laidPages }
+    } finally {
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  'copy by digest: a host that names no copy (one written before it): our first copy other bytes, the re-open asks the copy that names the paper alone, as before: the layer refused, nothing asked by digest',
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'trailer' })
+    const { page, context } = await newPage()
+    try {
+      const from = server.log.length
+      await copyReader(page, false)
+      await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      const st = await page.evaluate(() => window.__h.readers[0].reader.state())
+      const asks = copyAsks(from)
+      assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
+      assert(
+        asks.byDigest.length === 0 && asks.first.length > 0,
+        `asked ${JSON.stringify({ first: asks.first.length, byDigest: asks.byDigest.map((x) => x.path) })}`,
+      )
+      return { first: asks.first.length, layer: st.layer.why, original: st.original.s }
+    } finally {
+      Object.assign(longModes, { hidden: 'right', ours: 'right' })
+      await context.close()
+    }
+  },
+)
+await check(
+  "copy by digest: an unchanged paper (our first copy the head's original): the same requests and bytes with a host that names a copy as with one that does not, none by digest",
+  async () => {
+    Object.assign(longModes, { hidden: 'right', ours: 'right' })
+    const seen = {}
+    for (const copy of [false, true]) {
+      const { page, context } = await newPage()
+      try {
+        const from = server.log.length
+        await copyReader(page, copy)
+        await readerLaid(page)
+        // (what the pages near the view read, in after the first laid page's)
+        await page.waitForTimeout(1500)
+        const asks = copyAsks(from)
+        seen[copy ? 'copy' : 'none'] = { requests: asks.requests, bytes: asks.bytes, byDigest: asks.byDigest.length }
+      } finally {
+        await context.close()
+      }
+    }
+    assert(seen.copy.byDigest === 0 && seen.none.byDigest === 0, `asked by digest ${JSON.stringify(seen)}`)
+    assert(
+      seen.copy.requests === seen.none.requests && seen.copy.bytes === seen.none.bytes,
+      `not the same: ${JSON.stringify(seen)}`,
+    )
+    return seen
   },
 )
 /** LATE's origins: its hidden origin first, our server's copy second */

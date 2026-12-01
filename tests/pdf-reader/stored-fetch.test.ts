@@ -67,6 +67,61 @@ describe('what never changes at its address', () => {
     await f(`${path}?r=4-8`, { headers: { range: 'bytes=4-8' } })
     expect(net.asked.filter(a => a.endsWith('r=4-8'))).toHaveLength(2)
   })
+  it('our copy of arXiv\'s PDF asked by the digest of its bytes (the reader once it has a head): kept under that address, as its paper version\'s; one kept under the address that names the paper alone answers no ask of it', async () => {
+    const d = 'c'.repeat(64)
+    const old = '/api/v2/o/arxiv/2600_00002v1.pdf?r=0-3'
+    const byDigest = `/api/v2/o/arxiv/2600_00002v1/${d}.pdf?r=0-3`
+    const range = (body: string) => () => new Response(body, { status: 206, headers: { 'content-range': 'bytes 0-3/9', etag: '"t"' } })
+    const net = network({ [old]: range('%PDF'), [byDigest]: range('%PDF') })
+    const db = createPaperDb(`axt-stored-${++n}`, { indexedDB, IDBKeyRange })
+    const f = storedFetch({ fetch: net.fetch, store: createPaperStore({ db }), api: API })
+    await (await f(old, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    await settled()
+    await (await f(byDigest, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    await settled()
+    expect((await db.answers.get(byDigest))?.pv).toBe('2600_00002v1')
+    expect(net.asked).toEqual([`GET ${old}`, `GET ${byDigest}`])
+    const again = await f(byDigest, { headers: { range: 'bytes=0-3' } })
+    expect([again.status, await again.text()]).toEqual([206, '%PDF'])
+    expect(net.asked).toHaveLength(2)
+  })
+  it('our copy asked by digest, our server out of reach (a rejected fetch, a 5xx): the range a build before kept at the address that names the paper alone; reached, our server\'s answer', async () => {
+    const d = 'c'.repeat(64)
+    const old = '/api/v2/o/arxiv/2600_00002v1.pdf?r=0-3'
+    const byDigest = `/api/v2/o/arxiv/2600_00002v1/${d}.pdf?r=0-3`
+    const range = (body: string) => () => new Response(body, { status: 206, headers: { 'content-range': 'bytes 0-3/9', etag: '"t"' } })
+    const net = network({ [old]: range('%PDF'), [byDigest]: range('%PDF') })
+    const f = storedFetch({ fetch: net.fetch, store: store(), api: API })
+    // (kept by a build that asked our copy by the paper alone)
+    await (await f(old, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    await settled()
+    for (const down of ['reject', 503] as const) {
+      net.down(down)
+      const r = await f(byDigest, { headers: { range: 'bytes=0-3' } })
+      expect([r.status, r.headers.get('content-range'), await r.text()]).toEqual([206, 'bytes 0-3/9', '%PDF'])
+    }
+    // (another paper's range, or none kept: the failure as it was)
+    net.down('reject')
+    await expect(f(`/api/v2/o/arxiv/2600_00003v1/${d}.pdf?r=0-3`, { headers: { range: 'bytes=0-3' } })).rejects.toThrow(TypeError)
+    // reached: asked of our server, never answered from the range kept at the other address
+    net.down(null)
+    const asked = net.asked.length
+    await (await f(byDigest, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    expect(net.asked.slice(asked)).toEqual([`GET ${byDigest}`])
+  })
+  it('our copy asked whole by the digest of its bytes: kept only where its bytes are those of that digest', async () => {
+    const body = '%PDF-1.7 a file of our own'
+    const right = `/api/v2/o/arxiv/2600_00002v1/${await sha256(body)}.pdf`
+    const wrong = `/api/v2/o/arxiv/2600_00002v1/${'0'.repeat(64)}.pdf`
+    const net = network({ [right]: () => new Response(body), [wrong]: () => new Response(body) })
+    const f = storedFetch({ fetch: net.fetch, store: store(), api: API })
+    await (await f(right)).text()
+    await (await f(wrong)).text()
+    await settled()
+    expect(await (await f(right)).text()).toBe(body)
+    await (await f(wrong)).text()
+    expect(net.asked).toEqual([`GET ${right}`, `GET ${wrong}`, `GET ${wrong}`])
+  })
   it('a whole object whose bytes are not the object its address names is not kept; a refusal (404 gone) neither', async () => {
     const path = `/api/v2/o/p/2600_00002v1/0123456789abcdef/${'0'.repeat(64)}`
     const net = network({ [path]: () => new Response('other bytes') })

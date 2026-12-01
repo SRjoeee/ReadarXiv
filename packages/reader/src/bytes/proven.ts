@@ -22,7 +22,9 @@
 //   never asked again by this source. While the browser says it is offline a network failure leaves no origin: the same one is
 //   asked again once it is online. Before any head, a 404 of an origin after the first is "not yet" (the host's own server,
 //   whose copy is not stored yet), asked again after the pause; the first origin's 404 to the whole file before any byte is the
-//   paper not there (`missing`).
+//   paper not there (`missing`). With the head's facts, the last origin's 404 or 410 before any byte of it is no copy of the
+//   head's bytes there (the host's own server, asked at the address of the head's digest): the source refused for its digest,
+//   as a chunk that disagrees is, so that the host is told; never asked again as the network's.
 // - **Another file.** An answer that shows its origin's file of another length than the one known (the head's, or the first
 //   told) is no passing fault: the file's end inside a range (a 416, RFC 9110 §15.5.17; a 206 shorter than its range, §14.1.2;
 //   a body with no Content-Length that ends short), a 200 to a range whose Content-Length is another (§14.2), the whole read's
@@ -417,6 +419,13 @@ export function provenSource(o: ProvenOptions): ProvenSource {
             stop(g)
           }
         later(f.k, pause(++notYet))
+        return
+      }
+      // (with the head's facts, the last origin's 404 before any byte of it: no copy of the head's bytes there (the host's own
+      // server asked at the address of the head's digest), a chunk that proves on no origin, the host told; never asked again)
+      if (gone && facts && f.k === last && countsOf(f.k).bytes === 0) {
+        countsOf(f.k).left = 'status'
+        refuse('digest', `${origin.name} has no copy of the head's file (${r.status})`, firstUnproven())
         return
       }
       // (a range out of the origin's file, RFC 9110 §15.5.17: the file is shorter than the range's start, which is inside the

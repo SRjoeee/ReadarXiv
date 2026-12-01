@@ -100,11 +100,21 @@ export interface PrefStore {
 }
 export interface Host {
   fetch: Fetch
+  /** where the original is read before any head: arXiv's address (the extension: the tab's own PDF), or our server's copy (a
+   *  path of our server: the website's) */
   original(ref: string): string
+  /** our server's copy of the original whose SHA-256 is `sha256`, at an address that names those bytes (our server keeps a
+   *  file arXiv remade at the address of its digest, the first copy where it was): asked once a head is read, `sha256` the one
+   *  it states for the original and `ref` the paper's id with the version it was made for, for every source of the original
+   *  then opened where the host names no origins (the re-open after a mismatch; a re-open where `original` is our server's).
+   *  None (a host written before it): our copy at the address that names the paper alone, as before */
+  copy?(ref: string, sha256: string): string
   /** where arXiv's bytes are read when the host's network cannot see Content-Range or ETag (a page's script across origins):
    *  its origins in order, read by the proven source (bytes/proven.ts), every chunk proven against the head; none: the
-   *  original at `original(ref)` by ranges, as the extension reads it */
-  origins?(ref: string): readonly Origin[]
+   *  original at `original(ref)` by ranges, as the extension reads it. Once a head is read the host is given its digest of the
+   *  original (and `ref` the version it was made for) for the sources then opened: its own server's origin names it (the
+   *  bytes of that digest), never arXiv's */
+  origins?(ref: string, sha256?: string): readonly Origin[]
   /** a chunk that proved on no origin, told once a visit with the catalog it was read under: the host's server's verdict
    *  ('changed': the file was remade; the layer is let go and the document asked again; 'same' or null: nothing) */
   unproven?(at: { catalog: Ref; chunk: number }): Promise<'changed' | 'same' | null>
@@ -272,7 +282,10 @@ const detailProbe = (c: Composer | null): Record<string, number> => ({
  * facts (before the head the left pane alone takes its chunks), and after a mismatch (`pin`) those after the first (one origin:
  * that one again) with the head's facts, whose own mismatch is a chunk that proved on no origin (`unproven`: what it returns
  * is called once the refusal is told); none, the original at the host's address by ranges, as the extension reads it, and our
- * copy (`ours`) after a mismatch
+ * copy after a mismatch. Once a head is read, our copy is asked by the digest it states for the original, with the paper's id
+ * and the version the head was made for, wherever the host forms that address (`Host.copy`, the origins it names for it): the
+ * re-open, and a re-open of a host whose original is our copy; a host that forms none, our copy after a mismatch at the address
+ * that names the paper alone. `refused` is told `byDigest` where the source reads our copy at the address of a digest
  */
 function originalSourceOf(
   host: Host,
@@ -280,16 +293,18 @@ function originalSourceOf(
   o: {
     pin: boolean
     head: Head | null
-    ours: string
+    paper: PaperRef
     store: ChunkStore
     signal: AbortSignal
     keepReading: () => boolean
     onProgress: (loaded: number) => void
-    refused: (e: RangeRefusal) => void
+    refused: (e: RangeRefusal, byDigest?: boolean) => void
     unproven: (e: RangeRefusal) => () => void
   },
 ): { source: OriginalSource; url: string; proven: ProvenSource | null } {
-  const listed = host.origins?.(ref) ?? null
+  const { head, paper } = o
+  const d = head ? { ref: `${paper.id}v${paper.version ?? head.paper.version}`, sha256: head.original.sha256 } : null
+  const listed = (d ? host.origins?.(d.ref, d.sha256) : host.origins?.(ref)) ?? null
   const common = {
     fetch: host.fetch,
     store: o.store,
@@ -298,14 +313,19 @@ function originalSourceOf(
     onProgress: o.onProgress,
   }
   if (!listed?.length) {
-    const url = o.pin ? o.ours : host.original(ref)
-    return { source: rangeSource({ ...common, url, own: url.startsWith('/'), refused: o.refused }), url, proven: null }
+    const first = o.pin ? null : host.original(ref)
+    // (our copy, after a mismatch or where the original is it: by the head's digest where the host forms that address; a host
+    // that forms none, at the one that names the paper alone, as before)
+    const copy = (o.pin || first?.startsWith('/')) && d && host.copy ? host.copy(d.ref, d.sha256) : null
+    const url = copy ?? first ?? `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`
+    const refused = (e: RangeRefusal) => o.refused(e, copy !== null)
+    return { source: rangeSource({ ...common, url, own: url.startsWith('/'), refused }), url, proven: null }
   }
   const list = o.pin && listed.length > 1 ? listed.slice(1) : listed
   const proven = provenSource({
     ...common,
     origins: list,
-    facts: o.pin && o.head ? { bytes: o.head.original.bytes, chunks: o.head.original.chunks } : null,
+    facts: o.pin && head ? { bytes: head.original.bytes, chunks: head.original.chunks } : null,
     refused: (e) => {
       const tell = e.kind === 'digest' && o.pin ? o.unproven(e) : null
       o.refused(e)
@@ -869,9 +889,10 @@ export function openReader(
         told2 = total
         emit({ i: 'original.progress', t, loaded, total })
       }
-      const refused = (e: RangeRefusal) =>
+      const refused = (e: RangeRefusal, byDigest = false) =>
         emit(
-          e.kind === 'digest'
+          // (a 404 to the address that names the head's digest: those bytes not to be had, never the paper not there)
+          e.kind === 'digest' || (e.kind === 'missing' && byDigest)
             ? { i: 'original.mismatch', t }
             : {
                 i: 'original.failed',
@@ -883,7 +904,7 @@ export function openReader(
       const { source, url, proven } = originalSourceOf(host, ref, {
         pin: spec.pin,
         head,
-        ours: `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`,
+        paper,
         store,
         signal,
         keepReading: () => opened,
