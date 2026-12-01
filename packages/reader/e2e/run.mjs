@@ -1225,20 +1225,17 @@ async function newPage(o = {}) {
     deviceScaleFactor: o.dpr ?? 1,
   })
   const errors = []
-  // (`o.reported`: also the errors the page's window is told of that no script threw, a ResizeObserver loop's among them: every
+  // (every page's errors hold also those its window is told of that no script threw, a ResizeObserver loop's among them: every
   // engine reports that one there, and only WebKit's driver gives it as a page error (told twice there), so that a check reading
-  // them fails alike in each engine. Asked by the checks that read it: a reader opened under a finger where the paper's id does
-  // not fit, and a reader that turns narrow (opened so, or its window narrowed), can still raise one: phoneErrors)
-  if (o.reported) {
-    await context.exposeBinding('__axtReported', (_, message) => {
-      errors.push(String(message))
-    })
-    await context.addInitScript(() =>
-      addEventListener('error', (e) => {
-        if (e.error == null) globalThis.__axtReported?.(e.message)
-      }),
-    )
-  }
+  // them fails alike in each engine, wherever the reader is opened, resized or turned)
+  await context.exposeBinding('__axtReported', (_, message) => {
+    errors.push(String(message))
+  })
+  await context.addInitScript(() =>
+    addEventListener('error', (e) => {
+      if (e.error == null) globalThis.__axtReported?.(e.message)
+    }),
+  )
   await context.route('**/*', async (route) => {
     const req = route.request(),
       url = new URL(req.url())
@@ -9000,13 +8997,12 @@ await check(
 await check(
   'previews: narrow (390 × 844): a tap opens the sheet, a native modal dialog named by its target, the go-to button alone (no search while SEARCH_URL is null), Esc closes it, the go-to button jumps; each number of [1, 2, 3] its own entry',
   async () => {
-    // (the window's errors read in every engine: the reader opened where the paper's id does not fit raised a ResizeObserver
-    // loop in each, which WebKit's driver alone told, §5. Firefox now and then still meets the narrow capsule's at this open:
-    // phoneErrors)
+    // (the window's errors read in every engine, as every page's are: the reader opened where the paper's id does not fit raised
+    // a ResizeObserver loop in each, which WebKit's driver alone told, §5)
     const { page, context, errors } = await chromeLaid(
       's5-links',
       { ui: 'zh-CN' },
-      { viewport: { width: 390, height: 844 }, reported: true },
+      { viewport: { width: 390, height: 844 } },
     )
     try {
       const sheet = () =>
@@ -12148,17 +12144,6 @@ for (const side of ['left', 'right'])
 /** a phone's window: 390 x 844 CSS px at 3 device pixels each, a touch screen and no hover (Chromium's and WebKit's mobile
  *  emulation; Firefox has none, its window the size alone) */
 const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
-/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which every engine raises on the window and
- *  WebKit's driver alone gives as a page error: as the reader opens under a finger where the paper's id does not fit (the lead,
- *  as tall as the id's 44 px area, shrinks to its buttons inside the title's own delivery once the id leaves), and as the reader
- *  turns narrow, opened so or its window narrowed (the narrow capsule's observer made inside the document area's delivery, where
- *  the store's render falls: at a window narrowed in every engine, at the open now and then in Firefox). Not these rows'
- *  subject, and told apart so that every other error still fails them. (The open's first cause, the title's answer rendered
- *  inside its delivery with the mount's observers, is gone: §5) */
-const phoneErrors = (errors) =>
-  browserName === 'webkit'
-    ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
-    : errors
 /** a tablet's: wide enough for both panes side by side (under a finger the document area 720 px or more, §5) */
 const TABLET = { viewport: { width: 1100, height: 800 }, dpr: 2, touch: true }
 /**
@@ -13099,7 +13084,7 @@ if (browserName === 'chromium') {
           assert(r.scalesAfter.right === 1, `not one commit at the lift ${JSON.stringify(out)}`)
           assert(r.held !== null && r.held <= 1, `the point held moved at the commit ${JSON.stringify(out)}`)
           assert(r.blank === 0, `a frame showed no drawn page where one was ${JSON.stringify(out)}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
@@ -13216,7 +13201,7 @@ if (browserName === 'chromium') {
             canvasesDuring: w.canvases.filter((t) => t >= w.second && t < w.lifted).length,
           }
           assert(out.canvasesDuring === 0, `drawn while the fingers moved ${JSON.stringify(out)}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
@@ -13299,7 +13284,7 @@ if (browserName === 'chromium') {
           assert(stepsAfter >= out.movesAfter - 3, `the moves after it not followed ${JSON.stringify(out)}`)
           assert(scales === 1, `not one commit as they lifted ${JSON.stringify(out)}`)
           assert(after === '', `a preview left on the stack ${JSON.stringify(out)}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
@@ -13349,7 +13334,7 @@ if (browserName === 'chromium') {
         assert(stepsAfter >= out.movesAfter - 3, `the moves after it not followed ${JSON.stringify(out)}`)
         assert(scales === 1, `not one commit as they lifted ${JSON.stringify(out)}`)
         assert(after === '', `a preview left on the stack ${JSON.stringify(out)}`)
-        assert(!phoneErrors(errors).filter((e) => !/status of 404/.test(e)).length, phoneErrors(errors).join('; '))
+        assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
         return out
       } finally {
         delete modes[seg]
@@ -13374,7 +13359,7 @@ if (browserName === 'chromium') {
         const w = await page.evaluate(() => window.__pw)
         const out = { target, scales: w.scales.filter((s) => s.side === 'right').length, after: await stackLeft(page) }
         assert(out.scales === 1 && out.after === '', `the preview outlived its cancelled touch ${JSON.stringify(out)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return out
       } finally {
         await context.close()
@@ -13412,7 +13397,7 @@ if (browserName === 'chromium') {
         const w = await page.evaluate(() => window.__pw)
         const out = { stuck, scales: w.scales.filter((s) => s.side === 'right').length, after: await stackLeft(page) }
         assert(out.scales === 1 && out.after === '', `the preview outlived its fingers ${JSON.stringify(out)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return out
       } finally {
         await context.close()
@@ -13634,7 +13619,7 @@ if (browserName !== 'firefox') {
             `the block not in the pane's middle ${JSON.stringify(out)}`,
           )
           assert(v.vv === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
@@ -13665,7 +13650,7 @@ if (browserName !== 'firefox') {
             zoom: v.zoom,
             coarse: v.coarse,
           }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -13707,7 +13692,7 @@ if (browserName !== 'firefox') {
         }
         const wrong = rows.filter((r) => Math.abs(r.scale - r.want) > 0.002 || r.left < 0 || r.right < 0)
         assert(!wrong.length, `not fitted again ${JSON.stringify(rows)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return rows
       } finally {
         await context.close()
@@ -13791,7 +13776,7 @@ if (browserName !== 'firefox') {
           `not committed once ${JSON.stringify(out)}`,
         )
         assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return out
       } finally {
         await context.close()
@@ -13885,7 +13870,7 @@ if (browserName !== 'firefox') {
           !cdp || during[0]?.element?.includes('touchend'),
           `the touch's element read no follower ${JSON.stringify(out)}`,
         )
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return out
       } finally {
         await context.close()
@@ -13940,7 +13925,7 @@ if (browserName === 'chromium') {
         const out = { before: [v0.scale, v0.zoom], after: [v1.scale, v1.zoom], vv: v1.vv }
         assert(v0.zoom === 'text-width' && v1.zoom === 'text-width', `the fit not kept ${JSON.stringify(out)}`)
         assert(v1.scale === v0.scale && v1.vv === 1, `zoomed ${JSON.stringify(out)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return out
       } finally {
         await context.close()
@@ -13971,7 +13956,7 @@ if (browserName === 'chromium') {
         const ms = Date.now() - t0
         await page.waitForTimeout(900)
         const after = await blankEdges(page, v.pane)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
         return { from: +v.scale.toFixed(4), to: await scaleOf(page), before, during, shotMs: ms, after }
       } finally {
         await context.close()
@@ -14009,7 +13994,7 @@ if (browserName === 'chromium') {
           const v = await fitView(page)
           const out = { target, s0, s1: v.scale, zoom: v.zoom }
           assert(v.scale > s0 + 0.01, `the double tap lost ${JSON.stringify(out)}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
@@ -14084,7 +14069,7 @@ if (browserName === 'chromium')
               firstLaid: p['at.firstLaid'] ?? null,
               sinceOpen: Math.round(open - t0),
             }
-            assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+            assert(!errors.length, errors.join('; '))
           } finally {
             await context.close()
           }
@@ -14157,7 +14142,7 @@ await check(
         by['10'] === by['18'] && by['100'] === by['188'],
         `the pill's width moved within a count ${JSON.stringify(by)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14224,7 +14209,7 @@ await check(
           rows.push(r)
           if (r.back !== 1 || r.of !== 1 || r.height > 30.5 || r.over > 0) wrong.push(r)
         }
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -14318,7 +14303,7 @@ if (browserName !== 'firefox')
           await page.waitForTimeout(400)
           const search = await fieldDrawn(page, '#pop-options-language .search', '.search-field')
           out[name] = { field, search }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -14565,7 +14550,7 @@ await check(
           wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
         for (const want of ['Home', words.contents, words.options])
           if (!b.controls.some((c) => c.name === want)) wrong.push(`${width}: ${want} not drawn`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -14601,7 +14586,7 @@ await check(
         ]
         if (JSON.stringify(b.segments) !== JSON.stringify(want))
           wrong.push(`${width}: the switch's segments ${JSON.stringify(b.segments)}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -14742,7 +14727,7 @@ await check(
         !after.open && !after.sheet && !after.preview && after.n === before.n && after.page === before.page,
         `the tap acted on the page ${JSON.stringify(out)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14799,7 +14784,7 @@ await check(
         !after.sheet && !after.menus && after.n === opened.n && after.page === opened.page,
         `the tap acted on the page ${JSON.stringify(out)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14837,7 +14822,7 @@ await check(
       )
       const out = { list, after }
       assert(!after.open && after.target !== 'de' && after.focus, `${JSON.stringify(out)}`)
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14868,7 +14853,7 @@ await check(
         targets.rows.every((h) => h === 34),
         `the rows ${JSON.stringify(targets.rows)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14905,7 +14890,7 @@ await check(
               c.box[1] < a.box[1] + a.box[3]
             )
               wrong.push(`${width}: ${a.name} over ${c.name}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -14948,7 +14933,7 @@ await check(
         names: names.options,
       }
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -14998,7 +14983,7 @@ await check(
         sheets.length === 1 && sheets[0].id === 'pop-options-language' && sheets[0].modal,
         `the action's list ${JSON.stringify(out)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -15070,7 +15055,7 @@ await check(
         }
       }
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return rows.map((r) => `${r.joined ? 'back+' : ''}${r.text}`)
     } finally {
       await context.close()
@@ -15091,7 +15076,7 @@ await check(
         await page.evaluate(() => window.__c.emit({ type: 'page', side: 'right', page: 10, pages: 15 }))
         await page.waitForTimeout(150)
         out[name] = await page.locator('.pane[data-side="right"] .pill').ariaSnapshot()
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -15115,7 +15100,7 @@ await check(
       await page.waitForTimeout(150)
       const d = await pillDrawn(page)
       assert(d.controls.length === 3 && d.focusable.length === 3 && d.text === '/15', JSON.stringify(d))
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return d
     } finally {
       await context.close()
@@ -15179,7 +15164,7 @@ await check(
         live.live && live.reaches && live.hit && live.hit[2] >= 44 && live.hit[3] >= 44,
         `not a 44 px handle ${JSON.stringify(out)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -15357,7 +15342,7 @@ await check(
             if (rule === 'extension' && (v.segments.length !== 3 || !v.told))
               wrong.push(`${at}: the switch ${v.segments.join(', ')}, the words ${v.told}`)
           }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -15381,7 +15366,7 @@ await check(
         if (v.coarse) wrong.push(`${width}: a coarse pointer`)
         if (width < 840 ? !oneOfTranslation(v) : !twoPanes(v))
           wrong.push(`${width}: ${v.narrow ? 'one pane' : 'two panes'}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -15533,7 +15518,7 @@ await check(
           if (!l.hit) wrong.push(`${name}: ${l.name} not hit`)
         }
         if (h.over.length) wrong.push(`${name}: over a neighbour's ${h.over.join('; ')}`)
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -15577,7 +15562,7 @@ await check(
             window: second[1],
             steady: first[0] === second[0] && first[1] === second[1],
           }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -15621,7 +15606,7 @@ await check(
       const out = { upright: { at: upright.at.right, scale: upright.scale }, rounds }
       assert(upright.coarse && oneOfTranslation(upright) && upright.at.right, `upright ${JSON.stringify(out)}`)
       assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -15842,7 +15827,7 @@ await check(
           !!taller.at.right && Math.abs(taller.at.right.end - taller.at.right.top) <= 1,
           `${who}: the view left the paper's end ${JSON.stringify(out)}`,
         )
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -15927,7 +15912,7 @@ await check(
         back.zoom === 'text-width' && Math.abs(back.scale - fit(back)) <= 0.002,
         `back: not the text's fit ${JSON.stringify(out)}`,
       )
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -15951,7 +15936,7 @@ await check(
           bytes: objects.reduce((a, o) => a + o.bytes, 0),
           firstPart: objects.filter((o) => o.digest === firstPart).map((o) => o.bytes),
         }
-        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        assert(!errors.length, errors.join('; '))
       } finally {
         await context.close()
       }
@@ -16065,7 +16050,7 @@ await check(
               )
                 wrong.push(`${at}: ${a.name} over ${c.name}`)
           if (b.over > 0) wrong.push(`${at}: the bar overflows by ${b.over}`)
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -16166,7 +16151,7 @@ await check(
                   wrong.push(`${who} ${width}: ${a.name} over ${c.name} ${a.box} ${c.box}`)
           }
           out[who] = { widths, id: shown }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
         } finally {
           await context.close()
         }
@@ -16182,6 +16167,94 @@ await check(
       s.from = Math.min(s.from, Number(width))
       s.to = Math.max(s.to, Number(width))
     }
+    assert(!wrong.length, `${JSON.stringify(by)} ${JSON.stringify(out)}`)
+    return out
+  },
+)
+
+// (the window's errors, read in every engine as every page's are, through what changes the chrome's sizes, step by step, the
+// step that raised one named: a ResizeObserver loop is a notice the browser could not deliver in its frame, told on the window,
+// which a callback raises that changes a box no deeper than the boxes its delivery reported, or that begins an observation
+// inside a delivery (§5))
+await check(
+  `observers: no ResizeObserver loop on the window under a finger and under a mouse, by both hosts' rules: the open at a phone's width, every eighth width from 320 to 1400 px and back, the narrow change in one step both ways, a phone turned from 393 x 760 to 734 x 340 and back, the contents opened and closed narrow and wide, a capsule's long words under a window narrowed and widened (${browserName})`,
+  async () => {
+    const out = {},
+      wrong = []
+    for (const touch of [true, false])
+      for (const [host, parts] of [
+        ['extension', { ui: 'zh-CN' }],
+        ['website', SITE_PARTS],
+      ]) {
+        const who = `${touch ? 'finger' : 'mouse'}, ${host}`
+        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(393, 760, touch))
+        let steps = 0,
+          told = 0
+        const step = async (what, act) => {
+          await act()
+          await frames(page, 4)
+          steps++
+          if (errors.length > told) wrong.push({ who, what, errors: errors.slice(told) })
+          told = errors.length
+        }
+        const size = (width, height) => page.setViewportSize({ width, height })
+        const contents = () => page.locator('button[aria-controls="axt-contents"]').click()
+        try {
+          await step('the open at 393 x 760', () => page.waitForTimeout(300))
+          for (let width = 320; width <= 1400; width += 8) await step(`${width} widening`, () => size(width, 760))
+          for (let width = 1400; width >= 320; width -= 8) await step(`${width} narrowing`, () => size(width, 760))
+          for (const [width, height] of [
+            [1400, 900],
+            [393, 760],
+            [1400, 900],
+          ])
+            await step(`one step to ${width} x ${height}`, () => size(width, height))
+          for (const [width, height] of [
+            [393, 760],
+            [734, 340],
+            [393, 760],
+          ])
+            await step(`turned to ${width} x ${height}`, () => size(width, height))
+          for (const [width, height] of [
+            [393, 760],
+            [734, 340],
+            [1000, 700],
+            [1400, 900],
+          ]) {
+            await step(`${width} x ${height}`, () => size(width, height))
+            await step(`the contents opened at ${width} x ${height}`, contents)
+            await step(`the contents closed at ${width} x ${height}`, contents)
+          }
+          // (a capsule whose words wrap at a narrow window and not at a wide one, the window narrowed and widened under it: its
+          // motion fits it to the room again, one line or wrapped, as the room changes)
+          if (host === 'extension') {
+            await step('a long toast at 1400 x 900', () =>
+              page.evaluate(() =>
+                window.__c.controller.toast({
+                  words:
+                    'Words of our own, long enough to wrap in the capsule at a phone’s width and to stand on one line at a desk’s',
+                  ms: 120_000,
+                }),
+              ),
+            )
+            for (let width = 1400; width >= 320; width -= 8)
+              await step(`${width} narrowing under the toast`, () => size(width, 900))
+            for (let width = 320; width <= 1400; width += 8)
+              await step(`${width} widening under the toast`, () => size(width, 900))
+          }
+          await step('at rest', () => page.waitForTimeout(300))
+          out[who] = { steps, errors: errors.length }
+        } finally {
+          await context.close()
+        }
+      }
+    // (by pointer and host: how many steps raised one, the first eight whole)
+    const by = {}
+    for (const w of wrong) {
+      by[w.who] ??= []
+      by[w.who].push(`${w.what}: ${w.errors.join('; ')}`)
+    }
+    for (const k of Object.keys(by)) by[k] = { steps: by[k].length, first: by[k].slice(0, 8) }
     assert(!wrong.length, `${JSON.stringify(by)} ${JSON.stringify(out)}`)
     return out
   },
@@ -16253,7 +16326,7 @@ await check(
         assert(r.rows > 0 && r.reached === r.rows, `${name}: a row out of reach ${JSON.stringify(out)}`)
         assert(r.backdrop && !open, `${name}: the backdrop ${JSON.stringify(out)}`)
       }
-      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      assert(!errors.length, errors.join('; '))
       return out
     } finally {
       await context.close()
@@ -16285,7 +16358,7 @@ if (browserName !== 'firefox')
           const v = await sidewaysView(opened.page)
           const f = await fitView(opened.page)
           first = { panes: [v.left, v.right], height: f.pane.height, open: reading(f, f.pane.height) }
-          assert(!phoneErrors(opened.errors).length, phoneErrors(opened.errors).join('; '))
+          assert(!opened.errors.length, opened.errors.join('; '))
         } finally {
           await opened.context.close()
         }
@@ -16307,7 +16380,7 @@ if (browserName !== 'firefox')
             turned: { ...reading(v1, v1.pane.height), zoom: v1.zoom },
             tapped: { ...reading(v2, v2.pane.height), zoom: v2.zoom, at: [Math.round(x), Math.round(y)] },
           }
-          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          assert(!errors.length, errors.join('; '))
           return out
         } finally {
           await context.close()
