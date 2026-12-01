@@ -14244,8 +14244,11 @@ await check(
       const after = await where()
       const out = { before, after }
       assert(before && before.page > 20, `not at the paper's end ${JSON.stringify(out)}`)
+      // (within a CSS pixel at the scale landed, in PDF units: WebKit's scroll holds whole pixels, 1.2 pt at 0.625)
       assert(
-        after?.page === 1 && Math.abs(after.top - before.top) < 1 && after.zoom === 'page-width',
+        after?.page === 1 &&
+          Math.abs(after.top - before.top) <= 72 / 96 / after.scale + 1e-6 &&
+          after.zoom === 'page-width',
         `not at the top kept ${JSON.stringify(out)}`,
       )
       assert(!errors.length, errors.join('; '))
