@@ -705,6 +705,31 @@ const CASES: [string, PolicyIssue, (p: Policy) => unknown][] = [
     },
   ],
   [
+    'a fast producer missing (a check of ours reports it, not a type)',
+    { path: ['default', 'fast'], code: 'missing', params: {} },
+    (p) => {
+      delete loose(p.default).fast
+      return p
+    },
+  ],
+  [
+    'a request shape missing (an enum reports it, not a type)',
+    { path: ['models', 0, 'shape'], code: 'missing', params: {} },
+    (p) => {
+      delete loose(p.models[0]).shape
+      return p
+    },
+  ],
+  [
+    "a limit's window missing, in a list",
+    { path: ['groups', 0, 'limits', 0, 'per'], code: 'missing', params: {} },
+    (p) => {
+      p.groups = [{ id: 'g', provider: 'anthropic', limits: [{ per: 'day', requests: 1 }], verified: true }]
+      delete loose(p.groups[0]?.limits[0]).per
+      return p
+    },
+  ],
+  [
     'a count that is not whole',
     { path: ['version'], code: 'not-an-integer', params: {} },
     (p) => {
@@ -994,6 +1019,16 @@ describe("the schema library's issues, mapped onto the codes in one place: shape
     const doc = { models: [{ x: 1 }] }
     for (const i of outside)
       expect(shapeIssuesOf(doc, i), i.code).toEqual([{ path: at, code: 'unmapped', params: { kind: i.code } }])
+  })
+  it('reports a field the input lacks as `missing`, whatever kind the library reports for it', () => {
+    const doc = { models: [{}] }
+    const kinds: z.core.$ZodIssue[] = [
+      { code: 'invalid_value', values: ['a', 'b'], path: at, message: 'm' },
+      { code: 'custom', params: { code: 'not-a-producer' }, path: at, message: 'm' },
+      { code: 'invalid_type', expected: 'string', path: at, message: 'm' },
+      { code: 'not_multiple_of', divisor: 2, path: at, message: 'm' },
+    ]
+    for (const i of kinds) expect(shapeIssuesOf(doc, i), i.code).toEqual([{ path: at, code: 'missing', params: {} }])
   })
   it('gives each unknown key its own issue, its path ending in the key', () => {
     expect(
