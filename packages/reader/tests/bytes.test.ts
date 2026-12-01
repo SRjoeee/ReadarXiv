@@ -244,6 +244,33 @@ describe('the byte store and the ranged source', () => {
     expect(await late.prove({ bytes: A.length, chunks: chunkDigests(A) })).toBe(false)
     expect(late.refusal?.kind).toBe('digest')
   })
+  it("holds a chunk another source of the same object left in the store to the head's digests before it is given: a re-open at the same address never hands on what the refused source read", async () => {
+    const other = A.slice()
+    other[3 * CHUNK + 5] = (other[3 * CHUNK + 5] as number) ^ 1
+    const s = rangedServer(new Map([['/api/v2/o/arxiv/x.pdf', { bytes: other, etag: '"a1"' }]]))
+    const store = chunkStore()
+    const head = { bytes: A.length, chunks: chunkDigests(A) }
+    // (a source read chunks 0 and 3 before the head was read, then the head refused it: its chunk 3 held in the store)
+    const first = own(s.fetch, { store })
+    await first.read(0, CHUNK)
+    await first.read(3 * CHUNK, 4 * CHUNK)
+    expect(await first.prove(head)).toBe(false)
+    // the re-open at the same address (a host whose original is our copy): chunk 3 taken from the store before the head is
+    // given to it, found at the proof
+    const again = own(s.fetch, { store })
+    await again.read(0, CHUNK)
+    await again.read(3 * CHUNK, 4 * CHUNK)
+    expect(await again.prove(head)).toBe(false)
+    // and after it: refused before it is given
+    const refused: string[] = []
+    const after = own(s.fetch, { store, refused: (e: RangeRefusal) => refused.push(e.kind) })
+    await after.read(0, CHUNK)
+    expect(await after.prove(head)).toBe(true)
+    await expect(after.read(3 * CHUNK, 4 * CHUNK)).rejects.toMatchObject({ kind: 'digest' })
+    expect(refused).toEqual(['digest'])
+    // (each source asked chunk 0 alone: chunk 3 came from the store)
+    expect(s.asks.filter((a) => a.range[0] === 3 * CHUNK)).toHaveLength(1)
+  })
   it('holds a chunk read again, after the store let it go, to the digest the head names, else to the one first read', async () => {
     // (arXiv's server answers no entity-tag: a chunk asked again is the same object's by its length alone)
     const other = A.slice()
