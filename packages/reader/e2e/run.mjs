@@ -16012,7 +16012,8 @@ const idPast = (page) =>
   page.evaluate(() => {
     const id = document.querySelector('header.bar [data-arxiv]'),
       own = id?.parentElement
-    if (!id || !own || !id.getClientRects().length) return 0
+    // (drawn: an id the lead cannot hold keeps its box, unseen)
+    if (!id || !own || !id.getClientRects().length || getComputedStyle(id).visibility === 'hidden') return 0
     const r = id.getBoundingClientRect(),
       b = own.getBoundingClientRect()
     const end = r.right + Number.parseFloat(getComputedStyle(id).marginRight),
@@ -16087,8 +16088,10 @@ const barRoom = (page) =>
         })
       const id = bar.querySelector('[data-arxiv]'),
         own = id?.parentElement
+      // (drawn: an id the lead cannot hold keeps its box, unseen)
+      const shown = !!id?.getClientRects().length && getComputedStyle(id).visibility !== 'hidden'
       let past = 0
-      if (id && own && id.getClientRects().length) {
+      if (id && own && shown) {
         const end = id.getBoundingClientRect().right + Number.parseFloat(getComputedStyle(id).marginRight),
           room = own.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
         past = Math.max(0, Math.round((end - room) * 100) / 100)
@@ -16097,7 +16100,7 @@ const barRoom = (page) =>
         controls,
         past,
         over: bar.scrollWidth - bar.clientWidth,
-        id: !!id?.getClientRects().length,
+        id: shown,
         mark: own?.getAttribute('data-cramped') ?? null,
       }
     }
@@ -16175,79 +16178,116 @@ await check(
 // (the window's errors, read in every engine as every page's are, through what changes the chrome's sizes, step by step, the
 // step that raised one named: a ResizeObserver loop is a notice the browser could not deliver in its frame, told on the window,
 // which a callback raises that changes a box no deeper than the boxes its delivery reported, or that begins an observation
-// inside a delivery (§5))
+// inside a delivery (§5). Every 40th width crosses each width the chrome changes at, both ways (the narrow window's 720 and
+// 840, the bar's 900, 500, 400 and 360, where the id leaves, where a capsule's words wrap); one page a pointer, each host's
+// rule under one of them: the row is the hosted job's to hold within its time)
+const OBSERVER_STEP = 40
 await check(
-  `observers: no ResizeObserver loop on the window under a finger and under a mouse, by both hosts' rules: the open at a phone's width, every eighth width from 320 to 1400 px and back, the narrow change in one step both ways, a phone turned from 393 x 760 to 734 x 340 and back, the contents opened and closed narrow and wide, a capsule's long words under a window narrowed and widened (${browserName})`,
+  `observers: no ResizeObserver loop on the window under a finger by the extension's rule and under a mouse by the website's: the open at a phone's width, every 40th width from 320 to 1400 px and back, the narrow change in one step both ways, a phone turned from 393 x 760 to 734 x 340 and back, the contents opened and closed narrow and wide, the paper's id alone widened past its room and narrowed again, a capsule's long words under a window narrowed and widened (${browserName})`,
   async () => {
     const out = {},
       wrong = []
-    for (const touch of [true, false])
-      for (const [host, parts] of [
-        ['extension', { ui: 'zh-CN' }],
-        ['website', SITE_PARTS],
-      ]) {
-        const who = `${touch ? 'finger' : 'mouse'}, ${host}`
-        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(393, 760, touch))
-        let steps = 0,
-          told = 0
-        const step = async (what, act) => {
-          await act()
-          await frames(page, 4)
-          steps++
-          if (errors.length > told) wrong.push({ who, what, errors: errors.slice(told) })
-          told = errors.length
-        }
-        const size = (width, height) => page.setViewportSize({ width, height })
-        const contents = () => page.locator('button[aria-controls="axt-contents"]').click()
-        try {
-          await step('the open at 393 x 760', () => page.waitForTimeout(300))
-          for (let width = 320; width <= 1400; width += 8) await step(`${width} widening`, () => size(width, 760))
-          for (let width = 1400; width >= 320; width -= 8) await step(`${width} narrowing`, () => size(width, 760))
-          for (const [width, height] of [
-            [1400, 900],
-            [393, 760],
-            [1400, 900],
-          ])
-            await step(`one step to ${width} x ${height}`, () => size(width, height))
-          for (const [width, height] of [
-            [393, 760],
-            [734, 340],
-            [393, 760],
-          ])
-            await step(`turned to ${width} x ${height}`, () => size(width, height))
-          for (const [width, height] of [
-            [393, 760],
-            [734, 340],
-            [1000, 700],
-            [1400, 900],
-          ]) {
-            await step(`${width} x ${height}`, () => size(width, height))
-            await step(`the contents opened at ${width} x ${height}`, contents)
-            await step(`the contents closed at ${width} x ${height}`, contents)
-          }
-          // (a capsule whose words wrap at a narrow window and not at a wide one, the window narrowed and widened under it: its
-          // motion fits it to the room again, one line or wrapped, as the room changes)
-          if (host === 'extension') {
-            await step('a long toast at 1400 x 900', () =>
-              page.evaluate(() =>
-                window.__c.controller.toast({
-                  words:
-                    'Words of our own, long enough to wrap in the capsule at a phone’s width and to stand on one line at a desk’s',
-                  ms: 120_000,
-                }),
-              ),
-            )
-            for (let width = 1400; width >= 320; width -= 8)
-              await step(`${width} narrowing under the toast`, () => size(width, 900))
-            for (let width = 320; width <= 1400; width += 8)
-              await step(`${width} widening under the toast`, () => size(width, 900))
-          }
-          await step('at rest', () => page.waitForTimeout(300))
-          out[who] = { steps, errors: errors.length }
-        } finally {
-          await context.close()
-        }
+    for (const [touch, host, parts] of [
+      [true, 'extension', { ui: 'zh-CN' }],
+      [false, 'website', SITE_PARTS],
+    ]) {
+      const who = `${touch ? 'finger' : 'mouse'}, ${host}`
+      const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(393, 760, touch))
+      let steps = 0,
+        told = 0
+      const step = async (what, act) => {
+        await act()
+        await frames(page, 3)
+        steps++
+        if (errors.length > told) wrong.push({ who, what, errors: errors.slice(told) })
+        told = errors.length
       }
+      const size = (width, height) => page.setViewportSize({ width, height })
+      const contents = () => page.locator('button[aria-controls="axt-contents"]').click()
+      const cramped = () => page.evaluate(() => !!document.querySelector('header.bar .paper-title[data-cramped]'))
+      // (the id alone widened, as a face of its own that comes late widens it, and narrowed again)
+      const idWider = (on) =>
+        page.evaluate((on) => {
+          document.getElementById('axt-id-wider')?.remove()
+          if (on)
+            document.head.append(
+              Object.assign(document.createElement('style'), {
+                id: 'axt-id-wider',
+                textContent: 'header.bar [data-arxiv] { letter-spacing: 4px }',
+              }),
+            )
+        }, on)
+      try {
+        await step('the open at 393 x 760', () => page.waitForTimeout(300))
+        for (let width = 320; width <= 1400; width += OBSERVER_STEP)
+          await step(`${width} widening`, () => size(width, 760))
+        // (the widest width the id leaves at, narrowing: it last fit one step wider)
+        let fits = null
+        for (let width = 1400; width >= 320; width -= OBSERVER_STEP) {
+          await step(`${width} narrowing`, () => size(width, 760))
+          if (fits === null && (await cramped())) fits = width + OBSERVER_STEP
+        }
+        for (const [width, height] of [
+          [1400, 900],
+          [393, 760],
+          [1400, 900],
+        ])
+          await step(`one step to ${width} x ${height}`, () => size(width, height))
+        for (const [width, height] of [
+          [393, 760],
+          [734, 340],
+          [393, 760],
+        ])
+          await step(`turned to ${width} x ${height}`, () => size(width, height))
+        for (const [width, height] of [
+          [393, 760],
+          [734, 340],
+          [1000, 700],
+          [1400, 900],
+        ]) {
+          await step(`${width} x ${height}`, () => size(width, height))
+          await step(`the contents opened at ${width} x ${height}`, contents)
+          await step(`the contents closed at ${width} x ${height}`, contents)
+        }
+        // (at the width the id last fit, the id alone widened past its room: the title's answer is given in a delivery of the
+        // id alone, and must change no box it reported, the id's own included; then narrowed again)
+        if (fits !== null) {
+          // (the page settled first: a frame that reports a shallower box with the id lets the id go in that same delivery)
+          await step(`${fits} x 760, where the id last fit`, async () => {
+            await size(fits, 760)
+            await page.waitForTimeout(1000)
+          })
+          const shown = !(await cramped())
+          await step(`the id alone widened at ${fits} px`, () => idWider(true))
+          const left = await cramped()
+          await step(`the id alone narrowed again at ${fits} px`, () => idWider(false))
+          out[`${who} id`] = { at: fits, shown, left, back: !(await cramped()) }
+          if (!shown || !left)
+            wrong.push({ who, what: `the id at ${fits} px`, errors: [JSON.stringify(out[`${who} id`])] })
+        } else wrong.push({ who, what: 'narrowing', errors: ['the id never left'] })
+        // (a capsule whose words wrap at a narrow window and not at a wide one, the window narrowed and widened under it: its
+        // motion fits it to the room again, one line or wrapped, as the room changes)
+        if (host === 'extension') {
+          await step('a long toast at 1400 x 900', () =>
+            page.evaluate(() =>
+              window.__c.controller.toast({
+                words:
+                  'Words of our own, long enough to wrap in the capsule at a phone’s width and to stand on one line at a desk’s',
+                ms: 120_000,
+              }),
+            ),
+          )
+          for (let width = 1400; width >= 320; width -= OBSERVER_STEP)
+            await step(`${width} narrowing under the toast`, () => size(width, 900))
+          for (let width = 320; width <= 1400; width += OBSERVER_STEP)
+            await step(`${width} widening under the toast`, () => size(width, 900))
+        }
+        await step('at rest', () => page.waitForTimeout(300))
+        out[who] = { steps, errors: errors.length }
+      } finally {
+        await context.close()
+      }
+    }
     // (by pointer and host: how many steps raised one, the first eight whole)
     const by = {}
     for (const w of wrong) {
