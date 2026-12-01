@@ -9,9 +9,10 @@
 //
 // An address (a link's) is read as it means its characters: its escapes decoded once, by the URL's percent-decoding (format's
 // decodedAddress: a character it escapes, a DOI's `<`, `>` or slash, is that character; an escape escaped stays one escape), then
-// read as a text is, but that a DOI in it runs to white space (a source's delimiters round a DOI are, in an address, characters
-// it escaped: a SICI DOI's `<…>`). An address with a malformed escape (a `%` without two hexadecimal digits, or bytes that are
-// not UTF-8) names no id: what it means is not told, and no reading of it is a guess.
+// read as a text is, but that a DOI in it is its characters to white space: a source's delimiters round a DOI are, in an address,
+// characters it escaped (a SICI DOI's `<…>`), and an address holds no sentence, so no punctuation at its end is cut as a
+// sentence's (a `)` it escapes or holds is the DOI's). An address with a malformed escape (a `%` without two hexadecimal digits,
+// or bytes that are not UTF-8) names no id: what it means is not told, and no reading of it is a guess.
 import { arxivIdAt, arxivIdOf, decodedAddress } from '@readarxiv/format/cites'
 
 export { arxivIdOf }
@@ -20,7 +21,7 @@ export { arxivIdOf }
  *  `pdf/` (any host, `abs/` alone too) */
 const ARXIV_PREFIX = /arxiv:\s*|arxiv\.org\/(?:abs|pdf)\/|abs\//gi
 const DOI = /10\.\d{4,9}\/[^\s"<>{}]+/g
-/** a DOI in an address, its escapes decoded: its suffix runs to white space */
+/** a DOI in an address, its escapes decoded: its suffix runs to white space, its end its own */
 const ADDRESS_DOI = /10\.\d{4,9}\/\S+/g
 const DOI_TAIL = /[.,;:)\]]+$/
 const ARXIV_DOI = /^10\.48550\/arxiv\.(.+)$/i
@@ -46,18 +47,19 @@ export function doiOf(doi: string): { arxiv: string } | { doi: string } {
 export function idsIn(texts: readonly string[], addresses: readonly string[] = []): { arxiv: string[]; doi: string[] } {
   const arxiv = new Set<string>()
   const doi = new Set<string>()
-  const read = (s: string, dois: RegExp) => {
+  // (a text's DOI with its trailing sentence punctuation off; an address's whole)
+  const read = (s: string, dois: RegExp, prose: boolean) => {
     arxivIdsOf(s, arxiv)
     for (const m of s.matchAll(dois)) {
-      const d = doiOf(m[0].replace(DOI_TAIL, ''))
+      const d = doiOf(prose ? m[0].replace(DOI_TAIL, '') : m[0])
       if ('arxiv' in d) arxiv.add(d.arxiv)
       else doi.add(d.doi)
     }
   }
-  for (const s of texts) read(s, DOI)
+  for (const s of texts) read(s, DOI, true)
   for (const a of addresses) {
     const s = decodedAddress(a)
-    if (s !== null) read(s, ADDRESS_DOI)
+    if (s !== null) read(s, ADDRESS_DOI, false)
   }
   return { arxiv: [...arxiv].sort(), doi: [...doi].sort() }
 }

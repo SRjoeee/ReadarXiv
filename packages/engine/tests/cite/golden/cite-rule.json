@@ -1,5 +1,5 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 69 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 70 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
   "000000000000000000000000000000000000000f",
@@ -299,6 +299,13 @@
   {
    "unit": "0000000000000000000000000000000000000000000000000000000000000045",
    "text": "E. Elm. Course on knots. arXiv:math/0601069."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000046",
+   "text": "F. Fern. Notes on vanes. Wind Letters 7 (2004).",
+   "urls": [
+    "https://doi.org/10.1000/vanes.70%29"
+   ]
   }
  ],
  "records": [
@@ -1859,6 +1866,40 @@
     {
      "authorId": null,
      "name": "Eli Elm"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000043",
+   "title": "Weather Vanes, Revisited",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1066,
+    "DOI": "10.1000/vanes.70)"
+   },
+   "abstract": "An abstract of our own for Weather Vanes, Revisited.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Fay Fern"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000044",
+   "title": "Iron Weather Vanes",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1067,
+    "DOI": "10.1000/vanes.70"
+   },
+   "abstract": "An abstract of our own for Iron Weather Vanes.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Fay Fern"
     }
    ]
   }

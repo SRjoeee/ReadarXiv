@@ -47,7 +47,7 @@ import { recordIdsOf, type S2Record, s2IdOf } from './s2.ts'
 /** the rule's version: moved whenever what it ties moves, with its golden (tests/cite/golden.test.ts) */
 export const CITE_RULE = 5
 /** the SHA-256 of the canonical JSON of what the rule ties over its golden input (tests/cite/golden/cite-rule.json) */
-export const CITE_RULE_DIGEST = '0d1269bdf190e66ecb0158f33cb6d5f733fe4add0455fe00f53dec89138daf8c'
+export const CITE_RULE_DIGEST = '4e362098e49d4113389803a8d66a6fe2253fd426722fda6e1bede815f6540fcc'
 
 /** a provider's record as the rule reads it: Semantic Scholar's as asked; arXiv's entry in the same shape (its paperId
  *  `ARXIV:<id>`, the id its one external id) with `from: 'arxiv'`. A record naming no provider is Semantic Scholar's */

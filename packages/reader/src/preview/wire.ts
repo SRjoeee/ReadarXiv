@@ -103,34 +103,32 @@ export function labelOf(t: Target, m: Placed | null, unit: Unit | null, fallback
       return /^\(?[\w.-]+\)?$/.test(fallback) ? P.equation(fallback.replace(/^\(|\)$/g, '')) : fallback
   }
 }
-/** whether an address is arXiv's abstract or PDF page of a paper of that id (any version): the address's id equal to the cite's,
- *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, `.pdf` after it) and as the citation rule reads an id in an
- *  address (format's one reading: the address's escapes decoded once, none where one is malformed; arXiv's grammar, a version
- *  dropped, an old-style id's subject class dropped as the cite's is: `math.AG/0211159` is `math/0211159`) */
-export function namesArxiv(url: string, id: string): boolean {
+/** what an address names as arXiv's abstract or PDF page (`/abs/<…>`, `/pdf/<…>`, a closing slash and `.pdf` off), read as the
+ *  citation rule reads an address (format's one reading: its escapes decoded once, none where one is malformed anywhere in it);
+ *  null where it is no page of arXiv's. The one reading of such an address, for what previews and for the id it names */
+function arxivPageOf(url: string): string | null {
   let u: URL
   try {
     u = new URL(url)
   } catch {
-    return false
+    return null
   }
-  if (!/^(www\.|export\.)?arxiv\.org$/i.test(u.hostname)) return false
-  // (an address with a malformed escape anywhere names no id, as the rule reads it)
+  if (!/^(www\.|export\.)?arxiv\.org$/i.test(u.hostname)) return null
   const path = decodedAddress(url) === null ? null : decodedAddress(u.pathname)
-  if (path === null) return false
+  if (path === null) return null
   const page = path.replace(/\/$/, '').replace(/\.pdf$/i, '')
-  for (const at of ['/abs/', '/pdf/']) if (page.startsWith(at)) return arxivIdOf(page.slice(at.length)) === id
-  return false
+  for (const at of ['/abs/', '/pdf/']) if (page.startsWith(at) && page.length > at.length) return page.slice(at.length)
+  return null
+}
+/** whether an address is arXiv's abstract or PDF page of a paper of that id (any version): the page's id, by the one reading of an
+ *  arXiv id (arXiv's grammar, a version dropped, an old-style id's subject class dropped as the cite's is: `math.AG/0211159` is
+ *  `math/0211159`), equal to the cite's */
+export function namesArxiv(url: string, id: string): boolean {
+  const page = arxivPageOf(url)
+  return page !== null && arxivIdOf(page) === id
 }
 /** an address arXiv's abstract or PDF page, of some paper: what a link out must be to preview */
-const isArxivPage = (url: string): boolean => {
-  try {
-    const u = new URL(url)
-    return /^(www\.|export\.)?arxiv\.org$/i.test(u.hostname) && /^\/(abs|pdf)\/./.test(u.pathname)
-  } catch {
-    return false
-  }
-}
+const isArxivPage = (url: string): boolean => arxivPageOf(url) !== null
 const sameUrl = (a: string, b: string): boolean => {
   try {
     return new URL(a).href === new URL(b).href

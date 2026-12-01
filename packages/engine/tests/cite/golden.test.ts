@@ -1,4 +1,4 @@
-// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 69 references and records of our own (Semantic
+// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 70 references and records of our own (Semantic
 // Scholar's, and arXiv's where a record names `from`), one group a row of the rule (golden/cite-rule.json), as canonical JSON,
 // its SHA-256 the literal CITE_RULE_DIGEST beside CITE_RULE. A change of what the rule ties moves the digest, and the digest
 // moves only with the rule's version: each version's digest is written once in RULES below and never edited, so a new output
@@ -19,10 +19,10 @@ const RULES: Record<number, string> = {
   // (4: an arXiv id as arXiv's scheme defines it, an old-style id's subject class dropped, an id the scheme does not define
   // none; rows 61-63 added; of rows 1-60 only 34's id changes in what it gives, `math/0211159` where it gave the class)
   4: '979bf8852707bad6218abf97dbcedb8687904367281b90edfdf78a44a1bac134',
-  // (5: a link's address read as it means its characters, its escapes decoded once, a DOI in it running to white space, an
-  // address with a malformed escape naming none, rows 64-67; arXiv's DOI read as its arXiv id whatever its case, rows 68-69;
-  // rows 1-63 tie what they tied under 4)
-  5: '0d1269bdf190e66ecb0158f33cb6d5f733fe4add0455fe00f53dec89138daf8c',
+  // (5: a link's address read as it means its characters, its escapes decoded once, a DOI in it its characters to white space,
+  // an address with a malformed escape naming none, rows 64-67 and 70; arXiv's DOI read as its arXiv id whatever its case, rows
+  // 68-69; rows 1-63 tie what they tied under 4)
+  5: '4e362098e49d4113389803a8d66a6fe2253fd426722fda6e1bede815f6540fcc',
 }
 
 type GoldenRef = { unit: string; text: string; urls?: string[] }
@@ -40,7 +40,7 @@ const out = citesOf(refs, golden.records, { withheld: new Set(golden.withheld) }
 
 describe('the rule’s golden', () => {
   it('the rule’s golden output is the one CITE_RULE names', () => {
-    expect(golden.refs).toHaveLength(69)
+    expect(golden.refs).toHaveLength(70)
     const digest = sha256Hex(utf8(canonical(out.cites)))
     expect(digest).toBe(CITE_RULE_DIGEST)
     expect(RULES[CITE_RULE]).toBe(CITE_RULE_DIGEST)
@@ -59,8 +59,8 @@ describe('the rule’s golden', () => {
     // by its title and a surname), 57 two arXiv ids two works, arXiv's the reference's own; an id as arXiv's scheme defines
     // it: 61 a subject class printed, arXiv's form carried, 63 its mirror; a link's address as it means its characters: 64 a
     // DOI's escaped `<` and `>`, 66 an escape escaped decoded once, 67 two addresses an escaped space joins; arXiv's DOI in
-    // any case: 68 printed in lower case, 69 a record's in capitals)
-    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57, 61, 63, 64, 66, 67, 68, 69])
+    // any case: 68 printed in lower case, 69 a record's in capitals; 70 an address's DOI ending in a parenthesis it escapes)
+    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57, 61, 63, 64, 66, 67, 68, 69, 70])
       expect([n, row(n)?.by]).toEqual([n, 'id'])
     // (59: Semantic Scholar's reading of the reference, a stub, and arXiv's record of that work: arXiv's; 62 an id the scheme
     // does not define, printed and carried by another work: no id, the printed title's record)
@@ -99,12 +99,15 @@ describe('the rule’s golden', () => {
     expect(row(67)?.doi).toBe('10.1000/looms.67')
     // (arXiv's DOI, whatever its case, is the arXiv id as arXiv writes it)
     expect([row(68)?.arxiv, row(69)?.arxiv, row(69)?.doi]).toEqual(['math/0601068', 'math/0601069', null])
+    // (an address's DOI is its characters to white space: the parenthesis it escapes is the DOI's, and the record of the DOI
+    // without it, another work of the same author, is not tied)
+    expect(row(70)).toMatchObject({ title: 'Weather Vanes, Revisited', doi: '10.1000/vanes.70)' })
     expect(out.counts).toMatchObject({
-      references: 69,
-      records: 85,
+      references: 70,
+      records: 87,
       withheld: 4,
       stubs: 3,
-      byId: 25,
+      byId: 26,
       byTitle: 16,
       contradicted: 6,
       joined: 8,

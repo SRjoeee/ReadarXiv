@@ -15805,8 +15805,10 @@ references stand on two pages, none with a target, and 5,504 have one, the card'
 those its text, its elements' and groups' TeX and its links' addresses name. A link's address is read as it means its
 characters (since `CITE_RULE` 5): its escapes decoded once, by the URL's percent-decoding, so that a DOI whose `<`, `>` or
 slash a resolver's address escapes (`%3C`, `%3E`, `%2F`) is that DOI, and an escape escaped (`%2528`) stays one escape (`%28`),
-never decoded twice; a DOI in it runs to white space (the delimiters a source puts round a DOI are, in an address, characters
-it escaped: a SICI DOI's `<…>`), so two addresses an escaped space joins name the first's DOI; an address with a malformed
+never decoded twice; a DOI in it is its characters to white space (the delimiters a source puts round a DOI are, in an
+address, characters it escaped: a SICI DOI's `<…>`; and an address holds no sentence, so no punctuation at its end is cut as a
+sentence's: a `)` it escapes or holds is the DOI's, where a cut would name another DOI, perhaps another work's), so two
+addresses an escaped space joins name the first's DOI; an address with a malformed
 escape (a `%` without two hexadecimal digits, or bytes that are not UTF-8) names no id, since what it means is not told
 (format's `decodedAddress`, the reader's too). A reference's text and its TeX are read as written. An arXiv id is one as arXiv's documentation of
 its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
@@ -15868,11 +15870,12 @@ printing no title and no id tied by title to a record whose title is a name it p
 as 2 did (0 of 4,838 ties changed); its reading of two providers' records together is held by its tests and its golden's
 rows 49 to 60. `CITE_RULE` 4's ids are held by its golden's rows 34 and 61 to 63 (a subject class printed, a subject class
 carried, an id the scheme does not define printed and carried by another work). `CITE_RULE` 5's addresses are held by its
-golden's rows 64 to 67 (a DOI's escaped `<` and `>`; a malformed escape before a DOI, which 4 read past and tied; an escape
-escaped; two addresses an escaped space joins), its arXiv DOIs by rows 68 and 69 (printed in lower case; a record's in
+golden's rows 64 to 67 and 70 (a DOI's escaped `<` and `>`; a malformed escape before a DOI, which 4 read past and tied; an
+escape escaped; two addresses an escaped space joins; a DOI ending in a parenthesis the address escapes, the DOI without it
+another work's), its arXiv DOIs by rows 68 and 69 (printed in lower case; a record's in
 capitals); over the run's 7,372 references of 193 papers its reading moves the ids of 2, each a link's address (a DOI past an
 escaped space; a SICI DOI's escaped `<` and `>`), and of the 7,549 records the cache and the seed hold, none (no arXiv DOI
-there is in another case than arXiv's). The run's cache keys
+there is in another case than arXiv's; no DOI of an address there ends in punctuation). The run's cache keys
 a batch by the ids it asked, so those 2 papers' batches are not found again; read from the cache with each id the batch
 had asked answered as kept (the new SICI DOI was never asked: unknown, left out), their 148 ties are 4's, and over the other
 141 files 4,690 ties are 4's: 0 gained, 0 lost, 0 changed.
@@ -15910,7 +15913,8 @@ with an address is UI.md S-R-35 (it opens where the title goes; the title is tex
 abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
 by equality with the cite's, `/abs/<id>`, `/pdf/<id>`, read as the rule reads an id in an address: its escapes decoded once,
 none where one is malformed, by the one reading of an arXiv id, any version, an old-style id's subject class dropped as the
-cite's is, `abs/math.AG/0211159` naming `math/0211159`); its reference is the member that owns the link the pointer is on (a link no
+cite's is, `abs/math.AG/0211159` naming `math/0211159`; whether an address is such a page at all is read by the same one
+reading, `/%61bs/` as `/abs/`); its reference is the member that owns the link the pointer is on (a link no
 member owns is the page's, never a reference's), and the file is asked only once that member is a reference's, so an address
 elsewhere in the paper asks nothing; its click opens the address as any link out; its sheet has the paper's button alone, and
 with no card its tap opens the address. Any other address, or a reference with no cite, has no preview.
