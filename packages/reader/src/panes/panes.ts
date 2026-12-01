@@ -1765,6 +1765,10 @@ export function createPanes(o: PanesOptions): Panes {
           Math.abs((c.clientHeight - FIT_PADDING_Y) / ((d[5] as number) - (d[3] as number))),
         ) / PDF_TO_CSS
     }
+    // (the left's FitH that names no top keeps the point PDF.js holds as its location, read as PDF.js reads it, before the
+    // zoom: the zoom moves the location wherever its fit takes the scroll back, at the paper's end)
+    const loc = viewer._location
+    const held = s === L && (kind === 'FitH' || kind === 'FitBH') && d[2] === null && loc ? [loc.left, loc.top] : null
     if (
       zoom !== null &&
       (typeof zoom === 'string' || (zoom > 0 && Number.isFinite(zoom) && zoom !== viewer.currentScale))
@@ -1776,7 +1780,9 @@ export function createPanes(o: PanesOptions): Panes {
       follower.zoomed()
     }
     if (s === L) {
-      viewer.scrollPageIntoView({ pageNumber: n, destArray: destArray as never, ignoreDestinationZoom: true })
+      // (held: the same point at the view's top-left as PDF.js's FitH puts it, pdf_viewer.mjs scrollPageIntoView)
+      const dest = held && destArray ? [destArray[0], { name: 'XYZ' }, held[0], held[1], null] : destArray
+      viewer.scrollPageIntoView({ pageNumber: n, destArray: dest as never, ignoreDestinationZoom: true })
       return
     }
     const top = pageTop(R, n),

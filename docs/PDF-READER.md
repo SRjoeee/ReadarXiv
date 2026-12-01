@@ -124,7 +124,10 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   `zoom=62.01,x,y`) and the event's `presetValue`: read by nothing of the reader's (no `updateviewarea` listener, no
   `setHash`); (5) a link's destination on the left was scrolled by PDF.js with its zoom, so that Fit, FitH and FitV became
   its preset's names, fitted to the page jumped from (the scale is set before the scroll): the left takes a destination's
-  zoom as the right always has, and PDF.js scrolls alone (`ignoreDestinationZoom`); (6) the toolbar's value is the reader's
+  zoom as the right always has, and PDF.js scrolls alone (`ignoreDestinationZoom`); a FitH that names no top keeps the
+  point PDF.js holds as its location, read before the zoom as PDF.js read it, since the zoom moves the location wherever its
+  fit takes the scroll back (the review of #736: s7-long at twice the size, at the paper's end, its location's top 258.0
+  pt; a FitH to page 1 landed with 21.6 at the view's top where PDF.js had kept 258.0; now 258.0); (6) the toolbar's value is the reader's
   scale and its zoom chosen, as it was. **On a paper of one size nothing moves** (the harness, Chromium, before and after the
   change, a reading kept out of the tree: the open at 85 window sizes of three papers, and a walk by resizing through the
   same sizes of all eight of its papers in the three displays at two fits each; a mouse at 42 sizes from 700 × 700 to
