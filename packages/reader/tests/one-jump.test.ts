@@ -163,6 +163,41 @@ describe('one jump for every source', () => {
     layer.remove()
   })
 
+  // (the click Enter on a link fires is a PointerEvent of no pointer, its pointerType "", in every engine; Firefox counts it a
+  // click, detail 1, where Chromium and WebKit give 0: measured 2026-12-01, Firefox 155, Chromium 153, WebKit 26.6. A mouse's,
+  // a finger's and a pen's name their pointer)
+  it('Enter on a laid link jumps by the keyboard whatever its click counts (Firefox’s detail 1); a pointer’s click by the pointer', async () => {
+    const got: Record<string, unknown> = {}
+    for (const [name, init] of [
+      ['Firefox’s Enter', { detail: 1, pointerType: '' }],
+      ['Chromium’s Enter', { detail: 0, pointerType: '' }],
+      ['a mouse', { detail: 1, pointerType: 'mouse' }],
+      ['a finger', { detail: 1, pointerType: 'touch' }],
+      ['a pen', { detail: 1, pointerType: 'pen' }],
+    ] as const) {
+      const t = standIn()
+      const layer = linkLayer(laidPage(), viewport, {
+        open: () => {},
+        follow: (dest, how) => void t.one.link({ side: 'right', dest, keyboard: how.keyboard, origin: how.origin }),
+        unnamed: () => '',
+      }) as HTMLElement
+      document.body.append(layer)
+      ;(layer.querySelector('a[href^="#"]') as HTMLElement).dispatchEvent(
+        new PointerEvent('click', { bubbles: true, cancelable: true, ...init }),
+      )
+      await settle()
+      got[name] = (t.asked[0]?.args as [unknown, { keyboard: boolean }] | undefined)?.[1].keyboard
+      layer.remove()
+    }
+    expect(got).toEqual({
+      'Firefox’s Enter': true,
+      'Chromium’s Enter': true,
+      'a mouse': false,
+      'a finger': false,
+      'a pen': false,
+    })
+  })
+
   it('a PDF.js link on the left (its service’s goToDestination) is the one jump', async () => {
     const t = standIn()
     const moved: unknown[] = []
