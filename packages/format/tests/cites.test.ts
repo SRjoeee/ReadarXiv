@@ -203,7 +203,7 @@ describe('referenceText: a reference’s own text, the card’s and the rule’s
     expect(memberOf(part(member({ ord: 3, text: hex('c') }), member()), id)!.ord).toBe(7)
   })
   it('referenceText reads elements from every member given', () => {
-    // (a reference that goes on over a page: its formula on the first member, its macro's text on the second)
+    // (two members of one unit, each stating some of its elements: its formula on the first, its macro's text on the second)
     const first = member({ els: [['1', { kind: 'math', copy: 'O(n)', ink: [[4, 120, 498, 140, 507, 500]] }]] })
     const second = member({
       ord: 0,

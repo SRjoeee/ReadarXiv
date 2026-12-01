@@ -8,9 +8,9 @@
 // bound, the values and depth, UTF-8, JSON, the schema).
 //
 // And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
-// it too, over every member that places the reference, where the card reads the member on its target's page (the same text
-// but for the elements of a reference's other pages). And the one reading of an arXiv id and of an address's characters, by
-// which the tie rule and the reader both read an id.
+// it too, over every member that places the reference, where the card reads the member its target's page places (the same
+// text: a reference set over two pages is one member, held whole by each page's part). And the one reading of an arXiv id and
+// of an address's characters, by which the tie rule and the reader both read an id.
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'
@@ -144,8 +144,9 @@ export function memberOf(part: Part, unitId: string): Placed | null {
  * plain text: a formula as linear text), a forced break a space, a nested unit (a note's) nothing; never an element's TeX source.
  * An element that states neither is nothing, and counted (`lost`). White space collapsed. Its label (the bibliography's number
  * or key, Label.num, its first member's) apart. Its elements are read from every member given, the first that holds an element
- * stating it (a reference that goes on over a page is two members, each holding its own elements); a member of another unit is
- * none of its; null where none given places the unit
+ * stating it (a unit placed more than once is a member each time, each holding its own elements; a reference that goes on
+ * over a page is one member, which each page's part holds whole); a member of another unit is none of its; null where none
+ * given places the unit
  */
 export function referenceText(
   unit: Unit,

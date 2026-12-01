@@ -6,8 +6,11 @@
 // White space collapsed. Its label (the bibliography's number or key, Label.num) apart: the card shows the text, the search's
 // query leaves the label out.
 // The reading itself is format's (`@readarxiv/format/cites` referenceText, over every member given), the one the citation rule
-// reads too: the card reads the member on its page, the rule every member that places the reference, so a reference set over
-// two pages shows its first page's elements where the rule reads both pages'.
+// reads too: the card reads the member its page's part places, the rule every member that places the reference on its pages.
+// A reference set over two pages is one member, which every part that holds it holds whole (the bundle's whole flows), its
+// every element there: the card reads all of it from either page's part, as the rule does (such a reference has no target in
+// any case, docs/PDF-READER.md §20.3). Only a unit placed more than once (equal content set twice) is read by the rule over
+// every placement, the card reading the one its part places first.
 import type { Part, Unit } from '@readarxiv/format'
 import { memberOf, referenceText as textOf } from '@readarxiv/format/cites'
 

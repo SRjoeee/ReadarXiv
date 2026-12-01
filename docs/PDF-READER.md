@@ -15797,9 +15797,11 @@ identity of the rule and the withheld list that tied them. `readCites` checks it
 
 **The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 5, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
-entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, which
-reads the member on the target's page: a reference set over two pages shows its first page's elements, the rule reads both
-pages'); its ids are
+entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, from
+the member the target's page places: a reference set over two pages is one member, which each page's part holds whole, so the
+card reads all of it, as the rule does, and has no target in any case, §20.3's `pieces`; the rule reads a unit placed more
+than once, equal content set twice, over every placement, the card the one on its page: over the run's 193 papers, 59
+references stand on two pages, none with a target, and 5,504 have one, the card's reading the rule's for every one); its ids are
 those its text, its elements' and groups' TeX and its links' addresses name. A link's address is read as it means its
 characters (since `CITE_RULE` 5): its escapes decoded once, by the URL's percent-decoding, so that a DOI whose `<`, `>` or
 slash a resolver's address escapes (`%3C`, `%3E`, `%2F`) is that DOI, and an escape escaped (`%2528`) stays one escape (`%28`),
