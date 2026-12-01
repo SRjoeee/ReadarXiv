@@ -1224,6 +1224,21 @@ async function newPage(o = {}) {
     ...(o.touch ? { hasTouch: true, ...(browserName === 'firefox' ? {} : { isMobile: true }) } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
+  const errors = []
+  // (`o.reported`: also the errors the page's window is told of that no script threw, a ResizeObserver loop's among them: every
+  // engine reports that one there, and only WebKit's driver gives it as a page error (told twice there), so that a check reading
+  // them fails alike in each engine. Asked by the checks that read it: a reader opened under a finger where the paper's id does
+  // not fit, and a reader that turns narrow (opened so, or its window narrowed), can still raise one: phoneErrors)
+  if (o.reported) {
+    await context.exposeBinding('__axtReported', (_, message) => {
+      errors.push(String(message))
+    })
+    await context.addInitScript(() =>
+      addEventListener('error', (e) => {
+        if (e.error == null) globalThis.__axtReported?.(e.message)
+      }),
+    )
+  }
   await context.route('**/*', async (route) => {
     const req = route.request(),
       url = new URL(req.url())
@@ -1290,7 +1305,6 @@ async function newPage(o = {}) {
     return route.abort('blockedbyclient')
   })
   const page = await context.newPage()
-  const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
     // (arXiv's answer that a paper has no HTML version is a 404 the reader asks for: expected)
@@ -8986,10 +9000,13 @@ await check(
 await check(
   'previews: narrow (390 × 844): a tap opens the sheet, a native modal dialog named by its target, the go-to button alone (no search while SEARCH_URL is null), Esc closes it, the go-to button jumps; each number of [1, 2, 3] its own entry',
   async () => {
+    // (the window's errors read in every engine: the reader opened where the paper's id does not fit raised a ResizeObserver
+    // loop in each, which WebKit's driver alone told, §5. Firefox now and then still meets the narrow capsule's at this open:
+    // phoneErrors)
     const { page, context, errors } = await chromeLaid(
       's5-links',
       { ui: 'zh-CN' },
-      { viewport: { width: 390, height: 844 } },
+      { viewport: { width: 390, height: 844 }, reported: true },
     )
     try {
       const sheet = () =>
@@ -12131,9 +12148,13 @@ for (const side of ['left', 'right'])
 /** a phone's window: 390 x 844 CSS px at 3 device pixels each, a touch screen and no hover (Chromium's and WebKit's mobile
  *  emulation; Firefox has none, its window the size alone) */
 const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
-/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which it gives as the reader opens there (the
- *  scroll indicator's observer of the pane and its pages' stack, 2026-11-30, on the line before this section's changes): not
- *  these rows' subject, and told apart so that every other error still fails them */
+/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which every engine raises on the window and
+ *  WebKit's driver alone gives as a page error: as the reader opens under a finger where the paper's id does not fit (the lead,
+ *  as tall as the id's 44 px area, shrinks to its buttons inside the title's own delivery once the id leaves), and as the reader
+ *  turns narrow, opened so or its window narrowed (the narrow capsule's observer made inside the document area's delivery, where
+ *  the store's render falls: at a window narrowed in every engine, at the open now and then in Firefox). Not these rows'
+ *  subject, and told apart so that every other error still fails them. (The open's first cause, the title's answer rendered
+ *  inside its delivery with the mount's observers, is gone: §5) */
 const phoneErrors = (errors) =>
   browserName === 'webkit'
     ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
@@ -16087,7 +16108,13 @@ const barRoom = (page) =>
           room = own.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
         past = Math.max(0, Math.round((end - room) * 100) / 100)
       }
-      return { controls, past, over: bar.scrollWidth - bar.clientWidth, id: !!id?.getClientRects().length }
+      return {
+        controls,
+        past,
+        over: bar.scrollWidth - bar.clientWidth,
+        id: !!id?.getClientRects().length,
+        mark: own?.getAttribute('data-cramped') ?? null,
+      }
     }
     let last = ''
     for (let i = 0; i < 6; i++) {
@@ -16123,6 +16150,8 @@ await check(
             if (b.moving) wrong.push(`${who} ${width}: still moving`)
             if (b.past > 0) wrong.push(`${who} ${width}: the id ${b.past} px past its box`)
             if (b.over > 0) wrong.push(`${who} ${width}: the bar overflows by ${b.over}`)
+            // (the title's mark, where set, the value hosts' sheets have met since it was first rendered)
+            if (b.mark !== null && b.mark !== 'true') wrong.push(`${who} ${width}: the title's mark is "${b.mark}"`)
             for (const c of b.controls)
               if (c.box[0] < -0.01 || c.box[0] + c.box[2] > width + 0.01)
                 wrong.push(`${who} ${width}: ${c.name} outside ${c.box}`)

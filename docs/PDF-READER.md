@@ -195,7 +195,15 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   was counted, the id's width read once: with hosted CI's Linux faces, 3.7 px wider than macOS's, the id ran 2.6 px over the
   website's short link under a finger at 720 px; on macOS it ran past its own box, towards the link or over it, from 600 to
   740 px under a finger and from 600 to 648 px under a mouse, and in a monospace face to 776 and 684 px (the harness's sweep
-  of every fourth width with the website's parts; none now, in either face, set before the bar is drawn or after); the
+  of every fourth width with the website's parts; none now, in either face, set before the bar is drawn or after). The
+  answer is the title's box's mark (`data-cramped="true"`, the value a host's sheet has met since React rendered it), written
+  on it in the lead's observer's callback, before the frame is
+  painted, and never rendered by React there: until 2026-12-01 it was (`flushSync`), and that render first ran the effects
+  the mount had left waiting, whose observers (the document area's, each pane's indicator) began observing inside the
+  delivery boxes no deeper than the lead, which it does not reach again: Chromium, Firefox and WebKit each reported a
+  ResizeObserver loop on the window as a reader opened too narrow for the id (390 px), which WebKit's driver alone told the
+  harness. Now those observers are made once that frame is painted; their first notices come, as they came, in the frame
+  after the title's first answer, and the id is gone in the frame that answer is given; the
   service's and the language's names are cut short at 11 em, whole in their tooltips; below
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
