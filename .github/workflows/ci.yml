@@ -101,7 +101,9 @@ jobs:
   # maintainer's machine (the fast tier run there) until its code goes
   reader:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # (the harness's first part takes 27 to 28 minutes here since its rows of 2026-12-01; at 30 the job was cancelled as its
+    # last rows printed, three pull requests in a day. The limit bounds a hung run, it is not a budget for the suite)
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
