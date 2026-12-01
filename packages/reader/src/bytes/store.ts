@@ -4,7 +4,9 @@
 // past its bound. No read gate, and no prefetch's budget or release: the prefetch is not built.
 //
 // A chunk enters only from an answer its source checked, under the object's name the source gives (its address, entity-tag and
-// length): a source bound to another object never takes it. In memory, for the reader's life.
+// length): a source bound to another object never takes it, and one of the same object that did not read it checks it itself
+// before it gives it (bytes/source.ts: a chunk checked before the head was read may be one the head then refused). In memory,
+// for the reader's life.
 import { CHUNK } from './chunk.ts'
 
 // (a chunk's size is chunk.ts's, which a host's page reads before the reader's code has loaded; named here too, where the

@@ -407,7 +407,7 @@ describe("the proven source before any head (the lead's ruling 1: the left alone
     expect(src.refusal?.kind).toBe('digest')
   })
 
-  it("the second origin's 404 before any head is not yet: asked again after the pause; after a head, a fault", async () => {
+  it("the second origin's 404 before any head is not yet: asked again after the pause; after a head, the head's bytes not there: refused for its digest, once", async () => {
     const timers = manualTimers()
     const net = scripted((a) => (a.url === ONE.url ? 'reject' : a.nth < 2 ? { status: 404 } : { file: FILE }))
     const src = provenSource({ fetch: net.fetch, origins: [ONE, TWO], timers })
@@ -422,19 +422,23 @@ describe("the proven source before any head (the lead's ruling 1: the left alone
     allRight([c0])
     expect(net.of(TWO).map((a) => a.range)).toEqual([null, null, null])
     expect(src.refusal).toBeNull()
-    // after a head (the facts given), the last origin's 404 is a fault: no origin left, the network's
-    const after = scripted((a) => (a.url === ONE.url ? 'reject' : { status: 404 }))
-    const refused: RangeRefusal[] = []
-    const late = provenSource({
-      fetch: after.fetch,
-      origins: [ONE, TWO],
-      facts: FACTS,
-      timers: manualTimers(),
-      refused: (e) => refused.push(e),
-    })
-    await expect(late.read(0, CHUNK)).rejects.toMatchObject({ kind: 'network' })
-    expect(after.of(TWO)).toHaveLength(1)
-    expect(refused.map((e) => e.kind)).toEqual(['network'])
+    // after a head (the facts given), the last origin's 404 before any byte of it: no copy of the head's bytes there (our server
+    // asked at the address of the head's digest): refused for its digest as a chunk that disagrees, the first chunk not proven
+    // named (the host's report), never asked again as the network's
+    for (const status of [404, 410]) {
+      const after = scripted((a) => (a.url === ONE.url ? 'reject' : { status }))
+      const refused: RangeRefusal[] = []
+      const late = provenSource({
+        fetch: after.fetch,
+        origins: [ONE, TWO],
+        facts: FACTS,
+        timers: manualTimers(),
+        refused: (e) => refused.push(e),
+      })
+      await expect(late.read(0, CHUNK)).rejects.toMatchObject({ kind: 'digest', chunk: 0 })
+      expect(after.of(TWO)).toHaveLength(1)
+      expect(refused.map((e) => [e.kind, e.chunk])).toEqual([['digest', 0]])
+    }
   })
 
   it("the first origin's 404 before any byte: the paper is not there (missing), nothing asked of the next", async () => {

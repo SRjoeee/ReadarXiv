@@ -14,6 +14,7 @@ import type { Origin } from '../src/bytes/proven.ts'
 import { RangeRefusal } from '../src/bytes/source.ts'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
+import { backoff } from '../src/session/machine.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 
 /** each source the reader made, by its factory, with the options it was given; each head the reader read of an object, by
@@ -202,7 +203,7 @@ const headRead = (r: Reader) => {
 /** a reader over `host`'s origins (none: the extension's host), its layer's head read (the gate's 1.5 s past). Waited on, not
  *  counted in turns: the head's object is held to its digest, crypto.subtle's, whose answer no number of turns brings back (on a
  *  loaded runner a mismatch told before it found no head, and the re-open no facts) */
-async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}) {
+async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}, paper = '2600.00001v1') {
   const r = openReader(document.createElement('div'), {
     host: {
       fetch: s.fetch,
@@ -214,7 +215,7 @@ async function opened(s: ReturnType<typeof server>, more: Partial<Host> = {}) {
       },
       ...more,
     },
-    paper: '2600.00001v1',
+    paper,
     visit: { display: 'bilingual', target: 'de' },
   })
   reader = r
@@ -485,5 +486,95 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     expect(unproven.mock.calls).toEqual([[{ catalog: CATALOG, chunk: 1 }]])
+  })
+})
+
+/** our server's copy of the bytes whose SHA-256 is `d`, at the address that names them, as a host forms it (Host.copy) */
+const copyOf = (ref: string, d: string) => `/api/v2/o/arxiv/${ref.replace(/[./]/g, '_')}/${d}.pdf`
+/** our server's copy at the address that names the paper alone: the website's original, and the reader's own after a
+ *  mismatch where the host names no copy */
+const FIRST = `/api/v2/o/arxiv/${SEG}.pdf`
+const ARXIV = 'https://arxiv.org/pdf/2600.00001v1'
+/** the n-th source made told a refusal of `kind` */
+function refuseAs(n: number, kind: 'missing' | 'network') {
+  const told = made[n]?.options.refused as ((e: RangeRefusal) => void) | undefined
+  if (!told) throw new Error(`no source ${n} made`)
+  told(new RangeRefusal(kind, kind === 'missing' ? 'the server has no such object (404)' : 'the network failed'))
+}
+
+describe('our copy of the original once a head is read: asked by the digest the head states for the original', () => {
+  it("the re-open after a mismatch asks our copy at the address the host names for the head's digest (Host.copy)", async () => {
+    const copy = vi.fn(copyOf)
+    await opened(server(), { copy })
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV])
+    expect(copy).not.toHaveBeenCalled()
+    refuse(0, 0)
+    await pass()
+    expect(copy.mock.calls).toEqual([['2600.00001v1', ORIGINAL.sha256]])
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256)])
+  })
+
+  it('a host that names no copy (one written before it): the re-open asks our copy at the address that names the paper alone, as before', async () => {
+    await opened(server())
+    refuse(0, 0)
+    await pass()
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, FIRST])
+  })
+
+  it("the website's host (its original our copy): the open's first source as before, a re-open once a head is read by the digest", async () => {
+    const copy = vi.fn(copyOf)
+    await opened(server(), { original: () => FIRST, copy })
+    expect(made.map((x) => x.options.url)).toEqual([FIRST])
+    // (the original's first source failed by the network, the head held: the original opened again by itself)
+    refuseAs(0, 'network')
+    await pass(backoff(1) + 100)
+    expect(made.map((x) => x.options.url)).toEqual([FIRST, copyOf('2600.00001v1', ORIGINAL.sha256)])
+  })
+
+  it("arXiv's address opened again once a head is read (the extension's): arXiv's, never our copy", async () => {
+    const copy = vi.fn(copyOf)
+    await opened(server(), { copy })
+    refuseAs(0, 'network')
+    await pass(backoff(1) + 100)
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, ARXIV])
+    expect(copy).not.toHaveBeenCalled()
+  })
+
+  it('a paper named with no version: the host is given the id with the version the head was made for', async () => {
+    const copy = vi.fn(copyOf)
+    await opened(server(), { copy }, '2600.00001')
+    refuse(0, 0)
+    await pass()
+    expect(copy.mock.calls).toEqual([['2600.00001v1', ORIGINAL.sha256]])
+  })
+
+  it("a host's origins once a head is read are those it names for the head's digest: the re-open after a mismatch reads them", async () => {
+    const byDigest: Origin = { name: 'two', url: `/two/${ORIGINAL.sha256}.pdf` }
+    const origins = vi.fn((_ref: string, d?: string) => (d ? [ONE, byDigest] : [ONE, TWO]))
+    await opened(server(), { origins, unproven: async () => 'same' })
+    expect(origins.mock.calls).toEqual([['2600.00001v1']])
+    refuse(0, 2)
+    await pass()
+    expect(origins.mock.calls.at(-1)).toEqual(['2600.00001v1', ORIGINAL.sha256])
+    expect(made[1]?.options).toMatchObject({ origins: [byDigest], facts: { bytes: ORIGINAL.bytes } })
+  })
+
+  it('no copy of those bytes on our server (a 404 to the address that names them): the original given up as a second mismatch, never the paper not found', async () => {
+    const r = await opened(server(), { copy: copyOf })
+    refuse(0, 0)
+    await pass()
+    refuseAs(1, 'missing')
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    expect(r.state().original).toMatchObject({ s: 'failed', why: 'unreadable' })
+  })
+
+  it('a host that names no copy: a 404 to the address that names the paper alone is what it was (the paper not found)', async () => {
+    const r = await opened(server())
+    refuse(0, 0)
+    await pass()
+    refuseAs(1, 'missing')
+    await pass()
+    expect(r.state().original).toMatchObject({ s: 'failed', why: 'not-found' })
   })
 })
