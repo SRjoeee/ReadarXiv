@@ -196,7 +196,8 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   website's short link under a finger at 720 px; on macOS it ran past its own box, towards the link or over it, from 600 to
   740 px under a finger and from 600 to 648 px under a mouse, and in a monospace face to 776 and 684 px (the harness's sweep
   of every fourth width with the website's parts; none now, in either face, set before the bar is drawn or after). The
-  answer is the title's box's mark (`data-cramped`), written on it in the lead's observer's callback, before the frame is
+  answer is the title's box's mark (`data-cramped="true"`, the value a host's sheet has met since React rendered it), written
+  on it in the lead's observer's callback, before the frame is
   painted, and never rendered by React there: until 2026-12-01 it was (`flushSync`), and that render first ran the effects
   the mount had left waiting, whose observers (the document area's, each pane's indicator) began observing inside the
   delivery boxes no deeper than the lead, which it does not reach again: Chromium, Firefox and WebKit each reported a

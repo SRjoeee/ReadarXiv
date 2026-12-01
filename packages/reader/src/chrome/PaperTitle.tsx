@@ -73,9 +73,11 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
         px(own, 'paddingInlineEnd') +
         (end - b.right)
       // (on the box at once, in the callback: the frame it runs in lays it out and paints it; a state set here would be rendered
-      // in a task after that paint. React renders no `data-cramped`, so a render of this box leaves the mark as written here. The
-      // lead has no padding, so its box is its content's)
-      own.toggleAttribute('data-cramped', l.width < need)
+      // in a task after that paint. React renders no `data-cramped`, so a render of this box leaves the mark as written here, and
+      // it reads "true", as React wrote it before, the value a host's sheet has met. The lead has no padding, so its box is its
+      // content's)
+      if (l.width < need) own.dataset.cramped = 'true'
+      else delete own.dataset.cramped
     }
     const observer = new ResizeObserver(decide)
     observer.observe(lead)

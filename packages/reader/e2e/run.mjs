@@ -1228,7 +1228,7 @@ async function newPage(o = {}) {
   // (`o.reported`: also the errors the page's window is told of that no script threw, a ResizeObserver loop's among them: every
   // engine reports that one there, and only WebKit's driver gives it as a page error (told twice there), so that a check reading
   // them fails alike in each engine. Asked by the checks that read it: a reader opened under a finger where the paper's id does
-  // not fit, and a window narrowed under an open reader, still raise one: phoneErrors)
+  // not fit, and a reader that turns narrow (opened so, or its window narrowed), can still raise one: phoneErrors)
   if (o.reported) {
     await context.exposeBinding('__axtReported', (_, message) => {
       errors.push(String(message))
@@ -9001,7 +9001,8 @@ await check(
   'previews: narrow (390 × 844): a tap opens the sheet, a native modal dialog named by its target, the go-to button alone (no search while SEARCH_URL is null), Esc closes it, the go-to button jumps; each number of [1, 2, 3] its own entry',
   async () => {
     // (the window's errors read in every engine: the reader opened where the paper's id does not fit raised a ResizeObserver
-    // loop in each, which WebKit's driver alone told, §5)
+    // loop in each, which WebKit's driver alone told, §5. Firefox now and then still meets the narrow capsule's at this open:
+    // phoneErrors)
     const { page, context, errors } = await chromeLaid(
       's5-links',
       { ui: 'zh-CN' },
@@ -12149,8 +12150,9 @@ for (const side of ['left', 'right'])
 const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
 /** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which every engine raises on the window and
  *  WebKit's driver alone gives as a page error: as the reader opens under a finger where the paper's id does not fit (the lead,
- *  as tall as the id's 44 px area, shrinks to its buttons inside the title's own delivery once the id leaves), and as a window
- *  is narrowed under an open reader (the narrow capsule's observer made inside the document area's delivery). Not these rows'
+ *  as tall as the id's 44 px area, shrinks to its buttons inside the title's own delivery once the id leaves), and as the reader
+ *  turns narrow, opened so or its window narrowed (the narrow capsule's observer made inside the document area's delivery, where
+ *  the store's render falls: at a window narrowed in every engine, at the open now and then in Firefox). Not these rows'
  *  subject, and told apart so that every other error still fails them. (The open's first cause, the title's answer rendered
  *  inside its delivery with the mount's observers, is gone: §5) */
 const phoneErrors = (errors) =>
