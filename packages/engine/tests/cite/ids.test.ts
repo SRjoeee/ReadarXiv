@@ -62,6 +62,27 @@ describe('the ids a reference names', () => {
     expect(ids('doi:10.48550/arXiv.2009.00014')).toEqual({ arxiv: ['2009.00014'], doi: [] })
     expect(ids('https://doi.org/10.48550/ARXIV.1607.06450.')).toEqual({ arxiv: ['1607.06450'], doi: [] })
   })
+  it('arXiv’s DOI names its arXiv id whatever its case: a DOI is case-insensitive', () => {
+    expect(doiOf('10.48550/arxiv.math.ag/0211159')).toEqual({ arxiv: 'math/0211159' })
+    expect(doiOf('10.48550/ARXIV.MATH.AG/0211159V2')).toEqual({ arxiv: 'math/0211159' })
+    expect(doiOf('10.48550/arXiv.HEP-TH/9901001')).toEqual({ arxiv: 'hep-th/9901001' })
+    expect(ids('doi:10.48550/arxiv.cs.lg/0601063.')).toEqual({ arxiv: ['cs/0601063'], doi: [] })
+    expect(recordIdsOf({ paperId: 'p', title: 't', externalIds: { DOI: '10.48550/arxiv.math.ag/0211159' } })).toEqual({
+      arxiv: 'math/0211159',
+      doi: null,
+    })
+    // (what arXiv's scheme does not define is no id in any case: the DOI stays a DOI)
+    expect(doiOf('10.48550/ARXIV.MATH.AG/0213159')).toEqual({ doi: '10.48550/arxiv.math.ag/0213159' })
+  })
+  it('an arXiv id is read in arXiv’s own case everywhere but in a DOI', () => {
+    // (a subject class in lower case, an archive in capitals: no id in a text, an address or a record's arXiv id)
+    expect(ids('arXiv:math.ag/0211159 and arXiv:MATH/0211160').arxiv).toEqual([])
+    expect(arxivIdOf('MATH/0211159')).toBeNull()
+    expect(recordIdsOf({ paperId: 'p', title: 't', externalIds: { ArXiv: 'math.ag/0211159' } })).toEqual({
+      arxiv: null,
+      doi: null,
+    })
+  })
   it('a DOI’s trailing punctuation is dropped, and it is lower-cased', () => {
     expect(ids('doi: 10.1145/3292500.3330701.').doi).toEqual(['10.1145/3292500.3330701'])
     expect(ids('(see 10.1000/ABC.Def)];').doi).toEqual(['10.1000/abc.def'])

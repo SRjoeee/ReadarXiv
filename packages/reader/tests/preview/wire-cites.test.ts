@@ -446,4 +446,12 @@ describe('an arXiv address’s id, read as the cite’s', () => {
     expect(namesArxiv('https://arxiv.org/abs/math.AG/0211160', 'math/0211159')).toBe(false)
     expect(namesArxiv('https://arxiv.org/abs/cs.LG/0211159', 'math/0211159')).toBe(false)
   })
+  it('an address’s id is read as the citation rule reads it: the address decoded once, arXiv’s grammar', () => {
+    // (a slash the address escapes; an escape escaped is no id; a malformed escape names nothing)
+    expect(namesArxiv('https://arxiv.org/abs/hep-th%2F9901001', 'hep-th/9901001')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/abs/hep-th%252F9901001', 'hep-th/9901001')).toBe(false)
+    expect(namesArxiv('https://arxiv.org/abs/1607.06450%E0', '1607.06450')).toBe(false)
+    // (what arXiv's scheme does not define is no id, whatever the cite: a month 13)
+    expect(namesArxiv('https://arxiv.org/abs/2013.00001', '2013.00001')).toBe(false)
+  })
 })
