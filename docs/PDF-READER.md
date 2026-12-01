@@ -209,10 +209,13 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   loop again as a reader opened under a finger too narrow for the id and as a phone turned back upright (2026-12-01). The
   rule each observer of the chrome keeps, read in every engine by the harness's `observers:` row and on every page it opens:
   what a callback changes stands deeper in the document than every box its delivery reported, which the browser reports
-  again in the same frame (the title's answer hides the id, under the lead; the narrow window's layout, told by the
-  document area's observer, moves the panes and the lead, never the area), and no observation begins inside a delivery
-  (the capsule's motion observes its slot from the next frame, §6.6). The narrow layout is not put off to a frame after
-  the area's: that frame would show two panes squeezed side by side and refit both twice; the
+  again in the same frame (the narrow window's layout, told by the document area's observer, moves the panes and the
+  lead, never the area), and no observation begins inside a delivery (the capsule's motion observes its slot from the next
+  frame, §6.6). The title's answer changes none of the boxes its observer reads: the id it hides keeps its box, unseen and
+  out of the flow, read there again as a face of its own comes (hidden by `display: none`, the id went to nothing inside a
+  delivery of the id alone, a face that came late for it, at that delivery's own depth: Devin on #732). The narrow layout
+  is not put off to a frame after the area's: that frame would show two panes squeezed side by side and refit both twice;
+  the
   service's and the language's names are cut short at 11 em, whole in their tooltips; below
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
