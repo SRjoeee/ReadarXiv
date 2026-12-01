@@ -5,7 +5,7 @@
 //   - A reference is a bibliography entry's unit (kind `reference` with `entry`) or a biblatex entry's (`inkreferences`): what
 //     the head states a reference target for (locate/targets.ts). Its text is its own text over every member that places it
 //     (format's referenceText: what its card shows); its ids are those its text, its elements' and groups' TeX and its links'
-//     addresses name (ids.ts).
+//     addresses name (ids.ts: an address read as it means its characters, its escapes decoded once).
 //   - A record is one entry of a provider's answers, its provider its own `from`: Semantic Scholar's (a record naming none is
 //     its), arXiv's read in the same shape (its paperId `ARXIV:<id>`, the id its one external id). One call of the rule reads
 //     every provider's records together, so that two providers are never two chances (a reference refused on one provider's
@@ -45,9 +45,9 @@ import { idsIn } from './ids.ts'
 import { recordIdsOf, type S2Record, s2IdOf } from './s2.ts'
 
 /** the rule's version: moved whenever what it ties moves, with its golden (tests/cite/golden.test.ts) */
-export const CITE_RULE = 4
+export const CITE_RULE = 5
 /** the SHA-256 of the canonical JSON of what the rule ties over its golden input (tests/cite/golden/cite-rule.json) */
-export const CITE_RULE_DIGEST = '979bf8852707bad6218abf97dbcedb8687904367281b90edfdf78a44a1bac134'
+export const CITE_RULE_DIGEST = '4e362098e49d4113389803a8d66a6fe2253fd426722fda6e1bede815f6540fcc'
 
 /** a provider's record as the rule reads it: Semantic Scholar's as asked; arXiv's entry in the same shape (its paperId
  *  `ARXIV:<id>`, the id its one external id) with `from: 'arxiv'`. A record naming no provider is Semantic Scholar's */
@@ -91,20 +91,21 @@ export function referencesOf(
       placed.map((x) => x.m),
     )
     if (!r || r.text === '') continue
-    const sources = [r.text]
+    const texts = [r.text]
     const walk = (pieces: readonly Piece[]) => {
       for (const p of pieces) {
-        if (p.t === 'el') sources.push(p.src)
+        if (p.t === 'el') texts.push(p.src)
         else if (p.t === 'span') {
-          if (p.open !== undefined) sources.push(p.open)
+          if (p.open !== undefined) texts.push(p.open)
           walk(p.content)
         }
       }
     }
     walk(u.content)
+    const addresses: string[] = []
     for (const { m, part } of placed)
-      for (const l of part.links ?? []) if (l.owner?.[0] === m.ord && 'url' in l.to) sources.push(l.to.url)
-    out.push({ unit: u.id, text: r.text, ...idsIn(sources) })
+      for (const l of part.links ?? []) if (l.owner?.[0] === m.ord && 'url' in l.to) addresses.push(l.to.url)
+    out.push({ unit: u.id, text: r.text, ...idsIn(texts, addresses) })
   }
   return out
 }

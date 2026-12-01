@@ -1,7 +1,7 @@
 // What a reference names (`@readarxiv/engine/cite` ids.ts): an arXiv id after its prefixes, as arXiv's scheme defines it (an
 // old-style one written without its subject class; one the scheme does not define is none), arXiv's DOI read as its id, a DOI
 // with its trailing punctuation off; read from the reference's text, its elements' TeX, its groups' opening TeX and the
-// addresses of its links (rule.ts referencesOf). Text of our own.
+// addresses of its links, an address as it means its characters (rule.ts referencesOf). Text of our own.
 import type { Part, Placed, Unit } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { arxivIdOf, doiOf, idsIn, recordIdsOf, referencesOf } from '../../src/cite/index.ts'
@@ -61,6 +61,27 @@ describe('the ids a reference names', () => {
   it('arXiv’s DOI is the arXiv id', () => {
     expect(ids('doi:10.48550/arXiv.2009.00014')).toEqual({ arxiv: ['2009.00014'], doi: [] })
     expect(ids('https://doi.org/10.48550/ARXIV.1607.06450.')).toEqual({ arxiv: ['1607.06450'], doi: [] })
+  })
+  it('arXiv’s DOI names its arXiv id whatever its case: a DOI is case-insensitive', () => {
+    expect(doiOf('10.48550/arxiv.math.ag/0211159')).toEqual({ arxiv: 'math/0211159' })
+    expect(doiOf('10.48550/ARXIV.MATH.AG/0211159V2')).toEqual({ arxiv: 'math/0211159' })
+    expect(doiOf('10.48550/arXiv.HEP-TH/9901001')).toEqual({ arxiv: 'hep-th/9901001' })
+    expect(ids('doi:10.48550/arxiv.cs.lg/0601063.')).toEqual({ arxiv: ['cs/0601063'], doi: [] })
+    expect(recordIdsOf({ paperId: 'p', title: 't', externalIds: { DOI: '10.48550/arxiv.math.ag/0211159' } })).toEqual({
+      arxiv: 'math/0211159',
+      doi: null,
+    })
+    // (what arXiv's scheme does not define is no id in any case: the DOI stays a DOI)
+    expect(doiOf('10.48550/ARXIV.MATH.AG/0213159')).toEqual({ doi: '10.48550/arxiv.math.ag/0213159' })
+  })
+  it('an arXiv id is read in arXiv’s own case everywhere but in a DOI', () => {
+    // (a subject class in lower case, an archive in capitals: no id in a text, an address or a record's arXiv id)
+    expect(ids('arXiv:math.ag/0211159 and arXiv:MATH/0211160').arxiv).toEqual([])
+    expect(arxivIdOf('MATH/0211159')).toBeNull()
+    expect(recordIdsOf({ paperId: 'p', title: 't', externalIds: { ArXiv: 'math.ag/0211159' } })).toEqual({
+      arxiv: null,
+      doi: null,
+    })
   })
   it('a DOI’s trailing punctuation is dropped, and it is lower-cased', () => {
     expect(ids('doi: 10.1145/3292500.3330701.').doi).toEqual(['10.1145/3292500.3330701'])
@@ -183,6 +204,36 @@ describe('the references of a layer, their text and their ids', () => {
       [a.id, 'A. Alder. Long title'],
       [ink.id, 'B. Birch. Ink entry.'],
     ])
+  })
+  /** the ids of a reference that prints none, its one link's address `url` */
+  const linked = (url: string) => {
+    const a = unit(hex('a'), [{ t: 'text', s: 'A. Alder. Quiet lattices.' }])
+    const p = part(3, [member(4, a.id, 3)], [{ box: [0, 0, 1, 1], to: { url }, owner: [4, ''] }])
+    const [r] = referencesOf([a], new Map([[3, p]]), new Map([[a.id, [3]]]))
+    return { arxiv: r!.arxiv, doi: r!.doi }
+  }
+  it('an id in a link’s address is read as the address means it: its escapes decoded once', () => {
+    // (a DOI whose reserved characters the address escapes: `<`, `>`, a slash)
+    expect(linked('https://doi.org/10.1000/1521-0000(199901)1:1%3C1::AID-XY1%3E3.0.CO;2-Z').doi).toEqual([
+      '10.1000/1521-0000(199901)1:1<1::aid-xy1>3.0.co;2-z',
+    ])
+    expect(linked('https://doi.org/10.1000/a%2Fb').doi).toEqual(['10.1000/a/b'])
+    // (an escape escaped: decoded once, never twice)
+    expect(linked('https://doi.org/10.1000/%2528x%2529').doi).toEqual(['10.1000/%28x%29'])
+    // (an escaped space ends a DOI as a space does: no DOI holds white space)
+    expect(linked('https://doi.org/10.1000/xyz%20https://example.org/x').doi).toEqual(['10.1000/xyz'])
+    // (an arXiv id whose slash the address escapes)
+    expect(linked('https://arxiv.org/abs/hep-th%2F9901001').arxiv).toEqual(['hep-th/9901001'])
+  })
+  it('a DOI in an address is its characters to white space: an address holds no sentence, its end is its own', () => {
+    // (a closing parenthesis the address escapes, a period it holds at its end: the DOI's, never cut as a sentence's)
+    expect(linked('https://doi.org/10.1000/example%29').doi).toEqual(['10.1000/example)'])
+    expect(linked('https://doi.org/10.1000/ex.2020.').doi).toEqual(['10.1000/ex.2020.'])
+  })
+  it('a link’s address with a malformed escape names no id', () => {
+    expect(linked('https://example.org/%ZZ/10.1000/abc')).toEqual({ arxiv: [], doi: [] })
+    expect(linked('https://doi.org/10.1000/abc%E0%A4')).toEqual({ arxiv: [], doi: [] })
+    expect(linked('https://arxiv.org/abs/2001.00001?x=%')).toEqual({ arxiv: [], doi: [] })
   })
   it('a reference no part read places is none', () => {
     const a = unit(hex('a'), [{ t: 'text', s: 'A. Alder.' }])

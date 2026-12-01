@@ -15818,19 +15818,35 @@ field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `
 identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
 4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
 
-**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 4, held by its golden's digest): pure, no clock, no network; a
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 5, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
-entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, which
-reads the member on the target's page: a reference set over two pages shows its first page's elements, the rule reads both
-pages'); its ids are
-those its text, its elements' and groups' TeX and its links' addresses name. An arXiv id is one as arXiv's documentation of
+entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, from
+the member the target's page places: a reference set over two pages is one member, which each page's part holds whole, so the
+card reads all of it, as the rule does, and has no target in any case, §20.3's `pieces`; the rule reads a unit placed more
+than once, equal content set twice, over every placement, the card the one on its page: over the run's 193 papers, 59
+references stand on two pages, none with a target, and 5,504 have one, the card's reading the rule's for every one); its ids are
+those its text, its elements' and groups' TeX and its links' addresses name. A link's address is read as it means its
+characters (since `CITE_RULE` 5): its escapes decoded once, by the URL's percent-decoding, so that a DOI whose `<`, `>` or
+slash a resolver's address escapes (`%3C`, `%3E`, `%2F`) is that DOI, and an escape escaped (`%2528`) stays one escape (`%28`),
+never decoded twice; a DOI in it is its characters to white space (the delimiters a source puts round a DOI are, in an
+address, characters it escaped: a SICI DOI's `<…>`; and an address holds no sentence, so no punctuation at its end is cut as a
+sentence's: a `)` it escapes or holds is the DOI's, where a cut would name another DOI, perhaps another work's), so two
+addresses an escaped space joins name the first's DOI; an address with a malformed
+escape (a `%` without two hexadecimal digits, or bytes that are not UTF-8) names no id, since what it means is not told
+(format's `decodedAddress`, the reader's too). A reference's text and its TeX are read as written. An arXiv id is one as arXiv's documentation of
 its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
 (since `CITE_RULE` 4): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four digits from 0704 through 1412
 and five from 1501 on; the old style an archive, optionally a period and a subject class, a slash, the year and month and
 three digits, written without the class (`math.AG/0211159` is `math/0211159`, the preferred form of
 https://info.arxiv.org/help/arxiv_identifier_for_services.html and its records' form), so that a reference printing the class
 pairs with a record of arXiv's form. What the scheme does not define (four digits from 1501 on, five before it, the new style
-before 0704, a month 00 or over 12) is no id: never compared, never named to a provider as one to ask. A record is one entry of a provider's answer,
+before 0704, a month 00 or over 12) is no id: never compared, never named to a provider as one to ask. One reading of an arXiv
+id wherever it is written (format's `@readarxiv/format/cites` `arxivIdAt`, `arxivIdOf`): after a prefix in a reference's text
+or a link's address, a record's arXiv id, the suffix of arXiv's DataCite DOI (`10.48550/arXiv.<id>`), and the reader's address
+in the reference list (below). Its letters are read in arXiv's own case (an archive lower case, a class two capitals), but in a
+DOI: a DOI is case-insensitive by its standard, so arXiv's DOI names its arXiv id whatever its case
+(`10.48550/arxiv.math.ag/0211159` and `10.48550/ARXIV.MATH.AG/0211159` are `math/0211159`, since `CITE_RULE` 5), and the
+DOI's comparison, lower-cased, is the one place an id's case is folded. A record is one entry of a provider's answer,
 its provider its own `from` (Semantic Scholar's where it names none; arXiv's read in the same shape, its paperId
 `ARXIV:<id>`), and one call of the rule reads every provider's records together (since `CITE_RULE` 3: called once a provider
 with the two joined, a reference the rule refused on one provider's records, its printed id another paper's, was filled by
@@ -15876,7 +15892,16 @@ printing no title and no id tied by title to a record whose title is a name it p
 `CITE_RULE` 3 over the same kept answers (Semantic Scholar's alone: the run keeps no answer of arXiv's) ties every reference
 as 2 did (0 of 4,838 ties changed); its reading of two providers' records together is held by its tests and its golden's
 rows 49 to 60. `CITE_RULE` 4's ids are held by its golden's rows 34 and 61 to 63 (a subject class printed, a subject class
-carried, an id the scheme does not define printed and carried by another work).
+carried, an id the scheme does not define printed and carried by another work). `CITE_RULE` 5's addresses are held by its
+golden's rows 64 to 67 and 70 (a DOI's escaped `<` and `>`; a malformed escape before a DOI, which 4 read past and tied; an
+escape escaped; two addresses an escaped space joins; a DOI ending in a parenthesis the address escapes, the DOI without it
+another work's), its arXiv DOIs by rows 68 and 69 (printed in lower case; a record's in
+capitals); over the run's 7,372 references of 193 papers its reading moves the ids of 2, each a link's address (a DOI past an
+escaped space; a SICI DOI's escaped `<` and `>`), and of the 7,549 records the cache and the seed hold, none (no arXiv DOI
+there is in another case than arXiv's; no DOI of an address there ends in punctuation). The run's cache keys
+a batch by the ids it asked, so those 2 papers' batches are not found again; read from the cache with each id the batch
+had asked answered as kept (the new SICI DOI was never asked: unknown, left out), their 148 ties are 4's, and over the other
+141 files 4,690 ties are 4's: 0 gained, 0 lost, 0 changed.
 
 **In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
 document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked
@@ -15909,8 +15934,10 @@ a DOI's page at doi.org (each segment of its path percent-encoded), opened by th
 described by the abstract where there is one, else by the quiet line. The narrow sheet's first and filled button for a cite
 with an address is UI.md S-R-35 (it opens where the title goes; the title is text there), the go-to button last. An arXiv
 abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
-by equality with the cite's: `/abs/<id>`, `/pdf/<id>`, any version, an old-style id's subject class dropped as the cite's is,
-`abs/math.AG/0211159` naming `math/0211159`); its reference is the member that owns the link the pointer is on (a link no
+by equality with the cite's, `/abs/<id>`, `/pdf/<id>`, read as the rule reads an id in an address: its escapes decoded once,
+none where one is malformed, by the one reading of an arXiv id, any version, an old-style id's subject class dropped as the
+cite's is, `abs/math.AG/0211159` naming `math/0211159`; whether an address is such a page at all is read by the same one
+reading, `/%61bs/` as `/abs/`); its reference is the member that owns the link the pointer is on (a link no
 member owns is the page's, never a reference's), and the file is asked only once that member is a reference's, so an address
 elsewhere in the paper asks nothing; its click opens the address as any link out; its sheet has the paper's button alone, and
 with no card its tap opens the address. Any other address, or a reference with no cite, has no preview.
