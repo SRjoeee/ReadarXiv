@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { effectiveOf, type ModelEntry, type Policy, parsePolicy, targetPolicyOf } from '../src/policy.ts'
+import { llmIdentityOf } from '../src/adapters/llm.ts'
+import { effectiveOf, type ModelEntry, type Passing, type Policy, parsePolicy, targetPolicyOf } from '../src/policy.ts'
 
 /** the smallest valid policy: today's chain, alone, for every target */
 const base = (): Policy => ({
@@ -16,7 +17,7 @@ const base = (): Policy => ({
   preheat: { perDay: 100, inFlight: 1, producers: [] },
 })
 
-/** a paid model whose check passed for `zh-CN` */
+/** a paid model */
 const model = (o: Partial<ModelEntry> = {}): ModelEntry => ({
   id: 'x',
   provider: 'anthropic',
@@ -24,11 +25,16 @@ const model = (o: Partial<ModelEntry> = {}): ModelEntry => ({
   shape: 'anthropic-messages',
   json: 'schema',
   billing: { mode: 'paid', usdPerMTokIn: 1, usdPerMTokOut: 5 },
-  checks: {
-    'zh-CN': { at: '2026-11-26T00:00:00Z', ok: true, accepted: 40, of: 40, against: 'llm:0123456789abcdef|0' },
-  },
   ...o,
 })
+
+/** a host's answer that passes exactly the (model id, target) pairs it is given */
+const passes =
+  (...pairs: [string, string][]): Passing =>
+  (m, target) =>
+    pairs.some(([id, t]) => m.id === id && t === target)
+/** the host's checks of these tests: model `x` passed for `zh-CN` */
+const X_ZH = { passing: passes(['x', 'zh-CN']) }
 
 /** a policy with model `x` ranked first and upgraded to for `zh-CN` */
 const withX = (): Policy => {
@@ -38,9 +44,9 @@ const withX = (): Policy => {
   return p
 }
 
-/** the issues of a refused policy (the test fails if it is read) */
-const refused = (v: unknown): string[] => {
-  const r = parsePolicy(v)
+/** the issues of a refused policy (the test fails if it is read), under the host's checks of these tests unless given */
+const refused = (v: unknown, ctx: { passing?: Passing } = X_ZH): string[] => {
+  const r = parsePolicy(v, ctx)
   if (r.ok) throw new Error('read, where a refusal was expected')
   return r.issues
 }
@@ -51,17 +57,99 @@ describe('a policy read: parsePolicy', () => {
     const r = parsePolicy(base())
     expect(r).toEqual({ ok: true, policy: base() })
   })
-  it('reads a policy that ranks a checked model for a named target', () => {
-    expect(parsePolicy(withX()).ok).toBe(true)
-  })
-  it('refuses a check that does not say what it ran against', () => {
-    const p = withX() as unknown as { models: { checks: Record<string, Record<string, unknown>> }[] }
-    delete p.models[0]?.checks['zh-CN']?.against
-    expect(names(refused(p), 'models.0.checks.zh-CN.against')).toBe(true)
+  it('reads a policy that ranks a model for a named target where the host passes it', () => {
+    expect(parsePolicy(withX(), X_ZH).ok).toBe(true)
   })
   it('refuses what is not an object, naming the whole', () => {
     expect(refused(null).length).toBeGreaterThan(0)
     expect(refused('policy').length).toBeGreaterThan(0)
+  })
+})
+
+describe("a model's checks are the host's, beside the policy (passing)", () => {
+  /** model `x` ranked first for `zh` by a target's own part */
+  const zh = (): Policy => {
+    const p = base()
+    p.models = [model()]
+    p.targets = { zh: { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: [] } }
+    return p
+  }
+  it('refuses a document that holds a model check: no longer a field of the document', () => {
+    const p = zh() as unknown as { models: Record<string, unknown>[] }
+    ;(p.models[0] as Record<string, unknown>).checks = {
+      zh: { at: '2026-11-26T00:00:00Z', ok: true, accepted: 40, of: 40, against: 'llm:0123456789abcdef|0' },
+    }
+    expect(refused(p, { passing: () => true })).toContain('models.0.checks: an unknown key')
+  })
+  it("reads a named target that ranks a model the host's passing passes for it, and refuses it where it does not", () => {
+    expect(parsePolicy(zh(), { passing: passes(['x', 'zh']) }).ok).toBe(true)
+    expect(refused(zh(), { passing: passes(['x', 'ja']) })).toEqual([
+      'targets.zh.ranking: "llm:x" has no passing check for "zh"',
+    ])
+  })
+  it('passes no model where the host gives no passing: the same refusal (the safe side)', () => {
+    expect(refused(zh(), {})).toEqual(['targets.zh.ranking: "llm:x" has no passing check for "zh"'])
+  })
+  it('asks the host with the entry the document holds and the target', () => {
+    const asked: [ModelEntry, string][] = []
+    parsePolicy(zh(), {
+      passing: (m, t) => {
+        asked.push([m, t])
+        return true
+      },
+    })
+    expect(asked).toEqual([[model(), 'zh']])
+  })
+  it("leaves out of `default` a model the host's passing does not pass for the target, and names it", () => {
+    const p = base()
+    p.models = [model()]
+    p.default = { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] }
+    const ctx = { passing: passes(['x', 'zh']) }
+    expect(parsePolicy(p, ctx).ok).toBe(true)
+    expect(effectiveOf(p, 'zh', ctx)).toEqual({ policy: p.default, dropped: [] })
+    expect(effectiveOf(p, 'ja', ctx)).toEqual({
+      policy: { ranking: ['free:default'], fast: 'free:default', upgrade: [] },
+      dropped: [{ producer: 'llm:x', why: 'no-check' }],
+    })
+  })
+  it("leaves out of a named target's own part a model the host no longer passes (a check changes with no new version)", () => {
+    const p = zh()
+    p.targets = { zh: { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] } }
+    expect(parsePolicy(p, { passing: passes(['x', 'zh']) }).ok).toBe(true)
+    const lapsed = { ranking: ['free:default'], fast: 'free:default', upgrade: [] }
+    expect(effectiveOf(p, 'zh', { passing: () => false })).toEqual({
+      policy: lapsed,
+      dropped: [{ producer: 'llm:x', why: 'no-check' }],
+    })
+    expect(targetPolicyOf(p, 'zh', { passing: () => false })).toEqual(lapsed)
+  })
+  it('serves free chains alone, for a named target too, where the host gives no passing', () => {
+    const p = zh()
+    p.default = { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] }
+    for (const target of ['zh', 'ja'])
+      expect(targetPolicyOf(p, target), target).toEqual({
+        ranking: ['free:default'],
+        fast: 'free:default',
+        upgrade: [],
+      })
+  })
+  it("keeps a model's identity: the staging entry as the schema reads it, its checks gone, is the identity its check ran against", () => {
+    const p = base()
+    p.models = [
+      {
+        id: 'haiku-5-5',
+        provider: 'anthropic',
+        model: 'claude-haiku-5-5',
+        shape: 'anthropic-messages',
+        json: 'schema',
+        reasoning: { thinking: { type: 'disabled' }, effort: 'low' },
+        billing: { mode: 'paid', usdPerMTokIn: 0.1, usdPerMTokOut: 0.5 },
+      },
+    ]
+    const r = parsePolicy(p)
+    if (!r.ok) throw new Error(r.issues.join('; '))
+    // the literal adapters/llm.test.ts holds for the same entry
+    expect(llmIdentityOf(r.policy.models[0] as ModelEntry)).toBe('llm:c6c40ee7a1fb4887')
   })
 })
 
@@ -78,26 +166,26 @@ describe("a target's policy: targetPolicyOf", () => {
     const p = base()
     p.models = [model()]
     p.default = { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] }
-    expect(parsePolicy(p).ok).toBe(true)
-    expect(targetPolicyOf(p, 'zh-CN')).toBe(p.default)
-    expect(targetPolicyOf(p, 'ja')).toEqual({ ranking: ['free:default'], fast: 'free:default', upgrade: [] })
+    expect(parsePolicy(p, X_ZH).ok).toBe(true)
+    expect(targetPolicyOf(p, 'zh-CN', X_ZH)).toBe(p.default)
+    expect(targetPolicyOf(p, 'ja', X_ZH)).toEqual({ ranking: ['free:default'], fast: 'free:default', upgrade: [] })
   })
   it('says what it left out of `default` and why (effectiveOf), its policy the one targetPolicyOf gives', () => {
     const p = base()
     p.models = [model()]
     p.default = { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] }
-    expect(effectiveOf(p, 'zh-CN')).toEqual({ policy: p.default, dropped: [] })
-    expect(effectiveOf(p, 'zh-CN').policy).toBe(targetPolicyOf(p, 'zh-CN'))
-    const ja = effectiveOf(p, 'ja')
+    expect(effectiveOf(p, 'zh-CN', X_ZH)).toEqual({ policy: p.default, dropped: [] })
+    expect(effectiveOf(p, 'zh-CN', X_ZH).policy).toBe(targetPolicyOf(p, 'zh-CN', X_ZH))
+    const ja = effectiveOf(p, 'ja', X_ZH)
     expect(ja).toEqual({
       policy: { ranking: ['free:default'], fast: 'free:default', upgrade: [] },
       dropped: [{ producer: 'llm:x', why: 'no-check' }],
     })
-    expect(ja.policy).toEqual(targetPolicyOf(p, 'ja'))
+    expect(ja.policy).toEqual(targetPolicyOf(p, 'ja', X_ZH))
   })
-  it("leaves nothing out of a target's own part, and nothing out of a policy with no model", () => {
+  it("leaves nothing out of a target's own part whose models the host passes, and nothing out of a policy with no model", () => {
     const own = withX()
-    expect(effectiveOf(own, 'zh-CN')).toEqual({ policy: own.targets?.['zh-CN'], dropped: [] })
+    expect(effectiveOf(own, 'zh-CN', X_ZH)).toEqual({ policy: own.targets?.['zh-CN'], dropped: [] })
     expect(effectiveOf(base(), 'ja')).toEqual({ policy: base().default, dropped: [] })
   })
 })
@@ -183,26 +271,6 @@ describe('what a policy is refused for: each names its field', () => {
       'targets.ja.ranking',
       (p) => {
         p.targets = { ...p.targets, ja: { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: [] } }
-        return p
-      },
-    ],
-    [
-      'a ranked model whose check for the target failed',
-      'targets.zh-CN.ranking',
-      (p) => {
-        p.models = [
-          model({
-            checks: {
-              'zh-CN': {
-                at: '2026-11-26T00:00:00Z',
-                ok: false,
-                accepted: 30,
-                of: 40,
-                against: 'llm:0123456789abcdef|0',
-              },
-            },
-          }),
-        ]
         return p
       },
     ],
