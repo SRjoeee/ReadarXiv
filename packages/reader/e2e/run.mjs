@@ -13679,31 +13679,17 @@ const blockOnScreen = (v, [x0, x1], pt) => {
   return { left: v.page.left + x0 * k, right: v.page.left + x1 * k }
 }
 /** a paper of mixed page sizes as the panes show it: the scale and the zoom the reader states; each pane shown (null where it is
- *  out of the display): its box, the page it shows the most of (PDF.js's current page, as its viewer reads it), the laid width
- *  of pages 1 and 2 (CSS px) */
+ *  out of the display): its box, the page in view as the reader states it (the left's PDF.js's current page, which its preset
+ *  fitted; the right's by PDF.js's own rule, panes.ts pageInView), the laid width of pages 1 and 2 (CSS px) */
 const mixedView = (page) =>
   page.evaluate(() => {
+    const v = window.__c.reader.state().view
     const pane = (id) => {
       const c = document.getElementById(id)
       if (!c?.clientWidth) return null
-      const b = c.getBoundingClientRect()
-      let at = null,
-        most = 0
-      for (const p of c.querySelectorAll('.page[data-page-number]')) {
-        const r = p.getBoundingClientRect()
-        const shown = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)
-        if (shown > most) [at, most] = [p, shown]
-      }
       const w = (n) => c.querySelector(`.page[data-page-number="${n}"]`)?.getBoundingClientRect().width ?? null
-      return {
-        width: c.clientWidth,
-        height: c.clientHeight,
-        page: at ? Number(at.dataset.pageNumber) : null,
-        w1: w(1),
-        w2: w(2),
-      }
+      return { width: c.clientWidth, height: c.clientHeight, page: v.sides[id].page, w1: w(1), w2: w(2) }
     }
-    const v = window.__c.reader.state().view
     return { scale: v.scale, zoom: v.zoom, left: pane('left'), right: pane('right') }
   })
 /** the first page's fit (PDF-READER §3) in a pane w x h: s1-columns' first page, a letter page (612 x 792 pt); `single`, a
@@ -14222,6 +14208,48 @@ await check(
       assert(!wrong.length, `${wrong.map(([k]) => k).join(', ')} ${JSON.stringify({ rows, wants })}`)
       assert(!errors.length, errors.join('; '))
       return Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, [+r.scale.toFixed(4), r.zoom]]))
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `fit: a FitH destination that names no top, followed on the left pane, keeps the top PDF.js holds for it, its location as it stood before the zoom: from the paper's end at twice the size, where the page fit takes the scroll back (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await newPage({ viewport: { width: 1100, height: 700 } })
+    try {
+      await page.evaluate((u) => window.__h.open(u), indexOf['s7-long'].original)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 1))
+      await page.evaluate(() => window.__h.panes.zoomTo(2))
+      await page.waitForTimeout(400)
+      await page.evaluate(() => {
+        const c = window.__h.panes.containerOf('left')
+        c.scrollTop = c.scrollHeight
+      })
+      await page.waitForTimeout(400)
+      const where = () =>
+        page.evaluate(() => {
+          const l = window.__h.panes.leftViewer._location
+          return l && { page: l.pageNumber, top: l.top, scale: window.__h.panes.scale, zoom: window.__h.panes.zoom }
+        })
+      const before = await where()
+      await page.evaluate(() =>
+        window.__h.panes.goTo(
+          { page: 1, dest: [0, { name: 'FitH' }, null] },
+          { side: 'left', keyboard: false, room: 0 },
+        ),
+      )
+      await page.waitForTimeout(400)
+      const after = await where()
+      const out = { before, after }
+      assert(before && before.page > 20, `not at the paper's end ${JSON.stringify(out)}`)
+      assert(
+        after?.page === 1 && Math.abs(after.top - before.top) < 1 && after.zoom === 'page-width',
+        `not at the top kept ${JSON.stringify(out)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
     } finally {
       await context.close()
     }
