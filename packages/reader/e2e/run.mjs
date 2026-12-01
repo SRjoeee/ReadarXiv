@@ -1224,6 +1224,20 @@ async function newPage(o = {}) {
     ...(o.touch ? { hasTouch: true, ...(browserName === 'firefox' ? {} : { isMobile: true }) } : {}),
     deviceScaleFactor: o.dpr ?? 1,
   })
+  const errors = []
+  // (`o.reported`: also the errors the page's window is told of that no script threw, a ResizeObserver loop's among them: every
+  // engine reports that one there, and only WebKit's driver gives it as a page error (told twice there), so that a check reading
+  // them fails alike in each engine. Asked by the checks that read it: a window narrowed under an open reader still raises one)
+  if (o.reported) {
+    await context.exposeBinding('__axtReported', (_, message) => {
+      errors.push(String(message))
+    })
+    await context.addInitScript(() =>
+      addEventListener('error', (e) => {
+        if (e.error == null) globalThis.__axtReported?.(e.message)
+      }),
+    )
+  }
   await context.route('**/*', async (route) => {
     const req = route.request(),
       url = new URL(req.url())
@@ -1290,7 +1304,6 @@ async function newPage(o = {}) {
     return route.abort('blockedbyclient')
   })
   const page = await context.newPage()
-  const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
     // (arXiv's answer that a paper has no HTML version is a 404 the reader asks for: expected)
@@ -8986,10 +8999,12 @@ await check(
 await check(
   'previews: narrow (390 × 844): a tap opens the sheet, a native modal dialog named by its target, the go-to button alone (no search while SEARCH_URL is null), Esc closes it, the go-to button jumps; each number of [1, 2, 3] its own entry',
   async () => {
+    // (the window's errors read in every engine: the reader opened where the paper's id does not fit raised a ResizeObserver
+    // loop in each, which WebKit's driver alone told, §5)
     const { page, context, errors } = await chromeLaid(
       's5-links',
       { ui: 'zh-CN' },
-      { viewport: { width: 390, height: 844 } },
+      { viewport: { width: 390, height: 844 }, reported: true },
     )
     try {
       const sheet = () =>
