@@ -12,7 +12,7 @@ const policy = (o: { upgrade?: Policy['default']['upgrade']; pauseLlm?: boolean 
   pauseLlm: o.pauseLlm ?? false,
   default: { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: o.upgrade ?? [] },
   activate: { minOwnShare: 0.95 },
-  budget: { paidDailyUsd: 1, preheatMaxShare: 0.5 },
+  budget: { paidDailyUsd: 1, preheatDailyUsd: 0.5 },
   free: [
     { id: 'default', engines: ['google', 'microsoft'] },
     { id: 'ms', engines: ['microsoft'] },
@@ -30,7 +30,7 @@ const policy = (o: { upgrade?: Policy['default']['upgrade']; pauseLlm?: boolean 
   groups: [],
   keys: [],
   upgrades: { inFlight: 2 },
-  preheat: { perDay: 100, inFlight: 1, producers: [] },
+  preheat: { perDay: 100, inFlight: 1, producers: [], paused: false },
 })
 const gen = (producer: Generation['producer'], state: Generation['state']): Generation => ({
   id: `${producer}-${state}`,

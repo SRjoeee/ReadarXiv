@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import type { z } from 'zod'
 import { llmIdentityOf } from '../src/adapters/llm.ts'
-import { effectiveOf, type ModelEntry, type Passing, type Policy, parsePolicy, targetPolicyOf } from '../src/policy.ts'
+import {
+  effectiveOf,
+  type ModelEntry,
+  POLICY_DEFAULTS,
+  type Passing,
+  type Policy,
+  PolicySchema,
+  parsePolicy,
+  readPolicy,
+  type TargetPolicy,
+  targetPolicyOf,
+  withDefaults,
+} from '../src/policy.ts'
 
 /** the smallest valid policy: today's chain, alone, for every target */
 const base = (): Policy => ({
@@ -8,13 +21,13 @@ const base = (): Policy => ({
   pauseLlm: false,
   default: { ranking: ['free:default'], fast: 'free:default', upgrade: [] },
   activate: { minOwnShare: 0.95 },
-  budget: { paidDailyUsd: 0, preheatMaxShare: 0.5 },
+  budget: { paidDailyUsd: 0, preheatDailyUsd: 0 },
   free: [{ id: 'default', engines: ['google', 'microsoft'] }],
   models: [],
   groups: [],
   keys: [],
   upgrades: { inFlight: 2 },
-  preheat: { perDay: 100, inFlight: 1, producers: [] },
+  preheat: { perDay: 100, inFlight: 1, producers: [], paused: false },
 })
 
 /** a paid model */
@@ -190,6 +203,202 @@ describe("a target's policy: targetPolicyOf", () => {
   })
 })
 
+describe('the shape settled before a version is first stored: the budget, the preheat switch, the upgrade order', () => {
+  it('refuses the preheat share it replaced: what preheat may spend is a sum a day', () => {
+    const p = base() as unknown as { budget: Record<string, unknown> }
+    p.budget.preheatMaxShare = 0.5
+    expect(refused(p)).toContain('budget.preheatMaxShare: an unknown key')
+  })
+  it("refuses a preheat sum above the day's paid budget, at its field, and reads one within it", () => {
+    const p = base()
+    p.budget = { paidDailyUsd: 0.3, preheatDailyUsd: 0.5 }
+    expect(refused(p)).toEqual(["budget.preheatDailyUsd: above the day's paid budget"])
+    p.budget.preheatDailyUsd = 0.3
+    expect(parsePolicy(p).ok).toBe(true)
+  })
+  it('refuses a new document with no preheat switch: a write states every field', () => {
+    const p = base() as unknown as { preheat: Record<string, unknown> }
+    delete p.preheat.paused
+    expect(names(refused(p), 'preheat.paused')).toBe(true)
+  })
+  it("refuses an upgrade list out of its ranking's order, and reads it in order", () => {
+    const p = base()
+    p.models = [model({ id: 'a' }), model({ id: 'b' })]
+    const zh: TargetPolicy = {
+      ranking: ['llm:a', 'llm:b', 'free:default'],
+      fast: 'free:default',
+      upgrade: ['llm:b', 'llm:a'],
+    }
+    p.targets = { zh }
+    const ctx = { passing: passes(['a', 'zh'], ['b', 'zh']) }
+    expect(refused(p, ctx)).toEqual([
+      `targets.zh.upgrade: "llm:a" ranks above "llm:b": an upgrade list is in its ranking's order`,
+    ])
+    zh.upgrade = ['llm:a', 'llm:b']
+    expect(parsePolicy(p, ctx).ok).toBe(true)
+    zh.upgrade = ['llm:b']
+    expect(parsePolicy(p, ctx).ok).toBe(true)
+  })
+})
+
+/** a valid policy with an entry in every list and record, so that a path through any of them reaches a field */
+const full = (): Policy => {
+  const p = withX()
+  p.groups = [{ id: 'g', provider: 'anthropic', limits: [{ per: 'day', requests: 10 }], verified: false }]
+  p.keys = [{ alias: 'k1', group: 'g', order: 0, enabled: true }]
+  return p
+}
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** what a path reaches: its keys joined by ".", "*" every element of a list and every value of a record */
+const childrenOf = (v: unknown, key: string): unknown[] =>
+  key === '*'
+    ? Array.isArray(v)
+      ? v
+      : isRecord(v)
+        ? Object.values(v)
+        : []
+    : isRecord(v) && Object.hasOwn(v, key)
+      ? [v[key]]
+      : []
+const valuesAt = (v: unknown, path: string): unknown[] =>
+  path.split('.').reduce<unknown[]>((at, key) => at.flatMap((x) => childrenOf(x, key)), [v])
+/** a document's copy (a document is JSON) */
+const copyOf = (v: unknown): unknown => JSON.parse(JSON.stringify(v))
+/** a copy of `v` with the field at `path` taken out everywhere the path reaches */
+const without = (v: unknown, path: string): unknown => {
+  const doc = copyOf(v)
+  const keys = path.split('.')
+  const last = keys.pop() as string
+  for (const o of keys.reduce<unknown[]>((at, key) => at.flatMap((x) => childrenOf(x, key)), [doc]))
+    if (isRecord(o)) delete o[last]
+  return doc
+}
+
+/** every field of the first document a store kept, by path ("*" every element of a list and every value of a record).
+ *  Frozen: a field the schema gains later is read from a stored document only through its default in POLICY_DEFAULTS */
+const FIRST_SHAPE = [
+  'version',
+  'pauseLlm',
+  'default',
+  'default.ranking',
+  'default.fast',
+  'default.upgrade',
+  'targets',
+  'targets.*.ranking',
+  'targets.*.fast',
+  'targets.*.upgrade',
+  'activate',
+  'activate.minOwnShare',
+  'budget',
+  'budget.paidDailyUsd',
+  'budget.preheatDailyUsd',
+  'free',
+  'free.*.id',
+  'free.*.engines',
+  'models',
+  'models.*.id',
+  'models.*.provider',
+  'models.*.model',
+  'models.*.upstream',
+  'models.*.shape',
+  'models.*.json',
+  'models.*.reasoning',
+  'models.*.sampling',
+  'models.*.billing',
+  'models.*.billing.mode',
+  'models.*.billing.usdPerMTokIn',
+  'models.*.billing.usdPerMTokOut',
+  'groups',
+  'groups.*.id',
+  'groups.*.provider',
+  'groups.*.limits',
+  'groups.*.limits.*.per',
+  'groups.*.limits.*.usd',
+  'groups.*.limits.*.requests',
+  'groups.*.limits.*.tokens',
+  'groups.*.verified',
+  'keys',
+  'keys.*.alias',
+  'keys.*.group',
+  'keys.*.order',
+  'keys.*.enabled',
+  'upgrades',
+  'upgrades.inFlight',
+  'preheat',
+  'preheat.perDay',
+  'preheat.inFlight',
+  'preheat.producers',
+  'preheat.paused',
+]
+const LEAVES = new Set(['string', 'number', 'boolean', 'literal', 'enum', 'custom', 'unknown'])
+/** every field a schema reads, by the same paths (a record's keys are no field: its values are walked under "*") */
+function fieldsOf(s: z.core.$ZodType, at = '', out = new Set<string>()): Set<string> {
+  const def = (s as z.core.$ZodTypes)._zod.def
+  const under = (k: string) => (at === '' ? k : `${at}.${k}`)
+  if (def.type === 'object')
+    for (const [k, v] of Object.entries(def.shape)) {
+      out.add(under(k))
+      fieldsOf(v, under(k), out)
+    }
+  else if (def.type === 'optional') fieldsOf(def.innerType, at, out)
+  else if (def.type === 'array') fieldsOf(def.element, under('*'), out)
+  else if (def.type === 'record') fieldsOf(def.valueType, under('*'), out)
+  else if (def.type === 'union') for (const o of def.options) fieldsOf(o, at, out)
+  else if (!LEAVES.has(def.type)) throw new Error(`the walk knows no schema of type "${def.type}" (at "${at}")`)
+  return out
+}
+
+describe('a stored document read under the current schema: readPolicy, POLICY_DEFAULTS', () => {
+  it("reads a stored document as parsePolicy reads a new one, the host's answer included", () => {
+    expect(readPolicy(full(), X_ZH)).toEqual(parsePolicy(full(), X_ZH))
+    expect(readPolicy(full(), X_ZH).ok).toBe(true)
+    expect(readPolicy(full())).toEqual(parsePolicy(full()))
+  })
+  it('gives a missing field its default wherever its path reaches, keeps a field that is there, and leaves the rest', () => {
+    const stored = without(without(full(), 'preheat.paused'), 'models.*.json') as Record<string, unknown>
+    const before = copyOf(stored)
+    const defaults = [
+      { path: 'preheat.paused', value: true },
+      { path: 'models.*.json', value: 'object' },
+      { path: 'targets.*.fast', value: 'free:nope' },
+      { path: 'nowhere.*.x', value: 1 },
+    ]
+    const read = withDefaults(stored, defaults)
+    expect(valuesAt(read, 'preheat.paused')).toEqual([true])
+    expect(valuesAt(read, 'models.*.json')).toEqual(['object'])
+    expect(valuesAt(read, 'targets.*.fast')).toEqual(['free:default'])
+    expect(valuesAt(read, 'nowhere')).toEqual([])
+    expect(stored).toEqual(before)
+    expect(withDefaults(stored, [])).toBe(stored)
+    expect(withDefaults('policy', defaults)).toBe('policy')
+  })
+  it('reads every field a default names as its default where a stored document lacks it (the rule a later field keeps)', () => {
+    for (const d of POLICY_DEFAULTS) {
+      const r = readPolicy(without(full(), d.path), X_ZH)
+      if (!r.ok) throw new Error(`${d.path}: ${r.issues.join('; ')}`)
+      expect(valuesAt(r.policy, d.path).length, d.path).toBeGreaterThan(0)
+      for (const v of valuesAt(r.policy, d.path)) expect(v, d.path).toEqual(d.value)
+    }
+  })
+  it('holds every field of the schema to the first stored shape or a default, and every field of that shape to the schema', () => {
+    const fields = fieldsOf(PolicySchema)
+    const defaulted = POLICY_DEFAULTS.map((d) => d.path)
+    const covered = (f: string) => FIRST_SHAPE.includes(f) || defaulted.some((d) => f === d || f.startsWith(`${d}.`))
+    expect(
+      [...fields].filter((f) => !covered(f)),
+      'a field added after the first stored shape, with no default',
+    ).toEqual([])
+    expect(
+      FIRST_SHAPE.filter((f) => !fields.has(f)),
+      'a field of the first stored shape the schema no longer reads',
+    ).toEqual([])
+    expect(
+      defaulted.filter((d) => !fields.has(d) || FIRST_SHAPE.includes(d)),
+      'a default for no field added later',
+    ).toEqual([])
+  })
+})
+
 describe('what a policy is refused for: each names its field', () => {
   const cases: [string, string, (p: Policy) => unknown][] = [
     [
@@ -348,18 +557,18 @@ describe('what a policy is refused for: each names its field', () => {
       },
     ],
     [
-      'a preheat share above one',
-      'budget.preheatMaxShare',
+      'a negative preheat sum',
+      'budget.preheatDailyUsd',
       (p) => {
-        p.budget.preheatMaxShare = 1.5
+        p.budget.preheatDailyUsd = -0.1
         return p
       },
     ],
     [
-      'a negative preheat share',
-      'budget.preheatMaxShare',
+      'a preheat switch that is not one',
+      'preheat.paused',
       (p) => {
-        p.budget.preheatMaxShare = -0.1
+        ;(p.preheat as unknown as Record<string, unknown>).paused = 'no'
         return p
       },
     ],

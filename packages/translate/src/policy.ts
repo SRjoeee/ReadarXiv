@@ -1,7 +1,9 @@
 // The translation policy: which producers a host ranks for each target, which one translates a paper at its first open,
 // which language models upgrade it, and the limits they run under. One JSON document read by one schema; it holds names
-// and aliases, never a key. A host reads it with `parsePolicy`, which states every refusal by the field it names, and
-// asks `targetPolicyOf` for a target's part. Targets are an open string here: a host narrows them to its own table.
+// and aliases, never a key. A host reads a new document with `parsePolicy`, which states every refusal by the field it
+// names, and a stored one with `readPolicy` (a field added since the first stored shape read as its default,
+// `POLICY_DEFAULTS`), and asks `targetPolicyOf` for a target's part. Targets are an open string here: a host narrows
+// them to its own table.
 //
 // A model's check is not a field of the document: it is what the host found when it checked the model, kept beside the
 // policy and held to the entry and the sample it has now, so a check made, failed or lapsed changes no version. The host
@@ -11,8 +13,10 @@
 // What a valid policy promises its reader:
 //   - every ranking ends in a free chain, so a paper always has a producer that costs nothing and needs no key;
 //   - every producer it names exists in it: a free chain in `free`, a model in `models`;
-//   - `fast` is a free chain the ranking holds, and every `upgrade` producer is a model the ranking holds, so what either
-//     makes can be served;
+//   - `fast` is a free chain the ranking holds, and every `upgrade` producer is a model the ranking holds, named in the
+//     ranking's order (an upgrade is a mark on a ranked model, with no order of its own), so what either makes can be
+//     served;
+//   - what preheat may spend a day is within the day's paid budget;
 //   - a model a named target ranks passes for that target when the policy is read; and whatever the host's answer is
 //     later, a model serves only the targets it passes for (`effectiveOf` leaves it out of the others, a target's own part
 //     as `default`, and names it), so no model translates a target it was not checked on;
@@ -93,14 +97,15 @@ export interface Policy {
   /** a target's own part, over `default` */
   targets?: Record<string, TargetPolicy>
   activate: { minOwnShare: number }
-  /** paid spend only */
-  budget: { paidDailyUsd: number; preheatMaxShare: number }
+  /** paid spend only, a UTC day: all of it, and the part of it preheat may spend (never above the whole) */
+  budget: { paidDailyUsd: number; preheatDailyUsd: number }
   free: FreeEntry[]
   models: ModelEntry[]
   groups: QuotaGroup[]
   keys: KeyEntry[]
   upgrades: { inFlight: number }
-  preheat: { perDay: number; inFlight: number; producers: ProducerId[] }
+  /** `paused`: no preheat item is admitted while true, a switch of its own beside `pauseLlm` */
+  preheat: { perDay: number; inFlight: number; producers: ProducerId[]; paused: boolean }
 }
 
 // ---------------------------------------------------------------- the schema of each part
@@ -196,6 +201,15 @@ function checkTarget(p: Policy, t: TargetPolicy, path: Path, report: Report) {
     else if (!t.ranking.includes(id)) report([...path, 'upgrade'], `"${id}" is not in the ranking`)
     if (t.upgrade.indexOf(id) !== i) report([...path, 'upgrade'], `"${id}" is named twice`)
   })
+  // an upgrade is a mark on a ranked model, so the list has no order of its own: the ranking's
+  const ranked = t.upgrade.filter((id) => t.ranking.includes(id))
+  for (let i = 1; i < ranked.length; i++) {
+    const [before, after] = [ranked[i - 1] as ProducerId, ranked[i] as ProducerId]
+    if (t.ranking.indexOf(after) < t.ranking.indexOf(before)) {
+      report([...path, 'upgrade'], `"${after}" ranks above "${before}": an upgrade list is in its ranking's order`)
+      break
+    }
+  }
 }
 
 function checkPolicy(p: Policy, report: Report) {
@@ -211,6 +225,8 @@ function checkPolicy(p: Policy, report: Report) {
   p.preheat.producers.forEach((id, i) => {
     if (!p.default.ranking.includes(id)) report(['preheat', 'producers', i], `"${id}" is not in the default ranking`)
   })
+  if (p.budget.preheatDailyUsd > p.budget.paidDailyUsd)
+    report(['budget', 'preheatDailyUsd'], "above the day's paid budget")
   p.keys.forEach((k, i) => {
     if (!p.groups.some((g) => g.id === k.group)) report(['keys', i, 'group'], `"${k.group}" is no group of this policy`)
   })
@@ -237,13 +253,13 @@ const PolicyShape = z.strictObject({
   default: TargetPolicySchema,
   targets: z.record(z.string(), TargetPolicySchema).optional(),
   activate: z.strictObject({ minOwnShare: z.number().gt(0).lte(1) }),
-  budget: z.strictObject({ paidDailyUsd: amount, preheatMaxShare: z.number().min(0).max(1) }),
+  budget: z.strictObject({ paidDailyUsd: amount, preheatDailyUsd: amount }),
   free: z.array(FreeEntrySchema),
   models: z.array(ModelEntrySchema),
   groups: z.array(QuotaGroupSchema),
   keys: z.array(KeyEntrySchema),
   upgrades: z.strictObject({ inFlight: count }),
-  preheat: z.strictObject({ perDay: count, inFlight: count, producers: z.array(producer) }),
+  preheat: z.strictObject({ perDay: count, inFlight: count, producers: z.array(producer), paused: z.boolean() }),
 })
 
 /** the policy's schema: each part's shape, then the rules across parts that the document holds by itself (run only on a
@@ -275,6 +291,40 @@ export function parsePolicy(
   checkPolicy(r.data, report)
   checkPassing(r.data, ctx.passing, report)
   return issues.length === 0 ? { ok: true, policy: r.data } : { ok: false, issues }
+}
+
+/** the fields added after the first shape a store kept, each with its default: a stored document lacking one reads as
+ *  its default, so no stored version is ever rewritten. A path is the field's keys joined by "."; "*" stands for every
+ *  element of a list and every value of a record on the way. Empty while the shape is the first one stored; the
+ *  package's tests hold every field of the schema to that first shape or to this list, so a field added later with no
+ *  default fails them (a new document still states every field: `parsePolicy` applies none) */
+export const POLICY_DEFAULTS: readonly { path: string; value: unknown }[] = []
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** `v` with `value` where the field at `keys` is missing; whatever is not of the shape the path walks is left as it is,
+ *  for the schema to name */
+function withField(v: unknown, keys: readonly string[], value: unknown): unknown {
+  const [key, ...rest] = keys
+  if (key === undefined) return v
+  if (key === '*') {
+    if (Array.isArray(v)) return v.map((e) => withField(e, rest, value))
+    if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, e]) => [k, withField(e, rest, value)]))
+    return v
+  }
+  if (!isRecord(v)) return v
+  if (rest.length === 0) return Object.hasOwn(v, key) ? v : { ...v, [key]: JSON.parse(JSON.stringify(value)) }
+  return Object.hasOwn(v, key) ? { ...v, [key]: withField(v[key], rest, value) } : v
+}
+
+/** a stored document with each of `defaults` applied where its field is missing; the document itself is not changed */
+export function withDefaults(v: unknown, defaults: readonly { path: string; value: unknown }[]): unknown {
+  return defaults.reduce((doc, d) => withField(doc, d.path.split('.'), d.value), v)
+}
+
+/** a stored document read under today's schema: `POLICY_DEFAULTS` applied, then `parsePolicy` */
+export function readPolicy(v: unknown, ctx: { passing?: Passing } = {}): ReturnType<typeof parsePolicy> {
+  return parsePolicy(withDefaults(v, POLICY_DEFAULTS), ctx)
 }
 
 /** a producer a target's part leaves out, and why: a model the host does not pass for the target */
