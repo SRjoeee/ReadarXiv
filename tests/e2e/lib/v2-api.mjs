@@ -14,9 +14,10 @@
 //   GET  /api/v2/paper/<id>           the site's card of a paper and its latest version (public, max-age): the site's alone, an
 //                                     extension's or another site's request refused 403 cross-site
 //   GET|HEAD /api/v2/o/<path>         an object, whole or by ranges (206), immutable for a year, a strong ETag: `p/<seg>/<16 hex>/<64
-//                                     hex>` a prepare's, `arxiv/<seg>.pdf` arXiv's PDF (filled through the gateway on a miss);
-//                                     outside the grammar 404 not-found, an object never made (or retired) 404 gone, 405 another
-//                                     method
+//                                     hex>` a prepare's, `arxiv/<seg>.pdf` arXiv's PDF (filled through the gateway on a miss),
+//                                     `arxiv/<seg>/<64 hex>.pdf` our copy of it whose bytes that digest names (the first copy's
+//                                     where they are its; another digest 404 gone); outside the grammar 404 not-found, an object
+//                                     never made (or retired) 404 gone, 405 another method
 //   /api/v1/*                         404 { why: 'unknown-versions' } (public, max-age=86400): the refusal the released extension
 //                                     reads as "update"
 // Every refusal is JSON { error, retryAfterS? } with `Vary: Origin`. A cross-site request is refused 403 cross-site unless it is
@@ -263,10 +264,16 @@ export function v2Api({ fixtures = [loadFixture()], base = 'https://readarxiv.co
       const rest = path.slice('/api/v2/o/'.length)
       const prepared = /^p\/([A-Za-z0-9_-]+v\d+)\/[0-9a-f]{16}\/[0-9a-f]{64}$/.exec(rest)
       const arxiv = /^arxiv\/([A-Za-z0-9_-]+)v(\d+)\.pdf$/.exec(rest)
-      if (!prepared && !arxiv) return refused(404, 'not-found', origin)
+      const copy = /^arxiv\/([A-Za-z0-9_-]+)v(\d+)\/([0-9a-f]{64})\.pdf$/.exec(rest)
+      if (!prepared && !arxiv && !copy) return refused(404, 'not-found', origin)
       if (arxiv) {
         const f = [...papers.values()].find(x => segOf(x.paper) === arxiv[1] && Number(arxiv[2]) <= x.version)
         return f ? objectAnswer(method, h, f.pdf, origin) : refused(404, 'not-found', origin)
+      }
+      // (our copy at the address of its digest: the bytes that digest names, the first copy's where they are its; another none)
+      if (copy) {
+        const f = [...papers.values()].find(x => segOf(x.paper) === copy[1] && Number(copy[2]) <= x.version)
+        return f && createHash('sha256').update(f.pdf).digest('hex') === copy[3] ? objectAnswer(method, h, f.pdf, origin) : refused(404, 'gone', origin)
       }
       const bytes = objects.get(rest)
       // (the add-on read whole, as the PDF download reads it (the reader reads it by ranges): refused, or held, as the test says)

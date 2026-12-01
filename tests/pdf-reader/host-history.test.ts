@@ -73,3 +73,19 @@ describe('the extension\'s host names its reader of a cited paper (link previews
     await expect(host.fetch('https://api.semanticscholar.org/graph/v1/paper/x')).rejects.toThrow(TypeError)
   })
 })
+
+describe('the extension\'s host names our copy of the original by the digest a head states (PDF-READER §11.5)', () => {
+  it('copy is our server\'s address of the bytes of that digest, the paper version\'s segment ours (`.` and `/` as `_`)', () => {
+    const host = extensionHost({
+      api: 'https://readarxiv.com',
+      loopback: false,
+      pdf: (ref) => `https://arxiv.org/pdf/${ref}`,
+      prefs: { read: async () => null, write: async () => {}, watch: () => () => {} } as never,
+      transport: {} as never,
+      paper: '2600.00006v1',
+    })
+    const d = 'ab'.repeat(32)
+    expect(host.copy?.('2600.00006v1', d)).toBe(`/api/v2/o/arxiv/2600_00006v1/${d}.pdf`)
+    expect(host.copy?.('hep-th/9901001v2', d)).toBe(`/api/v2/o/arxiv/hep-th_9901001v2/${d}.pdf`)
+  })
+})

@@ -1484,6 +1484,9 @@ const h = {
        *  host's answer to a chunk that proved on none (Host.unproven), each call recorded in `h.unproven` */
       origins?: Origin[]
       verdict?: 'changed' | 'same' | null
+      /** our server's copy of the original by the digest of its bytes, the address the host forms (Host.copy); none, a host
+       *  written before it */
+      copy?: boolean
     } = {},
   ) {
     const index = (await (await fetch(`/fixtures/${name}/index.json`)).json()) as { paper: string }
@@ -1517,6 +1520,9 @@ const h = {
       },
       original: (ref: string) =>
         ext ? `https://arxiv.org/pdf/${ref}` : `/api/v2/o/arxiv/${ref.replace(/[./]/g, '_')}.pdf`,
+      ...(o.copy
+        ? { copy: (ref: string, sha256: string) => `/api/v2/o/arxiv/${ref.replace(/[./]/g, '_')}/${sha256}.pdf` }
+        : {}),
       // (the page's history, the reader's jumps' to add to, as both hosts give it: link previews' way back, R9)
       history: windowHistory(window),
       prefs: {

@@ -3,6 +3,7 @@
 // HTTP alone: the routes' contract as the website states it (and runs against this stand-in through the engine it vendors),
 // restated here only as far as a client sees it. And the reader package's client reads what it serves: a document, its layer's
 // objects held to their digests, the original by ranges.
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { OpenAnswer, PaperDoc } from '../../../packages/format/src/index.ts'
 import { docOf, objectStore } from '../../../packages/reader/src/session/client.ts'
@@ -131,6 +132,13 @@ describe('GET|HEAD /api/v2/o/<path>; /api/v1/*', () => {
     const pdf = await get(api, `/api/v2/o/arxiv/${seg}.pdf`, { range: 'bytes=0-3' })
     expect([pdf.status, await pdf.text()]).toEqual([206, '%PDF'])
     await refused(await get(api, `/api/v2/o/arxiv/${segOf(api.unknown, 1)}.pdf`), 404, 'not-found')
+    // (our copy at the address of its digest, the reader's ask once it has read a head: the bytes that digest names, the first
+    // copy's where they are its; another digest none)
+    const file = new Uint8Array(await (await get(api, `/api/v2/o/arxiv/${seg}.pdf`)).arrayBuffer())
+    const digest = createHash('sha256').update(file).digest('hex')
+    const copy = await get(api, `/api/v2/o/arxiv/${seg}/${digest}.pdf`, { range: 'bytes=0-3' })
+    expect([copy.status, copy.headers.get('content-range'), await copy.text()]).toEqual([206, `bytes 0-3/${file.length}`, '%PDF'])
+    await refused(await get(api, `/api/v2/o/arxiv/${seg}/${'0'.repeat(64)}.pdf`), 404, 'gone')
   })
   it('/api/v1/*: 404 unknown-versions for every path and method, a day at the edge, the extension\'s origin named', async () => {
     const { api } = make()

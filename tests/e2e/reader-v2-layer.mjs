@@ -239,15 +239,19 @@ export async function layerChecks(t) {
     const other = await openReader({ mode: 'bilingual' })
     await paperOpened(other)
     const usedOurs = await laid(other, 1, 30_000)
-    const copyAsked = api.asked('object').slice(ours).filter(r => r.path.startsWith(`/api/v2/o/arxiv/${PV}.pdf`)).length
-    check('the tab\'s PDF not the one the layer was made over: our copy of it read, the page laid', usedOurs && copyAsked > 0, `${copyAsked} reads of our copy; ${(await probe(other)).laidPages} laid`)
+    // (our copy asked at the address of the digest the head states for the original, never at the one that names the paper alone)
+    // (an ask's path as the stand-in records it holds its query: a chunk's `?r=`)
+    const asked = api.asked('object').slice(ours).map(r => r.path.split('?')[0])
+    const copyAsked = asked.filter(p => p.startsWith(`/api/v2/o/arxiv/${PV}/`) && /\/[0-9a-f]{64}\.pdf$/.test(p)).length
+    const firstAsked = asked.filter(p => p === `/api/v2/o/arxiv/${PV}.pdf`).length
+    check('the tab\'s PDF not the one the layer was made over: our copy of it read by the digest the head states, the page laid', usedOurs && copyAsked > 0 && firstAsked === 0, `${copyAsked} reads of our copy by digest, ${firstAsked} by the paper alone; ${(await probe(other)).laidPages} laid`)
     await other.close()
     t.setPdfAnswer('ok')
     const theirs = api.asked('object').length
     const same = await openReader({ mode: 'bilingual' })
     await paperOpened(same)
     await laid(same, 1, 30_000)
-    control('the tab\'s PDF the one the layer was made over: our copy not read (the same assertion)', { ok: api.asked('object').slice(theirs).some(r => r.path.startsWith(`/api/v2/o/arxiv/${PV}.pdf`)), detail: 'our copy read' })
+    control('the tab\'s PDF the one the layer was made over: our copy not read (the same assertion)', { ok: api.asked('object').slice(theirs).some(r => r.path.startsWith(`/api/v2/o/arxiv/${PV}`)), detail: 'our copy read' })
     await same.close()
   }
 
