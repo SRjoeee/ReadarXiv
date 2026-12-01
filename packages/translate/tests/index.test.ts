@@ -12,6 +12,8 @@ describe('@readarxiv/translate', () => {
       'parsePolicy',
       'readPolicy',
       'POLICY_DEFAULTS',
+      'POLICY_ISSUE_CODES',
+      'issueLineOf',
       'targetPolicyOf',
       'effectiveOf',
       'producerKindOf',
@@ -54,6 +56,10 @@ describe('@readarxiv/translate', () => {
       entry.CheckSample,
       entry.Passing,
       entry.ModelCheck,
+      entry.PolicyIssue,
+      entry.PolicyIssueCode,
+      entry.PolicyIssueParams,
+      entry.PolicyPath,
     ]
     const named: Named | null = null
     expect(named).toBeNull()
