@@ -2,7 +2,16 @@
 // the fit's scale and a double tap's. Parts of our own: a letter page (612 pt) in two columns, a heading, a table
 import type { Part } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
-import { blockAt, extentOf, FIT_PADDING, fitOf, measuresOf, tapScale } from '../src/panes/fit.ts'
+import {
+  blockAt,
+  extentOf,
+  FIT_PADDING,
+  FIT_PADDING_Y,
+  fitOf,
+  measuresOf,
+  tapScale,
+  viewFit,
+} from '../src/panes/fit.ts'
 
 const CSS = 96 / 72
 /** a line on page `page` (format's Line): its ink x0..x1, its baseline and its band, its measure m0..m1 */
@@ -103,5 +112,24 @@ describe('fitOf and tapScale: the scales', () => {
     expect(tapScale(1, 1, 0.43)).toBe(0.43)
     expect(tapScale(0.6686, 0.67, 0.43)).toBe(0.43)
     expect(tapScale(0.43, 0.67, 0.43)).toBe(0.67)
+  })
+})
+
+describe("viewFit: a page's fit in PDF.js's own arithmetic (PDF-READER §3)", () => {
+  /** a page view of a page W x H pt at scale s, as PDF.js's PageViewport sizes it (CSS px: the PDF units times s × 96/72) */
+  const view = (W: number, H: number, s: number) => ({ width: W * (s * CSS), height: H * (s * CSS), scale: s })
+
+  it("the preset's own bits: over the view and the pane its expression reads, not the page's size at scale 1", () => {
+    // (a letter page at 0.75 in a pane 302 px wide: PDF.js's preset 0.321078431372549; the same fit reckoned as (302 - 40) / 816
+    // is 0.32107843137254904, and its box (round(down, 0.32107843137254904 × 96/72 × 612 px, 1px)) 262 px against the preset's
+    // 261 where CSS reckons in doubles)
+    expect(viewFit('page-width', 302, 700, view(612, 792, 0.75))).toBe(0.321078431372549)
+    expect((302 - FIT_PADDING) / (612 * CSS)).toBe(0.32107843137254904)
+  })
+
+  it("a page fit is the smaller of the width's and the height's, the height less PDF.js's 5 px", () => {
+    const v = view(612, 792, 1)
+    expect(viewFit('page-fit', 1100, 700, v)).toBe(((700 - FIT_PADDING_Y) / v.height) * v.scale)
+    expect(viewFit('page-fit', 300, 2000, v)).toBe(viewFit('page-width', 300, 2000, v))
   })
 })

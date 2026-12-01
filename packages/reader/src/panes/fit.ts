@@ -7,6 +7,26 @@ import type { Part } from '@readarxiv/format'
 /** CSS px left beside a fitted box, both sides together: PDF.js's own page-width fit's (pdf_viewer.mjs SCROLLBAR_PADDING), 20 px a
  *  side, so that a block fitted stands off the pane's edges as a page fitted does */
 export const FIT_PADDING = 40
+/** CSS px left above and below a page fitted by its height: PDF.js's own page-fit's (pdf_viewer.mjs VERTICAL_PADDING) */
+export const FIT_PADDING_Y = 5
+
+/**
+ * A page's fit as PDF.js's preset computes it (pdf_viewer.mjs #setScale, its `page-width` and `page-fit`): over a page view `v`
+ * (its box at its scale, CSS px, and that scale) in a pane `w` x `h` CSS px, the pane less FIT_PADDING over the view's width
+ * times its scale, for a page fit the smaller of that and the pane's height less FIT_PADDING_Y over the view's height times its
+ * scale. In PDF.js's own order of operations: over the same view and pane the scale is the preset's to its last bit, where the
+ * same fit reckoned from the page's size at scale 1 differs in the last bits about a third of the time, and a page fitted to a
+ * whole pixel is laid a pixel narrower or wider by it in an engine whose CSS reckons in doubles (PDF-READER §3)
+ */
+export const viewFit = (
+  fit: 'page-width' | 'page-fit',
+  w: number,
+  h: number,
+  v: { readonly width: number; readonly height: number; readonly scale: number },
+): number => {
+  const byWidth = ((w - FIT_PADDING) / v.width) * v.scale
+  return fit === 'page-fit' ? Math.min(byWidth, ((h - FIT_PADDING_Y) / v.height) * v.scale) : byWidth
+}
 
 /** a page's lines by TeX's measure: each its measure's ends and its band, PDF units (y up) [m0, m1, y0, y1], with its table (an
  *  index of `tables`, -1 where its member is no table's cell); each table's extent, the union of its cells' measures */
