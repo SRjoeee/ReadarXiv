@@ -322,7 +322,7 @@ export function withDefaults(v: unknown, defaults: readonly { path: string; valu
   return defaults.reduce((doc, d) => withField(doc, d.path.split('.'), d.value), v)
 }
 
-/** a stored document read under today's schema: `POLICY_DEFAULTS` applied, then `parsePolicy` */
+/** a stored document read under the current schema: `POLICY_DEFAULTS` applied, then `parsePolicy` */
 export function readPolicy(v: unknown, ctx: { passing?: Passing } = {}): ReturnType<typeof parsePolicy> {
   return parsePolicy(withDefaults(v, POLICY_DEFAULTS), ctx)
 }
