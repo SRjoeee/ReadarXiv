@@ -1,16 +1,26 @@
 // The translation policy: which producers a host ranks for each target, which one translates a paper at its first open,
 // which language models upgrade it, and the limits they run under. One JSON document read by one schema; it holds names
-// and aliases, never a key. A host reads it with `parsePolicy`, which states every refusal by the field it names, and
-// asks `targetPolicyOf` for a target's part. Targets are an open string here: a host narrows them to its own table.
+// and aliases, never a key. A host reads a new document with `parsePolicy`, which states every refusal by the field it
+// names, and a stored one with `readPolicy` (a field added since the first stored shape read as its default,
+// `POLICY_DEFAULTS`; the document judged alone, never by a check), and asks `targetPolicyOf` for a target's part.
+// Targets are an open string here: a host narrows them to its own table.
+//
+// A model's check is not a field of the document: it is what the host found when it checked the model, kept beside the
+// policy and held to the entry and the sample it has now, so a check made, failed or lapsed changes no version. The host
+// gives its answer as `passing` to every function here that decides what a model serves; with none, no model passes (a
+// host that forgets it serves free chains alone). A new document is refused where a named target ranks a model the
+// answer does not pass; a stored one is read whatever the answer is now, and a model that no longer passes is left out.
 //
 // What a valid policy promises its reader:
 //   - every ranking ends in a free chain, so a paper always has a producer that costs nothing and needs no key;
 //   - every producer it names exists in it: a free chain in `free`, a model in `models`;
-//   - `fast` is a free chain the ranking holds, and every `upgrade` producer is a model the ranking holds, so what either
-//     makes can be served;
-//   - a model a named target ranks has a passing check for that target; a model `default` ranks serves only the targets
-//     its check passed for (`effectiveOf` leaves it out of the others and names it), so no model translates a target it
-//     was not checked on;
+//   - `fast` is a free chain the ranking holds, and every `upgrade` producer is a model the ranking holds, named in the
+//     ranking's order (an upgrade is a mark on a ranked model, with no order of its own), so what either makes can be
+//     served;
+//   - what preheat may spend a day is within the day's paid budget;
+//   - a model a named target ranks passes for that target when a new policy is read; and whatever the host's answer is
+//     later, a model serves only the targets it passes for (`effectiveOf` leaves it out of the others, a target's own part
+//     as `default`, and names it), so no model translates a target it was not checked on;
 //   - a paid model states its prices above zero; a free model runs inside its provider's groups, each of which states a
 //     limit in requests or tokens; no number is negative.
 
@@ -31,16 +41,21 @@ export interface FreeEntry {
   id: string
   engines: ('google' | 'microsoft')[]
 }
-/** a model's check for one target: whether it keeps the translator's contract on a fixed sample */
+/** a model's check for a target, as a host keeps it beside the policy (no longer a field of the document): whether the
+ *  model keeps the translator's contract on a fixed sample (check.ts checkOf) */
 export interface ModelCheck {
   at: string
   ok: boolean
   accepted: number
   of: number
+  /** the free chain's accepted units on the same sample; `null` for a check recorded before the host kept it */
+  free: number | null
   /** what it ran against: the model's identity and the sample's digest (check.ts checkAgainstOf). A host holds it to the
    *  entry and the sample it has now: a check whose `against` differs has lapsed */
   against: string
 }
+/** whether a model may serve a target: the host's answer (its checks, held to the entry and the sample it has now) */
+export type Passing = (model: ModelEntry, target: string) => boolean
 /** a language model as a producer; immutable once anything refers to it */
 export interface ModelEntry {
   id: string
@@ -52,8 +67,6 @@ export interface ModelEntry {
   reasoning?: Record<string, unknown>
   sampling?: Record<string, number>
   billing: { mode: 'paid'; usdPerMTokIn: number; usdPerMTokOut: number } | { mode: 'free' }
-  /** by target */
-  checks: Record<string, ModelCheck>
 }
 /** one stated limit of a quota group, per window */
 export interface QuotaLimit {
@@ -85,14 +98,15 @@ export interface Policy {
   /** a target's own part, over `default` */
   targets?: Record<string, TargetPolicy>
   activate: { minOwnShare: number }
-  /** paid spend only */
-  budget: { paidDailyUsd: number; preheatMaxShare: number }
+  /** paid spend only, a UTC day: all of it, and the part of it preheat may spend (never above the whole) */
+  budget: { paidDailyUsd: number; preheatDailyUsd: number }
   free: FreeEntry[]
   models: ModelEntry[]
   groups: QuotaGroup[]
   keys: KeyEntry[]
   upgrades: { inFlight: number }
-  preheat: { perDay: number; inFlight: number; producers: ProducerId[] }
+  /** `paused`: no preheat item is admitted while true, a switch of its own beside `pauseLlm` */
+  preheat: { perDay: number; inFlight: number; producers: ProducerId[]; paused: boolean }
 }
 
 // ---------------------------------------------------------------- the schema of each part
@@ -128,10 +142,6 @@ const ModelEntrySchema = z.strictObject({
     z.strictObject({ mode: z.literal('paid'), usdPerMTokIn: price, usdPerMTokOut: price }),
     z.strictObject({ mode: z.literal('free') }),
   ]),
-  checks: z.record(
-    z.string(),
-    z.strictObject({ at: label, ok: z.boolean(), accepted: count, of: count, against: label }),
-  ),
 })
 const QuotaGroupSchema = z.strictObject({
   id: label,
@@ -166,14 +176,15 @@ const tailOf = (id: ProducerId): string => id.slice(id.indexOf(':') + 1)
 const own = <T>(rec: Record<string, T> | undefined, key: string): T | undefined =>
   rec !== undefined && Object.hasOwn(rec, key) ? rec[key] : undefined
 
-/** whether a model `id` names has a passing check for `target`; a free chain needs none */
-function checkedFor(p: Pick<Policy, 'models'>, id: ProducerId, target: string): boolean {
+/** whether `id` may serve `target` by the host's answer: a free chain always; a model of the policy only where the host
+ *  passes it, and never where the host gives no answer */
+function servesFor(p: Pick<Policy, 'models'>, id: ProducerId, target: string, passing: Passing | undefined): boolean {
   if (producerKindOf(id) !== 'llm') return true
   const m = p.models.find((e) => e.id === tailOf(id))
-  return own(m?.checks, target)?.ok === true
+  return m !== undefined && passing?.(m, target) === true
 }
 
-function checkTarget(p: Policy, t: TargetPolicy, path: Path, target: string | null, report: Report) {
+function checkTarget(p: Policy, t: TargetPolicy, path: Path, report: Report) {
   const exists = (id: ProducerId) =>
     producerKindOf(id) === 'free' ? p.free.some((e) => e.id === tailOf(id)) : p.models.some((e) => e.id === tailOf(id))
   const last = t.ranking.at(-1)
@@ -182,8 +193,6 @@ function checkTarget(p: Policy, t: TargetPolicy, path: Path, target: string | nu
   t.ranking.forEach((id, i) => {
     if (!exists(id)) report([...path, 'ranking'], `"${id}" is no producer of this policy`)
     if (t.ranking.indexOf(id) !== i) report([...path, 'ranking'], `"${id}" is ranked twice`)
-    if (target !== null && !checkedFor(p, id, target))
-      report([...path, 'ranking'], `"${id}" has no passing check for "${target}"`)
   })
   if (producerKindOf(t.fast) !== 'free') report([...path, 'fast'], 'the fast producer is a free chain')
   else if (!exists(t.fast)) report([...path, 'fast'], `"${t.fast}" is no producer of this policy`)
@@ -193,6 +202,15 @@ function checkTarget(p: Policy, t: TargetPolicy, path: Path, target: string | nu
     else if (!t.ranking.includes(id)) report([...path, 'upgrade'], `"${id}" is not in the ranking`)
     if (t.upgrade.indexOf(id) !== i) report([...path, 'upgrade'], `"${id}" is named twice`)
   })
+  // an upgrade is a mark on a ranked model, so the list has no order of its own: the ranking's
+  const ranked = t.upgrade.filter((id) => t.ranking.includes(id))
+  for (let i = 1; i < ranked.length; i++) {
+    const [before, after] = [ranked[i - 1] as ProducerId, ranked[i] as ProducerId]
+    if (t.ranking.indexOf(after) < t.ranking.indexOf(before)) {
+      report([...path, 'upgrade'], `"${after}" ranks above "${before}": an upgrade list is in its ranking's order`)
+      break
+    }
+  }
 }
 
 function checkPolicy(p: Policy, report: Report) {
@@ -200,14 +218,16 @@ function checkPolicy(p: Policy, report: Report) {
   unique(p.models, (e) => e.id, ['models'], 'id', report)
   unique(p.groups, (e) => e.id, ['groups'], 'id', report)
   unique(p.keys, (e) => e.alias, ['keys'], 'alias', report)
-  checkTarget(p, p.default, ['default'], null, report)
+  checkTarget(p, p.default, ['default'], report)
   for (const target of Object.keys(p.targets ?? {})) {
     const t = own(p.targets, target)
-    if (t) checkTarget(p, t, ['targets', target], target, report)
+    if (t) checkTarget(p, t, ['targets', target], report)
   }
   p.preheat.producers.forEach((id, i) => {
     if (!p.default.ranking.includes(id)) report(['preheat', 'producers', i], `"${id}" is not in the default ranking`)
   })
+  if (p.budget.preheatDailyUsd > p.budget.paidDailyUsd)
+    report(['budget', 'preheatDailyUsd'], "above the day's paid budget")
   p.keys.forEach((k, i) => {
     if (!p.groups.some((g) => g.id === k.group)) report(['keys', i, 'group'], `"${k.group}" is no group of this policy`)
   })
@@ -220,61 +240,128 @@ function checkPolicy(p: Policy, report: Report) {
   })
 }
 
-/** the policy's schema: each part's shape, then the rules across parts (run only on a policy whose parts are whole) */
-export const PolicySchema: z.ZodType<Policy> = z
-  .strictObject({
-    version: count,
-    pauseLlm: z.boolean(),
-    default: TargetPolicySchema,
-    targets: z.record(z.string(), TargetPolicySchema).optional(),
-    activate: z.strictObject({ minOwnShare: z.number().gt(0).lte(1) }),
-    budget: z.strictObject({ paidDailyUsd: amount, preheatMaxShare: z.number().min(0).max(1) }),
-    free: z.array(FreeEntrySchema),
-    models: z.array(ModelEntrySchema),
-    groups: z.array(QuotaGroupSchema),
-    keys: z.array(KeyEntrySchema),
-    upgrades: z.strictObject({ inFlight: count }),
-    preheat: z.strictObject({ perDay: count, inFlight: count, producers: z.array(producer) }),
-  })
-  .superRefine((p, ctx) => checkPolicy(p, (path, message) => ctx.addIssue({ code: 'custom', path, message })))
-
-const pathOf = (path: readonly PropertyKey[]): string => path.map(String).join('.')
-
-/** a policy read, or every reason it is refused, each `<field>: <why>` */
-export function parsePolicy(v: unknown): { ok: true; policy: Policy } | { ok: false; issues: string[] } {
-  const r = PolicySchema.safeParse(v)
-  if (r.success) return { ok: true, policy: r.data }
-  const issues = r.error.issues.flatMap((i) =>
-    i.code === 'unrecognized_keys'
-      ? i.keys.map((k) => `${pathOf([...i.path, k])}: an unknown key`)
-      : [`${pathOf(i.path) || '(policy)'}: ${i.message}`],
-  )
-  return { ok: false, issues }
+/** the rule that reads the host's answer: a model a named target ranks passes for that target */
+function checkPassing(p: Policy, passing: Passing | undefined, report: Report) {
+  for (const target of Object.keys(p.targets ?? {}))
+    for (const id of own(p.targets, target)?.ranking ?? [])
+      if (!servesFor(p, id, target, passing))
+        report(['targets', target, 'ranking'], `"${id}" has no passing check for "${target}"`)
 }
 
-/** a producer `default` names that a target's part leaves out, and why: a model with no passing check for the target */
+const PolicyShape = z.strictObject({
+  version: count,
+  pauseLlm: z.boolean(),
+  default: TargetPolicySchema,
+  targets: z.record(z.string(), TargetPolicySchema).optional(),
+  activate: z.strictObject({ minOwnShare: z.number().gt(0).lte(1) }),
+  budget: z.strictObject({ paidDailyUsd: amount, preheatDailyUsd: amount }),
+  free: z.array(FreeEntrySchema),
+  models: z.array(ModelEntrySchema),
+  groups: z.array(QuotaGroupSchema),
+  keys: z.array(KeyEntrySchema),
+  upgrades: z.strictObject({ inFlight: count }),
+  preheat: z.strictObject({ perDay: count, inFlight: count, producers: z.array(producer), paused: z.boolean() }),
+})
+
+/** the policy's schema: each part's shape, then the rules across parts that the document holds by itself (run only on a
+ *  policy whose parts are whole). The one rule that reads a host's answer, a ranked model's check, is `parsePolicy`'s */
+export const PolicySchema: z.ZodType<Policy> = PolicyShape.superRefine((p, ctx) =>
+  checkPolicy(p, (path, message) => ctx.addIssue({ code: 'custom', path, message })),
+)
+
+const pathOf = (path: readonly PropertyKey[]): string => path.map(String).join('.')
+const issueOf = (path: readonly PropertyKey[], message: string): string => `${pathOf(path) || '(policy)'}: ${message}`
+
+/** a new policy read, or every reason it is refused, each `<field>: <why>`: its parts' shapes, then every rule across them
+ *  at once, the host's answer (`passing`) among them; with no `passing`, a named target that ranks a model is refused */
+export function parsePolicy(
+  v: unknown,
+  ctx: { passing?: Passing } = {},
+): { ok: true; policy: Policy } | { ok: false; issues: string[] } {
+  return judged(v, ctx)
+}
+
+/** the document's shapes and its own rules, and the host's rule where a host is given */
+function judged(v: unknown, host: { passing?: Passing } | null): ReturnType<typeof parsePolicy> {
+  const r = PolicyShape.safeParse(v)
+  if (!r.success) {
+    const issues = r.error.issues.flatMap((i) =>
+      i.code === 'unrecognized_keys'
+        ? i.keys.map((k) => `${pathOf([...i.path, k])}: an unknown key`)
+        : [issueOf(i.path, i.message)],
+    )
+    return { ok: false, issues }
+  }
+  const issues: string[] = []
+  const report: Report = (path, message) => issues.push(issueOf(path, message))
+  checkPolicy(r.data, report)
+  if (host) checkPassing(r.data, host.passing, report)
+  return issues.length === 0 ? { ok: true, policy: r.data } : { ok: false, issues }
+}
+
+/** the fields added after the first shape a store kept, each with its default: a stored document lacking one reads as
+ *  its default, so no stored version is ever rewritten. A path is the field's keys joined by "."; "*" stands for every
+ *  element of a list and every value of a record on the way. Empty while the shape is the first one stored; the
+ *  package's tests hold every field of the schema to that first shape or to this list, so a field added later with no
+ *  default fails them (a new document still states every field: `parsePolicy` applies none) */
+export const POLICY_DEFAULTS: readonly { path: string; value: unknown }[] = []
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** `v` with `value` where the field at `keys` is missing; whatever is not of the shape the path walks is left as it is,
+ *  for the schema to name */
+function withField(v: unknown, keys: readonly string[], value: unknown): unknown {
+  const [key, ...rest] = keys
+  if (key === undefined) return v
+  if (key === '*') {
+    if (Array.isArray(v)) return v.map((e) => withField(e, rest, value))
+    if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, e]) => [k, withField(e, rest, value)]))
+    return v
+  }
+  if (!isRecord(v)) return v
+  if (rest.length === 0) return Object.hasOwn(v, key) ? v : { ...v, [key]: JSON.parse(JSON.stringify(value)) }
+  return Object.hasOwn(v, key) ? { ...v, [key]: withField(v[key], rest, value) } : v
+}
+
+/** a stored document with each of `defaults` applied where its field is missing; the document itself is not changed */
+export function withDefaults(v: unknown, defaults: readonly { path: string; value: unknown }[]): unknown {
+  return defaults.reduce((doc, d) => withField(doc, d.path.split('.'), d.value), v)
+}
+
+/** a stored document read under the current schema: `POLICY_DEFAULTS` applied, then the document judged alone (its
+ *  shapes and its own rules). No fact outside it enters: whether a model may be used is `effectiveOf`'s and `plan`'s,
+ *  from the current `passing`, so a check that lapses takes its model out of use and never makes the stored policy
+ *  unreadable (which would take every target down with one model's check) */
+export function readPolicy(v: unknown): ReturnType<typeof parsePolicy> {
+  return judged(withDefaults(v, POLICY_DEFAULTS), null)
+}
+
+/** a producer a target's part leaves out, and why: a model the host does not pass for the target */
 export interface Dropped {
   producer: ProducerId
   why: 'no-check'
 }
 
-/** a target's part and what it left out: its own where the policy names it (nothing left out: validation refused a
- *  model with no passing check there); else `default`, less the models with no passing check for the target, each named
- *  once in `dropped`, so that nothing is left out silently */
-export function effectiveOf(p: Policy, target: string): { policy: TargetPolicy; dropped: Dropped[] } {
-  const named = own(p.targets, target)
-  if (named) return { policy: named, dropped: [] }
-  const d = p.default
-  const served = (id: ProducerId) => checkedFor(p, id, target)
-  const left = [...new Set([...d.ranking, ...d.upgrade].filter((id) => !served(id)))]
-  if (left.length === 0) return { policy: d, dropped: [] }
+/** a target's part and what it left out: its own where the policy names it, else `default`, less the models the host's
+ *  `passing` does not pass for the target (all of them where it gives none), each named once in `dropped`, so that
+ *  nothing is left out silently. A target's own part is held to the answer too: a check changes with no new version, so
+ *  a model that passed when the policy was read may not pass now */
+export function effectiveOf(
+  p: Policy,
+  target: string,
+  ctx: { passing?: Passing } = {},
+): { policy: TargetPolicy; dropped: Dropped[] } {
+  const t = own(p.targets, target) ?? p.default
+  const served = (id: ProducerId) => servesFor(p, id, target, ctx.passing)
+  const left = [...new Set([...t.ranking, ...t.upgrade].filter((id) => !served(id)))]
+  if (left.length === 0) return { policy: t, dropped: [] }
   return {
-    policy: { ranking: d.ranking.filter(served), fast: d.fast, upgrade: d.upgrade.filter(served) },
+    policy: { ranking: t.ranking.filter(served), fast: t.fast, upgrade: t.upgrade.filter(served) },
     dropped: left.map((producer) => ({ producer, why: 'no-check' })),
   }
 }
 
 /** a target's part: `effectiveOf`'s policy */
-export function targetPolicyOf(p: Policy, target: string): TargetPolicy {
-  return effectiveOf(p, target).policy
+export function targetPolicyOf(p: Policy, target: string, ctx: { passing?: Passing } = {}): TargetPolicy {
+  return effectiveOf(p, target, ctx).policy
 }

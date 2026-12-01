@@ -10,6 +10,8 @@ describe('@readarxiv/translate', () => {
     for (const name of [
       'PolicySchema',
       'parsePolicy',
+      'readPolicy',
+      'POLICY_DEFAULTS',
       'targetPolicyOf',
       'effectiveOf',
       'producerKindOf',
@@ -50,6 +52,8 @@ describe('@readarxiv/translate', () => {
       entry.RefusalClass,
       entry.PickState,
       entry.CheckSample,
+      entry.Passing,
+      entry.ModelCheck,
     ]
     const named: Named | null = null
     expect(named).toBeNull()
