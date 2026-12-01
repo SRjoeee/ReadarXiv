@@ -2475,7 +2475,13 @@ the highlight's layer, outside the dark filter (the left's links keep their colo
 - **Followed.** A link inside the paper is resolved on the left's document (a name by `getDestination`, its page by
   `getPageIndex`) and jumped to on the right, the pane clicked, by the view's own jump (its zoom too, as PDF.js takes one):
   the left follows where the sync is on and stays where it is off. Followed by the keyboard, the focus goes to the place
-  jumped to, so that reading and Tab go on from there. A link out of the paper, by a click, Enter, a modified or a middle
+  jumped to, so that reading and Tab go on from there. The keyboard's click (Enter's on a link or a button, Space's on a
+  button, an assistive technology's) is the one no pointer made, read by the pointer it names: a click is a `PointerEvent`,
+  whose `pointerType` is empty where no pointing device made it, in every engine (`packages/reader/src/click.ts`, read by the
+  laid links, PDF.js's, the previews' keep and sheet). Until 2026-12-01 it was read by its count, `detail` 0, which Firefox
+  gives 1 for Enter on a link where Chromium and WebKit give 0: there Enter on a link jumped and left the focus on the link
+  (measured: Firefox 155, Chromium 153, WebKit 26.6); a browser whose click is still a `MouseEvent` is read by its count,
+  as before. A link out of the paper, by a click, Enter, a modified or a middle
   click, goes through the host's `links.openExternal` alone (its policy, its new tab; on the rebuilt reader the reader's own
   opener, `reader.ts` `openExternal`: a new tab of the allowed schemes, no opener); the browser's own navigation never
   runs. A click on a link, on either pane, levels nothing (the click's levelling skips a link).

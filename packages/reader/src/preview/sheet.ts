@@ -12,6 +12,7 @@
 // Named by its target's label (never by the bibliography's word for a citation's).
 import type { Target } from '@readarxiv/format'
 import { closeOnBackdrop } from '@readarxiv/ui'
+import { noPointer } from '../click.ts'
 import type { Side } from '../panes/panes.ts'
 import { keepZoomFromPage } from '../zoom-gesture.ts'
 import type { PreviewContent, PreviewLink, PreviewWords, SheetHost } from './previews.ts'
@@ -108,7 +109,7 @@ export function createSheet(o: {
           if (!link.url)
             button(words.go, false, (e) => {
               close()
-              o.jump({ side: link.side, dest: link.dest, keyboard: e.detail === 0, origin: null })
+              o.jump({ side: link.side, dest: link.dest, keyboard: noPointer(e), origin: null })
             })
           dialog.append(body, acts)
           o.root.append(dialog)

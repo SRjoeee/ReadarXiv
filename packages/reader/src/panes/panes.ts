@@ -10,6 +10,7 @@
 import { CONSTANTS, coarsePointer } from '@readarxiv/ui'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import { noPointer } from '../click.ts'
 import { onOf } from '../listeners.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { OwnedClock } from '../stack/clock.ts'
@@ -441,7 +442,7 @@ export function createPanes(o: PanesOptions): Panes {
         'click',
         (e) => {
           const a = (e.target as Element | null)?.closest?.('.annotationLayer a')
-          clicked = a ? { s, a, keyboard: (e as MouseEvent).detail === 0 } : null
+          clicked = a ? { s, a, keyboard: noPointer(e as MouseEvent) } : null
           // (kept to the end of this task: a microtask would run before PDF.js's own handler, a browser checking its microtasks
           // after each listener of a click the user made; seen in a real browser, the link left unlit on the way back)
           if (a) setTimeout(() => (clicked = null), 0)

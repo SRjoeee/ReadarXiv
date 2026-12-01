@@ -22,6 +22,7 @@
 // list: its reference's cited paper): then its card shows as a citation's, and its click still opens the address.
 // Placement is this script's own, one path (CSS anchor positioning and interest invokers are under the floors of both hosts).
 import type { Target } from '@readarxiv/format'
+import { noPointer } from '../click.ts'
 import type { Box } from '../compose/page.ts'
 import type { Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
@@ -470,7 +471,7 @@ export function createPreviews(d: PreviewDeps): Previews {
       cur = null
       inside = false
       clock.clear(hideT)
-      d.keep.keep(el, c.content, c.link.el, (e as MouseEvent).detail === 0, refocus)
+      d.keep.keep(el, c.content, c.link.el, noPointer(e as MouseEvent), refocus)
     })
   }
 
@@ -599,7 +600,7 @@ export function createPreviews(d: PreviewDeps): Previews {
       e.preventDefault()
       e.stopPropagation()
       // (a click a pointer did not make: Enter, or an assistive technology's, as the page's own links read it)
-      d.sheet.open(l, t, (e as MouseEvent).detail === 0)
+      d.sheet.open(l, t, noPointer(e as MouseEvent))
     },
     true,
   )
