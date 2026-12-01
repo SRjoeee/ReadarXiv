@@ -225,6 +225,11 @@ describe('the references of a layer, their text and their ids', () => {
     // (an arXiv id whose slash the address escapes)
     expect(linked('https://arxiv.org/abs/hep-th%2F9901001').arxiv).toEqual(['hep-th/9901001'])
   })
+  it('a DOI in an address is its characters to white space: an address holds no sentence, its end is its own', () => {
+    // (a closing parenthesis the address escapes, a period it holds at its end: the DOI's, never cut as a sentence's)
+    expect(linked('https://doi.org/10.1000/example%29').doi).toEqual(['10.1000/example)'])
+    expect(linked('https://doi.org/10.1000/ex.2020.').doi).toEqual(['10.1000/ex.2020.'])
+  })
   it('a link’s address with a malformed escape names no id', () => {
     expect(linked('https://example.org/%ZZ/10.1000/abc')).toEqual({ arxiv: [], doi: [] })
     expect(linked('https://doi.org/10.1000/abc%E0%A4')).toEqual({ arxiv: [], doi: [] })
