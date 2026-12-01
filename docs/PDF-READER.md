@@ -1400,8 +1400,9 @@ With the reader closed, a PDF page gets the abstract page's entry view: the two 
   machine (`host/stored-fetch.ts` over `cache/paper-store.ts`, at the Host's one seam, its `fetch`): what never changes at its
   address (an object of a layer or a range of one, our copy of arXiv's PDF where it was read, a face's file) is read there
   first and kept as it is read (our copy at the address of the digest the head states, as the reader asks it once it has a
-  head: §11.5, kept as its paper version's; one kept by a build before at the address that names the paper alone is asked by
-  no reader now, and goes with its paper version); what may change (the faces' tables, a language's patterns) and the paper's document (the
+  head: §11.5, kept as its paper version's; one kept by a build before at the address that names the paper alone answers the
+  ask of the same range by digest where our server is out of reach, every chunk of it proven against the head, so that a paper
+  kept still opens offline as it did, and goes with its paper version); what may change (the faces' tables, a language's patterns) and the paper's document (the
   open's answer, the follow's documents) are asked of our server first, the last document with a layer kept for each paper
   version, and answered from the store where our server is out of reach (a fetch that rejects and is no abort of the reader's,
   or a 5xx). arXiv's own bytes are never kept, as the old reader's store kept none. Each answer is checked against the digest
@@ -1713,7 +1714,10 @@ digest: an unchanged paper`: 7 requests and 394,450 bytes with a host that forms
 none by digest, on the code before this rule and after it). A first copy that is not the head's original (a file arXiv
 remade after it was stored) is asked for again by digest, once: those bytes, proven, and the layer laid; where our server has
 none (a 404 to that address) the original is given up as a second mismatch is (the layer refused `mismatch`, the original
-`unreadable`), never as the paper not found: its head was read. A host that forms no such address (one written before it)
+`unreadable`), never as the paper not found: its head was read. Read through a host's origins, a 404 or 410 of the last origin
+before any byte of it, once the head's facts are given, is that same answer: the source refused for its digest, the first
+chunk not proven told to the host (`Host.unproven`), never asked again as the network's (it was asked again for ever: #733's
+review). A host that forms no such address (one written before it)
 reads our copy after a mismatch at the address that names the paper alone, as before. And a source holds a chunk the store
 gives it that it did not read itself to the head's digests before it gives it, as one it fetched (`bytes/source.ts`): a
 re-open at the same address (the website's original is our copy) took the chunk the refused source had read from the store

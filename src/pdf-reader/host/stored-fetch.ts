@@ -3,7 +3,8 @@
 // (the host decision: the host resolves our server's paths). Of our server's answers:
 //   - what never changes at its address (an object or a range of one, `/api/v2/o/…`; a face's file, `/static-fonts/<16 hex>.woff2`)
 //     is read here first, then asked, and kept as it is read through (a whole object whose address names its digest only where
-//     its bytes are that object);
+//     its bytes are that object); our copy asked by the digest of its bytes, where our server is out of reach, is answered by the
+//     range a build before kept at the address that names the paper alone (the reader proves its every chunk against the head);
 //   - what may change (the faces' tables and a language's patterns) is asked first, kept as it is read, and answered from here
 //     where our server is out of reach;
 //   - the paper's document (the open's answer, the follow's documents, JSON or a stream's frames) is asked first; the last one
@@ -25,6 +26,8 @@ const PAPERS = /^\/api\/v2\/papers\/([^/]+)$/
 const OBJECT_PV = /^\/api\/v2\/o\/(?:[pr]\/([^/]+)\/|arxiv\/([^/]+)(?:\.pdf|\/[0-9a-f]{64}\.pdf)$)/
 /** a whole object's digest, where its address ends in it (our copy's: before `.pdf`) */
 const DIGEST_LAST = /\/([0-9a-f]{64})(?:\.pdf)?$/
+/** our copy asked by the digest of its bytes, as a key: the address that names the paper alone (1) and the rest (2), the range */
+const COPY = /^(\/api\/v2\/o\/arxiv\/[^/]+)\/[0-9a-f]{64}(\.pdf(?:[?#].*)?)$/
 /** the headers the reader reads of an answer (bytes/source.ts, session/client.ts): kept with it, given back with it */
 const KEPT_HEADERS = ['content-type', 'content-range', 'etag']
 /** a document's bytes at most (our server's are a few kilobytes) */
@@ -172,7 +175,25 @@ export function storedFetch(o: { fetch: Host['fetch']; store: PaperStore | null;
       const key = keyOf(u, init)
       const kept = await store.answer(key).catch(() => undefined)
       if (kept) return keptResponse(kept)
-      const r = await o.fetch(url, init)
+      // (our copy asked by digest where our server is out of reach: the same range a build before kept at the address that names
+      // the paper alone, as the reader asked it then, whose every chunk the reader proves against the head as any answer's)
+      const before = COPY.exec(key)
+      const fallback = async () => (before ? store.answer(`${before[1]}${before[2]}`).catch(() => undefined) : undefined)
+      let r: Response
+      try {
+        r = await o.fetch(url, init)
+      } catch (e) {
+        const k = init?.signal?.aborted ? undefined : await fallback()
+        if (k) return keptResponse(k)
+        throw e
+      }
+      if (r.status >= 500) {
+        const k = await fallback()
+        if (k) {
+          void r.body?.cancel().catch(() => {})
+          return keptResponse(k)
+        }
+      }
       if (r.status !== 200 && r.status !== 206) return r
       const m = OBJECT_PV.exec(path)
       const pv = m ? (m[1] ?? m[2] ?? SHARED) : SHARED
