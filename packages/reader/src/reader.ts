@@ -100,11 +100,21 @@ export interface PrefStore {
 }
 export interface Host {
   fetch: Fetch
+  /** where the original is read before any head: arXiv's address (the extension: the tab's own PDF), or our server's copy (a
+   *  path of our server: the website's) */
   original(ref: string): string
+  /** our server's copy of the original whose SHA-256 is `sha256`, at an address that names those bytes (our server keeps a
+   *  file arXiv remade at the address of its digest, the first copy where it was): asked once a head is read, `sha256` the one
+   *  it states for the original and `ref` the paper's id with the version it was made for, for every source of the original
+   *  then opened where the host names no origins (the re-open after a mismatch; a re-open where `original` is our server's).
+   *  None (a host written before it): our copy at the address that names the paper alone, as before */
+  copy?(ref: string, sha256: string): string
   /** where arXiv's bytes are read when the host's network cannot see Content-Range or ETag (a page's script across origins):
    *  its origins in order, read by the proven source (bytes/proven.ts), every chunk proven against the head; none: the
-   *  original at `original(ref)` by ranges, as the extension reads it */
-  origins?(ref: string): readonly Origin[]
+   *  original at `original(ref)` by ranges, as the extension reads it. Once a head is read the host is given its digest of the
+   *  original (and `ref` the version it was made for) for the sources then opened: its own server's origin names it (the
+   *  bytes of that digest), never arXiv's */
+  origins?(ref: string, sha256?: string): readonly Origin[]
   /** a chunk that proved on no origin, told once a visit with the catalog it was read under: the host's server's verdict
    *  ('changed': the file was remade; the layer is let go and the document asked again; 'same' or null: nothing) */
   unproven?(at: { catalog: Ref; chunk: number }): Promise<'changed' | 'same' | null>
@@ -272,7 +282,9 @@ const detailProbe = (c: Composer | null): Record<string, number> => ({
  * facts (before the head the left pane alone takes its chunks), and after a mismatch (`pin`) those after the first (one origin:
  * that one again) with the head's facts, whose own mismatch is a chunk that proved on no origin (`unproven`: what it returns
  * is called once the refusal is told); none, the original at the host's address by ranges, as the extension reads it, and our
- * copy (`ours`) after a mismatch
+ * copy (`ours`) after a mismatch. Once a head is read (`digest`: its id with the version the head was made for, and its digest
+ * of the original), our copy is asked by that digest wherever the host forms the address (`copy`, the origins it names for it):
+ * the re-open, and a re-open of a host whose original is our copy. `byDigest`: the source reads our copy at such an address
  */
 function originalSourceOf(
   host: Host,
@@ -280,6 +292,7 @@ function originalSourceOf(
   o: {
     pin: boolean
     head: Head | null
+    digest: { ref: string; sha256: string } | null
     ours: string
     store: ChunkStore
     signal: AbortSignal
@@ -288,8 +301,9 @@ function originalSourceOf(
     refused: (e: RangeRefusal) => void
     unproven: (e: RangeRefusal) => () => void
   },
-): { source: OriginalSource; url: string; proven: ProvenSource | null } {
-  const listed = host.origins?.(ref) ?? null
+): { source: OriginalSource; url: string; proven: ProvenSource | null; byDigest: boolean } {
+  const d = o.digest
+  const listed = (d ? host.origins?.(d.ref, d.sha256) : host.origins?.(ref)) ?? null
   const common = {
     fetch: host.fetch,
     store: o.store,
@@ -298,8 +312,17 @@ function originalSourceOf(
     onProgress: o.onProgress,
   }
   if (!listed?.length) {
-    const url = o.pin ? o.ours : host.original(ref)
-    return { source: rangeSource({ ...common, url, own: url.startsWith('/'), refused: o.refused }), url, proven: null }
+    const first = o.pin ? null : host.original(ref)
+    // (our copy, after a mismatch or where the original is it: by the head's digest where the host forms that address; a host
+    // that forms none, at the one that names the paper alone, as before)
+    const copy = (o.pin || first?.startsWith('/')) && d && host.copy ? host.copy(d.ref, d.sha256) : null
+    const url = copy ?? first ?? o.ours
+    return {
+      source: rangeSource({ ...common, url, own: url.startsWith('/'), refused: o.refused }),
+      url,
+      proven: null,
+      byDigest: copy !== null,
+    }
   }
   const list = o.pin && listed.length > 1 ? listed.slice(1) : listed
   const proven = provenSource({
@@ -312,7 +335,7 @@ function originalSourceOf(
       tell?.()
     },
   })
-  return { source: proven, url: (list[0] as Origin).url, proven }
+  return { source: proven, url: (list[0] as Origin).url, proven, byDigest: false }
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -869,9 +892,13 @@ export function openReader(
         told2 = total
         emit({ i: 'original.progress', t, loaded, total })
       }
+      // (whether our copy is read at the address of the head's digest: set once the source is made, before any answer)
+      let byDigest = false
       const refused = (e: RangeRefusal) =>
         emit(
-          e.kind === 'digest'
+          // (no copy of the bytes the head names at our server, a 404 to the address that names them: those bytes not to be
+          // had, as a chunk that does not prove; the paper is there, its head was read)
+          e.kind === 'digest' || (e.kind === 'missing' && byDigest)
             ? { i: 'original.mismatch', t }
             : {
                 i: 'original.failed',
@@ -880,9 +907,13 @@ export function openReader(
                 why: e.kind === 'missing' ? 'not-found' : e.kind === 'bytes' ? 'unreadable' : 'network',
               },
         )
-      const { source, url, proven } = originalSourceOf(host, ref, {
+      const chosen = originalSourceOf(host, ref, {
         pin: spec.pin,
         head,
+        // (a head read: our copy asked by the digest it states for the original, with the version it was made for)
+        digest: head
+          ? { ref: `${paper.id}v${paper.version ?? head.paper.version}`, sha256: head.original.sha256 }
+          : null,
         ours: `/api/v2/o/arxiv/${segOf(paper, paper.version ?? head?.paper.version ?? 1)}.pdf`,
         store,
         signal,
@@ -895,6 +926,8 @@ export function openReader(
           return () => tellUnproven(c, e)
         },
       })
+      const { source, url, proven } = chosen
+      byDigest = chosen.byDigest
       if (proven) provens.push(proven)
       original = { source, doc: null, url, proven }
       // (the first range out at once, before PDF.js is in: the open's first read takes it from the store; to the file's last

@@ -1399,7 +1399,9 @@ With the reader closed, a PDF page gets the abstract page's entry view: the two 
   2026-10-08, offline nothing new is drawn and a paper kept still opens. The store is the reader's network seen through this
   machine (`host/stored-fetch.ts` over `cache/paper-store.ts`, at the Host's one seam, its `fetch`): what never changes at its
   address (an object of a layer or a range of one, our copy of arXiv's PDF where it was read, a face's file) is read there
-  first and kept as it is read; what may change (the faces' tables, a language's patterns) and the paper's document (the
+  first and kept as it is read (our copy at the address of the digest the head states, as the reader asks it once it has a
+  head: §11.5, kept as its paper version's; one kept by a build before at the address that names the paper alone is asked by
+  no reader now, and goes with its paper version); what may change (the faces' tables, a language's patterns) and the paper's document (the
   open's answer, the follow's documents) are asked of our server first, the last document with a layer kept for each paper
   version, and answered from the store where our server is out of reach (a fetch that rejects and is no abort of the reader's,
   or a 5xx). arXiv's own bytes are never kept, as the old reader's store kept none. Each answer is checked against the digest
@@ -1697,7 +1699,26 @@ answers. The progress
 the left tells is the file's bytes held, each chunk once; the download reads the store's chunks in flight at a time, so that
 a cancel asks nothing after the window under way. The probe counts each origin's asks, bytes, chunks proven and the fault it
 was left for (`original.<name>.asks|bytes|proven|left`). A host that names no origins (the extension) reads the original by
-ranges as before, our copy after a mismatch.
+ranges as before, our copy after a mismatch (by the head's digest: the next paragraph).
+
+**Our copy once a head is read** (`reader.ts` `originalSourceOf`, `Host.copy`). Our server keeps a file arXiv remade at an
+address that names its bytes (`/api/v2/o/arxiv/<seg>/<sha256>.pdf`), the first copy where it was: no address it serves
+immutable is written twice. So once a head is read, every source of the original the reader opens asks our copy by the
+digest the head states for the original, at the address the host forms from the paper's id (with the version the head was
+made for) and that digest (`Host.copy`): the re-open after a mismatch, and a re-open where the host's original is our copy
+(the website's, opened again after a failure); a host's origins are given the digest too, its own server's origin naming it,
+never arXiv's (`Host.origins`). The open's first source is opened before any head and keeps its address: every chunk it
+brings is proven against the head as before, and an unchanged paper's open asks what it asked (the harness's `copy by
+digest: an unchanged paper`: 7 requests and 394,450 bytes with a host that forms the address and with one that does not,
+none by digest, on the code before this rule and after it). A first copy that is not the head's original (a file arXiv
+remade after it was stored) is asked for again by digest, once: those bytes, proven, and the layer laid; where our server has
+none (a 404 to that address) the original is given up as a second mismatch is (the layer refused `mismatch`, the original
+`unreadable`), never as the paper not found: its head was read. A host that forms no such address (one written before it)
+reads our copy after a mismatch at the address that names the paper alone, as before. And a source holds a chunk the store
+gives it that it did not read itself to the head's digests before it gives it, as one it fetched (`bytes/source.ts`): a
+re-open at the same address (the website's original is our copy) took the chunk the refused source had read from the store
+unchecked, its proof comparing only the chunks it had fetched, and the layer was laid over the first copy's bytes (on the
+code before, the harness's `copy by digest: a host that names no copy` stood at the layer laid, never refused).
 
 The extension's reader never comes back from the back-forward cache: it is shown only in a frame over arXiv's PDF page
 (`entrypoints/pdf.content.ts`), and Chrome does not cache a page that embeds an extension's frame. Its reasons, read through

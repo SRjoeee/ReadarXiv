@@ -20,10 +20,11 @@ const OBJECT = /^\/api\/v2\/o\//
 const FACE_FILE = /^\/static-fonts\/[0-9a-f]{16}\.woff2$/
 const TABLE = /^\/(?:static-fonts\/[a-z0-9-]+|hyph\/[a-zA-Z-]+)\.json$/
 const PAPERS = /^\/api\/v2\/papers\/([^/]+)$/
-/** an object's paper version, by its address (`p/<pv>/…` a prepare's, `r/<pv>/…` a target's rows, `arxiv/<pv>.pdf` our copy) */
-const OBJECT_PV = /^\/api\/v2\/o\/(?:[pr]\/([^/]+)\/|arxiv\/([^/]+)\.pdf$)/
-/** a whole object's digest, where its address ends in it */
-const DIGEST_LAST = /\/([0-9a-f]{64})$/
+/** an object's paper version, by its address (`p/<pv>/…` a prepare's, `r/<pv>/…` a target's rows, `arxiv/<pv>.pdf` our copy,
+ *  `arxiv/<pv>/<sha256>.pdf` our copy of the bytes of that digest, as the reader asks it once it has read a head) */
+const OBJECT_PV = /^\/api\/v2\/o\/(?:[pr]\/([^/]+)\/|arxiv\/([^/]+)(?:\.pdf|\/[0-9a-f]{64}\.pdf)$)/
+/** a whole object's digest, where its address ends in it (our copy's: before `.pdf`) */
+const DIGEST_LAST = /\/([0-9a-f]{64})(?:\.pdf)?$/
 /** the headers the reader reads of an answer (bytes/source.ts, session/client.ts): kept with it, given back with it */
 const KEPT_HEADERS = ['content-type', 'content-range', 'etag']
 /** a document's bytes at most (our server's are a few kilobytes) */

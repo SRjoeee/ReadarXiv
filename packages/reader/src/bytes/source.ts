@@ -14,7 +14,9 @@
 //   one URL were read one after the other (8 chunks: 1.3 to 1.5 s against 0.35 to 0.5 s a URL each, measured on the website); our
 //   server reads the path alone. arXiv's URL is asked as it is, with `cache: 'no-store'` (unverified).
 // - **Digests.** The head carries each 64 KiB chunk's digest of the original the layer was made over (format's `chunkDigests`).
-//   Every whole chunk fetched is digested as it comes, a chunk the store let go and fetched again too; once the digests are known
+//   Every whole chunk fetched is digested as it comes, a chunk the store let go and fetched again too, and one the store gives
+//   that this source has not digested (another source of the same object read it: the one before a re-open at the same
+//   address, whose chunk the head refused, is never handed on unproven); once the digests are known
 //   (`prove`), every chunk read before is compared, and every chunk after is compared before it is given; before they are known,
 //   a chunk fetched again is compared with its first reading (a server that answers no entity-tag may answer other bytes of the
 //   same length). One that disagrees refuses the source (`digest`): the session then reads our copy for both panes.
@@ -367,14 +369,18 @@ export function rangeSource(o: SourceOptions): OriginalSource {
       if (dead) throw dead
     }
   }
-  /** the whole chunks of a read digested and checked, every time one is fetched (a read that is not whole chunks is not) */
-  async function digestChunks(begin: number, bytes: Uint8Array) {
+  /** the whole chunks of a read digested and checked, every time one is fetched (a read that is not whole chunks is not);
+   *  `unseen`: those alone this source has not digested (a read's chunks the store gave, another source of the same object's) */
+  async function digestChunks(begin: number, bytes: Uint8Array, unseen = false) {
     const total = bound?.total
     if (total === undefined || begin % CHUNK !== 0) return
     const end = begin + bytes.byteLength
     if (end % CHUNK !== 0 && end !== total) return
-    for (let at = 0; at < bytes.byteLength; at += CHUNK)
-      check((begin + at) / CHUNK, await chunkDigest(bytes.subarray(at, Math.min(at + CHUNK, bytes.byteLength))))
+    for (let at = 0; at < bytes.byteLength; at += CHUNK) {
+      const i = (begin + at) / CHUNK
+      if (!unseen || !seen.has(i))
+        check(i, await chunkDigest(bytes.subarray(at, Math.min(at + CHUNK, bytes.byteLength))))
+    }
   }
   const nameOf = (b: Bound) => `${o.url}|${b.etag ?? ''}|${b.total}`
   /** the first read's ask while the object's length is not known (its range and its answer): every read made meanwhile waits for
@@ -448,6 +454,10 @@ export function rangeSource(o: SourceOptions): OriginalSource {
       const b = bound as Bound
       if (!store) return fetched(begin, end)
       const bytes = await store.read(nameOf(b), b.total, begin, end, fetched, signal)
+      if (dead) throw dead
+      // (a chunk the store gave that another source of the same object read, the one before a re-open at the same address:
+      // held as one fetched here is, so that the proof compares every chunk this source gave, never what a source refused left)
+      await digestChunks(begin, bytes, true)
       if (dead) throw dead
       return bytes
     },

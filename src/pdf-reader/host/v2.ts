@@ -100,9 +100,14 @@ export function hostPrefs(surface: Pick<SurfaceConfig, 'state' | 'subscribe' | '
  *  hash its PDF entry opens the reader with (UI.md S-P-50b) */
 export const paperAddress = (arxivId: string): string => `https://arxiv.org/pdf/${arxivId}#readarxiv`
 
+/** our server's copy of a paper version's PDF whose SHA-256 is `sha256`, at the address that names those bytes (the reader's ask
+ *  once it has read a head: the tab's PDF not the one the layer was made over); `ref` the id with its version, its segment our
+ *  server's (`.` and `/` as `_`) */
+const copyAddress = (ref: string, sha256: string): string => `/api/v2/o/arxiv/${ref.replace(/[./]/g, '_')}/${sha256}.pdf`
+
 export function extensionHost(o: { api: string; loopback: boolean; pdf: (ref: string) => string; prefs: PrefStore; transport: TranslationTransport; paper: string; store?: PaperStore | null }): Host {
   // (the page's history, the reader's jumps' to add to: in its own tab and in its frame over arXiv's PDF page alike, history.ts)
-  return { fetch: storedFetch({ fetch: hostFetch(o), store: o.store ?? null, api: o.api }), original: o.pdf, prefs: o.prefs, translate: hostTranslate({ transport: o.transport, paper: o.paper }), history: readerHistory(), paperAddress }
+  return { fetch: storedFetch({ fetch: hostFetch(o), store: o.store ?? null, api: o.api }), original: o.pdf, copy: copyAddress, prefs: o.prefs, translate: hostTranslate({ transport: o.transport, paper: o.paper }), history: readerHistory(), paperAddress }
 }
 
 /** the session of an address that names no paper: nothing to show or load; what the reader chooses written as settings */
