@@ -39,8 +39,8 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
       p: 'marginLeft' | 'marginRight' | 'paddingInlineStart' | 'paddingInlineEnd' | 'columnGap',
     ) => Number.parseFloat(getComputedStyle(el)[p]) || 0
     // the id's width as it takes room (its margin box: under a mouse its padding reaches into the spacing beside it, for its
-    // hover's fill), as it was last drawn: it is not drawn while the lead is too short for it, and its face does not change
-    // with the room
+    // hover's fill), read whether it is shown or not (left, it keeps its box, out of the flow: reader.css), as it was last laid
+    // out where a host's sheet leaves it out
     let idWidth = 0
     // the room the lead really leaves this box, measured as laid out: the lead's width less what stands before the box (its
     // contents' button, a host's slot first, the gaps) and after it (a host's slot after the title, the gap before it), against
@@ -75,7 +75,8 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
       // (on the box at once, in the callback: the frame it runs in lays it out and paints it; a state set here would be rendered
       // in a task after that paint. React renders no `data-cramped`, so a render of this box leaves the mark as written here, and
       // it reads "true", as React wrote it before, the value a host's sheet has met. The lead has no padding, so its box is its
-      // content's)
+      // content's. It changes no box this observer reads: the id left keeps its box, unseen and out of the flow, and the lead
+      // is as tall as the bar, whatever it holds, reader.css)
       if (l.width < need) own.dataset.cramped = 'true'
       else delete own.dataset.cramped
     }

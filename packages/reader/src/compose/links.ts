@@ -11,6 +11,7 @@
 // the page's text content under it); the border is the one Page.links states, its own annotation's on A (Link.border, which the
 // typesetter carries onto each link it draws of it, moved or not), drawn as stated: a link with none on A draws none.
 import type { PageViewport } from 'pdfjs-dist'
+import { noPointer } from '../click.ts'
 import type { Box, Page } from './page.ts'
 import type { TextContent } from './text.ts'
 
@@ -218,7 +219,7 @@ export function linkLayer(
     // (a click a pointer did not make: Enter, or an assistive technology's)
     else
       hooks.follow(destOf(to.dest), {
-        keyboard: (e as MouseEvent).detail === 0,
+        keyboard: noPointer(e as MouseEvent),
         origin: { side: 'right', page: page.page, box: boxes[i] as Box },
       })
   })
