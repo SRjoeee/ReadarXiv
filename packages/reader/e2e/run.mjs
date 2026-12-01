@@ -16106,7 +16106,13 @@ const barRoom = (page) =>
           room = own.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
         past = Math.max(0, Math.round((end - room) * 100) / 100)
       }
-      return { controls, past, over: bar.scrollWidth - bar.clientWidth, id: !!id?.getClientRects().length }
+      return {
+        controls,
+        past,
+        over: bar.scrollWidth - bar.clientWidth,
+        id: !!id?.getClientRects().length,
+        mark: own?.getAttribute('data-cramped') ?? null,
+      }
     }
     let last = ''
     for (let i = 0; i < 6; i++) {
@@ -16142,6 +16148,8 @@ await check(
             if (b.moving) wrong.push(`${who} ${width}: still moving`)
             if (b.past > 0) wrong.push(`${who} ${width}: the id ${b.past} px past its box`)
             if (b.over > 0) wrong.push(`${who} ${width}: the bar overflows by ${b.over}`)
+            // (the title's mark, where set, the value hosts' sheets have met since it was first rendered)
+            if (b.mark !== null && b.mark !== 'true') wrong.push(`${who} ${width}: the title's mark is "${b.mark}"`)
             for (const c of b.controls)
               if (c.box[0] < -0.01 || c.box[0] + c.box[2] > width + 0.01)
                 wrong.push(`${who} ${width}: ${c.name} outside ${c.box}`)
