@@ -24,7 +24,7 @@ import type { Box } from '../compose/page.ts'
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
 import { PDF_TO_CSS } from '../stack/stack.ts'
-import type { Cite } from '@readarxiv/format/cites'
+import { arxivIdOf, type Cite, decodedAddress } from '@readarxiv/format/cites'
 import { cardOf, metaOf, SEARCH_URL } from './card.ts'
 import { cropContent } from './crop.ts'
 import { createKeep } from './keep.ts'
@@ -104,8 +104,9 @@ export function labelOf(t: Target, m: Placed | null, unit: Unit | null, fallback
   }
 }
 /** whether an address is arXiv's abstract or PDF page of a paper of that id (any version): the address's id equal to the cite's,
- *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, a version `v<n>` and `.pdf` after it); an old-style id that
- *  prints its subject class (`math.AG/0211159`) is arXiv's `math/0211159`, the form a cite's id has (the rule's ids.ts) */
+ *  read as arXiv writes its addresses (`/abs/<id>`, `/pdf/<id>`, `.pdf` after it) and as the citation rule reads an id in an
+ *  address (format's one reading: the address's escapes decoded once, none where one is malformed; arXiv's grammar, a version
+ *  dropped, an old-style id's subject class dropped as the cite's is: `math.AG/0211159` is `math/0211159`) */
 export function namesArxiv(url: string, id: string): boolean {
   let u: URL
   try {
@@ -114,13 +115,11 @@ export function namesArxiv(url: string, id: string): boolean {
     return false
   }
   if (!/^(www\.|export\.)?arxiv\.org$/i.test(u.hostname)) return false
-  const path = u.pathname.replace(/\/$/, '').replace(/\.pdf$/i, '')
-  for (const at of ['/abs/', '/pdf/'])
-    if (path.startsWith(at)) {
-      // (an old-style id's archive, a period and its two capitals: the archive alone)
-      const rest = path.slice(at.length).replace(/^([a-z-]+)\.[A-Z]{2}\//, '$1/')
-      return rest === id || (rest.startsWith(`${id}v`) && /^\d+$/.test(rest.slice(id.length + 1)))
-    }
+  // (an address with a malformed escape anywhere names no id, as the rule reads it)
+  const path = decodedAddress(url) === null ? null : decodedAddress(u.pathname)
+  if (path === null) return false
+  const page = path.replace(/\/$/, '').replace(/\.pdf$/i, '')
+  for (const at of ['/abs/', '/pdf/']) if (page.startsWith(at)) return arxivIdOf(page.slice(at.length)) === id
   return false
 }
 /** an address arXiv's abstract or PDF page, of some paper: what a link out must be to preview */

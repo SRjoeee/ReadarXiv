@@ -1,5 +1,5 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 67 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 69 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
   "000000000000000000000000000000000000000f",
@@ -291,6 +291,14 @@
    "urls": [
     "http://example.org/doi/10.1000/looms.67%20http://example.org/pdf/looms67"
    ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000044",
+   "text": "D. Dock. Lectures on sheaves. doi:10.48550/arxiv.math.ag/0601068."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000045",
+   "text": "E. Elm. Course on knots. arXiv:math/0601069."
   }
  ],
  "records": [
@@ -1817,6 +1825,40 @@
     {
      "authorId": null,
      "name": "Cal Clover"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000041",
+   "title": "Sheaves on Quiet Curves",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1064,
+    "ArXiv": "math/0601068"
+   },
+   "abstract": "An abstract of our own for Sheaves on Quiet Curves.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Dee Dock"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000042",
+   "title": "Knots in Still Rope",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1065,
+    "DOI": "10.48550/ARXIV.MATH.GT/0601069"
+   },
+   "abstract": "An abstract of our own for Knots in Still Rope.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Eli Elm"
     }
    ]
   }

@@ -9,7 +9,8 @@
 //
 // And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
 // it too, over every member that places the reference, where the card reads the member on its target's page (the same text
-// but for the elements of a reference's other pages).
+// but for the elements of a reference's other pages). And the one reading of an arXiv id and of an address's characters, by
+// which the tie rule and the reader both read an id.
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'
@@ -183,4 +184,65 @@ export function referenceText(
     }
   }
   return { text, label, lost }
+}
+
+// ---------------------------------------------------------------- an arXiv id, an address
+// The one reading of an arXiv identifier, wherever it is written: a reference's text, a link's address, arXiv's DOI, a record's
+// id (the tie rule, `@readarxiv/engine/cite` ids.ts and s2.ts) and an address in the reference list a card is shown for (the
+// reader's preview/wire.ts). As arXiv's documentation of its identifiers defines one
+// (https://info.arxiv.org/help/arxiv_identifier.html): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four
+// digits from 0704 through 1412 and five from 1501 on; the old style `archive.SC/YYMMNNN`, an archive (lower case), optionally a
+// period and a subject class (two capitals), a slash, the year and month and three digits; a version after it, and no digit
+// after that. arXiv writes an old-style id without its subject class (`math/0211159`: the preferred form of
+// https://info.arxiv.org/help/arxiv_identifier_for_services.html, and its records' form), so the class is read and dropped. What
+// the scheme does not define (a number of four digits from 1501 on or five before it, a new-style id before 0704, a month 00 or
+// over 12) is no id. Its letters are read in arXiv's own case, but in a DOI (`anyCase`): a DOI is case-insensitive by its
+// standard, so the case of arXiv's DOI's suffix tells nothing; nowhere else is an id's case folded.
+
+const ARXIV_ID_SOURCE = String.raw`(?:(\d\d)(\d\d)\.(\d{4,5})|([a-z-]+)(?:\.[A-Z]{2})?\/(\d\d)(\d\d)(\d{3}))(?:v\d+)?(?!\d)`
+/** an arXiv id at a point, in arXiv's own case: new style (year, month, number), else old style (archive, subject class read and
+ *  dropped, year, month, number), a version after it, and no digit after that */
+const ARXIV_ID = new RegExp(ARXIV_ID_SOURCE, 'y')
+/** the same grammar, its letters in any case (a DOI's suffix) */
+const ARXIV_ID_ANY_CASE = new RegExp(ARXIV_ID_SOURCE, 'iy')
+
+/** whether the MM of an id's YYMM is a month (arXiv's YYMM: the year's last two digits and the month, 01 to 12) */
+function isMonth(mm: string): boolean {
+  const month = Number(mm)
+  // (January to December)
+  return month >= 1 && month <= 12
+}
+
+/** the arXiv id written at `at` in `s`, as arXiv writes it (its version dropped, an old-style id's subject class dropped, its
+ *  archive lower case), and where its writing ends; null where none the scheme defines is written there */
+export function arxivIdAt(s: string, at: number, anyCase = false): { id: string; end: number } | null {
+  const re = anyCase ? ARXIV_ID_ANY_CASE : ARXIV_ID
+  re.lastIndex = at
+  const m = re.exec(s)
+  if (!m) return null
+  const [, yy, mm, num, archive, oyy, omm, onum] = m
+  const end = at + m[0].length
+  if (archive !== undefined) return isMonth(omm!) ? { id: `${archive.toLowerCase()}/${oyy}${omm}${onum}`, end } : null
+  if (!isMonth(mm!)) return null
+  const yymm = Number(`${yy}${mm}`)
+  // (the number's digits by the YYMM, arXiv's scheme: four from 0704 through 1412, five from 1501 on, none before 0704)
+  const digits = yymm >= 1501 ? 5 : yymm >= 704 ? 4 : 0
+  return num!.length === digits ? { id: `${yy}${mm}.${num}`, end } : null
+}
+
+/** an arXiv id written whole (no prefix), as arXiv writes it; null where it is none */
+export function arxivIdOf(s: string, anyCase = false): string | null {
+  const a = arxivIdAt(s, 0, anyCase)
+  return a && a.end === s.length ? a.id : null
+}
+
+/** an address's characters as it means them: its escapes decoded once, by the URL's percent-decoding (UTF-8; an escape escaped
+ *  stays one escape); null where an escape is malformed (a `%` without two hexadecimal digits, or bytes that are not UTF-8):
+ *  what such an address means is not told, and it names no id */
+export function decodedAddress(address: string): string | null {
+  try {
+    return decodeURIComponent(address)
+  } catch {
+    return null
+  }
 }

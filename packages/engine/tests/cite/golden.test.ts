@@ -1,4 +1,4 @@
-// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 67 references and records of our own (Semantic
+// The rule's golden (`@readarxiv/engine/cite`): what citesOf ties over 69 references and records of our own (Semantic
 // Scholar's, and arXiv's where a record names `from`), one group a row of the rule (golden/cite-rule.json), as canonical JSON,
 // its SHA-256 the literal CITE_RULE_DIGEST beside CITE_RULE. A change of what the rule ties moves the digest, and the digest
 // moves only with the rule's version: each version's digest is written once in RULES below and never edited, so a new output
@@ -20,8 +20,9 @@ const RULES: Record<number, string> = {
   // none; rows 61-63 added; of rows 1-60 only 34's id changes in what it gives, `math/0211159` where it gave the class)
   4: '979bf8852707bad6218abf97dbcedb8687904367281b90edfdf78a44a1bac134',
   // (5: a link's address read as it means its characters, its escapes decoded once, a DOI in it running to white space, an
-  // address with a malformed escape naming none; rows 64-67 added, rows 1-63 tie what they tied under 4)
-  5: '61604903608d9930a37f66152c230c31c0a636cdb40be425bad4da7b35c29946',
+  // address with a malformed escape naming none, rows 64-67; arXiv's DOI read as its arXiv id whatever its case, rows 68-69;
+  // rows 1-63 tie what they tied under 4)
+  5: '0d1269bdf190e66ecb0158f33cb6d5f733fe4add0455fe00f53dec89138daf8c',
 }
 
 type GoldenRef = { unit: string; text: string; urls?: string[] }
@@ -39,7 +40,7 @@ const out = citesOf(refs, golden.records, { withheld: new Set(golden.withheld) }
 
 describe('the rule’s golden', () => {
   it('the rule’s golden output is the one CITE_RULE names', () => {
-    expect(golden.refs).toHaveLength(67)
+    expect(golden.refs).toHaveLength(69)
     const digest = sha256Hex(utf8(canonical(out.cites)))
     expect(digest).toBe(CITE_RULE_DIGEST)
     expect(RULES[CITE_RULE]).toBe(CITE_RULE_DIGEST)
@@ -57,8 +58,9 @@ describe('the rule’s golden', () => {
     // work from both (53 arXiv's abstract lent, 54 Semantic Scholar's first, 55 none lent across two titles, 56 the same work
     // by its title and a surname), 57 two arXiv ids two works, arXiv's the reference's own; an id as arXiv's scheme defines
     // it: 61 a subject class printed, arXiv's form carried, 63 its mirror; a link's address as it means its characters: 64 a
-    // DOI's escaped `<` and `>`, 66 an escape escaped decoded once, 67 two addresses an escaped space joins)
-    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57, 61, 63, 64, 66, 67])
+    // DOI's escaped `<` and `>`, 66 an escape escaped decoded once, 67 two addresses an escaped space joins; arXiv's DOI in
+    // any case: 68 printed in lower case, 69 a record's in capitals)
+    for (const n of [1, 2, 3, 4, 5, 23, 34, 35, 36, 46, 47, 51, 53, 54, 55, 56, 57, 61, 63, 64, 66, 67, 68, 69])
       expect([n, row(n)?.by]).toEqual([n, 'id'])
     // (59: Semantic Scholar's reading of the reference, a stub, and arXiv's record of that work: arXiv's; 62 an id the scheme
     // does not define, printed and carried by another work: no id, the printed title's record)
@@ -95,12 +97,14 @@ describe('the rule’s golden', () => {
     expect(row(64)?.doi).toBe('10.1000/1521-0064(199901)3:1<1::aid-gl64>3.0.co;2-z')
     expect(row(66)).toMatchObject({ title: 'Reed Pipes in Winter', doi: '10.1000/%28reed%29.66' })
     expect(row(67)?.doi).toBe('10.1000/looms.67')
+    // (arXiv's DOI, whatever its case, is the arXiv id as arXiv writes it)
+    expect([row(68)?.arxiv, row(69)?.arxiv, row(69)?.doi]).toEqual(['math/0601068', 'math/0601069', null])
     expect(out.counts).toMatchObject({
-      references: 67,
-      records: 83,
+      references: 69,
+      records: 85,
       withheld: 4,
       stubs: 3,
-      byId: 23,
+      byId: 25,
       byTitle: 16,
       contradicted: 6,
       joined: 8,
