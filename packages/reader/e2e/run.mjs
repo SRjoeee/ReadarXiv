@@ -13557,6 +13557,60 @@ const blockOnScreen = (v, [x0, x1], pt) => {
   const k = v.page.width / pt
   return { left: v.page.left + x0 * k, right: v.page.left + x1 * k }
 }
+/** a paper of mixed page sizes as the panes show it: the scale and the zoom the reader states; each pane shown (null where it is
+ *  out of the display): its box, the page it shows the most of (PDF.js's current page, as its viewer reads it), the laid width
+ *  of pages 1 and 2 (CSS px) */
+const mixedView = (page) =>
+  page.evaluate(() => {
+    const pane = (id) => {
+      const c = document.getElementById(id)
+      if (!c?.clientWidth) return null
+      const b = c.getBoundingClientRect()
+      let at = null,
+        most = 0
+      for (const p of c.querySelectorAll('.page[data-page-number]')) {
+        const r = p.getBoundingClientRect()
+        const shown = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)
+        if (shown > most) [at, most] = [p, shown]
+      }
+      const w = (n) => c.querySelector(`.page[data-page-number="${n}"]`)?.getBoundingClientRect().width ?? null
+      return {
+        width: c.clientWidth,
+        height: c.clientHeight,
+        page: at ? Number(at.dataset.pageNumber) : null,
+        w1: w(1),
+        w2: w(2),
+      }
+    }
+    const v = window.__c.reader.state().view
+    return { scale: v.scale, zoom: v.zoom, left: pane('left'), right: pane('right') }
+  })
+/** the first page's fit (PDF-READER §3) in a pane w x h: s1-columns' first page, a letter page (612 x 792 pt); `single`, a
+ *  single display, where the reading width bounds the page's width */
+const firstFit = (kind, w, h, single) =>
+  kind === 'page-fit'
+    ? Math.min((w - 40) / (612 * (96 / 72)), (h - 5) / (792 * (96 / 72)))
+    : (single && w - 40 > 1060 ? 1060 : w - 40) / (612 * (96 / 72))
+/** what a step of mixedView breaks of the one scale: the panes `display` shows not shown, page 2 (the landscape page) not the
+ *  page in view of each, the scale not `want` (within its last bits), the two panes' pages not of one width, page 2 not laid at
+ *  the scale (its box rounded down to the device's pixels); [] where none */
+function oneScaleWrong(k, v, display, want) {
+  const shown = display === 'original' ? ['left'] : display === 'translation' ? ['right'] : ['left', 'right']
+  const wrong = []
+  for (const side of ['left', 'right'])
+    if (!!v[side] !== shown.includes(side)) wrong.push(`${k}: the ${side} pane ${v[side] ? 'shown' : 'not shown'}`)
+  for (const side of shown) {
+    const p = v[side]
+    if (!p) continue
+    if (p.page !== 2) wrong.push(`${k}: the ${side} pane at page ${p.page}`)
+    if (p.w2 === null || Math.abs(p.w2 - 792 * (96 / 72) * v.scale) > 1)
+      wrong.push(`${k}: the ${side} pane's page 2 ${p.w2} wide`)
+  }
+  if (!(Math.abs(v.scale - want) < 1e-9)) wrong.push(`${k}: the scale ${v.scale}, the first page's ${want}`)
+  if (v.left && v.right && (Math.abs(v.left.w1 - v.right.w1) > 0.01 || Math.abs(v.left.w2 - v.right.w2) > 0.01))
+    wrong.push(`${k}: the panes' pages of two widths`)
+  return wrong
+}
 /** two taps at (x, y): Chromium's own touches (CDP), WebKit's taps (Playwright's touchscreen), `gap` ms between them */
 async function doubleTap(page, cdp, x, y, gap = 120) {
   for (let i = 0; i < 2; i++) {
@@ -13877,7 +13931,181 @@ if (browserName !== 'firefox') {
       }
     },
   )
+
+  await check(
+    `fit: one scale for a paper of mixed page sizes under a finger, its first page's whatever page is in view: two panes sideways (734 x 340), a double tap in and out on page 1's column, the landscape page brought into view and the window widened (760 x 340); the original alone there at the text's fit and at the page's width, the translation alone likewise (s1-columns, ${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid(
+        's1-columns',
+        {},
+        { ...FIT_PHONE, viewport: { width: 734, height: 340 } },
+      )
+      const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.waitForTimeout(400)
+        const t = textOf('s1-columns')
+        // (a point of a line of the first page's left column (its measure 72..293 pt) on the left pane, where no link is)
+        const one = await page.evaluate(
+          (lines) => {
+            const r = document.querySelector('#left .page[data-page-number="1"]').getBoundingClientRect()
+            const k = r.width / 612
+            for (const l of lines) {
+              const p = [r.left + ((l.m0 + l.m1) / 2) * k, r.top + (792 - (l.y0 + l.y1) / 2) * k]
+              if (
+                p[1] > r.top &&
+                p[1] < Math.min(r.bottom, innerHeight - 40) &&
+                !document.elementFromPoint(...p)?.closest('a')
+              )
+                return p
+            }
+            return null
+          },
+          t.pages[0].filter((l) => l.m1 < 300),
+        )
+        assert(one, 'no line of the first column in view')
+        await doubleTap(page, cdp, ...one)
+        await page.waitForTimeout(900)
+        await doubleTap(page, cdp, ...one)
+        await page.waitForTimeout(900)
+        const out = await mixedView(page)
+        const steps = {}
+        const at = async (k, f) => {
+          await f()
+          await page.waitForTimeout(600)
+          steps[k] = await mixedView(page)
+        }
+        await at('landscape', () => page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 2 })))
+        await at('wider', () => page.setViewportSize({ width: 760, height: 340 }))
+        await at('original', () => page.evaluate(() => window.__c.controller.setDisplay('original')))
+        await at('originalWidth', () => page.evaluate(() => window.__c.controller.zoomTo('page-width')))
+        await at('translation', () => page.evaluate(() => window.__c.controller.setDisplay('translation')))
+        await at('translationWidth', () => page.evaluate(() => window.__c.controller.zoomTo('page-width')))
+        const T = t.block[1] - t.block[0]
+        const pane = (v) => v.left ?? v.right
+        const wants = {
+          // (the tap's return: the first page's fit at PDF.js's hundredth, a zoom's commit; nothing refits it in view of page 2)
+          landscape: Math.round(firstFit('page-width', pane(out).width, 0, false) * 100) / 100,
+          wider: firstFit('page-width', steps.wider.left?.width ?? 0, 0, false),
+          original: fitRule(steps.original.left?.width ?? 0, 612, T),
+          originalWidth: firstFit('page-width', steps.originalWidth.left?.width ?? 0, 0, true),
+          translation: fitRule(steps.translation.right?.width ?? 0, 612, T),
+          translationWidth: firstFit('page-width', steps.translationWidth.right?.width ?? 0, 0, true),
+        }
+        const display = (k) =>
+          k.startsWith('original') ? 'original' : k.startsWith('translation') ? 'translation' : 'bilingual'
+        const wrong = [
+          ...(out.zoom === 'page-width' ? [] : [`the tap out: zoom ${out.zoom}`]),
+          ...Object.entries(steps).flatMap(([k, v]) =>
+            oneScaleWrong(k, v, display(k), k === 'landscape' ? v.scale : wants[k]),
+          ),
+          ...(Math.abs(steps.landscape.scale - wants.landscape) <= 0.0051 ? [] : ['landscape: not the tap out']),
+        ]
+        const shown = { tapOut: out, ...steps, wants }
+        assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(shown)}`)
+        assert(!errors.length, errors.join('; '))
+        return Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, +v.scale.toFixed(4)]))
+      } finally {
+        await context.close()
+      }
+    },
+  )
 }
+
+await check(
+  `fit: one scale for a paper of mixed page sizes, its first page's fit, in both panes whatever page is in view: a mouse at its landscape page across a resize (1000 to 1100 x 700), the menu's page fit and width there, the original alone chosen there and resized (900 x 700), the translation alone, side by side again (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid(
+      's1-columns',
+      {},
+      { viewport: { width: 1000, height: 700 }, touch: false },
+    )
+    try {
+      const steps = {}
+      const at = async (k, f) => {
+        await f()
+        await page.waitForTimeout(600)
+        steps[k] = await mixedView(page)
+      }
+      await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 2 }))
+      await page.waitForTimeout(600)
+      await at('resized', () => page.setViewportSize({ width: 1100, height: 700 }))
+      await at('menuFit', () => page.evaluate(() => window.__c.controller.zoomTo('page-fit')))
+      await at('menuWidth', () => page.evaluate(() => window.__c.controller.zoomTo('page-width')))
+      await at('original', () => page.evaluate(() => window.__c.controller.setDisplay('original')))
+      await at('originalResized', () => page.setViewportSize({ width: 900, height: 700 }))
+      await at('translation', () => page.evaluate(() => window.__c.controller.setDisplay('translation')))
+      await at('bilingual', () => page.evaluate(() => window.__c.controller.setDisplay('bilingual')))
+      const display = (k) => (k.startsWith('original') ? 'original' : k === 'translation' ? 'translation' : 'bilingual')
+      const wants = Object.fromEntries(
+        Object.entries(steps).map(([k, v]) => {
+          const p = v.left ?? v.right
+          return [
+            k,
+            firstFit(
+              k === 'menuFit' ? 'page-fit' : 'page-width',
+              p?.width ?? 0,
+              p?.height ?? 0,
+              display(k) !== 'bilingual',
+            ),
+          ]
+        }),
+      )
+      const wrong = Object.entries(steps).flatMap(([k, v]) => oneScaleWrong(k, v, display(k), wants[k]))
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify({ steps, wants })}`)
+      assert(!errors.length, errors.join('; '))
+      return Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, +v.scale.toFixed(4)]))
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `fit: a link inside the paper followed on the left pane takes its destination's zoom as the right pane does, a fit the paper's own (its first page's), never PDF.js's fit of the page in view: FitH and Fit from the landscape page, and an XYZ zoom (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await newPage({ viewport: { width: 1100, height: 700 } })
+    try {
+      await page.evaluate((u) => window.__h.open(u), indexOf['s1-columns'].original)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 1))
+      /** the left pane at the landscape page, then a jump from it to page 1 by `dest` (its explicit form: the page's index) */
+      const go = async (dest) => {
+        await page.evaluate(() => window.__h.panes.goToPage('left', 2))
+        await page.waitForTimeout(400)
+        const from = await page.evaluate(() => window.__h.panes.pageOf('left'))
+        await page.evaluate(
+          (dest) => window.__h.panes.goTo({ page: 1, dest }, { side: 'left', keyboard: false, room: 0 }),
+          dest,
+        )
+        await page.waitForTimeout(400)
+        return page.evaluate((from) => {
+          const p = window.__h.panes,
+            c = p.containerOf('left')
+          return { from, to: p.pageOf('left'), scale: p.scale, zoom: p.zoom, w: c.clientWidth, h: c.clientHeight }
+        }, from)
+      }
+      const rows = {
+        fitH: await go([0, { name: 'FitH' }, 792]),
+        fit: await go([0, { name: 'Fit' }]),
+        xyz: await go([0, { name: 'XYZ' }, 72, 792, 1.5]),
+      }
+      const wants = {
+        fitH: { scale: firstFit('page-width', rows.fitH.w, rows.fitH.h, false), zoom: 'page-width' },
+        fit: { scale: firstFit('page-fit', rows.fit.w, rows.fit.h, false), zoom: 'page-fit' },
+        xyz: { scale: 1.5, zoom: 1.5 },
+      }
+      const wrong = Object.entries(rows).filter(
+        ([k, r]) =>
+          r.from !== 2 || r.to !== 1 || !(Math.abs(r.scale - wants[k].scale) < 1e-9) || r.zoom !== wants[k].zoom,
+      )
+      assert(!wrong.length, `${wrong.map(([k]) => k).join(', ')} ${JSON.stringify({ rows, wants })}`)
+      assert(!errors.length, errors.join('; '))
+      return Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, [+r.scale.toFixed(4), r.zoom]]))
+    } finally {
+      await context.close()
+    }
+  },
+)
 
 /** how many pixel columns at each edge of a pane's band show no paper (no white pixel: the pane's ground where the view holds
  *  nothing), from a screenshot of the band */
