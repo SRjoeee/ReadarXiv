@@ -148,7 +148,18 @@ const refOf = (f: { bytes: Uint8Array; digest: string }): Ref => ({
   bytes: f.bytes.length,
 })
 
-function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null } = {}) {
+function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null; address?: string } = {}) {
+  // (the reference's arXiv address as the page's link and PDF.js's anchor write it, where a row writes it otherwise)
+  const addressUrl = o.address ?? ADDRESS
+  const part =
+    addressUrl === ADDRESS
+      ? part3
+      : {
+          ...part3,
+          links: part3.links!.map((l) =>
+            'url' in l.to && l.to.url === ADDRESS ? { ...l, to: { url: addressUrl } } : l,
+          ),
+        }
   const root = document.createElement('div')
   document.body.append(root)
   const containers = { left: document.createElement('div'), right: document.createElement('div') }
@@ -188,11 +199,11 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
   }
   const cited = link('"cite.ba"', 700)
   const untied = link('"cite.below"', 740)
-  const address = out(ADDRESS, BOX.address)
+  const address = out(addressUrl, BOX.address)
   const other = out(OTHER, BOX.other)
   const elsewhere = out(ELSEWHERE, BOX.elsewhere)
   const inBody = out(BODY, BOX.body)
-  const copy = out(ADDRESS, BOX.copy)
+  const copy = out(addressUrl, BOX.copy)
   const { clock, pass } = testClock()
   const asked: string[] = []
   const object =
@@ -225,7 +236,7 @@ function setUp(o: { object?: (r: Ref) => Promise<Uint8Array>; ref?: Ref | null }
     clock,
     composer: () => null,
     head: () => head,
-    part: async (n) => (n === 3 ? part3 : null),
+    part: async (n) => (n === 3 ? part : null),
     units: () => units,
     cites,
     jump: () => {},
@@ -379,6 +390,14 @@ describe('an arXiv address in the reference list', () => {
     t.address.dispatchEvent(click)
     expect(click.defaultPrevented).toBe(false)
   })
+  it('an address whose route the address escapes previews as the rule reads it: the one reading of the address', async () => {
+    // (the citation rule reads the address decoded once; so do the preview's gate and the comparison with the cite's id)
+    const t = setUp({ address: 'https://arxiv.org/%61bs/1607.06450v2' })
+    t.over(t.address)
+    await t.pass(CITE_WAIT_MS)
+    await t.pass(0)
+    expect(t.shown()?.querySelector('.axt-pv-title')?.textContent).toBe('Layer Normalization of Quiet Rooms')
+  })
   it('an address whose id differs from the reference’s cite, or a reference with no cite, shows nothing', async () => {
     const t = setUp()
     // (another paper's address in the reference whose cite is 1607.06450)
@@ -445,5 +464,13 @@ describe('an arXiv address’s id, read as the cite’s', () => {
     expect(namesArxiv('https://arxiv.org/abs/math/0211159v1', 'math/0211159')).toBe(true)
     expect(namesArxiv('https://arxiv.org/abs/math.AG/0211160', 'math/0211159')).toBe(false)
     expect(namesArxiv('https://arxiv.org/abs/cs.LG/0211159', 'math/0211159')).toBe(false)
+  })
+  it('an address’s id is read as the citation rule reads it: the address decoded once, arXiv’s grammar', () => {
+    // (a slash the address escapes; an escape escaped is no id; a malformed escape names nothing)
+    expect(namesArxiv('https://arxiv.org/abs/hep-th%2F9901001', 'hep-th/9901001')).toBe(true)
+    expect(namesArxiv('https://arxiv.org/abs/hep-th%252F9901001', 'hep-th/9901001')).toBe(false)
+    expect(namesArxiv('https://arxiv.org/abs/1607.06450%E0', '1607.06450')).toBe(false)
+    // (what arXiv's scheme does not define is no id, whatever the cite: a month 13)
+    expect(namesArxiv('https://arxiv.org/abs/2013.00001', '2013.00001')).toBe(false)
   })
 })
