@@ -89,6 +89,59 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   window's edge; the page is centred, and *fit width* fits it to the pane but never beyond a reading width of 1060 CSS px
   (the width the old 1100 px column gave). On a touch screen the paper is fitted by its text's width instead, never under
   that page fit (§6.8).
+- **One scale for the paper** (the lead's rule of 2026-12-01): every fit is the reader's own number, computed from the
+  paper's first page whatever page is in view, and both panes stand at it; a fit's name (`page-width`, `page-fit`,
+  `page-actual`, `text-width`) is the reader's state, the zoom chosen, which the menu checks, never PDF.js's. At the open, a
+  resize, a display or a narrow window chosen, a fit chosen in the zoom menu, a double tap's return, a link's destination on
+  either pane and the original opened again at a place kept, PDF.js's viewer is given the scale as a number (panes.ts
+  `fitScale`). **Why** (the harness, s1-columns: a letter page, then a landscape one of 792 × 612 pt): wherever the left was
+  shown the panes had handed PDF.js the fit's name, and PDF.js's preset fits the page its viewer calls current
+  (pdf_viewer.mjs `#setScale`, `_pages[_currentPageNumber - 1]`), where the right alone was fitted by the reader to the first
+  page. Refitted with the landscape page in view, two panes at 1100 × 700 stood at 0.4792 (that page's fit) where the first
+  page's is 0.6201; the original alone at 1100 at 1.0038 against 1.2990, at 900 at 0.8144 against 1.0539, while the
+  translation alone at 900 stood at 1.0539; under a finger, two panes sideways widened from 734 to 760 × 340 after a double
+  tap's return refitted to 0.3182 against 0.4118; a link from the left to a FitH destination fitted 0.4830 against 0.6250,
+  and a Fit or an XYZ zoom from the left left the zoom chosen as it was (the right's jump takes them). Now each is the first
+  page's, in Chromium, WebKit and Firefox; the translation alone and the text's fit, already the reader's numbers, are
+  unchanged.
+  **What PDF.js's preset did that a number does not** (pdfjs-dist 6.3.289, `web/pdf_viewer.mjs`), and what the reader does
+  now: (1) its arithmetic, (the pane − 40) / the page view's width × its scale, the height's less 5 for a page fit,
+  unrounded (only `updateScale` rounds, to a hundredth): the reader reckons it in the same order over the first page's view
+  (fit.ts `viewFit`), because the same fit reckoned from the page's size at scale 1 differs in its last bits in about a third
+  of windows, and where CSS reckons in doubles (Chromium and WebKit of the suites: PDF.js's own `calcRound` probe reads
+  `calc(1319px)` there) a page fitted to a whole pixel then lands a pixel narrower or wider (a model of the two over 115,050
+  pane widths and scales: 20,601 boxes a pixel apart, none where CSS reckons in floats); the right alone keeps the reader's
+  arithmetic from the page's size, as it was always fitted, so that a page in the original alone and in the translation
+  alone at one width can stand a pixel apart, as before (in the proof below, before and after alike: 292 of 635 pages; and
+  since the preset's expression multiplies and divides by the scale held before it, a fit's last bit, and so a pixel, can
+  depend on the way to it); (2) the name kept (`_currentScaleValue`) and fitted again by PDF.js itself on a rotation, a
+  change of its scroll or spread mode and in presentation mode: the reader sets none of them, and PDF.js's viewer fits
+  nothing again at a resize (its observer sets a CSS variable of the container's height; the refit at a resize is PDF.js's
+  application's, which pdfjs-dist does not ship: here the reader's own refit observer, §11.7); (3) a preset at the scale held
+  tells `scalechanging` again, where a number at that scale tells nothing: the right's stack was set again to the scale it
+  held (every slot sized and its page views drawn again) at a refit that changed no scale, a pane's height alone; now nothing
+  runs there, and a display's fit tells the zoom chosen itself; (4) the location's `#page=N&zoom=page-width,x,y` (a number's
+  `zoom=62.01,x,y`) and the event's `presetValue`: read by nothing of the reader's (no `updateviewarea` listener, no
+  `setHash`); (5) a link's destination on the left was scrolled by PDF.js with its zoom, so that Fit, FitH and FitV became
+  its preset's names, fitted to the page jumped from (the scale is set before the scroll): the left takes a destination's
+  zoom as the right always has, and PDF.js scrolls alone (`ignoreDestinationZoom`); a FitH that names no top keeps the
+  point PDF.js holds as its location, read before the zoom as PDF.js read it, since the zoom moves the location wherever its
+  fit takes the scroll back (the review of #736: s7-long at twice the size, at the paper's end, its location's top 258.0
+  pt; a FitH to page 1 landed with 21.6 at the view's top where PDF.js had kept 258.0; now 258.0); (6) the toolbar's value is the reader's
+  scale and its zoom chosen, as it was. **On a paper of one size nothing moves** (the harness, Chromium, before and after the
+  change, a reading kept out of the tree: the open at 85 window sizes of three papers, and a walk by resizing through the
+  same sizes of all eight of its papers in the three displays at two fits each; a mouse at 42 sizes from 700 × 700 to
+  2560 × 1440 at one device pixel, a finger at 43 from 320 × 568 upright and 568 × 320 sideways to 1366 × 1024 at three:
+  4,335 readings, 36,344 laid page boxes): every reading the same, the scale to its last bit, the zoom, each pane's box and
+  every page's laid width (s1-columns, the one paper of two sizes, at its first page throughout); in WebKit under a finger
+  at its 43 sizes, 2,193 readings and 17,730 page boxes, the same. What may still differ on a
+  paper of one size: a link whose destination names a zoom, followed on the left, now sets the zoom chosen as on the right
+  (a Fit, a FitH or an XYZ zoom), and a FitV's or a FitR's scale is the right's reckoning of the same zoom, in its last bits;
+  no fixture holds one (hyperref's destinations name no zoom). **The original's first paint** is unmoved (the harness's
+  open of s1-columns side by side at 1400 × 900, the sync on and off, at 1x and 4x CPU, eight runs before and after
+  interleaved, Chromium): the left's page 1 drawn at a median of 88.0 and 89.0 ms at 1x, 241.5 and 237.5 at 4x, the sync
+  off 79.5 and 81.0, 240.0 and 242.0 (paired medians −0.5, −5.0, +1.0, +4.0 ms, inside the runs' spread of 224 to 279 ms at
+  4x).
 
 ## 4. Visual language: "paper"
 
@@ -957,8 +1010,9 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
   coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
   (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, the place read
-  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
-  the reading width in a single display, §3), 1 the page's natural size, 40 px PDF.js's own page-width padding (its
+  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit
+  the first page's (its page-width, bounded by the reading width in a single display: one scale for the paper, §3), 1 the
+  page's natural size, 40 px PDF.js's own page-width padding (its
   SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
   width of the paper's text block, the extent of TeX's measures (format's Line m0..m1) of the lines its first page's part
   places on that page (panes/fit.ts): the measure and never the ink, so that a mark in the margin no member owns (arXiv's
@@ -1001,7 +1055,8 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
   blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table
   cell's its table's; outside every measure the paper's text T; nothing known of the page, the natural size. From that fit a
-  double tap goes to the page fit, and from it to the block again. What is under the finger stays under it, the block in the
+  double tap goes to the page fit (the first page's at PDF.js's hundredth, the zoom chosen `page-width`: the next fit, a resize
+  or a turn on another page, is the first page's again, §3), and from it to the block again. What is under the finger stays under it, the block in the
   pane's middle where it fits it. It is shown through the pinch's preview, its one transform moving 240 ms on the reader's
   curve (none under reduced motion), and committed once (the pages drawn again once, both panes together). The transform
   moves the pages' stack, which holds the page past the pane's edge: a column fitted from the text's fit, the column's margin
@@ -1887,7 +1942,8 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   a finger is held, a rest an input called off armed again, a glide baked on input, a click's level calling off the rest
   and the timer's end, the pair levelled once a zoom settles.
 - **The right zoomed through the left.** A zoom, a fit or a pinch over either pane scales the left's viewer, which the
-  places follow; the right shown alone is fitted to its own pane. A step is drawn 400 ms after the last one (one redraw a
+  places follow, every fit given as the reader's own number, the paper's first page's (§3); the right shown alone is fitted to
+  its own pane. A step is drawn 400 ms after the last one (one redraw a
   burst), the places' page views with them (a place showing the left's drawing takes it again once the left has drawn it); a pinch is shown by transform and drawn once it is committed (§6.8). A zoom
   and a display's change keep the reading place (the page and
   the point at the reading line); a pinch keeps the point under the gesture on both panes (§6.8).

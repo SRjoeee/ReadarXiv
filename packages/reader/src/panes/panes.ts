@@ -5,8 +5,9 @@
 // over the stack: its marks on the reader's root (any element a host opens it on), its timers on the reader's clock, and its
 // moments told as events.
 //
-// One scale: the left's viewer holds it while the left is PDF.js's viewer (its fits are its own), and the right's stack is set
-// to it as it changes (`scalechanging`, a zoom's step delay with it), as the places followed it.
+// One scale for the paper: the left's viewer holds it, handed every fit as the reader's own number, its first page's whatever page
+// is in view (fitScale; PDF-READER §3), never a fit's name, whose preset PDF.js fits to the page its viewer calls current; and the
+// right's stack is set to it as it changes (`scalechanging`, a zoom's step delay with it), as the places followed it.
 import { CONSTANTS, coarsePointer } from '@readarxiv/ui'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
@@ -25,7 +26,7 @@ import {
 } from '../stack/stack.ts'
 import { createFollower, type Follower, type FollowPane } from '../stack/sync.ts'
 import { followTouches, readDoubleTap, readTouchZoom } from '../zoom-gesture.ts'
-import { blockAt, FIT_PADDING, fitOf, type Measures, tapScale } from './fit.ts'
+import { blockAt, FIT_PADDING, FIT_PADDING_Y, fitOf, type Measures, tapScale, viewFit } from './fit.ts'
 import { type AheadHold, aheadHeld, eagerPages, letAheadGo, quietRoot } from './left.ts'
 
 /** how far a page is turned on screen (its /Rotate, as its viewport shows it): 0, 90, 180 or 270 */
@@ -933,8 +934,8 @@ export function createPanes(o: PanesOptions): Panes {
     if (!doc || !opening) return
     if (typeof zoomChosen === 'number') setScale(zoomChosen)
     else if (zoomChosen === null && scaleTold) setScale(scaleTold.scale)
-    else if (zoomChosen === 'text-width' && shown(L)) setScale(textScale(L) ?? fitWidth())
-    else setScale(shown(L) ? (zoomChosen === 'page-width' ? fitWidth() : (zoomChosen ?? 'page-width')) : 1)
+    // (a fit: the reader's own number, the first page's; the right alone is fitted once its pages are laid, below)
+    else setScale((shown(L) ? fitNow(zoomChosen ?? 'page-width') : null) ?? 1)
     const mine = opening
     // (another document: its pages ahead wait for its layer's first page, or the bound, again)
     holdAhead()
@@ -1140,41 +1141,58 @@ export function createPanes(o: PanesOptions): Panes {
   }
 
   // ---------------------------------------------------------------- zoom and fit
-  const setScale = (v: number | string) => {
-    viewer.currentScaleValue = typeof v === 'number' ? String(v) : v
+  /** the scale PDF.js's viewer holds, given as a number: never a fit's name, whose preset fits the page in view (fitScale) */
+  const setScale = (v: number) => {
+    viewer.currentScaleValue = String(v)
   }
   function pageSize() {
     const vp = viewportOf(L, 1) ?? right.viewport(1)
     return vp?.scale ? { w: (vp.width / vp.scale) * PDF_TO_CSS, h: (vp.height / vp.scale) * PDF_TO_CSS } : null
   }
-  function fitWidth(): number | 'page-width' {
-    const size = pageSize()
-    if (!size || bothShown()) return 'page-width'
-    return L.container.clientWidth - FIT_PADDING > READING_WIDTH ? READING_WIDTH / size.w : 'page-width'
-  }
-  function fitRight(fit: Exclude<Zoom, number | 'text-width'>) {
+  /**
+   * A fit's scale on the panes shown (PDF-READER §3): the paper's own, its first page's whatever page is in view, so that the
+   * paper stands at one scale in both panes; PDF.js is given the number, never the fit's name (its preset fits the page its
+   * viewer calls current: on a paper of mixed page sizes, a refit with a wide page in view rescaled the whole paper, and the
+   * left stood at another scale than the right alone at the same width). Where the left is shown, PDF.js's own arithmetic of the
+   * preset over the first page's view (fit.ts viewFit), so that on a paper of one size the scale is the one the preset set, to
+   * its last bit; the reading width bounds the page's width in a single display (§3), as before; the right alone, by the
+   * reader's arithmetic from the page's size, as it has always been fitted. null where nothing is laid or the pane has no room
+   */
+  function fitScale(fit: Exclude<Zoom, number | 'text-width'>): number | null {
     const size = pageSize(),
-      c = R.container
-    if (!size || !c.clientWidth) return
-    const byWidth = (c.clientWidth - FIT_PADDING) / size.w
-    const scale =
-      fit === 'page-width'
-        ? c.clientWidth - FIT_PADDING > READING_WIDTH
-          ? READING_WIDTH / size.w
-          : byWidth
-        : fit === 'page-fit'
-          ? Math.min(byWidth, (c.clientHeight - 5) / size.h)
-          : 1
-    if (!(scale > 0)) return
-    setScale(scale)
+      s = shown(L) ? L : shown(R) ? R : null,
+      v = viewer.getPageView(0) as { width: number; height: number; scale: number } | undefined
+    if (!size || !s) return null
+    if (fit === 'page-actual') return 1
+    const c = s.container,
+      single = !bothShown() || s === R
+    let scale: number
+    if (fit === 'page-width' && single && c.clientWidth - FIT_PADDING > READING_WIDTH) scale = READING_WIDTH / size.w
+    else if (s === L) {
+      if (!v?.width) return null
+      scale = viewFit(fit, c.clientWidth, c.clientHeight, v)
+    } else {
+      const byWidth = (c.clientWidth - FIT_PADDING) / size.w
+      scale = fit === 'page-fit' ? Math.min(byWidth, (c.clientHeight - FIT_PADDING_Y) / size.h) : byWidth
+    }
+    return scale > 0 ? scale : null
   }
+  /** a zoom's scale on the panes shown, a number: a fit's the paper's own (fitScale); the text's fit where the paper's block is
+   *  known (textScale), else the page's, as before (a paper still being made: no part read yet); null where nothing is laid */
+  function fitNow(z: Exclude<Zoom, number>): number | null {
+    if (z !== 'text-width') return fitScale(z)
+    const s = shown(L) ? L : shown(R) ? R : null
+    return (s ? textScale(s) : null) ?? fitScale('page-width')
+  }
+  /** a fit laid on the panes shown, the text's block in their middle where the fit is the text's (§6.8) */
   function fitShown(fit: Exclude<Zoom, number>) {
-    if (fit === 'text-width') fitText()
-    else if (shown(L)) setScale(fit === 'page-width' ? fitWidth() : fit)
-    else if (shown(R)) fitRight(fit)
+    const scale = fitNow(fit)
+    if (scale === null) return
+    setScale(scale)
+    if (fit === 'text-width') centreText()
   }
-  /** a page fit as a scale for a pane `w` wide and a page `pageW` wide (CSS px at scale 1): PDF.js's page-width, the page's width
-   *  in the pane less FIT_PADDING, bounded by the reading width in a single display (§3), as fitWidth and fitRight apply it */
+  /** a page fit as a scale for a pane `w` wide and a page `pageW` wide (CSS px at scale 1): the page's width in the pane less
+   *  FIT_PADDING, bounded by the reading width in a single display (§3), by the reader's arithmetic (a touch screen's fits) */
   const pageFitOf = (w: number, pageW: number) =>
     (!bothShown() && w - FIT_PADDING > READING_WIDTH ? READING_WIDTH : w - FIT_PADDING) / pageW
   /** the text's fit in pane s (§6.8): fit.ts fitOf over the paper's block; null where the block is not known */
@@ -1184,19 +1202,6 @@ export function createPanes(o: PanesOptions): Panes {
       w = s.container.clientWidth
     if (!size || !block || !w) return null
     return fitOf(pageFitOf(w, size.w), w, (block[1] - block[0]) * PDF_TO_CSS)
-  }
-  /** the text's fit on the panes shown (§6.8), the block in their middle; the page's fit, as before, where the paper's block is
-   *  not known (a paper still being made: no part read yet) */
-  function fitText() {
-    const s = shown(L) ? L : shown(R) ? R : null
-    const scale = s ? textScale(s) : null
-    if (scale === null) {
-      if (shown(L)) setScale(fitWidth())
-      else if (shown(R)) fitRight('page-width')
-      return
-    }
-    setScale(scale)
-    centreText()
   }
   /** the paper's block in the middle of each pane shown, on the page the pane reads (§6.8): its left edge FIT_PADDING / 2 from
    *  the pane's where the fit is the block's own; a page no wider than its pane is left centred, as it is laid */
@@ -1711,6 +1716,8 @@ export function createPanes(o: PanesOptions): Panes {
       const fit = openingFit()
       zoomChosen = fit
       fitShown(fit)
+      // (the fit chosen told where its scale is the one held: PDF.js tells no scale it already holds)
+      tellScale(viewer.currentScale)
       clock.frame(() => {
         relaying = false
         putAll(at)
@@ -1722,16 +1729,15 @@ export function createPanes(o: PanesOptions): Panes {
   const placeNow = () => (due ? null : placesNow())
 
   // ---------------------------------------------------------------- going places
+  /** a destination followed on pane s: its zoom taken by the reader on either pane (a fit, the paper's own: fitShown; a scale the
+   *  destination names, reckoned from its own page), then the pane moved, the left by PDF.js with the destination's zoom
+   *  ignored: PDF.js's own would fit a fit's name to the page in view and leave the reader's zoom as it was (PDF-READER §3) */
   function jump(s: PaneSide, { pageNumber: n, destArray }: { pageNumber: number; destArray?: unknown[] | null }) {
     if (disposed || !laid) return
     settle()
     follower.take(s)
-    if (s === L) {
-      viewer.scrollPageIntoView({ pageNumber: n, destArray: destArray as never })
-      return
-    }
-    const vp0 = right.viewport(n),
-      c = R.container
+    const vp0 = viewportOf(s, n),
+      c = s.container
     if (!vp0) return
     const kind = Array.isArray(destArray) ? (destArray[1] as { name?: string } | undefined)?.name : null
     const d = (destArray ?? []) as number[]
@@ -1749,16 +1755,20 @@ export function createPanes(o: PanesOptions): Panes {
       if (typeof d[2] === 'number' && d[2] >= 0) y = d[2]
     } else if (kind === 'FitV' || kind === 'FitBV') {
       x = d[2] ?? null
-      zoom = (c.clientHeight - 5) / h
+      zoom = (c.clientHeight - FIT_PADDING_Y) / h
     } else if (kind === 'FitR') {
       x = d[2] ?? null
       y = d[5] ?? null
       zoom =
         Math.min(
-          Math.abs((c.clientWidth - 40) / ((d[4] as number) - (d[2] as number))),
-          Math.abs((c.clientHeight - 5) / ((d[5] as number) - (d[3] as number))),
+          Math.abs((c.clientWidth - FIT_PADDING) / ((d[4] as number) - (d[2] as number))),
+          Math.abs((c.clientHeight - FIT_PADDING_Y) / ((d[5] as number) - (d[3] as number))),
         ) / PDF_TO_CSS
     }
+    // (the left's FitH that names no top keeps the point PDF.js holds as its location, read as PDF.js reads it, before the
+    // zoom: the zoom moves the location wherever its fit takes the scroll back, at the paper's end)
+    const loc = viewer._location
+    const held = s === L && (kind === 'FitH' || kind === 'FitBH') && d[2] === null && loc ? [loc.left, loc.top] : null
     if (
       zoom !== null &&
       (typeof zoom === 'string' || (zoom > 0 && Number.isFinite(zoom) && zoom !== viewer.currentScale))
@@ -1768,6 +1778,12 @@ export function createPanes(o: PanesOptions): Panes {
       else setScale(zoom)
       tellScale(viewer.currentScale)
       follower.zoomed()
+    }
+    if (s === L) {
+      // (held: the same point at the view's top-left as PDF.js's FitH puts it, pdf_viewer.mjs scrollPageIntoView)
+      const dest = held && destArray ? [destArray[0], { name: 'XYZ' }, held[0], held[1], null] : destArray
+      viewer.scrollPageIntoView({ pageNumber: n, destArray: dest as never, ignoreDestinationZoom: true })
+      return
     }
     const top = pageTop(R, n),
       vp = right.viewport(n)
