@@ -203,7 +203,16 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   delivery boxes no deeper than the lead, which it does not reach again: Chromium, Firefox and WebKit each reported a
   ResizeObserver loop on the window as a reader opened too narrow for the id (390 px), which WebKit's driver alone told the
   harness. Now those observers are made once that frame is painted; their first notices come, as they came, in the frame
-  after the title's first answer, and the id is gone in the frame that answer is given; the
+  after the title's first answer, and the id is gone in the frame that answer is given. The lead is as tall as the bar, its
+  children centred in it as the bar centred them: as tall as what it held, under a finger the id's 44 px area, it shrank to
+  its buttons' 30 px as the id left, inside the delivery of the title's own observer of it, and every engine reported the
+  loop again as a reader opened under a finger too narrow for the id and as a phone turned back upright (2026-12-01). The
+  rule each observer of the chrome keeps, read in every engine by the harness's `observers:` row and on every page it opens:
+  what a callback changes stands deeper in the document than every box its delivery reported, which the browser reports
+  again in the same frame (the title's answer hides the id, under the lead; the narrow window's layout, told by the
+  document area's observer, moves the panes and the lead, never the area), and no observation begins inside a delivery
+  (the capsule's motion observes its slot from the next frame, §6.6). The narrow layout is not put off to a frame after
+  the area's: that frame would show two panes squeezed side by side and refit both twice; the
   service's and the language's names are cut short at 11 em, whole in their tooltips; below
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
@@ -582,7 +591,12 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     opacity; words not yet shown are dropped unseen.
   - **One line, 34 px, in every frame**, and no ink past the border; a sentence too long for one line at the window's
     width wraps and balances (`data-wrap`), and then only its words cross-fade. Nothing is fitted to one language's
-    widths. Measured frame by frame in Chromium, Firefox and WebKit (`tests/e2e/probes/capsule.mjs`).
+    widths. Measured frame by frame in Chromium, Firefox and WebKit (`tests/e2e/probes/capsule.mjs`). Its slot is the
+    room it is given, of no height, the capsule standing on its foot, so that nothing the motion sets changes the box it
+    observes for that room: a slot as tall as the capsule grew as a long sentence wrapped, inside that observer's own
+    delivery, and every engine reported a ResizeObserver loop on the window (2026-12-01, §5). The motion observes it from
+    the next frame: the narrow window's words are drawn by the render the document area's observer tells inside its
+    delivery, and an observation begun there was not delivered in its frame.
   - **Reduced motion**: opacity with the 2 px blur, at once; nothing slides; the width snaps, growing at once and
     shrinking once the old words have gone (150 ms); the spinner stands (the maintainer, 2026-10-04).
   - **A run's capsule enters once its wait has lasted 400 ms** (`WAIT_SHOWN_MS`, `StatusCapsule.tsx`; the coordinator's

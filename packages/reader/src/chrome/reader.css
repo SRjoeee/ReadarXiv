@@ -62,8 +62,11 @@ header.bar {
   padding-inline: 8px; background: var(--chrome); box-shadow: 0 0.5px 0 var(--chrome-line); color: var(--ink);
 }
 /* the lead's width is the grid's, which the trail narrows: the title leaves when there is too little of it to read
-   (PaperTitle measures the id against it), whatever the window's width */
-[data-zone="lead"] { container: lead / inline-size; }
+   (PaperTitle measures the id against it), whatever the window's width. Its height is the bar's, its own children centred in
+   it as the bar centred it: as tall as what it held, under a finger the id's 44 px area, it shrank to its buttons' 30 px as
+   the id left, inside the delivery of the title's own observer of it, which the browser could not deliver in that frame
+   (a ResizeObserver loop on the window, §5) */
+[data-zone="lead"] { container: lead / inline-size; align-self: stretch; }
 /* the contents move the document area at once, so that each side is refitted once to its new width; it is drawn sliding
    there by a transform (App.tsx), on the compositor: a transition of `left` refitted both sides on every frame (12 scale
    changes a toggle) */
@@ -253,8 +256,11 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .progress-line { position: absolute; inset: auto 0 0 0; height: 2px; background: color-mix(in oklab, var(--ink-3) 80%, transparent); transform-origin: 0 50%; scale: var(--p, 0) 1; opacity: 0; pointer-events: none; transition: scale 400ms var(--ease), opacity 240ms ease-out; }
   .progress-line[data-on] { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .progress-line { transition: opacity 240ms ease-out; } }
-  /* the status capsule (§6.6): fixed over the document area, above the pills, moved with it by the contents */
-  .capsule-slot { position: fixed; z-index: 7; inset: auto 0 58px 0; display: flex; justify-content: center; pointer-events: none; transition: left 200ms var(--ease); }
+  /* the status capsule (§6.6): fixed over the document area, above the pills, moved with it by the contents. The slot is the
+     room the capsule is given, of no height, the capsule standing on its foot: its motion observes the slot for that room
+     (capsule-motion.ts), and a slot as tall as the capsule grew as the capsule's words wrapped, inside that observer's own
+     delivery (a ResizeObserver loop on the window, §5) */
+  .capsule-slot { position: fixed; z-index: 7; inset: auto 0 58px 0; height: 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; transition: left 200ms var(--ease); }
   html[data-axt-contents] .capsule-slot { left: var(--push); }
   /* --capsule-margin: the room kept each side in its slot, which capsule-motion.ts reads to know when a sentence must
      wrap; --capsule-end: its end's padding, where what follows the words is pinned on one line */

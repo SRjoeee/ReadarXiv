@@ -527,9 +527,20 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
   }
 
   // ------------------------------------------------------------------ the window and the fonts
+  // The slot observed for the room it gives (reader.css: of no height, so that nothing the motion sets changes it), from the
+  // next frame: a capsule is drawn by a render that can run inside another observer's delivery (the narrow window's words, told
+  // by the document area's observer), and an observation begun there of a box no deeper than that delivery's is not delivered
+  // in its frame (a ResizeObserver loop on the window, PDF-READER §5). The room was read as the first words were set; the
+  // observation's first notice, a frame on, finds it again
   const slot = box.parentElement
   const watch = typeof win.ResizeObserver === 'function' && slot ? new win.ResizeObserver(() => refit()) : null
-  if (slot) watch?.observe(slot)
+  let begin =
+    watch && slot
+      ? win.requestAnimationFrame(() => {
+          begin = 0
+          watch.observe(slot)
+        })
+      : 0
   const fonts = (doc as Document & { fonts?: FontFaceSet }).fonts
   fonts?.addEventListener?.('loadingdone', refit)
 
@@ -580,6 +591,7 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
         unwait(el)
         el.inert = false
       }
+      if (begin) win.cancelAnimationFrame(begin)
       watch?.disconnect()
       fonts?.removeEventListener?.('loadingdone', refit)
       width?.cancel()
