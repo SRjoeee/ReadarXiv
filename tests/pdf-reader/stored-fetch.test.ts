@@ -85,6 +85,30 @@ describe('what never changes at its address', () => {
     expect([again.status, await again.text()]).toEqual([206, '%PDF'])
     expect(net.asked).toHaveLength(2)
   })
+  it('our copy asked by digest, our server out of reach (a rejected fetch, a 5xx): the range a build before kept at the address that names the paper alone; reached, our server\'s answer', async () => {
+    const d = 'c'.repeat(64)
+    const old = '/api/v2/o/arxiv/2600_00002v1.pdf?r=0-3'
+    const byDigest = `/api/v2/o/arxiv/2600_00002v1/${d}.pdf?r=0-3`
+    const range = (body: string) => () => new Response(body, { status: 206, headers: { 'content-range': 'bytes 0-3/9', etag: '"t"' } })
+    const net = network({ [old]: range('%PDF'), [byDigest]: range('%PDF') })
+    const f = storedFetch({ fetch: net.fetch, store: store(), api: API })
+    // (kept by a build that asked our copy by the paper alone)
+    await (await f(old, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    await settled()
+    for (const down of ['reject', 503] as const) {
+      net.down(down)
+      const r = await f(byDigest, { headers: { range: 'bytes=0-3' } })
+      expect([r.status, r.headers.get('content-range'), await r.text()]).toEqual([206, 'bytes 0-3/9', '%PDF'])
+    }
+    // (another paper's range, or none kept: the failure as it was)
+    net.down('reject')
+    await expect(f(`/api/v2/o/arxiv/2600_00003v1/${d}.pdf?r=0-3`, { headers: { range: 'bytes=0-3' } })).rejects.toThrow(TypeError)
+    // reached: asked of our server, never answered from the range kept at the other address
+    net.down(null)
+    const asked = net.asked.length
+    await (await f(byDigest, { headers: { range: 'bytes=0-3' } })).arrayBuffer()
+    expect(net.asked.slice(asked)).toEqual([`GET ${byDigest}`])
+  })
   it('our copy asked whole by the digest of its bytes: kept only where its bytes are those of that digest', async () => {
     const body = '%PDF-1.7 a file of our own'
     const right = `/api/v2/o/arxiv/2600_00002v1/${await sha256(body)}.pdf`
