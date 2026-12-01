@@ -12,6 +12,9 @@ import { LAND_FULL, LAND_MS } from './compose/landing.ts'
 
 /** a reader whose pages are dimmed: `data-axt-dim` on its root or on any element above it, as the tokens read `data-theme` */
 const DIMMED = ':is(.axt-reader[data-axt-dim], [data-axt-dim] .axt-reader)'
+/** a laid link's widened hit area (READER_CSS: the narrow layout's and a finger's): the reach, each side at most its limit */
+const LINK_HIT =
+  'content: ""; position: absolute; inset: calc(-1 * min(7px, var(--axt-hit-t, 7px))) calc(-1 * min(3px, var(--axt-hit-r, 3px))) calc(-1 * min(7px, var(--axt-hit-b, 7px))) calc(-1 * min(3px, var(--axt-hit-l, 3px)));'
 /** the band at half its strength: a hovered or held link's tint, on both panes (link previews' §3.7, L13) */
 const HALF = 'color-mix(in oklab, var(--axt-hl-color, var(--axt-green)) calc(var(--axt-hl-mix, 22%) / 2), transparent)'
 
@@ -175,9 +178,12 @@ html:not([data-axt-pointer]) .axt-reader .axt-sheet-go:focus-visible { outline: 
 @keyframes axt-sheet-in { from { translate: 0 100%; } }
 @keyframes axt-sheet-out { to { translate: 0 100%; } }
 @keyframes axt-fade-in { from { opacity: 0; } }
-/* links' hit areas on a narrow screen widened (7 px above and below, 3 px at the sides) [start: checked against 24 px], each side
-   never past the midpoint to a neighbour (compose/links.ts: --axt-hit-t, -r, -b, -l, set where the link has one there) */
-.axt-reader[data-axt-narrow] .axt-link > .axt-link-box::before { content: ""; position: absolute; inset: calc(-1 * min(7px, var(--axt-hit-t, 7px))) calc(-1 * min(3px, var(--axt-hit-r, 3px))) calc(-1 * min(7px, var(--axt-hit-b, 7px))) calc(-1 * min(3px, var(--axt-hit-l, 3px))); }
+/* links' hit areas widened (7 px above and below, 3 px at the sides) [start: checked against 24 px] on a narrow screen and under
+   a finger at any width, the pointer deciding how a control is hit (two panes under a finger, a phone held sideways or a
+   tablet: the page at about half its size, a citation's link a few px tall), each side never past the midpoint to a neighbour
+   (compose/links.ts: --axt-hit-t, -r, -b, -l, set where the link has one there) */
+.axt-reader[data-axt-narrow] .axt-link > .axt-link-box::before { ${LINK_HIT} }
+@media (pointer: coarse) { .axt-reader .axt-link > .axt-link-box::before { ${LINK_HIT} } }
 @media (prefers-reduced-motion: reduce) {
   .axt-reader { --axt-pv-wake: 0ms; }
   @keyframes axt-pv-in { from { opacity: 0; } }

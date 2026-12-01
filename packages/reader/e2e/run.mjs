@@ -12138,7 +12138,7 @@ const phoneErrors = (errors) =>
   browserName === 'webkit'
     ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
     : errors
-/** a tablet's: wide enough for both panes side by side (the document area 840 px or more, §5) */
+/** a tablet's: wide enough for both panes side by side (under a finger the document area 720 px or more, §5) */
 const TABLET = { viewport: { width: 1100, height: 800 }, dpr: 2, touch: true }
 /**
  * Fingers on the screen as Chromium's own input sends them: CDP Input.dispatchTouchEvent, into the browser's input pipeline (its
@@ -13779,7 +13779,7 @@ if (browserName !== 'firefox') {
   )
 
   await check(
-    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove (${browserName})`,
+    `tap: a double tap on a link zooms nothing (Chromium: its first tap opens the link's preview), its listeners passive and none for touchmove, read while each finger is down on the pane, the document and the touch's own element, where the touch follower listens (${browserName})`,
     async () => {
       const { page, context, errors } = await chromeLaid('s5-links', {}, FIT_PHONE)
       const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
@@ -13802,7 +13802,43 @@ if (browserName !== 'firefox') {
         assert(link, 'no link in view')
         const s0 = await scaleOf(page)
         await touchWatch(page)
-        await doubleTap(page, cdp, link.x, link.y)
+        /** the touch listeners of the object `expression` names, `type` and `:blocking` where it is not passive (Chromium) */
+        const touchListeners = async (expression) => {
+          const { result } = await cdp.send('Runtime.evaluate', { expression })
+          if (!result.objectId) return null
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
+          return listeners
+            .filter((x) => x.type.startsWith('touch'))
+            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+            .sort()
+        }
+        // (Chromium: each tap's finger down, the listeners read on the pane, the document and the element the touch came down
+        // on, where the touch follower binds its own while the finger is down (zoom-gesture.ts followTouches), then lifted)
+        const during = []
+        if (cdp)
+          for (let i = 0; i < 2; i++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [{ x: link.x, y: link.y, id: 1 }],
+            })
+            during.push({
+              pane: await touchListeners("document.getElementById('right')"),
+              document: await touchListeners('document'),
+              element: await touchListeners(`document.elementFromPoint(${link.x}, ${link.y})`),
+              on: await page.evaluate(
+                ([x, y]) => {
+                  const e = document.elementFromPoint(x, y)
+                  return e
+                    ? `${e.tagName.toLowerCase()}${e.className ? `.${String(e.className).split(' ')[0]}` : ''}`
+                    : null
+                },
+                [link.x, link.y],
+              ),
+            })
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            if (!i) await page.waitForTimeout(120)
+          }
+        else await doubleTap(page, cdp, link.x, link.y)
         await page.waitForTimeout(900)
         const w = await page.evaluate(() => window.__touch)
         const out = {
@@ -13810,20 +13846,23 @@ if (browserName !== 'firefox') {
           s1: await scaleOf(page),
           sheet: await page.evaluate(() => window.__sheet),
           vvMax: Math.max(...w.vv),
-        }
-        if (cdp) {
-          const { result } = await cdp.send('Runtime.evaluate', { expression: "document.getElementById('right')" })
-          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId })
-          out.listeners = listeners
-            .filter((x) => x.type.startsWith('touch'))
-            .map((x) => `${x.type}${x.passive ? '' : ':blocking'}`)
+          during,
         }
         assert(out.s1 === s0, `zoomed ${JSON.stringify(out)}`)
         assert(!cdp || out.sheet, `the link's preview not opened ${JSON.stringify(out)}`)
         assert(out.vvMax === 1, `the browser's page zoomed ${JSON.stringify(out)}`)
         assert(
-          !out.listeners?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+          during.every((d) =>
+            [d.pane, d.document, d.element].every(
+              (l) => !l?.some((x) => x.includes('touchmove') || x.includes(':blocking')),
+            ),
+          ),
           `listeners ${JSON.stringify(out)}`,
+        )
+        // (the reading sees the follower: the first finger down on the link, its element holds the follower's end, passive)
+        assert(
+          !cdp || during[0]?.element?.includes('touchend'),
+          `the touch's element read no follower ${JSON.stringify(out)}`,
         )
         assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
         return out
@@ -15171,6 +15210,1135 @@ if (browserName === 'chromium')
       } finally {
         await context.close()
       }
+    },
+  )
+
+// ---------------------------------------------------------------- a phone held sideways (§5): the two panes from 720 px
+// Under a finger (the primary pointer coarse) the reader shows the two panes side by side from a document area of 720 px, under
+// a fine pointer from 840 px as before (the owner, 2026-11-30, from his iPhone: "Held sideways, could a phone support side by
+// side?"). Each row in the engine's phone (FINGER) held sideways, its window 340 px tall as a phone's browser leaves it so;
+// Firefox a window of that size with a touch screen, its primary pointer coarse. By structure: the narrow mark, the panes'
+// widths, the switch's segments drawn, the place read
+const SIDEWAYS_H = 340
+/** the engine's phone at `width` x `height`, a finger's (`touch`) or a mouse's */
+const sidewaysAt = (width, height = SIDEWAYS_H, touch = true) => ({
+  viewport: { width, height },
+  dpr: pw.devices[FINGER].deviceScaleFactor,
+  touch,
+})
+/** what the window shows: the reader's narrow mark, the document area's width, each pane's width (0: out of the display), the
+ *  switch's segments drawn (greyed ones marked), the narrow window's words in the capsule, the primary pointer */
+const sidewaysView = (page) =>
+  page.evaluate(() => {
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+    }
+    const pane = (side) => {
+      const c = document.getElementById(side)
+      return c && drawn(c) ? c.clientWidth : 0
+    }
+    return {
+      narrow: document.body.hasAttribute('data-axt-narrow'),
+      doc: document.querySelector('main.doc').clientWidth,
+      left: pane('left'),
+      right: pane('right'),
+      segments: [...document.querySelectorAll('.seg.display [role="radio"]')]
+        .filter(drawn)
+        .map(
+          (el) => `${el.getAttribute('aria-label')}${el.getAttribute('aria-disabled') === 'true' ? ' (greyed)' : ''}`,
+        ),
+      told: !!document.querySelector('.capsule[data-kind="narrow"]:not([data-out])'),
+      coarse: matchMedia('(pointer: coarse)').matches,
+    }
+  })
+/** two panes side by side, each half the document area less the gutter; or the translation alone, the whole area */
+const twoPanes = (v) => !v.narrow && Math.abs(v.left - (v.doc - 8) / 2) <= 1 && Math.abs(v.right - (v.doc - 8) / 2) <= 1
+const oneOfTranslation = (v) => v.narrow && v.left === 0 && Math.abs(v.right - v.doc) <= 1
+/** the place a pane reads: the page at its reading line (a quarter of its height down, the panes' READING_LINE) and how far
+ *  down that page the line stands, a share of its height; null where the pane is out of the display or the line is between pages */
+const placeIn = (page, side) =>
+  page.evaluate((side) => {
+    const c = document.getElementById(side)
+    if (!c?.clientWidth) return null
+    const y = c.getBoundingClientRect().top + c.clientTop + c.clientHeight * 0.25
+    for (const p of c.querySelectorAll('.page[data-page-number]')) {
+      const r = p.getBoundingClientRect()
+      if (r.height && r.top <= y && y < r.bottom)
+        return {
+          page: Number(p.dataset.pageNumber),
+          share: Math.round(((y - r.top) / r.height) * 10000) / 10000,
+          h: Math.round(r.height * 10) / 10,
+          top: Math.round(c.scrollTop * 10) / 10,
+          end: Math.round((c.scrollHeight - c.clientHeight) * 10) / 10,
+        }
+    }
+    return null
+  }, side)
+/** a line of a letter page as a share of its height: the fixtures' body lines are 12 pt apart on a 792 pt page */
+const LINE_SHARE = 12 / 792
+/** `b` reads the place `a` reads: the same page, within a line */
+const samePlace = (a, b) => !!a && !!b && a.page === b.page && Math.abs(a.share - b.share) < LINE_SHARE
+/** how far `b`'s reading line stands from `a`'s, down the paper: CSS px at `b`'s scale and body lines (12 pt); the pages
+ *  `a.page` and `b.page` letter pages of one height, 14 px apart as laid */
+const drift = (a, b) => {
+  if (!a || !b) return null
+  const pages = b.page - a.page + (b.share - a.share)
+  const px = a.page === b.page ? pages * b.h : pages * (b.h + 14)
+  return { px: Math.round(px * 10) / 10, lines: Math.round((pages / LINE_SHARE) * 100) / 100 }
+}
+/** the paper's right pane at page n's middle, a phone's open over s7-long (twenty-four pages), its text known */
+async function sidewaysAtPage(page, n) {
+  await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+  await page.evaluate((n) => window.__c.reader.do({ do: 'page', side: 'right', page: n }), n)
+  await page.waitForTimeout(400)
+  await page.evaluate(() => {
+    const c = document.getElementById('right')
+    c.scrollTop += c.clientHeight / 2
+  })
+  await page.waitForTimeout(900)
+}
+/** the window's view, each pane's place, the scale and the zoom the reader states, the sync as the reader applies it */
+const sidewaysLook = async (page) => ({
+  ...(await sidewaysView(page)),
+  at: { left: await placeIn(page, 'left'), right: await placeIn(page, 'right') },
+  ...(await page.evaluate(() => {
+    const v = window.__c.reader.state().view
+    return { scale: Math.round(v.scale * 10000) / 10000, zoom: v.zoom, sync: v.sync.on }
+  })),
+})
+
+await check(
+  `sideways: under a finger at 734 x 340 and 720 x 340 the two panes side by side, each half the document area, the switch of three displays and no narrow words; at 719 x 340 the translation alone (the website's switch of two, the extension's words) (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const [rule, parts] of [
+      ['extension', {}],
+      ['website', SITE_PARTS],
+    ])
+      for (const width of [734, 720, 719]) {
+        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(width))
+        try {
+          await page.waitForTimeout(400)
+          const v = await sidewaysView(page)
+          const at = `${rule} ${width}`
+          rows[at] = v
+          if (!v.coarse) wrong.push(`${at}: not a coarse pointer`)
+          if (width >= 720) {
+            if (!twoPanes(v)) wrong.push(`${at}: not two panes`)
+            if (v.segments.length !== 3 || v.segments.some((s) => s.endsWith('(greyed)')))
+              wrong.push(`${at}: the switch ${v.segments.join(', ')}`)
+            if (v.told) wrong.push(`${at}: the narrow window's words`)
+          } else {
+            if (!oneOfTranslation(v)) wrong.push(`${at}: not the translation alone`)
+            if (rule === 'website' && v.segments.length !== 2) wrong.push(`${at}: the switch ${v.segments.join(', ')}`)
+            if (rule === 'extension' && (v.segments.length !== 3 || !v.told))
+              wrong.push(`${at}: the switch ${v.segments.join(', ')}, the words ${v.told}`)
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `sideways: under a mouse at 734 x 340 and 839 x 340 the translation alone, at 840 x 340 the two panes, as before (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const width of [734, 839, 840]) {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, sidewaysAt(width, SIDEWAYS_H, false))
+      try {
+        await page.waitForTimeout(400)
+        const v = await sidewaysView(page)
+        rows[width] = v
+        if (v.coarse) wrong.push(`${width}: a coarse pointer`)
+        if (width < 840 ? !oneOfTranslation(v) : !twoPanes(v))
+          wrong.push(`${width}: ${v.narrow ? 'one pane' : 'two panes'}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `sideways: a fine pointer's reader at 700, 780, 839, 840 and 1400 x 900 px, as it was (a reading, to be compared with the line's: the narrow mark, the panes, the scale, every control of the bar and its box, the bar's pixels and the window's; s5-links, both hosts' parts, ${browserName})`,
+  async () => {
+    const rows = {}
+    for (const [rule, parts] of [
+      ['extension', {}],
+      ['website', SITE_PARTS],
+    ])
+      for (const width of [700, 780, 839, 840, 1400]) {
+        const { page, context, errors } = await chromeLaid('s5-links', parts, {
+          viewport: { width, height: 900 },
+          touch: false,
+        })
+        try {
+          await page.waitForTimeout(1500)
+          const v = await sidewaysView(page)
+          const b = await barDrawn(page, 0)
+          // (the pixels twice, a second apart: `steady` says whether the window still moved, a page being drawn or the
+          // translation's progress running, which a comparison of two runs must leave out)
+          const hash = async (clip) =>
+            createHash('sha256')
+              .update(await page.screenshot(clip ? { clip } : {}))
+              .digest('hex')
+              .slice(0, 16)
+          const bar = { x: 0, y: 0, width, height: 44 }
+          const first = [await hash(bar), await hash(null)]
+          await page.waitForTimeout(1000)
+          const second = [await hash(bar), await hash(null)]
+          rows[`${rule} ${width}`] = {
+            narrow: v.narrow,
+            panes: [v.doc, v.left, v.right],
+            segments: v.segments,
+            coarse: v.coarse,
+            scale: await scaleOf(page),
+            controls: b.controls.map((c) => `${c.name} ${c.box.join(',')}`),
+            bar: second[0],
+            window: second[1],
+            steady: first[0] === second[0] && first[1] === second[1],
+          }
+          assert(!errors.length, errors.join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    return rows
+  },
+)
+
+/** the laid links of the right pane in its view, the first one put at the pane's middle first: each one's drawn box, its hit
+ *  area as the browser hits it (elementFromPoint over its box and 12 px round it, at whole CSS px) and the box of its widened
+ *  area (its box's ::before, null where none is drawn); and every pair of neighbours whose widened areas overlap */
+const linkHits = (page) =>
+  page.evaluate(async () => {
+    const c = document.getElementById('right')
+    const first = c.querySelector('a.axt-link > .axt-link-box')
+    if (first) {
+      const r = first.getBoundingClientRect(),
+        v = c.getBoundingClientRect()
+      c.scrollTop += r.top - (v.top + v.height / 2)
+      await new Promise((ok) => setTimeout(ok, 600))
+    }
+    const v = c.getBoundingClientRect()
+    const round = (r) => [r[0], r[1], r[2] - r[0], r[3] - r[1]].map((x) => Math.round(x * 10) / 10)
+    const links = [...c.querySelectorAll('a.axt-link')].filter((a) => {
+      const r = a.getBoundingClientRect()
+      return (
+        r.width > 0 &&
+        r.top >= v.top + 12 &&
+        r.bottom <= v.bottom - 12 &&
+        r.left >= v.left + 12 &&
+        r.right <= v.right - 12
+      )
+    })
+    const rows = links.map((a) => {
+      const box = a.querySelector('.axt-link-box'),
+        r = box.getBoundingClientRect(),
+        cs = getComputedStyle(box, '::before')
+      const before =
+        cs.content === 'none' || cs.position !== 'absolute'
+          ? null
+          : [
+              r.left + Number.parseFloat(cs.left),
+              r.top + Number.parseFloat(cs.top),
+              r.right - Number.parseFloat(cs.right),
+              r.bottom - Number.parseFloat(cs.bottom),
+            ]
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity
+      for (let y = Math.floor(r.top - 12); y <= r.bottom + 12; y++)
+        for (let x = Math.floor(r.left - 12); x <= r.right + 12; x++)
+          if (document.elementFromPoint(x + 0.5, y + 0.5)?.closest('a.axt-link') === a) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x + 1)
+            y1 = Math.max(y1, y + 1)
+          }
+      return {
+        name: a.getAttribute('aria-label')?.slice(0, 24),
+        box: round([r.left, r.top, r.right, r.bottom]),
+        hit: x1 > x0 ? [x0, y0, x1 - x0, y1 - y0] : null,
+        before: before && round(before),
+        raw: before,
+      }
+    })
+    const over = []
+    for (let i = 0; i < rows.length; i++)
+      for (let j = i + 1; j < rows.length; j++) {
+        const a = rows[i].raw,
+          b = rows[j].raw
+        if (!a || !b) continue
+        const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]),
+          h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
+        if (w > 0.01 && h > 0.01)
+          over.push(`${rows[i].name} / ${rows[j].name}: ${Math.round(w * 100) / 100} x ${Math.round(h * 100) / 100}`)
+      }
+    return { links: rows.map(({ raw, ...x }) => x), over, narrow: document.body.hasAttribute('data-axt-narrow') }
+  })
+
+await check(
+  `finger: a laid link's hit area is widened under a finger at any width, two panes at 734 x 340 as on the narrow layout (393 x 760), never over a neighbour's; a mouse's as it was, widened on the narrow layout (734 x 340) and not in two panes (1400 x 900) (s5-links, ${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const [name, at, widened] of [
+      ['finger 734 x 340', sidewaysAt(734), true],
+      ['finger 393 x 760', sidewaysAt(393, 760), true],
+      ['mouse 734 x 340', sidewaysAt(734, SIDEWAYS_H, false), true],
+      ['mouse 1400 x 900', { viewport: { width: 1400, height: 900 }, touch: false }, false],
+    ]) {
+      const { page, context, errors } = await chromeLaid('s5-links', {}, at)
+      try {
+        await page.waitForTimeout(600)
+        const h = await linkHits(page)
+        rows[name] = h
+        if (!h.links.length) wrong.push(`${name}: no link in view`)
+        for (const l of h.links) {
+          if (widened !== !!l.before) wrong.push(`${name}: ${l.name} ${widened ? 'not widened' : 'widened'}`)
+          if (!l.hit) wrong.push(`${name}: ${l.name} not hit`)
+        }
+        if (h.over.length) wrong.push(`${name}: over a neighbour's ${h.over.join('; ')}`)
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+await check(
+  `finger: the bar under a finger at 393 x 760 and 734 x 340, as it was (a reading, to be compared with the line's: every control of the bar, its box and its hit area, the bar's pixels and the window's; s5-links, both hosts' parts, ${browserName})`,
+  async () => {
+    const rows = {}
+    for (const [rule, parts] of [
+      ['extension', {}],
+      ['website', SITE_PARTS],
+    ])
+      for (const [width, height] of [
+        [393, 760],
+        [734, SIDEWAYS_H],
+      ]) {
+        const { page, context, errors } = await chromeLaid('s5-links', parts, sidewaysAt(width, height))
+        try {
+          await page.waitForTimeout(2500)
+          const b = await barDrawn(page)
+          // (the pixels twice, a second apart: `steady` says whether the window still moved, which a comparison of two runs
+          // must leave out)
+          const hash = async (clip) =>
+            createHash('sha256')
+              .update(await page.screenshot(clip ? { clip } : {}))
+              .digest('hex')
+              .slice(0, 16)
+          const bar = { x: 0, y: 0, width, height: 44 }
+          const first = [await hash(bar), await hash(null)]
+          await page.waitForTimeout(1000)
+          const second = [await hash(bar), await hash(null)]
+          rows[`${rule} ${width} x ${height}`] = {
+            coarse: await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+            controls: b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',') ?? 'none'}`),
+            bar: second[0],
+            window: second[1],
+            steady: first[0] === second[0] && first[1] === second[1],
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    return rows
+  },
+)
+
+await check(
+  `sideways: a phone turned from 393 x 760 to 734 x 340 shows the two panes at the page and the line it read, in step (the sync on, as stored), at the text's fit; turned back, the translation alone at that line, at the text's fit; three times round, the place never walking (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s7-long', {}, sidewaysAt(393, 760))
+    try {
+      const t = textOf('s7-long')
+      await sidewaysAtPage(page, 12)
+      const upright = await sidewaysLook(page)
+      const fit = (v) => Math.round(fitRule(v.right, t.pageW, t.block[1] - t.block[0]) * 10000) / 10000
+      const rounds = [],
+        wrong = []
+      for (let i = 1; i <= 3; i++) {
+        await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
+        await page.waitForTimeout(900)
+        const turned = await sidewaysLook(page)
+        await page.setViewportSize({ width: 393, height: 760 })
+        await page.waitForTimeout(900)
+        const back = await sidewaysLook(page)
+        rounds.push({
+          turned: { at: turned.at, scale: turned.scale, drift: drift(upright.at.right, turned.at.right) },
+          back: { at: back.at.right, scale: back.scale, drift: drift(upright.at.right, back.at.right) },
+        })
+        if (!twoPanes(turned)) wrong.push(`round ${i}, turned: not two panes`)
+        if (!samePlace(upright.at.right, turned.at.right)) wrong.push(`round ${i}, turned: not the place read`)
+        if (!samePlace(turned.at.right, turned.at.left)) wrong.push(`round ${i}, turned: the panes not in step`)
+        if (!turned.sync || turned.zoom !== 'text-width' || Math.abs(turned.scale - fit(turned)) > 0.002)
+          wrong.push(`round ${i}, turned: the sync or the text's fit (${turned.scale} for ${fit(turned)})`)
+        if (!oneOfTranslation(back)) wrong.push(`round ${i}, back: not the translation alone`)
+        if (!samePlace(upright.at.right, back.at.right)) wrong.push(`round ${i}, back: not the place read`)
+        if (back.zoom !== 'text-width' || Math.abs(back.scale - fit(back)) > 0.002)
+          wrong.push(`round ${i}, back: the text's fit (${back.scale} for ${fit(back)})`)
+      }
+      const out = { upright: { at: upright.at.right, scale: upright.scale }, rounds }
+      assert(upright.coarse && oneOfTranslation(upright) && upright.at.right, `upright ${JSON.stringify(out)}`)
+      assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// (the place a resize keeps, under a fine pointer, at a fit: s7-long's right pane at page 12's middle, two panes. A window resized
+// in one step in both width and height (maximised, snapped); in width alone and in height alone as guards; a corner dragged 300 px
+// in many small steps, a reading of its drift)
+/** a fine pointer's window of `width` x `height` over s7-long, its right pane at page 12's middle */
+async function fineAtPage(width, height) {
+  const opened = await chromeLaid('s7-long', {}, { viewport: { width, height }, touch: false })
+  await sidewaysAtPage(opened.page, 12)
+  return opened
+}
+await check(
+  `resize: a fine pointer's window resized in one step in width and height at a fit (1400 x 900 to 1000 x 500 and back, three times) keeps the page and the line it read, the panes in step; in width alone it keeps them, and in height alone, the scale standing, nothing moves (the browser keeps the view's top) (s7-long, ${browserName})`,
+  async () => {
+    const out = {},
+      wrong = []
+    for (const [kind, other] of [
+      ['both', [1000, 500]],
+      ['width', [1000, 900]],
+      ['height', [1400, 500]],
+    ]) {
+      const { page, context, errors } = await fineAtPage(1400, 900)
+      try {
+        const start = await sidewaysLook(page)
+        const steps = []
+        for (let i = 1; i <= (kind === 'both' ? 3 : 1); i++)
+          for (const [w, h] of [other, [1400, 900]]) {
+            await page.setViewportSize({ width: w, height: h })
+            await page.waitForTimeout(900)
+            const v = await sidewaysLook(page)
+            steps.push({
+              at: `${w}x${h}`,
+              scale: v.scale,
+              zoom: v.zoom,
+              right: v.at.right,
+              drift: drift(start.at.right, v.at.right),
+              inStep: samePlace(v.at.right, v.at.left),
+            })
+            if (!twoPanes(v)) wrong.push(`${kind} ${w}x${h}: not two panes`)
+            if (v.zoom !== 'page-width') wrong.push(`${kind} ${w}x${h}: the zoom ${v.zoom}`)
+            if (!samePlace(v.at.right, v.at.left)) wrong.push(`${kind} ${w}x${h}: the panes not in step`)
+            if (kind === 'height' && w === 1400 && h === 500) {
+              if (Math.abs(v.at.right.top - start.at.right.top) > 1) wrong.push(`height: the view moved`)
+            } else if (!samePlace(start.at.right, v.at.right)) wrong.push(`${kind} ${w}x${h}: not the place read`)
+          }
+        out[kind] = { start: { scale: start.scale, right: start.at.right }, steps }
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(out)}`)
+    return out
+  },
+)
+await check(
+  `resize: a fine pointer's window corner dragged 300 px, in thirty steps a frame apart, from 1400 x 900 to 1100 x 600 and back: the place read's drift (a reading; s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      const start = await sidewaysLook(page)
+      const legs = {}
+      for (const [leg, sign] of [
+        ['in', -1],
+        ['out', 1],
+      ]) {
+        for (let i = 1; i <= 30; i++) {
+          const d = sign < 0 ? i * 10 : 300 - i * 10
+          await page.setViewportSize({ width: 1400 - d, height: 900 - d })
+          await page.waitForTimeout(20)
+        }
+        await page.waitForTimeout(900)
+        const v = await sidewaysLook(page)
+        legs[leg] = { scale: v.scale, right: v.at.right, drift: drift(start.at.right, v.at.right) }
+      }
+      assert(!errors.length, errors.join('; '))
+      return { start: { scale: start.scale, right: start.at.right }, ...legs }
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  `resize: a fresh open, not scrolled by the reader, resized in one step in width and height at a fit (1400 x 900 to 1000 x 500) keeps the page and the line it read, the panes in step (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid(
+      's7-long',
+      {},
+      { viewport: { width: 1400, height: 900 }, touch: false },
+    )
+    try {
+      await page.waitForTimeout(900)
+      const start = await sidewaysLook(page)
+      await page.setViewportSize({ width: 1000, height: 500 })
+      await page.waitForTimeout(900)
+      const v = await sidewaysLook(page)
+      const out = {
+        start: { scale: start.scale, right: start.at.right },
+        after: { scale: v.scale, right: v.at.right },
+        drift: drift(start.at.right, v.at.right),
+      }
+      assert(v.scale !== start.scale, `the fit not laid again ${JSON.stringify(out)}`)
+      assert(samePlace(start.at.right, v.at.right), `not the place read ${JSON.stringify(out)}`)
+      assert(samePlace(v.at.right, v.at.left), `the panes not in step ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: in height alone at a fit (1400 x 900 to 1400 x 500), the scale standing, then a zoom (twice the scale, the controller's) with no scroll between: the zoom keeps the line read at the window's new height (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      const start = await sidewaysLook(page)
+      await page.setViewportSize({ width: 1400, height: 500 })
+      await page.waitForTimeout(900)
+      const shorter = await sidewaysLook(page)
+      await page.evaluate((k) => window.__c.controller.zoomTo(k), Math.round(shorter.scale * 200) / 100)
+      await page.waitForTimeout(900)
+      const zoomed = await sidewaysLook(page)
+      const out = {
+        start: { scale: start.scale, right: start.at.right },
+        shorter: { scale: shorter.scale, right: shorter.at.right },
+        zoomed: { scale: zoomed.scale, right: zoomed.at.right },
+        drift: drift(shorter.at.right, zoomed.at.right),
+      }
+      assert(shorter.scale === start.scale, `the scale moved at the height alone ${JSON.stringify(out)}`)
+      assert(zoomed.scale > shorter.scale * 1.9, `not zoomed ${JSON.stringify(out)}`)
+      assert(samePlace(shorter.at.right, zoomed.at.right), `not the line read at the new height ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: in height alone at a fixed zoom (100 %, 1400 x 900 to 1400 x 500), then a page typed (one of the reader's jumps): the page typed is the jump's, Back returns to the page left and Forward to the page typed (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await fineAtPage(1400, 900)
+    try {
+      await page.evaluate(() => window.__c.controller.zoomTo(1))
+      await page.waitForTimeout(900)
+      await page.evaluate(() => {
+        document.getElementById('right').scrollTop += 60
+      })
+      await page.waitForTimeout(600)
+      await page.setViewportSize({ width: 1400, height: 500 })
+      await page.waitForTimeout(900)
+      const left = await placeIn(page, 'right')
+      await page.evaluate(() => window.__c.controller.goToPage('right', 18, { jump: true }))
+      await page.waitForTimeout(900)
+      const typed = await placeIn(page, 'right')
+      await page.goBack({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(900)
+      const back = await placeIn(page, 'right')
+      await page.goForward({ timeout: 3000 }).catch(() => {})
+      await page.waitForTimeout(900)
+      const forward = await placeIn(page, 'right')
+      const out = { left, typed, back, forward }
+      assert(typed?.page === 18, `not at the page typed ${JSON.stringify(out)}`)
+      assert(back?.page === left?.page, `Back not to the page left ${JSON.stringify(out)}`)
+      assert(forward?.page === 18, `Forward not to the page typed ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  `resize: at the paper's end a window made taller in one step (a fine pointer's 1000 x 500 to 1400 x 900; a finger's 734 x 340 turned to 393 x 760), where the browser holds the scroll within its new end before the reader runs: the view stays at the paper's end, its last lines in view; the place read's drift a reading (s7-long, ${browserName})`,
+  async () => {
+    const out = {}
+    for (const [who, from, to, o] of [
+      ['fine', [1000, 500], [1400, 900], { touch: false }],
+      ['finger', [734, SIDEWAYS_H], [393, 760], sidewaysAt(734)],
+    ]) {
+      const { page, context, errors } = await chromeLaid(
+        's7-long',
+        {},
+        {
+          ...o,
+          viewport: { width: from[0], height: from[1] },
+        },
+      )
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'right', page: 24 }))
+        await page.waitForTimeout(400)
+        await page.evaluate(() => {
+          const c = document.getElementById('right')
+          c.scrollTop = c.scrollHeight
+        })
+        await page.waitForTimeout(900)
+        const end = await sidewaysLook(page)
+        await page.setViewportSize({ width: to[0], height: to[1] })
+        await page.waitForTimeout(900)
+        const taller = await sidewaysLook(page)
+        out[who] = { end: end.at.right, taller: taller.at.right, drift: drift(end.at.right, taller.at.right) }
+        // (the view at the paper's end before and after: its scroll within a px of the scroll's end)
+        assert(
+          !!end.at.right && Math.abs(end.at.right.end - end.at.right.top) <= 1,
+          `${who}: not at the end before ${JSON.stringify(out)}`,
+        )
+        assert(
+          !!taller.at.right && Math.abs(taller.at.right.end - taller.at.right.top) <= 1,
+          `${who}: the view left the paper's end ${JSON.stringify(out)}`,
+        )
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
+
+// ---------------------------------------------------------------- the paper's text known wherever the reader is (§6.8)
+// The text's width (T) is the extent of the measures of the paper's first page that has a part. A reader who left that page
+// before the layer came (a slow link, a quick scroll, a jump from the contents, a place opened at) had none for the visit, and
+// every fit was the page's (the lead's trial on staging, 2026-11-30). The layer's code held as the first sight's rows hold it
+// (CODE_CHUNK), the pane taken to page 12 of s7-long meanwhile, the code let in, then a turn
+/** s7-long opened under a finger at 393 x 760, its parts read as the composer lays their pages (the host page's `lazy`, as the
+ *  reader's own typesetter reads them), the layer's code held, the right pane at page `n`'s middle before it comes
+ *  (`n` 1: the first page, read where it stands), then the code let in, the layer laid; the layer's objects asked meanwhile,
+ *  each by its digest, with its bytes */
+async function textOpen(n) {
+  const opened = await newPage({ ...sidewaysAt(393, 760), path: 'chrome.html' })
+  const { page, context } = opened
+  const routes = []
+  await context.route(CODE_CHUNK, (route) => {
+    routes.push(route)
+  })
+  const objects = []
+  page.on('requestfinished', async (req) => {
+    const m = /\/fx\/([0-9a-f]{64})$/.exec(new URL(req.url()).pathname)
+    if (!m) return
+    const res = await req.response()
+    objects.push({ digest: m[1], bytes: res ? (await res.body()).length : 0 })
+  })
+  await page.evaluate(([name, x]) => window.__c.open(name, x), ['s7-long', { lazy: true }])
+  await waitFor(page, () => document.querySelectorAll('#right .page').length >= 24, null, 25_000)
+  await page.waitForTimeout(600)
+  if (n > 1) {
+    await page.evaluate((k) => window.__c.reader.do({ do: 'page', side: 'right', page: k }), n)
+    await page.waitForTimeout(400)
+    await page.evaluate(() => {
+      const c = document.getElementById('right')
+      c.scrollTop += c.clientHeight / 2
+    })
+    await page.waitForTimeout(400)
+  }
+  const before = await page.evaluate(() => ({ code: window.__c.reader.probe()['at.code'] ?? null }))
+  assert(routes.length && before.code === null, `the layer's code not held: ${JSON.stringify(before)}`)
+  await context.unroute(CODE_CHUNK)
+  for (const r of routes) await r.continue()
+  await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 25_000)
+  await page.waitForTimeout(1200)
+  const head = JSON.parse(readFileSync(join(fixtures['s7-long'].bundle, 'head.json'), 'utf8'))
+  return { ...opened, objects, firstPart: head.parts.find(Boolean) }
+}
+await check(
+  `text: a reader who left the first page before the layer came (its code held, the pane at page 12, then let in) has the paper's text width at the next fit: a phone turned 393 x 760 to 734 x 340 and back lands at the text's fit, in two panes and in one (s7-long, ${browserName})`,
+  async () => {
+    const { page, context, errors, objects, firstPart } = await textOpen(12)
+    try {
+      const t = textOf('s7-long')
+      const fit = (v) => Math.round(fitRule(v.right, t.pageW, t.block[1] - t.block[0]) * 10000) / 10000
+      const known = await page.evaluate(() => window.__c.reader.probe()['at.text'] ?? null)
+      const at = (await sidewaysLook(page)).at.right
+      await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
+      await page.waitForTimeout(900)
+      const turned = await sidewaysLook(page)
+      await page.setViewportSize({ width: 393, height: 760 })
+      await page.waitForTimeout(900)
+      const back = await sidewaysLook(page)
+      const out = {
+        known,
+        at,
+        turned: { scale: turned.scale, zoom: turned.zoom, fit: fit(turned), at: turned.at.right },
+        back: { scale: back.scale, zoom: back.zoom, fit: fit(back), at: back.at.right },
+        firstPartAsked: objects.filter((o) => o.digest === firstPart).length,
+      }
+      assert(at && at.page >= 12, `not past page 12 ${JSON.stringify(out)}`)
+      assert(twoPanes(turned) && oneOfTranslation(back), `the panes ${JSON.stringify(out)}`)
+      assert(
+        turned.zoom === 'text-width' && Math.abs(turned.scale - fit(turned)) <= 0.002,
+        `turned: not the text's fit ${JSON.stringify(out)}`,
+      )
+      assert(
+        back.zoom === 'text-width' && Math.abs(back.scale - fit(back)) <= 0.002,
+        `back: not the text's fit ${JSON.stringify(out)}`,
+      )
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+await check(
+  `text: what the paper's text width costs at the open, the layer's objects asked and their bytes: an open that stays at the first page and one that left it before the layer came (a reading; s7-long, ${browserName})`,
+  async () => {
+    const out = {}
+    for (const [where, n] of [
+      ['stays', 1],
+      ['left', 12],
+    ]) {
+      const { context, errors, objects, firstPart } = await textOpen(n)
+      try {
+        const digests = new Set(objects.map((o) => o.digest))
+        out[where] = {
+          asked: objects.length,
+          distinct: digests.size,
+          bytes: objects.reduce((a, o) => a + o.bytes, 0),
+          firstPart: objects.filter((o) => o.digest === firstPart).map((o) => o.bytes),
+        }
+        assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
+
+if (browserName === 'chromium')
+  await check(
+    `sideways: a pointer that changes while the reader is open is followed: a mouse's window of 734 x 340 shows the translation alone, given a touch screen (its primary pointer coarse) the two panes at the line it read, the mouse again the translation alone at that line (s7-long; Chromium: CDP's touch emulation, the suites' one way to change the pointer of an open page)`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s7-long', {}, sidewaysAt(734, SIDEWAYS_H, false))
+      try {
+        const cdp = await context.newCDPSession(page)
+        await sidewaysAtPage(page, 12)
+        const mouse = await sidewaysLook(page)
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+        await page.waitForTimeout(900)
+        const finger = await sidewaysLook(page)
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        await page.waitForTimeout(900)
+        const again = await sidewaysLook(page)
+        const out = { mouse, finger, again }
+        assert(!mouse.coarse && oneOfTranslation(mouse) && mouse.at.right, `a mouse ${JSON.stringify(out)}`)
+        assert(finger.coarse && twoPanes(finger), `a finger: not two panes ${JSON.stringify(out)}`)
+        assert(
+          samePlace(mouse.at.right, finger.at.right) && samePlace(finger.at.right, finger.at.left),
+          `a finger: not the place read ${JSON.stringify(out)}`,
+        )
+        assert(
+          !again.coarse && oneOfTranslation(again) && samePlace(mouse.at.right, again.at.right),
+          `the mouse again ${JSON.stringify(out)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+/** the bar's faces a row lays it in besides the runner's own, the same on every runner (hosted CI's Linux faces had run the
+ *  id 3.7 px wider than macOS's and set it 0.6 px off the bar's middle, so that the row was red on one runner alone): `wide`, a
+ *  face wider than any runner's sans serif (the generic monospace, about 0.6 em a figure in every system's), there before the
+ *  bar is drawn; `late`, the same face set once the bar is drawn, as a face that arrives after the first paint (the website's
+ *  served faces); `deep`, a title whose line reaches 8 px further below its baseline than the id's (a face of a deeper
+ *  descent, as a fallback face for one character of the title gives it), stood in by a padding under the title */
+const BAR_FACES = {
+  wide: 'header.bar { font-family: monospace; }',
+  late: 'header.bar { font-family: monospace; }',
+  deep: 'header.bar [data-title] { padding-block-end: 8px; }',
+}
+/** chromeLaid with the bar in face `face` (BAR_FACES; null: the runner's own) */
+async function barLaidIn(face, name, parts, page0) {
+  if (!face || face === 'late') {
+    const opened = await chromeLaid(name, parts, page0)
+    if (face) {
+      await opened.page.addStyleTag({ content: BAR_FACES[face] })
+      await opened.page.waitForTimeout(200)
+    }
+    return opened
+  }
+  const opened = await newPage({ ...page0, path: 'chrome.html' })
+  await opened.page.addStyleTag({ content: BAR_FACES[face] })
+  await opened.page.evaluate(([n, x]) => window.__c.open(n, x), [name, parts])
+  await waitFor(opened.page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 25_000)
+  return opened
+}
+/** where the paper's id runs past its own box (the title's box, which holds the title and the id): px past its content edge,
+ *  its margin box's, 0 where it is within it or not drawn */
+const idPast = (page) =>
+  page.evaluate(() => {
+    const id = document.querySelector('header.bar [data-arxiv]'),
+      own = id?.parentElement
+    if (!id || !own || !id.getClientRects().length) return 0
+    const r = id.getBoundingClientRect(),
+      b = own.getBoundingClientRect()
+    const end = r.right + Number.parseFloat(getComputedStyle(id).marginRight),
+      room = b.right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
+    return Math.max(0, Math.round((end - room) * 10) / 10)
+  })
+await check(
+  `sideways: every target of the bar under a finger at 720, 734, 839 and 852 x 340, where it holds more than at a phone's upright width, in the runner's faces and in the row's own (a wider face, there before the bar is drawn and after it; a title's line deeper below its baseline), is 44 x 44 or more, none drawn over another, none outside the window, the paper's id within its own box (${browserName})`,
+  async () => {
+    const rows = {},
+      wrong = []
+    for (const face of [null, ...Object.keys(BAR_FACES)])
+      for (const width of [720, 734, 839, 852]) {
+        const { page, context, errors } = await barLaidIn(face, 's5-links', SITE_PARTS, sidewaysAt(width))
+        const at = face ? `${face} ${width}` : `${width}`
+        try {
+          const b = await barDrawn(page)
+          const past = await idPast(page)
+          if (past > 0) wrong.push(`${at}: the id ${past} px past its box`)
+          // (the switch of three: its middle segment 40 across, its drawing, the segments touching: no hit area grows past a
+          // neighbour, §6.1)
+          const middle = (await page.evaluate(() => window.__c.words('zh-CN'))).bilingual
+          rows[at] = b.controls.map((c) => `${c.name} ${c.box.join(',')} hit ${c.hit?.join(',')}`)
+          for (const c of under44(b.controls, { [middle]: 40 }))
+            wrong.push(`${at}: ${c.name} hit ${JSON.stringify(c.hit)}`)
+          for (const c of b.controls)
+            if (c.box[0] < 0 || c.box[0] + c.box[2] > width) wrong.push(`${at}: ${c.name} outside ${c.box}`)
+          for (const [i, a] of b.controls.entries())
+            for (const c of b.controls.slice(i + 1))
+              if (
+                a.box[0] < c.box[0] + c.box[2] &&
+                c.box[0] < a.box[0] + a.box[2] &&
+                a.box[1] < c.box[1] + c.box[3] &&
+                c.box[1] < a.box[1] + a.box[3]
+              )
+                wrong.push(`${at}: ${a.name} over ${c.name}`)
+          if (b.over > 0) wrong.push(`${at}: the bar overflows by ${b.over}`)
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    assert(!wrong.length, `${wrong.join('; ')} ${JSON.stringify(rows)}`)
+    return rows
+  },
+)
+
+/** the bar's controls as they take room: each one's margin box (a link of the id's dress reaches 4 px into the spacing beside
+ *  it under a mouse by its negative margins, for its hover's fill: by design, §6.1), the paper's id past its box, the bar's
+ *  overflow; read once it has stood still for two frames */
+const barRoom = (page) =>
+  page.evaluate(async () => {
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+    const read = () => {
+      const bar = document.querySelector('header.bar')
+      const controls = [...bar.querySelectorAll('a[href], button, [role="radio"]')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect(),
+            cs = getComputedStyle(el)
+          return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && Number(cs.opacity) > 0
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect(),
+            cs = getComputedStyle(el),
+            m = (p) => Number.parseFloat(cs[p]) || 0
+          return {
+            name: el.getAttribute('aria-label') || el.dataset.host || el.textContent.trim().slice(0, 24) || el.tagName,
+            box: [r.left - m('marginLeft'), r.top, r.width + m('marginLeft') + m('marginRight'), r.height].map(
+              (v) => Math.round(v * 100) / 100,
+            ),
+          }
+        })
+      const id = bar.querySelector('[data-arxiv]'),
+        own = id?.parentElement
+      let past = 0
+      if (id && own && id.getClientRects().length) {
+        const end = id.getBoundingClientRect().right + Number.parseFloat(getComputedStyle(id).marginRight),
+          room = own.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(own).paddingInlineEnd)
+        past = Math.max(0, Math.round((end - room) * 100) / 100)
+      }
+      return { controls, past, over: bar.scrollWidth - bar.clientWidth, id: !!id?.getClientRects().length }
+    }
+    let last = ''
+    for (let i = 0; i < 6; i++) {
+      await frames()
+      const now = JSON.stringify(read())
+      if (now === last) return JSON.parse(now)
+      last = now
+    }
+    return { ...JSON.parse(last), moving: true }
+  })
+// (one page a pointer and a face, resized width by width. Under a mouse from 340 px: below it the website's parts, its way
+// home in the lead and its share in the trail beside the zoom's value, leave the lead less room than its two buttons, which run
+// over the switch's first segment at 320 to 336 px; no title and no id stands there to yield, and what leaves the bar there is
+// not this row's rule)
+await check(
+  `finger: the bar at every fourth width from 320 to 1400 px under a finger and from 340 px under a mouse, in the runner's faces and a wider one (the website's parts): no control drawn over another or out of the window, the paper's id within its own box, the bar not overflowing (${browserName})`,
+  async () => {
+    const out = {},
+      wrong = []
+    for (const touch of [true, false])
+      for (const face of [null, 'wide']) {
+        const who = `${touch ? 'finger' : 'mouse'}${face ? ` ${face}` : ''}`
+        const { page, context, errors } = await barLaidIn(face, 's5-links', SITE_PARTS, sidewaysAt(1400, 600, touch))
+        try {
+          await asTheSite(page)
+          let shown = 0,
+            widths = 0
+          for (let width = touch ? 320 : 340; width <= 1400; width += 4) {
+            await page.setViewportSize({ width, height: 600 })
+            const b = await barRoom(page)
+            widths++
+            if (b.id) shown++
+            if (b.moving) wrong.push(`${who} ${width}: still moving`)
+            if (b.past > 0) wrong.push(`${who} ${width}: the id ${b.past} px past its box`)
+            if (b.over > 0) wrong.push(`${who} ${width}: the bar overflows by ${b.over}`)
+            for (const c of b.controls)
+              if (c.box[0] < -0.01 || c.box[0] + c.box[2] > width + 0.01)
+                wrong.push(`${who} ${width}: ${c.name} outside ${c.box}`)
+            for (const [i, a] of b.controls.entries())
+              for (const c of b.controls.slice(i + 1))
+                if (
+                  a.box[0] < c.box[0] + c.box[2] - 0.01 &&
+                  c.box[0] < a.box[0] + a.box[2] - 0.01 &&
+                  a.box[1] < c.box[1] + c.box[3] - 0.01 &&
+                  c.box[1] < a.box[1] + a.box[3] - 0.01
+                )
+                  wrong.push(`${who} ${width}: ${a.name} over ${c.name} ${a.box} ${c.box}`)
+          }
+          out[who] = { widths, id: shown }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+        } finally {
+          await context.close()
+        }
+      }
+    // (each pointer and face, each kind of fault: at how many widths, from which to which, the first one whole)
+    const by = {}
+    for (const w of wrong) {
+      const [, who, width, what] = /^(\D+) (\d+): (.*)$/.exec(w) ?? []
+      const kind = `${who}: ${what.replace(/[\d.,]+/g, '#')}`
+      by[kind] ??= { n: 0, from: Infinity, to: 0, first: w }
+      const s = by[kind]
+      s.n++
+      s.from = Math.min(s.from, Number(width))
+      s.to = Math.max(s.to, Number(width))
+    }
+    assert(!wrong.length, `${JSON.stringify(by)} ${JSON.stringify(out)}`)
+    return out
+  },
+)
+
+/** a sheet open at the window's foot: its box, how far it scrolls, each row's (a menu's row, a language) reach (scrolled into
+ *  view, it stands inside the sheet, every box that scrolls it and the window, the point at its middle its own), and what a tap
+ *  in the band above the sheet meets (the dialog itself: its backdrop) */
+const sheetReach = (page, id) =>
+  page.evaluate((id) => {
+    const s = document.getElementById(id)
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+    }
+    const rows = [...s.querySelectorAll('.row, [role="option"]')].filter(drawn)
+    const out = []
+    for (const row of rows) {
+      row.scrollIntoView({ block: 'nearest' })
+      const r = row.getBoundingClientRect()
+      let inside = r.top >= -0.5 && r.bottom <= innerHeight + 0.5
+      for (let p = row.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (p.scrollHeight <= p.clientHeight + 1) continue
+        const b = p.getBoundingClientRect()
+        if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) inside = false
+      }
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      out.push(inside && !!hit && row.contains(hit))
+    }
+    s.scrollTop = 0
+    for (const el of s.querySelectorAll('*')) if (el.scrollTop) el.scrollTop = 0
+    const b = s.getBoundingClientRect()
+    const band = document.elementFromPoint(innerWidth / 2, b.top / 2)
+    return {
+      box: [b.top, b.height].map(Math.round),
+      window: innerHeight,
+      scrolls: s.scrollHeight - s.clientHeight,
+      rows: rows.length,
+      reached: out.filter(Boolean).length,
+      backdrop: band === s,
+      bandAt: Math.round(b.top / 2),
+    }
+  }, id)
+await check(
+  `sideways: in a window 340 px tall under a finger (734 x 340) the options' sheet and the language list's reach every row by scrolling the sheet, and the backdrop above each still takes the tap that closes it (${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', SITE_PARTS, sidewaysAt(734))
+    try {
+      const shut = async (r) => {
+        await page.touchscreen.tap(367, r.bandAt)
+        await page.waitForTimeout(600)
+        return page.evaluate(() => !!document.querySelector('dialog.axt-sheet[open]'))
+      }
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      const options = await sheetReach(page, 'pop-options')
+      const optionsOpen = await shut(options)
+      await page.locator(await optionsButton(page)).tap()
+      await page.waitForTimeout(500)
+      await page.locator('#pop-options .row.narrow-only button').tap()
+      await page.waitForTimeout(500)
+      const languages = await sheetReach(page, 'pop-options-language')
+      const languagesOpen = await shut(languages)
+      const out = { options, optionsOpen, languages, languagesOpen }
+      for (const [name, r, open] of [
+        ['options', options, optionsOpen],
+        ['languages', languages, languagesOpen],
+      ]) {
+        assert(r.rows > 0 && r.reached === r.rows, `${name}: a row out of reach ${JSON.stringify(out)}`)
+        assert(r.backdrop && !open, `${name}: the backdrop ${JSON.stringify(out)}`)
+      }
+      assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// (readings, not gates: a phone held sideways under a finger, 734 x 340, on a paper of two columns and one of one. The scale at
+// the open (the page's fit: the text not known when the panes first lay the pages, §6.8), after a turn from 393 x 760 (the text's
+// fit) and after a double tap on a body paragraph, each with a body line's size (the fixtures' 10 pt) and how many of its lines
+// (12 pt apart) a pane's height holds. AXT_SHOTS=<dir>: each step shot there, light and dark, at 734 x 340 and 852 x 393)
+if (browserName !== 'firefox')
+  for (const [name, at] of [
+    ['s1-columns', [150, 572]],
+    ['s5-links', [300, 680]],
+  ])
+    await check(
+      `sideways: a phone held sideways under a finger (734 x 340), ${name === 's1-columns' ? 'two columns' : 'one column'}: each pane's width, the scale at the open, after a turn from 393 x 760 and after a double tap on a body paragraph, a body line's size and the lines a pane holds (a reading; ${name}, ${browserName})`,
+      async () => {
+        const reading = (v, h) => ({
+          scale: Math.round(v.scale * 1000) / 10,
+          px: Math.round(10 * (96 / 72) * v.scale * 10) / 10,
+          lines: Math.round((h / (12 * (96 / 72) * v.scale)) * 10) / 10,
+        })
+        const opened = await chromeLaid(name, {}, sidewaysAt(734))
+        let first
+        try {
+          await opened.page.waitForTimeout(400)
+          const v = await sidewaysView(opened.page)
+          const f = await fitView(opened.page)
+          first = { panes: [v.left, v.right], height: f.pane.height, open: reading(f, f.pane.height) }
+          assert(!phoneErrors(opened.errors).length, phoneErrors(opened.errors).join('; '))
+        } finally {
+          await opened.context.close()
+        }
+        const { page, context, errors } = await chromeLaid(name, {}, sidewaysAt(393, 760))
+        const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+        try {
+          await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+          await page.setViewportSize({ width: 734, height: SIDEWAYS_H })
+          await page.waitForTimeout(900)
+          const t = textOf(name)
+          const v1 = await fitView(page)
+          const k = v1.page.width / t.pageW
+          const [x, y] = [v1.page.left + at[0] * k, v1.page.top + (v1.page.height / k - at[1]) * k]
+          await doubleTap(page, cdp, x, y)
+          await page.waitForTimeout(900)
+          const v2 = await fitView(page)
+          const out = {
+            ...first,
+            turned: { ...reading(v1, v1.pane.height), zoom: v1.zoom },
+            tapped: { ...reading(v2, v2.pane.height), zoom: v2.zoom, at: [Math.round(x), Math.round(y)] },
+          }
+          assert(!phoneErrors(errors).length, phoneErrors(errors).join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+
+if (process.env.AXT_SHOTS && browserName !== 'firefox')
+  await check(
+    `sideways: shots (a reading; AXT_SHOTS): 734 x 340 and 852 x 393 under a finger, light and dark: the open, turned from 393 x 760, a double tap, the options' sheet, the contents open (s1-columns, ${browserName})`,
+    async () => {
+      const dir = process.env.AXT_SHOTS
+      mkdirSync(dir, { recursive: true })
+      const shots = []
+      for (const [w, h] of [
+        [734, 340],
+        [852, 393],
+      ])
+        for (const scheme of ['light', 'dark']) {
+          const tag = `${browserName}-${w}x${h}-${scheme}`
+          const shoot = async (page, step) => {
+            const file = join(dir, `${tag}-${step}.png`)
+            await page.screenshot({ path: file })
+            shots.push(file.slice(dir.length + 1))
+          }
+          const opened = await chromeLaid('s1-columns', SITE_PARTS, sidewaysAt(w, h))
+          try {
+            await opened.page.emulateMedia({ colorScheme: scheme })
+            await opened.page.waitForTimeout(1500)
+            await shoot(opened.page, '1-open')
+          } finally {
+            await opened.context.close()
+          }
+          const { page, context } = await chromeLaid('s1-columns', SITE_PARTS, sidewaysAt(393, 760))
+          const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+          try {
+            await page.emulateMedia({ colorScheme: scheme })
+            await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+            await page.setViewportSize({ width: w, height: h })
+            await page.waitForTimeout(1500)
+            await shoot(page, '2-turned')
+            const t = textOf('s1-columns')
+            const v = await fitView(page)
+            const k = v.page.width / t.pageW
+            await doubleTap(page, cdp, v.page.left + 150 * k, v.page.top + (v.page.height / k - 572) * k)
+            await page.waitForTimeout(1500)
+            await shoot(page, '3-tapped')
+            await page.locator(await optionsButton(page)).tap()
+            await page.waitForTimeout(700)
+            await shoot(page, '4-options')
+            await page.keyboard.press('Escape')
+            await page.waitForTimeout(500)
+            await page.locator('header.bar button[aria-controls="axt-contents"]').tap()
+            await page.waitForTimeout(1500)
+            await shoot(page, '5-contents')
+          } finally {
+            await context.close()
+          }
+        }
+      return { dir: '(AXT_SHOTS)', shots: shots.length }
     },
   )
 

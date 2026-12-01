@@ -571,35 +571,50 @@ export function openReader(
   let layerParts: {
     catalog: string
     part: (n: number) => Promise<Part | null>
+    /** the paper's text width read as soon as its layer is, wherever the reader is (§6.8): its first page's part read for its
+     *  measures alone, its failure no reaction of the layer's (every fit the page's, as before) */
+    text: () => Promise<void>
     /** each page's lines by TeX's measure, as its part read states them (panes/fit.ts): a touch screen's fits read them */
     measures: Map<number, Measures>
   } | null = null
   const partsOf = (c: Ref, h: Head) => {
     if (layerParts?.catalog !== c.sha256) {
       const measures = new Map<number, Measures>()
+      const bytesOf = (d: string) => byDigest(`${dirOf(c)}/${d}`, d)
+      /** page n's part from its bytes, its measures kept */
+      const partAt = async (n: number, bytes: (d: string) => Promise<Uint8Array>) => {
+        const d = h.parts[n - 1]
+        if (!d) return null
+        const part = read('part', await bytes(d), d) as Part
+        if (!measures.has(n)) {
+          measures.set(n, measuresOf(part))
+          if (n === firstPartOf(h)) mark('text')
+        }
+        return part
+      }
       layerParts = {
         catalog: c.sha256,
         measures,
         part: async (n) => {
-          const d = h.parts[n - 1]
-          if (!d) return null
-          const bytes = await byDigest(`${dirOf(c)}/${d}`, d).catch((e: unknown) => {
-            if (e instanceof Refused && e.why === 'gone') layerGone(c.sha256)
-            throw e
-          })
-          const part = read('part', bytes, d) as Part
+          const part = await partAt(n, (d) =>
+            bytesOf(d).catch((e: unknown) => {
+              if (e instanceof Refused && e.why === 'gone') layerGone(c.sha256)
+              throw e
+            }),
+          )
           // (the contents' headings placed by the part's members on the page, its frames' turned onto it (membersOnPage): the
           // contents of this layer's alone, by its catalog: its head read again (a retry) is another object of the same)
-          if (catalogOf()?.sha256 === c.sha256 && contents?.place(membersOnPage(part))) outlineSoon()
-          if (!measures.has(n)) {
-            measures.set(n, measuresOf(part))
-            if (n === firstPartOf(h)) mark('text')
-          }
+          if (part && catalogOf()?.sha256 === c.sha256 && contents?.place(membersOnPage(part))) outlineSoon()
           return part
         },
+        text: () =>
+          partAt(firstPartOf(h), bytesOf).then(
+            () => {},
+            () => {},
+          ),
       }
     }
-    return layerParts.part
+    return layerParts
   }
   /** the paper's first page that has a part (its text block's, panes/fit.ts), 0 where none has */
   const firstPartOf = (h: Head) => h.parts.findIndex(Boolean) + 1
@@ -622,7 +637,7 @@ export function openReader(
   /** the parts of the layer now, where its head is read */
   const partOf = (n: number): Promise<Part | null> => {
     const l = rt.state.layer
-    return l.s === 'ready' && l.head ? partsOf(l.catalog, l.head)(n) : Promise.resolve(null)
+    return l.s === 'ready' && l.head ? partsOf(l.catalog, l.head).part(n) : Promise.resolve(null)
   }
   /** the layer's units, read once a head: the objects its head names, in its order (machine.ts layerUnitsOf), each by its digest
    *  within the Units bound, as the parts are read. The one place the contents' headings, the view's count, the kept units, the
@@ -1111,7 +1126,7 @@ export function openReader(
           await groups.ready
           // (the lay held here until the ticket is known to live: one made for a document let go, which may come after a
           // newer catalog's, never reaches the composer)
-          const part = partsOf(c, h)
+          const part = partsOf(c, h).part
           const lay = o.engine ? (o.engine.lay ? await o.engine.lay(part, h.paper.pages) : none) : await typesetOf()
           if (signal.aborted) return
           mine = { doc, groups, lay, part }
@@ -1373,6 +1388,12 @@ export function openReader(
             mark('head')
             if (original?.doc) void original.source.prove(h.original)
             rt.input({ i: 'head', digest: r.sha256, head: h })
+            // (the paper's text width known as soon as its layer is, wherever the reader is: the first page's part, whose
+            // measures it is, asked once, whatever page is in view, after the first sight's gate as every part (the head is read
+            // with the code). The object store holds its bytes, so the composer's own read of that page asks nothing again; its
+            // failure leaves every fit the page's, as before, and nothing else (§6.8))
+            if (rt.state.layer.s === 'ready' && rt.state.layer.head === h)
+              void partsOf(rt.state.layer.catalog, h).text()
           },
           (e) => {
             fetching.delete(r.sha256)

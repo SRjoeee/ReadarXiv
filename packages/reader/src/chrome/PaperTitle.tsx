@@ -5,9 +5,10 @@
 // is known the heading is the product's name, said and not drawn, as the tab says it. The title is the paper's own, in its
 // language (`lang="en"`, as a contents heading not yet translated is, UI.md S-R-02a), so that a screen reader reads it in
 // that voice and not the interface's (WCAG 3.1.2; PDF-READER §6.1). The id's link is named by what is
-// on it and what it does (WCAG 2.5.3), the tooltip being hidden from assistive technology. The id leaves when the lead cannot
-// hold it beside the contents' button: its own width, measured as it is drawn, against the lead's, which the grid gives
-// and a long language's menus or a long service name narrow (else the id is drawn under the switch).
+// on it and what it does (WCAG 2.5.3), the tooltip being hidden from assistive technology. The id leaves when the room the
+// lead really leaves it cannot hold it: the lead's width, which the grid gives and a long language's menus or a long service
+// name narrow, less what stands before the title and after it, a host's slots counted (else the id is drawn under the switch,
+// or over a host's short link after it: hosted CI's wider Linux faces, under a finger at 720 px).
 // The first answer is given before the first paint, in the lead's observer's first callback, which the browser calls once the
 // page is laid out and before it paints, rendered there at once: measured in an effect, which runs after the paint, a lead too
 // narrow for the id drew it for two frames before it went; measured in a layout effect, inside React's
@@ -29,29 +30,55 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
   useLayoutEffect(() => {
     const own = box.current,
       lead = own?.parentElement,
-      arxiv = own?.querySelector('[data-arxiv]')
+      arxiv = own?.querySelector<HTMLElement>('[data-arxiv]')
     if (!own || !lead || !arxiv) return
-    // what the lead needs beside the paper: its contents' button and the gaps, all but this box; read in the observer's callback,
-    // where the layout is the browser's own, made for the frame about to be painted, once the id is laid out (a host's sheet may
-    // leave the whole title out at first, as the web's does where its own mark says the lead is short: the id has no width then,
-    // and is read when it has)
-    let need = -1
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return
-      if (need < 0) {
-        const id = arxiv.getBoundingClientRect().width
-        if (!(id > 0)) return
-        need =
-          id +
-          (own.getBoundingClientRect().left - lead.getBoundingClientRect().left) +
-          Number.parseFloat(getComputedStyle(own).paddingInlineStart)
+    const px = (
+      el: Element,
+      p: 'marginLeft' | 'marginRight' | 'paddingInlineStart' | 'paddingInlineEnd' | 'columnGap',
+    ) => Number.parseFloat(getComputedStyle(el)[p]) || 0
+    // the id's width as it takes room (its margin box: under a mouse its padding reaches into the spacing beside it, for its
+    // hover's fill), as it was last drawn: it is not drawn while the lead is too short for it, and its face does not change
+    // with the room
+    let idWidth = 0
+    // the room the lead really leaves this box, measured as laid out: the lead's width less what stands before the box (its
+    // contents' button, a host's slot first, the gaps) and after it (a host's slot after the title, the gap before it), against
+    // what the box needs to hold the id beside a title shrunk to nothing (its padding, the gap after the title where the title
+    // is in the line, the id). Read in the observers' callback, where the layout is the browser's own, made for the frame
+    // about to be painted, again wherever the lead, the id or a slot beside it changes its size (a window resized, a face
+    // that arrives late and changes the id's width or a slot's, a host's sheet that shows or hides a slot); once the id is
+    // laid out (a host's sheet may leave the whole title out at first, as the web's does where its own mark says the lead is
+    // short: the id has no width then, and is read when it has)
+    const decide = () => {
+      const a = arxiv.getBoundingClientRect()
+      if (a.width > 0) idWidth = a.width + px(arxiv, 'marginLeft') + px(arxiv, 'marginRight')
+      if (!(idWidth > 0)) return
+      const l = lead.getBoundingClientRect(),
+        b = own.getBoundingClientRect(),
+        title = own.querySelector('[data-title]')
+      let end = b.right
+      for (let n = own.nextElementSibling; n; n = n.nextElementSibling) {
+        const position = getComputedStyle(n).position
+        if (!n.getClientRects().length || position === 'absolute' || position === 'fixed') continue
+        end = Math.max(end, n.getBoundingClientRect().right + px(n, 'marginRight'))
       }
-      // (rendered at once, in the callback: the frame it runs in paints the answer; a state set here alone would be rendered in a
-      // task after that paint. The lead has no padding, so its box is its content's)
-      const next = entry.contentRect.width < need
+      const inLine = !!title && getComputedStyle(title).position !== 'absolute'
+      const need =
+        b.left -
+        l.left +
+        px(own, 'paddingInlineStart') +
+        (inLine ? px(own, 'columnGap') : 0) +
+        idWidth +
+        px(own, 'paddingInlineEnd') +
+        (end - b.right)
+      // (rendered at once, in the callback: the frame it runs in paints the answer; a state set here alone would be rendered in
+      // a task after that paint. The lead has no padding, so its box is its content's)
+      const next = l.width < need
       flushSync(() => setCramped(next))
-    })
+    }
+    const observer = new ResizeObserver(decide)
     observer.observe(lead)
+    observer.observe(arxiv)
+    for (const n of lead.children) if (n !== own) observer.observe(n)
     return () => observer.disconnect()
   }, [id])
   return (

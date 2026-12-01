@@ -27,7 +27,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { coarsePointer } from '../coarse.ts'
+import { coarsePointer, onPointerChange } from '../coarse.ts'
 import { closeOnBackdrop } from './backdrop.ts'
 
 /** a popover's own elements matching `selector`: not those of a popover it holds (the reading options hold menus) */
@@ -37,14 +37,8 @@ const own = (el: HTMLElement, selector: string) =>
 const firstShown = (el: HTMLElement) =>
   own(el, 'button, a[href], input').find((e) => !e.closest('[hidden]') && (e.checkVisibility?.() ?? true))
 
-/** the primary pointer's changes, so that a reading follows them: a tablet given a trackpad, a laptop folded into a
- *  tablet, answers at the next render */
-const onPointerChange = (changed: () => void) => {
-  const query = globalThis.matchMedia?.('(pointer: coarse)')
-  query?.addEventListener('change', changed)
-  return () => query?.removeEventListener('change', changed)
-}
-/** whether the primary pointer is a finger, followed as it changes (the one reading, `coarsePointer`) */
+/** whether the primary pointer is a finger, followed as it changes (the kit's one reading, `coarsePointer`, and its one
+ *  subscription, `onPointerChange`): a tablet given a trackpad, a laptop folded into a tablet, answers at the next render */
 export const useCoarsePointer = (): boolean => useSyncExternalStore(onPointerChange, coarsePointer, () => false)
 
 /** a host's sheet for its menus under a finger: the class the sheet wears (its look is the host's, the one its previews

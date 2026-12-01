@@ -189,7 +189,14 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   document area's bottom centre, 58 px up, above the pills; the scroll indicator on each pane's right edge.
 - **Narrow windows**: the title yields first (it truncates, and leaves when the lead has too little room for it —
   the lead's own width, which the trail's menus narrow; the title stays in the id's tooltip), then the id, when the
-  lead cannot hold it; the service's and the language's names are cut short at 11 em, whole in their tooltips; below
+  room the lead really leaves it cannot hold it: the lead's width less what stands before the title and after it, a host's
+  slots counted, measured as laid out and again wherever the lead, the id or a slot beside it changes its size (a window
+  resized, a face that arrives late, a host's sheet that shows a slot). Until 2026-12-01 only what stood before the title
+  was counted, the id's width read once: with hosted CI's Linux faces, 3.7 px wider than macOS's, the id ran 2.6 px over the
+  website's short link under a finger at 720 px; on macOS it ran past its own box, towards the link or over it, from 600 to
+  740 px under a finger and from 600 to 648 px under a mouse, and in a monospace face to 776 and 684 px (the harness's sweep
+  of every fourth width with the website's parts; none now, in either face, set before the bar is drawn or after); the
+  service's and the language's names are cut short at 11 em, whole in their tooltips; below
   900 px the language and service menus move into the reading options, as their first two rows; below 500 px the
   download, the settings and the way back move there too, before them, and the zoom keeps its value's menu (− and +
   give way; ⌘± and the pinch stay), so that the bar holds at 320 px (the interface review; the maintainer,
@@ -203,8 +210,21 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   so that from 360 to 500 px the bar holds the way home, the contents, a host's slots, the switch of the two displays the
   window shows and the options (the owner, 2026-11-30, on his iPhone: "The adaptation to mobile is not enough: it has not
   reached an excellent UX design", approving three removals on a phone, "the zoom percentage and its menu; typing a page
-  number; the arXiv link out of the bar", the last the website's own slot). When the
-  document area is narrower than 840 px, two pages side by side are too small to read: 对照 stays chosen, the translation
+  number; the arXiv link out of the bar", the last the website's own slot). **Only over a reader that reads a finger**:
+  the finger form is the reader package's, whose panes read the pinch, the double tap and the text's fit (§6.8). Over today's
+  session, the extension's way back (`AXT_READER=today`), which reads none, the chrome is the fine pointer's at every
+  pointer, and a finger meets it as the released extension's reader: the zoom drawn, the menus popovers, the page field typed
+  into, the indicator taking the pointer at rest and declaring no touch-action, the bar's boxes a mouse's, the window narrow
+  under 840 px (below), and no touch-action of the reader's, so that two fingers are the browser's page zoom. One statement says it, the controller's
+  `fingers` (`createController`'s, false for today's session alone: `src/entrypoints/pdf-reader/main.tsx`), read by the
+  chrome's mount (no sheet given, and `data-axt-no-fingers` on the page's root, under which reader.css's finger block and the
+  kit's swatches' hit areas are not drawn: 44 px wide with a mouse's 8 px between the swatches, each covered 6 px of its
+  neighbour's drawing; the kit's segments keep a finger's hit areas, which cover no control of the bar or the options there,
+  measured; and the indicator's touch-action), by `narrowAt` and by the page pill; a host of the reader package says nothing. Measured before it
+  (today's checks, `tests/e2e/reader.mjs`, on a today build, Chromium's touch emulation at 1000 × 700): no zoom drawn, the
+  reading options a dialog sheet without its look, no page field, the indicator taking no pointer at rest, the bar's controls
+  14 px apart, two panes at 760 px. It goes with the way back: the statement, its four readers and the two wrappers. When the
+  document area is too narrow for two pages side by side, 对照 stays chosen, the translation
   is shown alone, and the capsule says so once, 窗口较窄，暂只显示译文 — the HTML page's rule and wording (S-P-74, 窗口较窄，
   暂按上下显示). The words stay 5 s of being read: the time stands while the pointer is over the capsule or it holds the
   focus, and the rest of it runs once neither does (the maintainer, 2026-10-01); holding no action, the capsule is a
@@ -218,6 +238,33 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
   display (the website's `displayFor`), a hold never written. The widths are to be checked by reading at them while
   building.
+- **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own iPhone, which
+  sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a fine pointer
+  the document area is narrow under 840 px, where two pages side by side are too small to read and a mouse can widen its
+  window; under a finger (the primary pointer coarse, over a reader that reads one: above) under 720 px. A finger cannot widen its screen, so below 840 px it
+  could never see the two languages together, and it has what makes a narrow pane readable: the double tap that fits the
+  text to the pane, and the pinch (§6.8). 720 px is two panes of 360, the narrowest width the design serves one pane at,
+  and the width under which the contents lie over the document (§6.3). A phone's browser keeps the page clear of the
+  screen's cut-out when held sideways, so the page is given less than the screen's long side: the lead's trials on staging
+  under touch emulation, 734 × 340 (the translation alone before) and 852 × 393 (side by side already); by his arithmetic,
+  not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx `narrowAt`: the
+  document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading `coarsePointer`); a
+  pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's change (the
+  kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the switch shows,
+  a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid again)
+  follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
+  iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the
+  switch of three, no words; at 719 × 340 the translation alone; under a mouse at 734 and 839 × 340 the translation alone
+  and at 840 × 340 two panes of 416, as before; a fine pointer's reader at 700, 780, 839, 840 and 1400 px the same as
+  before in its narrow mark, its panes, its scale, every control's box and its bar's and its window's pixels. What follows from the rule as it stands: from
+  720 to 899 px the bar holds no swap and no sync (they leave the bar below 900 px, above), and the two panes keep the
+  sync as stored; the contents, which push the document area by their 240 px from a window of 720 px, leave it under 720
+  while they are open: the translation alone then, both panes again as they close (as a mouse's window under 1080 px shows
+  while they are open). A laid link's hit area is widened under a finger at every width, as on the narrow layout (§20.7):
+  the pointer decides how a control is hit; in two panes at 734 × 340 the page stands at about 40 % and a citation's number
+  is 2.9 × 5.3 px, hit on its box alone before (4 × 7 px), 8 × 20 px now, its neighbours' areas meeting at the midpoint and
+  none over another's (the harness's `finger:` row, s5-links: twelve links in view; under a mouse at 734 × 340 and
+  1400 × 900 and on the narrow layout at 393 × 760 the same as before, link by link).
 
 ## 6. Components
 
@@ -283,16 +330,22 @@ the swatches 17, the pill's arrows 24), one `@media (pointer: coarse)` block in 
 `controls.css`, each hit area a pseudo-element: a bar's button 7 px round it, and 14 px between the bar's controls (4 before)
 so that no two hit areas meet; a link of the id's dress in the bar (the id, a host's short link) 44 tall and 7 px each side,
 its −4 px margin across none (it keeps the words where a hover's fill is drawn, and a finger has no hover; with it, the
-link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured);
+link's area took 4 px of the contents button's where the website sets its short link right after it: 40 × 44, measured),
+and its margin box the bar's height, so that its line stands at the bar's middle and its area on the bar's 44 px whatever the
+faces, the title beside the id keeping its baseline to the id's (the title's line had set the baseline they share: hosted
+CI's Linux faces set the id 0.6 px above the middle and the window's top cut its area to 43 px at 839 and 852 px, and a
+title's line 8 px deeper below its baseline, as a fallback face of a deeper descent gives it, to 40 px on macOS);
 the way back 44 tall; a segment 44 tall and its own width across (a segmented control's segments touch: no hit area may take
-a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 and the
-appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
+a neighbour's), the first and the last grown outward to 44, so that the display switch's two are 44 × 44 (where the window
+shows the three, under a finger from a document area of 720 px, §5, its middle one 40 × 44, measured at 720, 734, 839 and
+852 × 340) and the appearance's middle one 36 × 44; a swatch 44 × 44, the swatches 28 px apart (8 before); a sheet's rows 44 px (§6.7). The
 capsule's action and close fill the capsule's height, 34 px, and 4 px towards each other: the capsule clips what it holds
 for its motion (§6.6), so 44 would mean drawing it taller. Nothing is drawn larger, but a sheet's rows. Measured (the harness,
 the finger rows, Chromium with a Pixel 7's descriptor, WebKit with an iPhone 15's, Firefox with a touch screen, at 360, 393
-and 412 px): every target of the bar 44 × 44 or more, none over another, none outside the window; the options' rows 44 and
-their controls 44 × 44 but the appearance's middle segment (36 × 44). On a fine pointer each box and hit area is as before
-(the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
+and 412 px; and at 720, 734, 839 and 852 × 340, in the runner's faces, a monospace face set before the bar is drawn and
+after it, and a title's line 8 px deeper below its baseline): every target of the bar 44 × 44 or more, none over another,
+none outside the window; the options' rows 44 and their controls 44 × 44 but the appearance's middle segment (36 × 44). On
+a fine pointer each box and hit area is as before (the rows log them). The search field of the language list keeps its 30 px drawing (§6.4's 16 px rule), its own height its
 target.
 The interface review proposed a 1 px ring for pressed, since the fill is the hover's too and stands 1.2:1 against the
 bar; the maintainer kept the design without it (「这个不要 我们保留之前的设计」, 2026-09-26). Every button has a tooltip:
@@ -470,7 +523,9 @@ scroll area keeps it (the maintainer turned down mirroring the left one to the o
 - The thumb drags (the pane follows; the other side follows through sync as for any scroll); a press on the track turns a
   screen towards it. A finger drags it too: the indicator runs its own drag, so it says `touch-action: none`, the one
   surface of the chrome that does (the phone review, 2026-11-30, finding 6: a finger's drag was the browser's pan, cancelled
-  after two moves, the pane moved 71 px of 713). A press on an indicator makes its pane the leading side, as a press in the pane does.
+  after two moves, the pane moved 71 px of 713); over a reader that reads no finger (the way back, §5) it declares none, as
+  the released extension's reader, a finger at the pane's edge panning the page (the review of #729). A press on an
+  indicator makes its pane the leading side, as a press in the pane does.
 - **Under a finger the thumb is the page's travel** (the phone review's proposal 5, as Android's fast scroll and iOS's
   scrubbing indicator; the pill reads the page out, §6.4): a handle of 44 × 44 at least from the pane's edge (its hit area,
   the drawing kept: 4 px, 7 while dragged), taking a finger while it is shown, by the rule above, and while it is dragged;
@@ -695,7 +750,8 @@ The states are §8's.
   `packages/ui/src/coarse.ts`, followed as it changes) and where its host gives it a sheet (the kit's `PopoverSheet`,
   which the chrome's mount gives: the class `axt-sheet` and the chrome's element, so that a sheet put there stands out of
   any other menu's). A page that gives none keeps its popovers under a finger: the extension's popup and settings page
-  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model. On a fine pointer
+  (UI.md §4), whose look carries no reader sheet and whose popup opens its menus from its view model; and the chrome's mount
+  gives none over a reader that reads no finger (§5: the way back, whose page does not install the sheet's look). On a fine pointer
   every menu is the popover above, as before. The kit's `shut` and `reveal` close and open either.
 - Items are 30 px rows with an 8 px radius (44 px in a sheet under a finger, a row being a finger's target; the reading
   options' rows 34, 44 there), their words 10 px in, on the search field's words; the chosen one's check
@@ -875,8 +931,8 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   fitted to the phone's width stood at 43 %, its 10 pt line drawn at 5.8 CSS px; the direction he approved: the paper opens
   at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
   coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
-  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, ended by the
-  reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
+  (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, the place read
+  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit today's (PDF.js's page-width, bounded by
   the reading width in a single display, §3), 1 the page's natural size, 40 px PDF.js's own page-width padding (its
   SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
   width of the paper's text block, the extent of TeX's measures (format's Line m0..m1) of the lines its first page's part
@@ -887,15 +943,35 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   never narrower, wider in 4 (a table's cells past the block, 1 to 7 pt; a paper whose later pages are narrower); a measure
   read off the page (Placed.read `measure`) never widened it; the block's left edge moves between pages of its width by 0 pt
   at the 90th percentile, 24.5 at the 99th (a two-sided layout). On a phone upright (393 px) a letter page of a 396 pt block
-  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %.
+  is read at 67 % (its 10 pt line at 8.9 CSS px) where its page fit stands at 43 %. Held sideways, two panes from a document
+  area of 720 px under a finger (§5), each pane is fitted so: at 734 × 340 (two panes of 363 px, 296 px tall; the harness, the
+  fixtures' letter pages of a 468 pt block, 10 pt lines 12 pt apart, Chromium) the open at the page fit, 39.6 % (a line 5.3
+  px, 47 lines a pane), the text unknown then (below); after a turn from 393 × 760 the text's fit, 52 % (6.9 px, 36 lines);
+  a double tap on a column of two 100 % (13.3 px, 18.5 lines); on a paper of one column the text's fit is its column's, and
+  a double tap goes to the page fit, 40 %. Before, one pane of 734 px: 85 %, 100 % and 100 % (11.3 and 13.3 px).
 - **When the text is known.** The panes first lay the pages as the original opens, and no part of the layer is held then: the
   layer's objects are read only with its code (session/machine.ts `wanted`), which waits for the first page drawn in a pane
   shown or the gate's 1.5 s (§11.7, the first sight), so that nothing competes with the first paint, and the panes lay the
   pages before any page is drawn (in the harness at a phone's width, while the first sight was still the left's page 1
   alone: the right's second page drawn at 174 ms, the head read at 1.51 s, page 1's part at 1.53 to 1.61 s). There the
-  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at the next fit (a rotation,
-  a resize, a display or a narrow window, the original opened again). A paper still being made (the original alone, no
-  layer) is read at the page fit as before.
+  text fit is the page fit, and the part's coming changes nothing by itself (a page is shown by then); the text fit lands at
+  the next fit (a rotation, a resize, a display or a narrow window, the original opened again). **The text is known as soon
+  as the layer is, wherever the reader is**: the first page's part, whose measures T is, is asked once the layer's head is
+  read (reader.ts, after the first sight's gate as every part: the head is read with the code), whatever page is in view,
+  and T stands for the visit. Before (the lead's trial on staging, 2026-11-30, a stored paper of 23 pages), T came only with
+  a read of that page's part that something else made, the composer laying it near the view, a preview, a contents jump:
+  a reader who had left the first page before the layer came (a slow link, a quick scroll, a jump from the contents, a
+  place opened at) had none for the visit, and every fit was the page's, 39.6 % in two panes sideways and 43.1 % upright
+  where the text fit is 51.7 and 56.5. The harness's stand-in typesetter read every part as its lay was made, which hid it;
+  its host page's `lazy` lays each page from its own part, as the reader's own typesetter does (the `text:` rows: s7-long
+  under a finger, the code held, the pane at page 12, then let in; before, page 1's part never asked and the page fit at
+  the turn, 39.6 % and 43.3 %; now 51.8 % and 56.6 %, in Chromium, WebKit and Firefox). Not the first part that happens to
+  be read: a page of a figure and its caption states a narrower extent than the paper's text, and a T too small would cut
+  lines at the pane's edge. What it costs (the same rows): an open that stays at the first page asks nothing more (8
+  objects, 81,055 bytes, before and after: the object store holds the part's bytes, so the composer's read of that page asks
+  nothing again); one that left it asks one object more, the first page's part (3,265 bytes on the fixture). Its read
+  refused, every fit is the page's, as before. A paper still being made (the original alone, no layer) is read at the page
+  fit as before.
 - **A double tap** of one finger (touch alone: a mouse's double click stays what it is) fits the block under it, max(the page
   fit, min(1, (the pane − 40) / B)): B the measure of the line nearest the finger among those whose measure holds it (fit.ts
   blockAt), a column's by TeX's own measure, so that a heading or a paragraph of one line in a column fits the column; a table
@@ -1001,7 +1077,7 @@ No state that tells the reader nothing is shown (no "done").
 | Cannot be had | no bilingual version can be made of the paper (no source, no PDF, a prepare that cannot succeed, one this version of the reader cannot read) | 对照 and 译文 greyed in the switch; the reader shows 原文, with the capsule: 这篇论文暂不支持 PDF 翻译, and 改用 HTML 翻译 where arXiv has an HTML version (opened where `reading.openIn` says); no close |
 | No paper | the address names none (a hand-typed one) | the phase is ready, not loading; 对照 and 译文 greyed and 原文 selected whatever the saved display; a card in the document area: 找不到这篇论文 · 前往 arXiv (a link, opened where `reading.openIn` says) |
 | Settings cannot be read | storage did not answer in a page's first 1,500 ms, or its value cannot be used | the defaults in use and the PDF opened on them, not held for the storage; capsule: 设置读取失败，当前使用默认设置 · 设置, for as long as it is so, beside an address with no paper's card too; the controls that write the settings greyed, with the reason in their tooltips; the menus keep their places |
-| Narrow window | 对照 chosen, the document area under 840 px (§5) | the translation alone; capsule, once: 窗口较窄，暂只显示译文 |
+| Narrow window | 对照 chosen, the document area under 840 px, under a finger under 720 px (§5) | the translation alone; capsule, once: 窗口较窄，暂只显示译文 |
 | A font lost | a face the translation is set in could not be had (an answer no ask would mend, or a failure met twice: the reader's `faces`). With the served faces, both hosts' readers' (§11.5), its passages stay the original's: a file not there or not a font (a 404, a 410, a body past its bound, bytes no face is made of) or a table not to be had, until the page is loaded again; a file that failed for now, until it comes, asked again by the reader itself while a page that needs it is near, its passages then laid in place, translated. With a host's own faces (an engine's table), its passages drawn in their fallback until the page is loaded again | the chrome's own toast, once a visit, for 8 s, with the information sign and no action: 部分字体加载失败，恢复后会自动显示译文 (UI.md S-R-28, the owner's sentence, approved 2026-11-21: no reload asked, a font lost for now being asked again by itself), on both hosts in the catalogue's one sentence; the website no longer words it |
 
 - **The website's words** (its reader's own table, given to the chrome as `StateWords` by its
@@ -1773,6 +1849,52 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the original alone, then side by side, landed while the right's page 1 drew: put in place undrawn, its translation over no
   page, in view until a zoom; a host that takes the right's pane out at no width (laid out still) keeps its slots near and in
   view, so no observer asked them again (lane switch-blank's record).
+- **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
+  his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
+  as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a
+  browser's bar that changes the layout's height), under either pointer, in one pane or two. The browser lays a pane out at
+  its new height before any code of the reader runs, and the place had been read there, its reading line a quarter of the
+  new height down, so that what was kept was what stood a quarter of the change higher or lower (the harness, Chromium,
+  s7-long, the pane at page 12 or 13): a phone of 393 × 760 turned to 734 × 340 kept a place 112 px (13 body lines) above
+  the one read, turned back 20 px, and it walked round after round (104 and 11, 96 and 3); a mouse's window of 1400 × 900
+  resized in one step to 1000 × 500 and back, 70 px and 44, 39 and 88, 9 and 131; a corner dragged 300 px in thirty steps a
+  frame apart (to 1100 × 600) 64 px (6.5 lines). **One map decides it** (panes.ts `placedAt`): each pane's place as it last
+  stood, the pane's height and its scroll, written where its place is put (putAtPlace: the pane as it then is), where it
+  scrolls at the height its last layout gave (its scroll event) and once each resize of the pane is handled (the refit's
+  observer, whatever it laid, a fixed zoom's included; its first observation seeds it), and read by the place's one reader
+  (readingPlace) where the pane's height is another, inside a resize: the place as it stood, its scroll as it was too, which
+  the browser may have held within a taller pane's new end before the reader runs. **The place is recorded where the reader
+  moved the pane, never where a resize the reader has not handled yet clamped it**: a scroll event that comes while the
+  pane's height is not the one its last layout gave is that clamp, and writes nothing. WebKit and Firefox, and Chromium on
+  Linux, dispatch the clamp's scroll event before the resize's observers run; Chromium on macOS a frame after them (the order
+  logged in each engine, 2026-12-01, a window of 1000 × 500 made 1400 × 900 at the paper's end: the window's resize, the
+  scroll event at 13654 while the pane, 456 px tall at its last layout, stood 856, then the observers, the refit reading
+  13654 as the place; on macOS's Chromium the observers first, the refit reading 14054, the scroll event a frame later at the
+  scroll the refit put). Recorded, that event's place was the clamped scroll with the height before, 400 px up, and the refit
+  put it at the new scale: the view 412 px short of the paper's end, the place read 564 px up (the `resize:` row in WebKit,
+  Firefox and hosted CI's Chromium, red until then). The pane's height is read there at no cost: the event's own reads of the
+  scroll lay the document out first, where anything is to lay out (measured in the three engines, a page of 20,000 boxes
+  dirtied in the handler: the scroll's read 17.6, 41 and 23 ms, the height read after it 0 in 30 of 30). Once the resize is handled the record is the pane as it is: kept with the height before (the review of
+  #729), a window made 400 px shorter at the page fit, the scale standing, then zoomed to twice with no scroll between, took
+  the old line, 200 px (7.8 lines) off; and at a fixed zoom, where no refit runs, a page typed after such a resize recorded
+  its arrival as the place left, Forward returning to the page left (the `resize:` rows; now the line read at the new height,
+  and Forward to the page typed). A place the pages were rescaled since is put at the reading line of the pane as it now is; one they were not
+  rescaled since is put where it was read, so that a resize that rescales nothing moves nothing, the browser keeping the
+  view's top as before (a window made 400 px shorter at the page fit: its top as it was, its reading line's content 100 px
+  up, before and after). Who reads the place, and whether the pane's height can have changed before it does: the refit a
+  resize lays (yes: the case above), the narrow window's change (yes, where a resize crosses its width; no where the pointer
+  changed), a display's change, a zoom from the menu or the keys, the document let go (its place kept for the next) and the
+  session's reading of where the reader is (the way back) (no: they run at rest, where the place's record is the pane as it
+  is); the narrow window's and a
+  display's put land a frame or two later, from the place read before them. Every other move of a pane (a jump, a page, a
+  heading, the follower's level, a pinch's or a double tap's commit) scrolls it, and its scroll event writes the place.
+  Measured after: the turn 0.2 px and 0.7 px, the same in each of three rounds; the one-step resize 0.3 px and 0, three
+  rounds; a width alone 0.3 and 0, as before; the corner's drag 2.2 px, back 0 as before. At the paper's end, a pane made
+  taller (1000 × 500 to 1400 × 900; a phone's 734 × 340 turned to 393 × 760) had been left 268 and 220 px short of the
+  paper's end, its last lines out of view; it stands at the end now in Chromium, WebKit and Firefox alike (top 19846 and
+  13962 of the same ends), the place read 157 and 225 px below the reading line, in view, there being no paper below it to
+  bring it higher. Held by the harness's `sideways:` turn row and its `resize:`
+  rows: the same page and the reading line's content within one body line (12 pt) of the place read.
 - **The highlight** (`lighting.mjs`) reads a pane through its shapes alone (`Shapes`, the seam the shapes' PR builds); a
   pointer over a page of either pane is a want of that page. The highlight's layer follows a pinch by transform and is kept
   through PDF.js's redraws (§10.1–§10.2).
@@ -15575,8 +15697,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   a dead link. Enter on a link is its tap; a jump made from the keyboard (the go-to button pressed by Enter or Space, Enter on
   a link inside the paper whose sheet has nothing to show) takes the focus to the page jumped to, as Enter on a link does where
   no sheet stands. On the reader's
-  narrow layout (`data-axt-narrow`: the chrome's one pane under 840 px; a wide window with no hover opens the sheet and widens
-  nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below (`styles.ts`), never past the midpoint
+  narrow layout (`data-axt-narrow`: the chrome's one pane, a document area under 840 px, under a finger under 720 px, §5) and
+  under a finger at any width (`pointer: coarse`, §5: two panes held sideways, a tablet; a wider window with no hover whose primary
+  pointer is fine opens the sheet and widens nothing) a laid link's hit area is widened, 3 px at its sides and 7 px above and below
+  (`styles.ts`), never past the midpoint
   to another link of its page on the axis along which the two stand the farther apart (`compose/links.ts` `hitLimits`: beside
   it on its line, across; over or under it, up or down; diagonally, the larger of the two gaps), so that no widened area
   reaches into another link's box at any zoom. Before, a diagonal neighbour set no limit: over 8,141 laid pages of 245 papers at 100 %, 177 pairs of

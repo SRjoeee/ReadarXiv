@@ -919,6 +919,92 @@ try {
     check('the language menu: its list under the search eight rows and a half (255 px), scrolling, the chosen language in view; the search focused with a mouse, the list under a finger',
       byMouse?.height === 255 && byMouse.rows > 9 && byMouse.scrolls && byMouse.chosenInView && byMouse.focus === 'combobox' && !byMouse.coarse && byFinger?.coarse === true && byFinger.focus === 'listbox' && byFinger.chosenInView,
       JSON.stringify({ byMouse, byFinger }))
+    // under a finger today's reader keeps the fine pointer's chrome (PDF-READER §5): it reads no finger (no pinch of its own, no
+    // double tap, no text fit), so the chrome's finger form is not drawn over it, and a finger meets it as the released
+    // extension's reader: the zoom drawn and working, the menus popovers, each of the options' controls hit on its own drawing,
+    // the page field typed into, the indicator taking the pointer at rest, the bar's boxes a mouse's, a window under 840 px the
+    // translation alone, no touch-action of the reader's (two fingers are the browser's page zoom). The page's touch emulation
+    // turned on once it is open (set before its load, on the blank tab or by a reload, it never reached the reader's page:
+    // `(pointer: coarse)` false there); what the chrome decides at its mount is the controller's, never the pointer's
+    {
+      const fp = track(await context.newPage())
+      await fp.setViewportSize({ width: 1000, height: 700 })
+      await fp.goto(readerUrl({ live: '1', paper: PAPER, mode: 'bilingual' }))
+      const fOpened = await fp.waitForFunction(() => window.__reader?.view?.probe().original === 'open', null, { timeout: 30_000 }).then(() => true, () => false)
+      const fcdp = await context.newCDPSession(fp)
+      const touch = enabled => fcdp.send('Emulation.setTouchEmulationEnabled', enabled ? { enabled, maxTouchPoints: 5 } : { enabled })
+      await touch(true)
+      await fp.waitForTimeout(800)
+      const look = () => fp.evaluate(() => {
+        const drawn = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
+        const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v * 10) / 10).join(',') }
+        const right = document.querySelector('.pane[data-side="right"]')
+        return {
+          coarse: matchMedia('(pointer: coarse)').matches,
+          zoom: [...document.querySelectorAll('[data-zoom] > .tbtn')].filter(drawn).length,
+          field: [...right.querySelectorAll('.pill input')].filter(drawn).length,
+          indicator: getComputedStyle(right.querySelector('.indicator')).pointerEvents,
+          // (the indicator's own touch-action: the released extension's reader declared none, so that a finger at the pane's
+          // edge pans the page)
+          indicatorTouch: getComputedStyle(right.querySelector('.indicator')).touchAction,
+          // (every control of the bar hit on its own drawing: its middle and the middle of each edge, 1.5 px in; the kit's
+          // segments keep a finger's 44 px hit areas, which must reach over nothing)
+          barCovered: [...document.querySelectorAll('header.bar a[href], header.bar button, header.bar [role="radio"]')].filter(drawn).flatMap(el => {
+            const r = el.getBoundingClientRect(), mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2
+            return [[mx, my], [r.left + 1.5, my], [r.right - 1.5, my], [mx, r.top + 1.5], [mx, r.bottom - 1.5]]
+              .filter(([x, y]) => { const hit = document.elementFromPoint(x, y); return !hit || !(hit === el || el.contains(hit)) })
+              .map(([x, y]) => `${el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 12)} at ${Math.round(x)},${Math.round(y)}`)
+          }),
+          touchAction: [document.documentElement, document.getElementById('right'), document.querySelector('#right .page')].map(el => el && getComputedStyle(el).touchAction),
+          bar: [...document.querySelectorAll('header.bar a[href], header.bar button, header.bar [role="radio"]')].filter(drawn).map(box),
+        }
+      })
+      const f0 = await look()
+      // the zoom in by its +: a tenth
+      const s0 = fOpened ? await fp.evaluate(() => window.__reader.view.probe().scale) : 0
+      const zoomed = f0.zoom > 0 && await fp.locator('[data-zoom] > .tbtn').last().click({ timeout: 5000 })
+        .then(() => fp.waitForFunction(s => window.__reader.view.probe().scale > s * 1.05, s0, { timeout: 5000 })).then(() => true, () => false)
+      // the reading options: a popover, and no other control's hit area over a control's drawing (its middle and the middle of
+      // each edge, 1.5 px in: a round control's corners are not its own to the browser's hit test)
+      await fp.locator('[popovertarget="pop-options"]').click()
+      await fp.waitForTimeout(400)
+      const options = await fp.evaluate(() => {
+        const pop = document.querySelector('.pop:popover-open, dialog.pop[open]')
+        const drawn = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
+        const covered = []
+        for (const el of pop ? [...pop.querySelectorAll('button, a[href], input, [role="radio"], [role="switch"]')].filter(drawn) : []) {
+          const r = el.getBoundingClientRect()
+          const mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2
+          for (const [x, y] of [[mx, my], [r.left + 1.5, my], [r.right - 1.5, my], [mx, r.top + 1.5], [mx, r.bottom - 1.5]]) {
+            const hit = document.elementFromPoint(x, y)
+            if (!hit || !(hit === el || el.contains(hit))) covered.push(`${el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 16)} at ${Math.round(x)},${Math.round(y)}: ${hit?.getAttribute('aria-label') ?? hit?.className ?? null}`)
+          }
+        }
+        return { popover: !!document.querySelector('.pop:popover-open'), sheet: !!document.querySelector('dialog.pop[open]'), covered }
+      })
+      await fp.keyboard.press('Escape')
+      await fp.waitForTimeout(300)
+      // the page typed into the translation's pill: 3, Enter
+      await fp.locator('.pane[data-side="right"] .pill input').focus({ timeout: 3000 }).catch(() => undefined)
+      const focused = await fp.evaluate(() => document.activeElement?.matches('.pill input') ?? false)
+      if (focused) { await fp.keyboard.type('3'); await fp.keyboard.press('Enter') }
+      const typed = focused && await fp.waitForFunction(() => window.__reader.controller.getState().sides.right.page === 3, null, { timeout: 5000 }).then(() => true, () => false)
+      // the bar's boxes under a mouse, the same page: the pointer changed while it is open
+      await touch(false)
+      await fp.waitForTimeout(400)
+      const byMouse = await look()
+      await touch(true)
+      await fp.waitForTimeout(400)
+      // a window of 760 px: under 840, the translation alone
+      await fp.setViewportSize({ width: 760, height: 700 })
+      const narrowed = await fp.waitForFunction(() => window.__reader.controller.getState().narrow === true, null, { timeout: 5000 }).then(() => true, () => false)
+      await fcdp.detach()
+      check('under a finger today\'s reader keeps the fine pointer\'s chrome, as the released extension\'s: the zoom drawn and working, the reading options a popover, each of their controls hit on its own drawing, the page field typed into, the indicator taking the pointer at rest, the bar\'s boxes a mouse\'s and each of its controls hit on its own drawing, a window under 840 px the translation alone, no touch-action of the reader\'s, the indicator\'s none',
+        fOpened && f0.coarse && !byMouse.coarse && zoomed && options.popover && !options.sheet && options.covered.length === 0 && f0.field === 1 && typed && f0.indicator !== 'none' &&
+          JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar) && f0.barCovered.length === 0 && narrowed && f0.touchAction.every(t => t === 'auto') && f0.indicatorTouch === 'auto',
+        JSON.stringify({ opened: fOpened, coarse: [f0.coarse, byMouse.coarse], zoom: f0.zoom, zoomed, options, field: f0.field, focused, typed, indicator: f0.indicator, indicatorTouch: f0.indicatorTouch, barCovered: f0.barCovered, touchAction: f0.touchAction, sameBar: JSON.stringify(f0.bar) === JSON.stringify(byMouse.bar), bar: [f0.bar, byMouse.bar], narrowed }))
+      await fp.close()
+    }
     // a link out of the paper on the right: drawn by the place's own page view, which a place draws where the left does not show the
     // right's pages (the sync off here; a page that stays the original's alike), opened by the host (a new tab), the reader kept
     // (the pair levelled at page 4 first, as the left's drawing of it in its place tells: then the sync off, so the place draws its own)

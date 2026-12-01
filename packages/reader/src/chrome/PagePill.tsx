@@ -17,7 +17,8 @@ export const PagePill = forwardRef<HTMLDivElement, { controller: ReaderControlle
   const { page, pages } = useReader(controller, (s) => s.sides[side])
   // (one pane shown: the way back is this pill's first segment, the pill held shown while it is: BackCapsule.tsx)
   const joined = useReader(controller, (s) => s.back && onePane(s) === side)
-  const finger = useCoarsePointer()
+  // (a reader that reads no finger keeps the field under one: the controller's `fingers`, reader.css)
+  const finger = useCoarsePointer() && controller.fingers !== false
   const [draft, setDraft] = useState<string | null>(null)
   const value = draft ?? String(page)
   const go = (n: number, jump = false) => {
