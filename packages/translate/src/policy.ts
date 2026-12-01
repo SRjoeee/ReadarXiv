@@ -2,13 +2,14 @@
 // which language models upgrade it, and the limits they run under. One JSON document read by one schema; it holds names
 // and aliases, never a key. A host reads a new document with `parsePolicy`, which states every refusal by the field it
 // names, and a stored one with `readPolicy` (a field added since the first stored shape read as its default,
-// `POLICY_DEFAULTS`), and asks `targetPolicyOf` for a target's part. Targets are an open string here: a host narrows
-// them to its own table.
+// `POLICY_DEFAULTS`; the document judged alone, never by a check), and asks `targetPolicyOf` for a target's part.
+// Targets are an open string here: a host narrows them to its own table.
 //
 // A model's check is not a field of the document: it is what the host found when it checked the model, kept beside the
 // policy and held to the entry and the sample it has now, so a check made, failed or lapsed changes no version. The host
 // gives its answer as `passing` to every function here that decides what a model serves; with none, no model passes (a
-// host that forgets it serves free chains alone).
+// host that forgets it serves free chains alone). A new document is refused where a named target ranks a model the
+// answer does not pass; a stored one is read whatever the answer is now, and a model that no longer passes is left out.
 //
 // What a valid policy promises its reader:
 //   - every ranking ends in a free chain, so a paper always has a producer that costs nothing and needs no key;
@@ -17,7 +18,7 @@
 //     ranking's order (an upgrade is a mark on a ranked model, with no order of its own), so what either makes can be
 //     served;
 //   - what preheat may spend a day is within the day's paid budget;
-//   - a model a named target ranks passes for that target when the policy is read; and whatever the host's answer is
+//   - a model a named target ranks passes for that target when a new policy is read; and whatever the host's answer is
 //     later, a model serves only the targets it passes for (`effectiveOf` leaves it out of the others, a target's own part
 //     as `default`, and names it), so no model translates a target it was not checked on;
 //   - a paid model states its prices above zero; a free model runs inside its provider's groups, each of which states a
@@ -271,12 +272,17 @@ export const PolicySchema: z.ZodType<Policy> = PolicyShape.superRefine((p, ctx) 
 const pathOf = (path: readonly PropertyKey[]): string => path.map(String).join('.')
 const issueOf = (path: readonly PropertyKey[], message: string): string => `${pathOf(path) || '(policy)'}: ${message}`
 
-/** a policy read, or every reason it is refused, each `<field>: <why>`: its parts' shapes, then every rule across them at
- *  once, the host's answer (`passing`) among them; with no `passing`, a named target that ranks a model is refused */
+/** a new policy read, or every reason it is refused, each `<field>: <why>`: its parts' shapes, then every rule across them
+ *  at once, the host's answer (`passing`) among them; with no `passing`, a named target that ranks a model is refused */
 export function parsePolicy(
   v: unknown,
   ctx: { passing?: Passing } = {},
 ): { ok: true; policy: Policy } | { ok: false; issues: string[] } {
+  return judged(v, ctx)
+}
+
+/** the document's shapes and its own rules, and the host's rule where a host is given */
+function judged(v: unknown, host: { passing?: Passing } | null): ReturnType<typeof parsePolicy> {
   const r = PolicyShape.safeParse(v)
   if (!r.success) {
     const issues = r.error.issues.flatMap((i) =>
@@ -289,7 +295,7 @@ export function parsePolicy(
   const issues: string[] = []
   const report: Report = (path, message) => issues.push(issueOf(path, message))
   checkPolicy(r.data, report)
-  checkPassing(r.data, ctx.passing, report)
+  if (host) checkPassing(r.data, host.passing, report)
   return issues.length === 0 ? { ok: true, policy: r.data } : { ok: false, issues }
 }
 
@@ -322,9 +328,12 @@ export function withDefaults(v: unknown, defaults: readonly { path: string; valu
   return defaults.reduce((doc, d) => withField(doc, d.path.split('.'), d.value), v)
 }
 
-/** a stored document read under the current schema: `POLICY_DEFAULTS` applied, then `parsePolicy` */
-export function readPolicy(v: unknown, ctx: { passing?: Passing } = {}): ReturnType<typeof parsePolicy> {
-  return parsePolicy(withDefaults(v, POLICY_DEFAULTS), ctx)
+/** a stored document read under the current schema: `POLICY_DEFAULTS` applied, then the document judged alone (its
+ *  shapes and its own rules). No fact outside it enters: whether a model may be used is `effectiveOf`'s and `plan`'s,
+ *  from the current `passing`, so a check that lapses takes its model out of use and never makes the stored policy
+ *  unreadable (which would take every target down with one model's check) */
+export function readPolicy(v: unknown): ReturnType<typeof parsePolicy> {
+  return judged(withDefaults(v, POLICY_DEFAULTS), null)
 }
 
 /** a producer a target's part leaves out, and why: a model the host does not pass for the target */
