@@ -184,6 +184,31 @@ describe('the references of a layer, their text and their ids', () => {
       [ink.id, 'B. Birch. Ink entry.'],
     ])
   })
+  /** the ids of a reference that prints none, its one link's address `url` */
+  const linked = (url: string) => {
+    const a = unit(hex('a'), [{ t: 'text', s: 'A. Alder. Quiet lattices.' }])
+    const p = part(3, [member(4, a.id, 3)], [{ box: [0, 0, 1, 1], to: { url }, owner: [4, ''] }])
+    const [r] = referencesOf([a], new Map([[3, p]]), new Map([[a.id, [3]]]))
+    return { arxiv: r!.arxiv, doi: r!.doi }
+  }
+  it('an id in a link’s address is read as the address means it: its escapes decoded once', () => {
+    // (a DOI whose reserved characters the address escapes: `<`, `>`, a slash)
+    expect(linked('https://doi.org/10.1000/1521-0000(199901)1:1%3C1::AID-XY1%3E3.0.CO;2-Z').doi).toEqual([
+      '10.1000/1521-0000(199901)1:1<1::aid-xy1>3.0.co;2-z',
+    ])
+    expect(linked('https://doi.org/10.1000/a%2Fb').doi).toEqual(['10.1000/a/b'])
+    // (an escape escaped: decoded once, never twice)
+    expect(linked('https://doi.org/10.1000/%2528x%2529').doi).toEqual(['10.1000/%28x%29'])
+    // (an escaped space ends a DOI as a space does: no DOI holds white space)
+    expect(linked('https://doi.org/10.1000/xyz%20https://example.org/x').doi).toEqual(['10.1000/xyz'])
+    // (an arXiv id whose slash the address escapes)
+    expect(linked('https://arxiv.org/abs/hep-th%2F9901001').arxiv).toEqual(['hep-th/9901001'])
+  })
+  it('a link’s address with a malformed escape names no id', () => {
+    expect(linked('https://example.org/%ZZ/10.1000/abc')).toEqual({ arxiv: [], doi: [] })
+    expect(linked('https://doi.org/10.1000/abc%E0%A4')).toEqual({ arxiv: [], doi: [] })
+    expect(linked('https://arxiv.org/abs/2001.00001?x=%')).toEqual({ arxiv: [], doi: [] })
+  })
   it('a reference no part read places is none', () => {
     const a = unit(hex('a'), [{ t: 'text', s: 'A. Alder.' }])
     expect(referencesOf([a], new Map(), new Map([[a.id, [3]]]))).toEqual([])
