@@ -1227,7 +1227,8 @@ async function newPage(o = {}) {
   const errors = []
   // (`o.reported`: also the errors the page's window is told of that no script threw, a ResizeObserver loop's among them: every
   // engine reports that one there, and only WebKit's driver gives it as a page error (told twice there), so that a check reading
-  // them fails alike in each engine. Asked by the checks that read it: a window narrowed under an open reader still raises one)
+  // them fails alike in each engine. Asked by the checks that read it: a reader opened under a finger where the paper's id does
+  // not fit, and a window narrowed under an open reader, still raise one: phoneErrors)
   if (o.reported) {
     await context.exposeBinding('__axtReported', (_, message) => {
       errors.push(String(message))
@@ -12146,9 +12147,12 @@ for (const side of ['left', 'right'])
 /** a phone's window: 390 x 844 CSS px at 3 device pixels each, a touch screen and no hover (Chromium's and WebKit's mobile
  *  emulation; Firefox has none, its window the size alone) */
 const PHONE = { viewport: { width: 390, height: 844 }, dpr: 3, touch: browserName !== 'firefox' }
-/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which it gives as the reader opens there (the
- *  scroll indicator's observer of the pane and its pages' stack, 2026-11-30, on the line before this section's changes): not
- *  these rows' subject, and told apart so that every other error still fails them */
+/** a page's errors but WebKit's report of a ResizeObserver loop at a phone's width, which every engine raises on the window and
+ *  WebKit's driver alone gives as a page error: as the reader opens under a finger where the paper's id does not fit (the lead,
+ *  as tall as the id's 44 px area, shrinks to its buttons inside the title's own delivery once the id leaves), and as a window
+ *  is narrowed under an open reader (the narrow capsule's observer made inside the document area's delivery). Not these rows'
+ *  subject, and told apart so that every other error still fails them. (The open's first cause, the title's answer rendered
+ *  inside its delivery with the mount's observers, is gone: §5) */
 const phoneErrors = (errors) =>
   browserName === 'webkit'
     ? errors.filter((e) => !/^ResizeObserver loop completed with undelivered notifications/.test(e))
