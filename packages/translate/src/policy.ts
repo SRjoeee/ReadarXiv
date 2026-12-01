@@ -408,16 +408,17 @@ function absentAt(v: unknown, path: PolicyPath): boolean {
 }
 
 /** one issue of the schema library (zod) as this package's issues (one for each unknown key): the one place its kinds
- *  are mapped. zod states an absent field and a wrong type as one kind, and an absent and a wrong discriminator as one:
- *  they are told apart by the input at the path. A kind, or a case of a kind, not mapped here is `unmapped`, with the
- *  kind: never dropped, never a sentence */
+ *  are mapped. zod reports an absent field by its validator's own kind (a type's, an enum's, a check's, a
+ *  discriminator's), so absence is read first, from the input at the path: a field the input lacks is `missing`,
+ *  whatever kind reported it (an unknown key's path is its object, which is there). A kind, or a case of a kind, not
+ *  mapped here is `unmapped`, with the kind: never dropped, never a sentence */
 export function shapeIssuesOf(input: unknown, i: z.core.$ZodIssue): PolicyIssue[] {
   const path = i.path.map((k) => (typeof k === 'number' ? k : String(k)))
+  if (i.code !== 'unrecognized_keys' && absentAt(input, path)) return [issueOf(path, 'missing', {})]
   switch (i.code) {
     case 'unrecognized_keys':
       return i.keys.map((k) => issueOf([...path, k], 'unknown-key', {}))
     case 'invalid_type': {
-      if (absentAt(input, path)) return [issueOf(path, 'missing', {})]
       if (i.expected === 'int') return [issueOf(path, 'not-an-integer', {})]
       const expected = own(EXPECTED, i.expected)
       if (expected) return [issueOf(path, 'wrong-type', { expected })]
@@ -437,10 +438,8 @@ export function shapeIssuesOf(input: unknown, i: z.core.$ZodIssue): PolicyIssue[
       return [issueOf(path, 'not-one-of', { values: i.values.map(String) })]
     case 'invalid_union':
       // (a discriminated union's: no option has the discriminator's value)
-      if ('options' in i && i.options !== undefined) {
-        if (absentAt(input, path)) return [issueOf(path, 'missing', {})]
+      if ('options' in i && i.options !== undefined)
         return [issueOf(path, 'not-one-of', { values: i.options.map(String) })]
-      }
       break
     case 'custom': {
       const code: unknown = i.params?.code
