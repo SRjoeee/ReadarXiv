@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { llmIdentityOf } from '../src/adapters/llm.ts'
+import { plan } from '../src/plan.ts'
 import {
   effectiveOf,
   type ModelEntry,
@@ -349,10 +350,50 @@ function fieldsOf(s: z.core.$ZodType, at = '', out = new Set<string>()): Set<str
 }
 
 describe('a stored document read under the current schema: readPolicy, POLICY_DEFAULTS', () => {
-  it("reads a stored document as parsePolicy reads a new one, the host's answer included", () => {
-    expect(readPolicy(full(), X_ZH)).toEqual(parsePolicy(full(), X_ZH))
-    expect(readPolicy(full(), X_ZH).ok).toBe(true)
-    expect(readPolicy(full())).toEqual(parsePolicy(full()))
+  it('reads a whole stored document as it is, judged alone: no answer of the host enters', () => {
+    expect(readPolicy(full()).ok).toBe(true)
+    expect(readPolicy(full())).toEqual(parsePolicy(full(), X_ZH))
+  })
+  it("never refuses a stored document for a model's check: one lapsed check takes that model out of use, every other target as before", () => {
+    const p = base()
+    p.models = [model(), model({ id: 'y' })]
+    p.default = { ranking: ['llm:y', 'free:default'], fast: 'free:default', upgrade: ['llm:y'] }
+    const ja: TargetPolicy = { ranking: ['llm:y', 'free:default'], fast: 'free:default', upgrade: ['llm:y'] }
+    p.targets = { zh: { ranking: ['llm:x', 'free:default'], fast: 'free:default', upgrade: ['llm:x'] }, ja }
+    // committed while every model passed for the targets that rank it
+    const committed = { passing: passes(['x', 'zh'], ['y', 'ja'], ['y', 'ko']) }
+    expect(parsePolicy(p, committed).ok).toBe(true)
+    // later, x's check for zh lapses; y's still pass
+    const now = { passing: passes(['y', 'ja'], ['y', 'ko']) }
+    const r = readPolicy(p)
+    if (!r.ok) throw new Error(r.issues.join('; '))
+    expect(r.policy).toEqual(p)
+    expect(effectiveOf(r.policy, 'zh', now)).toEqual({
+      policy: { ranking: ['free:default'], fast: 'free:default', upgrade: [] },
+      dropped: [{ producer: 'llm:x', why: 'no-check' }],
+    })
+    expect(plan({ policy: r.policy, target: 'zh', generations: [], passing: now.passing })).toEqual([
+      { producer: 'free:default', why: 'fast' },
+    ])
+    expect(effectiveOf(r.policy, 'ja', now)).toEqual({ policy: ja, dropped: [] })
+    expect(effectiveOf(r.policy, 'ko', now)).toEqual({ policy: p.default, dropped: [] })
+    expect(plan({ policy: r.policy, target: 'ja', generations: [], passing: now.passing })).toEqual([
+      { producer: 'free:default', why: 'fast' },
+      { producer: 'llm:y', why: 'upgrade' },
+    ])
+  })
+  it('still refuses a stored document wrong in itself, each issue at its field, and none for a check', () => {
+    expect(readPolicy({ ...full(), llmFirst: true })).toEqual({ ok: false, issues: ['llmFirst: an unknown key'] })
+    const p = full()
+    p.budget = { paidDailyUsd: 0.3, preheatDailyUsd: 0.5 }
+    p.default = { ranking: ['free:default', 'llm:x'], fast: 'free:default', upgrade: [] }
+    expect(readPolicy(p)).toEqual({
+      ok: false,
+      issues: [
+        'default.ranking: the last producer of a ranking is a free chain',
+        "budget.preheatDailyUsd: above the day's paid budget",
+      ],
+    })
   })
   it('gives a missing field its default wherever its path reaches, keeps a field that is there, and leaves the rest', () => {
     const stored = without(without(full(), 'preheat.paused'), 'models.*.json') as Record<string, unknown>
@@ -374,7 +415,7 @@ describe('a stored document read under the current schema: readPolicy, POLICY_DE
   })
   it('reads every field a default names as its default where a stored document lacks it (the rule a later field keeps)', () => {
     for (const d of POLICY_DEFAULTS) {
-      const r = readPolicy(without(full(), d.path), X_ZH)
+      const r = readPolicy(without(full(), d.path))
       if (!r.ok) throw new Error(`${d.path}: ${r.issues.join('; ')}`)
       expect(valuesAt(r.policy, d.path).length, d.path).toBeGreaterThan(0)
       for (const v of valuesAt(r.policy, d.path)) expect(v, d.path).toEqual(d.value)
