@@ -10,13 +10,16 @@
 // name narrow, less what stands before the title and after it, a host's slots counted (else the id is drawn under the switch,
 // or over a host's short link after it: hosted CI's wider Linux faces, under a finger at 720 px).
 // The first answer is given before the first paint, in the lead's observer's first callback, which the browser calls once the
-// page is laid out and before it paints, rendered there at once: measured in an effect, which runs after the paint, a lead too
-// narrow for the id drew it for two frames before it went; measured in a layout effect, inside React's
+// page is laid out and before it paints, written there on the box at once: measured in an effect, which runs after the paint, a
+// lead too narrow for the id drew it for two frames before it went; measured in a layout effect, inside React's
 // commit, the reads laid the document out for them before the browser would (a new reader's first layout, 22 ms of the main
-// thread at 1x, 93 ms at 4x, measured 2026-11-04)
+// thread at 1x, 93 ms at 4x, measured 2026-11-04). Written, not rendered: a render there (flushSync) first ran every effect
+// the mount had left waiting, and the observers those make (the document area's, each pane's indicator) began observing inside
+// this delivery boxes no deeper in the document than the lead, which the delivery does not reach again once it has passed that
+// depth: every browser then reported a ResizeObserver loop on the window as a reader opened too narrow for the id
+// (PDF-READER §5)
 import { ArrowUpRight } from 'lucide'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { R, S, Icon, useTip } from '@readarxiv/ui'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
 
@@ -25,7 +28,6 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
   const link = useTip(title || R.abstract, title ? R.abstract : undefined)
   const linkId = useId()
   const box = useRef<HTMLDivElement>(null)
-  const [cramped, setCramped] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for another id, whose text is its width (one paper a visit)
   useLayoutEffect(() => {
     const own = box.current,
@@ -70,10 +72,10 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
         idWidth +
         px(own, 'paddingInlineEnd') +
         (end - b.right)
-      // (rendered at once, in the callback: the frame it runs in paints the answer; a state set here alone would be rendered in
-      // a task after that paint. The lead has no padding, so its box is its content's)
-      const next = l.width < need
-      flushSync(() => setCramped(next))
+      // (on the box at once, in the callback: the frame it runs in lays it out and paints it; a state set here would be rendered
+      // in a task after that paint. React renders no `data-cramped`, so a render of this box leaves the mark as written here. The
+      // lead has no padding, so its box is its content's)
+      own.toggleAttribute('data-cramped', l.width < need)
     }
     const observer = new ResizeObserver(decide)
     observer.observe(lead)
@@ -82,7 +84,7 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
     return () => observer.disconnect()
   }, [id])
   return (
-    <div ref={box} className="paper-title flex min-w-0 items-baseline gap-2 ps-1.5" data-cramped={cramped || undefined}>
+    <div ref={box} className="paper-title flex min-w-0 items-baseline gap-2 ps-1.5">
       {title ? (
         <>
           <h1 data-title lang="en" className="m-0 min-w-0 truncate text-[13px] font-semibold" {...whole.props}>

@@ -2,7 +2,7 @@
 // where the lead can hold it (PaperTitle measures it against the lead's width). It used to be measured in an effect, after
 // the first paint, so a lead too narrow for it drew it for two frames before it went. What a frame paints of the id is its
 // box as the frame's last ResizeObserver delivery gives it: a delivery comes after the frame's layout and before its paint,
-// and PaperTitle decides in its own observer's first callback (the lead's), rendering the answer there, which lays the id
+// and PaperTitle decides in its own observer's first callback (the lead's), writing the answer on its box there, which lays the id
 // out again in the same frame; an observation deeper than the lead (the id's) is delivered after it, in the same frame. An
 // observer of the id, made ahead of the page's own scripts, keeps its last answer, and a requestAnimationFrame loop records
 // it, for each frame from the one the id first stands in the page, at the next frame's start. The reader on a demo paper
