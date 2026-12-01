@@ -15795,12 +15795,18 @@ field's provider (`from`: `s2` or `arxiv`), and how it was tied (`by`: `id` or `
 identity of the rule and the withheld list that tied them. `readCites` checks it as a bundle's object is checked (the digest,
 4 MiB, the values and the depth, UTF-8, JSON, the schema); `writeCites` writes it canonical.
 
-**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 4, held by its golden's digest): pure, no clock, no network; a
+**The rule** (`@readarxiv/engine/cite` `citesOf`, `CITE_RULE` 5, held by its golden's digest): pure, no clock, no network; a
 doubt ties nothing. A reference is a unit the head states a reference target for (an entry of a bibliography, a biblatex
 entry's ink unit); its text is format's `referenceText` over every member that places it (the reading its card shows, which
 reads the member on the target's page: a reference set over two pages shows its first page's elements, the rule reads both
 pages'); its ids are
-those its text, its elements' and groups' TeX and its links' addresses name. An arXiv id is one as arXiv's documentation of
+those its text, its elements' and groups' TeX and its links' addresses name. A link's address is read as it means its
+characters (since `CITE_RULE` 5): its escapes decoded once, by the URL's percent-decoding, so that a DOI whose `<`, `>` or
+slash a resolver's address escapes (`%3C`, `%3E`, `%2F`) is that DOI, and an escape escaped (`%2528`) stays one escape (`%28`),
+never decoded twice; a DOI in it runs to white space (the delimiters a source puts round a DOI are, in an address, characters
+it escaped: a SICI DOI's `<…>`), so two addresses an escaped space joins name the first's DOI; an address with a malformed
+escape (a `%` without two hexadecimal digits, or bytes that are not UTF-8) names no id, since what it means is not told. A
+reference's text and its TeX are read as written. An arXiv id is one as arXiv's documentation of
 its identifiers defines it (https://info.arxiv.org/help/arxiv_identifier.html), read and compared in the form arXiv writes
 (since `CITE_RULE` 4): the new style `YYMM.NNNN`, its YYMM a year and a month, its number four digits from 0704 through 1412
 and five from 1501 on; the old style an archive, optionally a period and a subject class, a slash, the year and month and
@@ -15853,7 +15859,13 @@ printing no title and no id tied by title to a record whose title is a name it p
 `CITE_RULE` 3 over the same kept answers (Semantic Scholar's alone: the run keeps no answer of arXiv's) ties every reference
 as 2 did (0 of 4,838 ties changed); its reading of two providers' records together is held by its tests and its golden's
 rows 49 to 60. `CITE_RULE` 4's ids are held by its golden's rows 34 and 61 to 63 (a subject class printed, a subject class
-carried, an id the scheme does not define printed and carried by another work).
+carried, an id the scheme does not define printed and carried by another work). `CITE_RULE` 5's addresses are held by its
+golden's rows 64 to 67 (a DOI's escaped `<` and `>`; a malformed escape before a DOI, which 4 read past and tied; an escape
+escaped; two addresses an escaped space joins); over the run's 7,372 references of 193 papers its reading moves the ids of
+2, each a link's address (a DOI past an escaped space; a SICI DOI's escaped `<` and `>`), and no record's. The run's cache keys
+a batch by the ids it asked, so those 2 papers' batches are not found again; read from the cache with each id the batch
+had asked answered as kept (the new SICI DOI was never asked: unknown, left out), their 148 ties are 4's, and over the other
+141 files 4,690 ties are 4's: 0 gained, 0 lost, 0 changed.
 
 **In the reader** (`packages/reader/src/preview/cites.ts`, `wire.ts`, `card.ts`, `sheet.ts`). The ready layer carries the
 document's file (a document whose file moved under the same catalog moves it, nothing else: no head read again, no part asked

@@ -1,7 +1,7 @@
 // What a reference names (`@readarxiv/engine/cite` ids.ts): an arXiv id after its prefixes, as arXiv's scheme defines it (an
 // old-style one written without its subject class; one the scheme does not define is none), arXiv's DOI read as its id, a DOI
 // with its trailing punctuation off; read from the reference's text, its elements' TeX, its groups' opening TeX and the
-// addresses of its links (rule.ts referencesOf). Text of our own.
+// addresses of its links, an address as it means its characters (rule.ts referencesOf). Text of our own.
 import type { Part, Placed, Unit } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { arxivIdOf, doiOf, idsIn, recordIdsOf, referencesOf } from '../../src/cite/index.ts'

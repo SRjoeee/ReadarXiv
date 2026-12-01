@@ -7,9 +7,15 @@
 // records' form), so the class is read and dropped, and a reference printing it pairs with a record of arXiv's form. What the
 // scheme does not define (a number of four digits from 1501 on or five before it, a new-style id before 0704, a month 00 or
 // over 12) is no id: never compared, never asked. A DOI by the DOI Handbook's grammar (the directory indicator `10.`, a
-// registrant code of digits, a slash, a suffix of any characters but white space and the delimiters a source or an address puts
-// round it), its trailing sentence punctuation off, lower-cased (DOIs are case-insensitive). A DOI of arXiv's own scheme
+// registrant code of digits, a slash, a suffix of any characters but white space and the delimiters a source puts round it),
+// its trailing sentence punctuation off, lower-cased (DOIs are case-insensitive). A DOI of arXiv's own scheme
 // (`10.48550/arXiv.<id>`, its registrant code arXiv's) is that arXiv id.
+//
+// An address (a link's) is read as it means its characters: its escapes decoded once, by the URL's percent-decoding (a
+// character it escapes, a DOI's `<`, `>` or slash, is that character; an escape escaped stays one escape), then read as a text
+// is, but that a DOI in it runs to white space (a source's delimiters round a DOI are, in an address, characters it escaped:
+// a SICI DOI's `<…>`). An address with a malformed escape (a `%` without two hexadecimal digits, or bytes that are not UTF-8)
+// names no id: what it means is not told, and no reading of it is a guess.
 
 /** where an arXiv id is named: after `arXiv:` (any case, white space allowed after its colon), an arXiv address's `abs/` or
  *  `pdf/` (any host, `abs/` alone too) */
@@ -18,6 +24,8 @@ const ARXIV_PREFIX = /arxiv:\s*|arxiv\.org\/(?:abs|pdf)\/|abs\//gi
  *  capitals, read and dropped; year, month, number), a version after it, and no digit after that */
 const ARXIV_ID = /(?:(\d\d)(\d\d)\.(\d{4,5})|([a-z-]+)(?:\.[A-Z]{2})?\/(\d\d)(\d\d)(\d{3}))(?:v\d+)?(?!\d)/y
 const DOI = /10\.\d{4,9}\/[^\s"<>{}]+/g
+/** a DOI in an address, its escapes decoded: its suffix runs to white space */
+const ADDRESS_DOI = /10\.\d{4,9}\/\S+/g
 const DOI_TAIL = /[.,;:)\]]+$/
 const ARXIV_DOI = /^10\.48550\/arxiv\.(.+)$/i
 
@@ -65,18 +73,33 @@ export function doiOf(doi: string): { arxiv: string } | { doi: string } {
   return id ? { arxiv: id } : { doi: doi.toLowerCase() }
 }
 
-/** the ids a reference's sources name (its text, its elements' and groups' TeX, its links' addresses), each source read
- *  apart, each id once, sorted */
-export function idsIn(sources: readonly string[]): { arxiv: string[]; doi: string[] } {
+/** an address's characters as it means them: its escapes decoded once (the URL's percent-decoding, UTF-8); null where an escape
+ *  is malformed */
+function decoded(address: string): string | null {
+  try {
+    return decodeURIComponent(address)
+  } catch {
+    return null
+  }
+}
+
+/** the ids a reference's sources name: its texts (its text, its elements' and groups' TeX) and its links' addresses, each
+ *  source read apart, an address as it means its characters; each id once, sorted */
+export function idsIn(texts: readonly string[], addresses: readonly string[] = []): { arxiv: string[]; doi: string[] } {
   const arxiv = new Set<string>()
   const doi = new Set<string>()
-  for (const s of sources) {
+  const read = (s: string, dois: RegExp) => {
     arxivIdsOf(s, arxiv)
-    for (const m of s.matchAll(DOI)) {
+    for (const m of s.matchAll(dois)) {
       const d = doiOf(m[0].replace(DOI_TAIL, ''))
       if ('arxiv' in d) arxiv.add(d.arxiv)
       else doi.add(d.doi)
     }
+  }
+  for (const s of texts) read(s, DOI)
+  for (const a of addresses) {
+    const s = decoded(a)
+    if (s !== null) read(s, ADDRESS_DOI)
   }
   return { arxiv: [...arxiv].sort(), doi: [...doi].sort() }
 }

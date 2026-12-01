@@ -1,5 +1,5 @@
 {
- "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 63 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
+ "about": "The cite rule's golden input (packages/engine/tests/cite/golden.test.ts): 67 references and their records (Semantic Scholar's, and arXiv's where a record names `from`), all text of our own, one group a row of the rule. Its output's SHA-256 is CITE_RULE_DIGEST beside CITE_RULE (packages/engine/src/cite/rule.ts).",
  "withheld": [
   "ARXIV:2004.00015",
   "000000000000000000000000000000000000000f",
@@ -263,6 +263,34 @@
   {
    "unit": "000000000000000000000000000000000000000000000000000000000000003f",
    "text": "X. Yarrow. Seminar on automata. arXiv:cs/0601063."
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000040",
+   "text": "Z. Zander. Notes from the glassworks. Annals of Glass 3 (1999) 1-9.",
+   "urls": [
+    "https://doi.org/10.1000/1521-0064(199901)3:1%3C1::AID-GL64%3E3.0.CO;2-Z"
+   ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000041",
+   "text": "A. Aster. Lantern glass. Glass Notes 2 (2001).",
+   "urls": [
+    "https://example.org/%ZZ/10.1000/lamps.65"
+   ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000042",
+   "text": "B. Bramble. Reed pipes. Pipe Letters 1 (2002).",
+   "urls": [
+    "https://doi.org/10.1000/%2528reed%2529.66"
+   ]
+  },
+  {
+   "unit": "0000000000000000000000000000000000000000000000000000000000000043",
+   "text": "C. Clover. Weaving looms. Loom Letters 5 (2003).",
+   "urls": [
+    "http://example.org/doi/10.1000/looms.67%20http://example.org/pdf/looms67"
+   ]
   }
  ],
  "records": [
@@ -1704,6 +1732,91 @@
     {
      "authorId": null,
      "name": "Xan Yarrow"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003c",
+   "title": "Annealing Glass in Small Kilns",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1059,
+    "DOI": "10.1000/1521-0064(199901)3:1<1::AID-GL64>3.0.CO;2-Z"
+   },
+   "abstract": "An abstract of our own for Annealing Glass in Small Kilns.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Zed Zander"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003d",
+   "title": "Smoked Lamps of the North",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1060,
+    "DOI": "10.1000/lamps.65"
+   },
+   "abstract": "An abstract of our own for Smoked Lamps of the North.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Ann Aster"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003e",
+   "title": "Reed Pipes in Winter",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1061,
+    "DOI": "10.1000/%28reed%29.66"
+   },
+   "abstract": "An abstract of our own for Reed Pipes in Winter.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Bea Bramble"
+    }
+   ]
+  },
+  {
+   "paperId": "000000000000000000000000000000000000003f",
+   "title": "Willow Flutes by the Weir",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1062,
+    "DOI": "10.1000/(reed).66"
+   },
+   "abstract": "An abstract of our own for Willow Flutes by the Weir.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Bea Bramble"
+    }
+   ]
+  },
+  {
+   "paperId": "0000000000000000000000000000000000000040",
+   "title": "Looms of the Upper Valley",
+   "year": 2020,
+   "venue": "",
+   "externalIds": {
+    "CorpusId": 1063,
+    "DOI": "10.1000/looms.67"
+   },
+   "abstract": "An abstract of our own for Looms of the Upper Valley.",
+   "authors": [
+    {
+     "authorId": null,
+     "name": "Cal Clover"
     }
    ]
   }
