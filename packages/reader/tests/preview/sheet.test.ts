@@ -166,6 +166,22 @@ describe('the sheet', () => {
     await settle()
     expect(t.jumps).toEqual([{ side: 'left', dest: '"figure.1"', keyboard: true, origin: null }])
   })
+  // (Enter on a link as Firefox fires its click: no pointer, pointerType "", yet counted, detail 1; a finger's tap names its
+  // pointer. Measured 2026-12-01, Firefox 155)
+  it('Enter on a link whose sheet has nothing to show jumps as the keyboard’s in Firefox too (its click’s detail 1); a finger’s tap as the pointer’s', async () => {
+    const got: unknown[] = []
+    for (const pointerType of ['', 'touch']) {
+      const t = setUp({ empty: true })
+      t.fig.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType }))
+      await settle()
+      got.push(...t.jumps)
+      document.body.innerHTML = ''
+    }
+    expect(got).toEqual([
+      { side: 'left', dest: '"figure.1"', keyboard: true, origin: null },
+      { side: 'left', dest: '"figure.1"', keyboard: false, origin: null },
+    ])
+  })
   it('no search button while SEARCH_URL is null: a citation’s sheet has the go-to button alone too', async () => {
     const t = setUp()
     tap(t.cite)
