@@ -1,7 +1,8 @@
 // @readarxiv/translate: the translator contract, its adapters and the chain that falls back between them
 // (DESIGN §8). A host makes one chain, `chainOf(ports)`, and translates through it; a row is keyed
 // by `identityOf(translators)` besides unit id and target. A host that chooses among producers reads its translation policy
-// with `parsePolicy` (a stored one with `readPolicy`), gives its models' checks as `passing`, asks `plan` what to translate
+// with `parsePolicy` (a stored one with `readPolicy`; a refusal as data, `PolicyIssue`, worded by the host from its code),
+// gives its models' checks as `passing`, asks `plan` what to translate
 // next and `select` what to serve. A host that asks a language model
 // makes it with `llm` over its own fetch and a spend port its ledger answers, classifies a refusal with `refusalOf`,
 // picks a key with `pick` and judges a model's check with `checkOf`.
@@ -19,12 +20,18 @@ export {
   type Dropped,
   effectiveOf,
   type FreeEntry,
+  issueLineOf,
   type KeyEntry,
   type ModelCheck,
   type ModelEntry,
   POLICY_DEFAULTS,
+  POLICY_ISSUE_CODES,
   type Passing,
   type Policy,
+  type PolicyIssue,
+  type PolicyIssueCode,
+  type PolicyIssueParams,
+  type PolicyPath,
   PolicySchema,
   parsePolicy,
   type QuotaGroup,
