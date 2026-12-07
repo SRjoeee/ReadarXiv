@@ -260,8 +260,9 @@ export { LayoutRefusal } from './json.mjs'
   define them (PDF-READER §18.124), so that a file of 49 holds such a symbol as a placeholder row of its own (a reference's `\DJ`)
   and its marks round it; 51 (with PIPELINE 136): the source reader's cut, which this maker reads, reads a `\\` as the command
   with its star and its optional argument, a paper's macro of several prose arguments argument by argument, a command by what its
-  definition says and a parameter a body hands to a note as a note (PDF-READER §18.73, §18.75), so that a file of 50 holds such a
-  paper with its units, and the marks round them, as cut before */
+  definition says and a parameter a body hands to a note as a note (PDF-READER §18.73, §18.75), and the marking's probe asks TeX
+  about a paper's own redefinition of a kernel command whose body the kernel's table says reads nothing on, so that a file of 50
+  holds such a paper with its units, and the marks round them, as cut and asked before */
 export const LAYOUT = '51'
 /** the file's schema: 2 holds `names`; 3 `lineskip`; 4 PH_FLAG.JOINED and PH_FLAG.OUTSIDE; 5 a found placeholder's fill, its
  *  row's last number where its glyphs are not black (4 + 6 × n + 1: 0xRRGGBB, or MIXED_FILL), and `colours`, each colour
