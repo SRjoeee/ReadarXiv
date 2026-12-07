@@ -28,7 +28,8 @@ import {
 } from './arg-roles.ts'
 import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
-import { DECLARATION_WORDS, selectsArgument } from './tex-kernel.ts'
+import { takesNoArgument } from './tex-args.ts'
+import { DECLARATION_WORDS, MARKLESS_WORDS, selectsArgument } from './tex-kernel.ts'
 import type { Arg as RoleArg, ArgPaper, KeySet, Params } from './arg-roles.ts'
 
 // ---------------------------------------------------------------- the types of what the reader reads and makes
@@ -242,6 +243,17 @@ type Macro = {
   /** where its body ends the paragraph TeX is setting, at its top level (parEndsOf): before its prose argument, after it */
   parBefore?: true
   parAfter?: true
+  /** its prose parameters where its body sets SEVERAL, each once and in the order the call writes them (severalProse; no
+   *  `prose` then), and what the body sets between each two of them where it stands (resolveParEnds): a paragraph's end
+   *  (`parBetween`), a forced break (`breakBetween`), by gap */
+  proses?: number[]
+  parBetween?: boolean[]
+  breakBetween?: boolean[]
+  /** of those breaks, the ones at the body's own level, inside no group or environment of its: in an alignment's cell, its row's end */
+  breakTop?: boolean[]
+  /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
+   *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
+  note?: { n: number; by: string }
 }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
@@ -335,6 +347,8 @@ type ParamUse = {
   other: Set<number>
   typeset: Set<number>
   stored: Set<number>
+  /** those it hands to a note command (isNoteCommand) as the note's text, by the command */
+  note: Map<number, string>
   boxes: { reg: string; inner: ParamUse }[]
   shown: Set<string>
 }
@@ -541,6 +555,146 @@ const AUTHOR_KINDS: KeySet<string> = new Set(['author', 'affiliation'])
 /** whether a unit is of an author block (AUTHOR_KINDS): what the TeX path sets and keeps as one block, names and places alike */
 export const inAuthorBlock = (u: { kind?: string } | null | undefined): boolean => AUTHOR_KINDS.has(u?.kind)
 /**
+ * A call of a macro of several prose arguments (paperMacros' `proses`: the body sets each once, in the call's order, PDF-READER §18.73): each read
+ * as the one prose argument below is, a pair round it in the unit the call stands in or, where it holds a block or the body
+ * sets it in an environment of its own, a block of its own; and what the body sets between two of them where it stands: a
+ * paragraph's end ends the unit there (where callEndsParagraph reads one), a forced break is a break of the unit's text, a
+ * placeholder of no source (the call writes none). No mark stands between two arguments: a unit that begins inside the call
+ * (after a paragraph's end or a block) begins inside its argument's braces, walked from there, and must end at its closing
+ * brace (the last argument, or a paragraph's end or a block after it); a call whose unit would run on from inside one
+ * argument into the next stays one placeholder, as does a call any argument of which is no group. A body that sets words of
+ * its own is the call's expansion, below
+ * True where the call is read so (the walk goes on after it), false where it stays one placeholder
+ */
+function walkProses(
+  s: string,
+  i: number,
+  call: NonNullable<ReturnType<typeof macroArgs>>,
+  macro: Macro,
+  b: Builder,
+  ctx: Ctx,
+  endText: () => void,
+  endUnit: () => void,
+): boolean {
+  const proses = macro.proses!
+  const args = proses.map((n) => call.reqs[n - 1 - (macro.opt ? 1 : 0)])
+  const ends = !b.cellMode && b.within !== 'author' && PAR_UNITS.has(b.kind ?? 'para')
+  const block = args.map(
+    (a, k) =>
+      !!a?.group &&
+      (holdsBlock(s.slice(a.start + 1, a.end - 1)) ||
+        (proseInEnvironment(macro, proses[k]!) && !(b.cellMode && inGridCell(b, s, i)))),
+  )
+  const cut = args.map((_, k) => k > 0 && ends && !!macro.parBetween?.[k - 1])
+  const fresh = (k: number) => k > 0 && (cut[k]! || block[k - 1]!)
+  const last = args.length - 1
+  // (a break at the body's own level between two pairs of one unit, in an alignment's cell, ends the cell's row)
+  const rowEnd = (k: number) =>
+    k > 0 && !!macro.breakTop?.[k - 1] && !block[k] && !fresh(k) && b.cellMode && inGridCell(b, s, i)
+  if (
+    args.every((a) => a?.group) &&
+    args.every((_, k) => block[k] || !fresh(k) || k === last || cut[k + 1] || block[k + 1]) &&
+    !args.some((_, k) => rowEnd(k))
+  ) {
+    endText()
+    let at = i
+    for (const [k, arg] of args.entries()) {
+      const n = proses[k]!
+      if (cut[k]) endUnit()
+      else if (k > 0 && macro.breakBetween?.[k - 1] && b.cur) b.ph('', at, at, false, true)
+      if (block[k] || fresh(k)) {
+        if (block[k]) endUnit()
+        walk(s, arg!.start + 1, arg!.end - 1, b, ctx)
+        b.flush()
+        at = arg!.end
+        continue
+      }
+      const id = b.open(s.slice(at, arg!.start + 1), at, identityPair(macro, n))
+      walk(s, arg!.start + 1, arg!.end - 1, b, ctx)
+      // (the arguments after the last prose one, as the one prose argument's: tailGroups. An argument the next one's pair
+      // follows in the unit closes with no source, its brace the next pair's open, `}{`: an open of `{` alone is a bare group
+      // that carries nothing, written as its content (instrument passThroughOf), where TeX may open a paragraph of the call's
+      // (a `\\` under \centering), which nothing would then state)
+      const goesOn = k < last && !cut[k + 1] && !block[k + 1],
+        tails = k === last ? tailGroups(s, arg!.end, call.end) : null,
+        closeTo = goesOn ? arg!.end - 1 : k === last && !tails ? call.end : arg!.end
+      b.close(id, s.slice(arg!.end - 1, closeTo), closeTo)
+      for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
+      at = tails ? call.end : closeTo
+    }
+    return true
+  }
+  return false
+}
+/** the note commands: latex.ltx's \\footnote, \\footnotetext and \\thanks, whose text argument is a unit of its own */
+const isNoteCommand = (name: string) => name === 'footnote' || name === 'footnotetext' || name === 'thanks'
+/**
+ * A note's text (a call of a note command, isNoteCommand, from `i` to `e`, its text the group `req`; or a call of the paper's macro that hands its
+ * argument to one, paperMacros' `note`): a unit of its own, of kind footnote, rendered inside its paragraph's unit so the two
+ * ranges never overlap, and never the title's, even inside it (\\title{A\\thanks{Supported by B}}). `key`, a \\thanks's optional
+ * label (elsarticle's)
+ */
+function noteUnit(
+  s: string,
+  i: number,
+  e: number,
+  req: { start: number; end: number },
+  name: string,
+  key: string | null,
+  b: Builder,
+  ctx: Ctx,
+) {
+  const saved = b.kind,
+    parent = b.cur,
+    before = b.units.length
+  const title = b.title,
+    depth = b.depth
+  b.cur = null
+  b.kind = 'footnote'
+  b.title = false
+  b.depth = undefined
+  walk(s, req.start + 1, req.end - 1, b, ctx)
+  b.flush()
+  b.kind = saved
+  b.title = title
+  b.depth = depth
+  const made = b.units.length - before
+  // a \\thanks is the title's or an author's note wherever it is written (revtex takes it after \\author{…}): no
+  // mark, as frontNote gives the author block's
+  if (name === 'thanks') for (const u of b.units.slice(before)) u.front = true
+  // (the author block's where the source ties it there: inside an author command's argument, or a \\thanks on its own the
+  // paper's bindings attach to an author, its key elsarticle's optional label; a \\footnote on its own is the body's: tieNotes)
+  if (name !== 'footnotetext')
+    tieNotes(b.units.slice(before), name, key, b, name === 'thanks' || b.within === 'author' ? b.within : 'body')
+  b.cur = parent
+  if (parent && made === 1) {
+    const inner = b.units[b.units.length - 1]!
+    inner.nested = true
+    parent.pieces.push({ t: 'nested', pre: s.slice(i, inner.start), unit: inner, post: s.slice(inner.end, e) })
+    parent.end = e
+  } else if (parent && made === 0) {
+    parent.pieces.push(phPiece(s.slice(i, e)))
+    parent.end = e
+  } else if (parent) b.flush() // a footnote of several paragraphs: the paragraph ends before it
+}
+/** a call of the paper's macro that hands its argument to a note command (paperMacros' `note`): its argument the note's text,
+ *  a unit of its own (noteUnit); false where the argument is no group (the call read as before) */
+function noteCall(
+  s: string,
+  i: number,
+  call: NonNullable<ReturnType<typeof macroArgs>>,
+  macro: Macro,
+  b: Builder,
+  ctx: Ctx,
+  endText: () => void,
+): boolean {
+  const arg = call.reqs[macro.note!.n - 1 - (macro.opt ? 1 : 0)]
+  if (!arg?.group) return false
+  endText()
+  noteUnit(s, i, call.end, arg, macro.note!.by, null, b, ctx)
+  return true
+}
+/**
  * The author block a note is tied to by the source (PDF-READER §18.71: text the paper's code ties to the author
  * block follows the names option both ways; a region of its own is body text): a note's unit gets `of: 'author'` where (1) it
  * is written inside the argument of a command the role table names `author` (FRONT_ROLES, LaTeXML's bindings: \\author, \\affil,
@@ -711,90 +865,10 @@ const CONTENT_BOX = new Map([
   ['leftline', 1],
   ['rightline', 1],
 ])
-/** declarations that take no argument: a brace group after one is a group of its own, never its argument. Taken for
- *  \\centering's argument, the {\\small …} a table sat in stayed untranslated whole (five of 2608.05876's eight
- *  tables). The rules take an optional width alone (\\toprule[1pt]). Their definitions: latex.ltx's \\centering,
- *  \\raggedright, \\raggedleft, \\normalfont, \\rmfamily, \\sffamily, \\ttfamily, \\bfseries, \\mdseries, \\itshape, \\upshape,
- *  \\slshape, \\scshape, \\em, \\normalsize, \\selectfont, \\smallskip, \\medskip, \\bigskip, \\newline, \\clearpage, \\newpage,
- *  \\cleardoublepage, \\hline, \\protect, \\leavevmode, \\strut, \\null, \\quad, \\qquad, \\enspace, \\thinspace, \\nobreak,
- *  \\allowbreak, \\sloppy, \\fussy; size10.clo's \\small … \\Huge; article.cls's \\bf, \\it, \\rm, \\sf, \\tt, \\sc, \\sl,
- *  \\newblock, \\maketitle, \\appendix; booktabs.sty's \\toprule, \\midrule, \\bottomrule; array.sty's \\arraybackslash;
- *  IEEEtran.bst's \\BIBentryALTinterwordspacing and \\BIBentrySTDinterwordspacing; TeX's primitives \\noindent, \\indent,
- *  \\hfill, \\vfill, \\hfil, \\vfil, \\relax, \\ignorespaces, \\unskip */
-const NO_ARGS = new Set([
-  'centering',
-  'raggedright',
-  'raggedleft',
-  'noindent',
-  'indent',
-  'normalfont',
-  'rmfamily',
-  'sffamily',
-  'ttfamily',
-  'bfseries',
-  'mdseries',
-  'itshape',
-  'upshape',
-  'slshape',
-  'scshape',
-  'em',
-  'bf',
-  'it',
-  'rm',
-  'sf',
-  'tt',
-  'sc',
-  'sl',
-  'normalsize',
-  'small',
-  'footnotesize',
-  'scriptsize',
-  'tiny',
-  'large',
-  'Large',
-  'LARGE',
-  'huge',
-  'Huge',
-  'selectfont',
-  'smallskip',
-  'medskip',
-  'bigskip',
-  'newblock',
-  'BIBentryALTinterwordspacing',
-  'BIBentrySTDinterwordspacing',
-  'hfill',
-  'vfill',
-  'hfil',
-  'vfil',
-  'newline',
-  'clearpage',
-  'newpage',
-  'cleardoublepage',
-  'maketitle',
-  'appendix',
-  'toprule',
-  'midrule',
-  'bottomrule',
-  'hline',
-  'arraybackslash',
-  'protect',
-  'relax',
-  'leavevmode',
-  'strut',
-  'null',
-  'quad',
-  'qquad',
-  'enspace',
-  'thinspace',
-  'nobreak',
-  'allowbreak',
-  'sloppy',
-  'fussy',
-  'ignorespaces',
-  'unskip',
-])
-/** NO_ARGS by its exported name: the layout marks take a placeholder of one for one that sets no ink (marks.ts INVISIBLE) */
-export const NO_ARG_COMMANDS = NO_ARGS
+/** the commands of no argument a placeholder of which the marking gives no mark (marks.ts INVISIBLE), by the name the engine
+ *  exports: LaTeX's declarations that set no ink (tex-kernel.ts DECLARATION_WORDS) and the spacing, break and page commands of
+ *  MARKLESS_WORDS. Whether a command takes an argument is tex-args.ts's (takesNoArgument) */
+export const NO_ARG_COMMANDS: ReadonlySet<string> = new Set([...DECLARATION_WORDS, ...MARKLESS_WORDS])
 /** booktabs.sty's rules, which take an optional width alone */
 const OPT_ONLY = new Set(['toprule', 'midrule', 'bottomrule'])
 /** the math environments: latex.ltx's equation, eqnarray, math and displaymath; amsmath.sty's align, alignat, gather,
@@ -2309,6 +2383,7 @@ const freshUse = (): ParamUse => ({
   other: new Set(),
   typeset: new Set(),
   stored: new Set(),
+  note: new Map(),
   boxes: [],
   shown: new Set(),
 })
@@ -2390,7 +2465,7 @@ function paramUse(
       continue
     }
     const { name, end } = commandAt(s, i)
-    if (NO_ARGS.has(name) || !/^[A-Za-z@]+$/.test(name)) {
+    if (takesNoArgument(name) || !/^[A-Za-z@]+$/.test(name)) {
       i = end
       continue
     }
@@ -2456,15 +2531,30 @@ function paramUse(
           : definer
             ? args.at(-1)
             : null
-    for (const a of args)
+    // (a running head's text is stored, the kernel's marks the page's head reads, and set on the pages after, not where the call
+    // stands: no text at the call, as the walk keeps a direct call (RUNNING_HEADS) and as the role table has every other kernel
+    // command that stores its argument — \\title, \\addcontentsline, \\label, \\mark: no text role)
+    const stored = RUNNING_HEADS.has(name)
+    // (a note command's text is the note's, a unit of its own where the call stands as the direct call's: no prose of the body's,
+    // but its `note`, the companion of §18.73's reading of a command by its definition)
+    const noteArg = isNoteCommand(name) ? (name === 'footnotetext' ? reqs.at(-1) : reqs[0]) : undefined
+    for (const a of args) {
+      if (a === noteArg && textual && !stored) {
+        const inner = throughBoxes(paramUse(s, a.start + 1, a.end - 1, true, freshUse(), storing))
+        for (const n of inner.text) use.note.set(n, name)
+        for (const n of inner.other) use.other.add(n)
+        for (const [n, by] of inner.note) use.note.set(n, by)
+        continue
+      }
       paramUse(
         s,
         a.start + 1,
         a.end - 1,
-        textual && (a === prose || (!!known && (a.role === 't' || a.role === 'c'))),
+        textual && !stored && (a === prose || (!!known && (a.role === 't' || a.role === 'c'))),
         use,
         storing || (definer && a === prose),
       )
+    }
     // a command the table does not know reads what follows as its arguments, up to delimiters only its definition gives:
     // a parameter in the run of tokens right after it is handed to it (acmart.cls's \\ccsdesc{…} =
     // \\ccsdesc@parse#1~#2~~…, whose #2 goes into a \\csname: marked, it stopped TeX six times in 2608.09189)
@@ -2486,12 +2576,18 @@ function paramUse(
  * The paper's own macros, by name: `params` they take and `opt` whether the first is optional, as \\newcommand (or \\def)
  * declares them, and `prose`, which one they typeset as prose, when one does. \\newcommand{\\nosection}[1]{\\vspace{3pt}
  * \\noindent\\textbf{#1}} gives the run-in headings of 2608.06007, and as any command the paper defines its argument
- * stayed in English, the heading's words with it. A macro with two such arguments has no `prose`: an engine that swapped
- * them would swap the arguments. The count alone matters too: TeX takes a token for an argument without braces
- * (\\inline{\\onenode x}, 2608.12096), and translated, the x became a character pdfTeX could not take
+ * stayed in English, the heading's words with it. A macro with several such arguments has no `prose`; where its body sets each
+ * of them once and in the order the call writes them, they are its `proses` (severalProse, PDF-READER §18.73), each read as a
+ * `prose` argument is; any other such macro's call stays one placeholder. The count alone matters too: TeX takes a token for an
+ * argument without braces (\\inline{\\onenode x}, 2608.12096), and translated, the x became a character pdfTeX could not take
  */
 function paperMacros(files: readonly { file: string; text: string }[], scan: ParScan = {}) {
   const out = new Map<string, Macro>()
+  // (each definition's several prose arguments, by name: a macro the files define more than once, under a class's options or
+  // otherwise, has the reading only where every definition gives the same, PDF-READER §18.73)
+  const several = new Map<string, Set<string>>()
+  const saw = (name: string, proses: number[] | null) =>
+    several.set(name, (several.get(name) ?? new Set()).add(proses ? proses.join() : ''))
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
   for (const { file, text: t } of files)
@@ -2521,15 +2617,34 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       // follows a call is the body's arguments, not known here
       if (!params && readsOn(t.slice(k + 1, e - 1))) {
         out.delete(name)
+        saw(name, null)
         continue
       }
       const use = throughBoxes(paramUse(t, k + 1, e - 1))
-      const prose = [...use.text].filter((n) => n <= params && !use.other.has(n) && !(opt && n === 1))
+      // (a parameter it hands to a note command and sets nowhere else where it stands (stored by a definition too, as a class's
+      // corresponding author is) is that note's text: no prose of the call's, and where it is the body's one such parameter and
+      // the body sets no prose, the call's note, isNoteCommand; beside prose, the call one placeholder, as a body of two prose
+      // parameters was)
+      const notes = [...use.note.keys()].filter(
+        (n) => n <= params && !use.other.has(n) && !use.typeset.has(n) && !(opt && n === 1),
+      )
+      const texts = [...use.text].filter(
+        (n) => n <= params && !use.other.has(n) && !notes.includes(n) && !(opt && n === 1),
+      )
+      const prose = notes.length ? [] : texts
+      const note = notes.length === 1 && !texts.length ? { n: notes[0]!, by: use.note.get(notes[0]!)! } : null
       // one that only stores its prose (\\def\\@copyrightclause{#1}: ceurart's, set on the first page and in the PDF's
       // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
       // marked where it was called, left a translation's leading on every page after it)
       const p0 = prose.length === 1 ? prose[0] : undefined
+      // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
+      // its groups': none)
+      const proses =
+        prose.length > 1 && !prose.some((n) => use.stored.has(n)) && (m[1] || /^(?:#\d)*$/.test(m[6]!))
+          ? severalProse(t.slice(k + 1, e - 1), prose)
+          : null
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
+      saw(name, proses)
       out.set(name, {
         params,
         opt,
@@ -2539,7 +2654,15 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(p0 && use.stored.has(p0) && !use.typeset.has(p0) ? { stores: true } : {}),
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
+        ...(proses ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses) } : {}),
+        ...(note ? { note } : {}),
       })
+    }
+  for (const [name, m] of out)
+    if (m.proses && several.get(name)!.size > 1) {
+      delete m.proses
+      delete m.breakBetween
+      delete m.breakTop
     }
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
@@ -2580,6 +2703,71 @@ function parNamesOf(texts: readonly string[], scan: ParScan, defined: ReadonlyMa
   }
   for (const n of other) out.delete(n)
   return out
+}
+/**
+ * A macro's prose parameters (`prose`, paramUse's: two or more) where its body sets each of them once and in the order the call
+ * writes them (their numbers' order): those numbers in that order, else null. A parameter the body names twice is set twice (or
+ * handed elsewhere once more), and a body that sets them in another order sets the call's text in another order than the call
+ * writes it: each such call stays one placeholder (PDF-READER §18.73)
+ */
+function severalProse(def: string, prose: readonly number[]): number[] | null {
+  const t = uncommented(def)
+  // (a body that sets an alignment's tab, `&`, sets cells, which no unit's reading takes: \\newcommand{\\both}[2]{#1 & #2\\\\})
+  if (/(?<!\\)&/.test(t)) return null
+  const at = (n: number) => [...t.matchAll(new RegExp(`#${n}(?!\\d)`, 'g'))].map((m) => m.index)
+  const ordered = [...prose].sort((a, b) => a - b)
+  const uses = ordered.map(at)
+  if (uses.some((u) => u.length !== 1)) return null
+  return uses.every((u, k) => k === 0 || u[0]! > uses[k - 1]![0]!) ? ordered : null
+}
+/**
+ * Whether the body sets a forced break (LaTeX's `\\\\`, \\newline) between each two of its prose parameters (`proses`, in order):
+ * one in the stretch between them, at the level the stretch reaches down to (`{\\bfseries #1}\\\\{\\small #2}`, a box's
+ * `\\makecell{#1\\\\#2}`), not inside a group opened and closed within it (`#1\\mbox{a\\\\b}#2`), a formula's or a definition's;
+ * and whether that break stands at the body's own level, in no group or environment of the body's (`#1\\\\#2`, not the makecell's)
+ */
+function breaksBetween(def: string, proses: readonly number[]): { breakBetween: boolean[]; breakTop: boolean[] } {
+  const t = uncommented(def)
+  const pos = proses.map((n) => new RegExp(`#${n}(?!\\d)`).exec(t)!.index)
+  // (the body's own level at an index: its groups and environments open there)
+  const levelAt = (to: number) => {
+    let n = 0
+    for (let i = 0; i < to; i++) {
+      if (t[i] === '{') n++
+      else if (t[i] === '}') n--
+      else if (t[i] === '\\') {
+        const { name, end } = commandAt(t, i)
+        if (name === 'begin') n++
+        else if (name === 'end') n--
+        i = end - 1
+      }
+    }
+    return n
+  }
+  const breakBetween: boolean[] = [],
+    breakTop: boolean[] = []
+  for (const [k, to] of pos.slice(1).entries()) {
+    let depth = 0,
+      low = 0,
+      at = -1
+    for (let i = pos[k]! + 2; i < to && at < 0; i++) {
+      const c = t[i]
+      if (c === '$') {
+        const e = mathEnd(t, i)
+        if (e < 0 || e > to) break
+        i = e - 1
+      } else if (c === '{') depth++
+      else if (c === '}') low = Math.min(low, --depth)
+      else if (c === '\\') {
+        const { name, end } = commandAt(t, i)
+        if (depth === low && (name === '\\' || name === 'newline')) at = i
+        i = end - 1
+      }
+    }
+    breakBetween.push(at >= 0)
+    breakTop.push(at >= 0 && levelAt(at) === 0)
+  }
+  return { breakBetween, breakTop }
 }
 /**
  * LaTeX's commands that end the paragraph TeX is setting besides \par and TeX's vertical commands: \endgraf (LaTeX's name for
@@ -2653,7 +2841,7 @@ function parEndsOf(
       }
       i = cmd.end - 1
       // (a group after a command of no argument, `\noindent{\bfseries #1\par}`, is bare)
-      afterCommand = !NO_ARGS.has(cmd.name) && !PAR_COMMANDS.has(cmd.name)
+      afterCommand = !takesNoArgument(cmd.name) && !PAR_COMMANDS.has(cmd.name)
       continue
     }
     if (c === '\\') {
@@ -2694,7 +2882,11 @@ function resolveParEnds(macros: Map<string, Macro>, names: ReadonlySet<string>, 
       if (!found.length) continue
       const at = found.map((f) => f.at)
       const t = uncommented(m.def)
-      const uses = m.prose ? [...t.matchAll(new RegExp(`#${m.prose}(?!\\d)`, 'g'))].map((x) => x.index) : []
+      // (several prose parameters, `proses`: each set once, in order; a paragraph's end between two of them ends the unit there)
+      const uses = (m.proses ?? (m.prose ? [m.prose] : [])).flatMap((n) =>
+        [...t.matchAll(new RegExp(`#${n}(?!\\d)`, 'g'))].map((x) => x.index),
+      )
+      if (m.proses) m.parBetween = uses.slice(1).map((u, k) => at.some((a) => a > uses[k]! && a < u))
       // (a macro of no prose: its body's own first and last commands decide, the call one element)
       const lead = /^\s*/.exec(t)![0].length,
         tail = t.trimEnd().length
@@ -3149,7 +3341,7 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
  * \\strangechapter{$\\infty$}{The End of Training}: the chapter's title is the group after the call, which the walk took
  * for a paragraph of its own, and its line probe, written before the unit, came between \\chapter and its title: \\chapter
  * took \\axtlines for the title, and the book of 471 pages stopped TeX. Null where the body ends otherwise, in a
- * declaration that takes no argument (NO_ARGS), or in a command's operand, which TeX does not run (\\string\\section)
+ * declaration that takes no argument (takesNoArgument), or in a command's operand, which TeX does not run (\\string\\section)
  */
 function tailOf(body: string) {
   const t = uncommented(body).trimEnd()
@@ -3164,7 +3356,7 @@ function tailOf(body: string) {
     at[k] !== undefined && t[at[k]] === '\\' && isLetter(t[at[k] + 1] ?? '') ? commandAt(t, at[k]).name : null
   const n = at.length - 1,
     name = word(n)
-  if (!name || NO_ARGS.has(name)) return null
+  if (!name || takesNoArgument(name)) return null
   // one an operand of the command before it, which TeX does not run: \\string\\section, \\let\\saved\\section,
   // \\let\\saved=\\section, \\def\\section…
   const before = t[at[n - 1] ?? -1] === '=' ? n - 2 : n - 1
@@ -3242,8 +3434,9 @@ const SECOND_OPERAND_OF: NameSet = new Set([
 ])
 /** whether a macro body ends where something after a call goes on being read: in a command whose arguments it does not
  *  all give (by the role table), in one the table does not know, after a bracket (\\includegraphics[…]), or with a
- *  look ahead anywhere in it */
-function readsOn(body: string) {
+ *  look ahead anywhere in it. A last command that takes no argument (takesNoArgument; `kernel`, the judgment
+ *  tex-args-make.mjs builds the kernel's part of that table by) ends it */
+export function readsOn(body: string, kernel?: (name: string) => boolean) {
   // (latex.ltx's \@ifnextchar, \@ifstar, \kernel@ifnextchar, \@ifnch, \@testopt, \@protected@testopt, \@dblarg,
   // \IfBooleanTF, \NewDocumentCommand; TeX's \futurelet, \afterassignment, \expandafter, \csname)
   if (
@@ -3253,7 +3446,10 @@ function readsOn(body: string) {
   )
     return true
   const t = uncommented(body).trimEnd()
-  if (!t || /\\[A-Za-z@]+\*?$|\]$|#\d$|\\$/.test(t)) return !!t && !/^[^\\]*$/.test(t)
+  // (a body that ends in a control word may read on, but where the reader's own table says that word takes nothing: given, the
+  // kernel's table as tex-args-make.mjs builds it, whose bodies end in the kernel's own commands and registers)
+  const tail = kernel ? /(?<!\\)\\([A-Za-z@]+)$/.exec(t) : null
+  if (!t || (!(tail && kernel!(tail[1]!)) && /\\[A-Za-z@]+\*?$|\]$|#\d$|\\$/.test(t))) return !!t && !/^[^\\]*$/.test(t)
   // the last command at the body's top level, and whether the text goes on after its arguments
   let last = -1,
     depth = 0
@@ -3268,7 +3464,7 @@ function readsOn(body: string) {
   }
   if (last < 0) return false
   const { name, end } = commandAt(t, last)
-  if (NO_ARGS.has(name)) return false
+  if ((kernel ?? takesNoArgument)(name)) return false
   const params = paperParams(name, paper)
   if (!params) return !/[^\s{}]/.test(t.slice(argsAfter(t, end).end))
   const r = readArgs(t, end, params)
@@ -3412,11 +3608,11 @@ function tableArgsEnd(s: string, afterBegin: number, bodyEnd: number, env: strin
  *  the walk reads the same environment written in place (every environment but math ends the text before it), so the call's
  *  argument is a block of its own. The environment's own arguments are not its content (environmentParams, as paramUse reads
  *  them). Walked as a pair inside the paragraph, 2610.37818v1's five \\fdpanel{width}{image}{label} calls, each a minipage,
- *  made one paragraph of five boxes' labels */
-function proseInEnvironment(macro: Macro): boolean {
-  if (macro.prose === undefined) return false
+ *  made one paragraph of five boxes' labels. `prose`: the parameter asked of (one of a macro's `proses`) */
+function proseInEnvironment(macro: Macro, prose = macro.prose): boolean {
+  if (prose === undefined) return false
   const def = uncommented(macro.def),
-    param = new RegExp(`#${macro.prose}(?!\\d)`)
+    param = new RegExp(`#${prose}(?!\\d)`)
   for (const m of def.matchAll(/\\begin\s*\{([^}]+)\}/g)) {
     const env = m[1]!.trim()
     if (MATH_ENVS.test(env)) continue
@@ -5141,7 +5337,7 @@ const FRONT_ROW = /^(?:\\|newline|tabularnewline|cr|crcr)$/
  *  between institutes */
 const FRONT_AND = /^(?:and|And|AND)$/
 /** what may stand before a row's first text and is none of it: white space, a comment, a group's opening, a declaration of no
- *  argument (\\small, \\it: NO_ARGS), a space of TeX's, a \\vspace or an \\hspace */
+ *  argument (\\small, \\it: takesNoArgument), a space of TeX's, a \\vspace or an \\hspace */
 const ROW_LEAD =
   /^(?:\s+|%[^\n]*(?:\n|$)|\{|\\(?:vspace|hspace|vskip)\*?\s*\{[^{}]*\}|\\[,;:! ]|\\([A-Za-z@]+)(?![A-Za-z@]))/
 /** an affiliation's mark opening a row (a numbered list of places, `$^1$University of X`): a superscript, IEEEtran's
@@ -5163,7 +5359,7 @@ function rowText(src: string) {
   for (;;) {
     const m = ROW_LEAD.exec(t)
     // (a row's box, FRONT_BOXES, and its brace taken off as what stands before the text: `\\centerline{$^*$equal …` opens with its mark)
-    if (!m || (m[1] !== undefined && !NO_ARGS.has(m[1]) && !FRONT_BOXES.has(m[1]))) break
+    if (!m || (m[1] !== undefined && !takesNoArgument(m[1]) && !FRONT_BOXES.has(m[1]))) break
     t = t.slice(m[0].length)
   }
   return t
@@ -6525,49 +6721,11 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         continue
       }
       const saved = b.kind
-      if (name === 'footnote' || name === 'footnotetext' || name === 'thanks') {
+      if (isNoteCommand(name)) {
         // the footnote's text is a unit of its own, rendered inside its paragraph's unit so the two ranges never overlap
         endText()
-        const parent = b.cur,
-          before = b.units.length
-        // …and never the title, even inside it: \title{A\thanks{Supported by B}}
-        const title = b.title,
-          depth = b.depth
-        b.cur = null
-        b.kind = 'footnote'
-        b.title = false
-        b.depth = undefined
-        walk(s, req.start + 1, req.end - 1, b, ctx)
-        b.flush()
-        b.kind = saved
-        b.title = title
-        b.depth = depth
-        const made = b.units.length - before
-        // a \\thanks is the title's or an author's note wherever it is written (revtex takes it after \\author{…}): no
-        // mark, as frontNote gives the author block's
-        if (name === 'thanks') for (const u of b.units.slice(before)) u.front = true
-        // (the author block's where the source ties it there: inside an author command's argument, or a \\thanks on its own the
-        // paper's bindings attach to an author, its key elsarticle's optional label; a \\footnote on its own is the body's: tieNotes)
-        if (name !== 'footnotetext') {
-          const opt = name === 'thanks' ? args.find((a) => a.kind === 'opt') : undefined
-          tieNotes(
-            b.units.slice(before),
-            name,
-            opt ? s.slice(opt.start + 1, opt.end - 1).trim() : null,
-            b,
-            name === 'thanks' || b.within === 'author' ? b.within : 'body',
-          )
-        }
-        b.cur = parent
-        if (parent && made === 1) {
-          const inner = b.units[b.units.length - 1]!
-          inner.nested = true
-          parent.pieces.push({ t: 'nested', pre: s.slice(i, inner.start), unit: inner, post: s.slice(inner.end, e) })
-          parent.end = e
-        } else if (parent && made === 0) {
-          parent.pieces.push(phPiece(s.slice(i, e)))
-          parent.end = e
-        } else if (parent) b.flush() // a footnote of several paragraphs: the paragraph ends before it
+        const opt = name === 'thanks' ? args.find((a) => a.kind === 'opt') : undefined
+        noteUnit(s, i, e, req, name, opt ? s.slice(opt.start + 1, opt.end - 1).trim() : null, b, ctx)
         i = e
         continue
       }
@@ -6761,8 +6919,22 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         continue
       }
     }
-    if (call && macro.prose) {
-      const arg = call.reqs[macro.prose - 1 - (macro.opt ? 1 : 0)]
+    // a macro that hands its argument to a note command (paperMacros' `note`): the argument the note's text, a unit of its own
+    // where the call stands, as the direct call's (noteUnit); read as prose, it was a pair inside the paragraph at the call, the
+    // note's text translated where TeX sets none of it
+    if (call && macro.note && noteCall(s, i, call, macro, b, ctx, endText)) {
+      i = call.end
+      goOn(macro, call, i)
+      continue
+    }
+    // several prose arguments, each read as the one prose argument is (walkProses, PDF-READER §18.73)
+    if (call && macro.proses && !setsWords(macro) && walkProses(s, i, call, macro, b, ctx, endText, endUnit)) {
+      i = call.end
+      goOn(macro, call, i)
+      continue
+    }
+    if (call && (macro.prose || macro.proses)) {
+      const arg = macro.prose ? call.reqs[macro.prose - 1 - (macro.opt ? 1 : 0)] : undefined
       if (arg?.group && macro.stores) {
         endUnit()
         const before = b.units.length,
@@ -6790,7 +6962,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       // call is its expansion, text whose source is the call (expandedText), or where the body is more than text, the
       // call one placeholder. As a pair around its argument, the translator was sent "(4--6)" for "(Notebook 4--Notebook
       // 6)" (2610.21547's eleven units)
-      if (arg && !macro.then && setsWords(macro)) {
+      if ((arg || macro.proses) && !macro.then && setsWords(macro)) {
         // (a macro inside its own expansion, or expansions nested past a few levels — a recursive call in a branch TeX never
         // takes, \\a calling \\b calling \\a —, and any failure of the expansion leave the call one placeholder; a failed
         // allocation is the paper's)
@@ -6809,13 +6981,16 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
             text = null
           }
         }
-        // (the pair's id spent as the pair's was: the pairs after it keep theirs, and their units their hashes)
-        endText()
-        b.pairId++
-        if (text) b.letter(text, s.slice(i, call.end), i, call.end)
-        else b.ph(s.slice(i, call.end), i, call.end)
-        i = call.end
-        continue
+        // (the pair's id spent as the pair's was: the pairs after it keep theirs, and their units their hashes. Several prose
+        // arguments were never a pair: no id spent, and a call no text expands stays the one placeholder it was, below)
+        if (arg || text) {
+          endText()
+          if (arg) b.pairId++
+          if (text) b.letter(text, s.slice(i, call.end), i, call.end)
+          else b.ph(s.slice(i, call.end), i, call.end)
+          i = call.end
+          continue
+        }
       }
       if (arg?.group) {
         // an argument that holds paragraphs, a figure or a proof (\\techreport{…}, \\revised{…} around whole passages), or
@@ -6836,7 +7011,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         }
         endText()
         // (a macro that prints its argument between marks: the marks text, wrapOf)
-        const marks = wrapOf(macro, macro.prose)
+        const marks = wrapOf(macro, macro.prose!)
         if (marks) {
           i = withMarks(s, i, arg.start + 1, arg.end - 1, call.end, marks, b, ctx)
           goOn(macro, call, i)
@@ -7016,7 +7191,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         if (c0 > 0 && c0 < to) from = c0 + 1
       }
     }
-    let args = !/^[A-Za-z@]+$/.test(name) || NO_ARGS.has(name) ? null : commandArgs(s, from, name, to)
+    let args = !/^[A-Za-z@]+$/.test(name) || takesNoArgument(name) ? null : commandArgs(s, from, name, to)
     // (a conditional TeX reads as a macro's arguments: its branches as the walk reads them in a dry run (probeConditional). The
     // one branch that holds words is walked alone, the call's source and its other branch kept with its pair's open or close —
     // so no unit's start mark falls between two of its arguments, where an empty branch's pair would end the unit's head; where
@@ -7088,23 +7263,24 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     }
     let { end: e } = !/^[A-Za-z@]+$/.test(name)
       ? { end }
-      : NO_ARGS.has(name)
+      : takesNoArgument(name)
         ? optsAfter(s, from, OPT_ONLY.has(name))
         : args!
-    // an empty group after a command the table knows ends its name, and goes with it (\\LaTeX{} is)
-    if (args?.known) {
+    // an empty group after a command the table knows, or after one that takes no argument (takesNoArgument), ends its name and
+    // goes with it (\\LaTeX{}, \\ddag{}, \\fi{}): TeX's own way of ending a control word before a letter, no group of text
+    if (args?.known || (args === null && /^[A-Za-z@]+$/.test(name))) {
       const k = skipSpaces(s, e)
       if (s.startsWith('{}', k) && k + 2 <= to) e = k + 2
     }
     // TeX's own assignment and glue syntax belongs to the command: \looseness=-1, \parindent=0pt, \vskip 3pt plus 1fil,
     // \penalty-100 — to a register or a primitive that reads a value, never to a declaration that takes no argument
-    // (NO_ARGS) or a command the table knows takes no parameter: `{\bfseries 100}`, `\noindent 38 papers` and `\noindent
+    // (takesNoArgument) or a command the table knows takes no parameter: `{\bfseries 100}`, `\noindent 38 papers` and `\noindent
     // = 40` set their digits, which a placeholder took out of the text (2610.19159's tables and lists), and `\S4 in` its
     // section number and the word after it, read as a length in inches (2608.15334; 2608.30730's `\textyen 45 in`)
     if (
       e === end &&
       /^[A-Za-z@]+$/.test(name) &&
-      !NO_ARGS.has(name) &&
+      !takesNoArgument(name) &&
       !(args?.known && paperParams(name, paper)?.length === 0)
     ) {
       const m = s.slice(e, Math.min(to, e + 120)).match(name === 'hrule' || name === 'vrule' ? RULE_SPEC : ASSIGNMENT)
@@ -8977,14 +9153,18 @@ const MULTICOLUMN = /^\\multicolumn(?![A-Za-z@])/
 function cellBox(pieces: readonly SourcePiece<WalkFile>[], at: number): number {
   const open: number[] = []
   let common: number[] | null = null,
-    enclosing: number[] = []
+    enclosing: number[] = [],
+    closed = -1
   for (let k = 0; k < pieces.length; k++) {
     const p = pieces[k]!
     if (k === at) enclosing = [...open]
     if (p.t === 'open') open.push(MULTICOLUMN.test(p.src) ? -1 : k)
-    else if (p.t === 'close') open.pop()
+    else if (p.t === 'close') closed = open.pop() ?? -1
     else if (forcedBreak(p)) {
+      // (a break of no source, the one a paper's macro sets between two of its prose arguments: inside the call, whose first
+      // argument's pair, the group closed right before it, opens with the call)
       const groups = open.filter((o) => o >= 0)
+      if (!groups.length && p.src === '' && pieces[k - 1]?.t === 'close' && closed >= 0) groups.push(closed)
       if (!groups.length) return -1
       // (the groups open at every break so far: the common head of their stacks)
       let n = 0

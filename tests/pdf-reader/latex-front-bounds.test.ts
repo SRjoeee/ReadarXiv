@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import * as NOW from '../../packages/engine/src/source/latex-front.ts'
+import { takesNoArgument } from '../../packages/engine/src/source/tex-args.ts'
 import * as BEFORE from './helpers/latex-front-before.mjs'
 
 type Module = typeof BEFORE
@@ -196,6 +197,10 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
   }
 }
 
+/** a command that takes no argument by its definition, not by the module before's hand list (its 70 names, which the engine
+ *  exports as NO_ARG_COMMANDS), followed by a group of its own */
+const movedByDefinition = (t: string) =>
+  [...t.matchAll(/\\([A-Za-z@]+)\s*\{(?!\})/g)].some((m) => takesNoArgument(m[1]!) && !NOW.NO_ARG_COMMANDS.has(m[1]!))
 const doc = (preamble: string, body: string) => `\\documentclass{article}\n${preamble}\n\\begin{document}\n${body}\n\\end{document}\n`
 
 describe('loadProject and what reads its units', () => {
@@ -241,7 +246,13 @@ describe('loadProject and what reads its units', () => {
         files['part.tex'] = part
       }
       const latin = r.next() < 0.15 ? ['main.tex'] : []
-      same(project(files, latin), `seeded ${n}`, r.next() < 0.5)
+      const tables = r.next() < 0.5
+      // (one reading moved since that module, by design: a command that takes no argument by its definition (tex-args.ts), the
+      // module before's hand list aside, takes no group after it, where that module read every adjacent group as the argument of
+      // a command the role table does not know (`\\iftrue Kept words\\fi{\\bfseries bold group}`: the group's words were the
+      // \\fi's, PDF-READER §18.73); a project that writes one is not held to it)
+      if (Object.values(files).some(movedByDefinition)) continue
+      same(project(files, latin), `seeded ${n}`, tables)
     }
   })
 
