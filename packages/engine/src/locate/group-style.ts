@@ -32,9 +32,9 @@
 // move an `\emph`'s markers to the end, empty: 2501.14787v1's `\emph{\href{…}{…}}`, whose fill the \emph alone stated was
 // drawn on nothing). A group's face likewise, read off its own text alone: a group whose command names no face (a link, a
 // colour piece, a paper's macro, a bare group) where its face is not the face around it, or not the unit's own; a group whose
-// command names one (the group table's: `\emph{`, `\textbf{`, `{\em …}`) only where its own text's glyphs are not set in the
-// face its name sets on the face around it (latex.ltx's meaning, which the typesetter applies by the name where nothing is
-// stated: packages/typeset breaker/tokens.ts STYLE_CMDS): ulem.sty's `\emph` (`\ULforem`, its default: `\emph` is `\uline`)
+// command names one (the group table's: `\emph{`, `\textbf{`, `{\em …}`) only where its own text's glyphs are set in the very
+// font of the text around it and so not in the face its name sets on the face around it (latex.ltx's meaning, which the
+// typesetter applies by the name where nothing is stated: packages/typeset breaker/tokens.ts STYLE_CMDS): ulem.sty's `\emph` (`\ULforem`, its default: `\emph` is `\uline`)
 // sets its text upright and underlined, and was drawn italic (2611.27116v1 p12's venues). A stated face is the face its
 // glyphs are set in, which the typesetter takes instead of the name's (never on top of it: `{\em …}` stated italic and then
 // turned by its toggle would be upright). Votes of glyphs and inequalities, no threshold.
@@ -474,6 +474,16 @@ export function groupStyleOf(
     const out = faceAt(face.up[u] as number)
     return sp && namesFace(sp.style) && out !== undefined ? faceByName(sp.style, opening[u], out) : out
   }
+  /** the font a scope's own text is set in (the most of its glyphs'); a scope of no text of its own, the font around it where
+   *  it names no face (a link, a colour piece), none where it does (a named group's, a switch's run: its name may set another) */
+  const baseOf = (u: number): string | undefined =>
+    mostOf([...face.direct[u]!].sort((x, y) => x - y).map((q) => (glyphs[q] as StyleGlyph).base))
+  const fontAt = (u: number): string | undefined => {
+    if (face.direct[u]!.size) return baseOf(u)
+    const sp = span[u]
+    if (u === 0 || sw[u] === 'face' || (sp && namesFace(sp.style))) return undefined
+    return fontAt(face.up[u] as number)
+  }
   const faces: [string, Style][] = []
   const several: string[] = []
   const named: string[] = []
@@ -494,10 +504,22 @@ export function groupStyleOf(
           return `${c.bold ? 'b' : ''}|${c.italic ? 'i' : ''}`
         }),
     )
-    // (a named group: stated only where its glyphs are not set in the face its name sets on the face TeX had at its opening)
+    // (a named group: stated only where its glyphs are set in the very font of the text around it, and that font's face is not
+    // the one its name sets on the face TeX had at its opening. The font is the evidence, not its name's reading: a reading of a
+    // name may miss a weight (IBM Plex's `SmBld`, cm-super's `sfbi` bold italic, each read regular), and a `\textbf` set in a
+    // font of its own stated so would be drawn regular. A group set in the font around it is set in that text's face, whatever
+    // the reading tells of it: ulem's `\emph`, upright in the upright text around it, or italic in an italic theorem)
     if (namesFace(sp.style)) {
       const at = faceAt(face.up[s] as number)
-      if (mine === undefined || at === undefined || mine === faceByName(sp.style, opening[s], at)) continue
+      const font = baseOf(s)
+      if (
+        mine === undefined ||
+        at === undefined ||
+        font === undefined ||
+        font !== fontAt(face.up[s] as number) ||
+        mine === faceByName(sp.style, opening[s], at)
+      )
+        continue
       named.push(sp.id)
     }
     // (stated also where it is the face around it but not the marks' base: the marks inside it are the group's, not the base's,

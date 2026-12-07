@@ -1,10 +1,11 @@
 // A group whose command names a face is set in what its own glyphs are (packages/engine/src/locate/group-style.ts
-// groupStyleOf, docs/PDF-READER.md §18.114): where they are not set in the face its name sets on the face around it, the group
-// states its glyphs' face, told apart as one the typesetter takes instead of its name's (SpanAt.face). ulem.sty's default,
-// `\ULforem`, makes `\emph` and `\em` underline their text, upright: a reference's venue `\emph{…}` set upright and underlined
-// was drawn italic, the group table and the typesetter both reading the face off the name. Where the glyphs are set as the name
-// sets them (latex.ltx's `\emph` italic in upright text, upright in an italic theorem; `\textbf` bold), nothing is stated, and
-// the group is laid as before. Words of our own.
+// groupStyleOf, docs/PDF-READER.md §18.114): where they are set in the very font of the text around it and so not in the face
+// its name sets on the face around it, the group states its glyphs' face, told apart as one the typesetter takes instead of its
+// name's (SpanAt.face). ulem.sty's default, `\ULforem`, makes `\emph` and `\em` underline their text, upright: a reference's
+// venue `\emph{…}` set upright and underlined was drawn italic, the group table and the typesetter both reading the face off the
+// name. Where the glyphs are set as the name sets them (latex.ltx's `\emph` italic in upright text, upright in an italic
+// theorem; `\textbf` bold), or in a font of their own (whatever a reading of its name tells), nothing is stated, and the group
+// is laid as before. Words of our own.
 import type { Piece } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import type { StyleGlyph } from '../src/locate/facts.ts'
@@ -101,6 +102,23 @@ describe('a named group whose glyphs are not set in the face its name sets state
     )
     expect(f.groups).toEqual([])
     expect(f.named).toEqual([])
+  })
+  it('a named group set in a font of its own, not the font around it: nothing stated, whatever its name’s reading tells', () => {
+    // (a semibold whose name the reading does not know as bold, `…-SmBld`, and a bold italic it reads italic alone: the font is
+    // not the text's around it, so the face is not the reading's to state; drawn by the name, bold, as before)
+    const b = group('\\textbf{', 'bold', [t('Step one')])
+    const semi = faceOf(
+      [b, t(' comes first.')],
+      [...set('Step one', 'OwnSans-SmBld'), ...set('comes first.', 'OwnSans-Regular')],
+    )
+    expect(semi.groups).toEqual([])
+    expect(semi.named).toEqual([])
+    const e = group('\\emph{', 'italic', [t('every such map')])
+    const both = faceOf(
+      [t('Then '), e, t(' is closed.')],
+      [...set('Then', 'SFBX1000'), ...set('every such map', 'SFBI1000'), ...set('is closed.', 'SFBX1000')],
+    )
+    expect(both.named).toEqual([])
   })
   it('a group whose command names no face keeps its statement as before, never told apart as named', () => {
     const l = group('\\href{x}{', 'link', [t('the archive')])

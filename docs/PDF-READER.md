@@ -11222,7 +11222,9 @@ The rule now, one reading of TeX's glyphs:
   the typesetter's `\emph` turning the slant), so the translator was never involved. Now `locate/group-style.ts` compares a
   named group's own text's glyphs (the face most of them hold) with the face its name sets on the face around it
   (`faceByName`: an old font command from `\normalfont`, `\emph`/`\em` the slant turned, a style naming a weight or a slant
-  that one, a family or small capitals neither, as `breaker/tokens.ts` STYLE_CMDS applies them); where they differ, the group
+  that one, a family or small capitals neither, as `breaker/tokens.ts` STYLE_CMDS applies them); where they differ and the
+  glyphs are set in the very font of the text around the group (`fontAt`: the font of the nearest scope with text of its own,
+  through a link or a colour piece, none through a named group or a switch's run), the group
   states its glyphs' role, weight and slant (`SpanAt.style`, on the size the instrument states where it states one) and
   `SpanAt.face` (1; optional, FORMAT stays: a typesetter of before strips it and draws the name's face, as before). The
   typesetter takes a stated face **instead of** the name's role, weight and slant, never on top of them (a stated italic turned
@@ -11230,7 +11232,10 @@ The rule now, one reading of TeX's glyphs:
   statement does not carry, small capitals, stays the name's. **A group with no such statement is laid exactly as before**: a
   group stated only for its size (`marks/faces.ts`, `SpanAt.style` with no `SpanAt.face`) keeps its name's face, and where the
   glyphs are set as the name sets them (latex.ltx's `\emph` italic in upright text, upright in an italic theorem) nothing is
-  stated. A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
+  stated. Nor where they are set in a font of their own: the font is the evidence, never its name's reading, which misses
+  weights (the chain over the 245 at the face's first commit stated 46 `\textbf` groups of 2610.37668v1 regular, their
+  `IBMPlexSans-SmBld` read regular, and 2501.14787v1's `\textbf`, `\textit` and `\emph` in cm-super's `SFBI1000`, bold
+  italic, read italic alone: each would have been drawn without its weight). A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
   upright: as set, so nothing is stated there either.
 - **A part made before** (the reviews of #675: a reader is served a stale layer while its replacement is prepared,
   `reader/session/machine.ts`): `Part.paper.bases` (1) states this convention (optional; FORMAT stays, a typesetter of before
