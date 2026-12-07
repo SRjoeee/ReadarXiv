@@ -8730,6 +8730,20 @@ cell is laid in the cell's room in its column, so that no cell is drawn smaller 
   next row's "derivative"), whose one translation the lay flowed over both rows by width; read as the row's end, they are twelve
   cells, and the last row's cell sheds the row end and rule after it (13 units of the 90 pairs' papers new, none other moved;
   over the lab's 245 papers one unit more, 2608.12502v1's, cut into its cells).
+- **A `\\` is the command, its star and its optional argument** (`source/latex-front.ts` `rowEndAt`, one statement read by the
+  grid and by the walk, at a cell's end and at a forced break alike). Every definition of `\\` reads its star first (`\@ifstar`),
+  then its `[length]` (`\@ifnextchar[`): the kernel's `\@normalcr` and `\@centercr`, its `\@tabularcr`, array.sty's `\@arraycr`,
+  longtable.sty's `\LT@tabularcr`, amsmath.sty's `\math@cr`. The bracket is taken after blanks (a space or a line's end; a
+  comment and the next line's leading blanks make none; a blank line ends the look), as `\@ifnextchar` passes over them
+  everywhere but in amsmath's displays, whose `\new@ifnextchar` does not: a display is one placeholder, no unit is cut in it. The
+  star after blanks is taken too: the kernel's `\@ifstar` passes over them and amsgen.sty's (amsmath's) does not, and which is in
+  force a package or a class of the TeX tree decides, out of the source's sight; so read, no mark stands between `\\` and a star
+  TeX may take, and where amsgen's is in force the star is text TeX sets that no unit holds (missing, never wrong). The grid read
+  the star at once after `\\` and the walk did not: the cell after a row ended `\\*` began at its star, and its start mark stood
+  between them, so that TeX read a row end with no star and the rule on the next line inside the cell (2611.26863v1: a
+  longtable's 24 rows ended `\\*` before `\midrule`, the marked original a hundred "Misplaced \noalign" errors at the first,
+  the paper refused whole); in a paragraph the star was the text's. The walk states every `\\` it reads a forced break, its
+  star or bracket after blanks or not.
 - **The names rules read the whole text**: R1 and R2 (`instrument/language.ts`) read a forced break as a space, so a cell is kept
   only where no token of any of its lines is a word; R4 reads it as one text cell of one unit, its key its content (the break an
   element of it, as a cell's `\hline` is).

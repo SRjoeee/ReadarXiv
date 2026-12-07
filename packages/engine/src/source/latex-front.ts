@@ -1441,11 +1441,7 @@ export function tableGrid(
       if (ownEnd) {
         const k = skipSpaces(s, e)
         if (s.startsWith('{}', k)) e = k + 2
-      } else {
-        if (s[e] === '*') e++
-        const opt = argsAfter(s, e, 1)
-        if (opt.args[0]?.kind === 'opt') e = opt.end
-      }
+      } else e = rowEndAt(s, end)
       row++
       col = 0
       content = false
@@ -1905,6 +1901,31 @@ function skipSpaces(s: string, i: number) {
     } else break
   }
   return i
+}
+/**
+ * Where LaTeX's `\\\\` ends, read from `end`, the end of its name: the command, its optional star, its optional `[length]`, as its
+ * definitions read them (PDF-READER §18.75). Every one of them reads the star first, then the bracket: the kernel's \\@normalcr
+ * (a paragraph) and \\@centercr (center, flushleft, flushright), its \\@tabularcr, array.sty's \\@arraycr, longtable.sty's
+ * \\LT@tabularcr, amsmath.sty's \\math@cr. The bracket is read by \\@ifnextchar, which passes over blanks (a space token: spaces,
+ * a line's end; a comment and the next line's leading blanks make none; a blank line is \\par and ends the look), in all but
+ * amsmath's displays, whose \\math@cr@ reads it with \\new@ifnextchar, which does not; no unit is cut in a display (its body is
+ * one placeholder), so no reader here reads one. The star is read by \\@ifstar: the kernel's passes over blanks, amsgen.sty's
+ * (loaded by amsmath, amstext, amsopn, amsbsy and the classes that load them) does not, and which one is in force a package or a
+ * class of the TeX tree decides, out of the source's sight. A star after blanks is read as the command's: the reading under
+ * which the marked source is TeX's own either way, no mark standing between `\\\\` and a star TeX may take (where amsgen's is in
+ * force, TeX sets that star as text no unit holds: missing, never wrong). One statement for the table's grid (tableGrid) and the
+ * walk (a cell's end, a paragraph's forced break)
+ */
+export function rowEndAt(s: string, end: number): number {
+  let e = end
+  const k = skipSpaces(s, e)
+  if (s[k] === '*') e = k + 1
+  const b = skipSpaces(s, e)
+  if (s[b] === '[') {
+    const g = matchGroup(s, b, '[', ']')
+    if (g > 0) e = g
+  }
+  return e
 }
 /**
  * A bibliography entry's field command (BIB_TEXT) read as TeX reads its call, by the definition in force where the entries are
@@ -6937,8 +6958,8 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // (\\tabularnewline is `\\\\` in a table, latex.ltx's and array.sty's \\let\\tabularnewline\\\\ there: the end of the grid's row,
     // as the grid reads it (tableGrid), the cell's unit ends with it. Anywhere else it is read as any command, as before)
     if (name === '\\' || (name === 'tabularnewline' && b.cellMode && !inGridCell(b, s, i))) {
-      const { args, end: e } = argsAfter(s, end, 1)
-      const stop = args[0]?.kind === 'opt' ? e : end
+      // (the command with its star and its optional argument, as TeX reads them: rowEndAt, the grid's reading too)
+      const stop = rowEndAt(s, end)
       endText()
       // (in a table, the end of the grid's row: the cell's unit ends; inside a grid cell, in a box the cell holds, a line's end:
       // a forced break of the cell's text, as in a paragraph)
@@ -6947,7 +6968,8 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         i = stop
         continue
       }
-      b.ph(s.slice(i, stop), i, stop)
+      // (a forced break whatever blanks its star or bracket stood after: the walk's statement, BREAK_SOURCE reading none)
+      b.ph(s.slice(i, stop), i, stop, false, true)
       i = stop
       continue
     }
