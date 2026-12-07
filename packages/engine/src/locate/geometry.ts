@@ -1148,7 +1148,10 @@ function roomOf(
  */
 function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null | undefined): void {
   delete mem.spanRules
-  if (!unit || mem.figure || unit.figure || mem.turned.length || !mem.textBoxes.length || !mem.text.length) return
+  // (none in a table's cell: a rule under its text may be the table's, as wide as its text where that sets the column's width
+  // (2511.08198v1 p17, `\makecell{… \\ \Xhline{0.1pt}\textbf{…}}`), and the reading cannot tell the two apart)
+  if (!unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.textBoxes.length || !mem.text.length)
+    return
   if (!(unit.spans ?? []).length && !hasSpan(unit.content)) return
   const { gA, pageA, inkA } = w.ix
   const order = [...mem.text].sort((x, y) => x - y)

@@ -4943,3 +4943,55 @@ describe('a footnote mark’s copy text is the glyph TeX set for it (F21)', () =
     expect(elOf(docOf([{ lines: ['A sentence ends and goes on'] }]), [])?.copy).toBe('¹')
   })
 })
+
+describe('a group’s line read off A (SpanAt.rules, group-rules.ts, §18.126)', () => {
+  // (a line of ours, `We read \uline{the long road} here`, 6 pt a glyph from x 72: the group's text from x 120 to 198, a rule
+  // 0.4 thick 2.69 under the baseline from its first glyph to its last; the rule the unit's own ink)
+  const partOf = (ins: Instrument, B: Doc) => {
+    const L = locate(ins, B, align(B, B))
+    const objects = [
+      ...bundle({
+        ins,
+        located: L,
+        addOn: addOnOf(L, 1),
+        original: new Uint8Array(10),
+        paper: { id: '2501.00001', version: 1, pages: 1 },
+        made: 't',
+      }),
+    ]
+    const part = objects.find((o) => o.kind === 'part') as Extract<(typeof objects)[number], { kind: 'part' }>
+    return read('part', part.bytes).flows.flat()[0]!
+  }
+  const stated = (more: Partial<InstrumentUnit>) => {
+    const B = docOf([{ lines: ['We read the long road here'], boxes: [[26, 0, 119.8, 697.11, 198.2, 697.51]] }])
+    const content = [
+      text('We read '),
+      {
+        t: 'span' as const,
+        id: '1',
+        style: 'underline',
+        open: '\\uline{',
+        close: '}',
+        content: [text('the long road')],
+      },
+      text(' here'),
+    ]
+    const unit: InstrumentUnit = {
+      id: unitId(more.kind ?? 'para', content),
+      kind: 'para',
+      content,
+      spans: [['1', { cmd: 'uline' }]],
+      ...more,
+    }
+    const ins = instrumentOf(B, [unit], [[0]])
+    ins.boxes[0]!.unit[0] = 0
+    ins.boxes[0]!.role[0] = ROLE.text
+    return partOf(ins, B).spans?.find(([id]) => id === '1')?.[1].rules
+  }
+  it('states a paragraph’s group’s line; none for a table cell’s, whose rule under its text may be the table’s', () => {
+    expect(stated({})).toEqual([[2.69, 0.4]])
+    // (2511.08198v1 p17: a header cell's `\makecell{… \\ \Xhline{0.1pt}\textbf{…}}`, its rule between two of its lines as wide as
+    // its widest, read as that line's group's own; a cell's rule is drawn as the table's, never erased with its text)
+    expect(stated({ kind: 'cell', cell: { table: 0, row: 0, col: 0 } })).toBeUndefined()
+  })
+})

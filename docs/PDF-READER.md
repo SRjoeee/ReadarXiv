@@ -11902,8 +11902,9 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
   soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
   kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
-  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's line its unit does not claim
-  (the page keeps it): none stated, the original's line standing under the translation as before. A fraction's bar is its
+  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's group: none (a rule under its
+  text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
+  cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
 - **The drawing** (`emit/display.ts` `displayRules`, `Laid.rules`): the group's tokens carry its rules in ems of its size on A
   (`TStyle.rules`, `breaker/tokens.ts`; an element drawn as a crop inside it too), and on every laid line one rectangle a run of
