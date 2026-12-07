@@ -99,7 +99,7 @@ const PAPERS = {
         { paperId: 'fx-3', title: 'Lines, Columns and the Paragraphs Between Them, with a Long Title that Runs over More than One Line of the Bibliography', year: 2019, externalIds: { CorpusId: 3 }, authors: [{ name: 'Dee Typesetter' }, { name: 'Eli Printer' }, { name: 'Fay Binder' }, { name: 'Gus Folder' }, { name: 'Hal Stitcher' }], abstract: `Lines of $\\mathcal{O}(n \\log n)$ cost, ${words(40, 9)}, at https://example.invalid/an/address/of/our/own/that/runs/on/without/a/single/place/to/break/it.` },
       ],
     },
-    note: 'Its links inside the paper name destinations the head states as targets (link previews: a citation, a figure, a table, a section, a display, a note), one to a theorem it states none of, and one out of the paper. Six pages: the table and the theorem on the second, a second figure on the fifth, the bibliography on the last (entry [3] long enough that its card scrolls). Links to each kind stand on the page of their target, on the page next to it and several pages from it (page 1, page 2, page 5 and the last), so that a preview is shown with its target in view, near and far (its drawing parked off the view, or never drawn).',
+    note: 'Its links inside the paper name destinations the head states as targets (link previews: a citation, a figure, a table, a section, a display, a note), one to a theorem it states none of, and one out of the paper. Six pages: the table and the theorem on the second, a second figure on the fifth, the bibliography on the last (entry [3] long enough that its card scrolls; entry [4] holding a linked \\url, a DOI an \\href links and an address printed with no link, whose card holds the first two as links). Links to each kind stand on the page of their target, on the page next to it and several pages from it (page 1, page 2, page 5 and the last), so that a preview is shown with its target in view, near and far (its drawing parked off the view, or never drawn).',
     // (TeX's text frame of each page, its block's foot under the note, and its body bracketed (`bs<n>`..`be<n>`) as the page
     // builder broke it: a heading's window that passes the foot runs on to the next page's body)
     tex: { frames: [0, 1, 2, 3, 4, 5].map(() => ({ block: [72, 540], columns: [[72, 540]], foot: 60 })) },
@@ -195,7 +195,11 @@ const PAPERS = {
         { u: 'r1', kind: 'reference', entry: true, size: 9, x: 72, y: 730, w: 468, lead: 11, label: '[1]', text: 'A. Author and B. Writer. A study of reading in two languages. Journal of Synthetic Pages, 12(3):45-67, 2020.' },
         { u: 'r2', kind: 'reference', entry: true, size: 9, x: 72, y: 697, w: 468, lead: 11, label: '[2]', text: 'C. Reader. Figures, tables and where they stand: a measure of the page. In Proceedings of a Workshop on Layout, pages 1-9, 2021.' },
         { u: 'r3', kind: 'reference', entry: true, size: 9, x: 72, y: 664, w: 468, lead: 11, label: '[3]', text: `D. Typesetter, E. Printer, and F. Binder. Lines, columns and the paragraphs between them, with a long title that runs over more than one line of the bibliography. In ${words(70, 1)}. Synthetic Press, 2019.` },
-        { u: 'r4', kind: 'reference', entry: true, size: 9, x: 72, y: 598, w: 468, lead: 11, label: '[4]', text: 'G. Linker. Destinations that land. Technical report, 2022.' },
+        // ([4]'s links out, as hyperref makes them in an entry: a \url (an element, the annotation over its characters), a DOI an
+        // \href group sets over its word, and an address printed with no link)
+        { u: 'r4', kind: 'reference', entry: true, size: 9, x: 72, y: 598, w: 468, lead: 11, label: '[4]', text: 'G. Linker. Destinations that land. Technical report, 2022. Code at and DOI 10.5555/fx.2022.4 and a mirror at https://example.invalid/printed which links nowhere.', link: { word: 12, url: 'https://doi.org/10.5555/fx.2022.4' }, els: [
+          { at: 10, s: 'https://example.invalid/code', kind: 'url', src: '\\url{https://example.invalid/code}', url: 'https://example.invalid/code' },
+        ] },
         { u: 'p10', kind: 'para', size: 10, x: 72, y: 560, w: 468, lead: 12, text: words(24, 2), els: [
           { at: 6, s: '2', kind: 'cite', src: '\\cite{b}', links: [['2', 'cite.b']] },
         ] },
@@ -468,6 +472,8 @@ async function write(paper) {
           // (hyperref's annotations: over the \href group's word, over the number the \ref sets)
           if (t.link) annots.push([p, [x, y - 2, x + fonts[t.font].widthOfTextAtSize(t.s, size), y + size * 0.8], { url: t.link }])
           if (t.ref) annots.push([p, [x, y - 2, x + fonts[t.font].widthOfTextAtSize(t.s, size), y + size * 0.8], { page: t.ref.page }])
+          // (a \url: the annotation over the characters it sets)
+          if (t.el?.url) annots.push([p, [x, y - 2, x + fonts[t.font].widthOfTextAtSize(t.s, size), y + size * 0.8], { url: t.el.url }])
           if (t.el?.dest) annots.push([p, [x, y - 2, x + fonts[t.font].widthOfTextAtSize(t.s, size), y + size * 0.8], { dest: t.el.dest }])
           if (t.el?.links) {
             // (hyperref's \cite: one annotation over each number of the bracket, the bracket's other characters in none)
@@ -512,11 +518,15 @@ async function write(paper) {
     }
   }
   function addEl(u, el) {
+    // (a \url after a word: the space before it the text's, as an \href group's is)
+    if (el.kind === 'url' && u.pieces.at(-1)?.t === 'text') u.pieces.at(-1).s += ' '
     const id = String(u.flat++)
     u.pieces.push({ t: 'el', id, kind: el.kind ?? 'math', src: el.src })
     // (a reference: a number, its command the source's)
     if (el.kind === 'ref') u.classes.push([id, { cls: 'num', cmd: /^\\(\w+)/.exec(el.src)?.[1] ?? 'ref' }])
     if (el.kind === 'cite') u.classes.push([id, { cls: 'num', cmd: 'cite' }])
+    // (a \url: its characters set in the text's run, the command the source's)
+    if (el.kind === 'url') u.classes.push([id, { cls: 'other', cmd: 'url' }])
     // (the text after it starts with its space)
     return Number(id)
   }

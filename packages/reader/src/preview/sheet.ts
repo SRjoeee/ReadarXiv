@@ -88,6 +88,9 @@ export function createSheet(o: {
             b.className = 'axt-sheet-go'
             if (primary) b.dataset.axtPrimary = ''
             b.textContent = text
+            // (the focus the dialog opens with: its row's first button, the primary control (Modern Web Guidance's `dialog`),
+            // never a link of the card's text before it, preview/entry-links.ts)
+            if (!acts.childElementCount) b.autofocus = true
             b.addEventListener('click', f, { signal: ac.signal })
             acts.append(b)
           }

@@ -11129,6 +11129,342 @@ await check(
   },
 )
 
+// ---------------------------------------------------------------- a reference's own links in its card (PDF-READER §20.7)
+/** entry [4] of s5-links as its card shows it: its text, and its links out of the paper as the PDF makes them in the entry (a
+ *  \url's, an \href's over a DOI), each at its words; the address printed with no link stays text */
+const LINKER = {
+  text: 'G. Linker. Destinations that land. Technical report, 2022. Code at https://example.invalid/code and DOI 10.5555/fx.2022.4 and a mirror at https://example.invalid/printed which links nowhere.',
+  links: [
+    { text: 'https://example.invalid/code', href: 'https://example.invalid/code' },
+    { text: '10.5555/fx.2022.4', href: 'https://doi.org/10.5555/fx.2022.4' },
+  ],
+  printed: 'https://example.invalid/printed',
+}
+/** the card shown (a popover, else the sheet): its text, its text's anchors (each a link out as the page's are: its target and
+ *  rel; nothing drawn in it but its words), and what else stands in the card beside its text */
+const cardLinks = (page) =>
+  page.evaluate(() => {
+    const pv =
+      document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)') ??
+      document.querySelector('dialog.axt-sheet[open]')
+    const ref = pv?.querySelector('.axt-pv-ref')
+    if (!pv || !ref) return null
+    return {
+      text: ref.textContent,
+      links: [...ref.querySelectorAll('a')].map((a) => ({
+        text: a.textContent,
+        href: a.getAttribute('href'),
+        target: a.target,
+        rel: a.rel,
+        drawn: a.children.length,
+      })),
+      // (the card's parts as they were before it held links: its head, its text's frame, the sheet's row of buttons)
+      parts: [...pv.querySelectorAll('svg, img, .axt-pv-search, .axt-pv-title')].length,
+    }
+  })
+/** the window's opener recorded, never followed (the reader's opener is window.open: its address, target and features) */
+const stubOpen = (page) =>
+  page.evaluate(() => {
+    window.__opened = []
+    window.open = (u, t, f) => {
+      window.__opened.push([u, t, f])
+      return null
+    }
+  })
+const openedOf = (page) => page.evaluate(() => window.__opened)
+/** the centre of a card's anchor by its address, or of the words `text` in its text (a range over them) */
+const cardSpot = (page, href, text = null) =>
+  page.evaluate(
+    ([h, t]) => {
+      const root =
+        document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept) .axt-pv-ref') ??
+        document.querySelector('dialog.axt-sheet[open] .axt-pv-ref')
+      if (!root) return null
+      let r = null
+      if (t === null) r = root.querySelector(`a[href="${h}"]`)?.getBoundingClientRect() ?? null
+      else {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const k = n.data.indexOf(t)
+          if (k < 0) continue
+          const range = document.createRange()
+          range.setStart(n, k)
+          range.setEnd(n, k + t.length)
+          r = range.getClientRects()[0] ?? null
+          break
+        }
+      }
+      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
+    },
+    [href, text],
+  )
+const OPENED = (href) => [href, '_blank', 'noopener,noreferrer']
+const linksAsEntry = (s) =>
+  s?.text === LINKER.text &&
+  s.links.length === LINKER.links.length &&
+  s.links.every(
+    (l, i) =>
+      l.text === LINKER.links[i].text &&
+      l.href === LINKER.links[i].href &&
+      l.target === '_blank' &&
+      l.rel === 'noopener noreferrer' &&
+      l.drawn === 0,
+  ) &&
+  s.parts === 0
+
+await check(
+  "previews: a reference's own links live in its card (the owner's request, 2026-12-07): on each pane, under the mouse, the card's text holds the entry's \\url and its DOI's \\href as links at their words, the address printed with no link plain text; the card stays while the pointer travels to it and rests there; a click opens a link as the page's links open (a new tab, noopener), the reader's page never leaves; a click on the printed address opens nothing; nothing opens by a hover",
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const out = {}
+    try {
+      await stubOpen(page)
+      for (const side of ['left', 'right']) {
+        const from = await pvHover(page, pvSel(side, 'cite.d'), 900)
+        const s = await cardLinks(page)
+        assert(linksAsEntry(s), `${side}: the card ${JSON.stringify(s)}`)
+        assert(!(await openedOf(page)).length, `${side}: a hover opened ${JSON.stringify(await openedOf(page))}`)
+        const n0 = await page.evaluate(() => history.state?.axt?.n ?? 0)
+        const href0 = await page.evaluate(() => location.href)
+        // (the pointer travels from the citation to the link, a reader's pace: ten steps 30 ms apart, then rests past the linger)
+        const to = await cardSpot(page, LINKER.links[0].href)
+        assert(to, `${side}: no anchor to travel to`)
+        for (let i = 1; i <= 10; i++) {
+          await page.mouse.move(from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10)
+          await page.waitForTimeout(30)
+        }
+        await page.waitForTimeout(450)
+        assert(linksAsEntry(await cardLinks(page)), `${side}: the card left while the pointer went to it`)
+        await page.mouse.click(to.x, to.y)
+        const doi = await cardSpot(page, LINKER.links[1].href)
+        if (doi) await page.mouse.click(doi.x, doi.y)
+        const printed = await cardSpot(page, null, LINKER.printed)
+        if (printed) await page.mouse.click(printed.x, printed.y)
+        await page.waitForTimeout(300)
+        const opened = await openedOf(page)
+        const after = await page.evaluate(() => ({ n: history.state?.axt?.n ?? 0, href: location.href }))
+        assert(
+          JSON.stringify(opened) === JSON.stringify(LINKER.links.map((l) => OPENED(l.href))),
+          `${side}: opened ${JSON.stringify(opened)}`,
+        )
+        assert(after.n === n0 && after.href === href0, `${side}: the reader's page moved ${JSON.stringify(after)}`)
+        out[side] = { links: s.links.length, opened: opened.length }
+        await page.evaluate(() => {
+          window.__opened = []
+        })
+        await page.mouse.move(2, 300)
+        await page.waitForTimeout(600)
+      }
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "previews: a reference's own links from the keyboard: Tab from the citation goes to the card's links in the text's order, Enter opens one as the page's links open, Tab past the last goes on to the pane's next link; Esc from a link in it closes the card, the focus back on the citation",
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    const out = {}
+    try {
+      await stubOpen(page)
+      for (const side of ['left', 'right']) {
+        const sel = pvSel(side, 'cite.d')
+        const link = side === 'right' ? `${sel.replace(/ > \.axt-link-box$/, '')}` : sel
+        await pvCentre(page, sel)
+        await page.mouse.move(2, 300)
+        const focus = () => page.evaluate((l) => document.querySelector(l)?.focus(), link)
+        const on = () =>
+          page.evaluate(
+            (l) => ({
+              href: document.activeElement?.getAttribute?.('href') ?? null,
+              inCard: !!document.activeElement?.closest?.('.axt-pv .axt-pv-ref'),
+              citation: document.activeElement === document.querySelector(l),
+              card: !!document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept)'),
+              ref:
+                document.querySelector('.axt-pv:not([data-axt-out]):not(.axt-pv-kept) .axt-pv-ref')?.textContent ??
+                null,
+            }),
+            link,
+          )
+        await focus()
+        await page.waitForTimeout(700)
+        const shown = await on()
+        assert(shown.citation && shown.card, `${side}: the citation's focus ${JSON.stringify(shown)}`)
+        const seq = []
+        for (let i = 0; i < 3; i++) {
+          await page.keyboard.press('Tab')
+          await page.waitForTimeout(150)
+          seq.push(await on())
+        }
+        const order = seq.slice(0, 2).map((x) => (x.inCard ? x.href : null))
+        assert(
+          JSON.stringify(order) === JSON.stringify(LINKER.links.map((l) => l.href)),
+          `${side}: Tab went ${JSON.stringify(seq)}`,
+        )
+        // (on the pane's next link, the card gone: that link's own preview may show, never this one)
+        assert(
+          !seq[2].inCard && !seq[2].citation && seq[2].href !== null && seq[2].ref !== LINKER.text,
+          `${side}: Tab past the last link ${JSON.stringify(seq[2])}`,
+        )
+        // (Enter on a link of the card, then Esc from it)
+        await page.mouse.move(2, 300)
+        await page.waitForTimeout(500)
+        await focus()
+        await page.waitForTimeout(700)
+        await page.keyboard.press('Tab')
+        await page.waitForTimeout(150)
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(200)
+        const opened = await openedOf(page)
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(300)
+        const esc = await on()
+        assert(
+          JSON.stringify(opened) === JSON.stringify([OPENED(LINKER.links[0].href)]),
+          `${side}: Enter opened ${JSON.stringify(opened)}`,
+        )
+        assert(esc.citation && !esc.card, `${side}: after Esc ${JSON.stringify(esc)}`)
+        out[side] = { order, opened: opened.length }
+        await page.evaluate(() => {
+          window.__opened = []
+          document.activeElement?.blur?.()
+        })
+        await page.waitForTimeout(400)
+      }
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+await check(
+  "previews: a reference's own links under a finger and on a narrow window: the sheet a tap opens holds the entry's links at their words, the printed address plain text; a tap on a link opens it as the page's links open, the reader's page never leaves; on each pane",
+  async () => {
+    const out = {}
+    for (const [name, page0] of [
+      ['finger', { touch: true, viewport: { width: 1280, height: 800 } }],
+      ['narrow', { viewport: { width: 390, height: 844 } }],
+    ]) {
+      const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' }, page0)
+      try {
+        await stubOpen(page)
+        // (a narrow window shows one pane, the translation's; a finger at a wide one both)
+        for (const side of name === 'narrow' ? ['right'] : ['left', 'right']) {
+          const c = await pvCentre(page, pvSel(side, 'cite.d'))
+          const tap = (p) => (name === 'finger' ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y))
+          await tap(c)
+          await page.waitForTimeout(700)
+          const s = await cardLinks(page)
+          const n0 = await page.evaluate(() => history.state?.axt?.n ?? 0)
+          // (the sheet opens with its focus on its first button, as before its text held links)
+          const first = await page.evaluate(
+            () => document.activeElement === document.querySelector('dialog.axt-sheet[open] .axt-sheet-acts button'),
+          )
+          assert(
+            linksAsEntry(s) && !(await openedOf(page)).length && first,
+            `${name} ${side}: the sheet ${JSON.stringify(s)}, its first button focused: ${first}`,
+          )
+          for (const l of LINKER.links) {
+            const at = await cardSpot(page, l.href)
+            if (at) await tap(at)
+            await page.waitForTimeout(250)
+          }
+          const printed = await cardSpot(page, null, LINKER.printed)
+          if (printed) await tap(printed)
+          await page.waitForTimeout(250)
+          const opened = await openedOf(page)
+          const after = await page.evaluate(() => history.state?.axt?.n ?? 0)
+          assert(
+            JSON.stringify(opened) === JSON.stringify(LINKER.links.map((l) => OPENED(l.href))) && after === n0,
+            `${name} ${side}: opened ${JSON.stringify(opened)}, ${after - n0} jumps`,
+          )
+          out[`${name} ${side}`] = opened.length
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(400)
+          await page.evaluate(() => {
+            window.__opened = []
+          })
+        }
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
+
+await check(
+  "previews: a reference's own links shot (AXT_SHOTS): entry [4]'s card at rest and under the pointer on its first link, light and dark, and its sheet on a narrow window",
+  async () => {
+    if (!PV_SHOTS) return 'no AXT_SHOTS'
+    const shots = []
+    const clipOf = (page) =>
+      page.evaluate(() => {
+        const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+        return { x: Math.max(0, b.x - 24), y: Math.max(0, b.y - 40), width: b.width + 48, height: b.height + 64 }
+      })
+    for (const theme of ['light', 'dark']) {
+      const { page, context } = await chromeLaid('s5-links', { ui: 'zh-CN' }, { dpr: 2 })
+      try {
+        if (theme === 'dark') {
+          await page.emulateMedia({ colorScheme: 'dark' })
+          await page.evaluate(() => {
+            document.documentElement.setAttribute('data-theme', 'dark')
+            document.documentElement.setAttribute('data-axt-dim', '')
+          })
+        }
+        const from = await pvHover(page, pvSel('right', 'cite.d'), 900)
+        const clip = await clipOf(page)
+        let path = join(PV_SHOTS, `poplink-card-${theme}.png`)
+        await page.screenshot({ path, clip })
+        shots.push(path)
+        // (the pointer on the first link of its text, where it has one; else on the same words)
+        const to = (await cardSpot(page, LINKER.links[0].href)) ?? (await cardSpot(page, null, LINKER.links[0].text))
+        if (to) {
+          await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2)
+          await page.mouse.move(to.x, to.y)
+          await page.waitForTimeout(300)
+          path = join(PV_SHOTS, `poplink-card-hover-${theme}.png`)
+          await page.screenshot({ path, clip })
+          shots.push(path)
+        }
+      } finally {
+        await context.close()
+      }
+    }
+    const { page, context } = await chromeLaid(
+      's5-links',
+      { ui: 'zh-CN' },
+      { viewport: { width: 390, height: 844 }, dpr: 2 },
+    )
+    try {
+      const c = await pvCentre(page, pvSel('right', 'cite.d'))
+      await page.mouse.click(c.x, c.y)
+      await page.waitForTimeout(800)
+      const path = join(PV_SHOTS, 'poplink-sheet-narrow.png')
+      await page.screenshot({ path })
+      shots.push(path)
+      shots.push({
+        focus: await page.evaluate(() => {
+          const a = document.activeElement
+          return a
+            ? `${a.tagName.toLowerCase()}${a.className ? `.${a.className}` : ''} ${a.getAttribute('href') ?? ''}`
+            : null
+        }),
+      })
+    } finally {
+      await context.close()
+    }
+    return shots
+  },
+)
+
 // ---------------------------------------------------------------- link previews, phase 2: a citation's cited paper
 /** s5-links with its citation file named in its document (`citing`): [1] by title with an arXiv id and an abstract, [2] a DOI
  *  alone and no abstract, [3] neither id and an abstract, [4] untied (fixtures' cites.json, made by the engine's rule) */

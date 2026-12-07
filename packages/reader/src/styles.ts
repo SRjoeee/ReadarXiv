@@ -79,6 +79,11 @@ const PREVIEW_CSS = `
   -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--axt-ft))), #000 var(--axt-fade), #000 calc(100% - var(--axt-fade)), rgb(0 0 0 / calc(1 - var(--axt-fb))));
   mask-image: linear-gradient(to bottom, rgb(0 0 0 / calc(1 - var(--axt-ft))), #000 var(--axt-fade), #000 calc(100% - var(--axt-fade)), rgb(0 0 0 / calc(1 - var(--axt-fb)))); }
 .axt-reader .axt-pv-ref, .axt-reader .axt-pv-abs { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--axt-pv-read); text-wrap: pretty; hyphens: none; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; cursor: text; }
+/* a reference's own link in its text (the entry's link on A, at its words): as the page's links look, its text in its own ink, the
+   page's links' band at half under the pointer, the keyboard's ring; nothing drawn of its own */
+.axt-reader .axt-pv-ref a { color: inherit; text-decoration: none; cursor: pointer; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (hover: hover) { .axt-reader .axt-pv-ref a:hover { background: ${HALF}; } }
+.axt-reader .axt-pv-ref a:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 1px; }
 .axt-reader .axt-pv-search { display: inline-block; margin-top: 7px; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); text-decoration: none; cursor: pointer; }
 .axt-reader .axt-pv-ne { display: inline-block; width: 0.5em; height: 0.5em; margin-inline-start: 0.28em; vertical-align: 0.02em; overflow: visible; fill: none; stroke: var(--axt-pv-ink-3); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .axt-reader .axt-pv-search:hover, .axt-reader a.axt-pv-title:hover { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.16em; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); } }
