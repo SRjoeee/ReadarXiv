@@ -15779,6 +15779,62 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
   the foot only once `SEARCH_URL` is set (none yet). Text behaves as text: a selection in it or a drag begun in it keeps it; a
   press elsewhere clears that selection and lets it go.
+- **Its marks** (the owner's example of 2026-12-07: 2611.32255v1's [13] shown as ``` ``gVisor,'' ```, its page printing
+  “gVisor,”): what TeX's text font makes of the marks typed in its source is one statement, format's `typed.ts` `texTyped`, the
+  Computer Modern roman's own table, alike in OT1 (`cmr10.tfm`) and T1 (`ecrm1000.tfm`): the ligatures ``` `` ``` “, `''` ”,
+  `--` –, `---` —, ``!` `` ¡, ``?` `` ¿, and the glyphs `` ` `` ‘ and `'` ’, read in one pass, the longest at each place. The
+  card reads a reference's text pieces through it, the TeX source whole; never in the typewriter face (a group whose command
+  `TYPEWRITER` names, by its open or its member's `SpanAt.cmd`, or that the part states set in that face, `SpanAt.style`; the
+  rest of a group after such a declaration; a member in that face), nor in an element (an address, a formula, code: each
+  read by its copy text). The typesetter reads a row's text through the same statement where it drew `` `` '' -- --- `` before
+  (`tokens.ts`), a reply's ligatures alone: a translator echoes TeX's source, and its own single ` and ' (an apostrophe, a code
+  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. Left as
+  typed, what the fonts do not decide alike: T1's `,,` `<<` `>>` (OT1 has none), the straight `"` (OT1's closing quote, T1's
+  straight one: the card's `curly` pairs it), and the typewriter face's own (OT1's `cmtt10` ligates ``!` `` ``?` `` alone, T1's
+  `ectt1000` every ligature but the em dash). Over the 90 papers of the release check (2026-12-07): 451 of 4,226 cards read
+  otherwise, in 66 papers, no element's text among them moved; the citation rule reads the same ids and the same folded words
+  of all 451 (its fold drops every mark). The display pairs laid by the typesetter before and after, over the door's rows and
+  Google's (92 pairs each): every pair's dump the same, no member's line count, size or slots moved (their rows hold no
+  ``!` `` ``?` ``, and no typewriter group of theirs holds the four marks). Nothing stored moves: the units, the wire and the
+  compile side's code are as they were (PIPELINE, TRANSLATE and LAYOUT stay; the engine's own readings of these marks,
+  `latex-front.ts` `texMarks` and `marks.ts` `asSet`, are the compile side's and stay where they are).
+- **Its links** (`entry-links.ts`; the owner's request of 2026-12-07: "fewer steps, nothing added to the interface", a URL in a
+  citation's card that could not be clicked, the reader sent to the reference list to click it there): what the reference's
+  entry links to on A is a link in its card, at the same words. The entry's links are its page's part's links its member owns
+  that go out of the paper (`Link.owner`'s member, `Link.to.url`: the citation rule's own reading of a reference's addresses,
+  §20.8), of a scheme the page's links take (`compose/links.ts` `urlAllowed`); the label's (`Link.label`) stands in no text of
+  the card. Each is placed by what the part states of it, never by an address read in the text: a URL the paper printed with no
+  link stays text (missing is acceptable, wrong is not). One an element owns (a `\url`, a `\doi`) at its own characters
+  (`Link.text`, white space aside) where they stand once in that element's text, else once in the whole text meeting the
+  element's place (an annotation that takes in the stop after a URL); one of the member's text at the
+  words of the member's link group naming its address (`SpanAt.to`, an `\href`'s), where one group does (of several, the one
+  whose text alone holds its characters); one over bare words, no group naming its address (arXiv's over an identifier), at its
+  characters where they stand in the whole text once, as whole words (Unicode's word boundaries, UAX #29: the typesetter's
+  reading of such a link); else none. One address's links that meet, stand apart by white space alone, or stand in one element
+  or group are one (an `\href` over two lines; a `\url` broken after "mlr.", the stop under neither annotation); two of other
+  addresses over one character are neither. The places are format's `referenceText`'s (`at`:
+  each element's and group's place in the text it reads, the text unchanged), so that the card's words and its links come from
+  one reading. The card's text is the original's on both panes (above), so the links stand at the original's words on both. A
+  link is made as the page's links out are (`asLinkOut`: its address, a new tab, no opener and no referrer, its address its
+  title), and a click, a middle click or Enter opens it through the reader's opener in a new tab; the reader's page never
+  leaves, and nothing opens by a hover. Nothing is drawn of it: its words in the card's ink, the page's links' band at half
+  under the pointer (`styles.ts`), the keyboard's ring; no glyph, no word, no second line. The card already stays while the
+  pointer travels to it (the leaving's 200 ms and its bridge, above) and holds no other link than a cited paper's title, which
+  shows no entry's text: a cited paper's card (§20.8) holds none of these. The keyboard reaches them as it reaches any stop of
+  a preview (below: Tab from the citation into them in the text's order, past the last to the pane's next link; Esc from one
+  closes the card, the focus back on the citation); the sheet holds them alike, a tap on one opening it, and opens with its
+  focus on its first button as before (`autofocus` on the primary control, Modern Web Guidance's `dialog`: a dialog's own
+  first focusable would now be the entry's first link). What it costs: nothing
+  on the reading path; the links are read at the card's making from the part it already reads. Over the stored bundles of
+  90 corpus papers (the release check's, 2026-12-07), the rule above run on each reference's first member: 2,761 links out of
+  the paper, 2,746 placed: of those an element owns (`\url`, an eprint, a `\doi`, `\nolinkurl`, …) 1,665 of 1,668, of an
+  `\href` group 940 of 940, over bare words 141 of 153; the rest are missing, none wrong (an element's characters standing
+  twice in the entry, an element whose text lost a character; a bare identifier inside a longer word, arXiv's link over
+  "arXiv:1705.03122" of "arXiv:1705.03122v2", or a link over words hyphenated at a line's end); no placed link's words, white
+  space aside, miss every one of its annotations' characters but 6 `\href` groups whose source text holds a letter the
+  annotation's glyphs do not ("(2026a)" against "(2026)"), the group's words linked whole. The reader's harness: `previews: a reference's own links …` (s5-links'
+  entry [4]: a `\url`, an `\href` over a DOI, an address printed with no link; under the mouse, the keyboard, a finger and a
+  narrow window, on both panes).
 - **A crop** (`crop.ts`): the target's box on A, drawn from laid pages widened by the drawn extent (`Laid.extent`, §20.6) of each
   member laid there whose every line on A stands inside it (where the box is stated to stand across: TeX's measure for it in a
   heading's window and a display's box, whose across is the measure (§20.3), so that a paragraph whose first letter overhangs

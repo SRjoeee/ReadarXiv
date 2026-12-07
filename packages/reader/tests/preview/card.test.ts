@@ -32,6 +32,44 @@ describe('the card', () => {
     expect(c.el.querySelector('a')).toBeNull()
     expect(c.described).toBe(p)
   })
+  it('the entry’s own links at their words, made as the page’s links out are and opened by the reader’s opener; its text unchanged', () => {
+    const open = vi.fn()
+    const text = 'C. Writer. "Tool," https://example.invalid/t, doi 10.5555/x and https://example.invalid/p.'
+    const c = cardOf({
+      text,
+      links: [
+        { from: 19, to: 44, url: 'https://example.invalid/t' },
+        { from: 50, to: 59, url: 'https://doi.org/10.5555/x' },
+      ],
+      search: null,
+      words,
+      open,
+    })
+    document.body.append(c.el)
+    const p = c.el.querySelector('p')!
+    expect(p.textContent).toBe(
+      'C. Writer. “Tool,” https://example.invalid/t, doi 10.5555/x and https://example.invalid/p.',
+    )
+    const as = [...p.querySelectorAll('a')]
+    expect(as.map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.title, a.children.length])).toEqual(
+      [
+        [
+          'https://example.invalid/t',
+          'https://example.invalid/t',
+          '_blank',
+          'noopener noreferrer',
+          'https://example.invalid/t',
+          0,
+        ],
+        ['10.5555/x', 'https://doi.org/10.5555/x', '_blank', 'noopener noreferrer', 'https://doi.org/10.5555/x', 0],
+      ],
+    )
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    as[1]!.dispatchEvent(click)
+    as[0]!.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    expect(click.defaultPrevented).toBe(true)
+    expect(open.mock.calls).toEqual([['https://doi.org/10.5555/x'], ['https://example.invalid/t']])
+  })
   it('the search link at its foot where a search is given, opened by the reader’s opener', () => {
     const open = vi.fn()
     const c = cardOf({ text: 'x', search: 'https://example.org/?q=x', words, open })

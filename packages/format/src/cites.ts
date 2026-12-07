@@ -14,7 +14,8 @@
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'
-import { type El, Id, type Part, type Piece, type Placed, type Unit } from './schema.ts'
+import { type El, Id, type Part, type Piece, type Placed, type SpanAt, type Unit } from './schema.ts'
+import { TYPEWRITER, texTyped } from './typed.ts'
 
 /** the citation file's own version (link previews, phase 2: docs/PDF-READER.md §20.8) */
 export const CITES_FORMAT = 1
@@ -142,16 +143,23 @@ export function memberOf(part: Part, unitId: string): Placed | null {
  * A reference's own text, as its page draws it on A (link previews' D §3.3 "A reference with no metadata", §4.2): the unit's
  * text pieces, each element by its copy text as its members state it (El.text, the glyphs' text on A, else El.copy, its source's
  * plain text: a formula as linear text), a forced break a space, a nested unit (a note's) nothing; never an element's TeX source.
+ * A text piece is TeX's source, read as its roman font sets it (typed.ts texTyped: `` '' ` ' -- --- !` ?`), but where the
+ * typesetter could draw it in the typewriter face, which sets none of them: the member's text in that face, a group whose
+ * command sets it (TYPEWRITER: its open, or the command its member states, SpanAt.cmd) or that the part states set in it
+ * (SpanAt.style), the rest of a group after a typewriter declaration (an element whose source or stated command is one); a
+ * group that sets the roman face again inside one is left too (the card reads less than the typesetter, never more).
  * An element that states neither is nothing, and counted (`lost`). White space collapsed. Its label (the bibliography's number
  * or key, Label.num, its first member's) apart. Its elements are read from every member given, the first that holds an element
  * stating it (a unit placed more than once is a member each time, each holding its own elements; a reference that goes on
  * over a page is one member, which each page's part holds whole); a member of another unit is none of its; null where none
- * given places the unit
+ * given places the unit. `at`: where each of its pieces that reads as something stands in the text (an element's, a group's, by
+ * its id, at any depth): from its first character that is not white space to after its last (a link's words in the card, the
+ * reader's preview/entry-links.ts); a piece that reads as white space alone, or as nothing, has none
  */
 export function referenceText(
   unit: Unit,
   members: readonly Placed[],
-): { text: string; label: string | null; lost: number } | null {
+): { text: string; label: string | null; lost: number; at: ReadonlyMap<string, readonly [number, number]> } | null {
   const own = members.filter((m) => m.text === unit.id)
   if (own.length === 0) return null
   const states = (el: El | undefined) =>
@@ -160,22 +168,65 @@ export function referenceText(
   for (const m of own)
     for (const [k, el] of m.els ?? []) if (!states(els.get(k)) && (states(el) || !els.has(k))) els.set(k, el)
   let lost = 0
-  const walk = (pieces: readonly Piece[]): string => {
-    let out = ''
+  // (the pieces read in order into one string, each element's and group's place in it noted; then white space collapsed, each
+  // character that is not white space keeping its place in the text: the text is the string's, collapsed and trimmed)
+  let raw = ''
+  const spans: [string, number, number][] = []
+  const groups = new Map<string, SpanAt>()
+  for (const m of own) for (const [k, sp] of m.spans ?? []) if (!groups.has(k)) groups.set(k, sp)
+  // (a group's open as the source types it, or its command as its member states it)
+  const typewriter = (src: string | undefined, cmd: string | undefined) =>
+    (src !== undefined && TYPEWRITER.test(src)) || (cmd !== undefined && TYPEWRITER.test(`\\${cmd}`))
+  const walk = (pieces: readonly Piece[], tt: boolean): void => {
     for (const p of pieces) {
-      if (p.t === 'text') out += p.s
-      else if (p.t === 'span') out += walk(p.content)
-      else if (p.t === 'el') {
+      const from = raw.length
+      if (p.t === 'text') raw += tt ? p.s : texTyped(p.s, true)
+      else if (p.t === 'span') {
+        const sp = groups.get(p.id)
+        walk(p.content, tt || typewriter(p.open, sp?.cmd) || sp?.style?.role === 'mono')
+      } else if (p.t === 'el') {
         const el = els.get(p.id)
-        if (p.kind === 'break' || el?.brk) out += ' '
-        else if (el?.text !== undefined) out += el.text
-        else if (el?.copy !== undefined) out += el.copy
+        // (a typewriter declaration, the command alone as the source types it or as its member states it (El.cmd, El.bare): the
+        // rest of its group in that face)
+        if (
+          (/^\\[A-Za-z]+\s*$/.test(p.src) && TYPEWRITER.test(p.src)) ||
+          (el?.bare && el.cmd !== undefined && TYPEWRITER.test(`\\${el.cmd}`))
+        )
+          tt = true
+        if (p.kind === 'break' || el?.brk) raw += ' '
+        else if (el?.text !== undefined) raw += el.text
+        else if (el?.copy !== undefined) raw += el.copy
         else lost++
       }
+      if (p.t !== 'text') spans.push([p.id, from, raw.length])
     }
-    return out
   }
-  const text = walk(unit.content).replace(/\s+/g, ' ').trim()
+  walk(
+    unit.content,
+    own.some((m) => m.style.role === 'mono'),
+  )
+  let text = ''
+  let gap = false
+  const placeOf = new Int32Array(raw.length).fill(-1)
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i] as string
+    if (/\s/.test(c)) {
+      if (text) gap = true
+      continue
+    }
+    if (gap) text += ' '
+    gap = false
+    placeOf[i] = text.length
+    text += c
+  }
+  const at = new Map<string, readonly [number, number]>()
+  for (const [id, from, to] of spans) {
+    let a = from,
+      b = to - 1
+    while (a <= b && placeOf[a] === -1) a++
+    while (b >= a && placeOf[b] === -1) b--
+    if (a <= b) at.set(id, [placeOf[a] as number, (placeOf[b] as number) + 1])
+  }
   let label: string | null = null
   for (const m of own) {
     const n = m.label?.num?.[0]
@@ -184,7 +235,7 @@ export function referenceText(
       break
     }
   }
-  return { text, label, lost }
+  return { text, label, lost, at }
 }
 
 // ---------------------------------------------------------------- an arXiv id, an address

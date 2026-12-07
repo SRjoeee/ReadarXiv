@@ -197,7 +197,11 @@ const one = (u: Unit, p: Part) => {
 describe('referenceText: a reference’s own text, the card’s and the rule’s', () => {
   it('referenceText of one member is the reader’s before', () => {
     const r = one(unit, part(member()))!
-    expect(r).toEqual({ text: 'A. Author and B. Writer. The O(n) bound. Journal, 2020x.', label: '[12]', lost: 1 })
+    expect({ text: r.text, label: r.label, lost: r.lost }).toEqual({
+      text: 'A. Author and B. Writer. The O(n) bound. Journal, 2020x.',
+      label: '[12]',
+      lost: 1,
+    })
     expect(one(unit, part(member({ label: undefined })))!.label).toBeNull()
     expect(one(unit, part(member({ text: hex('c') })))).toBeNull()
     expect(memberOf(part(member({ ord: 3, text: hex('c') }), member()), id)!.ord).toBe(7)
@@ -214,7 +218,7 @@ describe('referenceText: a reference’s own text, the card’s and the rule’s
       ],
       label: undefined,
     })
-    expect(referenceText(unit, [first, second])).toEqual({
+    expect(referenceText(unit, [first, second])).toMatchObject({
       text: 'A. Author and B. Writer. The O(n) bound. Journal, 2020Sagex.',
       label: '[12]',
       lost: 0,
@@ -223,5 +227,101 @@ describe('referenceText: a reference’s own text, the card’s and the rule’s
     expect(referenceText(unit, [])).toBeNull()
     // (a member of another unit is no member of this one)
     expect(referenceText(unit, [member({ text: hex('c') })])).toBeNull()
+  })
+  it('referenceText reads its source text as TeX’s roman font sets it, never a typewriter group’s nor an element’s', () => {
+    // (an entry of our own: a title in TeX's quotes, a page range, an em dash, a single-quoted word; an address holding `--`, an
+    // element; a typewriter group holding TeX's quotes, by its command; a group the part states set in the typewriter face; and
+    // the same marks after a typewriter declaration in a group)
+    const u: Unit = {
+      id,
+      kind: 'reference',
+      entry: true,
+      content: [
+        { t: 'text', s: "A. Writer, ``A title,'' pp. 12--34 --- a `quoted' word, at " },
+        { t: 'el', id: '1', kind: 'url', src: '\\url{https://example.invalid/a--b}' },
+        { t: 'text', s: ', code ' },
+        {
+          t: 'span',
+          id: '2',
+          style: 'mono',
+          open: '\\texttt{',
+          close: '}',
+          content: [{ t: 'text', s: "``raw'' --x" }],
+        },
+        { t: 'text', s: ', ' },
+        { t: 'span', id: '3', style: 'other', open: '\\pkg{', close: '}', content: [{ t: 'text', s: "``pkg''" }] },
+        { t: 'text', s: ', ' },
+        {
+          t: 'span',
+          id: '4',
+          style: 'other',
+          open: '{',
+          close: '}',
+          content: [
+            { t: 'text', s: "``a'' " },
+            { t: 'el', id: '5', kind: 'macro', src: '\\ttfamily' },
+            { t: 'text', s: "``b''" },
+          ],
+        },
+        { t: 'text', s: '.' },
+      ],
+    }
+    const m = member({
+      els: [
+        ['1', { kind: 'url', text: 'https://example.invalid/a--b', ink: [[4, 120, 498, 140, 507, 500]] }],
+        ['5', { kind: 'macro', cmd: 'ttfamily', bare: 1, ink: [] }],
+      ],
+      spans: [
+        ['2', { cmd: 'texttt' }],
+        ['3', { cmd: 'pkg', style: { role: 'mono', size: 9 } }],
+      ],
+    })
+    expect(referenceText(u, [m])!.text).toBe(
+      "A. Writer, “A title,” pp. 12–34 — a ‘quoted’ word, at https://example.invalid/a--b, code ``raw'' --x, ``pkg'', “a” ``b''.",
+    )
+  })
+  it('referenceText states where each element and group stands in its text, white space at its ends aside', () => {
+    const r = one(unit, part(member()))!
+    const of = (k: string) => {
+      const [a, b] = r.at.get(k)!
+      return r.text.slice(a, b)
+    }
+    expect(of('1')).toBe('O(n)')
+    expect(of('2')).toBe('Journal')
+    expect(of('4')).toBe('x')
+    // (an element that reads as nothing has no place)
+    expect(r.at.has('3')).toBe(false)
+    // (a group whose text runs over a line's end, the white space inside it collapsed, at its ends left out; a group in a group)
+    const u: Unit = {
+      id,
+      kind: 'reference',
+      entry: true,
+      content: [
+        { t: 'text', s: 'Code at' },
+        { t: 'span', id: '5', style: 'link', content: [{ t: 'text', s: '  the\n  page ' }] },
+        { t: 'text', s: ', and ' },
+        {
+          t: 'span',
+          id: '6',
+          style: 'italic',
+          content: [
+            { t: 'text', s: 'in ' },
+            { t: 'el', id: '7', kind: 'url', src: '\\url{https://example.invalid/x}' },
+          ],
+        },
+        { t: 'el', id: '8', kind: 'break', src: '\\\\' },
+        { t: 'text', s: 'end.' },
+      ],
+    }
+    const m = member({
+      els: [['7', { kind: 'url', text: 'https://example.invalid/x', ink: [[4, 120, 498, 140, 507, 500]] }]],
+    })
+    const q = referenceText(u, [m])!
+    expect(q.text).toBe('Code at the page , and in https://example.invalid/x end.')
+    const at = (k: string) => q.text.slice(...(q.at.get(k) as [number, number]))
+    expect(at('5')).toBe('the page')
+    expect(at('6')).toBe('in https://example.invalid/x')
+    expect(at('7')).toBe('https://example.invalid/x')
+    expect(q.at.has('8')).toBe(false)
   })
 })

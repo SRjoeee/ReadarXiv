@@ -1,6 +1,7 @@
 // A citation's card (PDF-READER §20.7, §20.8; a compact card). With no cited paper (phase 1's card): the
-// reference's own text, in English, in a scroller of the abstract's type (12.5 px / 1.5, the reading ink, no hyphenation,
-// straight quotes set curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position
+// reference's own text, in English, what its entry links to on A a link at its words (preview/entry-links.ts: in its ink,
+// the page's links' half band under the pointer, nothing drawn), in a scroller of the abstract's type (12.5 px / 1.5, the
+// reading ink, no hyphenation, straight quotes set curly), seven lines in view and the rest scrolling inside the card, each end fading by the scroll's position
 // (one fade, --axt-fade: the head fades in as the first line slides under, the foot out as the end nears, neither pops), the
 // keyboard's ring drawn by the frame round the scroller (the mask would cut it); a Tab stop only where it scrolls; giving way to
 // the room down to three lines. Where SEARCH_URL is set (null until its reach from mainland China is recorded), one quiet link
@@ -12,6 +13,8 @@
 // the text it is (an arXiv abstract's TeX unrendered: text, never markup); a paper with no abstract is its head alone. All of it
 // English (`lang="en"`), never translated.
 import type { Cite } from '@readarxiv/format/cites'
+import { asLinkOut } from '../compose/links.ts'
+import type { EntryLink } from './entry-links.ts'
 import type { PreviewWords } from './previews.ts'
 
 /** where the card's search goes, by the query: null until the reach of Semantic Scholar's search from mainland China is recorded:
@@ -24,6 +27,18 @@ const MIN_LINES = 3
 
 /** straight quotes set curly, as the card sets its text [approved, P5 app.js:345] */
 export const curly = (t: string): string => t.replace(/(\w)'(\w)/g, '$1’$2').replace(/"([^"]*)"/g, '“$1”')
+
+/** a link of the card opened by the reader's opener in a new tab, a middle click's too: the reader's page never navigates */
+function opens(a: HTMLAnchorElement, href: string, open?: (url: string) => void): void {
+  const go = (e: Event) => {
+    e.preventDefault()
+    open?.(href)
+  }
+  a.addEventListener('click', go)
+  a.addEventListener('auxclick', (e) => {
+    if ((e as MouseEvent).button === 1) go(e)
+  })
+}
 
 const SVG = 'http://www.w3.org/2000/svg'
 /** the card's one glyph, "this opens": drawn to the x-height on the baseline [approved, P5 app.js:47] */
@@ -163,10 +178,12 @@ function clamp(node: HTMLElement, text: string, lines: number, arrow: boolean): 
   if (node.tagName === 'A') node.setAttribute('aria-label', text)
 }
 
-/** the card of a reference: its cited paper's head and abstract where `meta` is given, else its own text and the search link
- *  where one is given; `sheet`: in the narrow sheet (the title is text there, the sheet's button opens the paper) */
+/** the card of a reference: its cited paper's head and abstract where `meta` is given, else its own text, its own links at
+ *  their words (`links`, preview/entry-links.ts: made as the page's links out are, opened by the reader's opener), and the
+ *  search link where one is given; `sheet`: in the narrow sheet (the title is text there, the sheet's button opens the paper) */
 export function cardOf(o: {
   text: string
+  links?: readonly EntryLink[]
   search: string | null
   meta?: CardMeta | null
   sheet?: boolean
@@ -187,7 +204,20 @@ export function cardOf(o: {
   const p = document.createElement('p')
   p.className = 'axt-pv-ref'
   p.lang = 'en'
-  p.textContent = curly(o.text)
+  // (curly quotes keep every character's place: the links' places in the text hold in what is shown)
+  const shown = curly(o.text)
+  let k = 0
+  for (const l of o.links ?? []) {
+    if (l.from < k || l.to > shown.length) continue
+    if (l.from > k) p.append(document.createTextNode(shown.slice(k, l.from)))
+    const a = document.createElement('a')
+    asLinkOut(a, l.url)
+    a.textContent = shown.slice(l.from, l.to)
+    opens(a, l.url, o.open)
+    p.append(a)
+    k = l.to
+  }
+  if (k < shown.length) p.append(document.createTextNode(shown.slice(k)))
   const s = scrollerOf(p)
   el.append(head, s.frame)
   if (o.search) {
@@ -197,14 +227,7 @@ export function cardOf(o: {
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
     a.append(document.createTextNode(o.words.search), northEast())
-    const go = (e: Event) => {
-      e.preventDefault()
-      o.open?.(o.search as string)
-    }
-    a.addEventListener('click', go)
-    a.addEventListener('auxclick', (e) => {
-      if ((e as MouseEvent).button === 1) go(e)
-    })
+    opens(a, o.search, o.open)
     el.append(a)
   }
   return {
@@ -235,15 +258,7 @@ function metaCard(
     title.href = href
     title.target = '_blank'
     title.rel = 'noopener noreferrer'
-    // (opened by the reader's opener in a new tab; the reader's page never navigates)
-    const go = (e: Event) => {
-      e.preventDefault()
-      o.open?.(href)
-    }
-    title.addEventListener('click', go)
-    title.addEventListener('auxclick', (e) => {
-      if ((e as MouseEvent).button === 1) go(e)
-    })
+    opens(title, href, o.open)
   }
   const by = document.createElement('p')
   by.className = 'axt-pv-by'
