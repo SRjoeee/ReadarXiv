@@ -4564,7 +4564,9 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   style or lines), LAYOUT 51 (today's layout maker reads the source reader's cut, which moves, and the marking's probe, which asks of
   TeX a paper's own redefinition of a size command where the kernel's table says its body reads nothing on: nips_2017.sty's
   `\renewcommand{\large}{\@setfontsize\large\@xiipt{14}}`, its first call set before punctuation; the gate pack made again
-  under it). Units (§18.73, §18.75): a `\\` is the command, its star and its optional argument, one reading for the
+  under it). The maker reads the probe's code 4 as the rebuilt engine does: before a word, the call's opening mark alone, where
+  TeX said a closing mark would keep the space its tokenizer skips after a control word (`layout/marks.mjs` checkSwitches had no
+  such code, and refused 1706.03762v7 whole on its `\large`). Units (§18.73, §18.75): a `\\` is the command, its star and its optional argument, one reading for the
   grid and the walk (`rowEndAt`: a cell after a row ended `\\*` no longer begins at its star, a paragraph's star no longer
   its text); a paper's macro whose body sets several parameters as prose, each once and in the call's order, has each read as
   one prose argument is (where every definition agrees), a running head's argument no text at the call; a command reads what

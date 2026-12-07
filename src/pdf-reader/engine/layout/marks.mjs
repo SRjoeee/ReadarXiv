@@ -35,8 +35,9 @@ export function askedCommands(units) {
   for (const u of units) for (const p of u.pieces) { const cmd = commandOf(p); if (cmd && ASKED.has(classOf(p))) out.add(cmd) }
   return out
 }
-/** the commands whose marks TeX's answers take off anywhere but between two calls: the paper's own switch, on */
-export const switchedOf = switches => Object.keys(switches ?? {}).filter(c => /^\\[A-Za-z@]+$/.test(c) && /[12x]/.test(switches[c].slice(0, FOLLOWERS.length - 1))).sort()
+/** the commands whose marks TeX's answers take off anywhere but between two calls: the paper's own switch, on (a 4 before a
+ *  word takes the closing mark off, as a 1 does) */
+export const switchedOf = switches => Object.keys(switches ?? {}).filter(c => /^\\[A-Za-z@]+$/.test(c) && /[124x]/.test(switches[c].slice(0, FOLLOWERS.length - 1))).sort()
 
 /** a unit's alignment as the marks file holds it (readAlign): centred, flush left, flush right, justified */
 export const ALIGN_CODES = Object.freeze(['c', 'l', 'r', 'j'])
@@ -140,7 +141,8 @@ const AHEAD_KEY = new RegExp(`^${LEAD}\\\\[^#]{1,${COMPLETE_SRC_MAX - 1}}# ?#[^#
 const TAIL_KEY = new RegExp(`^${LEAD}\\\\[^#]{1,${PROBE_SRC_MAX - 1}}#tail\\d{1,3}#$`, 's')
 /** the paper's own switch as the marking takes it (readMarkProbe): null where the probe was not run (every mark as
  *  LAYOUT_TEX sets it), else at most PROBE_MAX commands of the asked classes and COMPLETE_PROBE_MAX complete macros, each a
- *  control word, its answer a code 0, 1, 2 or x (no answer) a follower (or 3 before a punctuation mark), and at most
+ *  control word, its answer a code 0, 1, 2 or x (no answer) a follower (or 3 before a punctuation mark, or 4 before a word:
+ *  the opening mark alone, as packages/engine's marking reads it, the one place punctuationSection writes it), and at most
  *  AHEAD_PROBE_MAX look-ahead pairs, each by its key (AHEAD_KEY), and as many pairs' tail arguments (TAIL_KEY), each answer one
  *  such code; else a refusal at `path` */
 function checkSwitches(v, path) {
@@ -153,7 +155,7 @@ function checkSwitches(v, path) {
   for (const k of keys) {
     if (/^\\[A-Za-z@]+$/.test(k)) {
       if (k.length > 64) throw new LayoutRefusal(`${path}.${told(k)}`, 'not a control word')
-      if (typeof v[k] !== 'string' || v[k].length !== FOLLOWERS.length || !/^[012x]+$/.test(v[k].slice(PUNCT.length)) || !/^[0123x]+$/.test(v[k].slice(0, PUNCT.length))) throw new LayoutRefusal(`${path}.${told(k)}`, `not ${FOLLOWERS.length} codes of 0, 1, 2 or x, or 3 before a punctuation mark`)
+      if (typeof v[k] !== 'string' || v[k].length !== FOLLOWERS.length || !/^[0124x][012x]*$/.test(v[k].slice(PUNCT.length)) || !/^[0123x]+$/.test(v[k].slice(0, PUNCT.length))) throw new LayoutRefusal(`${path}.${told(k)}`, `not ${FOLLOWERS.length} codes of 0, 1, 2 or x, or 3 before a punctuation mark, or 4 before a word`)
     } else {
       if (!AHEAD_KEY.test(k) && !TAIL_KEY.test(k)) throw new LayoutRefusal(`${path}.${told(k)}`, 'not a control word, a look-ahead pair or a tail argument')
       if (typeof v[k] !== 'string' || !/^[012x]$/.test(v[k])) throw new LayoutRefusal(`${path}.${told(k)}`, 'not a code of 0, 1, 2 or x')
