@@ -11235,7 +11235,9 @@ The rule now, one reading of TeX's glyphs:
   stated. Nor where they are set in a font of their own: the font is the evidence, never its name's reading, which misses
   weights (the chain over the 245 at the face's first commit stated 46 `\textbf` groups of 2610.37668v1 regular, their
   `IBMPlexSans-SmBld` read regular, and 2501.14787v1's `\textbf`, `\textit` and `\emph` in cm-super's `SFBI1000`, bold
-  italic, read italic alone: each would have been drawn without its weight). A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
+  italic, read italic alone: each would have been drawn without its weight). Nor where the group holds no text of its own,
+  its text all an element's (2608.21615v1's `\textbf{\attackname{}}`: the alignment found the macro's letters in the same word
+  set again later in the paragraph, regular, its own bold italic glyphs being the element's ink). A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
   upright: as set, so nothing is stated there either.
 - **A part made before** (the reviews of #675: a reader is served a stale layer while its replacement is prepared,
   `reader/session/machine.ts`): `Part.paper.bases` (1) states this convention (optional; FORMAT stays, a typesetter of before

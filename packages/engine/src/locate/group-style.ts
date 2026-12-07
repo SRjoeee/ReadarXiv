@@ -509,10 +509,15 @@ export function groupStyleOf(
     // name may miss a weight (IBM Plex's `SmBld`, cm-super's `sfbi` bold italic, each read regular), and a `\textbf` set in a
     // font of its own stated so would be drawn regular. A group set in the font around it is set in that text's face, whatever
     // the reading tells of it: ulem's `\emph`, upright in the upright text around it, or italic in an italic theorem)
+    // And only a group that holds text of its own: one whose text is all an element's (`\textbf{\attackname{}}`, a macro
+    // the paper defines) has letters the alignment may find in that word set again later in the member, in another face, where
+    // the element's own glyphs are its ink and no text (2608.21615v1: its bold italic `ArrowRevelio` read as the regular one
+    // after it)
     if (namesFace(sp.style)) {
       const at = faceAt(face.up[s] as number)
       const font = baseOf(s)
       if (
+        !sp.content.some((q) => q.t === 'text' && [...q.s].some(isLetterOrDigit)) ||
         mine === undefined ||
         at === undefined ||
         font === undefined ||

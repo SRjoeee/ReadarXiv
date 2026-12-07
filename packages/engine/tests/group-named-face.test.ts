@@ -120,6 +120,21 @@ describe('a named group whose glyphs are not set in the face its name sets state
     )
     expect(both.named).toEqual([])
   })
+  it('a named group whose text is all an element’s (a macro of the paper’s): nothing stated', () => {
+    // (its letters found in the same word set again after it, regular, where its own glyphs are its ink: no reading of them)
+    const name = 'ArrowRevelio'
+    const b = group('\\textbf{', 'bold', [{ t: 'el', id: 'e1', kind: 'other', src: '\\attackname{}' } as Piece])
+    const f = groupStyleOf(
+      [t('We present '), b, t(', and then '), t(name), t(' again.')],
+      [...set('We present', REGULAR), ...set(`, and then ${name} again.`, REGULAR)],
+      (el) => (el.id === 'e1' ? name : undefined),
+      () => false,
+      () => false,
+      () => undefined,
+      () => undefined,
+    ).face
+    expect(f.named).toEqual([])
+  })
   it('a group whose command names no face keeps its statement as before, never told apart as named', () => {
     const l = group('\\href{x}{', 'link', [t('the archive')])
     const f = faceOf(
