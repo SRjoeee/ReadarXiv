@@ -192,6 +192,10 @@ export type Laid = {
   /** its laid lines on this page, baseline first (a turned line, its items' `dir`: from its origin (x0, y), x1 − x0 its length
    *  along it) */
   lines: [y: number, x0: number, x1: number, items: Item[]][]
+  /** the lines TeX drew under or through its groups' text (SpanAt.rules), drawn under their translation on this page: each a
+   *  rectangle [x0, y0, x1, y1] (PDF units, y up) and its fill (0xRRGGBB; none, the layer's ink), emit/display.ts
+   *  displayRules; absent where it has none */
+  rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
   /** per sentence, on A (left) and as drawn (right); `own`: its kept ink, the same boxes on both panes; `dir` where the member is
    *  set along a direction (a figure text the original sets turned, Placed.dir): every box of it is in its run's frame, [s0, t0,
    *  s1, t1] along `dir` and across it (the page's point s·(ux, uy) + t·(−uy, ux)), lit turned with its text; `band` a figure

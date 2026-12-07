@@ -348,7 +348,17 @@ export const LinkTo = z.union([z.object({ url: z.string() }), z.object({ dest: z
  *  source (bundle/run-in.ts), the same on every member of the unit: the typesetter sets the target script's separation between
  *  two sentences after it where the translation holds no mark there, the paper's own space there counting toward it
  *  (docs/PDF-READER.md §18.85). Absent on any other group; a part made before states none, and its titles are
- *  laid as before */
+ *  laid as before. `face`: its style's role, weight and slant are the face its own glyphs are set in on A where its command
+ *  names a face they are not set in (ulem.sty's `\emph`, upright and underlined): the typesetter takes them instead of what
+ *  its command's name sets, never on top of it; absent on any other group, whose named command's face the typesetter applies
+ *  as before (a part made before states none). `rules`: the lines TeX drew under or through its text (ulem.sty's `\uline`,
+ *  `\sout`, its `\emph`; the kernel's `\underline`; a paper's macro around one), each its middle's distance below the
+ *  baseline (negative: above it) and its thickness, PDF units at the group's size on A, read off A's ink where on every line of
+ *  the group one unbroken run of rules at that offset spans its text from its first glyph to its last and no other meets it
+ *  (packages/engine locate/group-rules.ts): the typesetter draws each under its translation's run on every line it is laid on,
+ *  in its text's fill, scaled as its text is; absent where none is so read (a dashed line, a wave, a highlight, a line two
+ *  groups share, a group that is part of a word), and a part made before states none: its line is erased with the text and not
+ *  drawn, as before */
 export const SpanAt = z.object({
   style: Style.optional(),
   opens: int.optional(),
@@ -356,6 +366,8 @@ export const SpanAt = z.object({
   colour: int.optional(),
   to: LinkTo.optional(),
   runin: flag.optional(),
+  face: flag.optional(),
+  rules: z.array(z.tuple([num, num.positive()])).optional(),
 })
 /** a member's label: its kind, its ink (on its own baseline: a raised mark's raised), its style and parts; `line` the index of
  *  its member's text line it stands on, by an element's rule (the line whose band its ink meets, the nearest by baseline: El.ink's

@@ -1,0 +1,195 @@
+// The lines TeX drew under or through a group's text (docs/PDF-READER.md §18.126): ulem.sty's `\uline` (and its `\emph` under
+// its default `\ULforem`), the kernel's `\underline`, a paper's macro around one of them or around ulem's `\uuline` or `\sout`
+// (which, named in the text, are elements of the source reader's, kept the original's, and no group). Each is a rule TeX paints on the group's own lines, which the unit claims and erases with its text (own.ts
+// lineRulesOf, Member.textBoxes): no glyph holds it, so a translation drawn in its place drew the text without it. A line is
+// stated with its group (SpanAt.rules) only where it is the group's beyond doubt, read off A's ink alone: on EVERY line the
+// group's glyphs stand on, one unbroken run of rules at that offset from the baseline, beginning where the group's first glyph
+// on the line begins and ending where its last one ends (ulem's leaders, a box's rule, overlapping or abutting pieces: one
+// run). So none is stated where the run is broken (ulem's `\dashuline`; its `\dotuline`, `\uwave` and `\xout` draw glyphs, no
+// rule), where it runs past the group's text (a line two groups share; a table's rule under a row; a group inside an
+// underlined one), where it stops short of it (a group holding an underlined one), where it is thick (soul's `\hl`, a box
+// behind the text: no rule of the line's, lineRulesOf), or where the group is part of a word (its text abuts a letter before
+// or after it: which translated characters stand for that part no reading tells). A fraction's bar is its formula's ink, no
+// rule of the text's. Missing acceptable, wrong never: a line not stated stays as before (erased with the text where the
+// unit claims it, its translation drawn without it).
+import type { Piece } from '@readarxiv/format'
+import { isLetterOrDigit } from '@readarxiv/text'
+import { RULE_EM } from '../own/own.ts'
+
+/** a glyph of the member's text as the reading takes it: its character, page, advance box along its baseline, baseline, size */
+export interface RuleGlyph {
+  u: string
+  page: number
+  x0: number
+  x1: number
+  y: number
+  size: number
+}
+/** a painted box of the member's text (Member.textBoxes): page, x0, y0, x1, y1 (PDF units, y up) */
+export type RuleBox = readonly [page: number, x0: number, y0: number, x1: number, y1: number]
+/** a line drawn under or through a group's text: its middle's distance below the baseline (negative: above it, a stroke
+ *  through) and its thickness, PDF units at the group's size on A */
+export type GroupRule = [offset: number, thickness: number]
+
+/** a group's characters before its first letter or digit and after its last, spaces aside, as its text in the source holds
+ *  them (`\emph{… Long Papers)}`: its closing parenthesis). The alignment that finds a group's glyphs (group-style.ts
+ *  groupLettersOf) matches letters and digits alone, so these stand under the group's line as no glyph of its */
+export type GroupEdges = { lead: string; trail: string }
+/** each group's edges (GroupEdges) by its open piece id, off the unit's content; `textOf`, an element's text where it is
+ *  text (its class's) */
+export function groupEdgesOf(
+  content: readonly Piece[],
+  textOf: (el: Extract<Piece, { t: 'el' }>) => string | undefined,
+): Map<string, GroupEdges> {
+  const out = new Map<string, GroupEdges>()
+  const walk = (list: readonly Piece[]): string =>
+    list
+      .map((p) => {
+        if (p.t === 'text') return p.s
+        if (p.t === 'el') return textOf(p) ?? ''
+        if (p.t !== 'span') return ''
+        const s = walk(p.content)
+        const chars = [...s].filter((c) => /\S/u.test(c))
+        const a = chars.findIndex((c) => [...c].some(isLetterOrDigit))
+        const b = chars.findLastIndex((c) => [...c].some(isLetterOrDigit))
+        if (a >= 0) out.set(p.id, { lead: chars.slice(0, a).join(''), trail: chars.slice(b + 1).join('') })
+        return s
+      })
+      .join('')
+  walk(content)
+  return out
+}
+
+/** two glyphs of a word stand closer than this share of their size: half TeX's narrowest interword space (cmr10's 3.33 pt
+ *  less its 1.11 pt shrink, 0.22 em), above any kern TeX sets between two letters of a word */
+const WORD_GAP_EM = 0.11
+/** two offsets or two thicknesses are one where they differ by less than this (PDF units): the PDF's rounding of numbers */
+const SAME = 0.05
+
+interface Line {
+  page: number
+  y: number
+  size: number
+  x0: number
+  x1: number
+  first: number
+  last: number
+}
+
+/**
+ * The lines TeX drew under or through each group of a member's text: by the group's open piece id, its rules (offset,
+ * thickness), stated where every line of the group holds them as the group's (the module's rule). `groups`, each group's
+ * glyphs (positions in `glyphs`, the member's text glyphs in stream order: group-style.ts groupLettersOf); `boxes`, the
+ * member's text's painted boxes; `edges`, each group's characters at either end its letters are not (groupEdgesOf)
+ */
+export function groupRulesOf(
+  groups: ReadonlyMap<string, readonly number[]>,
+  glyphs: readonly RuleGlyph[],
+  boxes: readonly RuleBox[],
+  edges: ReadonlyMap<string, GroupEdges> = new Map(),
+): [id: string, rules: GroupRule[]][] {
+  const out: [string, GroupRule[]][] = []
+  if (!boxes.length) return out
+  const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
+  // (two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`): the line under them is not told to be
+  // either's, and a reply may keep one and move the other: none stated)
+  const held = new Map<string, number>()
+  for (const qs of groups.values()) held.set(qs.join(), (held.get(qs.join()) ?? 0) + 1)
+  for (const [id, qs] of groups) {
+    if ((held.get(qs.join()) ?? 0) > 1 || !qs.length) continue
+    // ---- its glyphs: its letters and digits as aligned; every glyph between its first and its last in stream order (its
+    // punctuation, an element set inside it); and before and after them, the characters its text holds at either end, each
+    // the glyph next in the stream, as long as they agree
+    const own = new Set<number>()
+    for (let q = qs[0]!; q <= qs.at(-1)!; q++) own.add(q)
+    const edge = edges.get(id)
+    const extend = (from: number, side: -1 | 1, chars: string[]) => {
+      let k = from + side
+      for (const c of chars) {
+        while (k >= 0 && k < glyphs.length && !shown(k)) k += side
+        if (glyphs[k]?.u.normalize('NFKC') !== c.normalize('NFKC')) return
+        own.add(k)
+        k += side
+      }
+    }
+    if (edge) {
+      extend(qs[0]!, -1, [...edge.lead].reverse())
+      extend(qs.at(-1)!, 1, [...edge.trail])
+    }
+    // ---- its lines: its glyphs on one baseline of a page, each with its extent and its first and last glyph
+    const lines: Line[] = []
+    for (const q of [...own].sort((a, b) => a - b)) {
+      if (!shown(q)) continue
+      const g = glyphs[q]!
+      const l = lines.find((l) => l.page === g.page && Math.abs(l.y - g.y) < 0.5 * Math.max(l.size, g.size))
+      if (l) {
+        if (g.x0 < l.x0) [l.x0, l.first] = [g.x0, q]
+        if (g.x1 > l.x1) [l.x1, l.last] = [g.x1, q]
+        l.size = Math.max(l.size, g.size)
+      } else lines.push({ page: g.page, y: g.y, size: g.size, x0: g.x0, x1: g.x1, first: q, last: q })
+    }
+    if (!lines.length) continue
+    // ---- part of a word: a letter abutting its first or its last glyph on that glyph's line, outside the group
+    const inGroup = own
+    const abuts = (q: number, side: -1 | 1) => {
+      const g = glyphs[q]!
+      for (let k = q + side; k >= 0 && k < glyphs.length; k += side) {
+        if (!shown(k)) continue
+        const n = glyphs[k]!
+        if (inGroup.has(k) || n.page !== g.page || Math.abs(n.y - g.y) >= 0.5 * Math.max(n.size, g.size)) return false
+        const gap = side > 0 ? n.x0 - g.x1 : g.x0 - n.x1
+        return gap < WORD_GAP_EM * Math.max(n.size, g.size) && [...n.u].some(isLetterOrDigit)
+      }
+      return false
+    }
+    if (lines.some((l) => abuts(l.first, -1) || abuts(l.last, 1))) continue
+    // ---- each line's runs of rules: the thin boxes on its band, joined where they meet at one offset and thickness
+    let rules: GroupRule[] | null = null
+    for (const l of lines) {
+      const runs: { mid: number; t: number; x0: number; x1: number }[] = []
+      const thin = boxes
+        .filter(([p, x0, y0, x1, y1]) => {
+          const h = y1 - y0
+          return (
+            p === l.page && h <= RULE_EM * l.size && x1 - x0 >= 2 * h && Math.abs((y0 + y1) / 2 - l.y) < 0.5 * l.size
+          )
+        })
+        .sort((a, b) => a[1] - b[1])
+      for (const [, x0, y0, x1, y1] of thin) {
+        const mid = (y0 + y1) / 2,
+          t = y1 - y0
+        // (a piece meets the run where its start is within the line's thickness of the run's end: leaders' pieces overlap, a
+        // dash's gap is a dash apart)
+        const r = runs.find((r) => Math.abs(r.mid - mid) < SAME && Math.abs(r.t - t) < SAME && x0 <= r.x1 + t)
+        if (r) r.x1 = Math.max(r.x1, x1)
+        else runs.push({ mid, t, x0, x1 })
+      }
+      // (the group's: from its first glyph's start to its last glyph's end, each within the rule's own thickness: the box the
+      // reading takes of a stroked rule is widened by half its thickness on every side (ink.ts), and a stroke's cap may reach
+      // half its thickness past its end)
+      const ends = runs.filter(
+        (r) => Math.abs(r.x0 + r.t / 2 - l.x0) <= r.t + SAME && Math.abs(r.x1 - r.t / 2 - l.x1) <= r.t + SAME,
+      )
+      // (and no other run meets the group's text on the line: a line shared with what stands beside it, or another group's
+      // inside it)
+      if (runs.some((r) => !ends.includes(r) && r.x1 > l.x0 && r.x0 < l.x1)) {
+        rules = []
+        break
+      }
+      const mine = ends.map((r): GroupRule => [r2(l.y - r.mid), r2(r.t)]).sort((a, b) => a[0] - b[0])
+      if (rules === null) rules = mine
+      else if (
+        rules.length !== mine.length ||
+        rules.some(([o, t], k) => Math.abs(o - mine[k]![0]) >= SAME || Math.abs(t - mine[k]![1]) >= SAME)
+      ) {
+        rules = []
+        break
+      }
+      if (!rules.length) break
+    }
+    if (rules?.length) out.push([id, rules])
+  }
+  return out
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100

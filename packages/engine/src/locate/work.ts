@@ -156,6 +156,12 @@ export interface Member {
   /** its groups whose command names no face and whose own text TeX set in a face other than the face around it, read off its
    *  glyphs on A (group-style.ts; SpanAt.style where the instrument states none): each one's open piece id and style */
   spanFaces?: [string, Style][]
+  /** the groups of `spanFaces` whose command names a face (ulem.sty's `\\emph`, upright and underlined): their face is their
+   *  glyphs', which the typesetter takes instead of their name's (SpanAt.face) */
+  spanNamed?: string[]
+  /** its groups' lines TeX drew under or through their text, read off A (group-rules.ts): each one's open piece id and its
+   *  rules, SpanAt.rules */
+  spanRules?: [string, [offset: number, thickness: number][]][]
   /** the facts it carries as read off A's geometry, not stated by TeX */
   read: string[]
   /** its alignment read centred by its own block (facts.ts centredByBlock, a single line's stack): read again on TeX's line once

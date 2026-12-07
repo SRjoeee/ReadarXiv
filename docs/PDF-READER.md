@@ -11293,7 +11293,8 @@ The rule now, one reading of TeX's glyphs:
   of the row's characters under the groups goes for weight and slant, `baseOf` keeps it for small capitals alone, which the
   engine does not yet state by scope); a group's stated size is its tokens' share of the member's size (`TStyle.rel`, absolute,
   held by what it holds), through the measure, the breaker's line extents, the char splits, the bands and the drawing; a
-  group's stated face where its command names no style, as before. **A group's size is the size of everything measured inside
+  group's stated face where its command names no style, as before, and where its command names one, only where the part
+  states it is taken instead of the name's (the next point). **A group's size is the size of everything measured inside
   it** (the reviews of #675): its tokens' advance, tracking and autospace; its marks' blank halves, the lead a line's opening
   mark loses, the hang of its closing one, the half two marks together lose and a squeeze takes (a 5 pt group's bracket at a
   line's start in 10 pt text trimmed by 5 pt stood 2.5 pt past the line's start); an em of explicit glue (`\quad`, `\,`,
@@ -11301,6 +11302,30 @@ The rule now, one reading of TeX's glyphs:
   it on the label's baseline (`shared/figures.ts` runRel, `lay/figures.ts`); an element drawn as its text at `El.size`
   (`lay/read.ts`: `{\small\texttt{…}}`, a citation TeX set larger than its cell). A run of marks is set apart from its word after the word's hyphen and slash
   break points are found: `alpha-beta` still breaks after its hyphen.
+- **A group whose command names a face is set in what its own glyphs are** (the lead's ruling of 2026-12-07, on the owner's
+  report of 2611.27116v1 p12: the references' venues, `\emph{…}` under ulem.sty, set upright and underlined, drawn italic). A
+  command's name is the meaning latex.ltx gives it, and a class or a package may give it another: ulem.sty's default
+  (`\ULforem`) makes `\emph` and `\em` `\uline`, upright. Both ends read the face off the name (the group table's `italic`;
+  the typesetter's `\emph` turning the slant), so the translator was never involved. Now `locate/group-style.ts` compares a
+  named group's own text's glyphs (the face most of them hold) with the face its name sets on the face around it
+  (`faceByName`: an old font command from `\normalfont`, `\emph`/`\em` the slant turned, a style naming a weight or a slant
+  that one, a family or small capitals neither, as `breaker/tokens.ts` STYLE_CMDS applies them); where they differ and the
+  glyphs are set in the very font of the text around the group (`fontAt`: the font of the nearest scope with text of its own,
+  through a link or a colour piece, none through a named group or a switch's run), the group
+  states its glyphs' role, weight and slant (`SpanAt.style`, on the size the instrument states where it states one) and
+  `SpanAt.face` (1; optional, FORMAT stays: a typesetter of before strips it and draws the name's face, as before). The
+  typesetter takes a stated face **instead of** the name's role, weight and slant, never on top of them (a stated italic turned
+  by `\emph`'s toggle would be upright: ulem's `\emph` in an italic theorem is set italic, as its text around it); what the
+  statement does not carry, small capitals, stays the name's. **A group with no such statement is laid exactly as before**: a
+  group stated only for its size (`marks/faces.ts`, `SpanAt.style` with no `SpanAt.face`) keeps its name's face, and where the
+  glyphs are set as the name sets them (latex.ltx's `\emph` italic in upright text, upright in an italic theorem) nothing is
+  stated. Nor where they are set in a font of their own: the font is the evidence, never its name's reading, which misses
+  weights (the chain over the 245 at the face's first commit stated 46 `\textbf` groups of 2610.37668v1 regular, their
+  `IBMPlexSans-SmBld` read regular, and 2501.14787v1's `\textbf`, `\textit` and `\emph` in cm-super's `SFBI1000`, bold
+  italic, read italic alone: each would have been drawn without its weight). Nor where the group holds no text of its own,
+  its text all an element's (2608.21615v1's `\textbf{\attackname{}}`: the alignment found the macro's letters in the same word
+  set again later in the paragraph, regular, its own bold italic glyphs being the element's ink). A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
+  upright: as set, so nothing is stated there either.
 - **A part made before** (the reviews of #675: a reader is served a stale layer while its replacement is prepared,
   `reader/session/machine.ts`): `Part.paper.bases` (1) states this convention (optional; FORMAT stays, a typesetter of before
   strips it). A part that states none is laid as it was: its weight and slant read out of its groups by the typesetter's count
@@ -11933,6 +11958,56 @@ pages" now leaves such pages the original's), and both reach TeX papers.
   texts laid as paragraphs, one on a TeX page's figure; 3 in a TeX paper's paragraph), 0 now. What else moves, the line's bundles
   laid by both typesetters: 23 members of 402,973 (16 of the 245's and the wrapper's, 7 of the 599's), every one a member of the two classes (an element now drawn as its crop, a line now kept
   off a stretch). No stored object moves: the lay is the reader's.
+
+### 18.126 A group's line, under or through its text, is drawn under its translation (the lead's ruling of 2026-12-07, on 2611.27116v1 p12)
+
+The owner's report: a reference's venue, `\emph{…}` under ulem.sty, upright and underlined on arXiv's page, was drawn italic
+and with no line. The face is §18.114's; the line is this section's. A line TeX draws under a group's text (ulem.sty's `\uline`,
+its `\emph` and `\em` under its default `\ULforem`, the kernel's `\underline`, a paper's macro around one) is no glyph: it is a
+rule TeX paints on the group's own lines (pdfTeX strokes ulem's, a piece a word and a space, 0.4 pt thick), which the unit claims
+with its text (`own.ts` `lineRulesOf`, §19's "a unit's text takes its glyphs and the rules TeX painted on its own lines") and
+which is erased with it. Nothing recorded it, so the translation stood without it.
+
+- **The statement** (`locate/group-rules.ts` `groupRulesOf`, from `geometry.ts` `readGroupRules`; `SpanAt.rules`, optional,
+  FORMAT stays): off A's ink alone, a group of a level member states its lines where, on EVERY line its glyphs stand on, one
+  unbroken run of the member's text rules (thin, on the line's band, as `lineRulesOf` reads one; pieces at one offset and
+  thickness meeting within the rule's thickness) begins where its first glyph begins and ends where its last ends (its glyphs
+  its letters and digits as `groupLettersOf` aligns them, every glyph between them in the stream, and the punctuation its source
+  text holds before its first letter and after its last, each the glyph next in the stream as long as they agree,
+  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; each end within
+  the rule's own thickness: the reading widens a stroke's box by half its thickness, and a stroke's cap may reach half of it past
+  its end), no other run meets its text there, and every line holds the same rules. Each rule is stated once for the group, its
+  middle's distance below the baseline (negative above it: a stroke through) and its thickness, PDF units at the group's size on
+  A: the translation's lines are not the original's, so a per-line value would name lines no reader sees. Two rules (a paper's
+  macro around ulem's `\uuline`) are two entries.
+- **Not stated** ("wrong never" outranks coverage; each stays as before, its line erased with the text where the unit claims it):
+  a broken run (ulem's `\dashuline`); a run past the group's text (two groups whose lines meet, `\uline{a}\uline{b}`; a table's
+  rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
+  part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
+  translated characters stand for that part no reading tells); two groups holding the same glyphs, one inside the other
+  (`\href{…}{\uline{…}}`: the line is not told to be either's, and a reply may keep one and move the other); a member TeX set
+  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
+  soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
+  kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
+  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's group: none (a rule under its
+  text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
+  cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
+  formula's ink.
+- **The drawing** (`emit/display.ts` `displayRules`, `Laid.rules`): the group's tokens carry its rules in ems of its size on A
+  (`TStyle.rules`, `breaker/tokens.ts`; an element drawn as a crop inside it too), and on every laid line one rectangle a run of
+  its items in the line's order, from its first item's start to its last one's end, white space at either end aside, at each
+  offset and thickness times the size the run is drawn at (the line's size, the group's share of it): the line scales as its
+  text does, which is what TeX sets translated (ulem reads its depth off the font, `\ULdepth` the depth of `(j` and 0.4 pt;
+  xeCJK's xeCJKfntef.sty runs ulem's commands over CJK text at that same depth, under the ideographs), and a fit's size step
+  scales the whole member as one. In its text's fill where its group names one (TeX's rule takes the current colour), else
+  none: the layer's ink, the PDF's black, the colour TeX's rule takes in black text; CJK_INK is the ideographs' weight, no colour
+  of the text. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
+  filter with the text; the PDF download as a filled rectangle (`export/chain.ts`, `re f`). No CSS text-decoration: the text is
+  the typesetter's positioned runs, and the line is TeX's measure, not the browser's. A reply that drops the group draws no line.
+- **Versions.** PIPELINE moves (a part states more: `SpanAt.rules`, `SpanAt.face`; every stored part made again); TRANSLATE stays
+  (the wire reads `must`, never a group's style or lines; no unit's content or id moves); LAYOUT stays (the old engine's layout
+  file, untouched); the typesetter's output for a member whose part states neither is byte for byte as before (`rules` absent,
+  the stated face read only where `SpanAt.face` is).
 
 ## 19. The engine's contract
 
@@ -13734,7 +13809,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   size past either end, and no part of a frame (no other thin box of the range meets it: amsthm's `\openbox`, a `\fbox`). That
   is OT1's `\_`, which is a rule (`\vbox{\hrule width.3em}`), no glyph: its three stood under 1512.03385v1's translated Table 1
   caption, the underscores of 2610.19159v1's agent logs (95) and of 2610.21924v1's table cells (150) under theirs; and an
-  underline's line (2610.20581v1's "Section N:", 2610.18513v1's run-in headings). Any other box in the range is the page's and
+  underline's line (2610.20581v1's "Section N:", 2610.18513v1's run-in headings), which a group whose line it is beyond doubt
+  states so that the typesetter draws it under the translation (`SpanAt.rules`, §18.126). Any other box in the range is the page's and
   stays: a footnote's separator above its lines, a class's rule above a title (MR 3 takes no box), a box as tall as a letter (an
   ORCID mark, 2610.21547v1), a logo's parts, a frame, a display's fraction bar beside a unit's glyph outside their extent
   (2610.21765v1 p10). An ink unit's lines take theirs the same way (`ink-units.mjs` `claimInk`), from the page's boxes that

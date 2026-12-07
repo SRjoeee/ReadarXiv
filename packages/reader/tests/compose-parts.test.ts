@@ -805,6 +805,41 @@ describe('the skeleton (§11.7)', () => {
 })
 
 describe('the page drawn (svgOf)', () => {
+  it('draws the lines TeX drew under a group’s text as rectangles under its translation, in its fill or the ink (Laid.rules)', () => {
+    // (lane fb-uline: a venue `\\emph{…}` under ulem, upright and underlined, its line the unit's ink and erased with it: drawn
+    // nowhere, the translation stood without it. The SVG's y down: a rectangle from its top, y1)
+    const page = {
+      page: 1,
+      wait: { rows: [], faces: [] },
+      links: [],
+      members: [
+        {
+          ord: 0,
+          page: 1,
+          state: 'laid',
+          off: 1,
+          lines: [[700, 72, 200, [{ s: 'Tenth Workshop', x: 72, face: 'f', size: 10 }]]],
+          rules: [
+            [72, 697.11, 140, 697.51],
+            [72, 685.11, 110, 685.51, 0x0000ff],
+          ],
+          lit: { left: [], right: [], own: [] },
+        },
+      ],
+    } as unknown as Page
+    const svg = svgOf(
+      page,
+      { viewBox: [0, 0, 612, 792], rotation: 0 } as never,
+      { classOf: () => 'f' } as unknown as Faces,
+    )
+    const rects = [...svg.querySelectorAll('g > rect')].map((r) =>
+      ['x', 'y', 'width', 'height', 'fill'].map((a) => r.getAttribute(a)),
+    )
+    expect(rects).toEqual([
+      ['72', '94.49', '68', '0.4', null],
+      ['72', '106.49', '38', '0.4', '#0000ff'],
+    ])
+  })
   it("sets a superscript run its raise higher than its line (the typesetter's Item.rise: the checkpoint's (10))", () => {
     const page = {
       page: 1,
