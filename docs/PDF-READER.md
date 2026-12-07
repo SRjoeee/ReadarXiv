@@ -8635,7 +8635,10 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   parameter set twice, anything the definition does not decide) stays one placeholder, as before: a `\def` whose parameter text
   delimits them (`\def\foo#1 #2`), a body that sets an alignment's tab (`&`, cells), words of its own (`#1 and #2`: the call's
   expansion where it reads no tail, as one prose argument's, else one placeholder), or, in a table's cell, a break at its own level (`#1\\#2`: the
-  row's end, `breakTop`); decided by the definition alone, no word list, no number, no macro name. No mark stands between a call's arguments: a unit that begins inside a call
+  row's end, `breakTop`); decided by the definition alone, no word list, no number, no macro name. A macro the paper's files
+  define more than once (a class's definitions under its options) has the reading only where every definition the reader sees
+  gives the same list (the same parameters, in the same order, each once): where they disagree the reader cannot know which one
+  is in force, and the call is read as before the rule (the lead's ruling, 2026-12-07). No mark stands between a call's arguments: a unit that begins inside a call
   begins inside its argument's braces and must end at one's closing brace, else the call stays one placeholder. An argument the
   next one's pair follows in the unit closes with no source, the next pair opening `}{`: an open of `{` alone is a bare group,
   written as its content (`passThroughOf`), where TeX may open a paragraph of the call's (a `\\` under `\centering` is one)
@@ -8643,7 +8646,18 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   mark stands before a call whose break is between its arguments (`cellBox`, the break held by the call). Found on 2611.34147v1
   p7: Figure 6's panel titles (`\paneltitle{title}{subtitle}`) were one placeholder each, so TeX's text in the float was no
   unit's and its lines stayed English, ledger `other` (§18.45). Measured (the source reader over 796 sources of the lab's lists,
-  2026-12-07): 18 papers move, 190 units in for 36; every other paper's marked files byte for byte the base's.
+  2026-12-07, with the macro defined more than once above and the running heads below): 11 papers
+  move, 183 units in (115 paragraphs, 37 cells, 31 references) for 30 out; every other paper's marked files byte for byte the
+  base's, and each moved paper's marked compile the base's on every page.
+- **A running head's text is no text where the call stands** (`paramUse`, the running heads of the walk's `RUNNING_HEADS`): the
+  kernel's `\markboth` and `\markright` insert their text as marks (latex.ltx, `\mark_insert:nn`) that the page's head sets on
+  the pages after, and the walk keeps a direct call as it is; a paper's macro that hands its parameter to one has no prose there,
+  of one parameter or of several, as the role table already has every other kernel command that stores its argument (`\title`,
+  `\author`, `\thanks`, `\addcontentsline`, `\addtocontents`, `\label`, `\index`, `\mark`: no text role). The role table
+  types the two marks' arguments as text for its other readers (the marking's classes, the source fallback), so a wrapper's
+  parameter was read as prose, a pair in the unit at the call, where TeX sets none of it: the pair's marks would go with the text
+  into the head of every page after (the reason the walk keeps a direct call as it is). 1 paper of the 796 (a class's
+  `\runningheads`, two parameters, read as several prose arguments until this statement).
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

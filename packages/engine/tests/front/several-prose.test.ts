@@ -218,3 +218,50 @@ describe('the shapes the rule refuses stay one placeholder, as before', () => {
     expect([...holding(us, 'alpha'), ...holding(us, 'gamma')]).toEqual([])
   })
 })
+
+describe('a macro the paper\'s files define more than once (a class\'s options): the reading only where every definition agrees', () => {
+  // (a class of our own: under its option the macro measures its first argument too, otherwise it sets each once; which one is
+  // in force the reader cannot know, so the call is read as before the rule, one placeholder)
+  const cls = (journal: string, plain: string) =>
+    ['\\NeedsTeXFormat{LaTeX2e}\\ProvidesClass{ownclass}', '\\newif\\ifown@journal', '\\DeclareOption{journal}{\\own@journaltrue}',
+      '\\ProcessOptions\\relax', '\\LoadClass{article}', '\\ifown@journal', journal, '\\else', plain, '\\fi'].join('\n')
+  const project = (journal: string, plain: string) =>
+    loadProject(
+      inMemory(
+        new Map([
+          ['ownclass.cls', enc(cls(journal, plain))],
+          ['main.tex', enc('\\documentclass[journal]{ownclass}\n\\begin{document}\nThe running text of the paper.\n\n\\lead{Alpha}{beta words} and the paragraph goes on.\n\\end{document}\n')],
+        ]),
+      ),
+      'main.tex',
+      { tables: true },
+    ).units
+  it('two definitions that disagree: the call one placeholder, as before', () => {
+    const us = project('\\def\\lead#1#2{\\setbox0\\hbox{#1}\\textbf{#1}#2}', '\\def\\lead#1#2{\\textbf{#1}#2}')
+    expect(holding(us, 'Alpha')).toEqual([])
+    const [u] = holding(us, 'paragraph goes on')
+    expect(u!.pieces.some((p) => p.t === 'ph' && p.src === '\\lead{Alpha}{beta words}')).toBe(true)
+  })
+  it('two definitions that agree: read', () => {
+    const us = project('\\def\\lead#1#2{\\textbf{#1}#2}', '\\def\\lead#1#2{\\textbf{#1}#2}')
+    expect(holding(us, 'Alpha').map(words)).toEqual(['Alpha beta words and the paragraph goes on.'])
+  })
+})
+
+describe('a macro that hands its text to the kernel\'s marks (stored for the running head, set on the pages after): no unit at the call', () => {
+  // (the kernel's \markboth and \markright insert their text as marks the page's head reads; the walk keeps a direct call as
+  // it is, and a wrapper's call is the same, of one parameter or of two)
+  const pre = '\\newcommand\\rh[1]{\\markright{#1}}\n\\newcommand\\rb[2]{\\markboth{#1}{#2}}'
+  it('one parameter', () => {
+    const us = unitsOf(pre, '\\rh{Alpha head} The paragraph goes on.')
+    expect(holding(us, 'Alpha')).toEqual([])
+    expect(holding(us, 'paragraph goes on')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\rh{Alpha head}')).toBe(true)
+  })
+  it('two parameters', () => {
+    const us = unitsOf(pre, '\\rb{Beta head}{Gamma head} The paragraph goes on.')
+    expect(holding(us, 'Beta').concat(holding(us, 'Gamma'))).toEqual([])
+    expect(
+      holding(us, 'paragraph goes on')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\rb{Beta head}{Gamma head}'),
+    ).toBe(true)
+  })
+})

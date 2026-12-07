@@ -2443,12 +2443,16 @@ function paramUse(
           : definer
             ? args.at(-1)
             : null
+    // (a running head's text is stored, the kernel's marks the page's head reads, and set on the pages after, not where the call
+    // stands: no text at the call, as the walk keeps a direct call (RUNNING_HEADS) and as the role table has every other kernel
+    // command that stores its argument — \\title, \\addcontentsline, \\label, \\mark: no text role)
+    const stored = RUNNING_HEADS.has(name)
     for (const a of args)
       paramUse(
         s,
         a.start + 1,
         a.end - 1,
-        textual && (a === prose || (!!known && (a.role === 't' || a.role === 'c'))),
+        textual && !stored && (a === prose || (!!known && (a.role === 't' || a.role === 'c'))),
         use,
         storing || (definer && a === prose),
       )
@@ -2480,6 +2484,11 @@ function paramUse(
  */
 function paperMacros(files: readonly { file: string; text: string }[], scan: ParScan = {}) {
   const out = new Map<string, Macro>()
+  // (each definition's several prose arguments, by name: a macro the files define more than once, under a class's options or
+  // otherwise, has the reading only where every definition gives the same, PDF-READER §18.73)
+  const several = new Map<string, Set<string>>()
+  const saw = (name: string, proses: number[] | null) =>
+    several.set(name, (several.get(name) ?? new Set()).add(proses ? proses.join() : ''))
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
   for (const { file, text: t } of files)
@@ -2509,6 +2518,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       // follows a call is the body's arguments, not known here
       if (!params && readsOn(t.slice(k + 1, e - 1))) {
         out.delete(name)
+        saw(name, null)
         continue
       }
       const use = throughBoxes(paramUse(t, k + 1, e - 1))
@@ -2524,6 +2534,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
           ? severalProse(t.slice(k + 1, e - 1), prose)
           : null
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
+      saw(name, proses)
       out.set(name, {
         params,
         opt,
@@ -2535,6 +2546,12 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(then ? { then } : {}),
         ...(proses ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses) } : {}),
       })
+    }
+  for (const [name, m] of out)
+    if (m.proses && several.get(name)!.size > 1) {
+      delete m.proses
+      delete m.breakBetween
+      delete m.breakTop
     }
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
