@@ -10091,7 +10091,16 @@ matrix, PDF 8.9.4), no edge of the region passing inside the box and the box's m
 exactly, a curve by the box of its points and control points, which holds the curve. No tolerance: an ink box an edge passes
 through is covered in part and shows, and one a curve's control box meets shows whether the curve clears it or not (a label close
 to a node's round corner stays seen). The walk keeps the glyphs painted so far by the cell of its grid their ink's middle lies
-in, and each opaque paint tests those inside its box, a step each, so that the page's bounds hold.
+in, and each opaque paint tests those inside its box, a step each, so that the page's bounds hold. The test's answer is one
+whatever the paint's size; its cost is not (`fillRegion`, the coordinator's ruling of 2026-12-07): a paint's path is read once
+into its edges and curves, in the page's space, its numbers a step each, and a glyph's test reads only the pieces that can decide
+it, a step each: those whose box meets the cells of a grid over the region about the glyph's box (an edge that passes inside it
+lies there), and those that cross the level line through its middle in that line's row, on the side of fewer cells (each
+subpath closed, a line's crossings going up and going down are as many, so the winding to one side is the other's turned). Read
+once a glyph, each the whole path, a figure's fill of 154,688 numbers over a page's glyphs passed `STEPS_MAX` and darkened the
+page (2611.26863v1 p1, Figure 1 drawn in Keynote: its 7 units unplaced; 2608.00765v1 p1 and 2608.03319v1 p8, two of the
+corpus's 13,627 pages): read whole now in 38, 89 and 25 ms, the glyphs hidden the same (2, 9,980, 0). The answers are held to the
+test as it was, box for box (`tests/pdf-reader/fill-cover.test.ts`: 11,520 boxes over 144 generated fills).
 
 An image's samples are in no operator list, and the box reads arXiv's page on PDF.js's lite worker, which decodes no pixel
 (compile/pdf-lite.ts): the worker resolves each image's object after its paint operator, and in place of the decode the lite
