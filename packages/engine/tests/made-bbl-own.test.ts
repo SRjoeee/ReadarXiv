@@ -37,7 +37,15 @@ const hostOf = (marked: Compiled) => {
     asked.push(req)
     const main = dec(req.overrides.get('main.tex'))
     if (req.bibtex === true)
-      return { ok: true, pdf: null, log: logOf('', 1), files: new Map([['main.aux', enc(AUX)], ['main.bbl', enc(BBL)]]) }
+      return {
+        ok: true,
+        pdf: null,
+        log: logOf('', 1),
+        files: new Map([
+          ['main.aux', enc(AUX)],
+          ['main.bbl', enc(BBL)],
+        ]),
+      }
     if (!req.rerun) return PROBE
     if (main.includes('\\axtmark')) return marked
     return { ok: true, pdf: PDF, log: logOf(ERROR, req.overrides.has('main.bbl') ? ARXIV_PAGES : ARXIV_PAGES - 1) }
@@ -45,7 +53,12 @@ const hostOf = (marked: Compiled) => {
   return { asked, compile }
 }
 const madePaper = async (host: ReturnType<typeof hostOf>) => {
-  const paper = openPaper(new Map([['main.tex', enc(SOURCE)], ['refs.bib', enc('@article{a, title={A title}}')]]))
+  const paper = openPaper(
+    new Map([
+      ['main.tex', enc(SOURCE)],
+      ['refs.bib', enc('@article{a, title={A title}}')],
+    ]),
+  )
   const r = await madeBibliography(paper, { compile: host.compile })
   if (!('paper' in r)) throw new Error(`kept: ${r.kept}`)
   return r
@@ -61,11 +74,21 @@ describe("the unmarked original carries the paper's own .bbl, shipped or made", 
     expect(dec(f.get('main.bbl'))).toBe(BBL)
   })
   it("shipped: the package's own bytes (the host's: the files TeX reads the same)", () => {
-    const paper = openPaper(new Map([['main.tex', enc(SOURCE)], ['main.bbl', enc(BBL)]]))
+    const paper = openPaper(
+      new Map([
+        ['main.tex', enc(SOURCE)],
+        ['main.bbl', enc(BBL)],
+      ]),
+    )
     expect(dec(unmarkedFiles(paper).get('main.bbl'))).toBe(BBL)
   })
   it('none: the main file alone (the bibliography’s own pass, before any .bbl)', () => {
-    const paper = openPaper(new Map([['main.tex', enc(SOURCE)], ['refs.bib', enc('@article{a}')]]))
+    const paper = openPaper(
+      new Map([
+        ['main.tex', enc(SOURCE)],
+        ['refs.bib', enc('@article{a}')],
+      ]),
+    )
     expect([...unmarkedFiles(paper).keys()]).toEqual(['main.tex'])
   })
 })
