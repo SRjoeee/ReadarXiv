@@ -1206,6 +1206,7 @@ export function readGroupStyle(
     else delete mem.style.fill
   }
   if (g.face.groups.length) mem.spanFaces = g.face.groups
+  if (g.face.named.length) mem.spanNamed = g.face.named
   if (g.face.several.length) mem.spanSeveral = [...(mem.spanSeveral ?? []), ...g.face.several]
   if (g.face.own) {
     if (g.face.own.bold) mem.style.bold = 1

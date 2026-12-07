@@ -270,15 +270,19 @@ const applyCmd = (src: string | undefined, s: TStyle, d: Designs): TStyle | null
   for (const [re, f] of STYLE_CMDS) if (re.test(src as string)) return f(s, d)
   return null
 }
-/** what a group's open sets: its command's style (applyCmd), else the face TeX set it in where its part states one (a paper's
- *  macro, `\topic{…}` setting `{\bf #1.}`: SpanAt.style, read off its glyphs), else nothing */
+/** what a group's open sets: its command's style (applyCmd, latex.ltx's meaning of the name), else the face TeX set it in
+ *  where its part states one (a paper's macro, `\topic{…}` setting `{\bf #1.}`: SpanAt.style, read off its glyphs), else
+ *  nothing; and where its part states its glyphs are not set in the face its name sets (SpanAt.face: ulem.sty's `\emph`,
+ *  upright), the stated role, weight and slant INSTEAD of what the name sets of them, never on top of it (a stated italic
+ *  turned again by `\emph`'s toggle is upright), what the statement does not carry (small capitals) the name's */
 const openStyle = (p: Extract<V0Piece, { t: 'open' }>, s: TStyle, d: Designs): TStyle | null => {
   const named = applyCmd(p.src, s, d)
-  if (named || !p.face) return named
+  if (!p.face || (named && !p.face.instead)) return named
   const f = p.face
-  const fam = s.fam ?? 'serif'
+  const at = named ?? s
+  const fam = at.fam ?? 'serif'
   return {
-    ...s,
+    ...at,
     bold: !!f.bold,
     italic: !!f.slant,
     ...(f.role !== fam ? { fam: f.role, design: d[f.role] } : {}),

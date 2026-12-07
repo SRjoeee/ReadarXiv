@@ -30,11 +30,14 @@
 // A group's fill is stated where it is not the fill of the scope around it, or not the unit's own: each group set apart
 // carries its fill itself, since a translation keeps some groups and not others (a link span is `must`; Microsoft's reply may
 // move an `\emph`'s markers to the end, empty: 2501.14787v1's `\emph{\href{…}{…}}`, whose fill the \emph alone stated was
-// drawn on nothing). A group's face likewise, but only a group whose command names no face (a link, a colour piece, a paper's
-// macro, a bare group: the typesetter applies a stated face only to those, a named command's own face to the rest) and read
-// off its own text alone: a group whose text is all another scope's (a declaration's run, a named group) is drawn in that
-// scope's face, and one stated on it too would be applied twice (`{\em …}`: the stated italic, then the switch's toggle).
-// Votes of glyphs and inequalities, no threshold.
+// drawn on nothing). A group's face likewise, read off its own text alone: a group whose command names no face (a link, a
+// colour piece, a paper's macro, a bare group) where its face is not the face around it, or not the unit's own; a group whose
+// command names one (the group table's: `\emph{`, `\textbf{`, `{\em …}`) only where its own text's glyphs are not set in the
+// face its name sets on the face around it (latex.ltx's meaning, which the typesetter applies by the name where nothing is
+// stated: packages/typeset breaker/tokens.ts STYLE_CMDS): ulem.sty's `\emph` (`\ULforem`, its default: `\emph` is `\uline`)
+// sets its text upright and underlined, and was drawn italic (2611.27116v1 p12's venues). A stated face is the face its
+// glyphs are set in, which the typesetter takes instead of the name's (never on top of it: `{\em …}` stated italic and then
+// turned by its toggle would be upright). Votes of glyphs and inequalities, no threshold.
 import type { KnownSpanKind, Piece, Style } from '@readarxiv/format'
 import { lcs } from '../align/myers.ts'
 import { isLetterOrDigit } from '@readarxiv/text'
@@ -62,6 +65,9 @@ interface GroupStyle {
     marks: Face | undefined
     groups: [id: string, style: Style][]
     several: string[]
+    /** the groups of `groups` whose command names a face: their stated face is the one their glyphs are set in, not the one
+     *  their name sets (faceByName), which the typesetter takes instead of their name's (SpanAt.face) */
+    named: string[]
     apart: boolean
   }
   text: number[]
@@ -96,6 +102,21 @@ const KERNEL_FACE_SETS: [RegExp, { weight: boolean; slant: boolean }][] = [
 const OLD_FONT_COMMANDS = /^\\(?:bf|it|sl|sc|tt|rm|sf)(?![A-Za-z@])/
 /** a group or a switch that turns the slant around it (latex.ltx's \emph, \em): its run is the other slant of the text around it */
 const TOGGLES_SLANT = /^\\(?:emph|em)(?![A-Za-z@])/
+/** the face a named group's command sets on the face around it, as the typesetter applies it by the name (packages/typeset
+ *  breaker/tokens.ts STYLE_CMDS: latex.ltx's and article.cls's meanings), as `weight|slant` from the face around it (`b|i`, a
+ *  glyph's key here): an old font command (\bf, \it, …) both, from \normalfont; \emph and \em the slant turned; a group style
+ *  that names a weight or a slant (`bold`, `italic`; a figure run's or a paper macro's change, `sans-bold`, `upright`) that one;
+ *  a family or small capitals (`mono`, `sc`) neither */
+export function faceByName(style: string, cmd: string | undefined, around: string): string {
+  const c = (cmd ?? '').trimStart()
+  const [w = '', sl = ''] = around.split('|')
+  if (OLD_FONT_COMMANDS.test(c))
+    return `${/^\\bf(?![A-Za-z@])/.test(c) ? 'b' : ''}|${/^\\(?:it|sl)(?![A-Za-z@])/.test(c) ? 'i' : ''}`
+  if (TOGGLES_SLANT.test(c)) return `${w}|${sl ? '' : 'i'}`
+  const weight = /(?:^|-)bold(?:-|$)/.test(style) ? 'b' : /(?:^|-)medium(?:-|$)/.test(style) ? '' : w
+  const slant = /(?:^|-)italic(?:-|$)/.test(style) ? 'i' : /(?:^|-)upright(?:-|$)/.test(style) ? '' : sl
+  return `${weight}|${slant}`
+}
 
 /** the steps an alignment may take, per letter of the two sides: a resource bound (myers.ts `work`), never a decision about
  *  content; past it the letters not reached are not read */
@@ -149,6 +170,8 @@ export function groupStyleOf(
   const weightSet: boolean[] = [false]
   const slantSet: boolean[] = [false]
   const turned: boolean[] = [false]
+  /** a named group's opening (its command, `\\emph{`, or a bare group's `\\em{`): what its name sets is read by it */
+  const opening: (string | undefined)[] = [undefined]
   // ---- the source's letters, each with its scope; its letters and marks, each with its scope (the base's reading); and the
   // glyphs of the symbols it draws as text, each with its scope
   const P: number[] = []
@@ -174,6 +197,7 @@ export function groupStyleOf(
     parent.push(cur)
     span.push(s)
     sw.push(kind)
+    opening.push(undefined)
     fillSet.push((fillSet[cur] as boolean) || setsFill)
     faceSet.push((faceSet[cur] as boolean) || setsFace)
     weightSet.push((weightSet[cur] as boolean) || face.weight)
@@ -197,16 +221,17 @@ export function groupStyleOf(
         // (its command: the span's open, or the declaration a bare group began with that the instrument made its command, its
         // open left `{` (switchesOf: `{\em …}` a group of style italic, SpanAt.cmd `em`), which turns the slant as `\em` does)
         const cmd = spanCmd(p)
-        const opening = cmd !== undefined && (p.open ?? '').trimStart().startsWith('{') ? `\\${cmd}{` : p.open
-        const kernel = names ? undefined : KERNEL_FACE_SETS.find(([re]) => re.test((opening ?? '').trimStart()))?.[1]
+        const opens = cmd !== undefined && (p.open ?? '').trimStart().startsWith('{') ? `\\${cmd}{` : p.open
+        const kernel = names ? undefined : KERNEL_FACE_SETS.find(([re]) => re.test((opens ?? '').trimStart()))?.[1]
         const s = open(
           cur,
           p,
           null,
           p.style === 'link' || p.style === 'colour',
           names,
-          names ? faceSets(p.style, opening) : kernel ? { ...kernel, toggles: false } : undefined,
+          names ? faceSets(p.style, opens) : kernel ? { ...kernel, toggles: false } : undefined,
         )
+        opening[s] = opens
         walk(p.content, s, size)
         continue
       }
@@ -439,8 +464,19 @@ export function groupStyleOf(
     const one = oneSize(own.length ? own : every)
     if (one !== undefined) sizes.push([sizeEl[z] as string, one])
   }
+  /** the face TeX had in a scope: its own text's where it has any (the unit's, its base); else, a named group's, what its name
+   *  sets on the face around it; else (a link, a bare group, a switch's run with no text of its own) the face around it. Not
+   *  `face.value`, which reads a scope of no text of its own off the text inside it: `\href{…}{\emph{…}}`'s italic is the
+   *  \emph's, not the link's */
+  const faceAt = (u: number): string | undefined => {
+    if (u === 0 || face.direct[u]!.size) return face.value[u]
+    const sp = span[u]
+    const out = faceAt(face.up[u] as number)
+    return sp && namesFace(sp.style) && out !== undefined ? faceByName(sp.style, opening[u], out) : out
+  }
   const faces: [string, Style][] = []
   const several: string[] = []
+  const named: string[] = []
   let faceApart = false
   for (let s = 1; s < S; s++) {
     if (!span[s] && sw[s] !== 'face') continue
@@ -449,7 +485,7 @@ export function groupStyleOf(
     if (f === undefined || around === undefined) continue
     if (f !== around) faceApart = true
     const sp = span[s]
-    if (!sp || namesFace(sp.style) || !face.direct[s]!.size) continue
+    if (!sp || !face.direct[s]!.size) continue
     const mine = mostOf(
       [...face.direct[s]!]
         .sort((x, y) => x - y)
@@ -458,9 +494,15 @@ export function groupStyleOf(
           return `${c.bold ? 'b' : ''}|${c.italic ? 'i' : ''}`
         }),
     )
+    // (a named group: stated only where its glyphs are not set in the face its name sets on the face TeX had at its opening)
+    if (namesFace(sp.style)) {
+      const at = faceAt(face.up[s] as number)
+      if (mine === undefined || at === undefined || mine === faceByName(sp.style, opening[s], at)) continue
+      named.push(sp.id)
+    }
     // (stated also where it is the face around it but not the marks' base: the marks inside it are the group's, not the base's,
     // 2608.03063v1's `\exfield{Input:}` bold, its colon bold, beside a regular `$\cdots$`)
-    if (
+    else if (
       mine === undefined ||
       (mine === around && mine === face.value[0] && (marksFace === undefined || mine === marksFace))
     )
@@ -483,6 +525,7 @@ export function groupStyleOf(
       marks: faceOf(marksFace),
       groups: faces,
       several,
+      named,
       apart: faceApart,
     },
     text: [...(unsized.size ? unsized : first.size ? first : text)].sort((x, y) => x - y),

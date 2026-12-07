@@ -213,8 +213,22 @@ function placedOf(
     for (const [id, style] of mem.spanStyles ?? []) spans.set(id, { ...spans.get(id), style: sized(id, style) })
     for (const [id, colour] of mem.spanFills ?? [])
       if (spans.get(id)?.colour === undefined) spans.set(id, { ...spans.get(id), colour })
-    for (const [id, style] of mem.spanFaces ?? [])
-      if (spans.get(id)?.style === undefined) spans.set(id, { ...spans.get(id), style: sized(id, style) })
+    // (a group whose command names a face, its glyphs set in another: their face, stated as such, on the style the instrument
+    // states of its size where it states one, SpanAt.face)
+    const named = new Set(mem.spanNamed ?? [])
+    for (const [id, style] of mem.spanFaces ?? []) {
+      const at = spans.get(id)
+      if (named.has(id)) {
+        const { bold: _b, slant: _s, ...rest } = at?.style ?? sized(id, style)
+        void [_b, _s]
+        const face = {
+          role: style.role,
+          ...(style.bold ? { bold: style.bold } : {}),
+          ...(style.slant ? { slant: style.slant } : {}),
+        }
+        spans.set(id, { ...at, style: { ...rest, ...face }, face: 1 })
+      } else if (at?.style === undefined) spans.set(id, { ...at, style: sized(id, style) })
+    }
     for (const id of runin ?? []) spans.set(id, { ...spans.get(id), runin: 1 })
     p.spans = [...spans]
   }

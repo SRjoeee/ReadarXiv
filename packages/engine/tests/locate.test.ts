@@ -8,6 +8,22 @@ import { eachBetweenPaired, locate } from './helpers/locate.ts'
 import type { AddOn } from '../src/wrap/wrap.ts'
 import { docOf, type PageSpec, pageGlyphsOf } from './helpers/doc.ts'
 
+/** `D` with each word's glyphs set in `font` on every page, as TeX sets a `\textbf{…}` or an `\emph{…}` (a named group whose
+ *  glyphs are not set in its name's face states theirs, group-style.ts); in place */
+const setIn = (D: Doc, font: string, ...words: string[]): Doc => {
+  for (const pg of D.pages) {
+    const text = pg.glyphs.map((g) => g.u).join('')
+    for (const w of words)
+      for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + w.length))
+        for (let j = i; j < i + w.length; j++) {
+          const g = pg.glyphs[j]!
+          g.font = `ABCDEF+${font}`
+          g.base = font
+        }
+  }
+  return D
+}
+
 const text = (s: string) => ({ t: 'text' as const, s })
 const r2 = (v: number) => Math.round(v * 100) / 100
 const unitOf = (kind: string, s: string, more: Partial<InstrumentUnit> = {}): InstrumentUnit => {
@@ -2815,7 +2831,12 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
   it('states a title set in the line on its group, the part’s SpanAt.runin: at the unit’s start and where TeX opened a paragraph', () => {
     // (the display design's F40, variant C: `\noindent\textbf{Setup} We train …` and `\medbreak\noindent\textbf{Data} We …`, the
     // lay's to separate; bundle/run-in.ts runInsOf. Words of our own)
-    const B = docOf([{ lines: ['Setup We train the', 'model on two sets.', 'Data We use them'] }])
+    const B = setIn(
+      docOf([{ lines: ['Setup We train the', 'model on two sets.', 'Data We use them'] }]),
+      'CMBX10',
+      'Setup',
+      'Data',
+    )
     const content = [
       { t: 'span' as const, id: '0', style: 'bold', open: '\\textbf{', close: '}', content: [text('Setup')] },
       text(' We train the model on two sets.\n'),
@@ -2850,7 +2871,7 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
   it('states a title the source follows with its own horizontal space (the instrument’s glue class): SpanAt.runin', () => {
     // (the coordinator's amendment: `\\textbf{Setup} \\hspace{0.2em} We …`, the glue counting toward the lay's em; a vertical
     // skip there states nothing)
-    const B = docOf([{ lines: ['Setup We train the', 'model on two sets.'] }])
+    const B = setIn(docOf([{ lines: ['Setup We train the', 'model on two sets.'] }]), 'CMBX10', 'Setup')
     const unitOf = (src: string, cls: InstrumentUnit['classes']): InstrumentUnit[] => {
       const content = [
         { t: 'span' as const, id: '0', style: 'bold', open: '\\textbf{', close: '}', content: [text('Setup')] },
@@ -2879,7 +2900,7 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
         classes: [['3', { cls: 'space', cmd: 'quad', glue: [1, 'em', 1] }]],
       } as InstrumentUnit
     })
-    const C = docOf([{ lines: ['Ann Lee Bo Chen and Cy Dee'] }])
+    const C = setIn(docOf([{ lines: ['Ann Lee Bo Chen and Cy Dee'] }]), 'CMBX10', 'Ann Lee')
     expect(partOf(owned(C, names, [], []), C).spans).toEqual([['0', { cmd: 'textbf' }]])
     const skipped = unitOf('\\vspace{0.2cm}', [['3', { cls: 'zero', cmd: 'vspace' }]])
     expect(partOf(owned(B, skipped, [], []), B).spans).toEqual([['0', { cmd: 'textbf' }]])
@@ -2972,14 +2993,22 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
     return units
   }
   it('meets a group after an element TeX set no ink for (`\\medbreak`, a macro of no glyph on B), whatever its class', () => {
-    const B = docOf([{ lines: ['A first paragraph ends.', 'Title The second one', 'runs on'] }])
+    const B = setIn(
+      docOf([{ lines: ['A first paragraph ends.', 'Title The second one', 'runs on'] }]),
+      'CMBX10',
+      'Title',
+    )
     const units = runIn([text('A first paragraph ends.')], [])
     const m = partOf(owned(B, units, [], [23]), B)
     // (its title, set in the line before a sentence, stated so too: bundle/run-in.ts)
     expect(m.spans).toEqual([['8', { cmd: 'textbf', opens: 1, runin: 1 }]])
   })
   it('meets a group after the paragraph before ends with an element: that piece is the before side (a footnote’s mark)', () => {
-    const B = docOf([{ lines: ['A first paragraph ends.1', 'Title The second one', 'runs on'] }])
+    const B = setIn(
+      docOf([{ lines: ['A first paragraph ends.1', 'Title The second one', 'runs on'] }]),
+      'CMBX10',
+      'Title',
+    )
     const units = runIn(
       [
         text('A first paragraph ends.'),
@@ -3078,7 +3107,11 @@ describe('a paragraph TeX opened inside a unit, stated by its first word (design
   })
   it('states the first word of a point a group or an element also states: a carrier a reply can drop', () => {
     // (the run-in title of 2111.09276v1's class: `\textbf{Title}` after `\medbreak\noindent`; its group's open at 29)
-    const B = docOf([{ lines: ['A first paragraph ends.', 'Title The second one', 'runs on'] }])
+    const B = setIn(
+      docOf([{ lines: ['A first paragraph ends.', 'Title The second one', 'runs on'] }]),
+      'CMBX10',
+      'Title',
+    )
     const units = runInOf([text('A first paragraph ends.')])
     const g = partOf(owned(B, units, [[0, 0, 0]], [], [23]), B)
     // (the title is also one set in the line with no mark after it, before a sentence that begins with a word: `runin`, §18.85)
@@ -4467,6 +4500,7 @@ describe('locate: the fill TeX set a unit’s text in, group by group, read off 
       'CoRR, abs/1606.08415.',
     ]
     const { B, A } = pair(lines, (n) => n === 1 || n === 2)
+    for (const D of [B, A]) setIn(D, 'CMTI10', 'CoRR')
     const content = [
       text('Dan Hendrycks and Kevin Gimpel. 2016. '),
       span('1', 'link', `\\href{${to.url}}{`, [
@@ -4584,6 +4618,7 @@ describe('locate: the fill TeX set a unit’s text in, group by group, read off 
     const lines = ['We use the new loss, which is better', 'than the old one.']
     // (the glyphs of "new loss, which is" blue: from x 72 + 11 * 6 to 72 + 30 * 6 on line 0)
     const { B, A } = pair(lines, (n, x0) => n === 0 && x0 >= 72 + 11 * 6 && x0 < 72 + 30 * 6)
+    for (const D of [B, A]) setIn(D, 'CMBX10', 'new loss')
     const content = [
       text('We use the '),
       span('1', 'other', '\\hl{', [span('2', 'bold', '\\textbf{', [text('new loss')]), text(', which is')]),
@@ -4605,7 +4640,9 @@ describe('locate: the fill TeX set a unit’s text in, group by group, read off 
       ],
       [['1', { cmd: 'textcolor', colour: 0xff0000 }]],
     )
-    expect(partOf(instrumentOf(B, [logged], [[0, 0]]), B, A).spans).toEqual([
+    // (its text in the face around it: no \textbf in it)
+    const plain = pair(lines, (n, x0) => n === 0 && x0 >= 72 + 11 * 6 && x0 < 72 + 30 * 6)
+    expect(partOf(instrumentOf(plain.B, [logged], [[0, 0]]), plain.B, plain.A).spans).toEqual([
       ['1', { cmd: 'textcolor', colour: 0xff0000 }],
     ])
   })

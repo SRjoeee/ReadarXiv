@@ -11206,7 +11206,8 @@ The rule now, one reading of TeX's glyphs:
   of the row's characters under the groups goes for weight and slant, `baseOf` keeps it for small capitals alone, which the
   engine does not yet state by scope); a group's stated size is its tokens' share of the member's size (`TStyle.rel`, absolute,
   held by what it holds), through the measure, the breaker's line extents, the char splits, the bands and the drawing; a
-  group's stated face where its command names no style, as before. **A group's size is the size of everything measured inside
+  group's stated face where its command names no style, as before, and where its command names one, only where the part
+  states it is taken instead of the name's (the next point). **A group's size is the size of everything measured inside
   it** (the reviews of #675): its tokens' advance, tracking and autospace; its marks' blank halves, the lead a line's opening
   mark loses, the hang of its closing one, the half two marks together lose and a squeeze takes (a 5 pt group's bracket at a
   line's start in 10 pt text trimmed by 5 pt stood 2.5 pt past the line's start); an em of explicit glue (`\quad`, `\,`,
@@ -11214,6 +11215,23 @@ The rule now, one reading of TeX's glyphs:
   it on the label's baseline (`shared/figures.ts` runRel, `lay/figures.ts`); an element drawn as its text at `El.size`
   (`lay/read.ts`: `{\small\texttt{…}}`, a citation TeX set larger than its cell). A run of marks is set apart from its word after the word's hyphen and slash
   break points are found: `alpha-beta` still breaks after its hyphen.
+- **A group whose command names a face is set in what its own glyphs are** (the lead's ruling of 2026-12-07, on the owner's
+  report of 2611.27116v1 p12: the references' venues, `\emph{…}` under ulem.sty, set upright and underlined, drawn italic). A
+  command's name is the meaning latex.ltx gives it, and a class or a package may give it another: ulem.sty's default
+  (`\ULforem`) makes `\emph` and `\em` `\uline`, upright. Both ends read the face off the name (the group table's `italic`;
+  the typesetter's `\emph` turning the slant), so the translator was never involved. Now `locate/group-style.ts` compares a
+  named group's own text's glyphs (the face most of them hold) with the face its name sets on the face around it
+  (`faceByName`: an old font command from `\normalfont`, `\emph`/`\em` the slant turned, a style naming a weight or a slant
+  that one, a family or small capitals neither, as `breaker/tokens.ts` STYLE_CMDS applies them); where they differ, the group
+  states its glyphs' role, weight and slant (`SpanAt.style`, on the size the instrument states where it states one) and
+  `SpanAt.face` (1; optional, FORMAT stays: a typesetter of before strips it and draws the name's face, as before). The
+  typesetter takes a stated face **instead of** the name's role, weight and slant, never on top of them (a stated italic turned
+  by `\emph`'s toggle would be upright: ulem's `\emph` in an italic theorem is set italic, as its text around it); what the
+  statement does not carry, small capitals, stays the name's. **A group with no such statement is laid exactly as before**: a
+  group stated only for its size (`marks/faces.ts`, `SpanAt.style` with no `SpanAt.face`) keeps its name's face, and where the
+  glyphs are set as the name sets them (latex.ltx's `\emph` italic in upright text, upright in an italic theorem) nothing is
+  stated. A unit wholly in ulem's `\emph` reads its base, the slant turned back, italic, and its group, toggled by its name, is
+  upright: as set, so nothing is stated there either.
 - **A part made before** (the reviews of #675: a reader is served a stale layer while its replacement is prepared,
   `reader/session/machine.ts`): `Part.paper.bases` (1) states this convention (optional; FORMAT stays, a typesetter of before
   strips it). A part that states none is laid as it was: its weight and slant read out of its groups by the typesetter's count
