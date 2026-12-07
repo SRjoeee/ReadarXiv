@@ -41,8 +41,14 @@ export type TStyle = {
   link?: unknown
   upper?: boolean
   fill?: number
+  /** the lines TeX drew under or through the group it is set in (SpanAt.rules): the group's id, and each line's offset below
+   *  the baseline and thickness in ems of the group's size, drawn under its run on every line it is laid on (emit/display.ts
+   *  displayRules) */
+  rules?: TRules
   [more: string]: unknown
 }
+/** a group's lines, as a style carries them (TStyle.rules) */
+export type TRules = { id: unknown; em: [offset: number, thickness: number][] }
 /** a face as B.faces gives it (faces.ts faceOf, by the role table) */
 export type Face = {
   family: string
@@ -89,6 +95,8 @@ export type Token = {
   /** a crop set inside a link group (\href, \url, \hyperlink, \hyperref): the group's id, as a text token's `st.link` states
    *  it, so that the group's drawing holds its elements drawn as crops (lay/links.ts, emit/links.ts placePair) */
   link?: unknown
+  /** a crop set inside a group TeX drew lines under or through, as a text token's `st.rules` states them: the line runs under it */
+  rules?: TRules
   cw?: number
   sup?: true
   ph?: string
@@ -968,8 +976,16 @@ export function tokens(i: TokensInput): Tokens {
         of = resolved.orig?.size
       const rel = size! > 0 && of! > 0 ? { rel: size! / of! } : {}
       const run = colourRun(k, p)
-      if (mstack.length) mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link })
-      stack.push({ ...(next ?? style()), ...rel, ...run, ...link })
+      // (the lines TeX drew under or through its text, in ems of its size on A: its stated size, else the size of the group
+      // around it)
+      const at = size! > 0 ? size! : (style().rel ?? 1) * of!
+      const ruled =
+        p.rules?.length && at > 0
+          ? { rules: { id: p.id, em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]) } }
+          : {}
+      if (mstack.length)
+        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled })
+      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled })
       return
     }
     if (p.t === 'close') {
@@ -1076,8 +1092,15 @@ export function tokens(i: TokensInput): Tokens {
           (tokens.length > 0 && !lastIsSpace() && (!!r.mark || !(n === 0 && ecglue)))
         if (n === 0) noBreakNext = false
         const c = q.crop as number[]
-        const link = style().link
-        tokens.push({ crop: q, cw: c[2]! - c[0]!, glue, w100: 0, ...(link !== undefined ? { link } : {}) })
+        const { link, rules } = style()
+        tokens.push({
+          crop: q,
+          cw: c[2]! - c[0]!,
+          glue,
+          w100: 0,
+          ...(link !== undefined ? { link } : {}),
+          ...(rules !== undefined ? { rules } : {}),
+        })
       }
       return
     }

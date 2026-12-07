@@ -11865,6 +11865,55 @@ pages" now leaves such pages the original's), and both reach TeX papers.
   laid by both typesetters: 23 members of 402,973 (16 of the 245's and the wrapper's, 7 of the 599's), every one a member of the two classes (an element now drawn as its crop, a line now kept
   off a stretch). No stored object moves: the lay is the reader's.
 
+### 18.126 A group's line, under or through its text, is drawn under its translation (the lead's ruling of 2026-12-07, on 2611.27116v1 p12)
+
+The owner's report: a reference's venue, `\emph{…}` under ulem.sty, upright and underlined on arXiv's page, was drawn italic
+and with no line. The face is §18.114's; the line is this section's. A line TeX draws under a group's text (ulem.sty's `\uline`,
+its `\emph` and `\em` under its default `\ULforem`, the kernel's `\underline`, a paper's macro around one) is no glyph: it is a
+rule TeX paints on the group's own lines (pdfTeX strokes ulem's, a piece a word and a space, 0.4 pt thick), which the unit claims
+with its text (`own.ts` `lineRulesOf`, §19's "a unit's text takes its glyphs and the rules TeX painted on its own lines") and
+which is erased with it. Nothing recorded it, so the translation stood without it.
+
+- **The statement** (`locate/group-rules.ts` `groupRulesOf`, from `geometry.ts` `readGroupRules`; `SpanAt.rules`, optional,
+  FORMAT stays): off A's ink alone, a group of a level member states its lines where, on EVERY line its glyphs stand on, one
+  unbroken run of the member's text rules (thin, on the line's band, as `lineRulesOf` reads one; pieces at one offset and
+  thickness meeting within the rule's thickness) begins where its first glyph begins and ends where its last ends (its glyphs
+  its letters and digits as `groupLettersOf` aligns them, every glyph between them in the stream, and the punctuation its source
+  text holds before its first letter and after its last, each the glyph next in the stream as long as they agree,
+  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; each end within
+  the rule's own thickness: the reading widens a stroke's box by half its thickness, and a stroke's cap may reach half of it past
+  its end), no other run meets its text there, and every line holds the same rules. Each rule is stated once for the group, its
+  middle's distance below the baseline (negative above it: a stroke through) and its thickness, PDF units at the group's size on
+  A: the translation's lines are not the original's, so a per-line value would name lines no reader sees. Two rules (a paper's
+  macro around ulem's `\uuline`) are two entries.
+- **Not stated** ("wrong never" outranks coverage; each stays as before, its line erased with the text where the unit claims it):
+  a broken run (ulem's `\dashuline`); a run past the group's text (two groups whose lines meet, `\uline{a}\uline{b}`; a table's
+  rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
+  part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
+  translated characters stand for that part no reading tells); two groups holding the same glyphs, one inside the other
+  (`\href{…}{\uline{…}}`: the line is not told to be either's, and a reply may keep one and move the other); a member TeX set
+  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
+  soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
+  kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
+  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's line its unit does not claim
+  (the page keeps it): none stated, the original's line standing under the translation as before. A fraction's bar is its
+  formula's ink.
+- **The drawing** (`emit/display.ts` `displayRules`, `Laid.rules`): the group's tokens carry its rules in ems of its size on A
+  (`TStyle.rules`, `breaker/tokens.ts`; an element drawn as a crop inside it too), and on every laid line one rectangle a run of
+  its items in the line's order, from its first item's start to its last one's end, white space at either end aside, at each
+  offset and thickness times the size the run is drawn at (the line's size, the group's share of it): the line scales as its
+  text does, which is what TeX sets translated (ulem reads its depth off the font, `\ULdepth` the depth of `(j` and 0.4 pt;
+  xeCJK's xeCJKfntef.sty runs ulem's commands over CJK text at that same depth, under the ideographs), and a fit's size step
+  scales the whole member as one. In its text's fill where its group names one (TeX's rule takes the current colour), else
+  none: the layer's ink, the PDF's black, the colour TeX's rule takes in black text; CJK_INK is the ideographs' weight, no colour
+  of the text. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
+  filter with the text; the PDF download as a filled rectangle (`export/chain.ts`, `re f`). No CSS text-decoration: the text is
+  the typesetter's positioned runs, and the line is TeX's measure, not the browser's. A reply that drops the group draws no line.
+- **Versions.** PIPELINE moves (a part states more: `SpanAt.rules`, `SpanAt.face`; every stored part made again); TRANSLATE stays
+  (the wire reads `must`, never a group's style or lines; no unit's content or id moves); LAYOUT stays (the old engine's layout
+  file, untouched); the typesetter's output for a member whose part states neither is byte for byte as before (`rules` absent,
+  the stated face read only where `SpanAt.face` is).
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -13665,7 +13714,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   size past either end, and no part of a frame (no other thin box of the range meets it: amsthm's `\openbox`, a `\fbox`). That
   is OT1's `\_`, which is a rule (`\vbox{\hrule width.3em}`), no glyph: its three stood under 1512.03385v1's translated Table 1
   caption, the underscores of 2610.19159v1's agent logs (95) and of 2610.21924v1's table cells (150) under theirs; and an
-  underline's line (2610.20581v1's "Section N:", 2610.18513v1's run-in headings). Any other box in the range is the page's and
+  underline's line (2610.20581v1's "Section N:", 2610.18513v1's run-in headings), which a group whose line it is beyond doubt
+  states so that the typesetter draws it under the translation (`SpanAt.rules`, §18.126). Any other box in the range is the page's and
   stays: a footnote's separator above its lines, a class's rule above a title (MR 3 takes no box), a box as tall as a letter (an
   ORCID mark, 2610.21547v1), a logo's parts, a frame, a display's fraction bar beside a unit's glyph outside their extent
   (2610.21765v1 p10). An ink unit's lines take theirs the same way (`ink-units.mjs` `claimInk`), from the page's boxes that

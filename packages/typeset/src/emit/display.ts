@@ -3,7 +3,7 @@
 // its raise, its fill, its slant; a crop's copy text over it) and where a crop is laid (its ink's top on the line, its width
 // the item's, scaled by the line's scale). The SVG markup and the device pixels are the painter's; this is what they draw,
 // in PDF units on A.
-import { type Face, relOf, type Token } from '../breaker/tokens.ts'
+import { type Face, relOf, type TRules, type Token } from '../breaker/tokens.ts'
 import { fontString } from '../breaker/measure.ts'
 import { charsOf, clustersOf } from '../breaker/script.ts'
 import type { FitState, LaidItem, LaidLine, Layout } from '../fit/types.ts'
@@ -292,6 +292,54 @@ export function displayLines(L: Layout, page: number): DisplayLine[] {
       items.push(item)
     }
     out.push([line.baseline, line.x0, line.x0 + (line.used ?? 0), items])
+  }
+  return out
+}
+
+/** a line drawn under or through a group's translation: its rectangle on the page (PDF units, y up) and its fill (0xRRGGBB;
+ *  none: the layer's ink, the PDF's black) */
+export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: number]
+
+/**
+ * The lines TeX drew under or through a group's text (SpanAt.rules), drawn under its translation on page `page`: on each laid
+ * line, one rectangle per run of the group's items in the line's order (its text, its spaces between them, its elements drawn
+ * as crops), from its first item's start to its last one's end, white space at either end aside; at each of the group's offsets
+ * below the baseline and thicknesses, in ems of the size the run is drawn at (the line's size, the group's share of it), so
+ * that they scale as its text does; in the fill its text names (TeX's rule takes the current colour), else none. None for a
+ * line set along a direction. TeX's own: ulem.sty draws its line under every line its argument is broken over, and xeCJK's
+ * xeCJKfntef.sty sets ulem's commands over CJK text the same way, at the depth ulem reads off the font
+ */
+export function displayRules(L: Layout, page: number): DrawnRule[] {
+  const out: DrawnRule[] = []
+  for (const line of L.lines) {
+    if (line.page !== page) continue
+    const LF = segOf(line, L).f
+    let run: { r: TRules; x0: number; x1: number; size: number; fill: number | undefined } | null = null
+    const end = () => {
+      if (!run) return
+      for (const [o, t] of run.r.em) {
+        const mid = line.baseline - o * run.size,
+          h = t * run.size
+        const y0 = mid - h / 2
+        out.push([run.x0, y0, run.x1, y0 + h, ...(run.fill !== undefined ? [run.fill] : [])] as DrawnRule)
+      }
+      run = null
+    }
+    for (const it of line.items) {
+      const t = it.t
+      const r = (t.crop ? t.rules : t.st?.rules) as TRules | undefined
+      if (!r || it.x === undefined || (it as { dir?: unknown }).dir) {
+        end()
+        continue
+      }
+      if (run && run.r.id !== r.id) end()
+      // (white space at either end of the run aside: a space opens no line, and one before the next item is kept)
+      if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
+      const x1 = it.x + (it.w ?? 0)
+      if (run) run.x1 = Math.max(run.x1, x1)
+      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: fillOf(t.st?.color) }
+    }
+    end()
   }
   return out
 }

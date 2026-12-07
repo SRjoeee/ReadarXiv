@@ -45,6 +45,9 @@ export type V0Piece =
       k?: number
       face?: OpenFace
       runin?: true
+      /** the lines TeX drew under or through its text (SpanAt.rules: offset below the baseline, thickness; PDF units at its
+       *  size on A) */
+      rules?: [offset: number, thickness: number][]
     }
   | { t: 'close'; src?: string; id?: unknown; k?: number }
   | { t: 'nested'; src?: string; k?: number }

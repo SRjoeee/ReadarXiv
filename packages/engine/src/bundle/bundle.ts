@@ -201,6 +201,7 @@ function placedOf(
     mem.spanStyles?.length ||
     mem.spanFills?.length ||
     mem.spanFaces?.length ||
+    mem.spanRules?.length ||
     runin?.size
   ) {
     const spans = new Map(
@@ -230,6 +231,8 @@ function placedOf(
       } else if (at?.style === undefined) spans.set(id, { ...at, style: sized(id, style) })
     }
     for (const id of runin ?? []) spans.set(id, { ...spans.get(id), runin: 1 })
+    // (the lines TeX drew under or through a group's text, SpanAt.rules)
+    for (const [id, rules] of mem.spanRules ?? []) spans.set(id, { ...spans.get(id), rules })
     p.spans = [...spans]
   }
   // (a caption's label: its float's type, by which its name is drawn in the target's word)

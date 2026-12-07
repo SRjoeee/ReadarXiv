@@ -827,6 +827,12 @@ export async function exportPdf(o: ExportInput): Promise<{ parts: Uint8Array[]; 
           }
           out.push('ET')
         }
+      // (the lines TeX drew under or through a group's text, each a filled rectangle under its translation's run, in its text's
+      // fill, as TeX paints a rule)
+      for (const [x0, y0, x1, y1, fill = 0] of m.rules ?? [])
+        out.push(
+          `q ${[16, 8, 0].map((sh) => f2(((fill >> sh) & 255) / 255)).join(' ')} rg ${f2(x0)} ${f2(y0)} ${f2(x1 - x0)} ${f2(y1 - y0)} re f Q`,
+        )
     }
     // (a crop the lines do not reach in their order, none expected: drawn after them)
     for (; nextCrop < crops.length; nextCrop++) await drawCrop(nextCrop)
