@@ -8730,6 +8730,20 @@ cell is laid in the cell's room in its column, so that no cell is drawn smaller 
   next row's "derivative"), whose one translation the lay flowed over both rows by width; read as the row's end, they are twelve
   cells, and the last row's cell sheds the row end and rule after it (13 units of the 90 pairs' papers new, none other moved;
   over the lab's 245 papers one unit more, 2608.12502v1's, cut into its cells).
+- **A `\\` is the command, its star and its optional argument** (`source/latex-front.ts` `rowEndAt`, one statement read by the
+  grid and by the walk, at a cell's end and at a forced break alike). Every definition of `\\` reads its star first (`\@ifstar`),
+  then its `[length]` (`\@ifnextchar[`): the kernel's `\@normalcr` and `\@centercr`, its `\@tabularcr`, array.sty's `\@arraycr`,
+  longtable.sty's `\LT@tabularcr`, amsmath.sty's `\math@cr`. The bracket is taken after blanks (a space or a line's end; a
+  comment and the next line's leading blanks make none; a blank line ends the look), as `\@ifnextchar` passes over them
+  everywhere but in amsmath's displays, whose `\new@ifnextchar` does not: a display is one placeholder, no unit is cut in it. The
+  star after blanks is taken too: the kernel's `\@ifstar` passes over them and amsgen.sty's (amsmath's) does not, and which is in
+  force a package or a class of the TeX tree decides, out of the source's sight; so read, no mark stands between `\\` and a star
+  TeX may take, and where amsgen's is in force the star is text TeX sets that no unit holds (missing, never wrong). The grid read
+  the star at once after `\\` and the walk did not: the cell after a row ended `\\*` began at its star, and its start mark stood
+  between them, so that TeX read a row end with no star and the rule on the next line inside the cell (2611.26863v1: a
+  longtable's 24 rows ended `\\*` before `\midrule`, the marked original a hundred "Misplaced \noalign" errors at the first,
+  the paper refused whole); in a paragraph the star was the text's. The walk states every `\\` it reads a forced break, its
+  star or bracket after blanks or not.
 - **The names rules read the whole text**: R1 and R2 (`instrument/language.ts`) read a forced break as a space, so a cell is kept
   only where no token of any of its lines is a word; R4 reads it as one text cell of one unit, its key its content (the break an
   element of it, as a cell's `\hline` is).
@@ -10077,7 +10091,16 @@ matrix, PDF 8.9.4), no edge of the region passing inside the box and the box's m
 exactly, a curve by the box of its points and control points, which holds the curve. No tolerance: an ink box an edge passes
 through is covered in part and shows, and one a curve's control box meets shows whether the curve clears it or not (a label close
 to a node's round corner stays seen). The walk keeps the glyphs painted so far by the cell of its grid their ink's middle lies
-in, and each opaque paint tests those inside its box, a step each, so that the page's bounds hold.
+in, and each opaque paint tests those inside its box, a step each, so that the page's bounds hold. The test's answer is one
+whatever the paint's size; its cost is not (`fillRegion`, the coordinator's ruling of 2026-12-07): a paint's path is read once
+into its edges and curves, in the page's space, its numbers a step each, and a glyph's test reads only the pieces that can decide
+it, a step each: those whose box meets the cells of a grid over the region about the glyph's box (an edge that passes inside it
+lies there), and those that cross the level line through its middle in that line's row, on the side of fewer cells (each
+subpath closed, a line's crossings going up and going down are as many, so the winding to one side is the other's turned). Read
+once a glyph, each the whole path, a figure's fill of 154,688 numbers over a page's glyphs passed `STEPS_MAX` and darkened the
+page (2611.26863v1 p1, Figure 1 drawn in Keynote: its 7 units unplaced; 2608.00765v1 p1 and 2608.03319v1 p8, two of the
+corpus's 13,627 pages): read whole now in 38, 89 and 25 ms, the glyphs hidden the same (2, 9,980, 0). The answers are held to the
+test as it was, box for box (`tests/pdf-reader/fill-cover.test.ts`: 11,520 boxes over 144 generated fills).
 
 An image's samples are in no operator list, and the box reads arXiv's page on PDF.js's lite worker, which decodes no pixel
 (compile/pdf-lite.ts): the worker resolves each image's object after its paint operator, and in place of the decode the lite
@@ -14912,7 +14935,13 @@ lines) follows it, the original's with it off, translated with it on (the author
   (`guard.mjs` `unmarkedFiles`: the paper's own files) as a draft with the bibliography step (`bibtex`, as the pass loop's
   first pass asks it: BibTeX on the job's aux), its files returned; the `<job>.bbl` it wrote, a `thebibliography` with a `\bibitem`, is the
   job's `.bbl` the paper is opened again with (`live.mjs openPaper`), and from then on it is a shipped one (`meta.bbl`): written
-  back marked, no BibTeX in the marked compile. No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
+  back marked, no BibTeX in the marked compile. Every request after that pass asks no bibliography step, and the host's package
+  lacks the made `.bbl`, so it reaches TeX only in the files a request carries: the marked files carry it marked, and the
+  layout guard's unmarked original (`compile/guard.ts` `unmarkedFiles`, §19.6) carries it as made, beside the main file (a
+  shipped one there is the host's own bytes). The unmarked original had carried the main file alone: a paper whose `.bbl` we made
+  and whose marks failed was judged against its own source compiled with no reference list, short of arXiv's pages, and refused
+  as its own source's fault (2611.26863v1: 31 pages, arXiv's 35), or, its marks' errors alone, taken with them unmended ("the
+  paper's own source does not make arXiv's pages here"). No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
   `\bibliography`, loads biblatex, or lacks a `.bib` it names (latexmk -norc runs no BibTeX then, nor does the marked compile; a
   `.bib` the pass wrote itself is no lack, on the disk latexmk decides by: REVTeX 4.x's `<job>Notes.bib`, its notes as entries,
   named in `\bibdata` before the paper's own, read as missing until PIPELINE 32, so that every REVTeX paper that ships no `.bbl`
