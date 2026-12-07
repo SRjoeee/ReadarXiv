@@ -6883,7 +6883,9 @@ and counted, so that a miss is seen.
   ruled's above it, plain's below); its text's characters, letters and words of three letters; its box (x0, x1, baseline,
   size); and why no unit owns it, as far as the ledger knows: `code` (a glyph of it TeX set in a code region, or its float an
   algorithm's, the front end's `algorithm` float, whose body it keeps), `cells` (its float holds a cell, none of which owns it),
-  `nocells` (its float a table's that holds no cell), `other` (the rest).
+  `nocells` (its float a table's that holds no cell), `other` (the rest). TeX's text a paper's macro sets from several prose
+  arguments was `other` (or `cells`) until §18.73's several prose arguments made it units' (2026-12-07: 2611.34147v1 18 lines to
+  10, 2608.18836v2 101 to 0, 2608.13505v1 26 to 0, 2312.16071v1 27 to 21, its 8 lines left `other` before and `cells` now).
 - **Where it goes.** Beside the units, never into them: locate's `Located.floatLines`, and `InkStats.ledger`
   (`stats.made.ledger`): `{ orphanLetters, floatLines, floatLetters, floatWhy }`, where `orphanLetters` are the letters of the
   orphan lines no ink unit owns once the ink units own theirs (invariant (o), today's `wrapFinal` `inkLeft`). The rebuild's
@@ -8623,10 +8625,29 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   where every environment but math ends the text before it. Walked as a pair inside the paragraph instead (the first statement
   alone), 2610.37818v1's five `\fdpanel{width}{image}{label}` calls, each a minipage on one line of a figure, made one paragraph of
   five boxes' labels.
-- A macro with two text parameters outside any environment stays one placeholder, as before (`paperMacros`, "a macro with two such
-  arguments has no `prose`"); and a `\\` inside a cell still ends the cell's unit: a header set on two lines is two line units, as
-  every cell of several lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a
-  cell of several lines; lane hdr-lines' phase 1b measured both).
+- **A macro whose body sets several parameters as prose has them as a list, in the order the body sets them** (`paperMacros`'
+  `proses`, `severalProse`; the lead's ruling, 2026-12-07, which replaces "a macro with two such arguments has no `prose`"): where
+  the body sets each of them once and in the call's own order, each argument is read exactly as the one prose argument is, a pair
+  round it in the unit the call stands in, or a block of its own where it holds one or the body sets it in an environment of its
+  own (the statement above, per argument); and what the body sets between two of them takes effect where it stands: a paragraph's
+  end ends the unit there (`parBetween`, where a call's own paragraph end would), a `\\` or `\newline` outside every group is a
+  break of the unit's text (`breakBetween`, a placeholder of no source: the call writes none). Any other shape (another order, a
+  parameter set twice, anything the definition does not decide) stays one placeholder, as before: a `\def` whose parameter text
+  delimits them (`\def\foo#1 #2`), a body that sets an alignment's tab (`&`, cells), words of its own (`#1 and #2`: the call's
+  expansion where it reads no tail, as one prose argument's, else one placeholder), or, in a table's cell, a break at its own level (`#1\\#2`: the
+  row's end, `breakTop`); decided by the definition alone, no word list, no number, no macro name. No mark stands between a call's arguments: a unit that begins inside a call
+  begins inside its argument's braces and must end at one's closing brace, else the call stays one placeholder. An argument the
+  next one's pair follows in the unit closes with no source, the next pair opening `}{`: an open of `{` alone is a bare group,
+  written as its content (`passThroughOf`), where TeX may open a paragraph of the call's (a `\\` under `\centering` is one)
+  that nothing would then state (the chain's `opensLost`: 2611.34147v1 failed with 4 before it). A cell's start
+  mark stands before a call whose break is between its arguments (`cellBox`, the break held by the call). Found on 2611.34147v1
+  p7: Figure 6's panel titles (`\paneltitle{title}{subtitle}`) were one placeholder each, so TeX's text in the float was no
+  unit's and its lines stayed English, ledger `other` (§18.45). Measured (the source reader over 796 sources of the lab's lists,
+  2026-12-07): 18 papers move, 190 units in for 36; every other paper's marked files byte for byte the base's.
+- A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
+  lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
+  lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
+  cell's one unit (the statement above).
 
 Measured (lane hdr-lines, the source reader alone over the 89 papers, the holdout and the third set; the front half's Units
 objects of every other paper byte for byte the base's): the corpus 4 papers, 25 units in for 10 (1512.03385v1's header, its five

@@ -242,6 +242,14 @@ type Macro = {
   /** where its body ends the paragraph TeX is setting, at its top level (parEndsOf): before its prose argument, after it */
   parBefore?: true
   parAfter?: true
+  /** its prose parameters where its body sets SEVERAL, each once and in the order the call writes them (severalProse; no
+   *  `prose` then), and what the body sets between each two of them where it stands (resolveParEnds): a paragraph's end
+   *  (`parBetween`), a forced break (`breakBetween`), by gap */
+  proses?: number[]
+  parBetween?: boolean[]
+  breakBetween?: boolean[]
+  /** of those breaks, the ones at the body's own level, inside no group or environment of its: in an alignment's cell, its row's end */
+  breakTop?: boolean[]
 }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
@@ -2465,9 +2473,10 @@ function paramUse(
  * The paper's own macros, by name: `params` they take and `opt` whether the first is optional, as \\newcommand (or \\def)
  * declares them, and `prose`, which one they typeset as prose, when one does. \\newcommand{\\nosection}[1]{\\vspace{3pt}
  * \\noindent\\textbf{#1}} gives the run-in headings of 2608.06007, and as any command the paper defines its argument
- * stayed in English, the heading's words with it. A macro with two such arguments has no `prose`: an engine that swapped
- * them would swap the arguments. The count alone matters too: TeX takes a token for an argument without braces
- * (\\inline{\\onenode x}, 2608.12096), and translated, the x became a character pdfTeX could not take
+ * stayed in English, the heading's words with it. A macro with several such arguments has no `prose`; where its body sets each
+ * of them once and in the order the call writes them, they are its `proses` (severalProse, PDF-READER §18.73), each read as a
+ * `prose` argument is; any other such macro's call stays one placeholder. The count alone matters too: TeX takes a token for an
+ * argument without braces (\\inline{\\onenode x}, 2608.12096), and translated, the x became a character pdfTeX could not take
  */
 function paperMacros(files: readonly { file: string; text: string }[], scan: ParScan = {}) {
   const out = new Map<string, Macro>()
@@ -2508,6 +2517,12 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
       // marked where it was called, left a translation's leading on every page after it)
       const p0 = prose.length === 1 ? prose[0] : undefined
+      // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
+      // its groups': none)
+      const proses =
+        prose.length > 1 && !prose.some((n) => use.stored.has(n)) && (m[1] || /^(?:#\d)*$/.test(m[6]!))
+          ? severalProse(t.slice(k + 1, e - 1), prose)
+          : null
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
       out.set(name, {
         params,
@@ -2518,6 +2533,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(p0 && use.stored.has(p0) && !use.typeset.has(p0) ? { stores: true } : {}),
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
+        ...(proses ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses) } : {}),
       })
     }
   resolveStoredAtCall(out, files)
@@ -2559,6 +2575,71 @@ function parNamesOf(texts: readonly string[], scan: ParScan, defined: ReadonlyMa
   }
   for (const n of other) out.delete(n)
   return out
+}
+/**
+ * A macro's prose parameters (`prose`, paramUse's: two or more) where its body sets each of them once and in the order the call
+ * writes them (their numbers' order): those numbers in that order, else null. A parameter the body names twice is set twice (or
+ * handed elsewhere once more), and a body that sets them in another order sets the call's text in another order than the call
+ * writes it: each such call stays one placeholder (PDF-READER §18.73)
+ */
+function severalProse(def: string, prose: readonly number[]): number[] | null {
+  const t = uncommented(def)
+  // (a body that sets an alignment's tab, `&`, sets cells, which no unit's reading takes: \\newcommand{\\both}[2]{#1 & #2\\\\})
+  if (/(?<!\\)&/.test(t)) return null
+  const at = (n: number) => [...t.matchAll(new RegExp(`#${n}(?!\\d)`, 'g'))].map((m) => m.index)
+  const ordered = [...prose].sort((a, b) => a - b)
+  const uses = ordered.map(at)
+  if (uses.some((u) => u.length !== 1)) return null
+  return uses.every((u, k) => k === 0 || u[0]! > uses[k - 1]![0]!) ? ordered : null
+}
+/**
+ * Whether the body sets a forced break (LaTeX's `\\\\`, \\newline) between each two of its prose parameters (`proses`, in order):
+ * one in the stretch between them, at the level the stretch reaches down to (`{\\bfseries #1}\\\\{\\small #2}`, a box's
+ * `\\makecell{#1\\\\#2}`), not inside a group opened and closed within it (`#1\\mbox{a\\\\b}#2`), a formula's or a definition's;
+ * and whether that break stands at the body's own level, in no group or environment of the body's (`#1\\\\#2`, not the makecell's)
+ */
+function breaksBetween(def: string, proses: readonly number[]): { breakBetween: boolean[]; breakTop: boolean[] } {
+  const t = uncommented(def)
+  const pos = proses.map((n) => new RegExp(`#${n}(?!\\d)`).exec(t)!.index)
+  // (the body's own level at an index: its groups and environments open there)
+  const levelAt = (to: number) => {
+    let n = 0
+    for (let i = 0; i < to; i++) {
+      if (t[i] === '{') n++
+      else if (t[i] === '}') n--
+      else if (t[i] === '\\') {
+        const { name, end } = commandAt(t, i)
+        if (name === 'begin') n++
+        else if (name === 'end') n--
+        i = end - 1
+      }
+    }
+    return n
+  }
+  const breakBetween: boolean[] = [],
+    breakTop: boolean[] = []
+  for (const [k, to] of pos.slice(1).entries()) {
+    let depth = 0,
+      low = 0,
+      at = -1
+    for (let i = pos[k]! + 2; i < to && at < 0; i++) {
+      const c = t[i]
+      if (c === '$') {
+        const e = mathEnd(t, i)
+        if (e < 0 || e > to) break
+        i = e - 1
+      } else if (c === '{') depth++
+      else if (c === '}') low = Math.min(low, --depth)
+      else if (c === '\\') {
+        const { name, end } = commandAt(t, i)
+        if (depth === low && (name === '\\' || name === 'newline')) at = i
+        i = end - 1
+      }
+    }
+    breakBetween.push(at >= 0)
+    breakTop.push(at >= 0 && levelAt(at) === 0)
+  }
+  return { breakBetween, breakTop }
 }
 /**
  * LaTeX's commands that end the paragraph TeX is setting besides \par and TeX's vertical commands: \endgraf (LaTeX's name for
@@ -2673,7 +2754,11 @@ function resolveParEnds(macros: Map<string, Macro>, names: ReadonlySet<string>, 
       if (!found.length) continue
       const at = found.map((f) => f.at)
       const t = uncommented(m.def)
-      const uses = m.prose ? [...t.matchAll(new RegExp(`#${m.prose}(?!\\d)`, 'g'))].map((x) => x.index) : []
+      // (several prose parameters, `proses`: each set once, in order; a paragraph's end between two of them ends the unit there)
+      const uses = (m.proses ?? (m.prose ? [m.prose] : [])).flatMap((n) =>
+        [...t.matchAll(new RegExp(`#${n}(?!\\d)`, 'g'))].map((x) => x.index),
+      )
+      if (m.proses) m.parBetween = uses.slice(1).map((u, k) => at.some((a) => a > uses[k]! && a < u))
       // (a macro of no prose: its body's own first and last commands decide, the call one element)
       const lead = /^\s*/.exec(t)![0].length,
         tail = t.trimEnd().length
@@ -3391,11 +3476,11 @@ function tableArgsEnd(s: string, afterBegin: number, bodyEnd: number, env: strin
  *  the walk reads the same environment written in place (every environment but math ends the text before it), so the call's
  *  argument is a block of its own. The environment's own arguments are not its content (environmentParams, as paramUse reads
  *  them). Walked as a pair inside the paragraph, 2610.37818v1's five \\fdpanel{width}{image}{label} calls, each a minipage,
- *  made one paragraph of five boxes' labels */
-function proseInEnvironment(macro: Macro): boolean {
-  if (macro.prose === undefined) return false
+ *  made one paragraph of five boxes' labels. `prose`: the parameter asked of (one of a macro's `proses`) */
+function proseInEnvironment(macro: Macro, prose = macro.prose): boolean {
+  if (prose === undefined) return false
   const def = uncommented(macro.def),
-    param = new RegExp(`#${macro.prose}(?!\\d)`)
+    param = new RegExp(`#${prose}(?!\\d)`)
   for (const m of def.matchAll(/\\begin\s*\{([^}]+)\}/g)) {
     const env = m[1]!.trim()
     if (MATH_ENVS.test(env)) continue
@@ -6740,8 +6825,68 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         continue
       }
     }
-    if (call && macro.prose) {
-      const arg = call.reqs[macro.prose - 1 - (macro.opt ? 1 : 0)]
+    // several prose arguments (paperMacros' `proses`: the body sets each once, in the call's order, PDF-READER §18.73): each read
+    // as the one prose argument below is, a pair round it in the unit the call stands in or, where it holds a block or the body
+    // sets it in an environment of its own, a block of its own; and what the body sets between two of them where it stands: a
+    // paragraph's end ends the unit there (where callEndsParagraph reads one), a forced break is a break of the unit's text, a
+    // placeholder of no source (the call writes none). No mark stands between two arguments: a unit that begins inside the call
+    // (after a paragraph's end or a block) begins inside its argument's braces, walked from there, and must end at its closing
+    // brace (the last argument, or a paragraph's end or a block after it); a call whose unit would run on from inside one
+    // argument into the next stays one placeholder, as does a call any argument of which is no group. A body that sets words of
+    // its own is the call's expansion, below
+    if (call && macro.proses && !setsWords(macro)) {
+      const args = macro.proses.map((n) => call.reqs[n - 1 - (macro.opt ? 1 : 0)])
+      const ends = !b.cellMode && b.within !== 'author' && PAR_UNITS.has(b.kind ?? 'para')
+      const block = args.map(
+        (a, k) =>
+          !!a?.group &&
+          (holdsBlock(s.slice(a.start + 1, a.end - 1)) ||
+            (proseInEnvironment(macro, macro.proses![k]) && !(b.cellMode && inGridCell(b, s, i)))),
+      )
+      const cut = args.map((_, k) => k > 0 && ends && !!macro.parBetween?.[k - 1])
+      const fresh = (k: number) => k > 0 && (cut[k]! || block[k - 1]!)
+      const last = args.length - 1
+      // (a break at the body's own level between two pairs of one unit, in an alignment's cell, ends the cell's row)
+      const rowEnd = (k: number) =>
+        k > 0 && !!macro.breakTop?.[k - 1] && !block[k] && !fresh(k) && b.cellMode && inGridCell(b, s, i)
+      if (
+        args.every((a) => a?.group) &&
+        args.every((_, k) => block[k] || !fresh(k) || k === last || cut[k + 1] || block[k + 1]) &&
+        !args.some((_, k) => rowEnd(k))
+      ) {
+        endText()
+        let at = i
+        for (const [k, arg] of args.entries()) {
+          const n = macro.proses[k]!
+          if (cut[k]) endUnit()
+          else if (k > 0 && macro.breakBetween?.[k - 1] && b.cur) b.ph('', at, at, false, true)
+          if (block[k] || fresh(k)) {
+            if (block[k]) endUnit()
+            walk(s, arg!.start + 1, arg!.end - 1, b, ctx)
+            b.flush()
+            at = arg!.end
+            continue
+          }
+          const id = b.open(s.slice(at, arg!.start + 1), at, identityPair(macro, n))
+          walk(s, arg!.start + 1, arg!.end - 1, b, ctx)
+          // (the arguments after the last prose one, as the one prose argument's: tailGroups. An argument the next one's pair
+          // follows in the unit closes with no source, its brace the next pair's open, `}{`: an open of `{` alone is a bare group
+          // that carries nothing, written as its content (instrument passThroughOf), where TeX may open a paragraph of the call's
+          // (a `\\` under \centering), which nothing would then state)
+          const goesOn = k < last && !cut[k + 1] && !block[k + 1],
+            tails = k === last ? tailGroups(s, arg!.end, call.end) : null,
+            closeTo = goesOn ? arg!.end - 1 : k === last && !tails ? call.end : arg!.end
+          b.close(id, s.slice(arg!.end - 1, closeTo), closeTo)
+          for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
+          at = tails ? call.end : closeTo
+        }
+        i = call.end
+        goOn(macro, call, i)
+        continue
+      }
+    }
+    if (call && (macro.prose || macro.proses)) {
+      const arg = macro.prose ? call.reqs[macro.prose - 1 - (macro.opt ? 1 : 0)] : undefined
       if (arg?.group && macro.stores) {
         endUnit()
         const before = b.units.length,
@@ -6769,7 +6914,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       // call is its expansion, text whose source is the call (expandedText), or where the body is more than text, the
       // call one placeholder. As a pair around its argument, the translator was sent "(4--6)" for "(Notebook 4--Notebook
       // 6)" (2610.21547's eleven units)
-      if (arg && !macro.then && setsWords(macro)) {
+      if ((arg || macro.proses) && !macro.then && setsWords(macro)) {
         // (a macro inside its own expansion, or expansions nested past a few levels — a recursive call in a branch TeX never
         // takes, \\a calling \\b calling \\a —, and any failure of the expansion leave the call one placeholder; a failed
         // allocation is the paper's)
@@ -6788,13 +6933,16 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
             text = null
           }
         }
-        // (the pair's id spent as the pair's was: the pairs after it keep theirs, and their units their hashes)
-        endText()
-        b.pairId++
-        if (text) b.letter(text, s.slice(i, call.end), i, call.end)
-        else b.ph(s.slice(i, call.end), i, call.end)
-        i = call.end
-        continue
+        // (the pair's id spent as the pair's was: the pairs after it keep theirs, and their units their hashes. Several prose
+        // arguments were never a pair: no id spent, and a call no text expands stays the one placeholder it was, below)
+        if (arg || text) {
+          endText()
+          if (arg) b.pairId++
+          if (text) b.letter(text, s.slice(i, call.end), i, call.end)
+          else b.ph(s.slice(i, call.end), i, call.end)
+          i = call.end
+          continue
+        }
       }
       if (arg?.group) {
         // an argument that holds paragraphs, a figure or a proof (\\techreport{…}, \\revised{…} around whole passages), or
@@ -6815,7 +6963,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         }
         endText()
         // (a macro that prints its argument between marks: the marks text, wrapOf)
-        const marks = wrapOf(macro, macro.prose)
+        const marks = wrapOf(macro, macro.prose!)
         if (marks) {
           i = withMarks(s, i, arg.start + 1, arg.end - 1, call.end, marks, b, ctx)
           goOn(macro, call, i)
@@ -8955,14 +9103,18 @@ const MULTICOLUMN = /^\\multicolumn(?![A-Za-z@])/
 function cellBox(pieces: readonly SourcePiece<WalkFile>[], at: number): number {
   const open: number[] = []
   let common: number[] | null = null,
-    enclosing: number[] = []
+    enclosing: number[] = [],
+    closed = -1
   for (let k = 0; k < pieces.length; k++) {
     const p = pieces[k]!
     if (k === at) enclosing = [...open]
     if (p.t === 'open') open.push(MULTICOLUMN.test(p.src) ? -1 : k)
-    else if (p.t === 'close') open.pop()
+    else if (p.t === 'close') closed = open.pop() ?? -1
     else if (forcedBreak(p)) {
+      // (a break of no source, the one a paper's macro sets between two of its prose arguments: inside the call, whose first
+      // argument's pair, the group closed right before it, opens with the call)
       const groups = open.filter((o) => o >= 0)
+      if (!groups.length && p.src === '' && pieces[k - 1]?.t === 'close' && closed >= 0) groups.push(closed)
       if (!groups.length) return -1
       // (the groups open at every break so far: the common head of their stacks)
       let n = 0

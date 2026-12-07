@@ -132,11 +132,13 @@ describe.skipIf(!docker)('the marked original sets every text item where the pap
     const r = await compare(`\\documentclass{article}\n\\usepackage{paralist}\n\\begin{document}\nWith this design we ask four questions.\n\\begin{inparaenum} [(1)]\n  \\item Which pressures reduce verified task success (VTS)?\n  \\item How much of each loss occurs together with a harness limit?\n  \\item Where do failed episodes end, and does the failure record reveal which pressure was assigned?\n\\end{inparaenum}\n\nNext paragraph.\n\\end{document}\n`)
     expect(r.marked).toEqual(r.own)
   }, 900_000)
-  it('a macro whose last glyph is its argument\'s, probed by one call (\\fmt{x}{x}.) and called with another (\\fmt{x}{V}.: mathptmx kerns V with the full stop)', async () => {
-    const r = await compare(doc('\\usepackage{mathptmx}\\newcommand\\fmt[2]{\\textrm{#1#2}}', `First \\fmt{x}{x}. here.\n\n${lines('the \\fmt{x}{V}.')}`))
+  // (its body sets its two arguments in the other order than the call writes them, so the call stays one placeholder: one that sets
+  // them in the call's order is read as two prose arguments, PDF-READER §18.73)
+  it('a macro whose last glyph is its argument\'s, probed by one call (\\fmt{x}{x}.) and called with another (\\fmt{V}{x}.: mathptmx kerns V with the full stop)', async () => {
+    const r = await compare(doc('\\usepackage{mathptmx}\\newcommand\\fmt[2]{\\textrm{#2#1}}', `First \\fmt{x}{x}. here.\n\n${lines('the \\fmt{V}{x}.')}`))
     expect(r.marked).toEqual(r.own)
     expect(r.switches['\\fmt']?.[0]).toBe('0')
-    expect(r.marksOf('\\fmt{x}{V}')).toBe('a')
+    expect(r.marksOf('\\fmt{V}{x}')).toBe('a')
   }, 900_000)
   it('a \\def whose first argument runs to a space (\\def\\foo#1 #2): no closing mark for TeX to read into it', async () => {
     const r = await compare(doc('\\def\\foo#1 #2{(#1|#2)}', `${lines('\\foo{one}{two} {three}')}`))
