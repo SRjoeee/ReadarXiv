@@ -1,14 +1,15 @@
 // lab/pdf/spikes/tex-args-make.mjs
 // The commands LaTeX's own files define to take no argument, read from TeX Live's files and written to
-// packages/engine/src/source/tex-args.json (source/tex-args.ts reads it; PDF-READER §18.73). Nothing is written by hand: every
-// name is a definition's.
+// packages/engine/src/source/tex-args.json (source/tex-args.ts reads it; PDF-READER §18.73), with the two parts the files do not
+// give: TeX's primitives of no operand by TeX's syntax, and the few the files as read here cannot state, each with its reason.
+// The kernel's part is written by no hand: every name is a definition's.
 //   - a definition of no parameter (\def\x{…}, \gdef, \edef, \xdef with their prefixes; \newcommand, \renewcommand,
 //     \providecommand, \DeclareRobustCommand with no [n]; \DeclareOldFontCommand's text form), whose body does not read on
 //     as the front end judges a paper's macro (latex-front.ts readsOn: a look ahead anywhere, a last command whose arguments
 //     the body does not give) and none of whose commands takes operands past its end (runsPast: by the files' parameter counts
 //     and the role table's forms, and what the command whose operands end the body does with them); a body's last control word
 //     is judged by this table itself, by TeX's primitives of no operand
-//     (tex-args.ts PRIMITIVES_NO_OPERAND, BY_DEFINITION) and by the files' registers (\newdimen, \newskip, \newcount, \newtoks,
+//     (PRIMITIVES_NO_OPERAND, below, and BY_DEFINITION) and by the files' registers (\newdimen, \newskip, \newcount, \newtoks,
 //     \newbox, \newmuskip, \newlength, \chardef, \mathchardef, \countdef, \dimendef, \skipdef, \toksdef) and TeX's own
 //     parameters and registers (the role table's `=`: \hfuzz, \abovedisplayskip): a value, which reads nothing; read again
 //     until nothing changes;
@@ -28,10 +29,38 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readsOn } from '../../../packages/engine/src/source/latex-front.ts'
-import { BY_DEFINITION, PRIMITIVES_NO_OPERAND } from '../../../packages/engine/src/source/tex-args.ts'
 import { COMMANDS } from '../../../packages/engine/src/source/latexml-args.ts'
 import { INK_FREE_SYMBOLS } from '../../../packages/engine/src/source/tex-kernel.ts'
 
+/**
+ * TeX's primitives that read no operand after them, by TeX's own definition (The TeXbook, chapters 24-26, the summaries of
+ * the modes; tex.web's primitive table; e-TeX's \beginL … \endR; pdfTeX's \pdfsave, \pdfrestore): a paragraph's end (\par),
+ * nothing (\relax), a paragraph's start (\indent, \noindent), infinite glue (\hfil, \hfill, \hss, \hfilneg and their
+ * vertical forms), what takes the last item off (\unskip, \unkern, \unpenalty), \ignorespaces, a semi-simple group's ends
+ * (\begingroup, \endgroup), the conditionals that test no operand (\iftrue, \iffalse, \ifvmode, \ifhmode, \ifmmode,
+ * \ifinner) and a conditional's branches (\else, \or, \fi), an alignment's (\cr, \crcr, \span, \omit), a control sequence's
+ * name's end (\endcsname), a ligature's or kern's stop (\noboundary), math's (\nonscript, \displaylimits, \limits, \nolimits,
+ * \eqno, \leqno, the four styles), the text direction's (e-TeX) and the PDF graphics state's (pdfTeX). Every other primitive
+ * reads what its syntax says (a number, a dimension, glue, a box, a general text, a token): none here. Written into the table
+ * with its source (`primitives`)
+ */
+const PRIMITIVES_NO_OPERAND = ["par", "relax", "indent", "noindent", "hfil", "hfill", "hss", "hfilneg", "vfil", "vfill", "vss", "vfilneg", "unskip", "unkern", "unpenalty", "ignorespaces", "begingroup", "endgroup", "iftrue", "iffalse", "ifvmode", "ifhmode", "ifmmode", "ifinner", "else", "or", "fi", "cr", "crcr", "span", "omit", "endcsname", "noboundary", "nonscript", "displaylimits", "limits", "nolimits", "eqno", "leqno", "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle", "beginL", "endL", "beginR", "endR", "pdfsave", "pdfrestore"]
+const PRIMITIVES_SOURCE =
+  "TeX's syntax: The TeXbook ch. 24-26 and tex.web's primitive table; e-TeX's text direction; pdfTeX's graphics state"
+/** what neither TeX's syntax nor the files as this script reads them state, each with its reason (`byDefinition`) */
+const BY_DEFINITION = {
+  "protect": "LaTeX's \\protect: \\relax where text is set, a prefix of the next command, which is read as it stands (tex-kernel.ts PREFIX_WORDS)",
+  "hline": "latex.ltx's \\hline looks at the next token (\\futurelet) only to see a second \\hline, and takes nothing",
+  "selectfont": "latex.ltx's \\selectfont builds a font's name with \\csname (a look ahead to readsOn) and reads nothing after it; the font declarations ending in it follow in the table",
+  "em": "latex.ltx's \\em builds a font's name with \\csname (a look ahead to readsOn) and reads nothing after it",
+  "arraybackslash": "array.sty's \\arraybackslash is `\\let\\\\\\tabularnewline`, a \\let of a control symbol the role table's form of \\let does not read",
+  "appendix": "article.cls's \\appendix ends in a definition (`\\gdef\\thesection{…}`) the role table's form of \\gdef does not read whole",
+  "toprule": "booktabs.sty's rules take an optional width alone (latex-front.ts BOOKTABS) and no group",
+  "midrule": "booktabs.sty's rules take an optional width alone (latex-front.ts BOOKTABS) and no group",
+  "bottomrule": "booktabs.sty's rules take an optional width alone (latex-front.ts BOOKTABS) and no group",
+  "BIBentryALTinterwordspacing": "IEEEtran.bst writes it into a paper's .bbl: an assignment of the interword space",
+  "BIBentrySTDinterwordspacing": "IEEEtran.bst writes it into a paper's .bbl: an assignment of the interword space"
+}
 const IMAGE = 'texlive/texlive:TL2025-historic@sha256:7056390eac37715fd3e01875037ceb4016cb17d44c611f7bbbfa7a012007979f'
 /** the table's licence, as docs/THIRD_PARTY.md registers it: LPPL 1.3c data, names read out of LaTeX's files */
 const LICENCE = 'LPPL 1.3c: latex.ltx, article.cls, size10.clo (LaTeX, LPPL 1.3c); array.sty (the LaTeX tools bundle, LPPL 1.3c)'
@@ -172,7 +201,7 @@ function runsPast(body) {
   }
   return false
 }
-const base = new Set([...PRIMITIVES_NO_OPERAND, ...BY_DEFINITION])
+const base = new Set([...PRIMITIVES_NO_OPERAND, ...Object.keys(BY_DEFINITION)])
 // (a value: the files' registers, and TeX's own parameters and registers, which the role table writes `=`, LaTeXML's: \hfuzz,
 // \abovedisplayskip)
 const value = (n) => registers.has(n) || COMMANDS[n] === '='
@@ -222,6 +251,8 @@ const out = `${JSON.stringify(
     licence: LICENCE,
     image: IMAGE,
     files: digests,
+    primitives: { source: PRIMITIVES_SOURCE, names: PRIMITIVES_NO_OPERAND },
+    byDefinition: BY_DEFINITION,
     none: [...none].filter((n) => !base.has(n)).sort(),
   },
   null,
