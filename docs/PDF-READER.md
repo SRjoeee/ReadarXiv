@@ -14926,7 +14926,13 @@ lines) follows it, the original's with it off, translated with it on (the author
   (`guard.mjs` `unmarkedFiles`: the paper's own files) as a draft with the bibliography step (`bibtex`, as the pass loop's
   first pass asks it: BibTeX on the job's aux), its files returned; the `<job>.bbl` it wrote, a `thebibliography` with a `\bibitem`, is the
   job's `.bbl` the paper is opened again with (`live.mjs openPaper`), and from then on it is a shipped one (`meta.bbl`): written
-  back marked, no BibTeX in the marked compile. No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
+  back marked, no BibTeX in the marked compile. Every request after that pass asks no bibliography step, and the host's package
+  lacks the made `.bbl`, so it reaches TeX only in the files a request carries: the marked files carry it marked, and the
+  layout guard's unmarked original (`compile/guard.ts` `unmarkedFiles`, §19.6) carries it as made, beside the main file (a
+  shipped one there is the host's own bytes). The unmarked original had carried the main file alone: a paper whose `.bbl` we made
+  and whose marks failed was judged against its own source compiled with no reference list, short of arXiv's pages, and refused
+  as its own source's fault (2611.26863v1: 31 pages, arXiv's 35), or, its marks' errors alone, taken with them unmended ("the
+  paper's own source does not make arXiv's pages here"). No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
   `\bibliography`, loads biblatex, or lacks a `.bib` it names (latexmk -norc runs no BibTeX then, nor does the marked compile; a
   `.bib` the pass wrote itself is no lack, on the disk latexmk decides by: REVTeX 4.x's `<job>Notes.bib`, its notes as entries,
   named in `\bibdata` before the paper's own, read as missing until PIPELINE 32, so that every REVTeX paper that ships no `.bbl`
