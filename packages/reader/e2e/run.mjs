@@ -11133,7 +11133,8 @@ await check(
 /** entry [4] of s5-links as its card shows it: its text, and its links out of the paper as the PDF makes them in the entry (a
  *  \url's, an \href's over a DOI), each at its words; the address printed with no link stays text */
 const LINKER = {
-  text: 'G. Linker. Destinations that land. Technical report, 2022. Code at https://example.invalid/code and DOI 10.5555/fx.2022.4 and a mirror at https://example.invalid/printed which links nowhere.',
+  // (its source's ``…'', -- and --- shown as TeX's font sets them, format's texTyped)
+  text: 'G. Linker, “Destinations that land,” Technical report, pp. 12–34, 2022 — code at https://example.invalid/code and DOI 10.5555/fx.2022.4 and a mirror at https://example.invalid/printed which links nowhere.',
   links: [
     { text: 'https://example.invalid/code', href: 'https://example.invalid/code' },
     { text: '10.5555/fx.2022.4', href: 'https://doi.org/10.5555/fx.2022.4' },

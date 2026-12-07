@@ -228,6 +228,58 @@ describe('referenceText: a reference’s own text, the card’s and the rule’s
     // (a member of another unit is no member of this one)
     expect(referenceText(unit, [member({ text: hex('c') })])).toBeNull()
   })
+  it('referenceText reads its source text as TeX’s roman font sets it, never a typewriter group’s nor an element’s', () => {
+    // (an entry of our own: a title in TeX's quotes, a page range, an em dash, a single-quoted word; an address holding `--`, an
+    // element; a typewriter group holding TeX's quotes, by its command; a group the part states set in the typewriter face; and
+    // the same marks after a typewriter declaration in a group)
+    const u: Unit = {
+      id,
+      kind: 'reference',
+      entry: true,
+      content: [
+        { t: 'text', s: "A. Writer, ``A title,'' pp. 12--34 --- a `quoted' word, at " },
+        { t: 'el', id: '1', kind: 'url', src: '\\url{https://example.invalid/a--b}' },
+        { t: 'text', s: ', code ' },
+        {
+          t: 'span',
+          id: '2',
+          style: 'mono',
+          open: '\\texttt{',
+          close: '}',
+          content: [{ t: 'text', s: "``raw'' --x" }],
+        },
+        { t: 'text', s: ', ' },
+        { t: 'span', id: '3', style: 'other', open: '\\pkg{', close: '}', content: [{ t: 'text', s: "``pkg''" }] },
+        { t: 'text', s: ', ' },
+        {
+          t: 'span',
+          id: '4',
+          style: 'other',
+          open: '{',
+          close: '}',
+          content: [
+            { t: 'text', s: "``a'' " },
+            { t: 'el', id: '5', kind: 'macro', src: '\\ttfamily' },
+            { t: 'text', s: "``b''" },
+          ],
+        },
+        { t: 'text', s: '.' },
+      ],
+    }
+    const m = member({
+      els: [
+        ['1', { kind: 'url', text: 'https://example.invalid/a--b', ink: [[4, 120, 498, 140, 507, 500]] }],
+        ['5', { kind: 'macro', cmd: 'ttfamily', bare: 1, ink: [] }],
+      ],
+      spans: [
+        ['2', { cmd: 'texttt' }],
+        ['3', { cmd: 'pkg', style: { role: 'mono', size: 9 } }],
+      ],
+    })
+    expect(referenceText(u, [m])!.text).toBe(
+      "A. Writer, “A title,” pp. 12–34 — a ‘quoted’ word, at https://example.invalid/a--b, code ``raw'' --x, ``pkg'', “a” ``b''.",
+    )
+  })
   it('referenceText states where each element and group stands in its text, white space at its ends aside', () => {
     const r = one(unit, part(member()))!
     const of = (k: string) => {

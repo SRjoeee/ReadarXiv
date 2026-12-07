@@ -15610,6 +15610,25 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
   the foot only once `SEARCH_URL` is set (none yet). Text behaves as text: a selection in it or a drag begun in it keeps it; a
   press elsewhere clears that selection and lets it go.
+- **Its marks** (the owner's example of 2026-12-07: 2611.32255v1's [13] shown as ``` ``gVisor,'' ```, its page printing
+  “gVisor,”): what TeX's text font makes of the marks typed in its source is one statement, format's `typed.ts` `texTyped`, the
+  Computer Modern roman's own table, alike in OT1 (`cmr10.tfm`) and T1 (`ecrm1000.tfm`): the ligatures ``` `` ``` “, `''` ”,
+  `--` –, `---` —, ``!` `` ¡, ``?` `` ¿, and the glyphs `` ` `` ‘ and `'` ’, read in one pass, the longest at each place. The
+  card reads a reference's text pieces through it, the TeX source whole; never in the typewriter face (a group whose command
+  `TYPEWRITER` names, by its open or its member's `SpanAt.cmd`, or that the part states set in that face, `SpanAt.style`; the
+  rest of a group after such a declaration; a member in that face), nor in an element (an address, a formula, code: each
+  read by its copy text). The typesetter reads a row's text through the same statement where it drew `` `` '' -- --- `` before
+  (`tokens.ts`), a reply's ligatures alone: a translator echoes TeX's source, and its own single ` and ' (an apostrophe, a code
+  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. Left as
+  typed, what the fonts do not decide alike: T1's `,,` `<<` `>>` (OT1 has none), the straight `"` (OT1's closing quote, T1's
+  straight one: the card's `curly` pairs it), and the typewriter face's own (OT1's `cmtt10` ligates ``!` `` ``?` `` alone, T1's
+  `ectt1000` every ligature but the em dash). Over the 90 papers of the release check (2026-12-07): 451 of 4,226 cards read
+  otherwise, in 66 papers, no element's text among them moved; the citation rule reads the same ids and the same folded words
+  of all 451 (its fold drops every mark). The display pairs laid by the typesetter before and after, over the door's rows and
+  Google's (92 pairs each): every pair's dump the same, no member's line count, size or slots moved (their rows hold no
+  ``!` `` ``?` ``, and no typewriter group of theirs holds the four marks). Nothing stored moves: the units, the wire and the
+  compile side's code are as they were (PIPELINE, TRANSLATE and LAYOUT stay; the engine's own readings of these marks,
+  `latex-front.ts` `texMarks` and `marks.ts` `asSet`, are the compile side's and stay where they are).
 - **Its links** (`entry-links.ts`; the owner's request of 2026-12-07: "fewer steps, nothing added to the interface", a URL in a
   citation's card that could not be clicked, the reader sent to the reference list to click it there): what the reference's
   entry links to on A is a link in its card, at the same words. The entry's links are its page's part's links its member owns
