@@ -11,7 +11,6 @@ import { fixedFacesOf } from './facts.ts'
 import type { DisplayLine, InkInput, InkStats } from './ink.ts'
 import { r2 } from './lines.ts'
 import type { DestPoint } from './dests.ts'
-import type { GroupBox } from './group-boxes.ts'
 import type { TargetKind } from '@readarxiv/format'
 import type { PaintedFrame } from './frames.ts'
 import type { FloatLine } from './ledger.ts'
@@ -203,6 +202,17 @@ export interface BoxPaint {
   colour: number
   stroked?: true
   edge?: Rect4
+}
+/** a group's box as SpanAt.box states it (group-boxes.ts): its outer edges from the group's text (`left` from its first
+ *  glyph's start, `right` from its last glyph's end, `up` over its baseline, `down` under it; PDF units at its size on A), its
+ *  fill's colour where it has one, and its frame's rule (thickness, colour) where it has one */
+export interface GroupBox {
+  left: number
+  right: number
+  up: number
+  down: number
+  fill?: number
+  rule?: [thickness: number, colour: number]
 }
 export interface FloatBox {
   /** its bracket's serial (`fs<n>`), -1 for a caption of no bracket */

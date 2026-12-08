@@ -34,7 +34,7 @@ import type { DocPage } from '../doc.ts'
 import { RULE_EM } from '../own/own.ts'
 import type { PaintedFrame } from './frames.ts'
 import { type GroupEdges, groupGlyphsOf } from './group-rules.ts'
-import type { BoxPaint } from './work.ts'
+import type { BoxPaint, GroupBox } from './work.ts'
 
 /** a glyph of the member's text as the reading takes it: its character, page, page-local index, advance box along its baseline,
  *  baseline, size and its ink's band */
@@ -48,17 +48,6 @@ export interface BoxGlyph {
   size: number
   top: number
   bottom: number
-}
-/** a group's box as SpanAt.box states it: its outer edges from the group's text (`left` from its first glyph's start, `right`
- *  from its last glyph's end, `up` over its baseline, `down` under it; PDF units at its size on A), its fill's colour where it
- *  has one, and its frame's rule (thickness, colour) where it has one */
-export interface GroupBox {
-  left: number
-  right: number
-  up: number
-  down: number
-  fill?: number
-  rule?: [thickness: number, colour: number]
 }
 /** what the reading reads of a page: its glyphs, boxes and their order (DocPage), its closed fills that hold text (frames.ts
  *  framesOnPage, `held`), the colour each box is painted in and a stroke's true extent (`paints`, locate.ts paintsOf), and
@@ -156,6 +145,8 @@ export function groupBoxesOf(
           holds(boxOf(f.b)),
       )
       .sort((a, b) => a.b - b.b)
+    // (color.sty's `\colorbox` paints one fill, its `\fcolorbox` two, the frame's colour and the background inside it: more
+    // than two is no box of the kernel's or color.sty's)
     if (fills.length > 2) continue
     // ---- its frame: four thin rules of one thickness and one known colour, closing a rectangle round it; a filled rule where
     // its box is, a stroked one where its true extent is (BoxPaint.edge: one straight solid line, its centre line widened by half

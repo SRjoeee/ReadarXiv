@@ -104,6 +104,10 @@ export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<n
   })
   return out
 }
+/** a stroke's points lie on one level or one upright line where they differ by no more than this across it (PDF units, a
+ *  point of the page): the PDF's numbers are written rounded, so the ends of one rule TeX set level differ by that rounding
+ *  alone, and a hundredth of a point holds it */
+const ONE_LINE = 0.01
 /** a stroke's true extent where its lines lie on one level or one upright line (the module's `paintsOf`), else null */
 function edgeOf(segs: ArrayLike<number>, width: number, cap: number): Rect4 | null {
   if (!segs.length) return null
@@ -122,8 +126,8 @@ function edgeOf(segs: ArrayLike<number>, width: number, cap: number): Rect4 | nu
   const h = width / 2,
     e = cap === 0 ? 0 : h
   // (one line: its points within the PDF's rounding of one another across it)
-  if (y1 - y0 <= 0.01) return [x0 - e, (y0 + y1) / 2 - h, x1 + e, (y0 + y1) / 2 + h]
-  if (x1 - x0 <= 0.01) return [(x0 + x1) / 2 - h, y0 - e, (x0 + x1) / 2 + h, y1 + e]
+  if (y1 - y0 <= ONE_LINE) return [x0 - e, (y0 + y1) / 2 - h, x1 + e, (y0 + y1) / 2 + h]
+  if (x1 - x0 <= ONE_LINE) return [(x0 + x1) / 2 - h, y0 - e, (x0 + x1) / 2 + h, y1 + e]
   return null
 }
 
