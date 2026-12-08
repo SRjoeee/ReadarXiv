@@ -2,7 +2,7 @@
 // extension, and any host on a paper it has no surface for. Their DOM is pinned here whole, ids aside (React makes them),
 // so that nothing a host can add to the link reaches a host that adds nothing
 import { act, createElement } from 'react'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '@readarxiv/ui'
 import { Toolbar } from '../../src/chrome/Toolbar.tsx'
 import { stubPopovers } from '../popover-stub.ts'
@@ -60,8 +60,9 @@ describe("the bar's arXiv link with no host's part (the reader's design, §6.1)"
     const { box } = await titleOf({ id: '2608.02163', title: 'Large N' })
     const link = box.querySelector<HTMLElement>('a[data-arxiv]')!
     const tip = box.querySelector('a[data-arxiv] ~ .tip')!
+    // happy-dom matches no :focus-visible: the focus is the keyboard's here
     const matches = link.matches.bind(link)
-    link.matches = (s: string) => s === ':focus-visible' || matches(s)
+    vi.spyOn(link, 'matches').mockImplementation((s: string) => s === ':focus-visible' || matches(s))
     await act(async () => link.focus())
     expect(tip.hasAttribute('data-open')).toBe(true)
   })
