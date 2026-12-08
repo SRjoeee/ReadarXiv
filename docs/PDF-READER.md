@@ -12106,7 +12106,8 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   `RG`, `G`, `K`, `SC`/`SCN` as PDF.js turns each to RGB, apart from the filling one; pdfTeX strokes a thin rule: ulem's pieces,
   `\underline`'s). It is stated with the rules (`SpanAt.ruleColour`, optional, FORMAT stays; named for the colour, a stroke's as
   often as a fill's) where every piece of the group's runs is painted in one known colour and some glyph of the group is not set
-  in it (`\underline{\textcolor{red}{…}}`: black); zero bytes otherwise: where every glyph is set in it (`\textcolor{red}{\uline{…}}`:
+  in it (`\underline{\textcolor{red}{…}}`: black; over the 599, 2312.01032v1 p7's blue words underlined in black, which were
+  drawn blue); zero bytes otherwise: where every glyph is set in it (`\textcolor{red}{\uline{…}}`:
   the line red, drawn in its text's red), where its pieces hold two colours, where a piece's colour is not known (a pattern's, a
   path past the page's shape budget). LaTeX's colour drivers set the stroking and the filling colour together, so a reading of
   the fill at a stroked rule would mostly agree; it is the stroke's that paints the line, and the one read. The typesetter draws
@@ -12220,7 +12221,9 @@ set it, over other translated words.
   holds a glyph outside the group (an element's glyph inside the box is the unit's element, no glyph of its text: such a box is
   not stated); a frame of rules of two thicknesses or two colours, or of a colour the reading does not know (a pattern's); a
   frame of dashes or of curves (tcolorbox's rounded corners): no rule of it is read, and a fill inside it is not stated either;
-  a `\framebox[w]`'s box is stated as measured from its text (a run shorter than w gets a box with its measured padding).
+  a `\framebox[w]`'s box is stated as measured from its text (a run shorter than w gets a box with its measured padding); one
+  narrower than its text (TeX's overfull box, the text running past its right rule) holds not every glyph of the group and is
+  not stated.
   2608.03272v1's two section titles (`\hlA{one}\hlB{two}.`, two highlights abutting): the second group's text holds the title's
   closing stop, which its highlight does not (the ink unit's group runs on to it), so its fill is not stated and stays the
   page's; the first's is stated (the second's fill holds glyphs outside the first group, no part of its box).
