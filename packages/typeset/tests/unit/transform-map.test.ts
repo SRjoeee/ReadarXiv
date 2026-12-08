@@ -18,9 +18,12 @@ describe('a text piece’s map is read from the table it is drawn by', () => {
       const map = transformMap(s, drawn, mode)
       expect([s, map === null]).toEqual([s, false])
       // (each drawn character at the piece's characters it stands for: the drawn text read back through the table)
-      const back = [...drawn].map((ch, k) => [ch, s.slice(map!.from[k]!, map!.from[k]! + map!.span[k]!)])
+      const back = [...drawn].map((ch, k): [string, string] => [
+        ch,
+        s.slice(map!.from[k]!, map!.from[k]! + map!.span[k]!),
+      ])
       for (const [ch, from] of back)
-        expect([s, ch, (mode === null ? from : texTyped(from!, mode)).replace(/\n/, ' ')]).toEqual([s, ch, ch])
+        expect([s, ch, (mode === null ? from : texTyped(from, mode)).replace(/\n/, ' ')]).toEqual([s, ch, ch])
     }
   })
   it('states no map where the drawn text is not what the table makes of the piece', () => {
