@@ -4580,6 +4580,21 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 137: lanes fb2-front and fb2-ink (on rebuild/v2 at 239875eb0, integrated as rebuild/fb2-round over 0f1b3166d), two fields of
+  a part's group added, optional (FORMAT 1: `SpanAt.box`, `SpanAt.ruleColour`; a reader of before strips them and lays as
+  before); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise: the wire reads no group's box or
+  colour), LAYOUT 52 (today's layout maker reads the source reader's cut, which moves, and the marking's probe, which asks of
+  TeX a size command a class gives every argument the kernel's table counts for it, IEEEtran's `\small` among them; the gate
+  pack made again under it). Units (§18.73): the kernel's table states how many arguments a command takes, and a body that
+  gives its last command all of them reads nothing on; a conditional's branches compared by how often each sets a parameter;
+  a space a paper's macro sets at the edge of its prose parameters a space of the unit's text. Parts (§18.126, §18.127,
+  §18.128): a unit whose missing letters TeX set apart stays the original's; a group's fill and frame read off A's ink where
+  they are its own beyond doubt, stated, erased with its text and drawn round its translation; a group's lines in their rule's
+  colour, a stroke's colour, width, cap and dash read. Over the lab's source lists (800 papers) the units of 4 papers move
+  (198,163 to 198,165), the marked TeX of 4, and the marking's probe asks of TeX again in 58. Over the 792 cached papers the
+  chain moves 24 heads (169 parts, 460 members), each byte for byte its lane's own: 2 by the units above (2509.01998v1,
+  2608.18780v2), 22 by the stated boxes, colours and units set apart; none by both lanes; no exit moved, no element newly
+  unfound, no member newly unproven, no alignment moved, no line narrower than its ink.
 - 136: lanes fb-bib, fb-figtext, fb-uline and fb-poplink (on rebuild/v2 at 3fe720ced, integrated as rebuild/fb-round), two
   fields of a part's group added, optional (FORMAT 1: `SpanAt.face`, `SpanAt.rules`; a reader of before strips them and lays as
   before); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise: the wire reads `must`, never a group's
