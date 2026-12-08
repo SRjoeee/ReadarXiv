@@ -155,6 +155,27 @@ describe('what the body sets beside its prose parameters', () => {
     const joined = unitsOf('\\newcommand{\\pair}[2]{#1#2}', 'We read \\pair{Green}{apples} here.')
     expect(holding(joined, 'We read').map(plain)).toEqual(['We read Greenapples here.\n'])
   })
+  it('a space the body sets at its edge, before the first or after the last: a space of the unit\'s text too', () => {
+    // (TeX sets it where the body stands, as the space between them: put in no piece, the unit read "green applesare red")
+    const plain = (u: Unit) =>
+      u.pieces
+        .filter((p) => p.t === 'text')
+        .map((p) => p.s)
+        .join('')
+    const read = (def: string, body: string) => holding(unitsOf(`\\newcommand{\\pair}[2]{${def}}`, body), 'apples').map(plain)
+    expect(read('#1 #2 ', 'We read \\pair{green}{apples}are red.')).toEqual(['We read green apples are red.\n'])
+    expect(read(' #1 #2', 'We read\\pair{green}{apples} are red.')).toEqual(['We read green apples are red.\n'])
+    expect(read('#1~#2\\ ', 'We read \\pair{green}{apples}are red.')).toEqual(['We read green apples are red.\n'])
+    // (one word's space where the source sets one too, as between them; none at the paragraph's end)
+    expect(read(' #1 #2 ', 'We read \\pair{green}{apples} are red.')).toEqual(['We read green apples are red.\n'])
+    expect(read('#1 #2 ', 'We read \\pair{green}{apples}\n\nNext.').map((t) => t.trimEnd())).toEqual([
+      'We read green apples',
+    ])
+    // (a paragraph the call begins: TeX sets no space before its first letter, and the unit's text begins with the argument)
+    expect(read(' #1 #2', 'Before it.\n\n\\pair{green}{apples} are red.').map((t) => t.trimStart())).toEqual([
+      'green apples are red.\n',
+    ])
+  })
   it('a command not known to set nothing, an environment, a package\'s box (\\makecell): one placeholder', () => {
     for (const def of ['#1\\dag #2', '\\fbox{#1} #2', '#1\\ifdraft\\relax\\fi #2', '\\begin{center}#1\\\\#2\\end{center}'])
       expect([def, holding(unitsOf(`\\newcommand{\\pair}[2]{${def}}`, 'We read \\pair{alpha words}{beta words} here.'), 'alpha')]).toEqual([def, []])

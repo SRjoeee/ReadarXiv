@@ -8697,8 +8697,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   sequences of nothing, a vertical space: `\smallskip`, `\medskip`, `\bigskip`, `\vspace`, `\addvspace`); a paragraph's end and
   a forced break (the statement above); and a space (white space, a tie, the kernel's spaces and `\hspace`): between two
   parameters a space of the unit's text, a text piece of no source (`spaceBetween`), so that the call's source is written as it
-  stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges nothing, the
-  call's own. Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
+  stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges, before the
+  first or after the last, the same (`spaceEdge`, a fix round of 2026-12-08), where the unit's text has no space there already
+  (one word's space, whatever glue TeX sets, as between them) and the call does not begin the unit: TeX sets the body's glue on
+  every call, and a space put in no piece read `{#1 #2 }` called as `\pair{green}{apples}are red` as "green applesare red" (the
+  corpus's 800 sources held one such definition, a figure's legend entry `\mbox{#1\,#2}\hspace{…}`, in two papers, 24 calls,
+  each followed by the next entry: kept opaque, the legend would have stayed untranslated). Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
   would not hold, and the call stays one placeholder, as before the reading: a character (`\textbf{#1}: #2`, whose colon TeX sets
   between two pairs that had none), a formula (a caption's label `#1~$\vert$~#2`), a command not known to set nothing (a
   conditional, a framed box, `\makecell`, a package's), an environment (a tabular round them, whose preamble may rule its

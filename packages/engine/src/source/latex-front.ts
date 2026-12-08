@@ -270,6 +270,9 @@ type Macro = {
   breakTop?: boolean[]
   /** where the body sets a space between two of them (besideParams): a space of the unit's text, of no source */
   spaceBetween?: boolean[]
+  /** where it sets one before the first of them, after the last (besideParams): a space of the unit's text, of no source, where
+   *  the unit's text has none there already */
+  spaceEdge?: [boolean, boolean]
   /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
    *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
   note?: { n: number; by: string }
@@ -616,6 +619,11 @@ function walkProses(
     !args.some((_, k) => rowEnd(k))
   ) {
     endText()
+    // (a space the body sets at its edge, as one between them: where the unit's text has none there already, one word's space
+    // whatever glue TeX sets, as between them; none where the call begins the unit, where TeX, between paragraphs, sets none)
+    const spaceAt = (at: number) => b.letter(' ', '', at, at)
+    const lastText = b.cur?.pieces.findLast((p) => p.t === 'text')
+    if (macro.spaceEdge?.[0] && !block[0] && b.cur && !/\s$/.test(lastText?.t === 'text' ? lastText.s : '')) spaceAt(i)
     let at = i
     for (const [k, arg] of args.entries()) {
       const n = proses[k]!
@@ -644,6 +652,7 @@ function walkProses(
       for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
       at = tails ? call.end : closeTo
     }
+    if (macro.spaceEdge?.[1] && !block[last] && b.cur && !/^\s/.test(s[call.end] ?? '')) spaceAt(call.end)
     return true
   }
   return false
@@ -2869,7 +2878,12 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
         ...(proses && beside
-          ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses), spaceBetween: beside.spaceBetween }
+          ? {
+              proses,
+              ...breaksBetween(t.slice(k + 1, e - 1), proses),
+              spaceBetween: beside.spaceBetween,
+              ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
+            }
           : {}),
         ...(note ? { note } : {}),
       })
@@ -2880,6 +2894,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.breakBetween
       delete m.breakTop
       delete m.spaceBetween
+      delete m.spaceEdge
     }
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
@@ -2997,19 +3012,25 @@ function breaksBetween(def: string, proses: readonly number[]): { breakBetween: 
  *   (VSPACE_WORDS, VSPACE_LENGTHS); a paragraph's end (PAR_COMMANDS: the walk ends the unit where it stands, parBetween and the
  *   call's own sides) and a forced break (`\\\\`, \\newline: breakBetween);
  * - a space (white space, a tie, the kernel's spaces: SPACE_SYMBOLS, SPACE_WORDS, SPACE_LENGTHS): between two of them it is a
- *   space of the unit's text (`spaceBetween`, a text piece of no source: the call's source gets nothing), elsewhere the call's
- *   edge, which sets no ink.
+ *   space of the unit's text (`spaceBetween`, a text piece of no source: the call's source gets nothing), and before the first
+ *   or after the last (`spaceEdge`) a space of the unit's text too, where TeX sets it: the body sets that glue on every call
+ *   (`{#1 #2 }` called as `\\pair{green}{apples}are red` is set "green apples are red").
  * Anything else can set ink the unit would not hold: a character (a word, a punctuation mark: `\\textbf{#1}: #2`), a formula, a
  * command not known to set nothing (a conditional, a box with a frame, an environment, a package's), a blank line, a parameter
  * that is no prose one: null, and the call stays one placeholder, as before the reading. Read as TeX tokenizes the body: its
  * comments out with their line's end (texUncommented), the white space after a control word none
  */
-function besideParams(def: string, proses: readonly number[]): { spaceBetween: boolean[] } | null {
+function besideParams(
+  def: string,
+  proses: readonly number[],
+): { spaceBetween: boolean[]; spaceEdge: [boolean, boolean] } | null {
   const t = texUncommented(def)
   const spaceBetween = proses.slice(1).map(() => false)
+  const spaceEdge: [boolean, boolean] = [false, false]
   let k = 0
   const space = () => {
     if (k > 0 && k < proses.length) spaceBetween[k - 1] = true
+    else spaceEdge[k === 0 ? 0 : 1] = true
   }
   // (an argument a command reads that is no text of the call's, a length or a colour: its end, or -1 where it is missing (`open`
   // `{`) or holds a prose parameter; an optional one (`[`) absent, `i`)
@@ -3083,7 +3104,7 @@ function besideParams(def: string, proses: readonly number[]): { spaceBetween: b
     // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
     i = e === end ? end + (/^[ \t]*\n?[ \t]*/.exec(t.slice(end))?.[0].length ?? 0) : e
   }
-  return k === proses.length ? { spaceBetween } : null
+  return k === proses.length ? { spaceBetween, spaceEdge } : null
 }
 /**
  * LaTeX's commands that end the paragraph TeX is setting besides \par and TeX's vertical commands: \endgraf (LaTeX's name for
