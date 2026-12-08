@@ -21,41 +21,94 @@
 // A host's part may give the link a surface of its own in place of the tooltip (parts.tsx `Slots.arxivLink`, a paper's
 // card): the part is called as a hook in a component of its own (`HostLink`), drawn only where it is given, so that its hooks
 // hold whatever it answers and the hooks here are the same whether it is given or not; it answering nothing, or no part, the
-// link is drawn as before
+// link is drawn as before. The tooltip is a component of its own too (`Tipped`), drawn only while no surface is: a surface
+// taking over unmounts it, state and all (a tip left open, a hover's wait), and its return mounts a fresh one. The link is
+// drawn anew at each change, and observed for the id's measuring as it is (`Arxiv`)
 import { ArrowUpRight } from 'lucide'
-import { type ReactNode, useId, useLayoutEffect, useRef } from 'react'
-import { R, S, Icon, useTip } from '@readarxiv/ui'
+import { type RefObject, useId, useLayoutEffect, useRef } from 'react'
+import { R, S, Icon, type Tip, useTip } from '@readarxiv/ui'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
 import type { LinkSurface, Slots } from './parts.tsx'
 
-type Draw = (surface: LinkSurface | null) => ReactNode
-/** the host's part, asked for this paper's surface on every render of its own */
-function HostLink({
-  part,
-  id,
-  title,
-  draw,
-}: {
-  part: NonNullable<Slots['arxivLink']>
+interface LinkProps {
   id: string
-  title: string
-  draw: Draw
-}) {
-  return draw(part({ id, title }))
+  linkId: string
+  /** the id's measuring (PaperTitle's observer), which a link drawn anew joins */
+  observer: RefObject<ResizeObserver | null>
+}
+
+/** the link and the words of what it does; the host's attributes first, so that the link's own are written over them
+ *  (parts.tsx LinkSurface), the tooltip's last */
+function Arxiv({ id, linkId, observer, host, tip }: LinkProps & { host?: LinkSurface['props']; tip?: Tip['props'] }) {
+  const a = useRef<HTMLAnchorElement>(null)
+  // (a link drawn with the box is observed by PaperTitle's effect, which runs after this one; a link drawn after it, a
+  // surface's or the tooltip's back, joins its observer here; either leaves the observer of the moment as it goes)
+  useLayoutEffect(() => {
+    const el = a.current
+    if (el) observer.current?.observe(el)
+    return () => {
+      if (el) observer.current?.unobserve(el)
+    }
+  }, [observer])
+  return (
+    <>
+      {/* labelled by itself, what is seen, and by what it does, which stands outside it so that the link's own text stays what is seen */}
+      <a
+        ref={a}
+        {...host}
+        id={`${linkId}-id`}
+        data-arxiv
+        href={linkable(`${ARXIV_ORIGIN}/abs/${id}`) ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="arxiv-id"
+        aria-labelledby={`${linkId}-id ${linkId}-does`}
+        {...tip}
+      >
+        arXiv:{id}
+        <Icon node={ArrowUpRight} size={12} />
+      </a>
+      <span id={`${linkId}-does`} hidden>
+        {R.abstract}
+      </span>
+    </>
+  )
+}
+
+/** the link with the kit's tooltip after it: no part, or the part answering nothing */
+function Tipped({ title, ...link }: LinkProps & { title: string }) {
+  const tip = useTip(title || R.abstract, title ? R.abstract : undefined)
+  return (
+    <>
+      <Arxiv {...link} tip={tip.props} />
+      {tip.tip}
+    </>
+  )
+}
+
+/** the host's part, asked for this paper's surface on every render of its own */
+function HostLink({ part, title, ...link }: LinkProps & { title: string; part: NonNullable<Slots['arxivLink']> }) {
+  const surface = part({ id: link.id, title })
+  if (!surface) return <Tipped {...link} title={title} />
+  return (
+    <>
+      <Arxiv {...link} host={surface.props} />
+      {surface.node}
+    </>
+  )
 }
 
 export function PaperTitle({ id, title, part }: { id: string; title: string; part?: Slots['arxivLink'] }) {
   const whole = useTip(title)
-  const link = useTip(title || R.abstract, title ? R.abstract : undefined)
   const linkId = useId()
   const box = useRef<HTMLDivElement>(null)
-  const hosted = !!part
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for another id, whose text is its width (one paper a visit), and for a link drawn anew (a host's part given where none was, or gone)
+  const observer = useRef<ResizeObserver | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for another id, whose text is its width (one paper a visit)
   useLayoutEffect(() => {
     const own = box.current,
       lead = own?.parentElement,
-      arxiv = own?.querySelector<HTMLElement>('[data-arxiv]')
-    if (!own || !lead || !arxiv) return
+      first = own?.querySelector<HTMLElement>('[data-arxiv]')
+    if (!own || !lead || !first) return
     const px = (
       el: Element,
       p: 'marginLeft' | 'marginRight' | 'paddingInlineStart' | 'paddingInlineEnd' | 'columnGap',
@@ -73,6 +126,8 @@ export function PaperTitle({ id, title, part }: { id: string; title: string; par
     // laid out (a host's sheet may leave the whole title out at first, as the web's does where its own mark says the lead is
     // short: the id has no width then, and is read when it has)
     const decide = () => {
+      // the link as drawn now (drawn anew where a host's surface takes over from the tooltip or gives it back)
+      const arxiv = own.querySelector<HTMLElement>('[data-arxiv]') ?? first
       const a = arxiv.getBoundingClientRect()
       if (a.width > 0) idWidth = a.width + px(arxiv, 'marginLeft') + px(arxiv, 'marginRight')
       if (!(idWidth > 0)) return
@@ -102,37 +157,16 @@ export function PaperTitle({ id, title, part }: { id: string; title: string; par
       if (l.width < need) own.dataset.cramped = 'true'
       else delete own.dataset.cramped
     }
-    const observer = new ResizeObserver(decide)
-    observer.observe(lead)
-    observer.observe(arxiv)
-    for (const n of lead.children) if (n !== own) observer.observe(n)
-    return () => observer.disconnect()
-  }, [id, hosted])
-  // the link, the words of what it does, and after them the host's surface for this paper, else the kit's tooltip; the host's
-  // attributes first, so that the link's own are written over them (parts.tsx LinkSurface)
-  const draw: Draw = (surface) => (
-    <>
-      {/* labelled by itself, what is seen, and by what it does, which stands outside it so that the link's own text stays what is seen */}
-      <a
-        {...surface?.props}
-        id={`${linkId}-id`}
-        data-arxiv
-        href={linkable(`${ARXIV_ORIGIN}/abs/${id}`) ?? undefined}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="arxiv-id"
-        aria-labelledby={`${linkId}-id ${linkId}-does`}
-        {...(surface ? null : link.props)}
-      >
-        arXiv:{id}
-        <Icon node={ArrowUpRight} size={12} />
-      </a>
-      <span id={`${linkId}-does`} hidden>
-        {R.abstract}
-      </span>
-      {surface ? surface.node : link.tip}
-    </>
-  )
+    const ro = new ResizeObserver(decide)
+    ro.observe(lead)
+    ro.observe(first)
+    for (const n of lead.children) if (n !== own) ro.observe(n)
+    observer.current = ro
+    return () => {
+      observer.current = null
+      ro.disconnect()
+    }
+  }, [id])
   return (
     <div ref={box} className="paper-title flex min-w-0 items-baseline gap-2 ps-1.5">
       {title ? (
@@ -145,7 +179,12 @@ export function PaperTitle({ id, title, part }: { id: string; title: string; par
       ) : (
         <h1 className="sr-only">{S.brand}</h1>
       )}
-      {id && (part ? <HostLink part={part} id={id} title={title} draw={draw} /> : draw(null))}
+      {id &&
+        (part ? (
+          <HostLink part={part} id={id} linkId={linkId} observer={observer} title={title} />
+        ) : (
+          <Tipped id={id} linkId={linkId} observer={observer} title={title} />
+        ))}
     </div>
   )
 }

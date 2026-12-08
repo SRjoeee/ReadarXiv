@@ -133,6 +133,99 @@ describe("a host's part for the bar's arXiv link (parts.tsx Slots.arxivLink)", (
     await act(async () => set({ paper: { id: '2601.00001', title: 'Other' } }))
     expect([box().querySelectorAll('.tip').length, link().hasAttribute('data-axt-lit')]).toEqual([2, false])
   })
+
+  it("gives the tooltip back whole when the part answers nothing again: a tip open as a surface took over is not left open in the hook's state", async () => {
+    let answer: (surface: boolean) => void = () => {}
+    const part = (): LinkSurface | null => {
+      const [surface, setSurface] = useState(false)
+      answer = setSurface
+      return surface ? { props: {}, node: null } : null
+    }
+    const { box, link } = await titleOf(PAPER, { arxivLink: part })
+    // happy-dom matches no :focus-visible: each focus here is the keyboard's
+    const keyboard = (a: HTMLAnchorElement) => {
+      const matches = a.matches.bind(a)
+      vi.spyOn(a, 'matches').mockImplementation((s: string) => s === ':focus-visible' || matches(s))
+    }
+    const tip = () => box().querySelector('a[data-arxiv] ~ .tip')
+    keyboard(link())
+    await act(async () => link().focus())
+    expect(tip()?.hasAttribute('data-open')).toBe(true)
+    await act(async () => answer(true))
+    expect(tip()).toBeNull()
+    await act(async () => link().blur())
+    await act(async () => answer(false))
+    keyboard(link())
+    await act(async () => link().focus())
+    expect(tip()?.hasAttribute('data-open')).toBe(true)
+  })
+
+  it("keeps the id's measuring on the link as drawn: a link drawn anew as a surface takes over, and as it gives the tooltip back, is observed, the one it replaced no longer", async () => {
+    const watched = new Set<Element>()
+    const Real = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      observe(el: Element) {
+        watched.add(el)
+      }
+      unobserve(el: Element) {
+        watched.delete(el)
+      }
+      disconnect() {
+        watched.clear()
+      }
+    } as unknown as typeof ResizeObserver
+    try {
+      let answer: (surface: boolean) => void = () => {}
+      const part = (): LinkSurface | null => {
+        const [surface, setSurface] = useState(false)
+        answer = setSurface
+        return surface ? { props: {}, node: null } : null
+      }
+      const { link } = await titleOf(PAPER, { arxivLink: part })
+      const tipped = link()
+      expect(watched.has(tipped)).toBe(true)
+      await act(async () => answer(true))
+      const hosted = link()
+      expect([hosted !== tipped, watched.has(hosted), watched.has(tipped)]).toEqual([true, true, false])
+      await act(async () => answer(false))
+      expect([link() !== hosted, watched.has(link()), watched.has(hosted)]).toEqual([true, true, false])
+    } finally {
+      globalThis.ResizeObserver = Real
+    }
+  })
+
+  it('gives the tooltip back whole after a hover that was pending as a surface took over: its wait ends on nothing, and the next focus shows the tip', async () => {
+    let answer: (surface: boolean) => void = () => {}
+    const part = (): LinkSurface | null => {
+      const [surface, setSurface] = useState(false)
+      answer = setSurface
+      return surface ? { props: {}, node: null } : null
+    }
+    const { box, link } = await titleOf(PAPER, { arxivLink: part })
+    const tip = () => box().querySelector('a[data-arxiv] ~ .tip')
+    // the timers faked after mounting: mountElement settles React on a real timer
+    vi.useFakeTimers()
+    try {
+      // a mouse's hover arms the tip's 500 ms wait; the part answers a surface before it ends, and the wait ends after
+      await act(async () => {
+        link().dispatchEvent(
+          new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body }),
+        )
+      })
+      await act(async () => answer(true))
+      await act(async () => vi.advanceTimersByTime(600))
+      expect(tip()).toBeNull()
+      await act(async () => answer(false))
+      expect(tip()?.hasAttribute('data-open')).toBe(false)
+      const a = link()
+      const matches = a.matches.bind(a)
+      vi.spyOn(a, 'matches').mockImplementation((s: string) => s === ':focus-visible' || matches(s))
+      await act(async () => a.focus())
+      expect(tip()?.hasAttribute('data-open')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe("the link lit while a host's surface is open (reader.css)", () => {

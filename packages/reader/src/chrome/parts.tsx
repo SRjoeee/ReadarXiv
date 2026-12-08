@@ -31,7 +31,9 @@ export interface Slots {
   /** the bar's arXiv link's surface, in place of the kit's tooltip (a host's card of the paper; the reader's design §6.1):
    *  called as a hook, with the paper's id and title, in a component of the package's own that draws the link, once on each
    *  of its renders, wherever the part is given and the bar draws the id; so it may use hooks, and holds them across papers.
-   *  Answers a surface, or null: the kit's tooltip, as with no part (a paper with no card) */
+   *  It is one hook for the reader's lifetime: its identity may change between renders (an arrow written inline), its hooks
+   *  may not (React's rule for a hook). Answers a surface, or null: the kit's tooltip, as with no part (a paper with no card),
+   *  drawn afresh each time the part answers null after a surface */
   arxivLink?: (paper: { id: string; title: string }) => LinkSurface | null
   beforeOptions?: (at: 'bar' | 'options') => ReactNode
   afterOptions?: (at: 'bar' | 'options') => ReactNode
@@ -47,7 +49,7 @@ export interface LinkSurface {
    *  pointer, reader.css). The link's own stay the package's, written after these whatever a host gives: its address,
    *  `target` and `rel`, its `id` and its name (`aria-labelledby`), `data-arxiv` and its class; the type has none of them
    *  and no attribute of a link's (a `download`, a `ping`). The package puts no handler of its own on the link while a
-   *  surface is given (the tooltip's go with the tooltip), so each handler given here is the link's, and runs */
+   *  surface is given (the tooltip's go with the tooltip, its state too), so each handler given here is the link's, and runs */
   props: Omit<
     HTMLAttributes<HTMLAnchorElement>,
     'id' | 'className' | 'aria-labelledby' | 'children' | 'dangerouslySetInnerHTML'

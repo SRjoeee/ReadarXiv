@@ -357,10 +357,14 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   carries (handlers, `aria-describedby`, a style) and a node, drawn where the tooltip was: after the link and the hidden words of what it does,
   the next in the tab order, so that Tab from the link goes into the surface with no key handled. The part holds state, so
   it is called as a hook, in a component of its own that is drawn only where the part is given: React's rules hold
-  whatever it answers, and the title's own hooks are the same with it or without it. What stays the package's is written
-  after the host's and cannot be moved: the address, `target`, `rel`, the id and the name (`aria-labelledby`),
-  `data-arxiv`, the class, and the measuring that marks the box `data-cramped`; the package puts no handler of its own on
-  the link while a surface is given (the tooltip's go with it). The host's mark `data-axt-lit="true"`, set while its surface
+  whatever it answers, and the title's own hooks are the same with it or without it; it is one hook for the reader's
+  lifetime, whose identity may change between renders and whose hooks may not. The tooltip is a component of its own,
+  drawn only while no surface is: a surface taking over unmounts it with its state, and a null after a surface draws a
+  fresh one (a tip left open, or a hover's wait pending, as the surface took over had kept the next focus from opening
+  it: the local review of the seam). What stays the package's is written after the host's and cannot be moved: the
+  address, `target`, `rel`, the id and the name (`aria-labelledby`), `data-arxiv`, the class, and the measuring that marks
+  the box `data-cramped`, which follows the link as it is drawn anew; the package puts no handler of its own on the link
+  while a surface is given (the tooltip's go with it). The host's mark `data-axt-lit="true"`, set while its surface
   is open, draws the link as under the pointer, in the focus's rules (one selector list each, nothing declared twice), and
   under a finger too, where there is no hover. The surface is the host's own and never the kit's tip: a menu opened inside
   a `popover="hint"` is treated as a hint, and any other tooltip shown closes it.
