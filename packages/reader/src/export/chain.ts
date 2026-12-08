@@ -746,8 +746,14 @@ export async function exportPdf(o: ExportInput): Promise<{ parts: Uint8Array[]; 
         .join(' ')
       out.push(`q ${clip} W n ${f2(k)} 0 0 ${f2(k)} ${f2(tx)} ${f2(ty)} cm /${nm} Do Q`)
     }
+    const rgOf = (c: number) => [16, 8, 0].map((sh) => f2(((c >> sh) & 255) / 255)).join(' ')
     for (const m of page.members) {
       if (m.state !== 'laid') continue
+      // (the fills TeX painted behind a group's text, each round its translation's run: painted before the text, as TeX paints a
+      // box's fill before its text)
+      for (const b of m.boxes ?? [])
+        if (b.fill !== undefined)
+          out.push(`q ${rgOf(b.fill)} rg ${f2(b.x0)} ${f2(b.y0)} ${f2(b.x1 - b.x0)} ${f2(b.y1 - b.y0)} re f Q`)
       for (const [y, x0, , items] of m.lines)
         for (const it of items as Item[]) {
           if ('src' in it) {
@@ -833,6 +839,15 @@ export async function exportPdf(o: ExportInput): Promise<{ parts: Uint8Array[]; 
         out.push(
           `q ${[16, 8, 0].map((sh) => f2(((fill >> sh) & 255) / 255)).join(' ')} rg ${f2(x0)} ${f2(y0)} ${f2(x1 - x0)} ${f2(y1 - y0)} re f Q`,
         )
+      // (the frames TeX drew round a group's text: the band between the box's outer edge and its rule's width inside it, filled
+      // by the even-odd rule, as TeX's four rules fill it)
+      for (const b of m.boxes ?? []) {
+        if (!b.rule) continue
+        const [t, colour] = b.rule
+        out.push(
+          `q ${rgOf(colour)} rg ${f2(b.x0)} ${f2(b.y0)} ${f2(b.x1 - b.x0)} ${f2(b.y1 - b.y0)} re ${f2(b.x0 + t)} ${f2(b.y0 + t)} ${f2(b.x1 - b.x0 - 2 * t)} ${f2(b.y1 - b.y0 - 2 * t)} re f* Q`,
+        )
+      }
     }
     // (a crop the lines do not reach in their order, none expected: drawn after them)
     for (; nextCrop < crops.length; nextCrop++) await drawCrop(nextCrop)

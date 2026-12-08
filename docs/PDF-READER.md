@@ -12084,8 +12084,7 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   a broken run (ulem's `\dashuline`); a run past the group's text (two groups whose lines meet, `\uline{a}\uline{b}`; a table's
   rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
   part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
-  translated characters stand for that part no reading tells); two groups holding the same glyphs, one inside the other
-  (`\href{…}{\uline{…}}`: the line is not told to be either's, and a reply may keep one and move the other); a member TeX set
+  translated characters stand for that part no reading tells); a member TeX set
   turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
   soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
   kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
@@ -12093,6 +12092,20 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
+- **Groups holding the same glyphs** (`\href{…}{\uline{…}}`, `\uline{\textcolor{…}{…}}`; the lead's ruling of 2026-12-08):
+  which of them TeX's line belongs to no reading of A tells, so a convention decides: the OUTERMOST carries it, exactly one,
+  the first of them in `groupLettersOf`'s order (a group before every group it holds), and the groups inside it none. The line is
+  stated once and drawn once, under the outermost's run, which holds the inner groups' translation where the reply keeps them
+  inside it; a reply that moves an inner group out of it moves that text out from under the line, as TeX would set it. Before,
+  none was stated and the line was erased unseen.
+- **Its colour** (the lead's ruling of 2026-12-08, by the ink, no table of colour commands): TeX's rule takes the colour current
+  where the line's command runs; a colour set inside the group changes its letters, not its line (`\uline{\textcolor{red}{…}}`:
+  red letters over a black line). The rule's own painted fill is read where the rules are read (`locate.ts` `fillsOf`: each A
+  page's fills' colours by box, kept, as the frames are, before the ink step lets A's raw pages go; pageInk's `Shape.colour`), and
+  stated with the rules (`SpanAt.ruleFill`, optional, FORMAT stays) where every piece of the group's runs is painted in one
+  known fill and some glyph of the group is not set in it; zero bytes otherwise: where every glyph is set in it, where its pieces
+  hold two fills, where a piece's fill is not known (a stroke alone, a path past the page's shape budget). The typesetter draws
+  the lines in it, else in the text's fill as before. A reader of before ignores the field and draws as before.
 - **The drawing** (`emit/display.ts` `displayRules`, `Laid.rules`): the group's tokens carry its rules in ems of its size on A
   (`TStyle.rules`, `breaker/tokens.ts`; an element drawn as a crop inside it too), and on every laid line one rectangle a run of
   its items in the line's order, from its first item's start to its last one's end, white space at either end aside, at each
@@ -12133,6 +12146,62 @@ translated line. The word was drawn twice.
   word kept as the original's ink in the translated line, or laid turned with its translation, are not built (the ruling's B2,
   B3).
 - **Versions.** PIPELINE moves (a unit's state in a part); TRANSLATE and LAYOUT stay; no unit's content or id moves.
+
+### 18.128 A group's fill and frame are drawn round its translation (the lead's ruling of 2026-12-08)
+
+color.sty's `\colorbox` and `\fcolorbox`, the kernel's `\fbox` and `\framebox`: an `\hbox` of the group's text with
+`\fboxsep` round it, a fill of that box painted before the text, a frame of `\fboxrule` outside the padding. No glyph holds the
+fill or the frame, and the unit's text claimed neither (`own.ts` `lineRulesOf`: a fill is thicker than a rule; a frame's four
+rules frame each other), so they were in no erase group: a translated page erased the group's words and left the box where TeX
+set it, over other translated words.
+
+- **The statement** (`locate/group-boxes.ts` `groupBoxesOf`, from `geometry.ts` `groupBoxes`, phase 6b of `locate.ts`, the
+  ownership still open; `SpanAt.box`, optional, FORMAT stays): off A's ink alone, where the box is the group's beyond doubt — the
+  group's glyphs (as `groupLettersOf` aligns them, with `groupGlyphsOf`'s edges) on one line of one page; the unit holding text
+  outside the group; not a table's cell, a figure text, a member TeX set turned; a FILL: a closed path the page fills in a seen
+  colour (`frames.ts`), painted after the glyph before the group's first and before that glyph, or two such (`\fcolorbox`: the
+  frame's colour and, a rule's width inside it on every side, the background); a FRAME: four thin boxes (each no thicker than
+  RULE_EM of the size) painted between the glyph before the group and the glyph after it, two level and two upright, of one
+  thickness and one known fill, closing a rectangle, round the fill against its inner edge where there is one; the box holding
+  every glyph of the group and no other glyph of the page (by its ink's middle); no member holding any of its boxes already;
+  nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width of
+  the box (a frame the reading cannot read, its rules stroked: the fill drawn round the translation would leave it standing
+  round nothing).
+  Stated in PDF units at the group's size on A: its outer edges from the group's first glyph's start (`left`), its last glyph's
+  end (`right`) and its baseline (`up`, `down`), its fill's colour, its frame's rule (thickness, colour). The fill's colour is
+  read where the rules are read (`locate.ts` `fillsOf`, §18.126).
+- **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
+  round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
+  page's background are never claimed).
+- **Its room**: a claimed box is the member's own ink (`facts-pass.ts` `readRoom`: `mine`), so its own side room is read past
+  it as past its glyphs; to another member it is still foreign ink, as every member's ink is; it is no longer ink that stays
+  on a translated page (`staysOn` leaves every member's boxes aside: 2608.03272v1 page 5, the `stays` beside two members'
+  first lines start where the claimed fills no longer stand); the room under a member's last line (`geometry.ts`
+  `depthUnder`) counts all ink under the line, whoever's, as before.
+- **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
+  `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
+  its first item's start less `left` to its last one's end plus `right`, up and down from the baseline as TeX measured it, never
+  less than the run's own ink (the typesetter's band of its tokens, `sentences.ts` `tokenBand`: an ideograph's 0.88 em reaches
+  over a Latin word's measured height) with the same padding as its sides (`left`: `\fboxsep`, and `\fboxrule` for a frame, on
+  every side). Every length scales with the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
+  member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
+  after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
+  the page canvas's own `invert(88.8%) hue-rotate(180deg)`, so the fill is dimmed exactly as the original's fill on the page
+  is); the PDF download paints the fill `re f` before the text and the frame `re re f*` (`export/chain.ts`).
+- **A box longer than its line** (the ruling's A1): TeX's `\hbox` breaks nowhere; the breaker has no way to keep a group of
+  tokens together (a tie keeps one space, glue keeps a token to the one before it: no group-level keep, and none is built), so
+  the run breaks where the line ends and each laid piece is boxed whole. A box that fits its line is laid as one only where the
+  breaker happens to keep its run on one line.
+- **Not stated** (as before: the box stays where TeX set it, the text erased): a box round the unit's whole text (its frame,
+  `frames.ts`: a reader sees the translation with the original's fill or frame where TeX set it round the original's text, the
+  translation laid inside that room); a box over two lines; a fill painted after the group's first glyph; a fill or frame that
+  holds a glyph outside the group (an element's glyph inside the box is the unit's element, no glyph of its text: such a box is
+  not stated); a frame of rules of two thicknesses or two fills, or of a fill the reading does not know — a frame STROKED
+  (pageInk reads a stroke's box, never its colour: no frame of stroked rules is read, and a fill inside one is not stated
+  either; reading a stroke's colour is pageInk's change, not built); a `\framebox[w]`'s box
+  is stated as measured from its text (a run shorter than w gets a box with its measured padding).
+- **Versions.** PIPELINE moves (a part states more; the parts' erase groups claim more boxes on the papers with such groups);
+  TRANSLATE and LAYOUT stay; no unit's content or id moves. A part with no such group is byte for byte as before.
 
 ## 19. The engine's contract
 

@@ -48,6 +48,17 @@ export type V0Piece =
       /** the lines TeX drew under or through its text (SpanAt.rules: offset below the baseline, thickness; PDF units at its
        *  size on A) */
       rules?: [offset: number, thickness: number][]
+      /** their fill where some glyph of the group is not set in it (SpanAt.ruleFill, 0xRRGGBB) */
+      ruleFill?: number
+      /** the fill behind and the frame round its text (SpanAt.box: PDF units at its size on A) */
+      box?: {
+        left: number
+        right: number
+        up: number
+        down: number
+        fill?: number
+        rule?: [thickness: number, colour: number]
+      }
     }
   | { t: 'close'; src?: string; id?: unknown; k?: number }
   | { t: 'nested'; src?: string; k?: number }

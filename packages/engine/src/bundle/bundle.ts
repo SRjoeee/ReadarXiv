@@ -202,6 +202,7 @@ function placedOf(
     mem.spanFills?.length ||
     mem.spanFaces?.length ||
     mem.spanRules?.length ||
+    mem.spanBoxes?.length ||
     runin?.size
   ) {
     const spans = new Map(
@@ -232,7 +233,11 @@ function placedOf(
     }
     for (const id of runin ?? []) spans.set(id, { ...spans.get(id), runin: 1 })
     // (the lines TeX drew under or through a group's text, SpanAt.rules)
-    for (const [id, rules] of mem.spanRules ?? []) spans.set(id, { ...spans.get(id), rules })
+    // (and their fill where some glyph of the group is not set in it, SpanAt.ruleFill)
+    for (const [id, rules, fill] of mem.spanRules ?? [])
+      spans.set(id, { ...spans.get(id), rules, ...(fill !== undefined ? { ruleFill: fill } : {}) })
+    // (the fill behind and the frame round a group's text, SpanAt.box)
+    for (const [id, box] of mem.spanBoxes ?? []) spans.set(id, { ...spans.get(id), box })
     p.spans = [...spans]
   }
   // (a caption's label: its float's type, by which its name is drawn in the target's word)

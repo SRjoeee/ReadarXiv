@@ -3,11 +3,12 @@
 // its raise, its fill, its slant; a crop's copy text over it) and where a crop is laid (its ink's top on the line, its width
 // the item's, scaled by the line's scale). The SVG markup and the device pixels are the painter's; this is what they draw,
 // in PDF units on A.
-import { type Face, relOf, type TRules, type Token } from '../breaker/tokens.ts'
+import { type Face, relOf, type TBox, type TRules, type Token } from '../breaker/tokens.ts'
 import { fontString } from '../breaker/measure.ts'
 import { charsOf, clustersOf } from '../breaker/script.ts'
 import type { FitState, LaidItem, LaidLine, Layout } from '../fit/types.ts'
 import type { FaceId, Item } from '../types.ts'
+import { tokenBand } from './sentences.ts'
 
 /** the least kern after a word that copies as a space, em of the line's size */
 const COPY_SPACE_EM = 0.25
@@ -296,6 +297,73 @@ export function displayLines(L: Layout, page: number): DisplayLine[] {
   return out
 }
 
+/** a group's box drawn round its translation's run on a line: its outer rectangle on the page (PDF units, y up), its fill
+ *  (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one, drawn inside
+ *  the rectangle's edge */
+export type DrawnBox = {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  fill?: number
+  rule?: [thickness: number, colour: number]
+}
+
+/**
+ * The fills behind and the frames round a group's text (SpanAt.box: `\colorbox`, `\fcolorbox`, `\fbox`), drawn round its
+ * translation on page `page`: on each laid line, one box per run of the group's items in the line's order (its text, its spaces
+ * between them, its elements drawn as crops), white space at either end aside. TeX's box is an `\hbox`, which no line breaks;
+ * where the typesetter breaks the run (it is longer than the line), each laid piece is boxed whole (the lead's ruling A1 of
+ * 2026-12-08). Across, from its first item's start less `left` to its last one's end plus `right`; up and down, from the
+ * baseline, the box as TeX measured it (`up`, `down`), never less than the run's own ink (the typesetter's band of its tokens,
+ * sentences.ts tokenBand: a translation's ideographs reach higher than the original's letters) with the same padding as its
+ * sides (`left`: TeX's `\fboxsep`, and `\fboxrule` for a frame, on every side). Every length in ems of the size the run is
+ * drawn at, so that it scales as its text does. None for a line set along a direction
+ */
+export function displayBoxes(L: Layout, page: number): DrawnBox[] {
+  const out: DrawnBox[] = []
+  for (const line of L.lines) {
+    if (line.page !== page) continue
+    const LF = segOf(line, L).f
+    let run: { b: TBox; x0: number; x1: number; size: number; top: number; bottom: number } | null = null
+    const end = () => {
+      if (!run) return
+      const { b, size } = run
+      const pad = b.left * size
+      const y1 = line.baseline + Math.max(b.up * size, run.top - line.baseline + pad),
+        y0 = line.baseline - Math.max(b.down * size, line.baseline - run.bottom + pad)
+      out.push({
+        x0: run.x0 - b.left * size,
+        y0,
+        x1: run.x1 + b.right * size,
+        y1,
+        ...(b.fill !== undefined ? { fill: b.fill } : {}),
+        ...(b.rule ? { rule: [b.rule[0] * size, b.rule[1]] as [number, number] } : {}),
+      })
+      run = null
+    }
+    for (const it of line.items) {
+      const t = it.t
+      const b = (t.crop ? t.box : t.st?.box) as TBox | undefined
+      if (!b || it.x === undefined || (it as { dir?: unknown }).dir) {
+        end()
+        continue
+      }
+      if (run && run.b.id !== b.id) end()
+      if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
+      const x1 = it.x + (it.w ?? 0)
+      const band = tokenBand(t as never, { f: LF }, line.baseline)
+      if (run) {
+        run.x1 = Math.max(run.x1, x1)
+        run.top = Math.max(run.top, band.top)
+        run.bottom = Math.min(run.bottom, band.bottom)
+      } else run = { b, x0: it.x, x1, size: LF * relOf(t), top: band.top, bottom: band.bottom }
+    }
+    end()
+  }
+  return out
+}
+
 /** a line drawn under or through a group's translation: its rectangle on the page (PDF units, y up) and its fill (0xRRGGBB;
  *  none: the layer's ink, the PDF's black) */
 export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: number]
@@ -305,7 +373,8 @@ export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: 
  * line, one rectangle per run of the group's items in the line's order (its text, its spaces between them, its elements drawn
  * as crops), from its first item's start to its last one's end, white space at either end aside; at each of the group's offsets
  * below the baseline and thicknesses, in ems of the size the run is drawn at (the line's size, the group's share of it), so
- * that they scale as its text does; in the fill its text names (TeX's rule takes the current colour), else none. None for a
+ * that they scale as its text does; in the fill the part states of them (SpanAt.ruleFill: TeX's rule takes the colour current
+ * where the line's command runs, which a colour set inside it does not change), else in the fill its text names, else none. None for a
  * line set along a direction. TeX's own: ulem.sty draws its line under every line its argument is broken over, and xeCJK's
  * xeCJKfntef.sty sets ulem's commands over CJK text the same way, at the depth ulem reads off the font
  */
@@ -337,7 +406,7 @@ export function displayRules(L: Layout, page: number): DrawnRule[] {
       if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
       const x1 = it.x + (it.w ?? 0)
       if (run) run.x1 = Math.max(run.x1, x1)
-      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: fillOf(t.st?.color) }
+      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: r.fill ?? fillOf(t.st?.color) }
     }
     end()
   }

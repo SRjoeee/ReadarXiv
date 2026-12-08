@@ -29,7 +29,7 @@ import { keepArtefacts } from './artefacts.ts'
 import { endMarks } from './end-marks.ts'
 import { frameTurned, holdTurned } from './turned-frames.ts'
 import { framesOnPage, type PaintedFrame } from './frames.ts'
-import { frameMeasures, lineGeometry, rooms } from './geometry.ts'
+import { frameMeasures, groupBoxes, lineGeometry, rooms } from './geometry.ts'
 import { floatBoxes } from './floats.ts'
 import { flowsAndTies, rowAligns } from './flows.ts'
 import { leadNames } from './leads.ts'
@@ -60,6 +60,30 @@ function paintedOf(inkA: Doc, o: LocateOptions): Map<number, readonly PaintedFra
   return out
 }
 
+// ---- each A page's painted fills and their colours, read before the ink step takes A's raw pages (as the frames are; given,
+// `fills`, as the frames may be): by box
+// index, the colour of each path the page fills in one (pageInk's Shape.colour; none for a pattern's, a transparent one, one
+// painted at an alpha of 0, a stroke alone, a path past SHAPE_NUMBERS_PAGE). The colour of a line TeX drew under a group's text is read from it (geometry.ts
+// readGroupRules)
+function fillsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<number, number>> {
+  const out = new Map<number, ReadonlyMap<number, number>>()
+  inkA.pages.forEach((_, i) => {
+    const given = o.fills?.[i]
+    if (given) {
+      if (given.size) out.set(i + 1, given)
+      return
+    }
+    const shapes = o.pages?.[i]?.shapes,
+      unseen = o.pages?.[i]?.unseen
+    if (!shapes?.size) return
+    const fills = new Map<number, number>()
+    for (const [b, sh] of shapes)
+      if (sh.fill && sh.colour !== undefined && !sh.pattern && !unseen?.has(b)) fills.set(b, sh.colour)
+    if (fills.size) out.set(i + 1, fills)
+  })
+  return out
+}
+
 // ---- the facts of each located member read off the page for the typesetter (facts-pass.ts)
 function facts(w: Work, owned: Owned): void {
   const { ins, inkA, m, unitB, roleB, pieceB, pageA, framesA, paintedA } = w.ix
@@ -85,7 +109,7 @@ function facts(w: Work, owned: Owned): void {
  *  no field of the record: locate makes it and hands each phase the face it may use (ownership.ts), `Claims` to the phases
  *  that claim, `Owned` to those that read who owns a glyph, nothing to the others */
 export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions = {}): Located {
-  const w = open(ins, inkA, m, paintedOf(inkA, o))
+  const w = open(ins, inkA, m, paintedOf(inkA, o), fillsOf(inkA, o))
   const claims = ownershipOf({ size: w.ix.pageA.length, aToB: m.aToB, unitB: w.ix.unitB })
   placeUnits(w, claims) // 1
   const held = holdTurned(w) // 1b: the units TeX set turned held out of the page's readings, for their frames
@@ -93,6 +117,7 @@ export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions 
   keepArtefacts(w, claims) // 3
   unitsMadeOnA(w, claims, o) // 4 (5, the units born on A, went with PIPELINE 135: page-units.ts)
   lineGeometry(w, claims) // 6: reads an ownership still open
+  groupBoxes(w, claims) // 6b: a group's fill and frame, claimed with its member's text
   sentenceStarts(w) // 7
   frameMeasures(w) // 8
   paragraphMeasures(w) // 8, after the frames' measures

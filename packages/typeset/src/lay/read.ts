@@ -126,8 +126,12 @@ export function rowPieces(m: Placed, content: readonly OutPiece[]): V0Piece[] {
         // (a title its source sets in the line with no mark after it: SpanAt.runin, tokens.ts sets the separation after it)
         const runin = spans.get(p.id)?.runin ? { runin: true as const } : {}
         // (the lines TeX drew under or through its text, SpanAt.rules)
-        const rules = sp?.rules?.length ? { rules: sp.rules } : {}
-        out.push({ t: 'open', src: srcOfSpan(spans.get(p.id)), id, k: id, ...face, ...runin, ...rules })
+        const rules = sp?.rules?.length
+          ? { rules: sp.rules, ...(sp.ruleFill !== undefined ? { ruleFill: sp.ruleFill } : {}) }
+          : {}
+        // (the fill behind and the frame round its text, SpanAt.box)
+        const box = sp?.box ? { box: sp.box } : {}
+        out.push({ t: 'open', src: srcOfSpan(spans.get(p.id)), id, k: id, ...face, ...runin, ...rules, ...box })
         walk(p.content)
         out.push({ t: 'close', src: '}', id })
       }

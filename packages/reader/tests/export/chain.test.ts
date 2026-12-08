@@ -108,7 +108,8 @@ const glyphs: Glyphs = {
   },
   offsets: (face, text) => [...text].map((_, i) => i * (face === TT ? 60 : 100)),
 }
-const laid = (s: string, rules?: [number, number, number, number, number?][]): Page => ({
+type Boxes = { x0: number; y0: number; x1: number; y1: number; fill?: number; rule?: [number, number] }[]
+const laid = (s: string, rules?: [number, number, number, number, number?][], boxes?: Boxes): Page => ({
   page: 1,
   wait: { rows: [], faces: [] },
   links: [[[72, 690, 100, 710], { url: 'https://example.org/a b' }]],
@@ -130,6 +131,7 @@ const laid = (s: string, rules?: [number, number, number, number, number?][]): P
         ],
       ],
       ...(rules ? { rules } : {}),
+      ...(boxes ? { boxes } : {}),
       lit: { left: [], right: [], own: [] },
     },
   ],
@@ -139,12 +141,13 @@ async function made(
   form: 'translation' | 'side-by-side',
   s = ONE,
   rules?: [number, number, number, number, number?][],
+  boxes?: Boxes,
 ) {
   const c = composed()
   const r = await exportPdf({
     composed: c.bytes,
     seam: c.seam,
-    pages: new Map([[1, laid(s, rules)]]),
+    pages: new Map([[1, laid(s, rules, boxes)]]),
     glyphs,
     PL: L,
     form,
@@ -198,6 +201,22 @@ describe('the translated PDF', () => {
     expect(text).toContain('q 0 0 1 rg 72 685.11 18 0.4 re f Q')
     // (a page of no such line draws none)
     expect(contentOf((await made('translation')).file).text).not.toMatch(/ re f Q/)
+  })
+
+  it('paints a group’s fill before its translation’s text and its frame as a band of its rule’s width', async () => {
+    // (lane fb2-ink: Laid.boxes, a box as TeX paints one: its fill before its text, its four rules)
+    const { file } = await made('translation', ONE, undefined, [
+      { x0: 69, y0: 695, x1: 143, y1: 710, fill: 0xffff00 },
+      { x0: 69, y0: 683, x1: 113, y1: 698, rule: [0.4, 0] },
+    ])
+    const { text } = contentOf(file)
+    const fill = text.indexOf('q 1 1 0 rg 69 695 74 15 re f Q')
+    expect(fill).toBeGreaterThanOrEqual(0)
+    // (before the translation's first run, its fonts ours: /AXTF…)
+    expect(fill).toBeLessThan(text.indexOf('/AXTF'))
+    expect(text).toContain('q 0 0 0 rg 69 683 44 15 re 69.4 683.4 43.2 14.2 re f* Q')
+    // (a page of no such box paints none)
+    expect(contentOf((await made('translation')).file).text).not.toMatch(/re f\* Q|1 1 0 rg/)
   })
 
   it('draws the run in the slice as a Type0 font, its CFF subset to the glyphs drawn, its CIDs the slice’s', async () => {

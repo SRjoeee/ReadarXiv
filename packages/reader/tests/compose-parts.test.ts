@@ -840,6 +840,49 @@ describe('the page drawn (svgOf)', () => {
       ['72', '106.49', '38', '0.4', '#0000ff'],
     ])
   })
+  it('draws a group’s fill behind its translation and its frame round it (Laid.boxes): the fill before the text', () => {
+    // (lane fb2-ink: `\\colorbox`, `\\fbox`, the box the unit's ink erased with its text, drawn round its translation's run)
+    const page = {
+      page: 1,
+      wait: { rows: [], faces: [] },
+      links: [],
+      members: [
+        {
+          ord: 0,
+          page: 1,
+          state: 'laid',
+          off: 1,
+          lines: [[700, 72, 200, [{ s: 'Tenth Workshop', x: 72, face: 'f', size: 10 }]]],
+          boxes: [
+            { x0: 69, y0: 695, x1: 143, y1: 710, fill: 0xffff00 },
+            { x0: 69, y0: 683, x1: 113, y1: 698, rule: [0.4, 0] },
+          ],
+          lit: { left: [], right: [], own: [] },
+        },
+      ],
+    } as unknown as Page
+    const svg = svgOf(
+      page,
+      { viewBox: [0, 0, 612, 792], rotation: 0 } as never,
+      { classOf: () => 'f' } as unknown as Faces,
+    )
+    const g = svg.querySelector('g')!
+    const kinds = [...g.children].map((c) => c.tagName.toLowerCase())
+    // (the fill first, behind the text; the frame after it)
+    expect(kinds).toEqual(['rect', 'text', 'path'])
+    const fill = g.querySelector('rect')!
+    expect(['x', 'y', 'width', 'height', 'fill'].map((a) => fill.getAttribute(a))).toEqual([
+      '69',
+      '82',
+      '74',
+      '15',
+      '#ffff00',
+    ])
+    const frame = g.querySelector('path')!
+    expect(frame.getAttribute('fill')).toBe('#000000')
+    expect(frame.getAttribute('fill-rule')).toBe('evenodd')
+    expect(frame.getAttribute('d')).toBe('M69 94H113V109H69ZM69.4 94.4H112.6V108.6H69.4Z')
+  })
   it("sets a superscript run its raise higher than its line (the typesetter's Item.rise: the checkpoint's (10))", () => {
     const page = {
       page: 1,

@@ -28,11 +28,12 @@ import {
   urlCopyOf,
 } from './facts.ts'
 import { frameOf, frameUnder, type PaintedFrame } from './frames.ts'
-import { groupEdgesOf, groupRulesOf } from './group-rules.ts'
+import { groupBoxesOf } from './group-boxes.ts'
+import { groupEdgesOf, groupRulesOf, type RuleBox } from './group-rules.ts'
 import { groupLettersOf, groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
 import { groupStyleOf as commandStyleOf } from './ink.ts'
 import { type CutLine, cutLines, isInk, lineSize, r2 } from './lines.ts'
-import type { Owned } from './ownership.ts'
+import type { Claims, Owned } from './ownership.ts'
 import { type RowBox, rowsOf } from './rows.ts'
 import { regionsOf } from '../own/stream.ts'
 import { gapsOf } from './gaps.ts'
@@ -1153,7 +1154,7 @@ function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null
   if (!unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.textBoxes.length || !mem.text.length)
     return
   if (!(unit.spans ?? []).length && !hasSpan(unit.content)) return
-  const { gA, pageA, inkA } = w.ix
+  const { gA, pageA, inkA, fillsA } = w.ix
   const order = [...mem.text].sort((x, y) => x - y)
   const glyphs = order.map((a) => {
     const g = gA(a)
@@ -1164,13 +1165,84 @@ function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null
   const { groups } = groupLettersOf(unit.content, glyphs, textOf)
   const boxes = mem.textBoxes.map(([ap, ai]) => {
     const b = inkA.pages[ap - 1]!.boxes
-    return [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!] as const
+    const fill = fillsA.get(ap)?.get(ai)
+    const r: RuleBox =
+      fill !== undefined
+        ? [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!, fill]
+        : [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!]
+    return r
   })
   const rules = groupRulesOf(groups, glyphs, boxes, groupEdgesOf(unit.content, textOf))
   if (rules.length) mem.spanRules = rules
 }
 /** whether a unit's content holds a group */
 const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 'span')
+
+/**
+ * The fills behind and the frames round each located member's groups (group-boxes.ts groupBoxesOf: `\colorbox`, `\fcolorbox`,
+ * `\fbox`, `\framebox`), read off A's ink once its lines are read, stated on the group (`spanBoxes`, SpanAt.box) and claimed
+ * with the member's text (Member.textBoxes): erased with it and drawn again round its translation. None on a table's cell (a
+ * `\cellcolor`, the table's rules), a figure text, a member TeX set turned; a box any member holds already is no group's.
+ * Phase 6b of locate.ts, the only claim of this file
+ */
+export function groupBoxes(w: Work, claims: Claims): void {
+  const { gA, pageA, inkA, paintedA, fillsA, m } = w.ix
+  const { members, units } = w
+  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state)
+  let held: Map<number, Set<number>> | null = null
+  const heldOf = (p: number): Set<number> => {
+    if (!held) {
+      held = new Map()
+      const add = (l: readonly (readonly [number, number])[] | undefined) => {
+        for (const [ap, ai] of l ?? []) (held!.get(ap) ?? held!.set(ap, new Set()).get(ap)!).add(ai)
+      }
+      for (const x of members) {
+        add(x.textBoxes)
+        add(x.labelBoxes)
+        for (const l of x.elBoxes.values()) add(l)
+      }
+    }
+    return held.get(p) ?? new Set()
+  }
+  for (const mem of members) {
+    const unit = mem.unit >= 0 ? units[mem.unit]! : null
+    if (!mem.located || !unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.text.length)
+      continue
+    if (!(unit.spans ?? []).length && !hasSpan(unit.content)) continue
+    const order = [...mem.text].sort((x, y) => x - y)
+    const glyphs = order.map((a) => {
+      const g = gA(a),
+        p = pageA[a] as number
+      return {
+        u: g.u,
+        page: p,
+        j: a - (m.offA[p - 1] as number),
+        x0: g.x0,
+        x1: g.x1,
+        y: g.y,
+        size: g.size,
+        top: g.top,
+        bottom: g.bottom,
+        base: g.base,
+        fill: g.fill,
+      }
+    })
+    const classOf = new Map(unit.classes ?? [])
+    const textOf = (el: Extract<Piece, { t: 'el' }>) => classOf.get(el.id)?.text
+    const { groups } = groupLettersOf(unit.content, glyphs, textOf)
+    if (!groups.size) continue
+    const boxes = groupBoxesOf(groups, glyphs, groupEdgesOf(unit.content, textOf), (p) => {
+      const page = inkA.pages[p - 1]
+      if (!page) return null
+      return { page, held: paintedA.get(p) ?? [], fills: fillsA.get(p), taken: (b) => heldOf(p).has(b) }
+    })
+    if (!boxes.length) continue
+    mem.spanBoxes = boxes.map(([id, box]) => [id, box])
+    const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))
+    claims.take(mem, { textBoxes: taken })
+    for (const [p, b] of taken) heldOf(p).add(b)
+  }
+}
 
 /**
  * The fill and the face TeX set a member's text in, group by group (group-style.ts): a group's fill where it is not the fill
