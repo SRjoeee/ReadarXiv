@@ -31,7 +31,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readsOn } from '../../../packages/engine/src/source/latex-front.ts'
+import { operandAt, readsOn } from '../../../packages/engine/src/source/latex-front.ts'
 import { COMMANDS } from '../../../packages/engine/src/source/latexml-args.ts'
 import { INK_FREE_SYMBOLS } from '../../../packages/engine/src/source/tex-kernel.ts'
 
@@ -246,17 +246,39 @@ for (let changed = true; changed; ) {
 // count of undelimited parameters, one or more (a \def's #1…#n alone, a \newcommand's [n] with no optional argument; a delimited
 // parameter text, an optional argument, a \let or a definition of another count anywhere, and the count is unknown: no entry), and
 // none of whose bodies, its arguments given, reads on (readsOn with these counts: a look ahead, \@ifnextchar or \@ifstar, a last
-// command that reads past the end), ends in its parameter (\@firstofone's `#1`: what the call's argument reads, the call reads)
-// or leaves its commands' operands to the call (runsPast). The greatest such set, as `none`: every candidate at first, each taken
+// command that reads past the end), runs a parameter (runsParameter: \@firstofone's `#1`, \@xdblarg's `#1[{#2}]{#2}`: what the
+// call's argument reads, the call reads) or leaves its commands' operands to the call (runsPast). The greatest such set, as `none`: every candidate at first, each taken
 // out where a body reads on given the rest, until none is
 const taking = new Map()
 for (const [name, cs] of counts) if (!value(name) && cs[0] && cs.every((c) => c === cs[0])) taking.set(name, cs[0])
 const countOf = (n) => taking.get(n) ?? null
-const endsInParameter = (body) => /(?:^|[^#])#\d$/.test(body.replace(/(^|[^\\])%.*$/gm, '$1').trimEnd())
+// (a body that runs a parameter: one standing at the body's top level, outside every group, where TeX reads a command, not as an
+// operand: its tokens are read by TeX as the body's own, so what they take is the call's argument's to say, not the
+// definition's. latex.ltx's \@xdblarg, `#1[{#2}]{#2}`, hands its caller's handler what follows the call whenever the handler
+// takes more; \@firstofone's `#1` at the end is one such. An operand is a parameter right after a command the table counts
+// arguments of (\@setfontsize's `\@nomath#1`), or one TeX does not run (latex-front.ts operandAt: \let\@currsize#1); anything
+// else before it (the body's start, a group, a character, a command of no argument) leaves it run)
+const runsParameter = (body) => {
+  const t = body.replace(/(^|[^\\])%.*$/gm, '$1')
+  let depth = 0
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '\\') i++
+    else if (t[i] === '{') depth++
+    else if (t[i] === '}') depth--
+    else if (t[i] === '#') {
+      if (t[i + 1] === '#') i++
+      else if (depth === 0 && /\d/.test(t[i + 1] ?? '') && !operandAt(t, i)) {
+        const before = /\\([A-Za-z@]+)\s*$/.exec(t.slice(0, i))
+        if (!before || !(countOf(before[1]) > 0)) return true
+      }
+    }
+  }
+  return false
+}
 for (let changed = true; changed; ) {
   changed = false
   for (const name of [...taking.keys()]) {
-    if ((withParams.get(name) ?? []).some((b) => readsOn(b, judge, countOf) || endsInParameter(b) || runsPast(b))) {
+    if ((withParams.get(name) ?? []).some((b) => readsOn(b, judge, countOf) || runsParameter(b) || runsPast(b))) {
       taking.delete(name)
       changed = true
     }

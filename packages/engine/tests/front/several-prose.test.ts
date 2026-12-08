@@ -176,6 +176,13 @@ describe('what the body sets beside its prose parameters', () => {
       'green apples are red.\n',
     ])
   })
+  it('a space at the body\'s edge after a formula: the formula, not a space before it, is what TeX set last', () => {
+    // (the review of round fb2: the last text piece's space stood before `$x$`, and the formula's placeholder met `green`)
+    const us = unitsOf('\\newcommand{\\pair}[2]{ #1 #2}', 'We read $x$\\pair{green}{apples} are red.')
+    const unit = holding(us, 'apples')[0]!
+    const k = unit.pieces.findIndex((p) => p.t === 'ph' && p.src === '$x$')
+    expect(unit.pieces.slice(k + 1).find((p) => p.t === 'text' || p.t === 'ph')).toMatchObject({ t: 'text', s: ' ' })
+  })
   it('a command not known to set nothing, an environment, a package\'s box (\\makecell): one placeholder', () => {
     for (const def of ['#1\\dag #2', '\\fbox{#1} #2', '#1\\ifdraft\\relax\\fi #2', '\\begin{center}#1\\\\#2\\end{center}'])
       expect([def, holding(unitsOf(`\\newcommand{\\pair}[2]{${def}}`, 'We read \\pair{alpha words}{beta words} here.'), 'alpha')]).toEqual([def, []])

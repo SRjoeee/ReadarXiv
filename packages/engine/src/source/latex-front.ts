@@ -620,10 +620,16 @@ function walkProses(
   ) {
     endText()
     // (a space the body sets at its edge, as one between them: where the unit's text has none there already, one word's space
-    // whatever glue TeX sets, as between them; none where the call begins the unit, where TeX, between paragraphs, sets none)
+    // whatever glue TeX sets, as between them; none where the call begins the unit, where TeX, between paragraphs, sets none).
+    // What TeX set right before the call decides: a space of the text, or glue; a placeholder that sets something (`$x$`)
+    // stands between an earlier space and the call, which then sets its own
     const spaceAt = (at: number) => b.letter(' ', '', at, at)
-    const lastText = b.cur?.pieces.findLast((p) => p.t === 'text')
-    if (macro.spaceEdge?.[0] && !block[0] && b.cur && !/\s$/.test(lastText?.t === 'text' ? lastText.s : '')) spaceAt(i)
+    const before = b.cur?.pieces.findLast((p) => p.t === 'text' || (p.t === 'ph' && p.src !== ''))
+    const spaced =
+      before?.t === 'text'
+        ? /\s$/.test(before.s)
+        : before?.t === 'ph' && (before as { glue?: string }).glue !== undefined
+    if (macro.spaceEdge?.[0] && !block[0] && b.cur && !spaced) spaceAt(i)
     let at = i
     for (const [k, arg] of args.entries()) {
       const n = proses[k]!
@@ -2592,12 +2598,35 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[], times: read
   for (const u of branches) use.boxes.push(...u.boxes)
   for (const r of first?.shown ?? []) if (branches.every((u) => u.shown.has(r))) use.shown.add(r)
 }
-/** how often a stretch of a body names each of its parameters (`#n`; a nested definition's `##n` is that one's), its comments
- *  out */
+/** how often a stretch of a body sets each of its parameters (`#n`; a nested definition's `##n` is that one's) on every run
+ *  through it, its comments out: a conditional inside it (governed) counts as its branches do, each read so in turn, where
+ *  every branch (an implicit empty one too) sets it as often; NaN where they differ, a count no run is sure of */
 function parameterTimes(s: string, from: number, to: number): Map<number, number> {
   const out = new Map<number, number>()
-  for (const m of uncommented(s.slice(from, to)).matchAll(/(?<!#)#(\d)/g))
-    out.set(Number(m[1]), (out.get(Number(m[1])) ?? 0) + 1)
+  const add = (n: number, k: number) => out.set(n, (out.get(n) ?? 0) + k)
+  for (let i = from; i < to; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '#') {
+      if (s[i + 1] === '#') i++
+      else if (/\d/.test(s[i + 1] ?? '')) add(Number(s[++i]), 1)
+    } else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      const g = CONDITIONAL.test(name) ? governed(s, end, to, false) : null
+      if (!g?.cuts) {
+        i = end - 1
+        continue
+      }
+      const arms: Map<number, number>[] = []
+      for (let k = 0; k + 1 < g.cuts.length; k += 2) arms.push(parameterTimes(s, g.cuts[k]!, g.cuts[k + 1]!))
+      if (g.implicit) arms.push(new Map())
+      for (const n of new Set(arms.flatMap((a) => [...a.keys()]))) {
+        const first = arms[0]!.get(n) ?? 0
+        add(n, arms.every((a) => (a.get(n) ?? 0) === first) ? first : Number.NaN)
+      }
+      i = g.end - 1
+    }
+  }
   return out
 }
 /** the parameters in the run of tokens right after a command at `e` (white space before it skipped, up to white space or a
@@ -3704,7 +3733,7 @@ function tailOf(body: string) {
  * body's last: the token right before it one of OPERAND_OF (`\\string\\url`, `\\noexpand\\url`), or the one before that, past an
  * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`)
  */
-function operandAt(s: string, at: number) {
+export function operandAt(s: string, at: number) {
   // (the token ending before `to`: a control word's name, else the character; null at the text's start. White space and comments
   // are passed over as TeX passes them, a comment through its line's end: `\\string% note⏎\\url` is \\string's operand)
   const tokenBefore = (
@@ -3775,9 +3804,11 @@ const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments
 /**
  * The last command at a body's top level that is no argument of a command before it whose count the kernel's table gives
  * (`counts`): `\\@setfontsize\\large{12pt}{14}` is \\@setfontsize's call, \\large its first argument. Each undelimited argument
- * is a group or a single token, white space before it skipped, as TeX takes it. Its count (null where none is given) and whether
- * the body gives it all of them; null where the body has no such command, or a control symbol stands after it (`\\\\`, which
- * looks for a star or a bracket)
+ * is a group or a single token, white space before it skipped, as TeX takes it; a parameter standing unbraced among them is as
+ * many tokens as the call's argument, which no definition says, and the body is not known to give them all. A command TeX does
+ * not run (operandAt: \\string's operand) is no call. Its count (null where none is given) and whether the body gives it all of
+ * them; null where the body has no such command, or a control symbol stands after it (`\\\\`, which looks for a star or a
+ * bracket)
  */
 function lastCall(t: string, counts: (name: string) => number | null) {
   let last: { n: number | null; complete: boolean } | null = null
@@ -3793,16 +3824,27 @@ function lastCall(t: string, counts: (name: string) => number | null) {
       continue
     }
     const { name, end } = commandAt(t, i)
+    // (an operand TeX does not run, as tailOf reads one: \\string\\mbox prints \\mbox's name, no call of it)
+    const operand = operandAt(t, i)
     i = end
+    if (operand) continue
     if (!isLetter(name[0] ?? '')) {
       last = null
       continue
     }
     const n = counts(name)
-    let k = 0
+    let k = 0,
+      parameter = false
     for (; n !== null && k < n; k++) {
       while (i < t.length && /\s/.test(t[i]!)) i++
       if (i >= t.length) break
+      // (an unbraced parameter is as many tokens as the call's argument has, which the definition does not say: a call that
+      // takes one so is not known to have all its operands in the body)
+      if (t[i] === '#' && /\d/.test(t[i + 1] ?? '')) {
+        parameter = true
+        i += 2
+        continue
+      }
       // (a control word's token is its letters alone, a star after it the next token)
       i =
         t[i] === '{'
@@ -3812,7 +3854,7 @@ function lastCall(t: string, counts: (name: string) => number | null) {
             : i + 1
       if (i < 0) return null
     }
-    last = { n, complete: n !== null && k === n }
+    last = { n, complete: n !== null && k === n && !parameter }
   }
   return last
 }

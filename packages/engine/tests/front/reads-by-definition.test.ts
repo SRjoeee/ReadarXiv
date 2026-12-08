@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { probeSamples } from '../../src/marks/marks.ts'
-import { inMemory, loadProject } from '../../src/source/latex-front.ts'
+import { completeMacros, inMemory, loadProject } from '../../src/source/latex-front.ts'
 import { KERNEL_NO_ARGUMENT, kernelArguments, takesNoArgument } from '../../src/source/tex-args.ts'
 
 type Piece = { t: string; s?: string; src?: string; unit?: Unit }
@@ -238,5 +238,29 @@ describe('a parameter handed to a note command is a note, a unit of its own as t
     const us = unitsOf(NOTE, 'Text of the paper.\\authnote{Corresponding author.} More text.')
     expect(holding(us, 'Corresponding').map((u) => [u.kind, words(u)])).toEqual([['footnote', 'Corresponding author.']])
     expect(holding(us, 'More text').map(words)).toEqual(['Text of the paper. More text.'])
+  })
+})
+
+describe('the review of round fb2: what a body gives its last call, and how often a branch sets a parameter', () => {
+  const complete = (def: string) => completeMacros([{ text: def }]).map(([n]) => n)
+  it('a parameter standing unbraced as an operand is as many tokens as its argument has: the call not known complete', () => {
+    // (`\size{\small}{12pt}` hands \@setfontsize two operands inside the body; its third is read from after the call)
+    expect(complete('\\def\\size#1{\\@setfontsize#1\\f@size}')).toEqual([])
+    expect(complete('\\def\\size#1{\\@setfontsize{#1}{9}{10pt}}')).toEqual(['size'])
+  })
+  it("a command TeX does not run, \\string's operand, is no call: the call after it takes its argument from after the body", () => {
+    expect(complete('\\def\\labelled{\\string\\mbox\\textbf}')).toEqual([])
+  })
+  it('the kernel\'s table gives no count to a command whose body runs a parameter (\\@xdblarg: `#1[{#2}]{#2}`)', () => {
+    expect(kernelArguments('@xdblarg')).toBe(null)
+  })
+  it('a parameter set once on every path through nested conditionals is set once: prose', () => {
+    // (the inner conditional's arms each set #1 once, the outer \\else once: every run sets it once)
+    const def = '\\newcommand{\\once}[1]{\\ifx\\a\\b\\ifdim\\linewidth>10cm #1\\else #1\\fi\\else #1\\fi}'
+    const us = unitsOf(def, 'We read \\once{the cache is cleared} here.')
+    expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
+    // (and one path of the inner conditional that sets it twice: no text)
+    const twice = '\\newcommand{\\once}[1]{\\ifx\\a\\b\\ifdim\\linewidth>10cm #1\\else #1#1\\fi\\else #1\\fi}'
+    expect(holding(unitsOf(twice, 'We read \\once{the cache is cleared} here.'), 'cache')).toEqual([])
   })
 })

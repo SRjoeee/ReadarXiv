@@ -8723,7 +8723,10 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   `\ifthenelse`, xparse's `\IfBooleanTF`) sets one branch of its, chosen when the paper is compiled; its test's operands are
   handed to the test, never set; a branch is read on its own, and a parameter is the body's text, prose or not, only where every
   branch (an absent `\else` an empty one) sets it alike and exactly once (`mergeBranches`, by each branch's count of it: compared
-  by which parameters they set alone, `#1\else #1#1` read as prose, and the unit held once a text TeX sets twice on one run):
+  by which parameters they set alone, `#1\else #1#1` read as prose, and the unit held once a text TeX sets twice on one run;
+  a conditional inside a branch counted as its own arms are, each path through it, not by its text: `\ifx… \ifdim… #1\else
+  #1\fi\else #1\fi` sets `#1` once on every run, which a count of its text read as twice against once, and the call's prose a
+  placeholder, the review of round fb2):
   `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft #1\else #2\fi` and `#1\else #1#1` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
   as it runs) give none of theirs. Before it, `\else` taking nothing (the statement below) made `#2` of `\ifdraft #1\else #2\fi`
   a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit.
@@ -8736,7 +8739,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   parameters a space of the unit's text, a text piece of no source (`spaceBetween`), so that the call's source is written as it
   stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges, before the
   first or after the last, the same (`spaceEdge`, a fix round of 2026-12-08), where the unit's text has no space there already
-  (one word's space, whatever glue TeX sets, as between them) and the call does not begin the unit: TeX sets the body's glue on
+  (one word's space, whatever glue TeX sets, as between them; judged by what TeX set right before the call, a formula's
+  placeholder after an earlier space needing the call's own: `We read $x$\pair{…}`, the review of round fb2) and the call does
+  not begin the unit: TeX sets the body's glue on
   every call, and a space put in no piece read `{#1 #2 }` called as `\pair{green}{apples}are red` as "green applesare red" (the
   corpus's 800 sources held one such definition, a figure's legend entry `\mbox{#1\,#2}\hspace{…}`, in two papers, 24 calls,
   each followed by the next entry: kept opaque, the legend would have stayed untranslated). Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
@@ -8770,13 +8775,19 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   `\appendix`, booktabs' rules, IEEEtran's interword spacing). **And how many the kernel's other commands take** (`takes`,
   `kernelArguments`; the lead's ruling, 2026-12-08): the count of undelimited parameters, from the same files, for a
   name every definition of which takes the same count, one or more (a `\def`'s `#1…#n` alone, a `\newcommand`'s `[n]` with no
-  optional argument), none of whose bodies, its arguments given, reads on (`readsOn` with the counts), ends in its parameter
-  (`\@firstofone`'s `#1`: the call reads what its argument reads) or leaves its commands' operands to the call; the greatest such
-  set, as the names of no argument are (201 names: `\@setfontsize` 3, `\fontsize` 2, `\mbox` 1). A look ahead (`\@ifnextchar`,
+  optional argument), none of whose bodies, its arguments given, reads on (`readsOn` with the counts), runs a parameter (one at
+  the body's top level, outside every group, that is no operand of a counted command before it nor one TeX does not run:
+  `\@firstofone`'s `#1`, `\@xdblarg`'s `#1[{#2}]{#2}`, whose handler takes from after the call what it takes more; the call
+  reads what its argument reads) or leaves its commands' operands to the call; the greatest such set, as the names of no
+  argument are (128 names: `\@setfontsize` 3, `\fontsize` 2, `\mbox` 1; the review of round fb2 took 73 out, among them
+  `\setlength`, `\addtolength`, `\usebox`, `\sbox`, `\@alph`, `\@makecaption`, `\addtocontents`, whose bodies run a parameter
+  TeX reads as a command or a number). A look ahead (`\@ifnextchar`,
   `\@ifstar`), an optional argument, a delimited parameter text, a `\let` or two counts, and the count is unknown, never guessed.
   `readsOn` reads a body's last command by it (`lastCall`): the last command at the body's top level that is no argument of a
   counted command before it, each argument a group or one token as TeX takes it; all its arguments inside the body, it reads
-  nothing on, some past the end, it reads on. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  nothing on, some past the end, it reads on. A parameter standing unbraced among them is as many tokens as the call's argument
+  (`\def\size#1{\@setfontsize#1\f@size}` called `\size{\small}{12pt}` takes its third from after the call): such a call is not
+  known to have them all; and a command TeX does not run (`\string\mbox\textbf`: `\mbox` is printed) is no call. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
   paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
   read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
   two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated
