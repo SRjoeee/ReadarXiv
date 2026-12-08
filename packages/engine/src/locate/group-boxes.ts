@@ -20,7 +20,8 @@
 //   (by its ink's middle);
 // - nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width
 //   of the box: a frame whose rules are stroked is not read (pageInk reads no stroke's colour), and a fill inside it drawn round
-//   the translation would leave the frame standing round nothing.
+//   the translation would leave the frame standing round nothing. A ground the box stands on (a fill of a known colour holding
+//   it whole, wider than a rule on a side at least: the unit's background) is no such thing, and stays.
 // Stated in PDF units at the group's size on A, from the group's first glyph's start and its last glyph's end, and from its
 // baseline: the typesetter draws the box round its translation's run on each line it is laid on, its height never less than the
 // run's ink with the same padding. Missing acceptable, wrong never: a box not so read states nothing, is claimed by nobody and
@@ -233,9 +234,21 @@ export function groupBoxesOf(
     // stroked, would stand round nothing once the fill is drawn round the translation)
     const near2 = (r: Rect) =>
       r[0] <= outer[2] + thin && r[2] >= outer[0] - thin && r[1] <= outer[3] + thin && r[3] >= outer[1] - thin
+    // (a ground it stands on: a fill of a known colour holding the box whole, wider than a frame's rule on a side at least, the
+    // unit's or the page's background, which stays)
+    const ground = (b: number, r: Rect) =>
+      P.fills?.get(b) !== undefined &&
+      r[0] <= outer[0] &&
+      r[1] <= outer[1] &&
+      r[2] >= outer[2] &&
+      r[3] >= outer[3] &&
+      Math.max(outer[0] - r[0], outer[1] - r[1], r[2] - outer[2], r[3] - outer[3]) > thin
     let alone = true
-    for (let b = round[0]; b < round[1] && alone; b++)
-      if ((pg.kinds[b] as number) !== -1 && !claimed.includes(b) && near2(boxOf(b))) alone = false
+    for (let b = round[0]; b < round[1] && alone; b++) {
+      if ((pg.kinds[b] as number) === -1 || claimed.includes(b)) continue
+      const r = boxOf(b)
+      if (near2(r) && !ground(b, r)) alone = false
+    }
     if (!alone) continue
     out.push([id, box, g0.page, claimed.sort((a, b) => a - b)])
   }

@@ -12166,7 +12166,8 @@ set it, over other translated words.
   every glyph of the group and no other glyph of the page (by its ink's middle); no member holding any of its boxes already;
   nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width of
   the box (a frame the reading cannot read, its rules stroked: the fill drawn round the translation would leave it standing
-  round nothing).
+  round nothing), a ground it stands on aside (a fill of a known colour holding the box whole, wider than a rule on a side at
+  least: the unit's background, which stays).
   Stated in PDF units at the group's size on A: its outer edges from the group's first glyph's start (`left`), its last glyph's
   end (`right`) and its baseline (`up`, `down`), its fill's colour, its frame's rule (thickness, colour). The fill's colour is
   read where the rules are read (`locate.ts` `fillsOf`, §18.126).

@@ -152,6 +152,22 @@ describe('a fill behind a group’s text and a frame round it', () => {
     const mem = located(boxed('red'), boxes, new Map([[0, YELLOW]]))
     expect(mem.spanBoxes).toBeUndefined()
     expect(mem.textBoxes).not.toContainEqual([1, 0])
+    // (a ground painted before it, a fill holding the box with room to spare (a band across the whole line, the unit's own
+    // background): it stays as the page's, the group's fill stated inside it)
+    const ground: Box[] = [
+      [5, 0, 70, 693, 400, 712],
+      [5, 0, 99, 695, 123, 710],
+    ]
+    const onGround = located(
+      boxed('red'),
+      ground,
+      new Map([
+        [0, 0xeeeeee],
+        [1, YELLOW],
+      ]),
+    )
+    expect(onGround.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, fill: YELLOW }]])
+    expect(onGround.textBoxes).not.toContainEqual([1, 0])
     // (a box painted with the group but away from its fill: the fill stated)
     const apart: Box[] = [
       [5, 0, 99, 695, 123, 710],
