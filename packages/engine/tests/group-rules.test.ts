@@ -187,11 +187,17 @@ describe('the lines TeX drew under or through a group’s text', () => {
     }
     // (under every line of the group, a stroke of width 0, and one 0.004 thick)
     expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0), ...pieces(b.words, 0, 2, 688, 2.69, 0)])).toBeUndefined()
-    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)])).toBeUndefined()
+    expect(
+      stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)]),
+    ).toBeUndefined()
     // (0.004 on one line and 0.006 on the other: equal within the PDF's rounding, the first not stateable and the second
     // 0.01; the lines differ once the first is none, so none is stated)
-    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.006)])).toBeUndefined()
-    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.006), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)])).toBeUndefined()
+    expect(
+      stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.006)]),
+    ).toBeUndefined()
+    expect(
+      stated([...pieces(a.words, 1, 6, 700, 2.69, 0.006), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)]),
+    ).toBeUndefined()
     // (ulem's line under every line and a hairline beside it under every line too: the line the format holds, alone)
     expect(
       stated([

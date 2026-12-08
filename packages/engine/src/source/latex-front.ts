@@ -2272,7 +2272,9 @@ function takesNone(name: string): boolean {
   const judged = ownJudged.get(name)
   if (judged !== undefined) return judged
   ownJudged.set(name, false)
-  const none = defs.every((d) => d !== null && ('as' in d ? takesNone(d.as) : d.params === 0 && !readsOn(d.body, takesNone)))
+  const none = defs.every(
+    (d) => d !== null && ('as' in d ? takesNone(d.as) : d.params === 0 && !readsOn(d.body, takesNone)),
+  )
   ownJudged.set(name, none)
   return none
 }
@@ -2566,7 +2568,8 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
   const sig = (u: ParamUse, n: number) =>
     `${+u.text.has(n)}${+u.other.has(n)}${+u.typeset.has(n)}${+u.stored.has(n)}${u.note.get(n) ?? ''}`
   const all = new Set<number>()
-  for (const u of branches) for (const n of [...u.text, ...u.other, ...u.typeset, ...u.stored, ...u.note.keys()]) all.add(n)
+  for (const u of branches)
+    for (const n of [...u.text, ...u.other, ...u.typeset, ...u.stored, ...u.note.keys()]) all.add(n)
   const [first] = branches
   for (const n of all) {
     if (!first || !branches.every((u) => sig(u, n) === sig(first, n))) {
