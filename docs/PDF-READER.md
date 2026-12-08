@@ -6913,6 +6913,10 @@ and counted, so that a miss is seen.
   `nocells` (its float a table's that holds no cell), `other` (the rest). TeX's text a paper's macro sets from several prose
   arguments was `other` (or `cells`) until §18.73's several prose arguments made it units' (2026-12-07: 2611.34147v1 18 lines to
   10, 2608.18836v2 101 to 0, 2608.13505v1 26 to 0, 2312.16071v1 27 to 21, its 8 lines left `other` before and `cells` now).
+  The fix round of 2026-12-08 reads several prose arguments only where the unit tells all the body sets beside them (§18.73),
+  and the bodies that set a character, a formula or a command not known between them are one placeholder again, their lines
+  the ledger's: 2608.18836v2 0 to 101 (80 `other`, 21 `cells`), 2608.13505v1 0 to 26, 2312.16071v1 21 to 27, 2610.40276v1
+  1 to 9, 9999.00001v1 0 to 7; 2611.34147v1 keeps its reading (1 line, as before the round's fixes).
 - **Where it goes.** Beside the units, never into them: locate's `Located.floatLines`, and `InkStats.ledger`
   (`stats.made.ledger`): `{ orphanLetters, floatLines, floatLetters, floatWhy }`, where `orphanLetters` are the letters of the
   orphan lines no ink unit owns once the ink units own theirs (invariant (o), today's `wrapFinal` `inkLeft`). The rebuild's
@@ -8752,6 +8756,20 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   `\_`) end in no white space and no trim cuts them. The kernel's table, generated with the same `readsOn`, gains the two
   latex.ltx commands whose bodies end in a control space, `\nobreakspace` and `\@citea` (`--check` against the compile image's
   files).
+- **Measured, the fix round of 2026-12-08** (the source reader over the lab's 800 sources, 799 read, the same one failing at
+  each commit; each fix against the round's head before it and against the round's base): units 198,145 at the base, 198,334
+  at the round's head, 198,163 with the fixes; 31 papers' units move and 37 papers' requests (marked or probe), none of the gate
+  pack's seven (units, probe, marked and unmarked requests the head's, after each fix). By fix: the conditionals and loops 8
+  papers (a pair round a branch or a loop's body back to one placeholder, as at the base); what the body sets beside its
+  parameters 13 (the units of several prose arguments with a character, a formula or a command not known between them back to
+  one placeholder; the owner's legends keep their words and gain the space TeX sets); the control symbol 6 (one paper's three
+  journal macros `\def\x{Ann.\ Rev.\ …\ }` complete macros, units of their own as such a macro without control spaces already
+  was; five papers' probe requests alone); the table granting 10, each where a class or the paper redefines a kernel size
+  command or `\par` through `\@setfontsize`, `\@setsize` or a register of the kernel's (`\p@`), whose body the reader cannot
+  judge, so the call is a command not known: in five a title, an abstract or an affiliation's cells left in the original, in
+  five an affiliation line led by `\small` or `\normalsize` read as names, as a line led by any command not known already is.
+  None of these readings is the base's, none is wrong text. The chains of the 37 (the round's head against the fixes): no
+  element newly unfound, no member newly unproven, no alignment changed, no line newly narrower than its ink.
 - **A parameter a body hands to `\footnote`, `\footnotetext` or `\thanks` is a note** (`paperMacros`' `note`, the walk's
   `noteUnit`): read as that command's own argument reads when written directly, a unit of its own of kind footnote, nested in the
   paragraph at the call, in the one-parameter case too. Read as prose, it was a pair inside the paragraph at the call, where TeX
