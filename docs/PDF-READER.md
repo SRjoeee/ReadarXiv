@@ -8721,15 +8721,7 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   the script, `--check` compares): a command whose every definition has no parameter, a body that does not read on (`readsOn`,
   the judgment a paper's own macros get) and no command in it given fewer operands than it takes, or a `\let` of one. The few the
   two cannot state, each with its reason (`BY_DEFINITION`: `\protect`, `\hline`, `\selectfont`, `\em`, `\arraybackslash`,
-  `\appendix`, booktabs' rules, IEEEtran's interword spacing). A paper's own command by its own definition (`paperMacros`), and
-  the question asked of a name is one function, `takesNone` in `source/latex-front.ts`, every caller through it (the fix round of
-  2026-12-08): where the paper defines the name (`paperOf`'s own, the kernel's names among them), its own definitions answer,
-  none only where every one of them takes no parameter and its body does not read on, or is a `\let` of a name that takes none
-  (any other form, an optional argument, a delimited parameter text, a register, takes what follows); the kernel's table only
-  where the paper does not define the name. Asked of the name alone, a paper's `\renewcommand{\S}[1]{\label{#1}}` was still the
-  kernel's `\S`, of no argument, and a wrapper's `\S{#1}` read its parameter as prose: a label's key a pair in the paragraph. A
-  kernel command a paper redefines with no parameter still takes none (a class's `\renewcommand{\large}{…}`), so the marking's
-  probe keeps the samples it asks TeX about such a redefinition (LAYOUT 51); only
+  `\appendix`, booktabs' rules, IEEEtran's interword spacing). A paper's own command by its own definition (`paperMacros`); only
   a command the reader cannot see (a package's the role table does not know) keeps the reading of a command not known, every
   adjacent group its argument. The front end's hand list of 70 names it replaces is stated whole by the three parts; what is
   left of it is the marking's: the commands of no argument whose placeholder gets no mark (`NO_ARG_COMMANDS`, `tex-kernel.ts`
