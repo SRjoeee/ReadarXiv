@@ -936,7 +936,8 @@ export function tokens(i: TokensInput): Tokens {
       // its ligatures read (`` '' -- --- !` ?`), its single ` and ' its own; a source's text the whole table; none in the
       // typewriter face, which sets none of them)
       const line = s.replace(/\n/g, ' ')
-      const text = style().fam === 'mono' ? line : texTyped(line, !(p as TextPiece).tr)
+      const typed = style().fam === 'mono' ? null : !(p as TextPiece).tr
+      const text = typed === null ? line : texTyped(line, typed)
       const sm = at
         ? sh === raw
           ? true
@@ -944,7 +945,8 @@ export function tokens(i: TokensInput): Tokens {
             ? Int32Array.from({ length: raw.length }, (_, x) => x)
             : null
         : null
-      const map = sm ? transformMap(s, text) : null
+      // (its characters placed by the same table in the same mode: transformMap reads texTyped's own pass)
+      const map = sm ? transformMap(s, text, typed) : null
       // (a mark in the marks' style where the part states a marks' base: Placed.markFace)
       const markSt = mstack.length ? mstyle() : null
       pushText(

@@ -5,7 +5,7 @@ export const FORMAT_PURPOSE =
 export { fromUtf8, sha256, sha256Hex, toBase64Url, toHex, utf8 } from './bytes.ts'
 export { chunkDigests, chunkMatches, type GroupBit, groupName, groupOf, unitId } from './ids.ts'
 export { BOUNDS, canonical, FormatError, type Obj, type ObjKind, read, SCHEMAS, shapeOf, write } from './io.ts'
-export { TYPEWRITER, texTyped } from './typed.ts'
+export { TYPEWRITER, texTyped, texTypedMarks } from './typed.ts'
 export {
   FAILURE_REASONS,
   FORMATS,

@@ -15905,7 +15905,11 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   rest of a group after such a declaration; a member in that face), nor in an element (an address, a formula, code: each
   read by its copy text). The typesetter reads a row's text through the same statement where it drew `` `` '' -- --- `` before
   (`tokens.ts`), a reply's ligatures alone: a translator echoes TeX's source, and its own single ` and ' (an apostrophe, a code
-  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. Left as
+  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. The word
+  table's map from a drawn text back to the piece's characters (`text.ts` `transformMap`, by which a token is placed in the
+  unit's plain text and the reader pairs a unit's sentences) reads the same table in the same pass and mode
+  (`texTypedMarks`): it knew four of the marks by hand, so a reply holding ``!` `` or ``?` ``, a source piece holding a single
+  quote mark and a typewriter group holding `--` were placed nowhere, and such a unit lit whole. Left as
   typed, what the fonts do not decide alike: T1's `,,` `<<` `>>` (OT1 has none), the straight `"` (OT1's closing quote, T1's
   straight one: the card's `curly` pairs it), and the typewriter face's own (OT1's `cmtt10` ligates ``!` `` ``?` `` alone, T1's
   `ectt1000` every ligature but the em dash). Over the 90 papers of the release check (2026-12-07): 451 of 4,226 cards read
