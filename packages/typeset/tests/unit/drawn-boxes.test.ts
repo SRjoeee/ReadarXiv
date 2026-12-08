@@ -60,18 +60,22 @@ const HAN: Content = [
   { t: 'span', id: '3', content: [{ t: 'text', s: '翻过连绵的群山通往遥远北方湖泊的那条漫长而古老的道路' }] },
   { t: 'text', s: '，然后是平常的话。' },
 ]
-/** each drawn text run of the laid member with its line's baseline, its place and its characters' offsets where it states them */
+/** each drawn text run of the laid member with its line's baseline, its place, its size and its characters' offsets where it
+ *  states them */
 const runsOf = (laid: Laid) =>
   laid.lines.flatMap(([y, , , items]) =>
-    items.flatMap((it) => ('src' in it ? [] : [{ y, s: it.s, x: it.x, dx: (it as { dx?: number[] }).dx }])),
+    items.flatMap((it) =>
+      'src' in it ? [] : [{ y, s: it.s, x: it.x, size: it.size, dx: (it as { dx?: number[] }).dx }],
+    ),
   )
-/** where a character is drawn on a baseline: its run's place, and its offset in it where the run states one */
+/** where a character is drawn on a baseline: its run's place, and its offset in it where the run states one, else the advance
+ *  of the run's text before it */
 const charX = (laid: Laid, y: number, ch: string): number | undefined => {
   for (const r of runsOf(laid)) {
     if (r.y !== y) continue
     const i = [...r.s].indexOf(ch)
     if (i === 0) return r.x
-    if (i > 0 && r.dx) return r.x + r.dx[i]!
+    if (i > 0) return r.x + (r.dx ? r.dx[i]! : em(r.size, [...r.s].slice(0, i).join('')))
   }
   return undefined
 }
@@ -79,7 +83,7 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000
 
 describe('a group’s box drawn round its translation', () => {
   // (\colorbox{yellow}{…} at 10 pt: \fboxsep 3 on every side, its text's height 7 and depth 2 on A)
-  const BOX = { left: 3, right: 3, up: 10, down: 5, fill: 0xffff00 }
+  const BOX = { left: 3, right: 3, up: 10, down: 5, pad: [3, 3] as [number, number], fill: 0xffff00 }
   for (const [to, content, first] of [
     ['de', LATIN, 'the'],
     ['zh', HAN, '翻'],
@@ -108,7 +112,7 @@ describe('a group’s box drawn round its translation', () => {
     })
   it('a frame: its rule at the drawn size, in its colour; no fill', () => {
     const laid = lay(
-      unit({ cmd: 'fbox', box: { left: 3.4, right: 3.4, up: 10.4, down: 5.4, rule: [0.4, 0] } }),
+      unit({ cmd: 'fbox', box: { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], rule: [0.4, 0] } }),
       [...LATIN],
       'de',
     )
@@ -132,5 +136,116 @@ describe('a group’s box drawn round its translation', () => {
   it('a member with no boxed group states none', () => {
     const laid = lay(unit({ cmd: 'colorbox' }), [...LATIN], 'de')
     expect('boxes' in laid).toBe(false)
+  })
+})
+
+describe('a group’s box drawn round its translation: the review of round fb2', () => {
+  /** each laid line's baseline and edges, in the order laid */
+  const linesOf = (laid: Laid) => laid.lines.map(([y]) => y)
+  it('its side room is the line’s: the frame stands between its neighbours, never in their slots', () => {
+    // (`\fbox{中}` between 前 and 後 at 10 pt: \fboxsep and \fboxrule, 3.4 a side)
+    const FRAME = {
+      left: 3.4,
+      right: 3.4,
+      up: 10.4,
+      down: 5.4,
+      pad: [3.4, 3.4] as [number, number],
+      rule: [0.4, 0] as [number, number],
+    }
+    const han: Content = [
+      { t: 'text', s: '前' },
+      { t: 'span', id: '3', content: [{ t: 'text', s: '中' }] },
+      { t: 'text', s: '後，然后是平常的话。' },
+    ]
+    const laid = lay(unit({ cmd: 'fbox', box: FRAME }), han, 'zh')
+    const size = laid.fit!.size
+    const y = linesOf(laid)[0]!
+    const [b] = laid.boxes ?? []
+    expect(b).toBeDefined()
+    expect(b!.x0).toBeGreaterThanOrEqual(charX(laid, y, '前')! + size - 0.001)
+    expect(b!.x1).toBeLessThanOrEqual(charX(laid, y, '後')! + 0.001)
+    // (and its room before its text and after it, as TeX measured it, at the drawn size)
+    expect(r3(charX(laid, y, '中')! - b!.x0)).toBe(r3((3.4 / 10) * size))
+    // (a Latin group with a comma set right after it: the comma after the frame)
+    const latin: Content = [
+      { t: 'text', s: 'In ' },
+      { t: 'span', id: '3', content: [{ t: 'text', s: 'red' }] },
+      { t: 'text', s: ', then plain words.' },
+    ]
+    const de = lay(unit({ cmd: 'fbox', box: FRAME }), latin, 'de')
+    const dy = linesOf(de)[0]!
+    expect(de.boxes![0]!.x1).toBeLessThanOrEqual(charX(de, dy, ',')! + 0.001)
+  })
+  it('a group broken at a line’s end: each piece’s frame inside the measure, its room at both of its ends', () => {
+    const FRAME = {
+      left: 3.4,
+      right: 3.4,
+      up: 10.4,
+      down: 5.4,
+      pad: [3.4, 3.4] as [number, number],
+      rule: [0.4, 0] as [number, number],
+    }
+    for (const [to, content] of [
+      ['de', LATIN],
+      ['zh', HAN],
+    ] as const) {
+      const laid = lay(unit({ cmd: 'fbox', box: FRAME }), [...content], to)
+      const boxes = laid.boxes ?? []
+      expect(boxes.length).toBeGreaterThanOrEqual(2)
+      // (the member's lines run from x 60 to 260)
+      for (const b of boxes) {
+        expect(b.x0).toBeGreaterThanOrEqual(60 - 0.001)
+        expect(b.x1).toBeLessThanOrEqual(260 + 0.001)
+      }
+    }
+  })
+  it('a fixed-width frame round a short word: its room over and under the text as read, not its room at the sides', () => {
+    // (`\framebox[60pt]{red}`: 20 a side across, \fboxsep and \fboxrule over and under the text's ink, 7 over and 2 under)
+    const WIDE = {
+      left: 20,
+      right: 20,
+      up: 10.4,
+      down: 5.4,
+      pad: [3.4, 3.4] as [number, number],
+      rule: [0.4, 0] as [number, number],
+    }
+    const short: Content = [
+      { t: 'text', s: 'In ' },
+      { t: 'span', id: '3', content: [{ t: 'text', s: 'red' }] },
+      { t: 'text', s: ', then plain words.' },
+    ]
+    const laid = lay(unit({ cmd: 'framebox', box: WIDE }), short, 'de')
+    const size = laid.fit!.size
+    const y = linesOf(laid)[0]!
+    const [b] = laid.boxes!
+    // (the run's band as the drawing reads it, sentences.ts tokenBand: a Times-like face's 0.75 em over the baseline and 0.22
+    // under it; with the room TeX left over and under the text's ink, never less than TeX's box)
+    expect(r3(b!.y1 - y)).toBe(r3((Math.max(10.4, 7.5 + 3.4) / 10) * size))
+    expect(r3(y - b!.y0)).toBe(r3((Math.max(5.4, 2.2 + 3.4) / 10) * size))
+  })
+  it('a formula drawn as a crop inside the group: the box holds the crop’s drawn ink', () => {
+    // (a tall formula, 12 over its baseline and 8 under on A, inside `\colorbox`)
+    const m: Placed = {
+      ...unit({ cmd: 'colorbox', box: { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: 0xffff00 } }),
+      els: [['4', { kind: 'math', ink: [[1, 150, 692, 170, 712, 700]] }]] as Placed['els'],
+    }
+    const content: Content = [
+      { t: 'text', s: 'In ' },
+      {
+        t: 'span',
+        id: '3',
+        content: [
+          { t: 'text', s: 'red ' },
+          { t: 'el', id: '4' },
+        ],
+      },
+      { t: 'text', s: ', then plain words.' },
+    ]
+    const laid = lay(m, content, 'de')
+    const scale = laid.fit!.size / 10
+    const y = linesOf(laid)[0]!
+    const [b] = laid.boxes!
+    expect(b!.y1 - y).toBeGreaterThanOrEqual(12 * scale + 3 * scale - 0.001)
+    expect(y - b!.y0).toBeGreaterThanOrEqual(8 * scale + 3 * scale - 0.001)
   })
 })

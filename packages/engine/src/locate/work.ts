@@ -204,13 +204,16 @@ export interface BoxPaint {
   edge?: Rect4
 }
 /** a group's box as SpanAt.box states it (group-boxes.ts): its outer edges from the group's text (`left` from its first
- *  glyph's start, `right` from its last glyph's end, `up` over its baseline, `down` under it; PDF units at its size on A), its
- *  fill's colour where it has one, and its frame's rule (thickness, colour) where it has one */
+ *  glyph's start, `right` from its last glyph's end, `up` over its baseline, `down` under it; PDF units at its size on A), the
+ *  room between the group's ink and its top and bottom (`pad`: over, under; apart from the room at its sides, which a
+ *  fixed-width `\framebox` widens), its fill's colour where it has one, and its frame's rule (thickness, colour) where it has
+ *  one */
 export interface GroupBox {
   left: number
   right: number
   up: number
   down: number
+  pad: [over: number, under: number]
   fill?: number
   rule?: [thickness: number, colour: number]
 }

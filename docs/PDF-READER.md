@@ -12272,8 +12272,10 @@ set it, over other translated words.
   group: a grid of 60 rules each way between two glyphs, nowhere near the group, took 388 ms for one group (the median of seven
   runs) and takes 0.26 ms; one round the group, 408 and 3.8 ms. What is stated is the same as before.
   Stated in PDF units at the group's size on A: its outer edges from the group's first glyph's start (`left`), its last glyph's
-  end (`right`) and its baseline (`up`, `down`), its fill's colour, its frame's rule (thickness, colour: a stroked rule's
-  stroke). The colours are read where the rules' are (`locate.ts` `paintsOf`, §18.126).
+  end (`right`) and its baseline (`up`, `down`), the room between the group's ink and its top and bottom (`pad`: over, under;
+  read apart from the room at its sides, which a fixed-width `\framebox[w]` round a short word widens alone), its fill's
+  colour, its frame's rule (thickness, colour: a stroked rule's stroke). The colours are read where the rules' are
+  (`locate.ts` `paintsOf`, §18.126).
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
   page's background are never claimed).
@@ -12282,18 +12284,28 @@ set it, over other translated words.
   member it is still foreign ink, as every member's ink is; it is no longer ink that stays on a translated page (`staysOn`
   leaves every member's boxes aside); the room under a member's last line (`geometry.ts` `depthUnder`) counts all ink under
   the line, whoever's, as before.
+- **Its room on the line** (`breaker/break.ts`, `LaidItem.sides`; the review of round fb2): TeX's box is an `\hbox` whose
+  width holds its sides, so the line holds them: each laid piece of a boxed run takes `left` before the item that opens it on
+  its line and `right` after the item that ends it, in ems of the size each is drawn at, in the breaker's own widths (a group's
+  width, a word cut or hyphenated at a line's end, a URL's head, the first token of a line alone), placed by `placeItems` and
+  never glued across in a drawn run (`display.ts` `lineRuns`). A group that carries a piece on (its first item set in the same
+  box as the line's last) takes over that piece's room after it. So the frame stands between its neighbours and inside the
+  measure: before, the box's padding was added at the drawing, after the line was broken, and `\fbox{中}` between 前 and 後 at 10
+  pt drew its sides inside both neighbours' slots, a piece broken at a line's end ran past the measure. A closing mark at a
+  piece's end hangs no blank half past the line (the box's side stands after it).
 - **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
   `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
-  its first item's start less `left` to its last one's end plus `right`, up and down from the baseline as TeX measured it, never
-  less than the run's own ink (the typesetter's band of its tokens, `sentences.ts` `tokenBand`: an ideograph's 0.88 em reaches
-  over a Latin word's measured height) with the same padding as its sides (`left`: `\fboxsep`, and `\fboxrule` for a frame, on
-  every side). Every length scales with the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
+  its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them), up and down
+  from the baseline as TeX measured it, never less than the run's own drawn ink with `pad` over and under it (each item's box as
+  the page's table holds it, `sentences.ts` `tokenBox`: a crop's drawn ink, so a tall formula inside the group stands inside its
+  box; a text token's band, where an ideograph's 0.88 em reaches over a Latin word's measured height). Every length scales with
+  the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
   member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
   after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
   the page canvas's own `invert(88.8%) hue-rotate(180deg)`, so the fill is dimmed exactly as the original's fill on the page
   is); the PDF download paints the fill `re f` before the text and the frame `re re f*` (`export/chain.ts`).
 - **A box longer than its line** (the ruling's A1): TeX's `\hbox` breaks nowhere; the breaker has no group-level keep, so
-  the run breaks where the line ends and each laid piece is boxed whole. A box that fits its line is laid as one only where the
+  the run breaks where the line ends and each laid piece is boxed whole, its two sides on its own line. A box that fits its line is laid as one only where the
   breaker happens to keep its run on one line. Holding a boxed run together by the breaker's own marks (glue on each of its
   tokens after its first, a tie on each of its spaces, in `breaker/tokens.ts`, nothing in `break.ts`) was tried and is not
   built: the breaker's rule for a held group longer than its line (`break.ts`: at its glue's end, `own`) breaks its FIRST piece

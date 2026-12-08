@@ -30,8 +30,9 @@
 //   wider than a rule on a side at least: the unit's background) is no such thing, and stays; nor is a box holding a glyph
 //   outside the group (the next group's highlight beside it: it stays as it is, or moves with its own group).
 // Stated in PDF units at the group's size on A, from the group's first glyph's start and its last glyph's end, and from its
-// baseline: the typesetter draws the box round its translation's run on each line it is laid on, its height never less than the
-// run's ink with the same padding. Missing acceptable, wrong never: a box not so read states nothing, is claimed by nobody and
+// baseline, with the room between the group's ink and the box's top and bottom: the typesetter reserves the box's sides on the
+// line at either end of each laid piece of its run and draws the box there, its height never less than the run's ink with that
+// room over and under it. Missing acceptable, wrong never: a box not so read states nothing, is claimed by nobody and
 // stays as before. Pure arithmetic over a page; an original module (no port statement).
 import type { DocPage } from '../doc.ts'
 import { RULE_EM } from '../own/own.ts'
@@ -260,11 +261,14 @@ export function groupBoxesOf(
       rule = [frame.t, frame.colour]
       claimed.push(...frame.boxes)
     } else continue
+    // (the room over and under the group's ink, read off the box against it, apart from its room at the sides: a
+    // `\framebox[w]` round a short word widens the sides alone)
     const box: GroupBox = {
       left: r2(text[0] - outer[0]),
       right: r2(outer[2] - text[2]),
       up: r2(outer[3] - g0.y),
       down: r2(g0.y - outer[1]),
+      pad: [Math.max(0, r2(outer[3] - text[3])), Math.max(0, r2(text[1] - outer[1]))],
       ...(fill !== undefined ? { fill } : {}),
     }
     if (rule) {

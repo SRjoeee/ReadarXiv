@@ -34,12 +34,15 @@ const onShare = (share: Share, l: LaidLine) =>
  * tracking between its characters and an oblique face's slant over its ink's height; a crop's box. Never past the line's end,
  * which it is where the canvas gives no ink. A full-width closing mark's blank half is in its advance and so in the line's end,
  * and no text: 2010.11929v2 p4's "Inductive bias." in Chinese ends in an ideographic full stop (U+3002) whose ink ends 0.34 em
- * into its em in Source Han Serif. `L` the layout, whose size and state a line of a run laid apart holds itself (`seg`)
+ * into its em in Source Han Serif. A boxed group's piece that ends there ends at its box's side. `L` the layout, whose size and state a line of a run laid apart holds itself (`seg`)
  */
 export function inkEndOf(line: LaidLine, L: Layout, m: FitMeasure): number {
   const end = line.x0 + line.used!
   const it = line.items?.findLast((q) => q.t.crop || (q.t.s && !q.t.space && q.t.face))
   if (!it) return end
+  // (a boxed group's piece ending there: its box, drawn round the item with its side after it, is ink past the item's own,
+  // LaidItem.sides, emit/display.ts displayBoxes)
+  if (it.sides?.[1]) return Math.min(end, it.x! - (it.shift ?? 0) + it.w + it.sides[1])
   const t = it.t
   if (t.crop) return Math.min(end, it.x! + it.w)
   const r = m.inkRight100(t.s!, t.face!)

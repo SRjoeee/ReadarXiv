@@ -111,7 +111,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
     // (\colorbox{yellow}{red}: \fboxsep 3 on every side of its text's box, its depth 2 and height 7)
     const mem = located(boxed('red'), [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]))
     expect(mem.located).toBe(true)
-    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, fill: YELLOW }]])
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     expect(mem.textBoxes).toContainEqual([1, 0])
   })
   it('a fill that holds a glyph outside the group, or is painted after its glyphs: none, and not claimed', () => {
@@ -146,7 +146,9 @@ describe('a fill behind a group’s text and a frame round it', () => {
     // (black rules; none of them a closed path holding text)
     const black = new Map([0, 1, 2, 3].map((b) => [b, 0]))
     const mem = located(boxed('red'), frame, black, { held: [] })
-    expect(mem.spanBoxes).toEqual([['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, rule: [0.4, 0] }]])
+    expect(mem.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], rule: [0.4, 0] }],
+    ])
     for (const b of [0, 1, 2, 3]) expect(mem.textBoxes).toContainEqual([1, b])
     // (three of them: no closed rectangle, none)
     const three = located(boxed('red'), frame.slice(0, 3), black, { held: [] })
@@ -173,7 +175,9 @@ describe('a fill behind a group’s text and a frame round it', () => {
     const stroked = (colour: number) =>
       new Map(edges.map((edge, b): [number, BoxPaint] => [b, { colour, stroked: true, edge }]))
     const mem = located(boxed('red'), frame, stroked(0), { held: [] })
-    expect(mem.spanBoxes).toEqual([['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, rule: [0.4, 0] }]])
+    expect(mem.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], rule: [0.4, 0] }],
+    ])
     for (const b of [0, 1, 2, 3]) expect(mem.textBoxes).toContainEqual([1, b])
     // (\fcolorbox{red}{yellow}: the background's fill, then the four stroked in the frame's colour round it)
     const both = located(
@@ -185,7 +189,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
       ]),
     )
     expect(both.spanBoxes).toEqual([
-      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, fill: YELLOW, rule: [0.4, 0xff0000] }],
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], fill: YELLOW, rule: [0.4, 0xff0000] }],
     ])
     for (const b of [0, 1, 2, 3, 4]) expect(both.textBoxes).toContainEqual([1, b])
   })
@@ -222,7 +226,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
         [1, YELLOW],
       ]),
     )
-    expect(onGround.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, fill: YELLOW }]])
+    expect(onGround.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     expect(onGround.textBoxes).not.toContainEqual([1, 0])
     // (a box painted with the group but away from its fill: the fill stated)
     const apart: Box[] = [
@@ -230,7 +234,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
       [8, 0, 160, 650, 170, 651],
     ]
     expect(located(boxed('red'), apart, new Map([[0, YELLOW]])).spanBoxes).toEqual([
-      ['0', { left: 3, right: 3, up: 10, down: 5, fill: YELLOW }],
+      ['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }],
     ])
   })
   it('\fcolorbox: a fill of the frame’s colour and the background’s fill inside it, a rule’s width apart: one box', () => {
@@ -248,7 +252,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
       ]),
     )
     expect(mem.spanBoxes).toEqual([
-      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, fill: YELLOW, rule: [0.4, 0xff0000] }],
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], fill: YELLOW, rule: [0.4, 0xff0000] }],
     ])
     expect(mem.textBoxes).toContainEqual([1, 0])
     expect(mem.textBoxes).toContainEqual([1, 1])
@@ -283,8 +287,8 @@ describe('a fill behind a group’s text and a frame round it', () => {
       { spans },
     )
     expect(mem.spanBoxes).toEqual([
-      ['0', { left: 3, right: 0, up: 10, down: 5, fill: YELLOW }],
-      ['1', { left: 0, right: 3, up: 10, down: 5, fill: 0x00ffff }],
+      ['0', { left: 3, right: 0, up: 10, down: 5, pad: [3, 3], fill: YELLOW }],
+      ['1', { left: 0, right: 3, up: 10, down: 5, pad: [3, 3], fill: 0x00ffff }],
     ])
     expect(mem.textBoxes).toContainEqual([1, 0])
     expect(mem.textBoxes).toContainEqual([1, 1])
@@ -295,7 +299,7 @@ describe('a fill behind a group’s text and a frame round it', () => {
     // fill does not): it stays the page's, and the first, touching it, is stated still: the second's fill holds a glyph outside
     // the first group, no part of its box)
     const one = located(content, boxes, new Map([[0, YELLOW]]), { spans, held: [0, 1] })
-    expect(one.spanBoxes).toEqual([['0', { left: 3, right: 0, up: 10, down: 5, fill: YELLOW }]])
+    expect(one.spanBoxes).toEqual([['0', { left: 3, right: 0, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     expect(one.textBoxes).toContainEqual([1, 0])
     expect(one.textBoxes).not.toContainEqual([1, 1])
   })
@@ -369,14 +373,14 @@ describe('a fill behind a group’s text and a frame round it: the review of rou
       line: 'In a (red) word here',
       spans: [spans[1]!],
     })
-    expect(one.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, fill: YELLOW }]])
+    expect(one.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     // (and with the group round it, whose letters are the same: the same box, the outer group's glyphs (its parentheses) no
     // key of the inner's)
     const mem = located(content, [[6, 0, 105.5, 695, 128.5, 710]], new Map([[0, YELLOW]]), {
       line: 'In a (red) word here',
       spans,
     })
-    expect(mem.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, fill: YELLOW }]])
+    expect(mem.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     expect(mem.textBoxes).toContainEqual([1, 0])
   })
 })

@@ -9,12 +9,13 @@ import type { FitBlock, FitParams, FitState, LaidItem, LaidLine } from '../fit/t
 import type { Mins } from './hyph.ts'
 import type { FitMeasure } from './measure.ts'
 import type { Slot } from './slots.ts'
-import { type Face, relOf, type Token } from './tokens.ts'
+import { boxOfToken, type Face, relOf, type Token } from './tokens.ts'
 
 /** a breaking at a state: its lines, the tokens it laid from (its own copy where it cut one), how many it set of all */
 export type Broken = { lines: LaidLine[]; tokens: Token[]; rest: number; total: number; spilled?: boolean }
-/** a mark that may stand at a line's edge: a laid item's token's mark class, and whether the mark has lost its blank half */
-type EdgeMark = { t: Pick<Token, 'punct' | 'st'>; cut?: boolean } | null | undefined
+/** a mark that may stand at a line's edge: a laid item's token's mark class, whether the mark has lost its blank half, and the
+ *  room a boxed group's piece takes after it (LaidItem.sides) */
+type EdgeMark = { t: Pick<Token, 'punct' | 'st'>; cut?: boolean; sides?: [number, number] } | null | undefined
 /** a crop as the breaker reads it (Token.crop, a record there): its rectangle at the original's scale, its page and TeX
  *  baseline, the segment's box it was cut from (`gap.box`), its copy text, its url package's break points (`breaks`: the x
  *  between two of its glyphs and the copy text's UTF-16 code units before it) and the edges a cut left (`cut`: 1 its left, 2
@@ -53,8 +54,17 @@ type Line = Slot & {
  *  it, and whether the line after it has opened in its frame (`sent`) */
 type Held = { pg: number; fr: number | null; at: number; line: Line; sent: boolean }
 /** a group's items and widths (groupOf): its width `w`, its spaces' `sp`, the blank half its end mark hangs `hang`, the line's
- *  spaces it makes a box's `rig`, and the hang's edge it sets `edge` */
-type Group = { items: BreakItem[]; w: number; sp: number; hang: number; rig: number; edge: number | undefined }
+ *  spaces it makes a box's `rig`, the hang's edge it sets `edge`, and the line's item whose boxed piece it carries on (`joins`:
+ *  that item's room after it is the group's now, sidesOf) */
+type Group = {
+  items: BreakItem[]
+  w: number
+  sp: number
+  hang: number
+  rig: number
+  edge: number | undefined
+  joins?: BreakItem
+}
 /** a laid line's extent over and under its baseline, its text's alone (`text`) */
 type Extent = { a: number; d: number; text: { a: number; d: number } }
 /** the unit's end mark's distances (Token.endMark) */
@@ -233,8 +243,11 @@ const noLineStart = (P: Pick<FitParams, 'noStart' | 'noEnd'>): ((ch: string) => 
 // (a mark's blank half, in ems of the size it is drawn at: a group's at its own, TStyle.rel, as its advance is)
 const leadOf = (it: EdgeMark, compress: number): number =>
   it?.t.punct === 'open' && compress >= 1 ? 0.5 * relOf(it.t) : 0
+// (none where a boxed piece's room stands after it: the box's side is drawn past the mark, inside the line)
 const hangOf = (it: EdgeMark, compress: number): number =>
-  it?.t.punct === 'close' && !it.cut && compress < 2 ? 0.5 * relOf(it.t) : 0
+  it?.t.punct === 'close' && !it.cut && !it.sides?.[1] && compress < 2 ? 0.5 * relOf(it.t) : 0
+/** an item's room for a boxed group's piece, both ends (LaidItem.sides) */
+const sidesW = (it: { sides?: [number, number] }): number => (it.sides ? it.sides[0] + it.sides[1] : 0)
 /**
  * Tokens into slots, greedily, at font size f: each line { ...slot, items: [{ t, w, shift }] } with the items' natural
  * widths (punctuation compressed as the state allows), the space a line may shrink, and `rest`, the first token left.
@@ -265,6 +278,41 @@ function breakLines(
   let li = 0,
     i = 0
   const half = 0.5 * f
+  // A boxed group's side room (SpanAt.box: `\colorbox`, `\fbox`; docs/PDF-READER.md §18.128): TeX's box is an `\hbox` of the
+  // group's text with `\fboxsep` and `\fboxrule` round it, and the line holds the box's width, its sides with it. So each laid
+  // piece of a boxed run takes its box's `left` before the item that opens it on its line and its `right` after the item that
+  // ends it (LaidItem.sides), in ems of the size each is drawn at, as the drawing draws the box there (emit/display.ts
+  // displayBoxes): the frame stands between its neighbours and inside the line, never in their slots. A run the line breaks is
+  // broken still (the lead's ruling A1: no group kept whole), each piece with its own two sides. `sidesOf`: an item's two sides
+  // where it opens a piece (`opens`) and where it ends one; `pieceEnd`: the item that ends the piece of box `b` an item
+  // carries on, read back over the group's items so far and the line's, every one set in `b`, to the last that is no space;
+  // null where the item opens a piece
+  const sidesOf = (t: BreakToken, opens: boolean): [number, number] | undefined => {
+    const b = boxOfToken(t)
+    return b ? [opens ? b.left * f * relOf(t) : 0, b.right * f * relOf(t)] : undefined
+  }
+  const pieceEnd = (t: BreakToken, group: readonly BreakItem[]): BreakItem | null => {
+    const id = boxOfToken(t)?.id
+    if (id === undefined) return null
+    for (const list of [group, line.items])
+      for (let q = list.length - 1; q >= 0; q--) {
+        const it = list[q]!
+        if (boxOfToken(it.t)?.id !== id) return null
+        if (!it.t.space) return it
+      }
+    return null
+  }
+  /** an item pushed alone that ends its line (a word cut, a hyphenated head, a URL's head): its sides, the line's piece end it
+   *  carries on taking no room after it now; the room it adds to the line, that piece end's room after it given back */
+  const endsLine = (it: BreakItem, opens: boolean): number => {
+    const end = opens ? null : pieceEnd(it.t, [])
+    const sides = sidesOf(it.t, !end)
+    if (!sides) return 0
+    it.sides = sides
+    const back = end?.sides?.[1] ?? 0
+    if (end?.sides) end.sides = [end.sides[0], 0]
+    return sides[0] + sides[1] - back
+  }
   // (the marks no line opens with: a character UAX 14 keeps from a line's start, or one the target's rules do, P.noStart:
   // CJK's small kana and prolonged sound mark, its closing quotes, the per cent sign; `barred`, a token that opens with one)
   const barredChar = noLineStart(P)
@@ -546,7 +594,8 @@ function breakLines(
     let w = 0,
       sp = 0,
       rig = 0,
-      edge: number | undefined
+      edge: number | undefined,
+      joins: BreakItem | undefined
     let prev = line.items.at(-1)?.t ?? null
     for (let q = from; q < end; q++) {
       const t = tokens[q]!
@@ -602,7 +651,7 @@ function breakLines(
         let x = 0,
           end = 0
         for (const it of hung) {
-          x += (it.asp ?? 0) + it.w + (it.kern ?? 0)
+          x += (it.asp ?? 0) + it.w + (it.kern ?? 0) + sidesW(it)
           if (it.t.label) end = x
         }
         tab = end + (line.hangGap as number) - (line.x + w + asp)
@@ -617,6 +666,16 @@ function breakLines(
             sp -= it.w
           }
       }
+      // (a boxed group's sides: where it carries on its box's piece, the room after the piece's end until now is its own; the
+      // line's piece end is let go of it only where the group is taken, `joins`)
+      const end = pieceEnd(t, items)
+      const sides = sidesOf(t, !end)
+      if (end && sides) {
+        w -= end.sides?.[1] ?? 0
+        if (items.includes(end)) {
+          if (end.sides) end.sides = [end.sides[0], 0]
+        } else joins = end
+      }
       // (`cut`: the mark has lost its blank half, which a squeezed line does not take from it again, placeItems)
       items.push({
         t,
@@ -626,13 +685,14 @@ function breakLines(
         ...(atTab ? { tabbed: true } : {}),
         ...(kern ? { kern } : {}),
         ...(shift ? { cut: true } : {}),
+        ...(sides ? { sides } : {}),
       })
-      w += tw + asp + tab + kern
+      w += tw + asp + tab + kern + (sides ? sides[0] + sides[1] : 0)
       prev = t
     }
     // a closing mark at the line's end hangs its blank half (hangOf)
     const hang = hangOf(items.at(-1), st.compress) * f
-    return { items, w, sp, hang, rig, edge }
+    return { items, w, sp, hang, rig, edge, ...(joins ? { joins } : {}) }
   }
   /** whether a group fits the line in hand: its spaces and the line's shrunk to spaceMin, a closing mark at its end hung */
   const fits = (g: Group, cap: number) =>
@@ -651,6 +711,7 @@ function breakLines(
       line.items.push(it)
       if (it.t.space && !it.rigid) line.spaces += it.w
     }
+    if (g.joins?.sides) g.joins.sides = [g.joins.sides[0], 0]
     line.x += g.w
   }
   // (a line's trailing spaces dropped, and the kern of its last token: glue TeX drops at a break, a kern the line no longer
@@ -911,11 +972,14 @@ function breakLines(
           // holds, across its runs, as a word of one token is cut below; never its first run alone on a line of its own)
           let m = i + 1
           while (m < tokens.length && tokens[m]!.cont) m++
+          // (a boxed word: its piece's sides on the line with it, the room before its first run and after its last)
+          const room = sidesW({ sides: sidesOf(tokens[i]!, true) })
           let q = i,
             used = 0
+          const from = line.items.length
           for (; q < m; q++) {
             const tw = tokW(tokens[q]!, f, st, scale)
-            if (used + tw > cap) break
+            if (used + tw > cap - room) break
             line.items.push({ t: tokens[q]!, w: tw, shift: 0, asp: 0 })
             used += tw
           }
@@ -933,7 +997,7 @@ function breakLines(
             const per = chars.map((c) => (P.measure.w100(c, t.face as Face) * (t.sc ?? 1) * relOf(t) * f) / 100)
             let k = 0,
               head = 0
-            while (k < chars.length && used + head + per[k]! <= cap) head += per[k++]!
+            while (k < chars.length && used + head + per[k]! <= cap - room) head += per[k++]!
             if (q === i && !(words && t.wordEnds)) {
               k = Math.max(1, k)
               head = per.slice(0, k).reduce((a, b) => a + b, 0)
@@ -969,6 +1033,15 @@ function breakLines(
               })
             } else setToken(q, { ...t, glue: false, cont: false })
           }
+          // (its sides: before the first run laid, after the last)
+          const laid = line.items.slice(from)
+          if (laid.length && room) {
+            const s0 = sidesOf(laid[0]!.t, true)!,
+              s1 = sidesOf(laid.at(-1)!.t, true)!
+            laid[0]!.sides = [s0[0], 0]
+            laid.at(-1)!.sides = [laid.length === 1 ? s0[0] : 0, s1[1]]
+            used += s0[0] + s1[1]
+          }
           line.x += used
           i = q
         } else if (t0.s && graphemesOf(t0.s).length > 1 && tokW(t0, f, st, scale) > cap) {
@@ -976,7 +1049,9 @@ function breakLines(
           let k = 0,
             used = 0
           const per = chars.map((c) => (P.measure.w100(c, t0.face as Face) * (t0.sc ?? 1) * relOf(t0) * f) / 100)
-          while (k < chars.length && used + per[k]! <= cap) used += per[k++]!
+          // (a boxed word: its piece's sides on the line with its head)
+          const room = sidesW({ sides: sidesOf(t0, true) })
+          while (k < chars.length && used + per[k]! <= cap - room) used += per[k++]!
           // (in a merged cell's fill, P.words: only where a word ends inside it, the last that fits; none, and the state fails)
           if (words && t0.wordEnds) {
             while (k > 0 && ((k < chars.length && cutBarred(chars, k)) || !endsWord(t0, chars, k))) k--
@@ -988,12 +1063,14 @@ function breakLines(
           k = Math.max(1, k)
           // (the part left never opens with a mark no line starts with, nor parts a pair UAX 14 keeps: the cut moves back before it)
           while (k > 1 && k < chars.length && cutBarred(chars, k)) k--
-          line.items.push({
+          const headItem: BreakItem = {
             t: headOfCut(t0, { s: chars.slice(0, k).join('') }),
             w: per.slice(0, k).reduce((a, b) => a + b, 0),
             shift: 0,
             asp: 0,
-          })
+          }
+          endsLine(headItem, true)
+          line.items.push(headItem)
           const tail = chars.slice(k).join('')
           setToken(i, {
             ...t0,
@@ -1003,11 +1080,17 @@ function breakLines(
             asp: false,
             ...wordsAfter(t0, chars.slice(0, k).join('').length),
           })
-        } else if (t0.crop?.breaks?.length && tokW(t0, f, st, scale) > cap && urlCut(t0, cap, scale, true)) {
-          // (a URL longer than the line by itself: cut at the last of its break points that fits, else at its first)
-          const cut = urlCut(t0, cap, scale, true) as UrlCut
-          line.items.push({ t: cut.head, w: cut.head.cw * scale, shift: 0, asp: 0 })
-          line.x += cut.head.cw * scale
+        } else if (
+          t0.crop?.breaks?.length &&
+          tokW(t0, f, st, scale) > cap &&
+          urlCut(t0, cap - sidesW({ sides: sidesOf(t0, true) }), scale, true)
+        ) {
+          // (a URL longer than the line by itself: cut at the last of its break points that fits, else at its first; a boxed
+          // one's piece's sides on the line with its head)
+          const cut = urlCut(t0, cap - sidesW({ sides: sidesOf(t0, true) }), scale, true) as UrlCut
+          const headItem: BreakItem = { t: cut.head, w: cut.head.cw * scale, shift: 0, asp: 0 }
+          line.x += headItem.w + endsLine(headItem, true)
+          line.items.push(headItem)
           setToken(i, cut.tail)
         } else if (t0.ownLabel && lines.length === 1 && li + 1 < slots.length) {
           // (a unit's own label carried to its first line's start, on a shared line that holds it and not
@@ -1033,8 +1116,14 @@ function breakLines(
           if (k < chars.length) {
             const per = chars.map((c) => (P.measure.w100(c, t0.face as Face) * (t0.sc ?? 1) * relOf(t0) * f) / 100)
             const head = per.slice(0, k).reduce((a, b) => a + b, 0)
-            line.items.push({ t: headOfCut(t0, { s: chars.slice(0, k).join('') }), w: head, shift: 0, asp: 0 })
-            line.x += head
+            const headItem: BreakItem = {
+              t: headOfCut(t0, { s: chars.slice(0, k).join('') }),
+              w: head,
+              shift: 0,
+              asp: 0,
+            }
+            line.x += head + endsLine(headItem, true)
+            line.items.push(headItem)
             const tail = chars.slice(k).join('')
             setToken(i, {
               ...t0,
@@ -1045,8 +1134,12 @@ function breakLines(
               ...wordsAfter(t0, chars.slice(0, k).join('').length),
             })
           } else {
-            line.items.push(items[0]!)
-            line.x += items[0]!.w + (items[0]!.asp ?? 0)
+            // (it ends the line: a boxed piece's room after it, whatever the group's later items made of it)
+            const it0 = items[0]!
+            const sides = sidesOf(it0.t, true)
+            if (sides) it0.sides = sides
+            line.items.push(it0)
+            line.x += it0.w + (it0.asp ?? 0) + sidesW(it0)
             if (tokens[i + 1]) setToken(i + 1, { ...tokens[i + 1]!, glue: false })
             i++
           }
@@ -1072,7 +1165,10 @@ function breakLines(
           (P.hyphenation as Readonly<Record<string, Mins>>)[t0.hyph],
         )
         const asp = items[0]!.asp as number
-        const room = cap + shrink - line.x - asp
+        // (a boxed word: its piece's sides, the room after the line's piece end it carries on its own now, sidesOf)
+        const opens = !g.joins
+        const sides = sidesW({ sides: sidesOf(t0, opens) }) - (g.joins?.sides?.[1] ?? 0)
+        const room = cap + shrink - line.x - asp - sides
         let cut = null
         for (let q = pts.length - 1; q >= 0; q--) {
           // (in a merged cell's fill, P.words: a point only where a word ends there)
@@ -1087,8 +1183,9 @@ function breakLines(
           }
         }
         if (cut) {
-          line.items.push({ t: headOfCut(t0, { s: cut.head, hyphenated: true }), w: cut.hw, shift: 0, asp })
-          line.x += cut.hw + asp
+          const headItem: BreakItem = { t: headOfCut(t0, { s: cut.head, hyphenated: true }), w: cut.hw, shift: 0, asp }
+          line.x += cut.hw + asp + endsLine(headItem, opens)
+          line.items.push(headItem)
           const tail = word.slice(cut.at)
           setToken(i, {
             ...t0,
@@ -1112,10 +1209,13 @@ function breakLines(
       // ragged at 0.27-0.32 em a gap)
       if (t0.crop?.breaks?.length && !line.centred && !line.flush && !keepsWhole(t0, cap)) {
         const asp = items[0]!.asp ?? 0
-        const cut = urlCut(t0, cap + shrink - line.x - asp, scale, false)
+        const opens = !g.joins
+        const sides = sidesW({ sides: sidesOf(t0, opens) }) - (g.joins?.sides?.[1] ?? 0)
+        const cut = urlCut(t0, cap + shrink - line.x - asp - sides, scale, false)
         if (cut) {
-          line.items.push({ t: cut.head, w: cut.head.cw * scale, shift: 0, asp })
-          line.x += cut.head.cw * scale + asp
+          const headItem: BreakItem = { t: cut.head, w: cut.head.cw * scale, shift: 0, asp }
+          line.x += cut.head.cw * scale + asp + endsLine(headItem, opens)
+          line.items.push(headItem)
           setToken(i, cut.tail)
         }
       }

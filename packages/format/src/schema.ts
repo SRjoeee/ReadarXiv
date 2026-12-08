@@ -368,9 +368,11 @@ export const LinkTo = z.union([z.object({ url: z.string() }), z.object({ dest: z
  *  line, a seen fill painted right before them or four rules closing a rectangle round them, holding every glyph of the group
  *  and none other, the unit holding text outside it; packages/engine locate/group-boxes.ts) and claimed with the unit's text:
  *  its outer edges from the group's text (`left` from its first glyph's start, `right` from its last glyph's end, `up` over its
- *  baseline, `down` under it; PDF units at the group's size on A), its fill (0xRRGGBB) where it has one, its frame's rule
- *  (thickness, 0xRRGGBB) where it has one: the typesetter draws it round its translation's run on every line it is laid on, the
- *  fill behind the text, its height never less than the run's ink with the same padding. Absent where none is so read; a part
+ *  baseline, `down` under it; PDF units at the group's size on A), the room between the group's ink and the box's top and
+ *  bottom (`pad`: over, under), its fill (0xRRGGBB) where it has one, its frame's rule (thickness, 0xRRGGBB) where it has one:
+ *  the typesetter reserves `left` and `right` on the line at either end of each laid piece of its run and draws the box there,
+ *  the fill behind the text, its height never less than the run's ink with `pad` over and under it. Absent where none is so
+ *  read; a part
  *  made before states none, and a reader of before draws the run without it (the box being erased with the text) */
 export const SpanAt = z.object({
   style: Style.optional(),
@@ -388,6 +390,7 @@ export const SpanAt = z.object({
       right: num.nonnegative(),
       up: num,
       down: num,
+      pad: z.tuple([num.nonnegative(), num.nonnegative()]),
       fill: int.optional(),
       rule: z.tuple([num.positive(), int]).optional(),
     })

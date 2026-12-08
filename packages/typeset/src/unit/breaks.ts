@@ -56,6 +56,7 @@ export type V0Piece =
         right: number
         up: number
         down: number
+        pad: [over: number, under: number]
         fill?: number
         rule?: [thickness: number, colour: number]
       }

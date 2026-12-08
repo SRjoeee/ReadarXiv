@@ -43,7 +43,11 @@ function placeItems(lines: LaidLine[], f: number, P: FitParams, scale: number): 
     const full = line.x1 - line.x0
     const cap =
       mark && line.items.length ? full - pad - mark.w - Math.min(0.5 * f, (mark.t.endMark as EndMark).gap) : full
-    const natural = line.items.reduce((s, it) => s + it.w + (it.asp ?? 0) + (it.kern ?? 0), 0)
+    // (a boxed group's piece's sides with its items, LaidItem.sides: room the line holds, as TeX's box holds them)
+    const natural = line.items.reduce(
+      (s, it) => s + it.w + (it.asp ?? 0) + (it.kern ?? 0) + (it.sides ? it.sides[0] + it.sides[1] : 0),
+      0,
+    )
     // a closing mark at the line's end may stand in the margin by its blank half (hangOf)
     const end = line.items.at(-1)
     const hang = hangOf(end, P._compress as number) * f
@@ -119,10 +123,11 @@ function placeItems(lines: LaidLine[], f: number, P: FitParams, scale: number): 
       (fills ? fillLeft : line.centred ? Math.max(0, slack) / 2 : line.mode === 'right' ? Math.max(0, slack) : 0)
     line.items.forEach((it, n) => {
       const glue = fills?.at[n]
-      x += (it.asp ?? 0) + (glue?.[0] ?? 0)
+      x += (it.asp ?? 0) + (glue?.[0] ?? 0) + (it.sides?.[0] ?? 0)
       it.x = x + (it.shift ?? 0)
       x +=
         it.w +
+        (it.sides?.[1] ?? 0) +
         (it.kern ?? 0) +
         (glue?.[1] ?? 0) +
         (it.t.space && n > kt ? perSpace : 0) +
@@ -147,10 +152,14 @@ function boxLines(lines: LaidLine[], blocks: readonly FitBlock[], f: number, P: 
   const ls = lines.filter((l) => blocks[l.block]?.box && l.items.length)
   if (!ls.length) return
   const { cls, inner } = blocks[ls[0]!.block]!.box!
+  // (a boxed group's sides at the line's ends with it: LaidItem.sides)
   const span = (l: LaidLine) => {
     const a = l.items[0]!,
       z = l.items.at(-1)!
-    return [a.x as number, (z.x as number) + z.w - hangOf(z, P._compress as number) * f] as const
+    return [
+      (a.x as number) - (a.sides?.[0] ?? 0),
+      (z.x as number) + z.w + (z.sides?.[1] ?? 0) - hangOf(z, P._compress as number) * f,
+    ] as const
   }
   const W = Math.max(...ls.map((l) => span(l)[1] - span(l)[0]))
   for (const l of ls) {

@@ -53,14 +53,15 @@ export type TStyle = {
 /** a group's lines, as a style carries them (TStyle.rules), and their colour where the part states one (SpanAt.ruleColour) */
 export type TRules = { id: unknown; em: [offset: number, thickness: number][]; colour?: number }
 /** a group's box, as a style carries it (TStyle.box): the group's id, its edges from its text in ems of the group's size (`left`
- *  before its first item, `right` after its last, `up` over the baseline, `down` under it), its fill and its frame's rule
- *  (thickness in ems, colour) */
+ *  before its first item, `right` after its last, `up` over the baseline, `down` under it), the room between its ink and its top
+ *  and bottom (`pad`, ems), its fill and its frame's rule (thickness in ems, colour) */
 export type TBox = {
   id: unknown
   left: number
   right: number
   up: number
   down: number
+  pad: [over: number, under: number]
   fill?: number
   rule?: [thickness: number, colour: number]
 }
@@ -82,6 +83,10 @@ export type Fill = readonly [order: 1 | 2, n: number]
 const fillWith = (f: Fill | undefined, o: 1 | 2): Fill => (!f || o > f[0] ? [o, 1] : o === f[0] ? [o, f[1] + 1] : f)
 /** a token's size over its member's: its group's (TStyle.rel, a group TeX set at another size), else 1 */
 export const relOf = (t: { st?: TStyle | undefined }): number => t.st?.rel ?? 1
+/** the box of the group a token is set in (SpanAt.box): a crop's own (Token.box), a text token's or a space's its style's
+ *  (TStyle.box); the breaker reserves its sides (break.ts) and the drawing draws it there (emit/display.ts displayBoxes) */
+export const boxOfToken = (t: { crop?: unknown; box?: TBox; st?: TStyle | undefined }): TBox | undefined =>
+  t.crop ? t.box : t.st?.box
 /** a token (layer2.d.mts Token): a run of one face, a space, a crop, or a control token */
 export type Token = {
   s?: string
@@ -1019,6 +1024,7 @@ export function tokens(i: TokensInput): Tokens {
                 right: b.right / at,
                 up: b.up / at,
                 down: b.down / at,
+                pad: [b.pad[0] / at, b.pad[1] / at] as [number, number],
                 ...(b.fill !== undefined ? { fill: b.fill } : {}),
                 ...(b.rule ? { rule: [b.rule[0] / at, b.rule[1]] as [number, number] } : {}),
               },
