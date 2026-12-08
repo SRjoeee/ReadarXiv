@@ -7,12 +7,14 @@
 // the room down to three lines. Where SEARCH_URL is set (null until its reach from mainland China is recorded), one quiet link
 // at its foot, the search (UI.md S-R-31) and the card's ↗, opened by the reader's opener.
 // With the cited paper the rule tied to the reference (phase 2: docs/PDF-READER.md §20.8), its head slot holds the title (14 px /
-// 1.3, 600, balanced; the card's one link, ending in the ↗, where the paper has an address; at most two lines, three in the
+// 1.3, 600, balanced; a link, ending in the card's one ↗, where the paper has an address; at most two lines, three in the
 // sheet, the ellipsis before the ↗) and the quiet line (authors · year · the identifier, one line: the authors give way, the year
-// and the identifier never; a double click selects the identifier whole), then 7 px, the whole abstract in the same scroller, as
-// the text it is (an arXiv abstract's TeX unrendered: text, never markup); a paper with no abstract is its head alone. All of it
-// English (`lang="en"`), never translated.
+// and the identifier never; an arXiv id the card's second link, to arXiv's abstract page, where the title goes to the host's
+// reader, in the line's dress at rest; a double click selects an identifier that is text whole), then 7 px, the whole abstract
+// in the same scroller, as the text it is (an arXiv abstract's TeX unrendered: text, never markup); a paper with no abstract is
+// its head alone. All of it English (`lang="en"`), never translated.
 import type { Cite } from '@readarxiv/format/cites'
+import { arxivAbstract } from '../chrome/links.ts'
 import { asLinkOut } from '../compose/links.ts'
 import type { EntryLink } from './entry-links.ts'
 import type { PreviewWords } from './previews.ts'
@@ -28,10 +30,12 @@ const MIN_LINES = 3
 /** straight quotes set curly, as the card sets its text [approved, P5 app.js:345] */
 export const curly = (t: string): string => t.replace(/(\w)'(\w)/g, '$1’$2').replace(/"([^"]*)"/g, '“$1”')
 
-/** a link of the card opened by the reader's opener in a new tab, a middle click's too: the reader's page never navigates */
+/** a link of the card opened by the reader's opener in a new tab, a middle click's too: the reader's page never navigates; a
+ *  double click opens once (its second click, `detail` 2, opens nothing: every engine sends click, click, dblclick) */
 function opens(a: HTMLAnchorElement, href: string, open?: (url: string) => void): void {
   const go = (e: Event) => {
     e.preventDefault()
+    if ((e as MouseEvent).detail > 1) return
     open?.(href)
   }
   a.addEventListener('click', go)
@@ -95,13 +99,15 @@ export function scrollerOf(p: HTMLElement): { frame: HTMLElement; scroller: HTML
 }
 
 /** a cited paper as its card shows it: the title, where it opens (null: no address), the quiet line's authors and
- *  the rest (year and identifier, never cut), the identifier as shown (null: none), the abstract (null: none) */
+ *  the rest (year and identifier, never cut), the identifier as shown (null: none), where the identifier opens (null: it is
+ *  text), the abstract (null: none) */
 export interface CardMeta {
   title: string
   href: string | null
   authors: string
   rest: string
   id: string | null
+  idHref: string | null
   abstract: string | null
 }
 
@@ -122,18 +128,19 @@ export function quietOf(c: Cite): { authors: string; rest: string; id: string | 
 /** where a cite's title goes (PDF-READER §20.8): an arXiv id to the host's reader of it (`paperAddress`), else arXiv's abstract
  *  page; a DOI alone to its page at doi.org, each segment of its path percent-encoded; neither: null */
 export function paperHref(c: Cite, paperAddress?: (id: string) => string): string | null {
-  if (c.arxiv) return paperAddress ? paperAddress(c.arxiv) : `https://arxiv.org/abs/${c.arxiv}`
+  if (c.arxiv) return paperAddress ? paperAddress(c.arxiv) : arxivAbstract(c.arxiv)
   if (c.doi) return `https://doi.org/${c.doi.split('/').map(encodeURIComponent).join('/')}`
   return null
 }
 
-/** a cite as its card shows it */
-export const metaOf = (c: Cite, paperAddress?: (id: string) => string): CardMeta => ({
-  title: c.title,
-  href: paperHref(c, paperAddress),
-  ...quietOf(c),
-  abstract: c.abstract,
-})
+/** a cite as its card shows it: its arXiv id a link to arXiv's abstract page wherever the title goes elsewhere (the host's
+ *  reader); where the title goes to that page itself, and for a DOI, whose page the title opens, the identifier is text: two
+ *  links side by side to one address help nobody */
+export function metaOf(c: Cite, paperAddress?: (id: string) => string): CardMeta {
+  const href = paperHref(c, paperAddress)
+  const abs = c.arxiv ? arxivAbstract(c.arxiv) : null
+  return { title: c.title, href, ...quietOf(c), idHref: abs !== href ? abs : null, abstract: c.abstract }
+}
 
 /** the title's lines at most [approved, D §3.3]: on the card, and in the sheet */
 const TITLE_LINES = { card: 2, sheet: 3 } as const
@@ -269,19 +276,27 @@ function metaCard(
   const rest = document.createElement('span')
   rest.className = 'axt-pv-rest'
   if (m.id && m.rest.endsWith(m.id)) {
-    const id = document.createElement('span')
+    // (a link to arXiv's abstract page where it has one, in the sheet too, its name what it shows; else text)
+    const id = document.createElement(m.idHref ? 'a' : 'span')
     id.className = 'axt-pv-aid'
     id.textContent = m.id
+    if (m.idHref && id instanceof HTMLAnchorElement) {
+      id.href = m.idHref
+      id.target = '_blank'
+      id.rel = 'noopener noreferrer'
+      opens(id, m.idHref, o.open)
+    }
     rest.append(document.createTextNode(m.rest.slice(0, m.rest.length - m.id.length)), id)
   } else rest.textContent = m.rest
   by.append(au, rest)
   head.append(title, by)
   el.append(head)
-  // (a double click on the identifier selects it whole, arXiv:1607.06450, not the platform's word under the pointer: the
-  // prototype's one override of the platform, D §3.4)
+  // (a double click on an identifier that is text selects it whole, arXiv:1607.06450, not the platform's word under the pointer:
+  // the prototype's one override of the platform, D §3.4; on an identifier that is a link the first click has opened it, and a
+  // drag from beside it selects it)
   el.addEventListener('dblclick', (e) => {
     const id = (e.target as Element | null)?.closest?.('.axt-pv-aid')
-    if (!id) return
+    if (!id || id instanceof HTMLAnchorElement) return
     const range = document.createRange()
     range.selectNodeContents(id)
     const sel = document.getSelection()

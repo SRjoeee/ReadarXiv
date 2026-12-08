@@ -27,7 +27,7 @@
 import { ArrowUpRight } from 'lucide'
 import { type RefObject, useId, useLayoutEffect, useRef } from 'react'
 import { R, S, Icon, type Tip, useTip } from '@readarxiv/ui'
-import { ARXIV_ORIGIN, linkable } from './links.ts'
+import { arxivAbstract, linkable } from './links.ts'
 import type { LinkSurface, Slots } from './parts.tsx'
 
 interface LinkProps {
@@ -58,7 +58,7 @@ function Arxiv({ id, linkId, observer, host, tip }: LinkProps & { host?: LinkSur
         {...host}
         id={`${linkId}-id`}
         data-arxiv
-        href={linkable(`${ARXIV_ORIGIN}/abs/${id}`) ?? undefined}
+        href={linkable(arxivAbstract(id)) ?? undefined}
         target="_blank"
         rel="noopener noreferrer"
         className="arxiv-id"

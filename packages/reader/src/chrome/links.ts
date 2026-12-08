@@ -5,6 +5,9 @@
 
 /** arXiv's origin, every link to arXiv's pages and files the chrome draws */
 export const ARXIV_ORIGIN = 'https://arxiv.org'
+/** arXiv's abstract page of a paper, wherever the reader links to it: the bar's id, a cited paper's identifier on its card,
+ *  and the card's title where the host has no reader of it (PDF-READER §6.1, §20.8) */
+export const arxivAbstract = (id: string): string => `${ARXIV_ORIGIN}/abs/${id}`
 const LOOPBACK: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]'])
 /** the page's own schemes: a website's, a test host's, the extension's pages */
 const OWN = /^(https?|chrome-extension):$/

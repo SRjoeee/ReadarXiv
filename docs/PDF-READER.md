@@ -15890,8 +15890,9 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   and on a right page not laid, `Page.links`' fifth member on a laid one), its bottom at least its line's foot under a raised
   number; moving along the bracket swaps its content in place, with no motion.
 - **The card** (`card.ts`, `reference-text.ts`): where the citation file ties a cited paper to the reference (§20.8), its
-  title (the card's one link, ending in its ↗, where the paper has an address), its quiet line (authors · year · the
-  identifier) and its whole abstract in the scroller below; else (phase 1's card) the reference's own text in English (format's
+  title (a link, ending in the card's one ↗, where the paper has an address), its quiet line (authors · year · the
+  identifier, an arXiv id a link to arXiv's abstract page where the title goes to the host's reader) and its whole abstract in
+  the scroller below; else (phase 1's card) the reference's own text in English (format's
   `referenceText`: its unit's text pieces, each element by its copy text as the part states it, never its TeX source; an
   element of none counted), 12.5 px / 1.5 in the reading ink, seven lines in view and the rest scrolling, each end fading by the
   scroll's position (20 px), a Tab stop only where it scrolls, giving way to the room down to three lines; its search link at
@@ -16340,7 +16341,7 @@ a card is never swapped by the file's late arrival, and the next show of the lin
 |---|---|---|
 | none named, not in hand by the wait, or one that does not read | — | §20.7's: the reference's own text |
 | in hand | absent | §20.7's |
-| in hand | present, with an abstract | the title (the one link, ending in its ↗), the quiet line, the abstract in the scroller (seven lines, the rest scrolling, the fade) |
+| in hand | present, with an abstract | the title (a link, ending in the card's one ↗), the quiet line (an arXiv id the card's second link, below), the abstract in the scroller (seven lines, the rest scrolling, the fade) |
 | in hand | present, no abstract | the title and the quiet line alone |
 | in hand | present, neither an arXiv id nor a DOI | the title as plain text (no ↗, no link), the quiet line authors · year, the abstract |
 
@@ -16349,13 +16350,36 @@ ellipsis before its ↗ where it is longer (the approved prototype's way: CSS's 
 is then the link's accessible name); 2 px; the quiet line, 12 px / 1.35 in the second ink, one line, tabular figures, its
 authors' side giving way with an ellipsis, the year and the identifier never cut (`Ba, Kiros, Hinton · 2016 ·
 arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
-on the identifier selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
+on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
 (`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
 are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
 absolute address: the website's `/abs/<id>` on its own origin, the extension's arXiv PDF page with `#readarxiv`; a host that
 gives none, arXiv's abstract page), or to
 a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is
-described by the abstract where there is one, else by the quiet line. The narrow sheet's first and filled button for a cite
+described by the abstract where there is one, else by the quiet line.
+
+**The identifier's link** (the owner's request of 2026-12-09: the arXiv id on the card opens arXiv's abstract page, as the
+bar's arXiv id after the paper's title does, §6.1). An arXiv id in the quiet line is the card's second link, to arXiv's
+abstract page of that paper, wherever the title goes elsewhere: both hosts give a reader, so on both it is a link, on the card
+and in the sheet. Where the title goes to that page itself (a host with no reader) the identifier stays text, and so does a
+DOI, whose page the title opens: two links side by side to one address help nobody. One statement of arXiv's abstract address
+serves the bar's id, this link and the title's fallback (`chrome/links.ts` `arxivAbstract`). It opens as the card's links do,
+through the reader's opener in a new tab, a middle click too; a double click on any of the card's links opens once (every
+engine sends click, click, dblclick, and the second click, `detail` 2, opens nothing). At rest it is the line's text: its ink,
+size and weight, no underline, every glyph where it was (the harness's `cites:` checks: the line's boxes, dress and pixels equal
+to the text identifier's, at the card's width and where the authors give way; the card's shot equal to the base's to the
+pixel, light and dark). Under the pointer and the keyboard's focus it takes the card's ink, as the bar's id takes the bar's, the
+card's underline under the pointer and the card's ring under the focus; no glyph, no fill, no motion (the line has no room to
+give and the card has one ↗, the title's); the link's cursor over it. The line clips across alone (`overflow: clip visible`), 4
+px past its content's end, so that the ring is whole above, below and after the identifier where the authors are cut and it
+ends the line; its content box, and every glyph, where they were. In the sheet a finger's target is 24 px tall (a pseudo-element,
+its ink unmoved; nothing else there to touch, the title being text in the sheet). It is a Tab stop after the title, named by
+what it shows. The double click's override is not armed on it (the first click has opened the page). To copy it, a drag from
+beside it (from just past its end back across it selects exactly the identifier; from the year across it, the year with it);
+a drag that starts on it drags the link, as every link does in Chromium, WebKit and Firefox (a link made undraggable selected
+nothing in Chromium and WebKit and opened on the release); the browser's menu copies its address.
+
+The narrow sheet's first and filled button for a cite
 with an address is UI.md S-R-35 (it opens where the title goes; the title is text there), the go-to button last. An arXiv
 abstract or PDF address in the reference list whose reference's cite has that id previews that card (the address's id read
 by equality with the cite's, `/abs/<id>`, `/pdf/<id>`, read as the rule reads an id in an address: its escapes decoded once,

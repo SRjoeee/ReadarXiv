@@ -140,6 +140,45 @@ describe('the keyboard', () => {
     t.key('Tab')
     expect(document.activeElement).toBe(t.b)
   })
+  it('with a host’s reader: Tab from the link reaches the title, then the identifier, then the abstract, then the next link', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('axt-pv-text') ? 400 : 0
+    })
+    const t = setUp(() => {
+      const c = cardOf({
+        text: 'J. Ba. Quiet rooms. 2016.',
+        search: null,
+        meta: metaOf(
+          {
+            unit: 'a'.repeat(64),
+            title: 'Quiet Rooms',
+            authors: ['Ba'],
+            count: 1,
+            year: 2016,
+            arxiv: '1607.06450',
+            doi: null,
+            abstract: 'An abstract of our own, long enough to scroll.',
+            from: ['s2', 's2', 's2', 's2'],
+            by: 'id',
+          },
+          (id) => `https://example.org/abs/${id}`,
+        ),
+        words,
+      })
+      return { el: c.el, kind: 'card', label: 'Reference 1', described: c.described, fit: c.fit }
+    })
+    t.a.focus()
+    await t.pass(280)
+    const pv = t.shown()!
+    t.key('Tab')
+    expect(document.activeElement).toBe(pv.querySelector('a.axt-pv-title'))
+    t.key('Tab')
+    expect(document.activeElement).toBe(pv.querySelector('a.axt-pv-aid'))
+    t.key('Tab')
+    expect(document.activeElement).toBe(pv.querySelector('.axt-pv-text'))
+    t.key('Tab')
+    expect(document.activeElement).toBe(t.b)
+  })
   it('Tab to a link shows its preview; Tab into, through and past it; Shift+Tab back to the link', async () => {
     const t = setUp()
     t.a.focus()
