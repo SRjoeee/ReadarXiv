@@ -19,9 +19,9 @@ export { memberOf }
 /** the search's query at most, characters [start], cut at a word */
 export const QUERY_MAX = 300
 
-/** a reference's text in a page's part, its label apart, and how many of its elements stated no text; null where the part places
- *  no member of the unit */
-export function referenceText(unit: Unit, part: Part): { text: string; label: string | null; lost: number } | null {
+/** a reference's text in a page's part, its label apart, how many of its elements stated no text, and where each of its pieces
+ *  stands in it (its links' words); null where the part places no member of the unit */
+export function referenceText(unit: Unit, part: Part): ReturnType<typeof textOf> {
   const m = memberOf(part, unit.id)
   return m ? textOf(unit, [m]) : null
 }

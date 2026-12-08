@@ -28,7 +28,8 @@ import {
   urlCopyOf,
 } from './facts.ts'
 import { frameOf, frameUnder, type PaintedFrame } from './frames.ts'
-import { groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
+import { groupEdgesOf, groupRulesOf } from './group-rules.ts'
+import { groupLettersOf, groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
 import { groupStyleOf as commandStyleOf } from './ink.ts'
 import { type CutLine, cutLines, isInk, lineSize, r2 } from './lines.ts'
 import type { Owned } from './ownership.ts'
@@ -281,6 +282,8 @@ export function lineGeometry(w: Work, owned: Owned): void {
     // (the fill and the face TeX set its text in, group by group, and its base: readGroupStyle, off its level text's glyphs in
     // stream order; a unit TeX set turned is read off its turned glyphs, in turned-frames.ts, by the same reading)
     readGroupStyle(w, mem, unit, [...mem.text].sort((x, y) => x - y).map(gA), caps.small)
+    // (and the lines TeX drew under or through its groups' text, on its level lines alone: group-rules.ts)
+    readGroupRules(w, mem, unit)
     // (a babel name's own text, its counter aside: S.names leaves it the original's where the target's word is it already, and
     // sets the counter after the target's word)
     if (mem.name !== undefined) {
@@ -1137,6 +1140,39 @@ function roomOf(
 }
 
 /**
+ * The lines TeX drew under or through a member's groups (group-rules.ts groupRulesOf: ulem's `\\uline`, `\\sout`, the
+ * kernel's `\\underline`, a paper's macro around one), read off its level text's glyphs on A in stream order and the painted
+ * boxes its text claims (Member.textBoxes: the rules on its own lines, erased with it), stated on the group (`spanRules`,
+ * SpanAt.rules) for the typesetter to draw under its translation. None on a figure text, and none on a member TeX set
+ * turned (its glyphs no level line's)
+ */
+function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null | undefined): void {
+  delete mem.spanRules
+  // (none in a table's cell: a rule under its text may be the table's, as wide as its text where that sets the column's width
+  // (2511.08198v1 p17, `\makecell{… \\ \Xhline{0.1pt}\textbf{…}}`), and the reading cannot tell the two apart)
+  if (!unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.textBoxes.length || !mem.text.length)
+    return
+  if (!(unit.spans ?? []).length && !hasSpan(unit.content)) return
+  const { gA, pageA, inkA } = w.ix
+  const order = [...mem.text].sort((x, y) => x - y)
+  const glyphs = order.map((a) => {
+    const g = gA(a)
+    return { u: g.u, page: pageA[a] as number, x0: g.x0, x1: g.x1, y: g.y, size: g.size, base: g.base, fill: g.fill }
+  })
+  const classOf = new Map(unit.classes ?? [])
+  const textOf = (el: Extract<Piece, { t: 'el' }>) => classOf.get(el.id)?.text
+  const { groups } = groupLettersOf(unit.content, glyphs, textOf)
+  const boxes = mem.textBoxes.map(([ap, ai]) => {
+    const b = inkA.pages[ap - 1]!.boxes
+    return [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!] as const
+  })
+  const rules = groupRulesOf(groups, glyphs, boxes, groupEdgesOf(unit.content, textOf))
+  if (rules.length) mem.spanRules = rules
+}
+/** whether a unit's content holds a group */
+const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 'span')
+
+/**
  * The fill and the face TeX set a member's text in, group by group (group-style.ts): a group's fill where it is not the fill
  * around it, a link's that hyperref colours, and the face of a group whose command names none where it is not the face
  * around it, stated for the typesetter to draw its translation in; and where a group or a switch's run is set apart so, the
@@ -1206,6 +1242,7 @@ export function readGroupStyle(
     else delete mem.style.fill
   }
   if (g.face.groups.length) mem.spanFaces = g.face.groups
+  if (g.face.named.length) mem.spanNamed = g.face.named
   if (g.face.several.length) mem.spanSeveral = [...(mem.spanSeveral ?? []), ...g.face.several]
   if (g.face.own) {
     if (g.face.own.bold) mem.style.bold = 1

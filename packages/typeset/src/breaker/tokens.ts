@@ -19,7 +19,7 @@
 // - `cls2`: each piece's class ← El.kind; `spacedSource`: the source writes CJK with spaces between ← a unit fact
 // - `faces`: B.faces' answers (faceOf over the role table and the paper's family) and whether a face has small capitals
 // - `P`: the rule set's fields resolved for the target (Rules.breaking, Rules.fit); `designs`: the paper's
-import type { KnownElKind } from '@readarxiv/format'
+import { type KnownElKind, TYPEWRITER, texTyped } from '@readarxiv/format'
 import { isLetterOrDigit } from '@readarxiv/text'
 import { cjkLeadRe, clustersOf, fullWidthPunctOf, kinsokuOf, keptPair, markOf, noStart, SPACELESS } from './script.ts'
 import { drawnText, plainTracker, shown, type TextPiece, transformMap } from './text.ts'
@@ -41,8 +41,14 @@ export type TStyle = {
   link?: unknown
   upper?: boolean
   fill?: number
+  /** the lines TeX drew under or through the group it is set in (SpanAt.rules): the group's id, and each line's offset below
+   *  the baseline and thickness in ems of the group's size, drawn under its run on every line it is laid on (emit/display.ts
+   *  displayRules) */
+  rules?: TRules
   [more: string]: unknown
 }
+/** a group's lines, as a style carries them (TStyle.rules) */
+export type TRules = { id: unknown; em: [offset: number, thickness: number][] }
 /** a face as B.faces gives it (faces.ts faceOf, by the role table) */
 export type Face = {
   family: string
@@ -89,6 +95,8 @@ export type Token = {
   /** a crop set inside a link group (\href, \url, \hyperlink, \hyperref): the group's id, as a text token's `st.link` states
    *  it, so that the group's drawing holds its elements drawn as crops (lay/links.ts, emit/links.ts placePair) */
   link?: unknown
+  /** a crop set inside a group TeX drew lines under or through, as a text token's `st.rules` states them: the line runs under it */
+  rules?: TRules
   cw?: number
   sup?: true
   ph?: string
@@ -244,7 +252,8 @@ const normalOf = (s: TStyle, d: Designs): TStyle => ({
 /** the style commands, each with what it sets: latex.ltx's \textbf, \bfseries, \textmd, \mdseries, \emph,
  *  \em, \textit, \itshape, \textsl, \slshape, \textup, \upshape, \textsc, \scshape, \texttt, \ttfamily, \textsf, \sffamily,
  *  \textrm, \rmfamily; article.cls's \bf, \it, \sl, \sc, \tt, \sf, \rm; fontmath.ltx's \mathbf and \mathit; amsbsy.sty's
- *  \boldsymbol; url.sty's \url and \path; listings.sty's \lstinline; and \code, a paper's own (its cases the rule ledger's).
+ *  \boldsymbol; url.sty's \url and \path; listings.sty's \lstinline; and \code, a paper's own (its cases the rule ledger's): the
+ *  typewriter ones as format's TYPEWRITER names them (the old \tt before them, which sets the normal face first).
  *  The old ones are LaTeX's own: article.cls's \DeclareOldFontCommand{\bf}{\normalfont\bfseries}{\mathbf}, and \it, \sl, \sc,
  *  \tt, \sf, \rm alike, \normalfont first (normalOf), then their one series, shape or family, never added to the face around
  *  them (`\emph{\bf …}` is bold upright, `{\it …}` in bold text medium italic: 2610.19282v1's captions were drawn bold italic) */
@@ -261,7 +270,7 @@ const STYLE_CMDS: [RegExp, (s: TStyle, d: Designs) => TStyle][] = [
   [/^\\(?:textit|itshape|textsl|slshape|mathit)\b/, (s) => ({ ...s, italic: true })],
   [/^\\(?:textup|upshape)\b/, (s) => ({ ...s, italic: false })],
   [/^\\(?:textsc|scshape)\b/, (s) => ({ ...s, caps: true })],
-  [/^\\(?:texttt|ttfamily|url|path|code|lstinline)\b/, (s, d) => ({ ...s, fam: 'mono', design: d.mono })],
+  [TYPEWRITER, (s, d) => ({ ...s, fam: 'mono', design: d.mono })],
   [/^\\(?:textsf|sffamily)\b/, (s, d) => ({ ...s, fam: 'sans', design: d.sans })],
   [/^\\(?:textrm|rmfamily)\b/, (s, d) => ({ ...s, fam: 'serif', design: d.serif })],
   [/^\\(?:textnormal|normalfont)\b/, normalOf],
@@ -270,15 +279,19 @@ const applyCmd = (src: string | undefined, s: TStyle, d: Designs): TStyle | null
   for (const [re, f] of STYLE_CMDS) if (re.test(src as string)) return f(s, d)
   return null
 }
-/** what a group's open sets: its command's style (applyCmd), else the face TeX set it in where its part states one (a paper's
- *  macro, `\topic{…}` setting `{\bf #1.}`: SpanAt.style, read off its glyphs), else nothing */
+/** what a group's open sets: its command's style (applyCmd, latex.ltx's meaning of the name), else the face TeX set it in
+ *  where its part states one (a paper's macro, `\topic{…}` setting `{\bf #1.}`: SpanAt.style, read off its glyphs), else
+ *  nothing; and where its part states its glyphs are not set in the face its name sets (SpanAt.face: ulem.sty's `\emph`,
+ *  upright), the stated role, weight and slant INSTEAD of what the name sets of them, never on top of it (a stated italic
+ *  turned again by `\emph`'s toggle is upright), what the statement does not carry (small capitals) the name's */
 const openStyle = (p: Extract<V0Piece, { t: 'open' }>, s: TStyle, d: Designs): TStyle | null => {
   const named = applyCmd(p.src, s, d)
-  if (named || !p.face) return named
+  if (!p.face || (named && !p.face.instead)) return named
   const f = p.face
-  const fam = s.fam ?? 'serif'
+  const at = named ?? s
+  const fam = at.fam ?? 'serif'
   return {
-    ...s,
+    ...at,
     bold: !!f.bold,
     italic: !!f.slant,
     ...(f.role !== fam ? { fam: f.role, design: d[f.role] } : {}),
@@ -919,12 +932,11 @@ export function tokens(i: TokensInput): Tokens {
         afterRunin = false
         s = runinGap(s)
       }
-      const text = s
-        .replace(/\n/g, ' ')
-        .replace(/---/g, '—')
-        .replace(/--/g, '–')
-        .replace(/``/g, '“')
-        .replace(/''/g, '”')
+      // (TeX's typed marks as its roman font sets them, format's texTyped: a row's text is a reply that may echo TeX's source,
+      // its ligatures read (`` '' -- --- !` ?`), its single ` and ' its own; a source's text the whole table; none in the
+      // typewriter face, which sets none of them)
+      const line = s.replace(/\n/g, ' ')
+      const text = style().fam === 'mono' ? line : texTyped(line, !(p as TextPiece).tr)
       const sm = at
         ? sh === raw
           ? true
@@ -964,8 +976,16 @@ export function tokens(i: TokensInput): Tokens {
         of = resolved.orig?.size
       const rel = size! > 0 && of! > 0 ? { rel: size! / of! } : {}
       const run = colourRun(k, p)
-      if (mstack.length) mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link })
-      stack.push({ ...(next ?? style()), ...rel, ...run, ...link })
+      // (the lines TeX drew under or through its text, in ems of its size on A: its stated size, else the size of the group
+      // around it)
+      const at = size! > 0 ? size! : (style().rel ?? 1) * of!
+      const ruled =
+        p.rules?.length && at > 0
+          ? { rules: { id: p.id, em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]) } }
+          : {}
+      if (mstack.length)
+        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled })
+      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled })
       return
     }
     if (p.t === 'close') {
@@ -1072,8 +1092,15 @@ export function tokens(i: TokensInput): Tokens {
           (tokens.length > 0 && !lastIsSpace() && (!!r.mark || !(n === 0 && ecglue)))
         if (n === 0) noBreakNext = false
         const c = q.crop as number[]
-        const link = style().link
-        tokens.push({ crop: q, cw: c[2]! - c[0]!, glue, w100: 0, ...(link !== undefined ? { link } : {}) })
+        const { link, rules } = style()
+        tokens.push({
+          crop: q,
+          cw: c[2]! - c[0]!,
+          glue,
+          w100: 0,
+          ...(link !== undefined ? { link } : {}),
+          ...(rules !== undefined ? { rules } : {}),
+        })
       }
       return
     }

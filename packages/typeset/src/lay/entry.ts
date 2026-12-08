@@ -906,6 +906,7 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       // (what became of the paragraph points its part states, where it is laid: unit/breaks.ts paraPieces)
       ...(st === 'laid' && read.get(m.ord)?.paras ? { paras: read.get(m.ord)!.paras! } : {}),
       lines,
+      ...(st === 'laid' && x?.rules ? { rules: x.rules } : {}),
       lit:
         st === 'laid'
           ? litLaid(m, page, layout, {

@@ -118,6 +118,49 @@ export const DECLARATION_WORDS = Object.freeze([
   'sloppy',
   'fussy',
 ])
+/** the control words of no argument besides DECLARATION_WORDS whose placeholder the marking gives no mark (marks.ts
+ *  INVISIBLE, through latex-front.ts NO_ARG_COMMANDS): TeX's and LaTeX's paragraph starts and spaces (\noindent, \indent,
+ *  \leavevmode, \relax, \ignorespaces, \unskip, \nobreak, \allowbreak, \newline; \smallskip, \medskip, \bigskip, \quad,
+ *  \qquad, \enspace, \thinspace, \hfill, \vfill, \hfil, \vfil, \newblock and IEEEtran.bst's interword spacing), the page's
+ *  (\clearpage, \newpage, \cleardoublepage), the title's and the appendix's (\maketitle, \appendix), the rules between a
+ *  table's rows (\hline, booktabs' \toprule, \midrule, \bottomrule), array.sty's \arraybackslash and the prefix \protect.
+ *  An ink statement: whether a command takes an argument is tex-args.ts's */
+export const MARKLESS_WORDS = Object.freeze([
+  'noindent',
+  'indent',
+  'smallskip',
+  'medskip',
+  'bigskip',
+  'newblock',
+  'BIBentryALTinterwordspacing',
+  'BIBentrySTDinterwordspacing',
+  'hfill',
+  'vfill',
+  'hfil',
+  'vfil',
+  'newline',
+  'clearpage',
+  'newpage',
+  'cleardoublepage',
+  'maketitle',
+  'appendix',
+  'toprule',
+  'midrule',
+  'bottomrule',
+  'hline',
+  'arraybackslash',
+  'protect',
+  'relax',
+  'leavevmode',
+  'quad',
+  'qquad',
+  'enspace',
+  'thinspace',
+  'nobreak',
+  'allowbreak',
+  'ignorespaces',
+  'unskip',
+])
 /** control words whose argument is a key, written to an auxiliary file (a whatsit, no ink): LaTeX's \label{…} (cleveref's
  *  optional type before it) and \index{…} */
 export const AUX_WORDS = Object.freeze(['label', 'index'])
@@ -178,7 +221,12 @@ export const SPACE_SYMBOLS = Object.freeze(['~', '\\ ', '\\,', '\\:', '\\;', '\\
 /** control words with no argument that are spaces: LaTeX's \enspace, \quad, \qquad, \thinspace and \nobreakspace */
 export const SPACE_WORDS = Object.freeze(['enspace', 'quad', 'qquad', 'thinspace', 'nobreakspace'])
 /** control words whose argument is the space's length: LaTeX's \hspace{…}, starred or not */
-const SPACE_LENGTHS = Object.freeze(['hspace'])
+export const SPACE_LENGTHS = Object.freeze(['hspace'])
+/** vertical space and nothing else, glue between lines, no ink: latex.ltx's \smallskip, \medskip and \bigskip (each
+ *  `\vspace\…skipamount`), and those whose argument is the space's length, \vspace{…} (a \vskip, in a paragraph a \vadjust of one
+ *  after its line) and \addvspace{…} (a \vskip) */
+export const VSPACE_WORDS = Object.freeze(['smallskip', 'medskip', 'bigskip'])
+export const VSPACE_LENGTHS = Object.freeze(['vspace', 'addvspace'])
 /** the spaces of negative width among SPACE_SYMBOLS: what takes room away is no gap a space of the wire's or the layer's fills */
 export const NEGATIVE_SPACES = Object.freeze(['\\!'])
 /** a control symbol that is a space in math alone: amsmath's `\>` (\medspace); in text it is the tabbing environment's tab */

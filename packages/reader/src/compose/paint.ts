@@ -117,6 +117,16 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
         text.append(span)
       }
     }
+    // (the lines TeX drew under or through a group's text, each a rectangle under its translation's run, in its text's fill)
+    for (const [x0, y0, x1, y1, fill] of m.rules ?? []) {
+      const r = document.createElementNS(SVG, 'rect')
+      r.setAttribute('x', String(X(x0)))
+      r.setAttribute('y', String(Y(y1)))
+      r.setAttribute('width', String(n2(x1 - x0)))
+      r.setAttribute('height', String(n4(y1 - y0)))
+      if (fill !== undefined) r.setAttribute('fill', `#${fill.toString(16).padStart(6, '0')}`)
+      g.append(r)
+    }
     svg.append(g)
   }
   return svg

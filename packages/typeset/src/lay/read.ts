@@ -107,13 +107,27 @@ export function rowPieces(m: Placed, content: readonly OutPiece[]): V0Piece[] {
         out.push(e?.nested ? { t: 'nested', k: Number(p.id) } : { t: 'ph', src: srcOfEl(p.id, e), k: Number(p.id) })
       } else {
         const id = Number(p.id)
-        // (the face TeX set it in, where its command names no style the rules know, and the size TeX set it at, where it is not
-        // the size it is drawn at by default: SpanAt.style)
-        const st = spans.get(p.id)?.style
-        const face = st ? { face: { role: st.role, bold: st.bold, slant: st.slant, size: st.size } } : {}
+        // (the face TeX set it in, where its command names no style the rules know or where its glyphs are not set in the one
+        // its name sets (SpanAt.face, taken instead of the name's), and the size TeX set it at, where it is not the size it is
+        // drawn at by default: SpanAt.style)
+        const sp = spans.get(p.id)
+        const st = sp?.style
+        const face = st
+          ? {
+              face: {
+                role: st.role,
+                bold: st.bold,
+                slant: st.slant,
+                size: st.size,
+                ...(sp?.face ? { instead: true as const } : {}),
+              },
+            }
+          : {}
         // (a title its source sets in the line with no mark after it: SpanAt.runin, tokens.ts sets the separation after it)
         const runin = spans.get(p.id)?.runin ? { runin: true as const } : {}
-        out.push({ t: 'open', src: srcOfSpan(spans.get(p.id)), id, k: id, ...face, ...runin })
+        // (the lines TeX drew under or through its text, SpanAt.rules)
+        const rules = sp?.rules?.length ? { rules: sp.rules } : {}
+        out.push({ t: 'open', src: srcOfSpan(spans.get(p.id)), id, k: id, ...face, ...runin, ...rules })
         walk(p.content)
         out.push({ t: 'close', src: '}', id })
       }

@@ -3,7 +3,7 @@
 // a line on it), filled over the members with a line there in stream order (L10, S.fill.page's pass); the table groups
 // settled (L11, S.table.settle: a cell unfit withheld alone, its group whole where it spans); the page's members as drawn
 // (D.display). Pure: the flows are laid anew on each call, nothing is kept between calls.
-import { type DisplayLine, displayLines } from '../emit/display.ts'
+import { type DisplayLine, type DrawnRule, displayLines, displayRules } from '../emit/display.ts'
 import type { PageRules } from '../shared/fill-page.ts'
 import { fillPass, type PassUnit } from '../shared/fill-pass.ts'
 import type { FillTarget } from '../shared/fill-target.ts'
@@ -26,6 +26,8 @@ export type PageMember = {
   evened?: { by: EvenKnob[]; lines: number }
   tie?: { scale: number; by: number }
   lines: DisplayLine[]
+  /** the lines TeX drew under or through its groups' text, drawn under their translation (D.displayRules), where it has any */
+  rules?: DrawnRule[]
   /** the unit as its lay and its fill left it (the gate's dump reads it) */
   lay?: PassUnit
   /** why its flow's lay threw, where it did (state 'error') */
@@ -417,6 +419,7 @@ function layPageOnce(
         })
       const over = L ? pastBottom(L, x.unit!.blocks) : 0
       const ev = x.unit?.evened
+      const rules = L ? displayRules(L, page) : []
       return {
         ord: x.m.ord,
         state: x.unit ? 'laid' : x.state === 'laid' ? 'cells' : x.state,
@@ -433,6 +436,7 @@ function layPageOnce(
           : {}),
         ...(ev ? { evened: { by: [...ev.by], lines: ev.lines.find(([q]) => q === page)?.[1] ?? 0 } } : {}),
         lines: L ? displayLines(L, page) : [],
+        ...(rules.length ? { rules } : {}),
         ...(x.unit ? { lay: x.unit } : {}),
         ...(x.error ? { error: x.error } : {}),
         slots,

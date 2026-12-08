@@ -12,7 +12,7 @@
 // specifier: the TeX page's host runs it in a browser.
 import { whyText } from '../instrument/format.ts'
 import { isMemoryError } from '../memory.ts'
-import { lastTexLog, latin1, latin1Bytes, texText } from '../source/latex-front.ts'
+import { jobName, lastTexLog, latin1, latin1Bytes, texText } from '../source/latex-front.ts'
 import { texErrors, unitsAtErrors } from './tex-errors.ts'
 import { END_TEX } from './tex.ts'
 import { duplicatesIn, MARK_CS, withoutOurMarks } from '../marks/marks.ts'
@@ -629,11 +629,16 @@ export function contextUnits(
 
 /** the unmarked original: the paper's own files, its main one with graphicx's draft (the marked original's frames, which
  *  set no other place) and END_TEX (AXT-END, by which a compile ran through: live.ts ranThrough) on one line before its
- *  first, nothing else of ours */
-export const unmarkedFiles = (paper: GuardPaper): Map<string, Uint8Array> =>
-  new Map([
-    [
-      paper.project.main,
-      latin1Bytes(`\\PassOptionsToPackage{draft}{graphicx}${END_TEX}${latin1(paper.fsys.read(paper.project.main)!)}`),
-    ],
+ *  first, nothing else of ours; and the job's .bbl where the paper holds one, shipped or made (PDF-READER §19.13: a .bbl the
+ *  compile makes is a shipped one). Every request after the bibliography's pass asks no bibliography step, so a made .bbl, which
+ *  the host's package lacks, reaches TeX only in the files a request carries; a shipped one is the host's own bytes */
+export const unmarkedFiles = (paper: GuardPaper): Map<string, Uint8Array> => {
+  const { main } = paper.project,
+    bbl = `${jobName(main)}.bbl`,
+    bytes = paper.fsys.read(bbl)
+  const out = new Map([
+    [main, latin1Bytes(`\\PassOptionsToPackage{draft}{graphicx}${END_TEX}${latin1(paper.fsys.read(main)!)}`)],
   ])
+  if (bytes) out.set(bbl, bytes)
+  return out
+}

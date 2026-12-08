@@ -496,60 +496,253 @@ function inside(t: [number, number], p: number, q: number): boolean {
   }
   return true
 }
-/** whether a fill's region holds a box on the page whole (x0, y0, x1, y1, of some area): the region a path PDF.js gives encloses
- *  under matrix `m` (constructPath's data: 0 moveTo, 1 lineTo, 2 and 3 curves, 4 closePath; each subpath closed, as a fill
- *  closes it), by the nonzero rule or the even-odd one. Held where no edge of the region passes inside the box and the box's middle
- *  is inside the region: the region's edges then leave the box whole on one side of them. A straight edge is read exactly; a curve
- *  by the box of its points and control points, which holds the curve (a Bézier curve lies in its control points' hull): a box a
- *  curve's control box meets is not held, whether the curve passes clear of it or not, and one clear of every such box is
- *  inside or outside alike by the curve or by its chord, which the middle's count reads. A path of no reading holds nothing */
-function holdsWhole(
-  m: Matrix,
-  path: unknown,
-  evenOdd: boolean,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): boolean {
+/** the numbers a fill's prepared region keeps of each of its pieces (fillRegion): its kind (0 a straight edge, 1 a curve), the
+ *  edge's ends or the curve's chord's (ax, ay, bx, by) and the box that decides what it meets (the edge's own; the curve's points'
+ *  and control points', which holds the curve) */
+const PIECE = 9
+/** a region of at most this many pieces is read whole for every box; past it, from its second box on, by the cells of its grid */
+const REGION_LINEAR = 32
+/** the cells of a region's grid across and up at most (the square root of its pieces, below it) */
+const REGION_GRID = 256
+/** the cells a piece's box may meet and be kept in each of them; a piece whose box meets more is in the list every box reads */
+const REGION_CELLS = 8
+/** a fill's region, prepared once (fillRegion): `holds` the test of one box, `read` the path's numbers the preparation read and
+ *  `last` the pieces and cells the last test visited, the steps each costs the walk */
+export interface FillRegion {
+  holds(x0: number, y0: number, x1: number, y1: number): boolean
+  readonly read: number
+  last: number
+}
+/**
+ * The region a path PDF.js gives encloses under matrix `m` (constructPath's data: 0 moveTo, 1 lineTo, 2 and 3 curves, 4 closePath;
+ * each subpath closed, as a fill closes it), by the nonzero rule or the even-odd one, prepared once for the boxes a cover tests:
+ * `holds(x0, y0, x1, y1)` whether it holds a box on the page (of some area) whole. Held where no edge of the region passes inside
+ * the box and the box's middle is inside the region: the region's edges then leave the box whole on one side of them. A straight
+ * edge is read exactly; a curve by the box of its points and control points, which holds the curve (a Bézier curve lies in its
+ * control points' hull): a box a curve's control box meets is not held, whether the curve passes clear of it or not, and one clear
+ * of every such box is inside or outside alike by the curve or by its chord, which the middle's count reads. A path of no reading
+ * holds nothing.
+ * The answer is the one test's whatever the path's size; its cost is not. The path is read once into its pieces (an edge, a
+ * curve), each in the page's space as the test reads it; a region of more than REGION_LINEAR pieces keeps them, from its second
+ * box on, by the cells of a grid over their boxes, and a box's test reads only the pieces that can decide it: those whose box
+ * meets the cells about the box (an edge that passes inside it lies there), and those that cross the level line through its
+ * middle in the cells of that line's row on the side of fewer cells (each subpath closed, the crossings of a line by its edges
+ * going up and down are as many: the winding to one side is the other's, turned). Where the test's arithmetic could stand a
+ * rounding past a piece's own box, the cells read reach 1e-9 of the coordinates' size past the box. Each glyph's test reading
+ * the whole path, a figure's fill of 154,688 numbers over a page's glyphs took the walk past STEPS_MAX and the page was capped
+ * (2611.26863v1 p1; PDF-READER §18.98)
+ */
+export function fillRegion(m: Matrix, path: unknown, evenOdd: boolean): FillRegion {
   const data = pathOf(path)
-  if (!data || !(x1 > x0 && y1 > y0)) return false
-  const cx = (x0 + x1) / 2,
-    cy = (y0 + y1) / 2
-  // (the region's winding about the box's middle: each edge crossing the level line through it to its right, up +1, down -1)
-  let wind = 0
-  const cross = (ax: number, ay: number, bx: number, by: number): void => {
-    if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) {
-      if (ax + ((cy - ay) / (by - ay)) * (bx - ax) > cx) wind += by > ay ? 1 : -1
-    }
+  const P = data ? piecesOf(m, data) : null
+  const n = P ? P.length / PIECE : 0
+  let asked = 0
+  // (the grid, made at the second box: its cells' pieces in one list by cell (`at` its starts), and the pieces of many cells)
+  let grid: RegionGrid | null = null
+  let seen: Uint32Array | null = null,
+    stamp = 0
+  const region: FillRegion = {
+    read: data?.length ?? 0,
+    last: 0,
+    holds(x0, y0, x1, y1) {
+      region.last = 0
+      if (!P || !(x1 > x0 && y1 > y0)) return false
+      const cx = (x0 + x1) / 2,
+        cy = (y0 + y1) / 2
+      /** whether piece j meets the box: an edge that passes inside it, a curve whose control box meets it */
+      const meets = (j: number): boolean => {
+        const o = j * PIECE
+        return P[o] === 0
+          ? entersBox(P[o + 1]!, P[o + 2]!, P[o + 3]!, P[o + 4]!, x0, y0, x1, y1)
+          : P[o + 5]! < x1 && P[o + 7]! > x0 && P[o + 6]! < y1 && P[o + 8]! > y0
+      }
+      /** piece j's crossing of the level line through the box's middle (its edge, or its chord): 0 where it crosses none, else
+       *  1 going up, -1 going down; doubled where the crossing lies to the middle's right */
+      const crossing = (j: number): number => {
+        const o = j * PIECE,
+          ax = P[o + 1]!,
+          ay = P[o + 2]!,
+          bx = P[o + 3]!,
+          by = P[o + 4]!
+        if (!((ay <= cy && by > cy) || (by <= cy && ay > cy))) return 0
+        const s = by > ay ? 1 : -1
+        return ax + ((cy - ay) / (by - ay)) * (bx - ax) > cx ? 2 * s : s
+      }
+      if (n <= REGION_LINEAR || asked++ === 0) {
+        region.last = n
+        let wind = 0
+        for (let j = 0; j < n; j++) {
+          if (meets(j)) return false
+          const k = crossing(j)
+          if (k === 2 || k === -2) wind += k / 2
+        }
+        return evenOdd ? wind % 2 !== 0 : wind !== 0
+      }
+      if (!grid) {
+        grid = gridOf(P, n)
+        seen = new Uint32Array(n)
+        region.last += grid.size
+      }
+      const { gx, col, row, at, of, wide } = grid,
+        S = seen!
+      let visited = 0
+      // (the margin: past a piece's box by a rounding of the test's arithmetic, 1e-9 of the coordinates' size)
+      const d = 1e-9 * (1 + Math.max(grid.scale, Math.abs(x0), Math.abs(x1), Math.abs(y0), Math.abs(y1)))
+      stamp++
+      for (let r = row(y0 - d), r1 = row(y1 + d); r <= r1; r++)
+        for (let c = col(x0 - d), c1 = col(x1 + d); c <= c1; c++) {
+          const e = r * gx + c
+          visited += 1 + at[e + 1]! - at[e]!
+          for (let k = at[e]!; k < at[e + 1]!; k++) {
+            const j = of[k]!
+            if (S[j] === stamp) continue
+            S[j] = stamp
+            if (meets(j)) {
+              region.last += visited
+              return false
+            }
+          }
+        }
+      visited += wide.length
+      for (const j of wide)
+        if (meets(j)) {
+          region.last += visited
+          return false
+        }
+      // (the crossings on the side of fewer cells; to the left, the winding is the right's turned)
+      const cc = col(cx),
+        right = gx - cc <= cc + 1,
+        r = row(cy)
+      let wind = 0
+      stamp++
+      const count = (j: number): void => {
+        const k = crossing(j)
+        if (right ? k === 2 || k === -2 : k === 1 || k === -1) wind += right ? k / 2 : k
+      }
+      for (let c = right ? col(cx - d) : 0, c1 = right ? gx - 1 : col(cx + d); c <= c1; c++) {
+        const e = r * gx + c
+        visited += 1 + at[e + 1]! - at[e]!
+        for (let k = at[e]!; k < at[e + 1]!; k++) {
+          const j = of[k]!
+          if (S[j] === stamp) continue
+          S[j] = stamp
+          count(j)
+        }
+      }
+      visited += wide.length
+      for (const j of wide) count(j)
+      region.last += visited
+      if (!right) wind = -wind
+      return evenOdd ? wind % 2 !== 0 : wind !== 0
+    },
   }
+  return region
+}
+/** a region's grid (fillRegion): `gx` by `gy` cells over its pieces' boxes, `col` and `row` a coordinate's cell (the outermost
+ *  reaching on past the grid), `at` each cell's start in `of`, its pieces; `wide` the pieces whose box meets more than
+ *  REGION_CELLS cells; `scale` the largest size of a coordinate of the pieces; `size` the steps its making took */
+interface RegionGrid {
+  gx: number
+  gy: number
+  col: (x: number) => number
+  row: (y: number) => number
+  at: Int32Array
+  of: Int32Array
+  wide: number[]
+  scale: number
+  size: number
+}
+/** a cell's index along one axis of `g` cells from `v0`, each `w` wide (one cell where they have no finite width) */
+const cellsAlong = (v0: number, w: number, g: number): ((v: number) => number) =>
+  g === 1
+    ? () => 0
+    : (v) => {
+        const c = Math.floor((v - v0) / w)
+        return c > 0 ? (c < g ? c : g - 1) : 0
+      }
+function gridOf(P: readonly number[], n: number): RegionGrid {
+  let X0 = Infinity,
+    Y0 = Infinity,
+    X1 = -Infinity,
+    Y1 = -Infinity
+  for (let o = 0; o < P.length; o += PIECE) {
+    if (P[o + 5]! < X0) X0 = P[o + 5]!
+    if (P[o + 6]! < Y0) Y0 = P[o + 6]!
+    if (P[o + 7]! > X1) X1 = P[o + 7]!
+    if (P[o + 8]! > Y1) Y1 = P[o + 8]!
+  }
+  const g = Math.min(REGION_GRID, Math.ceil(Math.sqrt(n))),
+    w = (X1 - X0) / g,
+    h = (Y1 - Y0) / g,
+    gx = w > 0 && w < Infinity ? g : 1,
+    gy = h > 0 && h < Infinity ? g : 1,
+    col = cellsAlong(X0, w, gx),
+    row = cellsAlong(Y0, h, gy)
+  // (each piece's cells: counted, then placed; a piece of more than REGION_CELLS cells in `wide`)
+  const at = new Int32Array(gx * gy + 1),
+    wide: number[] = []
+  let inserts = 0
+  const span = (j: number): [number, number, number, number] | null => {
+    const o = j * PIECE,
+      c0 = col(P[o + 5]!),
+      c1 = col(P[o + 7]!),
+      r0 = row(P[o + 6]!),
+      r1 = row(P[o + 8]!)
+    return (c1 - c0 + 1) * (r1 - r0 + 1) > REGION_CELLS ? null : [c0, c1, r0, r1]
+  }
+  const spans = new Array<[number, number, number, number] | null>(n)
+  for (let j = 0; j < n; j++) {
+    const s = span(j)
+    spans[j] = s
+    if (!s) {
+      wide.push(j)
+      continue
+    }
+    for (let r = s[2]; r <= s[3]; r++) for (let c = s[0]; c <= s[1]; c++) at[r * gx + c + 1]!++
+    inserts += (s[1] - s[0] + 1) * (s[3] - s[2] + 1)
+  }
+  for (let e = 0; e < gx * gy; e++) at[e + 1]! += at[e]!
+  const of = new Int32Array(inserts),
+    fill = at.slice(0, gx * gy)
+  for (let j = 0; j < n; j++) {
+    const s = spans[j]
+    if (s) for (let r = s[2]; r <= s[3]; r++) for (let c = s[0]; c <= s[1]; c++) of[fill[r * gx + c]!++] = j
+  }
+  const scale = Math.max(Math.abs(X0), Math.abs(X1), Math.abs(Y0), Math.abs(Y1))
+  return { gx, gy, col, row, at, of, wide, scale, size: n + inserts + gx * gy }
+}
+/** a path's pieces in the page's space under matrix `m` (fillRegion's, PIECE numbers each): each straight edge, each subpath's
+ *  closing edge where it does not end where it began, each curve's chord with its points' and control points' box; null for a
+ *  path of no reading (a coordinate of no number, a line or a curve before a move, a code of none) */
+function piecesOf(m: Matrix, data: NonNullable<ReturnType<typeof pathOf>>): number[] | null {
   const X = (px: number, py: number): number => m[0] * px + m[2] * py + m[4],
     Y = (px: number, py: number): number => m[1] * px + m[3] * py + m[5]
+  const out: number[] = []
   let px = Number.NaN,
     py = Number.NaN,
     sx = Number.NaN,
     sy = Number.NaN,
     open = false
-  /** a straight edge: false where it passes inside the box */
-  const edge = (ax: number, ay: number, bx: number, by: number): boolean => {
-    if (entersBox(ax, ay, bx, by, x0, y0, x1, y1)) return false
-    cross(ax, ay, bx, by)
-    return true
+  const edge = (ax: number, ay: number, bx: number, by: number): void => {
+    out.push(0, ax, ay, bx, by, Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))
   }
-  const close = (): boolean => !open || (px === sx && py === sy) || edge(px, py, sx, sy)
+  const close = (): void => {
+    if (open && !(px === sx && py === sy)) edge(px, py, sx, sy)
+  }
   for (let i = 0; i < data.length; ) {
     const o = data.at(i++)
     if (o === 0) {
-      if (!close()) return false
+      close()
       px = sx = X(data.at(i), data.at(i + 1))
       py = sy = Y(data.at(i), data.at(i + 1))
-      if (!finite(px, py)) return false
+      if (!finite(px, py)) return null
       open = true
       i += 2
     } else if (o === 1) {
       const qx = X(data.at(i), data.at(i + 1)),
         qy = Y(data.at(i), data.at(i + 1))
-      if (!open || !finite(qx, qy) || !edge(px, py, qx, qy)) return false
+      if (!open || !finite(qx, qy)) return null
+      edge(px, py, qx, qy)
       px = qx
       py = qy
       i += 2
@@ -565,25 +758,25 @@ function holdsWhole(
       for (let q = 0; q < n; q += 2) {
         ex = X(data.at(i + q), data.at(i + q + 1))
         ey = Y(data.at(i + q), data.at(i + q + 1))
-        if (!finite(ex, ey)) return false
+        if (!finite(ex, ey)) return null
         bx0 = Math.min(bx0, ex)
         by0 = Math.min(by0, ey)
         bx1 = Math.max(bx1, ex)
         by1 = Math.max(by1, ey)
       }
-      if (!open || (bx0 < x1 && bx1 > x0 && by0 < y1 && by1 > y0)) return false
-      cross(px, py, ex, ey)
+      if (!open) return null
+      out.push(1, px, py, ex, ey, bx0, by0, bx1, by1)
       px = ex
       py = ey
       i += n
     } else if (o === 4) {
-      if (!close()) return false
+      close()
       px = sx
       py = sy
-    } else return false
+    } else return null
   }
-  if (!close()) return false
-  return evenOdd ? wind % 2 !== 0 : wind !== 0
+  close()
+  return out
 }
 /** a coordinate's cell of the grid (TILE points, TILES across and up; the outermost cells reaching on past it) */
 const cellOf = (v: number): number => Math.min(TILES - 1, Math.max(0, Math.floor(v / TILE)))
@@ -609,7 +802,7 @@ function textBoxOnPage(M: Matrix, a0: number, a1: number, b0: number, b1: number
   return [X0, Y0, X1, Y1]
 }
 /** the unit square an image is painted into under its matrix (PDF 8.9.4; PDF.js's paintInlineImageXObject alike), as the path
- *  data PDF.js gives one (moveTo, three lineTos, closePath): an image's region read as a fill's is (holdsWhole) */
+ *  data PDF.js gives one (moveTo, three lineTos, closePath): an image's region read as a fill's is (fillRegion) */
 const UNIT_SQUARE = Float32Array.from([0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 4])
 /** PDF.js's kinds of decoded image data (shared/util.js ImageKind): one bit of grey, RGB, RGBA */
 const GRAYSCALE_1BPP = 1,
@@ -640,9 +833,10 @@ export function imageOpaque(img: unknown): boolean {
  * painted, level or turned, with its own ink's box on the page, kept by the cell of the grid its box's middle lies in. `cover`: an
  * opaque paint (under matrix `m`, its path's data, its rule, and `fb` its box on the page cut to the clip in force and the groups'
  * bounds, where it shows): each glyph painted before it (the first `before` added, all by default) whose box lies inside `fb` and
- * whose ink its region holds whole (holdsWhole) is `unseen`, a turned glyph's box with it (`boxes`, the walk's unseen boxes).
+ * whose ink its region holds whole (fillRegion) is `unseen`, a turned glyph's box with it (`boxes`, the walk's unseen boxes).
  * `count`: the glyphs added so far, an image's `before` where its cover is read later. A step of the walk's (`step`, which may
- * stop it: `stopped`) each cell it meets, each glyph it tests and each of the path's numbers it reads for one
+ * stop it: `stopped`) each cell it meets, each glyph it tests, each of the path's numbers its region's preparation reads, once
+ * a paint, and each piece and cell of the region a glyph's test visits
  */
 function coverReading(boxes: Set<number>, step: (k: number) => void, stopped: () => boolean) {
   const glyphs: (Glyph | TurnedGlyph)[] = [],
@@ -665,7 +859,8 @@ function coverReading(boxes: Set<number>, step: (k: number) => void, stopped: ()
     },
     cover(m: Matrix, path: unknown, evenOdd: boolean, fb: Box4, before = Infinity): void {
       if (!cells) return
-      const cost = pathOf(path)?.length ?? 0
+      // (the region prepared at the first glyph inside the paint's box, once)
+      let region: FillRegion | null = null
       for (let cy = cellOf(fb[1]); cy <= cellOf(fb[3]); cy++)
         for (let cx = cellOf(fb[0]); cx <= cellOf(fb[2]); cx++) {
           step(1)
@@ -678,9 +873,15 @@ function coverReading(boxes: Set<number>, step: (k: number) => void, stopped: ()
             step(1)
             if (stopped()) return
             if (b[0] < fb[0] || b[1] < fb[1] || b[2] > fb[2] || b[3] > fb[3]) continue
-            step(cost)
+            if (!region) {
+              region = fillRegion(m, path, evenOdd)
+              step(region.read)
+              if (stopped()) return
+            }
+            const held = region.holds(b[0], b[1], b[2], b[3])
+            step(region.last)
             if (stopped()) return
-            if (!holdsWhole(m, path, evenOdd, b[0], b[1], b[2], b[3])) continue
+            if (!held) continue
             x.unseen = true
             if ('box' in x && x.box >= 0) boxes.add(x.box)
           }
@@ -1045,7 +1246,7 @@ export const FORCED_BREAK = /^kb\d+$/
  * as their lines (`shapes`), the pictures' points, each figure's extent (`figures`), and what the page does not show, which is no
  * ink a figure's label may be crowded by or stand on, nor a label's own: a glyph's `clipped` where it is not wholly inside the
  * clip in force and `unseen` where nothing of it is shown (wholly outside the clip, painted at an alpha of 0, or covered whole by
- * an opaque fill or image painted after it: coverReading, holdsWhole, imageCover), and `unseen`, the boxes painted at an alpha of 0 (a fill's, an image's or
+ * an opaque fill or image painted after it: coverReading, fillRegion, imageCover), and `unseen`, the boxes painted at an alpha of 0 (a fill's, an image's or
  * a shading's by the fill's alpha constant, a stroke's by the stroke's, a glyph's by its rendering mode's, each times the alpha
  * every transparency group open is painted with: PDF 11.6.6), and a turned glyph's box where its glyph is covered so. Every box is
  * kept, at its index, as every other reading has it

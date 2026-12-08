@@ -24,6 +24,15 @@ export const urlAllowed = (url: string): boolean => {
     return false
   }
 }
+/** a link out of the paper made as the page's are, wherever the reader draws one (a laid page's, a reference's own in its card,
+ *  docs/PDF-READER.md §20.7): its address, a new tab, no opener and no referrer, the address its title; the click is the
+ *  caller's, through the host's opener (never the browser's own navigation) */
+export function asLinkOut(a: HTMLAnchorElement, url: string): void {
+  a.href = url
+  a.target = '_blank'
+  a.rel = 'noopener noreferrer'
+  a.title = url
+}
 /** the characters of a link's name at most (more is no link a page has); unmeasured */
 const NAME_MAX = 2000
 /** the widest link border drawn, px whatever the zoom; unmeasured */
@@ -168,12 +177,8 @@ export function linkLayer(
     a.dataset.axtAt = String(k)
     // (the name as an attribute's text: never markup, whatever characters it holds)
     a.setAttribute('aria-label', name || hooks.unnamed('url' in to ? { url: to.url } : { internal: true }))
-    if ('url' in to) {
-      a.href = to.url
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      a.title = to.url
-    } else a.href = hashOf(to.dest)
+    if ('url' in to) asLinkOut(a, to.url)
+    else a.href = hashOf(to.dest)
     Object.assign(a.style, {
       left: pct((left / vp.width) * 100),
       top: pct((top / vp.height) * 100),

@@ -9,7 +9,8 @@
 //   element, the numbers of one \cite); on a laid right page, Page.links' owner and piece; the line its box stands on, for a
 //   superscript's foot.
 // - A citation's card: the cited paper the citation file ties to the reference's unit (phase 2: docs/PDF-READER.md §20.8), else
-//   the reference's own text (preview/reference-text.ts) of the member the target names. The file (preview/cites.ts) is asked
+//   the reference's own text (preview/reference-text.ts) of the member the target names, with what its entry links to on A
+//   (its page's part's links, preview/entry-links.ts), nothing fetched for them. The file (preview/cites.ts) is asked
 //   beside the reference page's part, at the first entry on a citation of the session; a card waits for it at most
 //   CITE_WAIT_MS from the entry once the part is in hand, then shows the reference's text, never swapped while it stands.
 // - An arXiv address in the reference list: the card of its reference's cited paper, where the address's id is
@@ -27,6 +28,7 @@ import { PDF_TO_CSS } from '../stack/stack.ts'
 import { arxivIdOf, type Cite, decodedAddress } from '@readarxiv/format/cites'
 import { cardOf, metaOf, SEARCH_URL } from './card.ts'
 import { cropContent } from './crop.ts'
+import { entryLinks } from './entry-links.ts'
 import { createKeep } from './keep.ts'
 import { CARD_W, CROP_PAD, EDGE_PX } from './place.ts'
 import { type Bracket, createPreviews, type PreviewContent, type PreviewLink, type Previews } from './previews.ts'
@@ -373,6 +375,8 @@ export function wirePreviews(o: WireOptions): Previews {
       const meta = cite ? metaOf(cite, o.paperAddress) : null
       const c = cardOf({
         text: ref.text,
+        // (what its entry links to on A, at its words: the member its text is read from, on its page's part)
+        links: entryLinks(ref.text, ref.at, memberOf(part, unit.id) as Placed, part),
         search: SEARCH_URL ? SEARCH_URL(query) : null,
         meta,
         sheet: x.sheet,

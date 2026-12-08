@@ -108,7 +108,7 @@ const glyphs: Glyphs = {
   },
   offsets: (face, text) => [...text].map((_, i) => i * (face === TT ? 60 : 100)),
 }
-const laid = (s: string): Page => ({
+const laid = (s: string, rules?: [number, number, number, number, number?][]): Page => ({
   page: 1,
   wait: { rows: [], faces: [] },
   links: [[[72, 690, 100, 710], { url: 'https://example.org/a b' }]],
@@ -129,14 +129,26 @@ const laid = (s: string): Page => ({
           ],
         ],
       ],
+      ...(rules ? { rules } : {}),
       lit: { left: [], right: [], own: [] },
     },
   ],
 })
 
-async function made(form: 'translation' | 'side-by-side', s = ONE) {
+async function made(
+  form: 'translation' | 'side-by-side',
+  s = ONE,
+  rules?: [number, number, number, number, number?][],
+) {
   const c = composed()
-  const r = await exportPdf({ composed: c.bytes, seam: c.seam, pages: new Map([[1, laid(s)]]), glyphs, PL: L, form })
+  const r = await exportPdf({
+    composed: c.bytes,
+    seam: c.seam,
+    pages: new Map([[1, laid(s, rules)]]),
+    glyphs,
+    PL: L,
+    form,
+  })
   const file = new Uint8Array(r.parts.reduce((n, p) => n + p.length, 0))
   let at = 0
   for (const p of r.parts) {
@@ -173,6 +185,19 @@ describe('the translated PDF', () => {
     expect(t).toContain('AB')
     expect(t).not.toContain('Hello')
     expect(t).toContain('World')
+  })
+
+  it('draws the lines TeX drew under a group’s text as filled rectangles in its fill, the PDF’s black where it names none', async () => {
+    // (lane fb-uline: Laid.rules, a rule as TeX paints one)
+    const { file } = await made('translation', ONE, [
+      [72, 697.11, 92, 697.51],
+      [72, 685.11, 90, 685.51, 0x0000ff],
+    ])
+    const { text } = contentOf(file)
+    expect(text).toContain('q 0 0 0 rg 72 697.11 20 0.4 re f Q')
+    expect(text).toContain('q 0 0 1 rg 72 685.11 18 0.4 re f Q')
+    // (a page of no such line draws none)
+    expect(contentOf((await made('translation')).file).text).not.toMatch(/ re f Q/)
   })
 
   it('draws the run in the slice as a Type0 font, its CFF subset to the glyphs drawn, its CIDs the slice’s', async () => {
