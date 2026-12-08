@@ -29,8 +29,8 @@ const paperOf = (pkg: boolean) =>
 
 /** the probe's index of \large, and a probe log TeX could write for it: 0 before each punctuation mark, 4 before a word */
 const probeLog = (paper: ReturnType<typeof paperOf>) => {
-  const samples = probeSamples(paper.units, paper.project?.complete)
-  const i = samples.filter(s => !s.ahead).findIndex(s => s.command === '\\large')
+  const samples = probeSamples(paper.units, paper.project.complete)
+  const i = samples.flatMap(s => ('ahead' in s ? [] : [s])).findIndex(s => s.command === '\\large')
   return { i, log: ['This is pdfTeX', `LAYOUT-PROBE 1 punct ${i} 00000040`, 'LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt', ''].join('\n') }
 }
 const PDF = enc('%PDF-1.7 the marked original')
@@ -46,7 +46,7 @@ describe('the probe\'s code 4 (before a word: the opening mark alone) in today\'
     const paper = paperOf(true)
     const { i, log } = probeLog(paper)
     expect(i).toBeGreaterThanOrEqual(0)
-    const switches = readMarkProbe(log, probeSamples(paper.units, paper.project?.complete))
+    const switches = readMarkProbe(log, probeSamples(paper.units, paper.project.complete))
     expect(switches).toMatchObject({ '\\large': '00000040' })
     const asked: CompileRequest[] = []
     const answers: Compiled[] = [{ ok: false, pdf: null, log }, { ok: true, pdf: PDF, log: 'AXT-LINES 0 3 12.0pt 10\nAXT-END\n' }]
