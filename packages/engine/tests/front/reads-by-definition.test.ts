@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { probeSamples } from '../../src/marks/marks.ts'
 import { inMemory, loadProject } from '../../src/source/latex-front.ts'
-import { KERNEL_NO_ARGUMENT, takesNoArgument } from '../../src/source/tex-args.ts'
+import { KERNEL_NO_ARGUMENT, kernelArguments, takesNoArgument } from '../../src/source/tex-args.ts'
 
 type Piece = { t: string; s?: string; src?: string; unit?: Unit }
 type Unit = { kind: string; pieces: Piece[]; nested?: boolean }
@@ -73,6 +73,18 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
     )
     expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
   })
+  it('a parameter a branch sets twice is set twice on that run: no text, the call one placeholder', () => {
+    // (the branches compared by how often each sets it, not only which they set: `#1\else #1#1` set the text once on one run and
+    // twice on the other, and read as prose the unit held it once)
+    for (const def of [
+      '\\newcommand{\\twice}[1]{\\ifdim\\linewidth>10cm #1\\else #1#1\\fi}',
+      '\\newcommand{\\twice}[1]{\\ifdim\\linewidth>10cm #1 #1\\else\\textit{#1} #1\\fi}',
+    ]) {
+      const us = unitsOf(def, 'We read \\twice{the cache is cleared} here.')
+      expect([def, holding(us, 'cache')]).toEqual([def, []])
+      expect(holding(us, 'We read')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\twice{the cache is cleared}')).toBe(true)
+    }
+  })
   it('a parameter after \\fi is the body’s prose', () => {
     const us = unitsOf(
       `${PRE}\\newcommand{\\lead}[1]{\\ifbrief\\par\\fi #1}`,
@@ -124,6 +136,39 @@ describe('the table grants "takes no argument", a paper\'s definition of the nam
     expect(holding(paper.units as Unit[], 'Provided').map(words)).toEqual(['The first paragraph says Provided words follow here.'])
     expect(probeSamples(paper.units, paper.project.complete).some((s) => !s.ahead && s.command === '\\large')).toBe(true)
   })
+  // (a body whose last command is a kernel one that takes arguments, all of them given inside the body, reads nothing on: the
+  // table states how many each kernel command takes, read from latex.ltx's definitions, \@setfontsize's three. Its arguments
+  // braced, or the first a bare control word, `\@setfontsize\large{12pt}{14}`, whose last control word is that argument)
+  const sizedBy = (body: string) => {
+    const STYLE = `\\NeedsTeXFormat{LaTeX2e}\n\\ProvidesPackage{ours}\n\\renewcommand{\\large}{${body}}\n`
+    return openPaper(
+      new Map([
+        [
+          'main.tex',
+          enc(
+            '\\documentclass{article}\n\\usepackage{ours}\n\\begin{document}\nThe first paragraph says {\\large Provided} words follow here.\n\\end{document}\n',
+          ),
+        ],
+        ['ours.sty', enc(STYLE)],
+      ]),
+    )
+  }
+  const plainSample = (paper: ReturnType<typeof openPaper>) =>
+    probeSamples(paper.units, paper.project.complete).some((s) => !s.ahead && s.command === '\\large')
+  it("a class's size command that gives \\@setfontsize its three arguments takes none, braced or not", () => {
+    for (const body of ['\\@setfontsize{\\large}{12}{14pt}', '\\@setfontsize\\large{12pt}{14}']) {
+      const paper = sizedBy(body)
+      expect([body, holding(paper.units as Unit[], 'Provided').map(words)]).toEqual([
+        body,
+        ['The first paragraph says Provided words follow here.'],
+      ])
+      expect([body, plainSample(paper)]).toEqual([body, true])
+    }
+  })
+  it("a class's size command that gives \\@setfontsize two of its three reads the third on: withdrawn", () => {
+    expect(plainSample(sizedBy('\\@setfontsize{\\large}{12}'))).toBe(false)
+    expect(plainSample(sizedBy('\\@setfontsize\\large{12pt}'))).toBe(false)
+  })
 })
 
 describe('a command that does read on keeps its arguments', () => {
@@ -134,6 +179,13 @@ describe('a command that does read on keeps its arguments', () => {
     for (const n of ['newline', 'centering', 'bfseries', 'small', 'maketitle', 'par', 'else', 'fi'])
       expect([n, takesNoArgument(n)]).toEqual([n, true])
     expect(KERNEL_NO_ARGUMENT.length).toBeGreaterThan(500)
+  })
+  it('the table states how many arguments a kernel command takes where latex.ltx’s definitions give it, else nothing', () => {
+    // (\@setfontsize#1#2#3, \textsuperscript's one; none for a name of no argument, an \@ifnextchar or \@ifstar front, an
+    // optional argument, a delimited parameter text, a body that ends in its parameter, a \let, or a name the files do not define)
+    expect(['@setfontsize', 'fontsize', 'textsuperscript'].map(kernelArguments)).toEqual([3, 2, 1])
+    for (const n of ['small', 'item', 'section', '@ifnextchar', 'newcommand', '@firstofone', 'someunseenpackagecommand'])
+      expect([n, kernelArguments(n)]).toEqual([n, null])
   })
   it('a wrapper of \\item, which reads an optional label on: \\item takes what follows it, as before (no prose of the call’s)', () => {
     const us = unitsOf(

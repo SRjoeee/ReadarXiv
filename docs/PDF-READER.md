@@ -8685,8 +8685,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   or set more than once. A conditional (any by its name: TeX's `\if…`, a paper's `\newif`'s, the kernel's `\@if…`, ifthen's
   `\ifthenelse`, xparse's `\IfBooleanTF`) sets one branch of its, chosen when the paper is compiled; its test's operands are
   handed to the test, never set; a branch is read on its own, and a parameter is the body's text, prose or not, only where every
-  branch (an absent `\else` an empty one) sets it alike: `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft
-  #1\else #2\fi` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
+  branch (an absent `\else` an empty one) sets it alike and exactly once (`mergeBranches`, by each branch's count of it: compared
+  by which parameters they set alone, `#1\else #1#1` read as prose, and the unit held once a text TeX sets twice on one run):
+  `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft #1\else #2\fi` and `#1\else #1#1` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
   as it runs) give none of theirs. Before it, `\else` taking nothing (the statement below) made `#2` of `\ifdraft #1\else #2\fi`
   a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit.
 - **Several prose arguments are read only where the unit tells all the body sets beside them** (`besideParams`, the fix round of
@@ -8696,8 +8697,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   sequences of nothing, a vertical space: `\smallskip`, `\medskip`, `\bigskip`, `\vspace`, `\addvspace`); a paragraph's end and
   a forced break (the statement above); and a space (white space, a tie, the kernel's spaces and `\hspace`): between two
   parameters a space of the unit's text, a text piece of no source (`spaceBetween`), so that the call's source is written as it
-  stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges nothing, the
-  call's own. Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
+  stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges, before the
+  first or after the last, the same (`spaceEdge`, a fix round of 2026-12-08), where the unit's text has no space there already
+  (one word's space, whatever glue TeX sets, as between them) and the call does not begin the unit: TeX sets the body's glue on
+  every call, and a space put in no piece read `{#1 #2 }` called as `\pair{green}{apples}are red` as "green applesare red" (the
+  corpus's 800 sources held one such definition, a figure's legend entry `\mbox{#1\,#2}\hspace{…}`, in two papers, 24 calls,
+  each followed by the next entry: kept opaque, the legend would have stayed untranslated). Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
   would not hold, and the call stays one placeholder, as before the reading: a character (`\textbf{#1}: #2`, whose colon TeX sets
   between two pairs that had none), a formula (a caption's label `#1~$\vert$~#2`), a command not known to set nothing (a
   conditional, a framed box, `\makecell`, a package's), an environment (a tabular round them, whose preamble may rule its
@@ -8725,7 +8730,23 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   the script, `--check` compares): a command whose every definition has no parameter, a body that does not read on (`readsOn`,
   the judgment a paper's own macros get) and no command in it given fewer operands than it takes, or a `\let` of one. The few the
   two cannot state, each with its reason (`BY_DEFINITION`: `\protect`, `\hline`, `\selectfont`, `\em`, `\arraybackslash`,
-  `\appendix`, booktabs' rules, IEEEtran's interword spacing). **The table grants, a paper's definition withdraws** (the lead's
+  `\appendix`, booktabs' rules, IEEEtran's interword spacing). **And how many the kernel's other commands take** (`takes`,
+  `kernelArguments`; the lead's ruling, 2026-12-08): the count of undelimited parameters, from the same files, for a
+  name every definition of which takes the same count, one or more (a `\def`'s `#1…#n` alone, a `\newcommand`'s `[n]` with no
+  optional argument), none of whose bodies, its arguments given, reads on (`readsOn` with the counts), ends in its parameter
+  (`\@firstofone`'s `#1`: the call reads what its argument reads) or leaves its commands' operands to the call; the greatest such
+  set, as the names of no argument are (201 names: `\@setfontsize` 3, `\fontsize` 2, `\mbox` 1). A look ahead (`\@ifnextchar`,
+  `\@ifstar`), an optional argument, a delimited parameter text, a `\let` or two counts, and the count is unknown, never guessed.
+  `readsOn` reads a body's last command by it (`lastCall`): the last command at the body's top level that is no argument of a
+  counted command before it, each argument a group or one token as TeX takes it; all its arguments inside the body, it reads
+  nothing on, some past the end, it reads on. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
+  read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
+  two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated
+  by the counts: a body that ends in a register or one of TeX's parameters as a value (`\belowdisplayskip \abovedisplayskip`,
+  `… \@minus 2\p@`: the size commands of neurips, PRIMEarxiv, aa and llncs), which the generator judges a value and the front
+  end does not, and a `\let` to a name the table does not list (ieeecolor's `\let\par=\@IEEEBIOORGparCMD`): those keep their
+  withdrawal. **The table grants, a paper's definition withdraws** (the lead's
   ruling of the fix round, 2026-12-08): the question asked of a name is one function, `takesNone` in `source/latex-front.ts`,
   every caller through it. Only the table grants that a command takes no argument; where the paper defines a name the table
   lists, its definitions keep that answer only where every one takes no parameter and its body does not read on, or is a `\let`
@@ -15888,7 +15909,11 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   rest of a group after such a declaration; a member in that face), nor in an element (an address, a formula, code: each
   read by its copy text). The typesetter reads a row's text through the same statement where it drew `` `` '' -- --- `` before
   (`tokens.ts`), a reply's ligatures alone: a translator echoes TeX's source, and its own single ` and ' (an apostrophe, a code
-  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. Left as
+  span's backtick) are its own; nothing in the typewriter face, which before had its marks read as the roman's. The word
+  table's map from a drawn text back to the piece's characters (`text.ts` `transformMap`, by which a token is placed in the
+  unit's plain text and the reader pairs a unit's sentences) reads the same table in the same pass and mode
+  (`texTypedMarks`): it knew four of the marks by hand, so a reply holding ``!` `` or ``?` ``, a source piece holding a single
+  quote mark and a typewriter group holding `--` were placed nowhere, and such a unit lit whole. Left as
   typed, what the fonts do not decide alike: T1's `,,` `<<` `>>` (OT1 has none), the straight `"` (OT1's closing quote, T1's
   straight one: the card's `curly` pairs it), and the typewriter face's own (OT1's `cmtt10` ligates ``!` `` ``?` `` alone, T1's
   `ectt1000` every ligature but the em dash). Over the 90 papers of the release check (2026-12-07): 451 of 4,226 cards read
