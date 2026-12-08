@@ -8721,7 +8721,17 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   the script, `--check` compares): a command whose every definition has no parameter, a body that does not read on (`readsOn`,
   the judgment a paper's own macros get) and no command in it given fewer operands than it takes, or a `\let` of one. The few the
   two cannot state, each with its reason (`BY_DEFINITION`: `\protect`, `\hline`, `\selectfont`, `\em`, `\arraybackslash`,
-  `\appendix`, booktabs' rules, IEEEtran's interword spacing). A paper's own command by its own definition (`paperMacros`); only
+  `\appendix`, booktabs' rules, IEEEtran's interword spacing). **The table grants, a paper's definition withdraws** (the lead's
+  ruling of the fix round, 2026-12-08): the question asked of a name is one function, `takesNone` in `source/latex-front.ts`,
+  every caller through it. Only the table grants that a command takes no argument; where the paper defines a name the table
+  lists, its definitions keep that answer only where every one takes no parameter and its body does not read on, or is a `\let`
+  of a name that takes none, and any other form withdraws it, the call then a command not known (every adjacent group its
+  argument: opaque). A paper's definition never grants the answer to a name the table does not list, and never changes what a
+  command that takes arguments takes: the reader cannot know a definition's scope, and granted by the paper's definitions a
+  class's local `\let\cite\relax` (inside a command of its own, which TeX never applies at the call) made a macro's
+  `\cite{key}` read its key as prose. Asked of the table alone, a paper's `\renewcommand{\S}[1]{\label{#1}}` was still the
+  kernel's `\S`, and a wrapper's `\S{#1}` read a label's key as prose. A class's `\renewcommand{\large}{…}` of no parameter
+  keeps the table's answer, so the marking's probe keeps its sample (LAYOUT 51). A paper's own command by its own definition (`paperMacros`); only
   a command the reader cannot see (a package's the role table does not know) keeps the reading of a command not known, every
   adjacent group its argument. The front end's hand list of 70 names it replaces is stated whole by the three parts; what is
   left of it is the marking's: the commands of no argument whose placeholder gets no mark (`NO_ARG_COMMANDS`, `tex-kernel.ts`

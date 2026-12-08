@@ -5,6 +5,8 @@
 // the groups after it. And its companion: a parameter a body hands to \footnote, \footnotetext or \thanks is a note, a unit of
 // its own as the direct call's. Sources of our own, read through the source reader's public reading (loadProject).
 import { describe, expect, it } from 'vitest'
+import { openPaper } from '../../src/compile/live.ts'
+import { probeSamples } from '../../src/marks/marks.ts'
 import { inMemory, loadProject } from '../../src/source/latex-front.ts'
 import { KERNEL_NO_ARGUMENT, takesNoArgument } from '../../src/source/tex-args.ts'
 
@@ -77,6 +79,50 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
       'Before the call.\n\n\\lead{The second method needs no training.}',
     )
     expect(holding(us, 'second method').map(words)).toEqual(['The second method needs no training.'])
+  })
+})
+
+// (the kernel's table alone GRANTS that a command takes no argument; a paper's definition of the name can only WITHDRAW it, and
+// never grants it: the reader cannot know a definition's scope, a class's `\let\cite\relax` inside a command of its own among
+// them, which TeX never applies at the call)
+describe('the table grants "takes no argument", a paper\'s definition of the name only withdraws it', () => {
+  it('a kernel command of no argument the paper redefines to take one (\\S): its key is never text', () => {
+    // (the paper's \S sets a label: its key has no ink. Asked of the table alone, \S took nothing, and the wrapper's
+    // parameter was read as prose, a pair in the paragraph at the call)
+    const us = unitsOf(
+      '\\renewcommand{\\S}[1]{\\label{#1}}\n\\newcommand{\\sectionlabel}[1]{\\S{#1}}',
+      'We read \\sectionlabel{method overview} here.',
+    )
+    expect(holding(us, 'method')).toEqual([])
+    expect(holding(us, 'We read')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\sectionlabel{method overview}')).toBe(
+      true,
+    )
+  })
+  it('a class-local `\\let\\cite\\relax` grants nothing: a cite key is never text, and \\cite reads its argument as before', () => {
+    const us = unitsOf(
+      '\\newcommand{\\plainrefs}{\\let\\cite\\relax}\n\\newcommand{\\paperI}{\\cite{keyone2025}}',
+      'In \\paperI, we read the first paper. As \\cite{keytwo2024} found, it holds.',
+    )
+    expect(holding(us, 'keyone')).toEqual([])
+    expect(holding(us, 'keytwo')).toEqual([])
+    const u = holding(us, 'first paper')[0]!
+    expect(u.pieces.some((p) => p.t === 'ph' && p.src === '\\cite{keytwo2024}')).toBe(true)
+  })
+  it("a class's \\renewcommand{\\large}{…} of no parameter still takes none, and the probe keeps its sample", () => {
+    const STYLE = '\\NeedsTeXFormat{LaTeX2e}\n\\ProvidesPackage{ours}\n\\renewcommand{\\large}{\\@setfontsize\\large\\@xiipt{14}}\n'
+    const paper = openPaper(
+      new Map([
+        [
+          'main.tex',
+          enc(
+            '\\documentclass{article}\n\\usepackage{ours}\n\\begin{document}\nThe first paragraph says {\\large Provided} words follow here.\n\\end{document}\n',
+          ),
+        ],
+        ['ours.sty', enc(STYLE)],
+      ]),
+    )
+    expect(holding(paper.units as Unit[], 'Provided').map(words)).toEqual(['The first paragraph says Provided words follow here.'])
+    expect(probeSamples(paper.units, paper.project.complete).some((s) => !s.ahead && s.command === '\\large')).toBe(true)
   })
 })
 
