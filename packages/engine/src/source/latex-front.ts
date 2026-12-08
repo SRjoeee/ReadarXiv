@@ -2410,6 +2410,91 @@ function throughBoxes(use: ParamUse): ParamUse {
   return use
 }
 /**
+ * TeX's conditionals, by their name: TeX's primitives (\\if, \\ifx, \\ifnum, \\ifdim, \\ifmmode, …), e-TeX's (\\ifdefined,
+ * \\ifcsname) and every one \\newif makes, whose name plain.tex's and latex.ltx's \\newif take to begin with `if`; and the tests
+ * of the kernel and the packages that take their branches as arguments, named so too (latex.ltx's \\@ifundefined, \\@ifnextchar,
+ * \\@ifstar; ifthen.sty's \\ifthenelse; xparse's \\IfBooleanTF, \\IfValueTF). What follows one in its group is a branch TeX may
+ * skip (paramUse). Wider than isConditional (the walk's, which counts the \\fi of TeX's own and the paper's \\newif ones, the
+ * paper's set known there): a name read so here only takes a parameter's text away
+ */
+const CONDITIONAL = /^@*[Ii]f/
+/**
+ * What a conditional (or latex.ltx's \\loop, `\\def\\loop#1\\repeat{…}`: its body set again while the \\if in it holds) begun
+ * before s[from] governs, at its own level, the conditionals and loops opened after it there each closed first: a
+ * conditional's branches (`cuts`, their bounds: from `from` to its \\fi, cut at each \\else and \\or; `implicit` where it has no
+ * \\else, so that one more branch, empty, is TeX's), `end` past its \\fi (the loop's \\repeat). Null where none closes it at
+ * its level (a test that takes its branches as arguments, which has no \\fi), with `end` where its group closes, else `to`
+ */
+function governed(
+  s: string,
+  from: number,
+  to: number,
+  loop: boolean,
+): { cuts: number[] | null; implicit: boolean; end: number } {
+  let depth = 0,
+    open = 0,
+    implicit = true
+  const cuts = [from]
+  for (let i = from; i < to; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '{') depth++
+    else if (c === '}') {
+      if (--depth < 0) return { cuts: null, implicit, end: i }
+    } else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (depth === 0) {
+        if (loop ? name === 'loop' : CONDITIONAL.test(name)) open++
+        else if (name === (loop ? 'repeat' : 'fi') && open-- === 0) return { cuts: [...cuts, i], implicit, end }
+        else if (!loop && open === 0 && (name === 'else' || name === 'or')) {
+          cuts.push(i, end)
+          if (name === 'else') implicit = false
+        }
+      }
+      i = end - 1
+    }
+  }
+  return { cuts: null, implicit, end: to }
+}
+/**
+ * A conditional's branches read each as its own body (`branches`, each a ParamUse), into `use`: a parameter each of them
+ * sets alike (as text, handed elsewhere, stored, a note's: the same in every one; an implicit empty one, a conditional with no
+ * \\else, sets none) is one TeX sets so on every run, whichever it takes; any other is a parameter of a branch TeX may skip,
+ * no text (`other`). A register shown in every branch is shown; what a branch puts into a register is kept as it is
+ * (throughBoxes reads it against the registers shown)
+ */
+function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
+  const sig = (u: ParamUse, n: number) =>
+    `${+u.text.has(n)}${+u.other.has(n)}${+u.typeset.has(n)}${+u.stored.has(n)}${u.note.get(n) ?? ''}`
+  const all = new Set<number>()
+  for (const u of branches) for (const n of [...u.text, ...u.other, ...u.typeset, ...u.stored, ...u.note.keys()]) all.add(n)
+  const [first] = branches
+  for (const n of all) {
+    if (!first || !branches.every((u) => sig(u, n) === sig(first, n))) {
+      use.other.add(n)
+      continue
+    }
+    for (const k of ['text', 'other', 'typeset', 'stored'] as const) if (first[k].has(n)) use[k].add(n)
+    if (first.note.has(n)) use.note.set(n, first.note.get(n)!)
+  }
+  for (const u of branches) use.boxes.push(...u.boxes)
+  for (const r of first?.shown ?? []) if (branches.every((u) => u.shown.has(r))) use.shown.add(r)
+}
+/** the parameters in the run of tokens right after a command at `e` (white space before it skipped, up to white space or a
+ *  closing brace), each handed to it (`other`): a command the table does not know reads what follows as its arguments, up to
+ *  delimiters only its definition gives, and a conditional's test reads its operands so */
+function readOnParams(s: string, e: number, to: number, use: ParamUse) {
+  for (let k = skipSpaces(s, e); k < to && !/[\s}]/.test(s[k]!); k++) {
+    if (s[k] === '\\') k++
+    else if (s[k] === '{') {
+      const g = matchGroup(s, k)
+      if (g < 0 || g > to) break
+      for (const m of s.slice(k, g).matchAll(/#(\d)/g)) use.other.add(Number(m[1]))
+      k = g - 1
+    } else if (s[k] === '#' && /\d/.test(s[k + 1] ?? '')) use.other.add(Number(s[++k]))
+  }
+}
+/**
  * Where a macro body sets its parameters: `text` those it typesets as prose — bare, in a group, in \\textbf and the
  * like, in the content of a box — and `other` those it hands to anything else: \\label, \\ref, a width, math. What it puts
  * into a box register is kept apart by register (`boxes`), and the registers it shows in text (`shown`): throughBoxes reads them
@@ -2465,6 +2550,24 @@ function paramUse(
       continue
     }
     const { name, end } = commandAt(s, i)
+    // (a body's parameter is its call's text only where TeX sets it so on every run (PDF-READER §18.73): in a conditional, one
+    // every branch sets alike (mergeBranches), its test's operands handed to the test; anything else of a conditional's, of a
+    // test that takes its branches as arguments (no \fi: to its group's end) and of a loop's body (set as often as it runs) no
+    // text. `\ifdraft #1\else #2\fi`, read as a pair round #2, put the words of a branch TeX skips in draft mode, and the unit's
+    // marks inside them, into the paragraph; `\ifthenelse{…}{#1}{#2}` both branches' words into one unit)
+    if (CONDITIONAL.test(name) || name === 'loop') {
+      const g = governed(s, end, to, name === 'loop')
+      if (g.cuts && name !== 'loop') {
+        readOnParams(s, end, to, use)
+        const branches: ParamUse[] = []
+        for (let k = 0; k + 1 < g.cuts.length; k += 2)
+          branches.push(paramUse(s, g.cuts[k]!, g.cuts[k + 1]!, textual, freshUse(), storing))
+        if (g.implicit) branches.push(freshUse())
+        mergeBranches(use, branches)
+      } else paramUse(s, end, g.cuts ? g.cuts.at(-1)! : g.end, false, use, storing)
+      i = g.end
+      continue
+    }
     if (takesNoArgument(name) || !/^[A-Za-z@]+$/.test(name)) {
       i = end
       continue
@@ -2558,16 +2661,7 @@ function paramUse(
     // a command the table does not know reads what follows as its arguments, up to delimiters only its definition gives:
     // a parameter in the run of tokens right after it is handed to it (acmart.cls's \\ccsdesc{…} =
     // \\ccsdesc@parse#1~#2~~…, whose #2 goes into a \\csname: marked, it stopped TeX six times in 2608.09189)
-    if (!known && !CITATION.test(name))
-      for (let k = skipSpaces(s, e); k < to && !/[\s}]/.test(s[k]!); k++) {
-        if (s[k] === '\\') k++
-        else if (s[k] === '{') {
-          const g = matchGroup(s, k)
-          if (g < 0 || g > to) break
-          for (const m of s.slice(k, g).matchAll(/#(\d)/g)) use.other.add(Number(m[1]))
-          k = g - 1
-        } else if (s[k] === '#' && /\d/.test(s[k + 1] ?? '')) use.other.add(Number(s[++k]))
-      }
+    if (!known && !CITATION.test(name)) readOnParams(s, e, to, use)
     i = e
   }
   return use

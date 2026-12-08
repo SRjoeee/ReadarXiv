@@ -55,12 +55,21 @@ describe('a wrapper whose body opens with TeX’s \\par: \\par takes nothing, th
 
 describe('a conditional’s branches: \\else and \\fi take nothing', () => {
   const PRE = '\\newif\\ifbrief\n'
-  it('a parameter after \\else is the body’s prose', () => {
+  // (but a parameter in one branch alone is one TeX may skip: the body sets it on some runs only, so it is no text of the call's,
+  // PDF-READER §18.73; one every branch sets alike is set on every run, whichever branch TeX takes)
+  it('a parameter after \\else alone is a branch TeX may skip: no text', () => {
     const us = unitsOf(
       `${PRE}\\newcommand{\\aside}[1]{\\ifbrief\\else #1\\par\\fi}`,
       '\\aside{The cache is cleared on every restart.}',
     )
-    expect(holding(us, 'cache').map(words)).toEqual(['The cache is cleared on every restart.'])
+    expect(holding(us, 'cache')).toEqual([])
+  })
+  it('a parameter every branch sets alike is the body’s prose', () => {
+    const us = unitsOf(
+      '\\newcommand{\\adapt}[1]{\\ifdim\\linewidth>10cm #1\\else\\textit{#1}\\fi}',
+      'We read \\adapt{the cache is cleared} here.',
+    )
+    expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
   })
   it('a parameter after \\fi is the body’s prose', () => {
     const us = unitsOf(

@@ -219,6 +219,26 @@ describe('the shapes the rule refuses stay one placeholder, as before', () => {
   })
 })
 
+describe('a parameter TeX may skip or set more than once (a conditional\'s branch, a loop\'s body): no text of the call\'s', () => {
+  // (each parameter is set exactly once on every run, or the call is read as before: one placeholder. A branch TeX skips holds
+  // no ink, and the marks a unit put in it were never set; a loop sets its body as often as it runs)
+  const call = 'We read \\pick{draft words}{final words} here.'
+  const opaque = (preamble: string) => {
+    const us = unitsOf(preamble, call)
+    expect(holding(us, 'draft words')).toEqual([])
+    expect(holding(us, 'final words')).toEqual([])
+    const [u] = holding(us, 'We read')
+    expect(u!.pieces.some((p) => p.t === 'ph' && p.src === '\\pick{draft words}{final words}')).toBe(true)
+  }
+  it('the two branches of a conditional of the paper\'s own (\\newif)', () =>
+    opaque('\\newif\\ifdraft\n\\newcommand{\\pick}[2]{\\ifdraft #1\\else #2\\fi}'))
+  it('a primitive conditional', () => opaque('\\newcommand{\\pick}[2]{\\ifx\\relax#1\\relax #2\\else\\textbf{#1}\\fi}'))
+  it('a test that takes its branches as arguments (ifthen\'s \\ifthenelse)', () =>
+    opaque('\\usepackage{ifthen}\\newboolean{draft}\n\\newcommand{\\pick}[2]{\\ifthenelse{\\boolean{draft}}{#1}{#2}}'))
+  it('a loop\'s body (the kernel\'s \\loop … \\repeat)', () =>
+    opaque('\\newcount\\n\n\\newcommand{\\pick}[2]{\\n=0 \\loop #1 #2\\advance\\n 1 \\ifnum\\n<2 \\repeat}'))
+})
+
 describe('a macro the paper\'s files define more than once (a class\'s options): the reading only where every definition agrees', () => {
   // (a class of our own: under its option the macro measures its first argument too, otherwise it sets each once; which one is
   // in force the reader cannot know, so the call is read as before the rule, one placeholder)

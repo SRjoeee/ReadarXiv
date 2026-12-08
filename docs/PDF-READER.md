@@ -8672,7 +8672,19 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   that nothing would then state (the chain's `opensLost`: 2611.34147v1 failed with 4 before it). A cell's start
   mark stands before a call whose break is between its arguments (`cellBox`, the break held by the call). Found on 2611.34147v1
   p7: Figure 6's panel titles (`\paneltitle{title}{subtitle}`) were one placeholder each, so TeX's text in the float was no
-  unit's and its lines stayed English, ledger `other` (§18.45). Measured (the source reader over 796 sources of the lab's lists,
+  unit's and its lines stayed English, ledger `other` (§18.45).
+- **A parameter is its call's text only where TeX sets it so on every run** (`paramUse`, `governed`, `mergeBranches`; the fix
+  round of 2026-12-08): a macro's body is read argument by argument only where it sets each such parameter exactly once each
+  time it runs. What refused before the statement: the six shapes of the list above (another order, a parameter set twice, a
+  unit that would run on from one argument into the next, a `\def`'s delimited parameter text, an alignment's tab between them,
+  a forced break at the body's own level in a cell or the body's own words between them). What did not: a parameter TeX may skip
+  or set more than once. A conditional (any by its name: TeX's `\if…`, a paper's `\newif`'s, the kernel's `\@if…`, ifthen's
+  `\ifthenelse`, xparse's `\IfBooleanTF`) sets one branch of its, chosen when the paper is compiled; its test's operands are
+  handed to the test, never set; a branch is read on its own, and a parameter is the body's text, prose or not, only where every
+  branch (an absent `\else` an empty one) sets it alike: `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft
+  #1\else #2\fi` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
+  as it runs) give none of theirs. Before it, `\else` taking nothing (the statement below) made `#2` of `\ifdraft #1\else #2\fi`
+  a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit. Measured (the source reader over 796 sources of the lab's lists,
   2026-12-07, with the macro defined more than once above and the running heads below): 11 papers
   move, 183 units in (115 paragraphs, 37 cells, 31 references) for 30 out; every other paper's marked files byte for byte the
   base's, and each moved paper's marked compile the base's on every page.
