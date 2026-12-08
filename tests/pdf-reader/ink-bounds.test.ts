@@ -87,9 +87,11 @@ function diff(a: unknown, b: unknown, at = ''): string | null {
     return diff([...a], [...b], `${at}.values`)
   }
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    // (a shape's fill colour, the one value the walk adds since the copy (PDF-READER §18.112: a frame a reader sees), passed
-    // over on the walk's side alone; every other value of a shape held as before)
-    const added = (o: object, other: object) => (k: string) => !(k === 'colour' && 'segs' in o && !('colour' in other))
+    // (a shape's fill colour (PDF-READER §18.112: a frame a reader sees) and a stroke's own colour, width, cap and dash
+    // (§18.128: a frame's stroked rules), the values the walk adds since the copy, passed over on the walk's side alone; every
+    // other value of a shape held as before)
+    const ADDED = new Set(['colour', 'strokeColour', 'width', 'cap', 'dashed'])
+    const added = (o: object, other: object) => (k: string) => !(ADDED.has(k) && 'segs' in o && !(k in other))
     const ka = Object.keys(a).filter(added(a, b)), kb = Object.keys(b)
     if (ka.join() !== kb.join()) return `${at}: keys ${ka.join()} against ${kb.join()}`
     for (const k of ka) {
