@@ -12175,10 +12175,10 @@ set it, over other translated words.
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
   page's background are never claimed).
 - **Its room**: a claimed box is the member's own ink (`facts-pass.ts` `readRoom`: `mine`), so its own side room is read past
-  it as past its glyphs; to another member it is still foreign ink, as every member's ink is; it is no longer ink that stays
-  on a translated page (`staysOn` leaves every member's boxes aside: 2608.03272v1 page 5, the `stays` beside two members'
-  first lines start where the claimed fills no longer stand); the room under a member's last line (`geometry.ts`
-  `depthUnder`) counts all ink under the line, whoever's, as before.
+  it as past its glyphs (2608.12333v1 pages 1, 2, 6 and 7: its members' side runs at the boxed lines are gone); to another
+  member it is still foreign ink, as every member's ink is; it is no longer ink that stays on a translated page (`staysOn`
+  leaves every member's boxes aside); the room under a member's last line (`geometry.ts` `depthUnder`) counts all ink under
+  the line, whoever's, as before.
 - **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
   `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
   its first item's start less `left` to its last one's end plus `right`, up and down from the baseline as TeX measured it, never
