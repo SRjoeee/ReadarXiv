@@ -306,20 +306,26 @@ export function groupBoxesOf(
 const r2 = (v: number) => Math.round(v * 100) / 100
 
 /** whether a closed path (frames.ts PaintedFrame: its segments, x0, y0, x1, y1 each, and its box) is its box: every segment
- *  level or upright along one of the box's four edges, within the PDF's rounding (SAME). The typesetter draws a box's fill as a
- *  rectangle, so a path of another shape (a rounded badge, a circle, a diamond: segments inside the box, its bounds alone a
- *  rectangle) is no fill of a box's, and stays the page's */
+ *  level or upright along one of the box's four edges, within the PDF's rounding (SAME), and each of the four drawn. The
+ *  typesetter draws a box's fill as a rectangle, so a path of another shape (a rounded badge, a circle, a diamond: segments
+ *  inside the box, its bounds alone a rectangle; a trace along two edges and back, which paints nothing) is no fill of a
+ *  box's, and stays the page's */
 function rectangle(segs: ArrayLike<number>, box: readonly [number, number, number, number]): boolean {
-  if (segs.length < 16) return false
   const on = (v: number, a: number) => Math.abs(v - a) < SAME
+  // (the edges drawn: bottom, top, left, right)
+  const drawn = [false, false, false, false]
   for (let i = 0; i + 3 < segs.length; i += 4) {
     const x0 = segs[i]!,
       y0 = segs[i + 1]!,
       x1 = segs[i + 2]!,
       y1 = segs[i + 3]!
-    const level = on(y0, y1) && (on(y0, box[1]) || on(y0, box[3]))
-    const upright = on(x0, x1) && (on(x0, box[0]) || on(x0, box[2]))
-    if (!level && !upright) return false
+    const level = on(y0, y1) && !on(x0, x1),
+      upright = on(x0, x1) && !on(y0, y1)
+    if (level && on(y0, box[1])) drawn[0] = true
+    else if (level && on(y0, box[3])) drawn[1] = true
+    else if (upright && on(x0, box[0])) drawn[2] = true
+    else if (upright && on(x0, box[2])) drawn[3] = true
+    else if (!on(x0, x1) || !on(y0, y1)) return false
   }
-  return true
+  return drawn.every(Boolean)
 }

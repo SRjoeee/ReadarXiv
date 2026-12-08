@@ -12241,8 +12241,8 @@ set it, over other translated words.
   read once (`distinctGroups`, §18.126); a FILL: a closed path the page fills in a seen colour (`frames.ts`), opaque (`Shape.opaque`:
   at an alpha of 1, under no blend mode but Normal and no soft mask; `paintsOf` states no colour for any other fill, since a
   translucent highlight drawn again would be drawn opaque over the page), whose path IS a rectangle (every segment along one of
-  its box's four edges: the typesetter draws a rectangle, so a rounded badge, a circle or a diamond, a rectangle by its bounds
-  alone, stays the page's), painted after the glyph before the group's first and before that glyph, or two such (`\fcolorbox`:
+  its box's four edges, and each edge drawn: the typesetter draws a rectangle, so a rounded badge, a circle or a diamond, a
+  rectangle by its bounds alone, or a trace along two edges and back, stays the page's), painted after the glyph before the group's first and before that glyph, or two such (`\fcolorbox`:
   the frame's colour and, a rule's width inside it on every side, the background); a FRAME: four thin rules (each no thicker than
   RULE_EM of the size) painted between the glyph before the group and the glyph after it, two level and two upright, of one
   thickness and one known colour, closing a rectangle, round the fill against its inner edge where there is one; the box holding

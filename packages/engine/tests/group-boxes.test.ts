@@ -312,7 +312,7 @@ describe('a fill behind a group’s text and a frame round it: the review of rou
       const [nx, ny] = pts[(k + 1) % pts.length]!
       return [x, y, nx, ny]
     })
-  it('a fill whose path is no rectangle (a rounded badge, an ellipse) behind the group: none, and not claimed', () => {
+  it('a fill whose path is no rectangle (a rounded badge, an ellipse, two edges alone) behind the group: none, and not claimed', () => {
     // (the same bounds as `\colorbox`'s rectangle, 99..123 by 695..710: its corners rounded by 2, its corners' arcs as the
     // walk flattens them)
     const r = 2
@@ -343,6 +343,23 @@ describe('a fill behind a group’s text and a frame round it: the review of rou
     })
     expect(oval.spanBoxes).toBeUndefined()
     expect(oval.textBoxes).not.toContainEqual([1, 0])
+    // (a path traced along two of its box's edges and back, its bounds the box's: every segment on an edge, two edges never
+    // drawn, no area painted)
+    const corner = located(boxed('red'), [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]), {
+      outline: new Map([
+        [
+          0,
+          outline([
+            [99, 695],
+            [123, 695],
+            [123, 710],
+            [123, 695],
+          ]),
+        ],
+      ]),
+    })
+    expect(corner.spanBoxes).toBeUndefined()
+    expect(corner.textBoxes).not.toContainEqual([1, 0])
   })
   it('a group inside another whose text holds more glyphs (`(red)` round `red`): the inner one’s box stated', () => {
     // ("In a (red) word here": "(" glyph 5 at x 102..108, "red" glyphs 6..8 at 108..126, ")" glyph 9 at 126..132; the yellow
