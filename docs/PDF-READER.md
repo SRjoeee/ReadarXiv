@@ -8730,6 +8730,18 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   and it is the one reading for `\LaTeX{}`, `\ddag{}` and `\fi{}` alike (a pair of nothing before). Before it, a body's `\par{\centering #1}`
   handed its group to `\par`, a body's `\else #1` or `\fi #1` its parameter, and the call had no prose: 2611.34147v1's Figure 7
   legend (`\par{\centering …}` round items of two parameters, a swatch and a label) stayed English.
+- **A control symbol is one token whole** (`texTrimEnd`, the fix round of 2026-12-08): where the reader trims a body's white
+  space at its end, the blank or line end right after an odd run of backslashes is a control space's own character, never white
+  space after it. Trimmed whole, `\def\newblock{\ }` (a bibliography style's) ended in a lone backslash, which `readsOn` took for
+  a command that reads on. Where the reader trims or splits a body, by the class: cut wrongly and fixed, `readsOn` (a body ending
+  in `\ ` read on), a `\def`'s delimited parameter text (`#1\ ` delimited by a lone backslash) and `glueBody` (the glue's TeX
+  ending in a lone backslash); cut and harmless, each because the answer is the same either way, `readsOnToo` (it asks `#n` at
+  the end and definers anywhere), `tailOf` (a control symbol is no control word), a paragraph end's place at a body's end, a
+  body's environment at its ends (`bodyBoundary`, `envDefs`), a body's last control word, and a row's end (`ROW_END`,
+  `ROW_END_TAIL`, which need a `\\` before the end); the other control symbols (`\,`, `\;`, `\!`, `\\`, `\%`, `\&`, `\#`,
+  `\_`) end in no white space and no trim cuts them. The kernel's table, generated with the same `readsOn`, gains the two
+  latex.ltx commands whose bodies end in a control space, `\nobreakspace` and `\@citea` (`--check` against the compile image's
+  files).
 - **A parameter a body hands to `\footnote`, `\footnotetext` or `\thanks` is a note** (`paperMacros`' `note`, the walk's
   `noteUnit`): read as that command's own argument reads when written directly, a unit of its own of kind footnote, nested in the
   paragraph at the call, in the one-parameter case too. Read as prose, it was a pair inside the paragraph at the call, where TeX

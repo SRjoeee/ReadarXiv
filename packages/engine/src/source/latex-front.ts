@@ -110,11 +110,14 @@ export function glueBody(src: string, macros: ReadonlyMap<string, string>): stri
   // (its shrink, then its stretch: TeX reads `plus` before `minus`, each its own trailing component, `\\@minus` a control word
   // that a run of no backslash cannot reach past)
   const component = /\s*(?:\\@(?:plus|minus)|(?<![A-Za-z@])(?:plus|minus))(?![A-Za-z@])[^\\]*$/
-  const g = body
-    .replace(/\\relax\s*$/, '')
-    .replace(component, '')
-    .replace(component, '')
-    .trim()
+  // (trimmed as TeX reads it: a control space at its end its own token, texTrimEnd)
+  const g = texTrimEnd(
+    body
+      .replace(/\\relax\s*$/, '')
+      .replace(component, '')
+      .replace(component, '')
+      .trimStart(),
+  )
   // (glue as TeX appends it: its primitives \hskip and \kern, LaTeX's \hspace, and latex.ltx's \quad, \qquad, \enspace and
   // \thinspace, each defined there as one \hskip or \kern of its width)
   return /^\\(?:hspace\*?|hskip|kern)(?![A-Za-z@])/.test(g) || /^\\(?:quad|qquad|enspace|thinspace)$/.test(g) ? g : null
@@ -1694,6 +1697,14 @@ function macroSetsText(name: string, b: Builder, ctx: Ctx, depth = 0): boolean {
   return sets
 }
 const TBLR_MATH = /\bmode\s*=\s*[id]?math\b/
+/** a TeX text's white space at its end trimmed, but a control symbol whole: the blank or line end right after an odd run of
+ *  backslashes is a control space's own character (`\\ `, TeX's `\\<return>` the same), never white space after it. Trimmed
+ *  whole, `\\def\\newblock{\\ }` (a bibliography style's) ended in a lone backslash, which readsOn took for a command that reads
+ *  on (PDF-READER §18.73) */
+const texTrimEnd = (text: string) => {
+  const t = text.trimEnd()
+  return (/\\+$/.exec(t)?.[0].length ?? 0) % 2 ? text.slice(0, t.length + 1) : t
+}
 const uncommented = (text: string) => text.replace(/(^|[^\\])%.*$/gm, '$1')
 /** a text with its comments out as TeX takes them: a comment with its line's end, and the next line's leading spaces, which TeX
  *  skips there, so that a definition's replacement text is the tokens TeX reads (tex-kernel.ts selectsArgument) */
@@ -3663,7 +3674,7 @@ export function readsOn(body: string, kernel?: (name: string) => boolean) {
     )
   )
     return true
-  const t = uncommented(body).trimEnd()
+  const t = texTrimEnd(uncommented(body))
   // (a body that ends in a control word may read on, but where the reader's own table says that word takes nothing: given, the
   // kernel's table as tex-args-make.mjs builds it, whose bodies end in the kernel's own commands and registers)
   const tail = kernel ? /(?<!\\)\\([A-Za-z@]+)$/.exec(t) : null
@@ -3935,7 +3946,7 @@ function definitionAt(s: string, name: string, end: number): Made[] {
     if (name === 'edef' || name === 'xdef') return [{ name: c.name, how, meaning: 'unsure' }]
     const text = s.slice(c.end, k),
       params = (text.match(/#[1-9]/g) ?? []).length
-    const delim = /^\s*(?:#[1-9]\s*)*$/.test(text) ? null : text.trim()
+    const delim = /^\s*(?:#[1-9]\s*)*$/.test(text) ? null : texTrimEnd(text.trimStart())
     return [{ name: c.name, how, meaning: { params, opt: false, dflt: '', delim, body: s.slice(k + 1, e - 1) } }]
   }
   let k = skipSpaces(s, end)
