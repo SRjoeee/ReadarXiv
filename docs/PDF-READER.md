@@ -8685,8 +8685,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   or set more than once. A conditional (any by its name: TeX's `\if…`, a paper's `\newif`'s, the kernel's `\@if…`, ifthen's
   `\ifthenelse`, xparse's `\IfBooleanTF`) sets one branch of its, chosen when the paper is compiled; its test's operands are
   handed to the test, never set; a branch is read on its own, and a parameter is the body's text, prose or not, only where every
-  branch (an absent `\else` an empty one) sets it alike: `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft
-  #1\else #2\fi` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
+  branch (an absent `\else` an empty one) sets it alike and exactly once (`mergeBranches`, by each branch's count of it: compared
+  by which parameters they set alone, `#1\else #1#1` read as prose, and the unit held once a text TeX sets twice on one run):
+  `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft #1\else #2\fi` and `#1\else #1#1` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
   as it runs) give none of theirs. Before it, `\else` taking nothing (the statement below) made `#2` of `\ifdraft #1\else #2\fi`
   a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit.
 - **Several prose arguments are read only where the unit tells all the body sets beside them** (`besideParams`, the fix round of

@@ -2560,11 +2560,12 @@ function governed(
 /**
  * A conditional's branches read each as its own body (`branches`, each a ParamUse), into `use`: a parameter each of them
  * sets alike (as text, handed elsewhere, stored, a note's: the same in every one; an implicit empty one, a conditional with no
- * \\else, sets none) is one TeX sets so on every run, whichever it takes; any other is a parameter of a branch TeX may skip,
- * no text (`other`). A register shown in every branch is shown; what a branch puts into a register is kept as it is
- * (throughBoxes reads it against the registers shown)
+ * \\else, sets none) and exactly once (`times`, each branch's count of the parameter: `#1\\else #1#1` sets the call's text once
+ * on one run and twice on the other, which no unit holding it once states) is one TeX sets so on every run, whichever it takes;
+ * any other is a parameter of a branch TeX may skip or set more than once, no text (`other`). A register shown in every branch
+ * is shown; what a branch puts into a register is kept as it is (throughBoxes reads it against the registers shown)
  */
-function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
+function mergeBranches(use: ParamUse, branches: readonly ParamUse[], times: readonly ReadonlyMap<number, number>[]) {
   const sig = (u: ParamUse, n: number) =>
     `${+u.text.has(n)}${+u.other.has(n)}${+u.typeset.has(n)}${+u.stored.has(n)}${u.note.get(n) ?? ''}`
   const all = new Set<number>()
@@ -2572,7 +2573,7 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
     for (const n of [...u.text, ...u.other, ...u.typeset, ...u.stored, ...u.note.keys()]) all.add(n)
   const [first] = branches
   for (const n of all) {
-    if (!first || !branches.every((u) => sig(u, n) === sig(first, n))) {
+    if (!first || !branches.every((u, k) => sig(u, n) === sig(first, n) && times[k]?.get(n) === 1)) {
       use.other.add(n)
       continue
     }
@@ -2581,6 +2582,14 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
   }
   for (const u of branches) use.boxes.push(...u.boxes)
   for (const r of first?.shown ?? []) if (branches.every((u) => u.shown.has(r))) use.shown.add(r)
+}
+/** how often a stretch of a body names each of its parameters (`#n`; a nested definition's `##n` is that one's), its comments
+ *  out */
+function parameterTimes(s: string, from: number, to: number): Map<number, number> {
+  const out = new Map<number, number>()
+  for (const m of uncommented(s.slice(from, to)).matchAll(/(?<!#)#(\d)/g))
+    out.set(Number(m[1]), (out.get(Number(m[1])) ?? 0) + 1)
+  return out
 }
 /** the parameters in the run of tokens right after a command at `e` (white space before it skipped, up to white space or a
  *  closing brace), each handed to it (`other`): a command the table does not know reads what follows as its arguments, up to
@@ -2661,11 +2670,17 @@ function paramUse(
       const g = governed(s, end, to, name === 'loop')
       if (g.cuts && name !== 'loop') {
         readOnParams(s, end, to, use)
-        const branches: ParamUse[] = []
-        for (let k = 0; k + 1 < g.cuts.length; k += 2)
+        const branches: ParamUse[] = [],
+          times: Map<number, number>[] = []
+        for (let k = 0; k + 1 < g.cuts.length; k += 2) {
           branches.push(paramUse(s, g.cuts[k]!, g.cuts[k + 1]!, textual, freshUse(), storing))
-        if (g.implicit) branches.push(freshUse())
-        mergeBranches(use, branches)
+          times.push(parameterTimes(s, g.cuts[k]!, g.cuts[k + 1]!))
+        }
+        if (g.implicit) {
+          branches.push(freshUse())
+          times.push(new Map())
+        }
+        mergeBranches(use, branches, times)
       } else paramUse(s, end, g.cuts ? g.cuts.at(-1)! : g.end, false, use, storing)
       i = g.end
       continue

@@ -73,6 +73,18 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
     )
     expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
   })
+  it('a parameter a branch sets twice is set twice on that run: no text, the call one placeholder', () => {
+    // (the branches compared by how often each sets it, not only which they set: `#1\else #1#1` set the text once on one run and
+    // twice on the other, and read as prose the unit held it once)
+    for (const def of [
+      '\\newcommand{\\twice}[1]{\\ifdim\\linewidth>10cm #1\\else #1#1\\fi}',
+      '\\newcommand{\\twice}[1]{\\ifdim\\linewidth>10cm #1 #1\\else\\textit{#1} #1\\fi}',
+    ]) {
+      const us = unitsOf(def, 'We read \\twice{the cache is cleared} here.')
+      expect([def, holding(us, 'cache')]).toEqual([def, []])
+      expect(holding(us, 'We read')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\twice{the cache is cleared}')).toBe(true)
+    }
+  })
   it('a parameter after \\fi is the body’s prose', () => {
     const us = unitsOf(
       `${PRE}\\newcommand{\\lead}[1]{\\ifbrief\\par\\fi #1}`,
