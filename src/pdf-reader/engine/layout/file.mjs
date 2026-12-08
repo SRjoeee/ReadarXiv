@@ -262,8 +262,13 @@ export { LayoutRefusal } from './json.mjs'
   with its star and its optional argument, a paper's macro of several prose arguments argument by argument, a command by what its
   definition says and a parameter a body hands to a note as a note (PDF-READER §18.73, §18.75), and the marking's probe asks TeX
   about a paper's own redefinition of a kernel command whose body the kernel's table says reads nothing on, so that a file of 50
-  holds such a paper with its units, and the marks round them, as cut and asked before */
-export const LAYOUT = '51'
+  holds such a paper with its units, and the marks round them, as cut and asked before; 52 (with PIPELINE 137): the source
+  reader's cut, which this maker reads, reads a body that gives the last command it calls every argument the kernel's table
+  counts for it (a class's `\small` as IEEEtran writes it, `\@setfontsize{\small}{9}{10pt}`) as reading nothing on, and a space
+  a paper's macro sets at the edge of its prose parameters as a space of the unit's text (PDF-READER §18.73), and the marking's
+  probe asks TeX about the size commands so granted before punctuation, so that a file of 51 holds such a paper with its units,
+  and the marks round them, as cut and asked before */
+export const LAYOUT = '52'
 /** the file's schema: 2 holds `names`; 3 `lineskip`; 4 PH_FLAG.JOINED and PH_FLAG.OUTSIDE; 5 a found placeholder's fill, its
  *  row's last number where its glyphs are not black (4 + 6 × n + 1: 0xRRGGBB, or MIXED_FILL), and `colours`, each colour
  *  piece's run's fill [unit, k, 0xRRGGBB], a key the file holds only where it has a row; and, of a maker of 18 on, `unlaid`,
