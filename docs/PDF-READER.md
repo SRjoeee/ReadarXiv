@@ -350,6 +350,20 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 - The arXiv id: `arXiv:2608.02163` in ink-2 12 px tabular figures, a link to the abstract page in a new tab (the
   maintainer: 「改成可以点，点击打开abs页」); on hover or focus it takes the fill and a small `arrow-up-right` slides in
   beside it. Tooltip 在 arXiv 打开摘要页, which the link's name carries too, after what is on it (UI.md S-R-03).
+- **A host's surface for the id** (2026-12-08, for a host's card of the paper behind the id, the direction the owner
+  approved that day): one optional part, `Slots.arxivLink` (`packages/reader` parts.tsx). Given the paper's id and title it
+  answers nothing, and the link keeps its tooltip (a paper with no card, and every host that gives no part, the extension
+  among them: the title's box is pinned whole by the package's `tests/chrome/paper-title.test.ts`), or what the link carries (handlers,
+  `aria-describedby`, a style) and a node, drawn where the tooltip was: after the link and the hidden words of what it does,
+  the next in the tab order, so that Tab from the link goes into the surface with no key handled. The part holds state, so
+  it is called as a hook, in a component of its own that is drawn only where the part is given: React's rules hold
+  whatever it answers, and the title's own hooks are the same with it or without it. What stays the package's is written
+  after the host's and cannot be moved: the address, `target`, `rel`, the id and the name (`aria-labelledby`),
+  `data-arxiv`, the class, and the measuring that marks the box `data-cramped`; the package puts no handler of its own on
+  the link while a surface is given (the tooltip's go with it). The host's mark `data-axt-lit="true"`, set while its surface
+  is open, draws the link as under the pointer, in the focus's rules (one selector list each, nothing declared twice), and
+  under a finger too, where there is no hover. The surface is the host's own and never the kit's tip: a menu opened inside
+  a `popover="hint"` is treated as a hint, and any other tooltip shown closes it.
 
 **Centre**: the display switch (§6.2).
 

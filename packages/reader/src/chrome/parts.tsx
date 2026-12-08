@@ -3,7 +3,7 @@
 // and way back after them (in the bar, and as the reading options' first rows in a narrow window); its "open the settings"
 // stands under a failure's card. The target languages are named by the host's own tables (the extension's are its own and
 // stay in it), and a failure's reason is worded by the host, which knows whether its translator has a key.
-import { createContext, type ReactNode, useContext } from 'react'
+import { createContext, type HTMLAttributes, type ReactNode, useContext } from 'react'
 import { LOCALES, localeInUse, type ProviderErrorKind } from '@readarxiv/ui'
 import { DEFAULTS, type Prefs } from '../prefs.ts'
 import type { ReaderController, Session } from './model.ts'
@@ -28,12 +28,35 @@ export interface Slots {
   /** last in the bar's lead, right after the paper's title (its next sibling): the website's short link to arXiv, which its
    *  sheet shows where the lead cannot hold the id */
   afterTitle?: ReactNode
+  /** the bar's arXiv link's surface, in place of the kit's tooltip (a host's card of the paper; the reader's design §6.1):
+   *  called as a hook, with the paper's id and title, in a component of the package's own that draws the link, once on each
+   *  of its renders, wherever the part is given and the bar draws the id; so it may use hooks, and holds them across papers.
+   *  Answers a surface, or null: the kit's tooltip, as with no part (a paper with no card) */
+  arxivLink?: (paper: { id: string; title: string }) => LinkSurface | null
   beforeOptions?: (at: 'bar' | 'options') => ReactNode
   afterOptions?: (at: 'bar' | 'options') => ReactNode
   /** the reading options' last rows: the website's interface language */
   options?: ReactNode
   /** the action under a failure's card whose remedy is the host's (a key: its settings) */
   card?: (action: 'settings') => ReactNode
+}
+/** a host's surface for the bar's arXiv link (`Slots.arxivLink`) */
+export interface LinkSurface {
+  /** what the link carries besides its own: handlers (pointer, focus, keys, a press), `aria-*` (`aria-describedby`, the
+   *  card's), a `style` (an anchor's name), and `data-axt-lit`, true while the surface is open (the link drawn as under the
+   *  pointer, reader.css). The link's own stay the package's, written after these whatever a host gives: its address,
+   *  `target` and `rel`, its `id` and its name (`aria-labelledby`), `data-arxiv` and its class; the type has none of them
+   *  and no attribute of a link's (a `download`, a `ping`). The package puts no handler of its own on the link while a
+   *  surface is given (the tooltip's go with the tooltip), so each handler given here is the link's, and runs */
+  props: Omit<
+    HTMLAttributes<HTMLAnchorElement>,
+    'id' | 'className' | 'aria-labelledby' | 'children' | 'dangerouslySetInnerHTML'
+  > & {
+    'data-axt-lit'?: boolean
+  }
+  /** drawn where the tooltip is: after the link and the hidden words of what it does, so the next in the tab order. It takes
+   *  no room in the title's box (a popover, or out of the flow), which is measured for the id (PaperTitle) */
+  node: ReactNode
 }
 /**
  * A host's words for the states the status capsule and the failure cards show, each in place of the catalogue's (the

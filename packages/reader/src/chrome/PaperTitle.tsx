@@ -17,18 +17,40 @@
 // the mount had left waiting, and the observers those make (the document area's, each pane's indicator) began observing inside
 // this delivery boxes no deeper in the document than the lead, which the delivery does not reach again once it has passed that
 // depth: every browser then reported a ResizeObserver loop on the window as a reader opened too narrow for the id
-// (PDF-READER §5)
+// (PDF-READER §5).
+// A host's part may give the link a surface of its own in place of the tooltip (parts.tsx `Slots.arxivLink`, a paper's
+// card): the part is called as a hook in a component of its own (`HostLink`), drawn only where it is given, so that its hooks
+// hold whatever it answers and the hooks here are the same whether it is given or not; it answering nothing, or no part, the
+// link is drawn as before
 import { ArrowUpRight } from 'lucide'
-import { useId, useLayoutEffect, useRef } from 'react'
+import { type ReactNode, useId, useLayoutEffect, useRef } from 'react'
 import { R, S, Icon, useTip } from '@readarxiv/ui'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
+import type { LinkSurface, Slots } from './parts.tsx'
 
-export function PaperTitle({ id, title }: { id: string; title: string }) {
+type Draw = (surface: LinkSurface | null) => ReactNode
+/** the host's part, asked for this paper's surface on every render of its own */
+function HostLink({
+  part,
+  id,
+  title,
+  draw,
+}: {
+  part: NonNullable<Slots['arxivLink']>
+  id: string
+  title: string
+  draw: Draw
+}) {
+  return draw(part({ id, title }))
+}
+
+export function PaperTitle({ id, title, part }: { id: string; title: string; part?: Slots['arxivLink'] }) {
   const whole = useTip(title)
   const link = useTip(title || R.abstract, title ? R.abstract : undefined)
   const linkId = useId()
   const box = useRef<HTMLDivElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for another id, whose text is its width (one paper a visit)
+  const hosted = !!part
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for another id, whose text is its width (one paper a visit), and for a link drawn anew (a host's part given where none was, or gone)
   useLayoutEffect(() => {
     const own = box.current,
       lead = own?.parentElement,
@@ -85,7 +107,32 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
     observer.observe(arxiv)
     for (const n of lead.children) if (n !== own) observer.observe(n)
     return () => observer.disconnect()
-  }, [id])
+  }, [id, hosted])
+  // the link, the words of what it does, and after them the host's surface for this paper, else the kit's tooltip; the host's
+  // attributes first, so that the link's own are written over them (parts.tsx LinkSurface)
+  const draw: Draw = (surface) => (
+    <>
+      {/* labelled by itself, what is seen, and by what it does, which stands outside it so that the link's own text stays what is seen */}
+      <a
+        {...surface?.props}
+        id={`${linkId}-id`}
+        data-arxiv
+        href={linkable(`${ARXIV_ORIGIN}/abs/${id}`) ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="arxiv-id"
+        aria-labelledby={`${linkId}-id ${linkId}-does`}
+        {...(surface ? null : link.props)}
+      >
+        arXiv:{id}
+        <Icon node={ArrowUpRight} size={12} />
+      </a>
+      <span id={`${linkId}-does`} hidden>
+        {R.abstract}
+      </span>
+      {surface ? surface.node : link.tip}
+    </>
+  )
   return (
     <div ref={box} className="paper-title flex min-w-0 items-baseline gap-2 ps-1.5">
       {title ? (
@@ -98,28 +145,7 @@ export function PaperTitle({ id, title }: { id: string; title: string }) {
       ) : (
         <h1 className="sr-only">{S.brand}</h1>
       )}
-      {id && (
-        <>
-          {/* labelled by itself, what is seen, and by what it does, which stands outside it so that the link's own text stays what is seen */}
-          <a
-            id={`${linkId}-id`}
-            data-arxiv
-            href={linkable(`${ARXIV_ORIGIN}/abs/${id}`) ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="arxiv-id"
-            aria-labelledby={`${linkId}-id ${linkId}-does`}
-            {...link.props}
-          >
-            arXiv:{id}
-            <Icon node={ArrowUpRight} size={12} />
-          </a>
-          <span id={`${linkId}-does`} hidden>
-            {R.abstract}
-          </span>
-          {link.tip}
-        </>
-      )}
+      {id && (part ? <HostLink part={part} id={id} title={title} draw={draw} /> : draw(null))}
     </div>
   )
 }

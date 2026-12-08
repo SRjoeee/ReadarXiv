@@ -79,7 +79,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
         <ToolbarButton label={R.contents} aria-expanded={contents} aria-controls="axt-contents" onClick={onContents}>
           <Icon node={PanelLeft} />
         </ToolbarButton>
-        <PaperTitle id={state.paper.id} title={state.paper.title} />
+        <PaperTitle id={state.paper.id} title={state.paper.title} part={slots.arxivLink} />
         {slots.afterTitle}
       </div>
       <div data-zone="centre" className="flex items-center">
