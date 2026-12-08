@@ -80,6 +80,35 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
   })
 })
 
+describe('a name the paper defines takes what its own definition says, the kernel\'s table only where it does not define it', () => {
+  it('a kernel command of no argument the paper redefines to take one (\\S): the group after it is its argument, no text', () => {
+    // (the paper's \S sets a label: its key has no ink. Asked of the name alone, the kernel's \S took nothing, and the
+    // wrapper's parameter was read as prose, a pair in the paragraph at the call)
+    const us = unitsOf(
+      '\\renewcommand{\\S}[1]{\\label{#1}}\n\\newcommand{\\sectionlabel}[1]{\\S{#1}}',
+      'We read \\sectionlabel{method overview} here.',
+    )
+    expect(holding(us, 'method')).toEqual([])
+    expect(holding(us, 'We read')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\sectionlabel{method overview}')).toBe(
+      true,
+    )
+  })
+  it('one the paper redefines with no parameter (a class\'s \\large) still takes none: the group after it is the body\'s', () => {
+    const us = unitsOf(
+      '\\renewcommand{\\large}{\\fontsize{14}{16}\\selectfont}\n\\newcommand{\\head}[1]{\\large{#1}}',
+      'We read \\head{the larger words} here.',
+    )
+    expect(holding(us, 'larger').map(words)).toEqual(['We read the larger words here.'])
+  })
+  it('one the paper \\let to a command that takes an argument: no text after it', () => {
+    const us = unitsOf(
+      '\\let\\S\\label\n\\newcommand{\\sectionlabel}[1]{\\S{#1}}',
+      'We read \\sectionlabel{method overview} here.',
+    )
+    expect(holding(us, 'method')).toEqual([])
+  })
+})
+
 describe('a command that does read on keeps its arguments', () => {
   it('LaTeX’s commands that read an optional argument are not in the table (\\item, \\bibitem, \\linebreak, \\sqrt)', () => {
     for (const n of ['item', 'bibitem', 'linebreak', 'pagebreak', 'sqrt', 'footnotemark', 'today', 'RequirePackage'])

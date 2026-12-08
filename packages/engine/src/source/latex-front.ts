@@ -886,7 +886,7 @@ const CONTENT_BOX = new Map([
 ])
 /** the commands of no argument a placeholder of which the marking gives no mark (marks.ts INVISIBLE), by the name the engine
  *  exports: LaTeX's declarations that set no ink (tex-kernel.ts DECLARATION_WORDS) and the spacing, break and page commands of
- *  MARKLESS_WORDS. Whether a command takes an argument is tex-args.ts's (takesNoArgument) */
+ *  MARKLESS_WORDS. Whether a command takes an argument is tex-args.ts's (takesNone) */
 export const NO_ARG_COMMANDS: ReadonlySet<string> = new Set([...DECLARATION_WORDS, ...MARKLESS_WORDS])
 /** booktabs.sty's rules, which take an optional width alone */
 const OPT_ONLY = new Set(['toprule', 'midrule', 'bottomrule'])
@@ -2196,6 +2196,69 @@ function citationArgs(s: string, i: number, name: string): { args: GroupArg[]; e
  *  whose arguments the table cannot know (melba.cls's \\def\\firstname{…}, which LaTeXML's moderncv gives one). Set for
  *  the time a project is read — loadProject is synchronous —, else null: the kernel's forms and those written out */
 let paper: ArgPaper | null = null
+/** a definition of the paper's as takesNone reads it: its parameters and body (a \\newcommand's or a \\def's of undelimited
+ *  parameters, a document command's of none), the command a \\let gives it the meaning of, or null for any other form (an
+ *  optional argument, a delimited parameter text, \\futurelet, a register, a math operator, a conditional of \\newif's) */
+type OwnDefinition = { params: number; body: string } | { as: string } | null
+/** the paper's own definitions by name (ownDefinitionsOf), for the time a project is read, as `paper`; else null. And what
+ *  takesNone has judged of them (a name judged is put in at once, false, so that a definition that reaches itself is none) */
+let ownDefinitions: ReadonlyMap<string, readonly OwnDefinition[]> | null = null
+let ownJudged = new Map<string, boolean>()
+/** every definition the paper's files make of a name (ANY_DEFINITION, the definers the source reader reads: arg-roles.ts paperOf's
+ *  among them), each read as OwnDefinition; a comment's none */
+function ownDefinitionsOf(texts: readonly string[]): Map<string, OwnDefinition[]> {
+  const out = new Map<string, OwnDefinition[]>()
+  for (const t of texts)
+    for (const m of t.matchAll(ANY_DEFINITION)) {
+      if (inComment(t, m.index)) continue
+      const name = m[1]!,
+        definer = /^\\([A-Za-z]+)/.exec(m[0])![1]!
+      let k = skipSpaces(t, m.index + m[0].length)
+      if (t[k] === '}') k = skipSpaces(t, k + 1)
+      let d: OwnDefinition = null
+      if (/^(?:(?:re)?newcommand|providecommand|DeclareRobustCommand)$/.test(definer)) {
+        if (t[k] === '*') k = skipSpaces(t, k + 1)
+        const n = /^\[\s*(\d)\s*\]\s*/.exec(t.slice(k))
+        if (n) k += n[0].length
+        const e = t[k] === '{' ? matchGroup(t, k) : -1
+        if (e > 0) d = { params: Number(n?.[1] ?? 0), body: t.slice(k + 1, e - 1) }
+      } else if (/^[gex]?def$/.test(definer)) {
+        const p = /^(?:#\d)*/.exec(t.slice(k))![0]
+        const e = t[k + p.length] === '{' ? matchGroup(t, k + p.length) : -1
+        if (e > 0) d = { params: p.length / 2, body: t.slice(k + p.length + 1, e - 1) }
+      } else if (definer === 'let') {
+        const v = /^=?\s*(?:\\([A-Za-z@]+)|([^\\\s]))/.exec(t.slice(k))
+        d = v?.[1] ? { as: v[1] } : v?.[2] ? { params: 0, body: '' } : null
+      } else if (/DocumentCommand$/.test(definer)) {
+        const spec = /^\{\s*\}\s*/.exec(t.slice(k))
+        const at = spec ? k + spec[0].length : -1,
+          e = at >= 0 && t[at] === '{' ? matchGroup(t, at) : -1
+        if (e > 0) d = { params: 0, body: t.slice(at + 1, e - 1) }
+      }
+      ;(out.get(name) ?? out.set(name, []).get(name)!).push(d)
+    }
+  return out
+}
+/**
+ * Whether a command takes no argument, a group or a token after it never its (PDF-READER §18.73): the one question every reader of
+ * a source asks of a name (the walk, a body's parameters, a body's last command, a row's lead). Where the paper defines the name
+ * (`paper`'s own, every definer arg-roles.ts paperOf reads), by its own definitions: none where every one of them takes no
+ * parameter and its body does not read on (readsOn), or is a \\let of a name that takes none; any other form (a parameter, an
+ * optional argument, a delimited parameter text, a form the reader does not read) takes what follows. Elsewhere the kernel's table
+ * (tex-args.ts takesNoArgument). Asked of the name alone, a paper's `\\renewcommand{\\S}[1]{\\label{#1}}` was still the kernel's
+ * \\S, and a wrapper's parameter handed to it a label's key read as prose; a class's `\\renewcommand{\\large}{…}`, of no
+ * parameter, takes none as the kernel's does
+ */
+function takesNone(name: string): boolean {
+  const defs = paper?.own.has(name) ? ownDefinitions?.get(name) : undefined
+  if (!defs?.length) return paper?.own.has(name) ? false : takesNoArgument(name)
+  const judged = ownJudged.get(name)
+  if (judged !== undefined) return judged
+  ownJudged.set(name, false)
+  const none = defs.every((d) => d !== null && ('as' in d ? takesNone(d.as) : d.params === 0 && !readsOn(d.body, takesNone)))
+  ownJudged.set(name, none)
+  return none
+}
 /** the walk's meanings in force (Ctx.meanings) for the time a project is read (readProject), else null: what Builder.ph reads a
  *  call of the paper's own command by (ownOf) */
 let walking: Pick<Ctx, 'meanings' | 'ifs'> | null = null
@@ -2587,7 +2650,7 @@ function paramUse(
       i = g.end
       continue
     }
-    if (takesNoArgument(name) || !/^[A-Za-z@]+$/.test(name)) {
+    if (takesNone(name) || !/^[A-Za-z@]+$/.test(name)) {
       i = end
       continue
     }
@@ -3059,7 +3122,7 @@ function parEndsOf(
       }
       i = cmd.end - 1
       // (a group after a command of no argument, `\noindent{\bfseries #1\par}`, is bare)
-      afterCommand = !takesNoArgument(cmd.name) && !PAR_COMMANDS.has(cmd.name)
+      afterCommand = !takesNone(cmd.name) && !PAR_COMMANDS.has(cmd.name)
       continue
     }
     if (c === '\\') {
@@ -3559,7 +3622,7 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
  * \\strangechapter{$\\infty$}{The End of Training}: the chapter's title is the group after the call, which the walk took
  * for a paragraph of its own, and its line probe, written before the unit, came between \\chapter and its title: \\chapter
  * took \\axtlines for the title, and the book of 471 pages stopped TeX. Null where the body ends otherwise, in a
- * declaration that takes no argument (takesNoArgument), or in a command's operand, which TeX does not run (\\string\\section)
+ * declaration that takes no argument (takesNone), or in a command's operand, which TeX does not run (\\string\\section)
  */
 function tailOf(body: string) {
   const t = uncommented(body).trimEnd()
@@ -3574,7 +3637,7 @@ function tailOf(body: string) {
     at[k] !== undefined && t[at[k]] === '\\' && isLetter(t[at[k] + 1] ?? '') ? commandAt(t, at[k]).name : null
   const n = at.length - 1,
     name = word(n)
-  if (!name || takesNoArgument(name)) return null
+  if (!name || takesNone(name)) return null
   // one an operand of the command before it, which TeX does not run: \\string\\section, \\let\\saved\\section,
   // \\let\\saved=\\section, \\def\\section…
   const before = t[at[n - 1] ?? -1] === '=' ? n - 2 : n - 1
@@ -3652,7 +3715,7 @@ const SECOND_OPERAND_OF: NameSet = new Set([
 ])
 /** whether a macro body ends where something after a call goes on being read: in a command whose arguments it does not
  *  all give (by the role table), in one the table does not know, after a bracket (\\includegraphics[…]), or with a
- *  look ahead anywhere in it. A last command that takes no argument (takesNoArgument; `kernel`, the judgment
+ *  look ahead anywhere in it. A last command that takes no argument (takesNone; `kernel`, the judgment
  *  tex-args-make.mjs builds the kernel's part of that table by) ends it */
 export function readsOn(body: string, kernel?: (name: string) => boolean) {
   // (latex.ltx's \@ifnextchar, \@ifstar, \kernel@ifnextchar, \@ifnch, \@testopt, \@protected@testopt, \@dblarg,
@@ -3682,7 +3745,7 @@ export function readsOn(body: string, kernel?: (name: string) => boolean) {
   }
   if (last < 0) return false
   const { name, end } = commandAt(t, last)
-  if ((kernel ?? takesNoArgument)(name)) return false
+  if ((kernel ?? takesNone)(name)) return false
   const params = paperParams(name, paper)
   if (!params) return !/[^\s{}]/.test(t.slice(argsAfter(t, end).end))
   const r = readArgs(t, end, params)
@@ -5555,7 +5618,7 @@ const FRONT_ROW = /^(?:\\|newline|tabularnewline|cr|crcr)$/
  *  between institutes */
 const FRONT_AND = /^(?:and|And|AND)$/
 /** what may stand before a row's first text and is none of it: white space, a comment, a group's opening, a declaration of no
- *  argument (\\small, \\it: takesNoArgument), a space of TeX's, a \\vspace or an \\hspace */
+ *  argument (\\small, \\it: takesNone), a space of TeX's, a \\vspace or an \\hspace */
 const ROW_LEAD =
   /^(?:\s+|%[^\n]*(?:\n|$)|\{|\\(?:vspace|hspace|vskip)\*?\s*\{[^{}]*\}|\\[,;:! ]|\\([A-Za-z@]+)(?![A-Za-z@]))/
 /** an affiliation's mark opening a row (a numbered list of places, `$^1$University of X`): a superscript, IEEEtran's
@@ -5577,7 +5640,7 @@ function rowText(src: string) {
   for (;;) {
     const m = ROW_LEAD.exec(t)
     // (a row's box, FRONT_BOXES, and its brace taken off as what stands before the text: `\\centerline{$^*$equal …` opens with its mark)
-    if (!m || (m[1] !== undefined && !takesNoArgument(m[1]) && !FRONT_BOXES.has(m[1]))) break
+    if (!m || (m[1] !== undefined && !takesNone(m[1]) && !FRONT_BOXES.has(m[1]))) break
     t = t.slice(m[0].length)
   }
   return t
@@ -7409,7 +7472,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         if (c0 > 0 && c0 < to) from = c0 + 1
       }
     }
-    let args = !/^[A-Za-z@]+$/.test(name) || takesNoArgument(name) ? null : commandArgs(s, from, name, to)
+    let args = !/^[A-Za-z@]+$/.test(name) || takesNone(name) ? null : commandArgs(s, from, name, to)
     // (a conditional TeX reads as a macro's arguments: its branches as the walk reads them in a dry run (probeConditional). The
     // one branch that holds words is walked alone, the call's source and its other branch kept with its pair's open or close —
     // so no unit's start mark falls between two of its arguments, where an empty branch's pair would end the unit's head; where
@@ -7481,10 +7544,10 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     }
     let { end: e } = !/^[A-Za-z@]+$/.test(name)
       ? { end }
-      : takesNoArgument(name)
+      : takesNone(name)
         ? optsAfter(s, from, OPT_ONLY.has(name))
         : args!
-    // an empty group after a command the table knows, or after one that takes no argument (takesNoArgument), ends its name and
+    // an empty group after a command the table knows, or after one that takes no argument (takesNone), ends its name and
     // goes with it (\\LaTeX{}, \\ddag{}, \\fi{}): TeX's own way of ending a control word before a letter, no group of text
     if (args?.known || (args === null && /^[A-Za-z@]+$/.test(name))) {
       const k = skipSpaces(s, e)
@@ -7492,13 +7555,13 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     }
     // TeX's own assignment and glue syntax belongs to the command: \looseness=-1, \parindent=0pt, \vskip 3pt plus 1fil,
     // \penalty-100 — to a register or a primitive that reads a value, never to a declaration that takes no argument
-    // (takesNoArgument) or a command the table knows takes no parameter: `{\bfseries 100}`, `\noindent 38 papers` and `\noindent
+    // (takesNone) or a command the table knows takes no parameter: `{\bfseries 100}`, `\noindent 38 papers` and `\noindent
     // = 40` set their digits, which a placeholder took out of the text (2610.19159's tables and lists), and `\S4 in` its
     // section number and the word after it, read as a length in inches (2608.15334; 2608.30730's `\textyen 45 in`)
     if (
       e === end &&
       /^[A-Za-z@]+$/.test(name) &&
-      !takesNoArgument(name) &&
+      !takesNone(name) &&
       !(args?.known && paperParams(name, paper)?.length === 0)
     ) {
       const m = s.slice(e, Math.min(to, e + 120)).match(name === 'hrule' || name === 'vrule' ? RULE_SPEC : ASSIGNMENT)
@@ -8764,8 +8827,12 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     .map((f) => ({ file: f, text: sourceText(f) }))
   const outer = paper,
     outerDecoders = decoders,
-    outerWalking = walking
+    outerWalking = walking,
+    outerDefinitions = ownDefinitions,
+    outerJudged = ownJudged
   paper = paperOf(own.map((x) => x.text))
+  ownDefinitions = ownDefinitionsOf(own.map((x) => x.text))
+  ownJudged = new Map()
   // (the job's .bbl, which \\bibliography reads, decoded as the package's own TeX is: BibTeX writes it in the .bib's bytes, the
   // encoding the paper declares; it is read as none of the package's own files otherwise)
   const mainRel = [normalizePath(main), normalizePath(`${main}.tex`)].find((f) => fsys.read(f)),
@@ -8777,6 +8844,8 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     paper = outer
     decoders = outerDecoders
     walking = outerWalking
+    ownDefinitions = outerDefinitions
+    ownJudged = outerJudged
   }
 }
 /** each of the package's files that is not UTF-8, by its normalized name, with its decoding (INPUT_ENCODINGS): the one the
