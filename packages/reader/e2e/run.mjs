@@ -11596,6 +11596,384 @@ await check(
   },
 )
 
+/** the card's head as laid, each box from the card's own corner (x, y, width, height), and the identifier's dress */
+const headOf = (page, width) =>
+  page.evaluate((w) => {
+    const pv = document.querySelector('.axt-pv:not([data-axt-out])') ?? document.querySelector('dialog.axt-sheet[open]')
+    if (w) pv.style.width = `${w}px`
+    const o = pv.getBoundingClientRect()
+    const box = (sel) => {
+      const b = pv.querySelector(sel)?.getBoundingClientRect()
+      return b ? [b.x - o.x, b.y - o.y, b.width, b.height].map((v) => Math.round(v * 100) / 100) : null
+    }
+    const id = pv.querySelector('.axt-pv-aid')
+    const s = getComputedStyle(id)
+    const au = pv.querySelector('.axt-pv-au')
+    const by = pv.querySelector('.axt-pv-by')
+    const line = by.getBoundingClientRect()
+    // (its content box: the padding past its end is room for the identifier's ring, no ink)
+    const width = line.width - (Number.parseFloat(getComputedStyle(by).paddingInlineEnd) || 0)
+    return {
+      tag: id.tagName,
+      href: id.getAttribute('href'),
+      boxes: {
+        card: [0, 0, Math.round(o.width * 100) / 100, Math.round(o.height * 100) / 100],
+        title: box('.axt-pv-title'),
+        au: box('.axt-pv-au'),
+        rest: box('.axt-pv-rest'),
+        id: box('.axt-pv-aid'),
+        abstract: box('.axt-pv-textf'),
+      },
+      dress: [
+        s.color,
+        s.fontFamily,
+        s.fontSize,
+        s.fontWeight,
+        s.lineHeight,
+        s.letterSpacing,
+        s.fontVariantNumeric,
+        s.textDecorationLine,
+        s.backgroundColor,
+        s.outlineStyle,
+      ],
+      cursor: s.cursor,
+      auCut: au.scrollWidth > au.clientWidth,
+      // (the quiet line's own region on the screen, a few px round it, for a shot)
+      clip: { x: line.x - 6, y: line.y - 6, width: width + 12, height: line.height + 12 },
+    }
+  }, width)
+
+await check(
+  'cites: the identifier at rest is the base’s: the quiet line’s boxes, dress and pixels the same whether it is a link (a host’s reader) or text (none), at the card’s width and where the authors give way',
+  async () => {
+    if (PV_SHOTS) mkdirSync(PV_SHOTS, { recursive: true })
+    const seen = {}
+    for (const reader of [false, true]) {
+      const { page, context, errors } = await chromeCited(reader ? { paperAddress: true } : {})
+      try {
+        for (const w of [0, 200]) {
+          await pvHover(page, pvSel('right', 'cite.a'), 900)
+          const h = await headOf(page, w)
+          await page.waitForTimeout(100)
+          const png = await page.screenshot({ clip: h.clip, animations: 'disabled' })
+          if (PV_SHOTS)
+            writeFileSync(join(PV_SHOTS, `cites-id-rest-${reader ? 'reader' : 'none'}-${w || 'card'}.png`), png)
+          seen[`${reader ? 'reader' : 'none'} ${w || 'card'}`] = { ...h, png }
+        }
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        citing.delete(S5())
+        await context.close()
+      }
+    }
+    const out = {}
+    for (const w of ['card', 200]) {
+      const [a, b] = [seen[`none ${w}`], seen[`reader ${w}`]]
+      const same = {
+        boxes: JSON.stringify(a.boxes) === JSON.stringify(b.boxes),
+        dress: JSON.stringify(a.dress) === JSON.stringify(b.dress),
+        pixels: a.png.equals(b.png),
+      }
+      assert(
+        same.boxes && same.dress && same.pixels,
+        `${w}: ${JSON.stringify({ same, none: { ...a, png: 0 }, reader: { ...b, png: 0 } })}`,
+      )
+      out[w] = { tags: [a.tag, b.tag], id: b.boxes.id, auCut: b.auCut, cursor: [a.cursor, b.cursor] }
+    }
+    assert(out[200].auCut && !out.card.auCut, `authors cut ${JSON.stringify(out)}`)
+    return out
+  },
+)
+
+/** a strip of the screen beside a box (above it, after it), as a shot: the focus ring drawn there or not */
+const stripsOf = async (page, r) => ({
+  above: await page.screenshot({ clip: { x: r.x - 2, y: r.y - 4, width: r.width + 4, height: 3 } }),
+  after: await page.screenshot({ clip: { x: r.x + r.width + 1, y: r.y - 2, width: 3, height: r.height + 4 } }),
+})
+/** the identifier's link in the card shown: its box on the screen, its dress, the title's ink */
+const idLinkOf = (page) =>
+  page.evaluate(() => {
+    const pv = document.querySelector('.axt-pv:not([data-axt-out])')
+    const a = pv?.querySelector('.axt-pv-aid')
+    if (!a) return null
+    const r = a.getBoundingClientRect()
+    const s = getComputedStyle(a)
+    return {
+      tag: a.tagName,
+      href: a.getAttribute('href'),
+      target: a.getAttribute('target'),
+      rel: a.getAttribute('rel'),
+      title: pv.querySelector('.axt-pv-title').getAttribute('href'),
+      r: { x: r.x, y: r.y, width: r.width, height: r.height },
+      color: s.color,
+      line: getComputedStyle(pv.querySelector('.axt-pv-by')).color,
+      ink: getComputedStyle(pv.querySelector('.axt-pv-title')).color,
+      decoration: s.textDecorationLine,
+      cursor: s.cursor,
+      outline: [s.outlineStyle, s.outlineWidth, s.outlineOffset],
+      focusVisible: a.matches(':focus-visible'),
+      focused: document.activeElement === a,
+    }
+  })
+
+await check(
+  'cites: the identifier is a link to arXiv’s abstract page where the title goes to the host’s reader: one new tab a click, a double click, a middle click, Enter; hover and focus in the card’s ink, the ring whole; a drag from beside it selects it; light and dark',
+  async () => {
+    const { page, context, errors } = await chromeCited({ paperAddress: true })
+    await context.route('https://arxiv.org/**', (r) =>
+      r.fulfill({ status: 200, contentType: 'text/html', body: '<p>arXiv</p>' }),
+    )
+    const opened = []
+    context.on('page', (p) => opened.push(p))
+    const urls = () => opened.map((p) => p.url())
+    const ABS = 'https://arxiv.org/abs/2001.00001'
+    const out = {}
+    try {
+      const before = page.url()
+      const from = await pvHover(page, pvSel('right', 'cite.a'), 900)
+      const rest = await idLinkOf(page)
+      assert(
+        rest?.tag === 'A' &&
+          rest.href === ABS &&
+          rest.target === '_blank' &&
+          rest.rel === 'noopener noreferrer' &&
+          rest.title === `${server.origin}/abs/2001.00001` &&
+          rest.color === rest.line &&
+          rest.decoration === 'none' &&
+          rest.cursor === 'pointer',
+        `at rest ${JSON.stringify(rest)}`,
+      )
+      const at = { x: rest.r.x + rest.r.width / 2, y: rest.r.y + rest.r.height / 2 }
+      const still = await stripsOf(page, rest.r)
+      // (the pointer from the citation into the card, onto the identifier)
+      await page.mouse.move((from.x + at.x) / 2, (from.y + at.y) / 2)
+      await page.mouse.move(at.x, at.y, { steps: 3 })
+      await page.waitForTimeout(300)
+      const hover = await idLinkOf(page)
+      assert(
+        hover.color === hover.ink &&
+          hover.color !== rest.color &&
+          hover.decoration === 'underline' &&
+          JSON.stringify(hover.r) === JSON.stringify(rest.r),
+        `hover ${JSON.stringify(hover)}`,
+      )
+      out.light = { rest: rest.color, hover: hover.color }
+      await page.mouse.click(at.x, at.y)
+      await page.waitForTimeout(800)
+      out.click = urls()
+      assert(opened.length === 1 && urls()[0] === ABS && page.url() === before, `click ${JSON.stringify(urls())}`)
+      await page.evaluate(() => getSelection().removeAllRanges())
+      await page.mouse.dblclick(at.x, at.y)
+      await page.waitForTimeout(800)
+      const sel = await page.evaluate(() => getSelection().toString())
+      out.dblclick = { tabs: opened.length - 1, selected: sel }
+      assert(opened.length === 2 && sel !== 'arXiv:2001.00001', `double click ${JSON.stringify(out.dblclick)}`)
+      await page.mouse.click(at.x, at.y, { button: 'middle' })
+      await page.waitForTimeout(800)
+      assert(opened.length === 3 && urls().every((u) => u === ABS), `middle ${JSON.stringify(urls())}`)
+      // (a drag from just past its end back across it selects it, and opens nothing)
+      await page.evaluate(() => getSelection().removeAllRanges())
+      await page.mouse.move(rest.r.x + rest.r.width + 6, at.y)
+      await page.mouse.down()
+      await page.mouse.move(rest.r.x + 1, at.y, { steps: 10 })
+      await page.mouse.up()
+      await page.waitForTimeout(400)
+      out.drag = await page.evaluate(() => getSelection().toString())
+      assert(
+        out.drag === 'arXiv:2001.00001' && opened.length === 3,
+        `drag ${JSON.stringify(out.drag)}, ${opened.length}`,
+      )
+      // (the keyboard: Tab from the title to it, its ring whole above and after it, Enter opens it)
+      await page.focus('.axt-pv a.axt-pv-title')
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(150)
+      const focus = await idLinkOf(page)
+      const ring = await stripsOf(page, focus.r)
+      assert(
+        focus.focused &&
+          focus.focusVisible &&
+          focus.color === focus.ink &&
+          focus.outline.join(' ') === 'solid 2px 2px' &&
+          !ring.above.equals(still.above) &&
+          !ring.after.equals(still.after),
+        `focus ${JSON.stringify(focus)}`,
+      )
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(800)
+      assert(opened.length === 4 && urls()[3] === ABS && page.url() === before, `Enter ${JSON.stringify(urls())}`)
+      // (where the authors give way and the identifier ends the line: its ring after it whole too)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(400)
+      await pvHover(page, pvSel('right', 'cite.a'), 900)
+      await page.evaluate(() => {
+        document.querySelector('.axt-pv:not([data-axt-out])').style.width = '200px'
+      })
+      await page.waitForTimeout(100)
+      const cut = await idLinkOf(page)
+      const cutStill = await stripsOf(page, cut.r)
+      await page.focus('.axt-pv a.axt-pv-title')
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(150)
+      const cutRing = await stripsOf(page, (await idLinkOf(page)).r)
+      out.cut = { id: cut.r }
+      assert(!cutRing.after.equals(cutStill.after) && !cutRing.above.equals(cutStill.above), `the cut line's ring`)
+      // (dark: the line's ink at rest, the card's under the pointer)
+      await page.keyboard.press('Escape')
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.evaluate(() => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        document.documentElement.setAttribute('data-axt-dim', '')
+      })
+      const from2 = await pvHover(page, pvSel('right', 'cite.a'), 900)
+      const dark = await idLinkOf(page)
+      const at2 = { x: dark.r.x + dark.r.width / 2, y: dark.r.y + dark.r.height / 2 }
+      await page.mouse.move((from2.x + at2.x) / 2, (from2.y + at2.y) / 2)
+      await page.mouse.move(at2.x, at2.y, { steps: 3 })
+      await page.waitForTimeout(300)
+      const darkHover = await idLinkOf(page)
+      out.dark = { rest: dark.color, hover: darkHover.color }
+      assert(
+        dark.color === dark.line && darkHover.color === darkHover.ink && darkHover.color !== dark.color,
+        `dark ${JSON.stringify(out.dark)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+  },
+)
+
+await check(
+  'cites: narrow (390 × 844): the identifier’s link in the sheet, its ink where the text’s is, 24 px tall for a finger, a tap opening arXiv’s abstract page',
+  async () => {
+    const seen = {}
+    for (const reader of [false, true]) {
+      // (a finger: a touch screen with no hover, each tap a touch)
+      const { page, context, errors } = await chromeCited(reader ? { paperAddress: true } : {}, {
+        viewport: { width: 390, height: 844 },
+        touch: true,
+      })
+      await context.route('https://arxiv.org/**', (r) =>
+        r.fulfill({ status: 200, contentType: 'text/html', body: '<p>arXiv</p>' }),
+      )
+      const opened = []
+      context.on('page', (p) => opened.push(p))
+      try {
+        const c = await pvCentre(page, pvSel('right', 'cite.a'))
+        await page.touchscreen.tap(c.x, c.y)
+        await page.waitForTimeout(700)
+        const h = await headOf(page)
+        const png = await page.screenshot({ clip: h.clip, animations: 'disabled' })
+        const hits = await page.evaluate(() => {
+          const a = document.querySelector('dialog.axt-sheet[open] .axt-pv-aid')
+          const r = a.getBoundingClientRect()
+          const cx = r.x + r.width / 2,
+            cy = r.y + r.height / 2
+          const on = (x, y) => document.elementFromPoint(x, y)?.closest('.axt-pv-aid') === a
+          return {
+            r: [r.x, r.y, r.width, r.height],
+            tall: on(cx, cy - 11.5) && on(cx, cy + 11.5),
+            ends: on(r.x + 1, cy - 11.5) && on(r.right - 1, cy + 11.5),
+            beyond: on(cx, cy - 13) || on(cx, cy + 13),
+          }
+        })
+        seen[reader ? 'reader' : 'none'] = { ...h, png, hits }
+        if (reader) {
+          // (outside the text's box, inside the 24 px target)
+          await page.touchscreen.tap(hits.r[0] + hits.r[2] / 2, hits.r[1] + hits.r[3] / 2 - 11)
+          await page.waitForTimeout(800)
+          seen.tap = opened.map((p) => p.url())
+        }
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        citing.delete(S5())
+        await context.close()
+      }
+    }
+    const [a, b] = [seen.none, seen.reader]
+    assert(
+      a.tag === 'SPAN' && b.tag === 'A' && b.href === 'https://arxiv.org/abs/2001.00001',
+      `tags ${a.tag} ${b.tag} ${b.href}`,
+    )
+    assert(
+      JSON.stringify(a.boxes) === JSON.stringify(b.boxes) &&
+        JSON.stringify(a.dress) === JSON.stringify(b.dress) &&
+        a.png.equals(b.png),
+      `the sheet's line ${JSON.stringify({ none: { ...a, png: 0 }, reader: { ...b, png: 0 } })}`,
+    )
+    assert(b.hits.tall && b.hits.ends && !b.hits.beyond, `the target ${JSON.stringify(b.hits)}`)
+    assert(
+      JSON.stringify(seen.tap) === JSON.stringify(['https://arxiv.org/abs/2001.00001']),
+      `tap ${JSON.stringify(seen.tap)}`,
+    )
+    return { id: b.boxes.id, hits: b.hits, tap: seen.tap }
+  },
+)
+
+await check(
+  'cites: the identifier’s link shot (AXT_SHOTS): at rest, under the pointer, focused by the keyboard, light and dark; the sheet',
+  async () => {
+    if (!PV_SHOTS) return 'no AXT_SHOTS'
+    const shots = []
+    for (const theme of ['light', 'dark']) {
+      const { page, context } = await chromeCited({ paperAddress: true }, { dpr: 2 })
+      try {
+        if (theme === 'dark') {
+          await page.emulateMedia({ colorScheme: 'dark' })
+          await page.evaluate(() => {
+            document.documentElement.setAttribute('data-theme', 'dark')
+            document.documentElement.setAttribute('data-axt-dim', '')
+          })
+        }
+        const from = await pvHover(page, pvSel('right', 'cite.a'), 900)
+        const clip = await page.evaluate(() => {
+          const b = document.querySelector('.axt-pv:not([data-axt-out])').getBoundingClientRect()
+          return { x: Math.max(0, b.x - 24), y: Math.max(0, b.y - 40), width: b.width + 48, height: b.height + 64 }
+        })
+        const shot = async (name) => {
+          const path = join(PV_SHOTS, `cites-id-${name}-${theme}.png`)
+          await page.screenshot({ path, clip })
+          shots.push(path)
+        }
+        await shot('rest')
+        const r = (await idLinkOf(page)).r
+        const at = { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+        await page.mouse.move((from.x + at.x) / 2, (from.y + at.y) / 2)
+        await page.mouse.move(at.x, at.y, { steps: 3 })
+        await page.waitForTimeout(300)
+        await shot('hover')
+        // (the pointer off the identifier, still on the card: the keyboard's focus alone)
+        await page.mouse.move(clip.x + 40, r.y + r.height + 40, { steps: 3 })
+        await page.focus('.axt-pv a.axt-pv-title')
+        await page.keyboard.press('Tab')
+        await page.waitForTimeout(200)
+        await shot('focus')
+      } finally {
+        citing.delete(S5())
+        await context.close()
+      }
+    }
+    const { page, context } = await chromeCited(
+      { paperAddress: true },
+      { viewport: { width: 390, height: 844 }, dpr: 2 },
+    )
+    try {
+      const c = await pvCentre(page, pvSel('right', 'cite.a'))
+      await page.mouse.click(c.x, c.y)
+      await page.waitForTimeout(800)
+      const path = join(PV_SHOTS, 'cites-id-sheet.png')
+      await page.screenshot({ path })
+      shots.push(path)
+    } finally {
+      citing.delete(S5())
+      await context.close()
+    }
+    return shots
+  },
+)
+
 await check(
   'cites: the abstract scrolls inside the card, the page does not; a selection and a double click',
   async () => {

@@ -64,6 +64,9 @@ interface Options {
   /** the parts read only as the composer lays their pages, as the reader's own typesetter reads them: nothing ahead (none: every
    *  part read as the lay is made, the stand-in typesetter's way, which joins a member's lines over the pages it spans) */
   lazy?: boolean
+  /** a host's reader of a cited arXiv paper (`Host.paperAddress`), the website's way: `/abs/<id>` on its own origin (none: no
+   *  reader, a cited paper's title goes to arXiv's abstract page) */
+  paperAddress?: boolean
 }
 
 /** a host's target languages, each by its own name */
@@ -188,6 +191,7 @@ const c = {
         },
         watch: () => () => {},
       },
+      ...(o.paperAddress ? { paperAddress: (id: string) => `${location.origin}/abs/${id}` } : {}),
     }
     const engine = {
       faces:

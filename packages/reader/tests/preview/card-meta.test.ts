@@ -200,6 +200,118 @@ describe('the card with its cited paper', () => {
     expect(short.el.querySelector('.axt-pv-title')?.textContent).toBe('Layer normalization of quiet rooms')
     expect(short.el.querySelector('.axt-pv-title')?.hasAttribute('aria-label')).toBe(false)
   })
+  it('an arXiv id is a link to arXiv’s abstract page where the title goes to the host’s reader; text where the title goes there itself; a DOI is text', () => {
+    const address = (id: string) => `https://example.org/abs/${id}`
+    const c = card(cite(), { address })
+    const id = c.el.querySelector('.axt-pv-rest .axt-pv-aid')!
+    expect(id).toBeInstanceOf(HTMLAnchorElement)
+    expect([id.getAttribute('href'), id.getAttribute('target'), id.getAttribute('rel')]).toEqual([
+      'https://arxiv.org/abs/1607.06450',
+      '_blank',
+      'noopener noreferrer',
+    ])
+    // (named by what is seen: no label, no tooltip, no glyph; the line's text as it was)
+    expect(id.textContent).toBe('arXiv:1607.06450')
+    expect(['aria-label', 'title', 'aria-labelledby'].filter((a) => id.hasAttribute(a))).toEqual([])
+    expect(id.querySelector('svg')).toBeNull()
+    expect(c.el.querySelector('.axt-pv-by')?.textContent).toBe('Ba, Kiros, Hinton · 2016 · arXiv:1607.06450')
+    // (after the title, in the document's order: the keyboard's order)
+    expect([...c.el.querySelectorAll('a')].map((a) => a.className)).toEqual(['axt-pv-title', 'axt-pv-aid'])
+    expect(metaOf(cite({ arxiv: 'hep-th/9901001' }), address).idHref).toBe('https://arxiv.org/abs/hep-th/9901001')
+    // (no host's reader: the title is the abstract page's link, and the identifier text beside it)
+    expect(metaOf(cite()).idHref).toBeNull()
+    expect(card(cite()).el.querySelector('.axt-pv-aid')?.tagName).toBe('SPAN')
+    // (a DOI: the title already goes to its page)
+    expect(metaOf(cite({ arxiv: null, doi: '10.1038/nature14539' }), address).idHref).toBeNull()
+    expect(
+      card(cite({ arxiv: null, doi: '10.1038/nature14539' }), { address }).el.querySelector('.axt-pv-aid')?.tagName,
+    ).toBe('SPAN')
+    // (the sheet: the title is text there and its button opens the paper; the identifier the same link)
+    const s = card(cite(), { address, sheet: true })
+    expect(s.el.querySelector('.axt-pv-title')?.tagName).toBe('P')
+    expect(s.el.querySelector('.axt-pv-aid')?.getAttribute('href')).toBe('https://arxiv.org/abs/1607.06450')
+  })
+  it('the identifier opens through the opener, a middle click too, a double click once, and never navigates the reader’s page', () => {
+    const open = vi.fn()
+    const c = card(cite(), { open, address: (id) => `https://example.org/abs/${id}` })
+    const id = c.el.querySelector<HTMLAnchorElement>('a.axt-pv-aid')!
+    const click = (detail: number) => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
+      id.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(click(1)).toBe(true)
+    expect(open).toHaveBeenLastCalledWith('https://arxiv.org/abs/1607.06450')
+    const middle = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    id.dispatchEvent(middle)
+    expect(middle.defaultPrevented).toBe(true)
+    expect(open).toHaveBeenCalledTimes(2)
+    // (a double click: click, click, dblclick; the second click opens nothing and does not navigate, the double click selects
+    // nothing of the card's own)
+    document.getSelection()?.removeAllRanges()
+    expect(click(1)).toBe(true)
+    expect(click(2)).toBe(true)
+    id.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }))
+    expect(open).toHaveBeenCalledTimes(3)
+    expect(document.getSelection()?.toString()).toBe('')
+    // (Enter on a link is its click with no pointer: detail 0)
+    expect(click(0)).toBe(true)
+    expect(open).toHaveBeenCalledTimes(4)
+    // (the title's double click alike: one open)
+    const title = c.el.querySelector<HTMLAnchorElement>('a.axt-pv-title')!
+    for (const detail of [1, 2])
+      title.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
+    expect(open).toHaveBeenCalledTimes(5)
+    expect(open).toHaveBeenLastCalledWith('https://example.org/abs/1607.06450')
+  })
+  it('a double click on a text identifier selects it whole: an arXiv id with no host’s reader, a DOI', () => {
+    const doi = card(cite({ arxiv: null, doi: '10.1038/nature14539' }), {
+      address: (id) => `https://example.org/abs/${id}`,
+    })
+    doi.el.querySelector('.axt-pv-aid')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }))
+    expect(document.getSelection()?.toString()).toBe('doi:10.1038/nature14539')
+  })
+  it('the identifier’s link at rest is the line’s text; under the pointer and the focus it answers as the card’s links do; a finger’s target in the sheet', () => {
+    const css = READER_CSS.replace(/\s+/g, ' ')
+    // (at rest: the line's ink, no underline, the link's cursor)
+    expect(css).toMatch(/\.axt-reader a\.axt-pv-aid \{ color: inherit; text-decoration: none; cursor: pointer; [^}]*\}/)
+    // (the line clips across alone, past its end by the ring's reach, its content box where it was)
+    expect(css).toMatch(
+      /\.axt-pv-by \{[^}]*margin: 2px 0 0; margin-inline-end: -4px; padding-inline-end: 4px;[^}]*overflow: clip visible;[^}]*\}/,
+    )
+    // (the shared hover rule; the card's ink under the pointer and the focus, as the bar's link takes its ink)
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{[^@]*\.axt-reader a\.axt-pv-aid:hover[, ][^}]*text-decoration: underline;/,
+    )
+    expect(css).toMatch(/\.axt-reader a\.axt-pv-aid:hover \{ color: var\(--axt-pv-ink\); \}/)
+    expect(css).toMatch(
+      /\.axt-reader a\.axt-pv-aid:focus-visible \{ color: var\(--axt-pv-ink\); outline: 2px solid var\(--axt-pv-focus\); outline-offset: 2px; border-radius: 3px; \}/,
+    )
+    // (the sheet: 24 px tall for a finger, its ink unmoved)
+    expect(css).toMatch(/\.axt-reader \.axt-sheet a\.axt-pv-aid \{ position: relative; \}/)
+    expect(css).toMatch(
+      /\.axt-reader \.axt-sheet a\.axt-pv-aid::before \{ content: ""; position: absolute; inset-block: calc\(50% - 12px\); inset-inline: 0; \}/,
+    )
+  })
+  it('the markup of a card whose identifier is text is the one it was (pinned before the identifier became a link)', () => {
+    const address = (id: string) => `https://example.org/abs/${id}`
+    // (an arXiv id with no host's reader: the title goes to arXiv's abstract page itself)
+    expect(card(cite()).el.querySelector('.axt-pv-head')?.outerHTML).toMatchInlineSnapshot(
+      `"<div class="axt-pv-head"><a class="axt-pv-title" lang="en" href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener noreferrer">Layer normalization of quiet <span class="axt-pv-tail">rooms<svg viewBox="0 0 10 10" aria-hidden="true" class="axt-pv-ne"><path d="M1.6 8.4 8.4 1.6M2.9 1.6h5.5v5.5"></path></svg></span></a><p class="axt-pv-by" lang="en"><span class="axt-pv-au">Ba, Kiros, Hinton</span><span class="axt-pv-rest"> · 2016 · <span class="axt-pv-aid">arXiv:1607.06450</span></span></p></div>"`,
+    )
+    // (a DOI alone, with a host's reader: the title goes to the DOI's page)
+    expect(
+      card(cite({ arxiv: null, doi: '10.1038/nature14539', abstract: null }), { address }).el.outerHTML,
+    ).toMatchInlineSnapshot(
+      `"<div class="axt-pv-card"><div class="axt-pv-head"><a class="axt-pv-title" lang="en" href="https://doi.org/10.1038/nature14539" target="_blank" rel="noopener noreferrer">Layer normalization of quiet <span class="axt-pv-tail">rooms<svg viewBox="0 0 10 10" aria-hidden="true" class="axt-pv-ne"><path d="M1.6 8.4 8.4 1.6M2.9 1.6h5.5v5.5"></path></svg></span></a><p class="axt-pv-by" lang="en"><span class="axt-pv-au">Ba, Kiros, Hinton</span><span class="axt-pv-rest"> · 2016 · <span class="axt-pv-aid">doi:10.1038/nature14539</span></span></p></div></div>"`,
+    )
+    // (neither id)
+    expect(
+      card(cite({ arxiv: null, doi: null, abstract: null }), { address }).el.querySelector('.axt-pv-by')?.outerHTML,
+    ).toMatchInlineSnapshot(
+      `"<p class="axt-pv-by" lang="en"><span class="axt-pv-au">Ba, Kiros, Hinton</span><span class="axt-pv-rest"> · 2016</span></p>"`,
+    )
+  })
   it('no cite: phase 1’s card, unchanged', () => {
     const c = card(null)
     expect(c.el.querySelector<HTMLElement>('.axt-pv-head')?.hidden).toBe(true)

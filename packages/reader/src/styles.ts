@@ -69,9 +69,18 @@ const PREVIEW_CSS = `
 .axt-reader a.axt-pv-title { cursor: pointer; }
 .axt-reader a.axt-pv-title:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; border-radius: 3px; }
 .axt-reader .axt-pv-tail { white-space: nowrap; }
-.axt-reader .axt-pv-by { display: flex; margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; cursor: text; }
+/* the quiet line clips across alone (the authors give way, the year and the identifier never), 4 px past its content's end, so
+   that the identifier's focus ring is whole above, below and after it where the authors are cut and the identifier ends the
+   line; the content box, every glyph in it, where it was */
+.axt-reader .axt-pv-by { display: flex; margin: 2px 0 0; margin-inline-end: -4px; padding-inline-end: 4px; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); white-space: nowrap; overflow: clip visible; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; cursor: text; }
 .axt-reader .axt-pv-au { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .axt-reader .axt-pv-rest { flex: none; white-space: pre; }
+/* an arXiv id the card's second link (to arXiv's abstract page, where the title goes to the host's reader): at rest the line's
+   text, under the pointer and the focus the card's ink (as the bar's id takes the bar's), the card's underline and ring; no
+   glyph, no fill, no motion */
+.axt-reader a.axt-pv-aid { color: inherit; text-decoration: none; cursor: pointer; border-radius: 3px; }
+.axt-reader a.axt-pv-aid:focus-visible { color: var(--axt-pv-ink); outline: 2px solid var(--axt-pv-focus); outline-offset: 2px; border-radius: 3px; }
+@media (hover: hover) { .axt-reader a.axt-pv-aid:hover { color: var(--axt-pv-ink); } }
 .axt-reader .axt-pv-head:not([hidden]) + .axt-pv-textf { margin-top: 7px; }
 .axt-reader .axt-pv-textf { border-radius: 4px; }
 .axt-reader .axt-pv-textf[data-axt-ring] { outline: 2px solid var(--axt-pv-focus); outline-offset: 3px; }
@@ -86,7 +95,7 @@ const PREVIEW_CSS = `
 .axt-reader .axt-pv-ref a:focus-visible { outline: 2px solid var(--axt-pv-focus); outline-offset: 1px; }
 .axt-reader .axt-pv-search { display: inline-block; margin-top: 7px; font-size: 12px; line-height: 1.35; color: var(--axt-pv-ink-2); text-decoration: none; cursor: pointer; }
 .axt-reader .axt-pv-ne { display: inline-block; width: 0.5em; height: 0.5em; margin-inline-start: 0.28em; vertical-align: 0.02em; overflow: visible; fill: none; stroke: var(--axt-pv-ink-3); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-@media (hover: hover) { .axt-reader .axt-pv-search:hover, .axt-reader a.axt-pv-title:hover { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.16em; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); } }
+@media (hover: hover) { .axt-reader .axt-pv-search:hover, .axt-reader a.axt-pv-title:hover, .axt-reader a.axt-pv-aid:hover { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.16em; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); } }
 /* a crop: the page's own cut, on the page's own paper, dimmed as the page is; a click keeps it */
 .axt-reader .axt-pv[data-axt-kind="crop"] { background: var(--axt-pv-paper); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .axt-reader .axt-pv-keep { display: block; margin: 0; padding: 10px; border: 0; border-radius: inherit; background: none; font: inherit; color: inherit; cursor: pointer; }
@@ -172,6 +181,10 @@ ${DIMMED} .axt-sheet::backdrop, :root[data-theme="dark"] .axt-reader .axt-sheet:
 .axt-reader .axt-sheet .axt-pv-textf { display: flex; flex-direction: column; min-height: 0; }
 .axt-reader .axt-sheet .axt-pv-text { max-height: none; min-height: 0; }
 .axt-reader .axt-sheet .axt-pv-card > :not(.axt-pv-textf) { flex: none; }
+/* the identifier's link 24 px tall for a finger, its ink where it is (its 16 px line, 4 px above and below; nothing else there
+   to touch: the title is text in the sheet) */
+.axt-reader .axt-sheet a.axt-pv-aid { position: relative; }
+.axt-reader .axt-sheet a.axt-pv-aid::before { content: ""; position: absolute; inset-block: calc(50% - 12px); inset-inline: 0; }
 .axt-reader .axt-pv-paper { display: flex; justify-content: center; background: #fff; border-radius: 12px; padding: 12px; }
 .axt-reader .axt-sheet-acts { display: flex; gap: 8px; margin-top: 16px; flex: none; }
 .axt-reader .axt-sheet-go { flex: 1; height: 46px; margin: 0; border: 0; border-radius: 12px; background: var(--axt-pv-fill); color: var(--axt-pv-ink); font: 500 15px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; transition: scale 150ms ease-out; cursor: pointer; }
