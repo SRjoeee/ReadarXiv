@@ -9,7 +9,9 @@
 // - the group's glyphs stand on one line of one page, and the unit has text outside the group (a box round the unit's whole
 //   text is its frame, frames.ts, and stays the page's as before); not in a table's cell (a `\cellcolor` and the table's rules
 //   cannot be told from a group's box by the ink: geometry.ts reads none there);
-// - a FILL: a closed path the page fills in a colour a reader sees (frames.ts, `seen`), painted after the glyph before the
+// - a FILL: a closed path the page fills in a colour a reader sees (frames.ts, `seen`), opaque (locate.ts paintsOf: a
+//   translucent fill drawn again would be drawn opaque), whose path is a rectangle, its segments along its box's edges (the
+//   typesetter draws a rectangle: a rounded badge, a circle stays the page's), painted after the glyph before the
 //   group's first and before that glyph (TeX paints the box's fill, then its text); two of them, the second inside the first a
 //   rule's width (no more than RULE_EM of the size) from it on every side: `\fcolorbox`'s frame colour and its background;
 // - a FRAME: four thin rules (each no thicker than RULE_EM of the size, as a rule of the text's lines) painted between the glyph
@@ -18,7 +20,8 @@
 //   edge. A rule filled is its box, in its fill's colour; a rule stroked (pdfTeX strokes a thin rule: `\fbox`'s, `\fcolorbox`'s
 //   frame) is its true extent, the stroke's centre line widened by half its width (locate.ts paintsOf, BoxPaint.edge: the PDF's
 //   definition of a stroke, not the box the ink reads, which a butt cap's end does not reach), in its stroke's colour; a dashed
-//   or curved stroke is no rule;
+//   or curved stroke, pieces with a gap between them, a stroke under a transform that scales across and along differently, is
+//   no rule. Only rules that can be a side of a box round the group's text are compared, each side looked up by its position;
 // - the box holds every glyph of the group (its advance box along its baseline, its ink's band) and no other glyph of the page
 //   (by its ink's middle);
 // - nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width
@@ -33,7 +36,7 @@
 import type { DocPage } from '../doc.ts'
 import { RULE_EM } from '../own/own.ts'
 import type { PaintedFrame } from './frames.ts'
-import { type GroupEdges, groupGlyphsOf } from './group-rules.ts'
+import { distinctGroups, type GroupEdges } from './group-rules.ts'
 import type { BoxPaint, GroupBox } from './work.ts'
 
 /** a glyph of the member's text as the reading takes it: its character, page, page-local index, advance box along its baseline,
@@ -63,6 +66,8 @@ export interface BoxPage {
 const SAME = 0.05
 
 type Rect = [x0: number, y0: number, x1: number, y1: number]
+/** a thin rule painted with the group: its box index, its rectangle, whether it is level, its thickness and colour */
+type Rule = { b: number; r: Rect; level: boolean; t: number; colour: number }
 
 /**
  * Each group's box (GroupBox) by its open piece id, with the page's boxes it is painted with (their indices on its page), where
@@ -78,15 +83,15 @@ export function groupBoxesOf(
 ): [id: string, box: GroupBox, page: number, boxes: number[]][] {
   const out: [string, GroupBox, number, number[]][] = []
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
-  const seen = new Set<string>()
-  for (const [id, qs] of groups) {
-    if (!qs.length || seen.has(qs.join())) continue
-    seen.add(qs.join())
-    const own = [...groupGlyphsOf(qs, glyphs, edges.get(id))].filter(shown).sort((a, b) => a - b)
+  // (a group whose glyphs are those of a group before it, read once: group-rules.ts distinctGroups)
+  for (const [id, all] of distinctGroups(groups, glyphs, edges)) {
+    const own = [...all].filter(shown).sort((a, b) => a - b)
     if (!own.length) continue
     // ---- its glyphs on one line of one page, and text of the unit's outside it
     const g0 = glyphs[own[0]!]!
-    const size = Math.max(...own.map((q) => glyphs[q]!.size))
+    // (its size read one glyph at a time: a group holds as many glyphs as its text, past any bound on a call's arguments; once
+    // they stand on one line, they are a line's)
+    const size = own.reduce((a, q) => Math.max(a, glyphs[q]!.size), 0)
     if (own.some((q) => glyphs[q]!.page !== g0.page || Math.abs(glyphs[q]!.y - g0.y) >= 0.5 * size)) continue
     const mine = new Set(own)
     if (!glyphs.some((_, q) => shown(q) && !mine.has(q))) continue
@@ -142,6 +147,7 @@ export function groupBoxesOf(
           !f.stroke &&
           fillOf(f.b) !== undefined &&
           !P.taken(f.b) &&
+          rectangle(f.segs, f.box) &&
           holds(boxOf(f.b)),
       )
       .sort((a, b) => a.b - b.b)
@@ -152,7 +158,7 @@ export function groupBoxesOf(
     // its box is, a stroked one where its true extent is (BoxPaint.edge: one straight solid line, its centre line widened by half
     // its width), a stroke of another shape (a dash, a curve) none
     const thin = RULE_EM * size
-    const rules: { b: number; r: Rect; level: boolean; t: number; colour: number }[] = []
+    const rules: Rule[] = []
     for (let b = round[0]; b < round[1]; b++) {
       const paint = P.paints?.get(b)
       if ((pg.kinds[b] as number) < 0 || !paint || P.taken(b)) continue
@@ -164,22 +170,45 @@ export function groupBoxesOf(
       else if (w <= thin && h >= 2 * w) rules.push({ b, r, level: false, t: w, colour: paint.colour })
     }
     const frames: { rect: Rect; t: number; colour: number; boxes: number[] }[] = []
-    const level = rules.filter((x) => x.level),
-      upright = rules.filter((x) => !x.level)
     const near = (a: number, b: number, t: number) => Math.abs(a - b) <= t + SAME
-    for (const lo of level)
-      for (const hi of level) {
-        if (hi.r[1] <= lo.r[1] || !near(lo.r[0], hi.r[0], lo.t) || !near(lo.r[2], hi.r[2], lo.t)) continue
-        for (const le of upright)
-          for (const ri of upright) {
+    // (only a rule that can be a side of a box holding the group's text is a candidate, each side by where it stands against the
+    // text (`k`, the room the comparisons below allow: its thickness, which the four share within SAME, and their SAMEs): a
+    // level one across the text, under its ink (the bottom) or over it (the top); an upright one along its height, before it
+    // (the left) or after it (the right). What a rectangle of four of them must meet, so that the rules painted with the group
+    // elsewhere (a grid between two glyphs, a figure's axes) are never compared. Each side then looked up by its position from
+    // the bottom's: sorted along it, a window of `near` read by halving)
+    const k = (x: Rule) => x.t + 3 * SAME
+    const across = (x: Rule) => x.r[0] <= text[0] + k(x) && x.r[2] >= text[2] - k(x)
+    const along = (x: Rule) => x.r[1] <= text[1] + k(x) && x.r[3] >= text[3] - k(x)
+    const bottoms = rules.filter((x) => x.level && x.r[1] <= text[1] + SAME && across(x))
+    const tops = rules.filter((x) => x.level && x.r[3] >= text[3] - SAME && across(x)).sort((a, b) => a.r[0] - b.r[0])
+    const lefts = rules.filter((x) => !x.level && x.r[0] <= text[0] + k(x) && along(x)).sort((a, b) => a.r[0] - b.r[0])
+    const rights = rules.filter((x) => !x.level && x.r[2] >= text[2] - k(x) && along(x)).sort((a, b) => a.r[2] - b.r[2])
+    /** the rules of `list` (sorted by edge `e`) whose edge `e` is within `t + SAME` of `v` */
+    const window = (list: readonly Rule[], e: 0 | 2, v: number, t: number): Rule[] => {
+      let lo = 0,
+        hi = list.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (list[mid]!.r[e] < v - t - SAME) lo = mid + 1
+        else hi = mid
+      }
+      const out: Rule[] = []
+      for (let q = lo; q < list.length && list[q]!.r[e] <= v + t + SAME; q++) out.push(list[q]!)
+      return out
+    }
+    search: for (const lo of bottoms) {
+      const t = lo.t
+      for (const hi of window(tops, 0, lo.r[0], t)) {
+        if (hi.r[1] <= lo.r[1] || !near(lo.r[2], hi.r[2], t)) continue
+        const rect: Rect = [lo.r[0], lo.r[1], lo.r[2], hi.r[3]]
+        for (const le of window(lefts, 0, rect[0], t))
+          for (const ri of window(rights, 2, rect[2], t)) {
             if (ri.r[0] <= le.r[0]) continue
-            const rect: Rect = [lo.r[0], lo.r[1], lo.r[2], hi.r[3]]
-            const t = lo.t
             const four = [lo, hi, le, ri]
             if (four.some((x) => Math.abs(x.t - t) >= SAME)) continue
             const colour = lo.colour
             if (four.some((x) => x.colour !== colour)) continue
-            if (!near(le.r[0], rect[0], t) || !near(ri.r[2], rect[2], t)) continue
             if (
               !near(le.r[1], rect[1], t) ||
               !near(ri.r[1], rect[1], t) ||
@@ -189,8 +218,11 @@ export function groupBoxesOf(
               continue
             if (!holds(rect)) continue
             frames.push({ rect, t, colour, boxes: four.map((x) => x.b) })
+            // (two frames round it: none is the group's, and no more need be found)
+            if (frames.length > 1) break search
           }
       }
+    }
     if (frames.length > 1) continue
     const frame = frames[0]
     // ---- the box: its fill, its frame, or both as one
@@ -268,3 +300,22 @@ export function groupBoxesOf(
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100
+
+/** whether a closed path (frames.ts PaintedFrame: its segments, x0, y0, x1, y1 each, and its box) is its box: every segment
+ *  level or upright along one of the box's four edges, within the PDF's rounding (SAME). The typesetter draws a box's fill as a
+ *  rectangle, so a path of another shape (a rounded badge, a circle, a diamond: segments inside the box, its bounds alone a
+ *  rectangle) is no fill of a box's, and stays the page's */
+function rectangle(segs: ArrayLike<number>, box: readonly [number, number, number, number]): boolean {
+  if (segs.length < 16) return false
+  const on = (v: number, a: number) => Math.abs(v - a) < SAME
+  for (let i = 0; i + 3 < segs.length; i += 4) {
+    const x0 = segs[i]!,
+      y0 = segs[i + 1]!,
+      x1 = segs[i + 2]!,
+      y1 = segs[i + 3]!
+    const level = on(y0, y1) && (on(y0, box[1]) || on(y0, box[3]))
+    const upright = on(x0, x1) && (on(x0, box[0]) || on(x0, box[2]))
+    if (!level && !upright) return false
+  }
+  return true
+}

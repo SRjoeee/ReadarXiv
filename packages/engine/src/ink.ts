@@ -201,7 +201,8 @@ export interface Shape {
   opaque?: true
   colour?: number
   /** a stroke's own: its colour as the page's operators set it (0xRRGGBB, every space as PDF.js turns it to RGB; none for a
-   *  pattern's or PDF.js's transparent), its width on the page (`hw` is floored for the ink's reading, this is the PDF's), its
+   *  pattern's or PDF.js's transparent), its width on the page (`hw` is floored for the ink's reading, this is the PDF's; none
+   *  under a transform that scales across and along differently, whose level and upright lines are of two widths), its
    *  line cap where not butt (PDF's 1 round, 2 projecting square), whether a dash is in force */
   strokeColour?: number
   width?: number
@@ -446,6 +447,16 @@ const fresh = (): InkState => ({
 /** whether a matrix keeps a rectangle on the page's axes (a scale, a translation, a quarter turn, a mirror) */
 const squareOf = (m: Matrix): boolean =>
   (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9) || (Math.abs(m[0]) < 1e-9 && Math.abs(m[3]) < 1e-9)
+/** whether a matrix scales across and along alike (a uniform scale, turned or mirrored or not: its two columns at a right angle
+ *  and of one length, within the arithmetic's rounding of their size), so that a stroke's one width is its width on the page in
+ *  every direction */
+const similar = (m: Matrix): boolean => {
+  const n = m[0] * m[0] + m[1] * m[1] + m[2] * m[2] + m[3] * m[3]
+  return (
+    Math.abs(m[0] * m[2] + m[1] * m[3]) <= 1e-9 * n &&
+    Math.abs(m[0] * m[0] + m[1] * m[1] - m[2] * m[2] - m[3] * m[3]) <= 1e-9 * n
+  )
+}
 /** whether a path PDF.js gives (constructPath's data: 0 moveTo, 1 lineTo, 2 and 3 curves, 4 closePath) is one rectangle on the
  *  page's axes under matrix `m`: one subpath of four corners, its edges level and upright in turn (0.01 of a unit across) */
 function rectPathOf(m: Matrix, path: unknown): boolean {
@@ -2093,7 +2104,9 @@ export function inkReader(
       ...(stroke
         ? {
             ...(s.stroke !== NO_FILL ? { strokeColour: s.stroke } : {}),
-            width: s.lw * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])),
+            // (one width only under a transform that scales across and along alike, turned or mirrored or not: a level and an
+            // upright line of one stroke are of two widths under any other, which one number does not state)
+            ...(similar(m) ? { width: s.lw * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) } : {}),
             ...(s.cap !== 0 ? { cap: s.cap } : {}),
             ...(s.dashed ? { dashed: true as const } : {}),
           }

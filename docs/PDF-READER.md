@@ -12163,7 +12163,11 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   formula's ink.
 - **Groups holding the same glyphs** (`\href{…}{\uline{…}}`, `\uline{\textcolor{…}{…}}`; the lead's ruling of 2026-12-08):
   which of them TeX's line belongs to no reading of A tells, so a convention decides: the OUTERMOST carries it, exactly one,
-  the first of them in `groupLettersOf`'s order (a group before every group it holds), and the groups inside it none. The line is
+  the first of them in `groupLettersOf`'s order (a group before every group it holds), and the groups inside it none. The same
+  glyphs are the group's whole glyphs (`groupGlyphsOf`: its letters, what stands between them, the punctuation at its edges),
+  not its letters alone: `\emph{(\uline{Papers})}`'s two groups share their letters, the outer one's parentheses are its own,
+  and the inner one's line is stated (the review of round fb2; before, the outer one took the inner one's place and neither
+  stated it). One statement, `group-rules.ts` `distinctGroups`, for the lines and the boxes (§18.128). The line is
   stated once and drawn once, under the outermost's run, which holds the inner groups' translation where the reply keeps them
   inside it; a reply that moves an inner group out of it moves that text out from under the line, as TeX would set it. Before,
   none was stated and the line was erased unseen.
@@ -12233,9 +12237,13 @@ set it, over other translated words.
 - **The statement** (`locate/group-boxes.ts` `groupBoxesOf`, from `geometry.ts` `groupBoxes`, phase 6b of `locate.ts`, the
   ownership still open; `SpanAt.box`, optional, FORMAT stays): off A's ink alone, where the box is the group's beyond doubt — the
   group's glyphs (as `groupLettersOf` aligns them, with `groupGlyphsOf`'s edges) on one line of one page; the unit holding text
-  outside the group; not a table's cell, a figure text, a member TeX set turned; a FILL: a closed path the page fills in a seen
-  colour (`frames.ts`), painted after the glyph before the group's first and before that glyph, or two such (`\fcolorbox`: the
-  frame's colour and, a rule's width inside it on every side, the background); a FRAME: four thin rules (each no thicker than
+  outside the group; not a table's cell, a figure text, a member TeX set turned; a group whose glyphs are an earlier group's
+  read once (`distinctGroups`, §18.126); a FILL: a closed path the page fills in a seen colour (`frames.ts`), opaque (`Shape.opaque`:
+  at an alpha of 1, under no blend mode but Normal and no soft mask; `paintsOf` states no colour for any other fill, since a
+  translucent highlight drawn again would be drawn opaque over the page), whose path IS a rectangle (every segment along one of
+  its box's four edges: the typesetter draws a rectangle, so a rounded badge, a circle or a diamond, a rectangle by its bounds
+  alone, stays the page's), painted after the glyph before the group's first and before that glyph, or two such (`\fcolorbox`:
+  the frame's colour and, a rule's width inside it on every side, the background); a FRAME: four thin rules (each no thicker than
   RULE_EM of the size) painted between the glyph before the group and the glyph after it, two level and two upright, of one
   thickness and one known colour, closing a rectangle, round the fill against its inner edge where there is one; the box holding
   every glyph of the group and no other glyph of the page (by its ink's middle); no member holding any of its boxes already;
@@ -12254,7 +12262,15 @@ set it, over other translated words.
   past its uprights; their true extents meet at the corners exactly. pageInk states a stroke's width on the page, its cap and
   whether a dash is in force on its shape (`Shape.width`, `cap`, `dashed`), and `locate.ts` `paintsOf` its colour and its true
   extent (`BoxPaint.edge`) for a stroke that is one straight solid line, level or upright; a dashed or a slanted stroke, a curve,
-  has none and is no rule of a frame.
+  has none and is no rule of a frame. Nor has a stroke whose pieces along its line leave a gap (several subpaths stroked at once:
+  two pieces with the same ends as one line are no solid rule), nor one under a transform that scales across and along
+  differently (pageInk states no `width` there: a level and an upright line of one stroke are of two widths, which one number
+  does not state; a uniform scale, a turn, a mirror keep it). The search for the four sides compares only rules that can be a
+  side of a box round the group's text (a level one across it under or over its ink, an upright one along its height before
+  or after it, within the four's thickness), each side looked up by its position from the bottom one; two frames found end it
+  (none is the group's). Before, every pair of level rules was tried against every pair of upright ones painted with the
+  group: a grid of 60 rules each way between two glyphs, nowhere near the group, took 388 ms for one group (the median of seven
+  runs) and takes 0.26 ms; one round the group, 408 and 3.8 ms. What is stated is the same as before.
   Stated in PDF units at the group's size on A: its outer edges from the group's first glyph's start (`left`), its last glyph's
   end (`right`) and its baseline (`up`, `down`), its fill's colour, its frame's rule (thickness, colour: a stroked rule's
   stroke). The colours are read where the rules' are (`locate.ts` `paintsOf`, §18.126).

@@ -258,3 +258,33 @@ describe('the lines TeX drew under or through a group’s text', () => {
     expect(rules([['s1', whole]], line.glyphs, all).get('s1')).toEqual(UNDER)
   })
 })
+
+describe('the lines TeX drew under a group’s text: the review of round fb2', () => {
+  it('a group inside another whose text holds more glyphs (`(Papers)` round `Papers`): the inner one’s line stated', () => {
+    // (`\emph{(\uline{Papers})}`: the outer group's letters are the inner's, its parentheses its own; the line under "Papers"
+    // alone. "(" at x 108.6, "Papers" 113.6..143.6, ")" 143.6..148.6)
+    const text = 'In Long (Papers) pages'
+    const line = setLine(text, 700)
+    const letters = range(text, 0, 2, 2).filter((q) => /\p{L}/u.test(line.glyphs[q]!.u))
+    const mid = 700 - 2.69
+    const under: RuleBox[] = [[1, 113.6 - 0.2, mid - 0.2, 143.6 + 0.2, mid + 0.2]]
+    const edges = new Map([
+      ['outer', { lead: '(', trail: ')' }],
+      ['inner', { lead: '', trail: '' }],
+    ])
+    // (the inner group alone: its line)
+    expect(rules([['inner', letters]], line.glyphs, under, edges).get('inner')).toEqual(UNDER)
+    // (with the group round it, whose letters are the same: the outer one's text runs past the line, none of its; the inner's
+    // stated still)
+    const both = rules(
+      [
+        ['outer', letters],
+        ['inner', letters],
+      ],
+      line.glyphs,
+      under,
+      edges,
+    )
+    expect([...both]).toEqual([['inner', UNDER]])
+  })
+})

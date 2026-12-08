@@ -125,3 +125,37 @@ describe('a rule’s colour is its stroke’s where it is stroked, its fill’s 
     expect((await paintsOn('72 100 m 107 110 l S')).paints.get(0)?.edge).toBeUndefined()
   })
 })
+
+describe('a fill’s colour and a stroke’s true extent: the review of round fb2', () => {
+  /** the paints locate reads of a page whose shapes are `shapes` (box index, shape) */
+  const paintsOfShapes = (shapes: [number, Partial<Shape>][]) =>
+    paintsOf({ pages: [{}] } as unknown as Doc, {
+      pages: [
+        { shapes: new Map(shapes.map(([b, sh]) => [b, { hw: 0.25, stroke: false, fill: false, ...sh }])) },
+      ] as never,
+    }).get(1) ?? new Map()
+  it('a fill painted translucent (under an alpha below 1, a blend mode, a soft mask): no colour of the page’s', () => {
+    const segs = Float32Array.from([10, 10, 50, 10, 50, 10, 50, 20, 50, 20, 10, 20, 10, 20, 10, 10])
+    const paints = paintsOfShapes([
+      [0, { segs, fill: true, colour: 0xffff00 }],
+      [1, { segs, fill: true, colour: 0xffff00, opaque: true }],
+    ])
+    expect(paints.get(0)).toBeUndefined()
+    expect(paints.get(1)).toEqual({ colour: 0xffff00 })
+  })
+  it('a stroke under a transform that scales across and along differently: its width not read, no edge', async () => {
+    // (x scaled by 4: a level line keeps its 0.4, an upright one is 1.6 wide; one width does not state them)
+    const scaled = await shapesOf('q 4 0 0 1 0 0 cm 0.4 w 10 100 m 30 100 l S Q')
+    expect(scaled[0]!.width).toBeUndefined()
+    expect((await paintsOn('q 4 0 0 1 0 0 cm 0.4 w 10 100 m 30 100 l S Q')).paints.get(0)?.edge).toBeUndefined()
+    // (scaled alike across and along, or turned a quarter: its width read, its edge stated)
+    expect((await shapesOf('q 2 0 0 2 0 0 cm 0.5 w 5 5 m 50 5 l S Q'))[0]!.width).toBeCloseTo(1, 5)
+    const turned = (await paintsOn('q 0 1 -1 0 200 0 cm 0.4 w 10 100 m 30 100 l S Q')).paints.get(0)
+    expect(turned?.edge?.map((v: number) => Math.round(v * 1000) / 1000)).toEqual([99.8, 10, 100.2, 30])
+  })
+  it('collinear pieces stroked at once with a gap between them: no edge; pieces that meet: one', async () => {
+    expect((await paintsOn('0.4 w 72 100 m 80 100 l 90 100 m 107 100 l S')).paints.get(0)?.edge).toBeUndefined()
+    const met = (await paintsOn('0.4 w 72 100 m 90 100 l 90 100 m 107 100 l S')).paints.get(0)
+    expect(met?.edge?.map((v: number) => Math.round(v * 1000) / 1000)).toEqual([72, 99.8, 107, 100.2])
+  })
+})

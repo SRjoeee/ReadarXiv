@@ -84,3 +84,12 @@ describe('a level unit whose missing letters TeX set apart, in glyphs no unit ow
     expect(mem.located).toBe(true)
   })
 })
+
+describe('a level unit whose letters are counted: the review of round fb2', () => {
+  it('a text piece of 150,000 letters: counted, no call given them all as its arguments', () => {
+    // (a runtime takes a bounded number of arguments in one call: a piece's letters spread into one threw RangeError, and the
+    // whole paper's locate with it)
+    const long = 'a'.repeat(150_000)
+    expect(() => located(`Look ${long} the door`, 'Look  the door', '', 5)).not.toThrow()
+  })
+})

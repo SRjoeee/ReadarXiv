@@ -89,20 +89,24 @@ function writtenOf(w: Work, u: number): string[] {
   const unit = ins.units[u]!
   const classes = new Map(unit.classes ?? [])
   const out: string[] = []
+  // (appended one by one: a piece's letters are as many as its text holds, past any bound on a call's arguments)
+  const add = (to: string[], ls: readonly string[]) => {
+    for (const l of ls) to.push(l)
+  }
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
-      if (p.t === 'text') out.push(...lettersOf(p.s))
+      if (p.t === 'text') add(out, lettersOf(p.s))
       else if (p.t === 'span') walk(p.content)
       else if (p.t === 'el') {
         const c = classes.get(p.id)
-        out.push(...lettersOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''))
+        add(out, lettersOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''))
         if (c?.cls !== 'macro' && c?.cls !== 'umacro') continue
         const span = placeSpan.get(`${u}|${p.id}`)
         const between: string[] = []
         if (span)
           for (let b = span[0]; b < span[1]; b++)
-            if (unitB[b] === u && roleB[b] === ROLE.text) between.push(...lettersOf(gB(b).u))
-        out.push(...(between.length ? between : lettersOf(c.text ?? '')))
+            if (unitB[b] === u && roleB[b] === ROLE.text) add(between, lettersOf(gB(b).u))
+        add(out, between.length ? between : lettersOf(c.text ?? ''))
       }
     }
   }
@@ -159,7 +163,7 @@ function setApart(w: Work, u: number, list: readonly number[], written: readonly
   for (const [, , ch, own] of seq) {
     const ls = lettersOf(ch)
     if (!own) apart += ls.length
-    spelled.push(...ls)
+    for (const l of ls) spelled.push(l)
   }
   return apart > 0 && spelled.length === written.length && spelled.every((c, k) => c === written[k])
 }

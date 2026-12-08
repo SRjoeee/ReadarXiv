@@ -46,10 +46,16 @@ const located = (
   content: Piece[],
   boxes: Box[],
   fills: Map<number, number | BoxPaint>,
-  o: { cell?: boolean; held?: number[]; spans?: [string, Record<string, unknown>][] } = {},
+  o: {
+    cell?: boolean
+    held?: number[]
+    spans?: [string, Record<string, unknown>][]
+    line?: string
+    outline?: Map<number, number[]>
+  } = {},
 ) => {
   const paints = new Map([...fills].map(([b, f]): [number, BoxPaint] => [b, typeof f === 'number' ? { colour: f } : f]))
-  const page = (): Doc => docOf([{ lines: [LINE], boxes }])
+  const page = (): Doc => docOf([{ lines: [o.line ?? LINE], boxes }])
   const B = page()
   const A = page()
   const unit: InstrumentUnit = {
@@ -79,7 +85,14 @@ const located = (
   const held = o.held ?? [...paints].filter(([, p]) => !p.stroked).map(([b]) => b)
   const frames: PaintedFrame[] = held.map((b) => {
     const [x0, y0, x1, y1] = pg.boxes.slice(4 * b, 4 * b + 4) as [number, number, number, number]
-    return { b, box: [x0, y0, x1, y1], segs: segs(x0, y0, x1, y1), stroke: false, hw: 0.25, seen: true }
+    return {
+      b,
+      box: [x0, y0, x1, y1],
+      segs: o.outline?.get(b) ?? segs(x0, y0, x1, y1),
+      stroke: false,
+      hw: 0.25,
+      seen: true,
+    }
   })
   const L = locate(ins, A, align(B, A), { frames: [frames], paints: [paints] })
   return L.members[0]!
@@ -285,5 +298,85 @@ describe('a fill behind a group’s text and a frame round it', () => {
     expect(one.spanBoxes).toEqual([['0', { left: 3, right: 0, up: 10, down: 5, fill: YELLOW }]])
     expect(one.textBoxes).toContainEqual([1, 0])
     expect(one.textBoxes).not.toContainEqual([1, 1])
+  })
+})
+
+describe('a fill behind a group’s text and a frame round it: the review of round fb2', () => {
+  /** a closed outline through `pts` (x, y each), as frames.ts reads a fill's */
+  const outline = (pts: [number, number][]) =>
+    pts.flatMap(([x, y], k) => {
+      const [nx, ny] = pts[(k + 1) % pts.length]!
+      return [x, y, nx, ny]
+    })
+  it('a fill whose path is no rectangle (a rounded badge, an ellipse) behind the group: none, and not claimed', () => {
+    // (the same bounds as `\colorbox`'s rectangle, 99..123 by 695..710: its corners rounded by 2, its corners' arcs as the
+    // walk flattens them)
+    const r = 2
+    const arc = (cx: number, cy: number, a0: number): [number, number][] =>
+      [0, 1, 2, 3].map((k) => {
+        const a = ((a0 + k * 30) * Math.PI) / 180
+        return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+      })
+    const rounded = outline([
+      ...arc(123 - r, 695 + r, 270),
+      ...arc(123 - r, 710 - r, 0),
+      ...arc(99 + r, 710 - r, 90),
+      ...arc(99 + r, 695 + r, 180),
+    ])
+    const badge = located(boxed('red'), [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]), {
+      outline: new Map([[0, rounded]]),
+    })
+    expect(badge.spanBoxes).toBeUndefined()
+    expect(badge.textBoxes).not.toContainEqual([1, 0])
+    const ellipse = outline(
+      Array.from({ length: 24 }, (_, k): [number, number] => [
+        111 + 12 * Math.cos((k * Math.PI) / 12),
+        702.5 + 7.5 * Math.sin((k * Math.PI) / 12),
+      ]),
+    )
+    const oval = located(boxed('red'), [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]), {
+      outline: new Map([[0, ellipse]]),
+    })
+    expect(oval.spanBoxes).toBeUndefined()
+    expect(oval.textBoxes).not.toContainEqual([1, 0])
+  })
+  it('a group inside another whose text holds more glyphs (`(red)` round `red`): the inner one’s box stated', () => {
+    // ("In a (red) word here": "(" glyph 5 at x 102..108, "red" glyphs 6..8 at 108..126, ")" glyph 9 at 126..132; the yellow
+    // fill round "red" alone, the parentheses outside it)
+    const content: Piece[] = [
+      text('In a '),
+      {
+        t: 'span',
+        id: '0',
+        style: 'colour',
+        open: '\\emph{',
+        close: '}',
+        content: [
+          text('('),
+          { t: 'span', id: '1', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text('red')] },
+          text(')'),
+        ],
+      },
+      text(' word here'),
+    ]
+    const spans: [string, Record<string, unknown>][] = [
+      ['0', { cmd: 'emph' }],
+      ['1', { cmd: 'colorbox' }],
+    ]
+    // (the inner group alone, no group round it: its box stated)
+    const alone: Piece[] = [text('In a ('), (content[1] as { content: Piece[] }).content[1]!, text(') word here')]
+    const one = located(alone, [[6, 0, 105.5, 695, 128.5, 710]], new Map([[0, YELLOW]]), {
+      line: 'In a (red) word here',
+      spans: [spans[1]!],
+    })
+    expect(one.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, fill: YELLOW }]])
+    // (and with the group round it, whose letters are the same: the same box, the outer group's glyphs (its parentheses) no
+    // key of the inner's)
+    const mem = located(content, [[6, 0, 105.5, 695, 128.5, 710]], new Map([[0, YELLOW]]), {
+      line: 'In a (red) word here',
+      spans,
+    })
+    expect(mem.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
   })
 })

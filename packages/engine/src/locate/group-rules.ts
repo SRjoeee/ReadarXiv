@@ -104,12 +104,8 @@ export function groupRulesOf(
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
   // (two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`): the outermost, the first of them in the
   // reading's order, carries the line; the others none, so the line is stated once and drawn once, under the outermost's run,
-  // which holds theirs)
-  const seen = new Set<string>()
-  for (const [id, qs] of groups) {
-    if (!qs.length || seen.has(qs.join())) continue
-    seen.add(qs.join())
-    const own = groupGlyphsOf(qs, glyphs, edges.get(id))
+  // which holds theirs: distinctGroups)
+  for (const [id, own] of distinctGroups(groups, glyphs, edges)) {
     // ---- its lines: its glyphs on one baseline of a page, each with its extent and its first and last glyph
     const lines: Line[] = []
     for (const q of [...own].sort((a, b) => a - b)) {
@@ -204,6 +200,32 @@ export function groupRulesOf(
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100
+
+/**
+ * Each group's glyphs (groupGlyphsOf: its letters and digits, what stands between them, the characters its text holds at either
+ * end) by its open piece id, in the reading's order (a group before every group it holds), but a group whose glyphs are those of
+ * a group before it: two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`), whose line or box no
+ * reading of A tells apart, are read once, as the first. Glyphs, not letters alone: `\emph{(\colorbox{…}{red})}`'s two groups
+ * share their letters, and the outer one's parentheses are its own, so the inner one is a group of its own (its fill round its
+ * letters alone). The one statement of which groups the lines (groupRulesOf) and the boxes (group-boxes.ts) are read for
+ */
+export function distinctGroups(
+  groups: ReadonlyMap<string, readonly number[]>,
+  glyphs: readonly { u: string }[],
+  edges: ReadonlyMap<string, GroupEdges>,
+): [id: string, own: Set<number>][] {
+  const out: [string, Set<number>][] = []
+  const seen = new Set<string>()
+  for (const [id, qs] of groups) {
+    if (!qs.length) continue
+    const own = groupGlyphsOf(qs, glyphs, edges.get(id))
+    const key = [...own].sort((a, b) => a - b).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push([id, own])
+  }
+  return out
+}
 
 /**
  * A group's glyphs (positions in `glyphs`, the member's text glyphs in stream order): its letters and digits as aligned (`qs`,

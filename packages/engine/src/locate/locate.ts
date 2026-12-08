@@ -72,12 +72,16 @@ function paintedOf(inkA: Doc, o: LocateOptions): Map<number, readonly PaintedFra
 
 // ---- each A page's painted paths and the colour each is painted in, read before the ink step takes A's raw pages (as the
 // frames are; given, `paints`, as the frames may be): by box index, a path the page fills in a colour, that colour (pageInk's
-// Shape.colour), and a path it strokes alone, its stroke's colour (Shape.strokeColour); none for a pattern's, a transparent
-// one, one painted at an alpha of 0, a path past SHAPE_NUMBERS_PAGE, one the page does not show. A stroke that is one straight
-// solid line, level or upright, states its true extent (`edge`): its centre line, widened across by half the stroke's width on
+// Shape.colour) where the fill covers what was painted under it (Shape.opaque: at an alpha of 1, under no blend mode but Normal
+// and no soft mask; a translucent highlight's colour is not what the page shows there, and drawn again it would be drawn
+// opaque), and a path it strokes alone, its stroke's colour (Shape.strokeColour); none for a pattern's, a transparent one, one
+// painted at an alpha of 0, a path past SHAPE_NUMBERS_PAGE, one the page does not show. A stroke that is one straight solid
+// line, level or upright, states its true extent (`edge`): its centre line, widened across by half the stroke's width on
 // either side and along by the same where its cap reaches past its ends (a round or projecting square cap; a butt cap ends
 // where the line does), as the PDF defines a stroke (ISO 32000-1 §8.5.3.2, 8.4.3.3): the box the ink reads of it is widened
-// by half its width on every side, past a butt cap's end. The colour of a line TeX drew under a group's text is read from them
+// by half its width on every side, past a butt cap's end. One width only where the reading states it (Shape.width: none under
+// a transform that scales across and along differently, whose level and upright lines are of two widths); one line only where
+// its pieces run on without a gap (several pieces stroked at once along one line with gaps between them are no solid rule). The colour of a line TeX drew under a group's text is read from them
 // (geometry.ts readGroupRules), and a group's fill and frame (geometry.ts groupBoxes)
 export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<number, BoxPaint>> {
   const out = new Map<number, ReadonlyMap<number, BoxPaint>>()
@@ -94,9 +98,9 @@ export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<n
     for (const [b, sh] of shapes) {
       if (unseen?.has(b)) continue
       if (sh.fill) {
-        if (sh.colour !== undefined && !sh.pattern) paints.set(b, { colour: sh.colour })
+        if (sh.colour !== undefined && !sh.pattern && sh.opaque) paints.set(b, { colour: sh.colour })
       } else if (sh.stroke && sh.strokeColour !== undefined) {
-        const edge = sh.dashed ? null : edgeOf(sh.segs, sh.width ?? 0, sh.cap ?? 0)
+        const edge = sh.dashed || sh.width === undefined ? null : edgeOf(sh.segs, sh.width, sh.cap ?? 0)
         paints.set(b, { colour: sh.strokeColour, stroked: true, ...(edge ? { edge } : {}) })
       }
     }
@@ -108,7 +112,8 @@ export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<n
  *  point of the page): the PDF's numbers are written rounded, so the ends of one rule TeX set level differ by that rounding
  *  alone, and a hundredth of a point holds it */
 const ONE_LINE = 0.01
-/** a stroke's true extent where its lines lie on one level or one upright line (the module's `paintsOf`), else null */
+/** a stroke's true extent where its lines lie on one level or one upright line and run on without a gap (the module's
+ *  `paintsOf`), else null */
 function edgeOf(segs: ArrayLike<number>, width: number, cap: number): Rect4 | null {
   if (!segs.length) return null
   let x0 = Infinity,
@@ -125,10 +130,28 @@ function edgeOf(segs: ArrayLike<number>, width: number, cap: number): Rect4 | nu
   }
   const h = width / 2,
     e = cap === 0 ? 0 : h
-  // (one line: its points within the PDF's rounding of one another across it)
-  if (y1 - y0 <= ONE_LINE) return [x0 - e, (y0 + y1) / 2 - h, x1 + e, (y0 + y1) / 2 + h]
-  if (x1 - x0 <= ONE_LINE) return [(x0 + x1) / 2 - h, y0 - e, (x0 + x1) / 2 + h, y1 + e]
+  // (one line: its points within the PDF's rounding of one another across it, its pieces covering it end to end)
+  if (y1 - y0 <= ONE_LINE) return covers(segs, 0) ? [x0 - e, (y0 + y1) / 2 - h, x1 + e, (y0 + y1) / 2 + h] : null
+  if (x1 - x0 <= ONE_LINE) return covers(segs, 1) ? [(x0 + x1) / 2 - h, y0 - e, (x0 + x1) / 2 + h, y1 + e] : null
   return null
+}
+/** whether a stroke's pieces (x0, y0, x1, y1 each) along one line cover it from its least end to its greatest with no gap
+ *  wider than the PDF's rounding (ONE_LINE): read along x (`along` 0) or y (1). Each piece by its ends, in order along the
+ *  line; one piece always does */
+function covers(segs: ArrayLike<number>, along: 0 | 1): boolean {
+  const spans: [number, number][] = []
+  for (let k = 0; k + 3 < segs.length; k += 4) {
+    const a = segs[k + along]!,
+      b = segs[k + 2 + along]!
+    spans.push(a < b ? [a, b] : [b, a])
+  }
+  spans.sort((p, q) => p[0] - q[0])
+  let reach = spans[0]?.[1] ?? 0
+  for (const [a, b] of spans) {
+    if (a > reach + ONE_LINE) return false
+    if (b > reach) reach = b
+  }
+  return true
 }
 
 // ---- the facts of each located member read off the page for the typesetter (facts-pass.ts)
