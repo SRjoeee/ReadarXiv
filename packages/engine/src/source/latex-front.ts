@@ -28,7 +28,7 @@ import {
 } from './arg-roles.ts'
 import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
-import { takesNoArgument } from './tex-args.ts'
+import { kernelArguments, takesNoArgument } from './tex-args.ts'
 import {
   BREAK_HINTS,
   DECLARATION_WORDS,
@@ -3733,11 +3733,60 @@ const SECOND_OPERAND_OF: NameSet = new Set([
   'providecommand',
   'DeclareRobustCommand',
 ])
+/** a kernel command's count of arguments for the paper read (tex-args.ts kernelArguments): none for a name the paper defines,
+ *  whose own definition is its reading */
+const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments(name))
+/**
+ * The last command at a body's top level that is no argument of a command before it whose count the kernel's table gives
+ * (`counts`): `\\@setfontsize\\large{12pt}{14}` is \\@setfontsize's call, \\large its first argument. Each undelimited argument
+ * is a group or a single token, white space before it skipped, as TeX takes it. Its count (null where none is given) and whether
+ * the body gives it all of them; null where the body has no such command, or a control symbol stands after it (`\\\\`, which
+ * looks for a star or a bracket)
+ */
+function lastCall(t: string, counts: (name: string) => number | null) {
+  let last: { n: number | null; complete: boolean } | null = null
+  for (let i = 0; i < t.length; ) {
+    if (t[i] === '{') {
+      const e = matchGroup(t, i)
+      if (e < 0) return null
+      i = e
+      continue
+    }
+    if (t[i] !== '\\') {
+      i++
+      continue
+    }
+    const { name, end } = commandAt(t, i)
+    i = end
+    if (!isLetter(name[0] ?? '')) {
+      last = null
+      continue
+    }
+    const n = counts(name)
+    let k = 0
+    for (; n !== null && k < n; k++) {
+      while (i < t.length && /\s/.test(t[i]!)) i++
+      if (i >= t.length) break
+      // (a control word's token is its letters alone, a star after it the next token)
+      i =
+        t[i] === '{'
+          ? matchGroup(t, i)
+          : t[i] === '\\'
+            ? i + 1 + (/^[A-Za-z@]+/.exec(t.slice(i + 1))?.[0].length || 1)
+            : i + 1
+      if (i < 0) return null
+    }
+    last = { n, complete: n !== null && k === n }
+  }
+  return last
+}
 /** whether a macro body ends where something after a call goes on being read: in a command whose arguments it does not
  *  all give (by the role table), in one the table does not know, after a bracket (\\includegraphics[…]), or with a
  *  look ahead anywhere in it. A last command that takes no argument (takesNone; `kernel`, the judgment
- *  tex-args-make.mjs builds the kernel's part of that table by) ends it */
-export function readsOn(body: string, kernel?: (name: string) => boolean) {
+ *  tex-args-make.mjs builds the kernel's part of that table by) ends it; so does a last command of the kernel's whose arguments
+ *  the body gives all of (lastCall, by `counts`: the kernel's table's for the paper read, countOf; the counts tex-args-make.mjs
+ *  judges, or none, as it builds the table), and one whose arguments run past the body's end reads on */
+export function readsOn(body: string, kernel?: (name: string) => boolean, counts = countOf) {
   // (latex.ltx's \@ifnextchar, \@ifstar, \kernel@ifnextchar, \@ifnch, \@testopt, \@protected@testopt, \@dblarg,
   // \IfBooleanTF, \NewDocumentCommand; TeX's \futurelet, \afterassignment, \expandafter, \csname)
   if (
@@ -3747,6 +3796,8 @@ export function readsOn(body: string, kernel?: (name: string) => boolean) {
   )
     return true
   const t = texTrimEnd(uncommented(body))
+  const call = lastCall(t, counts)
+  if (call?.n != null) return !call.complete
   // (a body that ends in a control word may read on, but where the reader's own table says that word takes nothing: given, the
   // kernel's table as tex-args-make.mjs builds it, whose bodies end in the kernel's own commands and registers)
   const tail = kernel ? /(?<!\\)\\([A-Za-z@]+)$/.exec(t) : null

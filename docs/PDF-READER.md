@@ -8725,7 +8725,23 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   the script, `--check` compares): a command whose every definition has no parameter, a body that does not read on (`readsOn`,
   the judgment a paper's own macros get) and no command in it given fewer operands than it takes, or a `\let` of one. The few the
   two cannot state, each with its reason (`BY_DEFINITION`: `\protect`, `\hline`, `\selectfont`, `\em`, `\arraybackslash`,
-  `\appendix`, booktabs' rules, IEEEtran's interword spacing). **The table grants, a paper's definition withdraws** (the lead's
+  `\appendix`, booktabs' rules, IEEEtran's interword spacing). **And how many the kernel's other commands take** (`takes`,
+  `kernelArguments`; the lead's ruling, 2026-12-08): the count of undelimited parameters, from the same files, for a
+  name every definition of which takes the same count, one or more (a `\def`'s `#1…#n` alone, a `\newcommand`'s `[n]` with no
+  optional argument), none of whose bodies, its arguments given, reads on (`readsOn` with the counts), ends in its parameter
+  (`\@firstofone`'s `#1`: the call reads what its argument reads) or leaves its commands' operands to the call; the greatest such
+  set, as the names of no argument are (201 names: `\@setfontsize` 3, `\fontsize` 2, `\mbox` 1). A look ahead (`\@ifnextchar`,
+  `\@ifstar`), an optional argument, a delimited parameter text, a `\let` or two counts, and the count is unknown, never guessed.
+  `readsOn` reads a body's last command by it (`lastCall`): the last command at the body's top level that is no argument of a
+  counted command before it, each argument a group or one token as TeX takes it; all its arguments inside the body, it reads
+  nothing on, some past the end, it reads on. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
+  read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
+  two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated
+  by the counts: a body that ends in a register or one of TeX's parameters as a value (`\belowdisplayskip \abovedisplayskip`,
+  `… \@minus 2\p@`: the size commands of neurips, PRIMEarxiv, aa and llncs), which the generator judges a value and the front
+  end does not, and a `\let` to a name the table does not list (ieeecolor's `\let\par=\@IEEEBIOORGparCMD`): those keep their
+  withdrawal. **The table grants, a paper's definition withdraws** (the lead's
   ruling of the fix round, 2026-12-08): the question asked of a name is one function, `takesNone` in `source/latex-front.ts`,
   every caller through it. Only the table grants that a command takes no argument; where the paper defines a name the table
   lists, its definitions keep that answer only where every one takes no parameter and its body does not read on, or is a `\let`

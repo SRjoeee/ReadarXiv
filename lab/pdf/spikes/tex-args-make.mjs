@@ -17,6 +17,9 @@
 //     holds;
 //   - a name every definition of which, in every file, is so (a definition inside another's body counts: \ps@empty's
 //     \let\@mkboth\@gobbletwo keeps \@mkboth out). A register is no entry: TeX's assignment after it is its own.
+// Beside them (`takes`), how many arguments a command takes where the files give it: every definition of the name of one count of
+// undelimited parameters, one or more, none of whose bodies reads on once it has them (below, at `taking`); the front end's
+// readsOn reads a body's last command by it. Unknown, no entry, for every other form.
 // The files, in the order LaTeX reads them: latex.ltx, the standard class article.cls and its size10.clo, the required tools'
 // array.sty. They are copied out of the compile image (the one layout/marks.mjs's compiles run in) once:
 //   docker run --rm --network none -v <dir>:/out texlive/texlive:TL2025-historic@sha256:7056390eac37715fd3e01875037ceb4016cb17d44c611f7bbbfa7a012007979f \
@@ -100,6 +103,10 @@ const takes = (name, n) => arity.set(name, Math.max(arity.get(name) ?? 0, n))
 /** the bodies of the definitions that take parameters, by name (what the command does once it has them) */
 const withParams = new Map()
 const keep = (name, body) => withParams.set(name, [...(withParams.get(name) ?? []), body])
+/** each definition's count of undelimited parameters, by name: a \def's parameter text of #1…#n alone, a \newcommand's [n] with
+ *  no optional argument; null for any other form (a delimited parameter text, an optional argument, a \let) */
+const counts = new Map()
+const counted = (name, n) => counts.set(name, [...(counts.get(name) ?? []), n])
 const add = (name, body) => defs.set(name, [...(defs.get(name) ?? []), body])
 const digests = {}
 for (const f of FILES) {
@@ -113,6 +120,8 @@ for (const f of FILES) {
     // (a delimited parameter text, `#1.`, takes up to its delimiter: one at least)
     takes(m[1], (m[2].match(/#\d/g) ?? []).length || (m[2].trim() ? 1 : 0))
     if (m[2].trim() && end > 0) keep(m[1], t.slice(m.index + m[0].length, end - 1))
+    // (a space in the parameter text delimits the parameter before it: `#1 #2` is no undelimited pair)
+    counted(m[1], end > 0 && /^(?:#\d)*$/.test(m[2]) ? m[2].length / 2 : null)
   }
   // \newcommand and kin, \DeclareRobustCommand: a [n] is parameters
   for (const m of t.matchAll(
@@ -126,15 +135,19 @@ for (const f of FILES) {
     add(name, !m[3] && !m[4] && end > 0 ? t.slice(m.index + m[0].length, end - 1) : null)
     takes(name, m[3] ? Number(/\d/.exec(m[3])[0]) : 0)
     if ((m[3] || m[4]) && end > 0) keep(name, t.slice(m.index + m[0].length, end - 1))
+    counted(name, end > 0 && !m[4] ? (m[3] ? Number(/\d/.exec(m[3])[0]) : 0) : null)
   }
   // \DeclareOldFontCommand{\bf}{<text>}{<math>}: no parameter, its text form the body
   for (const m of t.matchAll(new RegExp(String.raw`\\DeclareOldFontCommand\s*\{\s*${NAME}\s*\}\s*\{`, 'g'))) {
     const end = groupEnd(t, m.index + m[0].length - 1)
     add(m[1], end > 0 ? t.slice(m.index + m[0].length, end - 1) : null)
+    counted(m[1], 0)
   }
   // \let\x\y, \let\x=\y, \let\x={, \let\x\, (a control symbol that reads nothing, tex-kernel.ts INK_FREE_SYMBOLS)
-  for (const m of t.matchAll(new RegExp(String.raw`\\let\s*${NAME}\s*=?\s*(?:${NAME}|([{}])|(\\[^A-Za-z@]))`, 'g')))
+  for (const m of t.matchAll(new RegExp(String.raw`\\let\s*${NAME}\s*=?\s*(?:${NAME}|([{}])|(\\[^A-Za-z@]))`, 'g'))) {
     add(m[1], { let: m[2] ?? null, brace: !!m[3] || INK_FREE_SYMBOLS.includes(m[4]) })
+    counted(m[1], null)
+  }
   for (const m of t.matchAll(
     new RegExp(
       String.raw`\\(?:new(?:dimen|skip|count|toks|box|muskip|length)\s*\{?|(?:math)?chardef\s*|(?:count|dimen|skip|toks)def\s*)${NAME}`,
@@ -197,7 +210,7 @@ function runsPast(body) {
     }
     // (the command whose operands end the body: what its own body does once it has them, a look ahead or a last command that
     // reads on, is the call's: \def\@fileswithoptions#1{\@ifnextchar[…} after \RequirePackage's body)
-    if (at === tokens.length && (withParams.get(name) ?? []).some((b) => readsOn(b, judge))) return true
+    if (at === tokens.length && (withParams.get(name) ?? []).some((b) => readsOn(b, judge, uncounted))) return true
   }
   return false
 }
@@ -209,6 +222,9 @@ const value = (n) => registers.has(n) || COMMANDS[n] === '='
 // until none is; so two names that \let each other, size10.clo's \@listI and \@listi, stand where each other's bodies do)
 const none = new Set([...defs.keys()].filter((n) => !value(n)))
 const judge = (n) => base.has(n) || none.has(n) || value(n)
+// (the names of no argument are judged by the last command alone and runsPast, no count of arguments: readsOn's reading of a
+// last command by its count is what the counts below give the front end, judged by themselves)
+const uncounted = () => null
 for (let changed = true; changed; ) {
   changed = false
   for (const [name, bodies] of defs) {
@@ -218,7 +234,7 @@ for (let changed = true; changed; ) {
         ? false
         : typeof body === 'object'
           ? body.brace || (body.let !== null && (base.has(body.let) || none.has(body.let)))
-          : !readsOn(body, judge) && !runsPast(body),
+          : !readsOn(body, judge, uncounted) && !runsPast(body),
     )
     if (!ok) {
       none.delete(name)
@@ -226,14 +242,37 @@ for (let changed = true; changed; ) {
     }
   }
 }
-for (const n of (process.env.TEX_ARGS_WHY ?? '').split(',').filter(Boolean))
+// The commands that take arguments, each with how many (`takes`): a name every definition of which in the files takes the same
+// count of undelimited parameters, one or more (a \def's #1…#n alone, a \newcommand's [n] with no optional argument; a delimited
+// parameter text, an optional argument, a \let or a definition of another count anywhere, and the count is unknown: no entry), and
+// none of whose bodies, its arguments given, reads on (readsOn with these counts: a look ahead, \@ifnextchar or \@ifstar, a last
+// command that reads past the end), ends in its parameter (\@firstofone's `#1`: what the call's argument reads, the call reads)
+// or leaves its commands' operands to the call (runsPast). The greatest such set, as `none`: every candidate at first, each taken
+// out where a body reads on given the rest, until none is
+const taking = new Map()
+for (const [name, cs] of counts) if (!value(name) && cs[0] && cs.every((c) => c === cs[0])) taking.set(name, cs[0])
+const countOf = (n) => taking.get(n) ?? null
+const endsInParameter = (body) => /(?:^|[^#])#\d$/.test(body.replace(/(^|[^\\])%.*$/gm, '$1').trimEnd())
+for (let changed = true; changed; ) {
+  changed = false
+  for (const name of [...taking.keys()]) {
+    if ((withParams.get(name) ?? []).some((b) => readsOn(b, judge, countOf) || endsInParameter(b) || runsPast(b))) {
+      taking.delete(name)
+      changed = true
+    }
+  }
+}
+for (const n of (process.env.TEX_ARGS_WHY ?? '').split(',').filter(Boolean)) {
   for (const body of defs.get(n) ?? [])
     console.log(
       n,
       typeof body === 'string'
-        ? `readsOn ${readsOn(body, judge)} runsPast ${runsPast(body)} ${JSON.stringify(body.slice(-80))}`
+        ? `readsOn ${readsOn(body, judge, uncounted)} runsPast ${runsPast(body)} ${JSON.stringify(body.slice(-80))}`
         : JSON.stringify(body),
     )
+  for (const body of withParams.get(n) ?? [])
+    console.log(n, `counts ${counts.get(n)} readsOn ${readsOn(body, judge, countOf)} runsPast ${runsPast(body)} ${JSON.stringify(body.slice(-80))}`)
+}
 /** the role table's word against the table's: a name it gives a parameter of is no entry, or the files were misread. Save
  *  where LaTeXML's binding differs from the file: article.cls's \subitem and \subsubitem take none, LaTeXML's an optional
  *  label */
@@ -245,6 +284,11 @@ if (conflicts.length) {
   console.error(`the role table gives these parameters: ${conflicts.join(' ')}`)
   process.exit(1)
 }
+// (and of a count: where the role table knows the name, its form's arguments, required and optional alike)
+const formCount = (n) =>
+  COMMANDS[n] && COMMANDS[n] !== '?' ? (COMMANDS[n].match(/../g) ?? []).filter((p) => /[{[_u]/.test(p[0])).length : null
+for (const [n, c] of taking)
+  if (formCount(n) !== null && formCount(n) !== c) console.log(`(the role table's form of \\${n}, ${COMMANDS[n]}, against ${c})`)
 const out = `${JSON.stringify(
   {
     note: 'generated by lab/pdf/spikes/tex-args-make.mjs from TeX Live files; do not edit by hand',
@@ -254,6 +298,7 @@ const out = `${JSON.stringify(
     primitives: { source: PRIMITIVES_SOURCE, names: PRIMITIVES_NO_OPERAND },
     byDefinition: BY_DEFINITION,
     none: [...none].filter((n) => !base.has(n)).sort(),
+    takes: Object.fromEntries([...taking].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   },
   null,
   1,
@@ -264,4 +309,4 @@ if (process.argv.includes('--check')) {
   process.exit(same ? 0 : 1)
 }
 writeFileSync(OUT, out)
-console.log(`tex-args.json: ${none.size - [...none].filter((n) => base.has(n)).length} names`)
+console.log(`tex-args.json: ${none.size - [...none].filter((n) => base.has(n)).length} names, ${taking.size} counts`)
