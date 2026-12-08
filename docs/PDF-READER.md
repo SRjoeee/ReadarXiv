@@ -12290,8 +12290,8 @@ set it, over other translated words.
   width, a word cut or hyphenated at a line's end, a URL's head, the first token of a line alone), placed by `placeItems` and
   never glued across in a drawn run (`display.ts` `lineRuns`). A group that carries a piece on (its first item set in the same
   box as the line's last) takes over that piece's room after it. So the frame stands between its neighbours and inside the
-  measure: before, the box's padding was added at the drawing, after the line was broken, and `\fbox{中}` between 前 and 後 at 10
-  pt drew its sides inside both neighbours' slots, a piece broken at a line's end ran past the measure. A closing mark at a
+  measure: before, the box's padding was added at the drawing, after the line was broken, and a framed ideograph between two
+  others at 10 pt drew its sides inside both neighbours' slots, a piece broken at a line's end ran past the measure. A closing mark at a
   piece's end hangs no blank half past the line (the box's side stands after it).
 - **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
   `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
