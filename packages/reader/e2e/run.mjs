@@ -11646,6 +11646,7 @@ const headOf = (page, width) =>
 await check(
   'cites: the identifier at rest is the base’s: the quiet line’s boxes, dress and pixels the same whether it is a link (a host’s reader) or text (none), at the card’s width and where the authors give way',
   async () => {
+    if (PV_SHOTS) mkdirSync(PV_SHOTS, { recursive: true })
     const seen = {}
     for (const reader of [false, true]) {
       const { page, context, errors } = await chromeCited(reader ? { paperAddress: true } : {})
@@ -11849,8 +11850,10 @@ await check(
   async () => {
     const seen = {}
     for (const reader of [false, true]) {
+      // (a finger: a touch screen with no hover, each tap a touch)
       const { page, context, errors } = await chromeCited(reader ? { paperAddress: true } : {}, {
         viewport: { width: 390, height: 844 },
+        touch: true,
       })
       await context.route('https://arxiv.org/**', (r) =>
         r.fulfill({ status: 200, contentType: 'text/html', body: '<p>arXiv</p>' }),
@@ -11859,7 +11862,7 @@ await check(
       context.on('page', (p) => opened.push(p))
       try {
         const c = await pvCentre(page, pvSel('right', 'cite.a'))
-        await page.mouse.click(c.x, c.y)
+        await page.touchscreen.tap(c.x, c.y)
         await page.waitForTimeout(700)
         const h = await headOf(page)
         const png = await page.screenshot({ clip: h.clip, animations: 'disabled' })
@@ -11878,7 +11881,8 @@ await check(
         })
         seen[reader ? 'reader' : 'none'] = { ...h, png, hits }
         if (reader) {
-          await page.mouse.click(hits.r[0] + hits.r[2] / 2, hits.r[1] + hits.r[3] / 2 - 11)
+          // (outside the text's box, inside the 24 px target)
+          await page.touchscreen.tap(hits.r[0] + hits.r[2] / 2, hits.r[1] + hits.r[3] / 2 - 11)
           await page.waitForTimeout(800)
           seen.tap = opened.map((p) => p.url())
         }
