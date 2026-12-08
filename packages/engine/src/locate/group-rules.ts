@@ -11,7 +11,13 @@
 // behind the text: no rule of the line's, lineRulesOf), or where the group is part of a word (its text abuts a letter before
 // or after it: which translated characters stand for that part no reading tells). A fraction's bar is its formula's ink, no
 // rule of the text's. Missing acceptable, wrong never: a line not stated stays as before (erased with the text where the
-// unit claims it, its translation drawn without it).
+// unit claims it, its translation drawn without it). Where several groups hold the same glyphs (`\href{…}{\uline{…}}`), which of
+// them TeX's line belongs to no reading of A tells: by convention the outermost carries it, once, and the groups inside it, whose
+// translation is drawn inside its run, carry none. Its colour is the rule's own painted colour: a filled rule's fill, a stroked
+// rule's stroke (pdfTeX strokes a thin rule, in the colour LaTeX's drivers set for strokes and fills alike; TeX's rule takes the
+// colour current where the line's command runs, not the colour of the text set inside it: `\underline{\textcolor{red}{…}}`,
+// red letters over a black line), stated where some glyph of the group is not set in it; nothing more where every glyph is, or
+// where the reading knows no one colour of its pieces.
 import type { Piece } from '@readarxiv/format'
 import { isLetterOrDigit } from '@readarxiv/text'
 import { RULE_EM } from '../own/own.ts'
@@ -24,9 +30,13 @@ export interface RuleGlyph {
   x1: number
   y: number
   size: number
+  /** its fill, 0xRRGGBB (-1 none; absent, not read) */
+  fill?: number
 }
-/** a painted box of the member's text (Member.textBoxes): page, x0, y0, x1, y1 (PDF units, y up) */
-export type RuleBox = readonly [page: number, x0: number, y0: number, x1: number, y1: number]
+/** a painted box of the member's text (Member.textBoxes): page, x0, y0, x1, y1 (PDF units, y up), and the colour it is
+ *  painted in where the reading knows one (0xRRGGBB: a filled path's fill, a stroked path's stroke, locate.ts paintsOf;
+ *  absent, none known) */
+export type RuleBox = readonly [page: number, x0: number, y0: number, x1: number, y1: number, colour?: number]
 /** a line drawn under or through a group's text: its middle's distance below the baseline (negative: above it, a stroke
  *  through) and its thickness, PDF units at the group's size on A */
 export type GroupRule = [offset: number, thickness: number]
@@ -78,44 +88,28 @@ interface Line {
 
 /**
  * The lines TeX drew under or through each group of a member's text: by the group's open piece id, its rules (offset,
- * thickness), stated where every line of the group holds them as the group's (the module's rule). `groups`, each group's
- * glyphs (positions in `glyphs`, the member's text glyphs in stream order: group-style.ts groupLettersOf); `boxes`, the
- * member's text's painted boxes; `edges`, each group's characters at either end its letters are not (groupEdgesOf)
+ * thickness), stated where every line of the group holds them as the group's (the module's rule), and their colour where some
+ * glyph of the group is not set in it. `groups`, each group's glyphs (positions in `glyphs`, the member's text glyphs in stream
+ * order), in the order group-style.ts groupLettersOf gives them: a group before every group it holds; `boxes`, the member's
+ * text's painted boxes; `edges`, each group's characters at either end its letters are not (groupEdgesOf)
  */
 export function groupRulesOf(
   groups: ReadonlyMap<string, readonly number[]>,
   glyphs: readonly RuleGlyph[],
   boxes: readonly RuleBox[],
   edges: ReadonlyMap<string, GroupEdges> = new Map(),
-): [id: string, rules: GroupRule[]][] {
-  const out: [string, GroupRule[]][] = []
+): [id: string, rules: GroupRule[], colour?: number][] {
+  const out: [string, GroupRule[], number?][] = []
   if (!boxes.length) return out
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
-  // (two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`): the line under them is not told to be
-  // either's, and a reply may keep one and move the other: none stated)
-  const held = new Map<string, number>()
-  for (const qs of groups.values()) held.set(qs.join(), (held.get(qs.join()) ?? 0) + 1)
+  // (two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`): the outermost, the first of them in the
+  // reading's order, carries the line; the others none, so the line is stated once and drawn once, under the outermost's run,
+  // which holds theirs)
+  const seen = new Set<string>()
   for (const [id, qs] of groups) {
-    if ((held.get(qs.join()) ?? 0) > 1 || !qs.length) continue
-    // ---- its glyphs: its letters and digits as aligned; every glyph between its first and its last in stream order (its
-    // punctuation, an element set inside it); and before and after them, the characters its text holds at either end, each
-    // the glyph next in the stream, as long as they agree
-    const own = new Set<number>()
-    for (let q = qs[0]!; q <= qs.at(-1)!; q++) own.add(q)
-    const edge = edges.get(id)
-    const extend = (from: number, side: -1 | 1, chars: string[]) => {
-      let k = from + side
-      for (const c of chars) {
-        while (k >= 0 && k < glyphs.length && !shown(k)) k += side
-        if (glyphs[k]?.u.normalize('NFKC') !== c.normalize('NFKC')) return
-        own.add(k)
-        k += side
-      }
-    }
-    if (edge) {
-      extend(qs[0]!, -1, [...edge.lead].reverse())
-      extend(qs.at(-1)!, 1, [...edge.trail])
-    }
+    if (!qs.length || seen.has(qs.join())) continue
+    seen.add(qs.join())
+    const own = groupGlyphsOf(qs, glyphs, edges.get(id))
     // ---- its lines: its glyphs on one baseline of a page, each with its extent and its first and last glyph
     const lines: Line[] = []
     for (const q of [...own].sort((a, b) => a - b)) {
@@ -145,8 +139,10 @@ export function groupRulesOf(
     if (lines.some((l) => abuts(l.first, -1) || abuts(l.last, 1))) continue
     // ---- each line's runs of rules: the thin boxes on its band, joined where they meet at one offset and thickness
     let rules: GroupRule[] | null = null
+    // (the colours of the pieces of the group's runs: undefined, a piece's none known)
+    const colours = new Set<number | undefined>()
     for (const l of lines) {
-      const runs: { mid: number; t: number; x0: number; x1: number }[] = []
+      const runs: { mid: number; t: number; x0: number; x1: number; colours: (number | undefined)[] }[] = []
       const thin = boxes
         .filter(([p, x0, y0, x1, y1]) => {
           const h = y1 - y0
@@ -155,14 +151,16 @@ export function groupRulesOf(
           )
         })
         .sort((a, b) => a[1] - b[1])
-      for (const [, x0, y0, x1, y1] of thin) {
+      for (const [, x0, y0, x1, y1, colour] of thin) {
         const mid = (y0 + y1) / 2,
           t = y1 - y0
         // (a piece meets the run where its start is within the line's thickness of the run's end: leaders' pieces overlap, a
         // dash's gap is a dash apart)
         const r = runs.find((r) => Math.abs(r.mid - mid) < SAME && Math.abs(r.t - t) < SAME && x0 <= r.x1 + t)
-        if (r) r.x1 = Math.max(r.x1, x1)
-        else runs.push({ mid, t, x0, x1 })
+        if (r) {
+          r.x1 = Math.max(r.x1, x1)
+          r.colours.push(colour)
+        } else runs.push({ mid, t, x0, x1, colours: [colour] })
       }
       // (the group's: from its first glyph's start to its last glyph's end, each within the rule's own thickness: the box the
       // reading takes of a stroked rule is widened by half its thickness on every side (ink.ts), and a stroke's cap may reach
@@ -180,10 +178,9 @@ export function groupRulesOf(
       // (a stroke of width 0, a hairline under 0.005) is no line of the group's, decided here on each line before the lines
       // are compared, so that a group whose other lines hold it at 0.01 states none, the lines differing; it still meets the
       // group's text above, as any run does)
-      const mine = ends
-        .map((r): GroupRule => [r2(l.y - r.mid), r2(r.t)])
-        .filter(([, t]) => t > 0)
-        .sort((a, b) => a[0] - b[0])
+      const kept = ends.filter((r) => r2(r.t) > 0)
+      for (const r of kept) for (const c of r.colours) colours.add(c)
+      const mine = kept.map((r): GroupRule => [r2(l.y - r.mid), r2(r.t)]).sort((a, b) => a[0] - b[0])
       if (rules === null) rules = mine
       else if (
         rules.length !== mine.length ||
@@ -194,9 +191,46 @@ export function groupRulesOf(
       }
       if (!rules.length) break
     }
-    if (rules?.length) out.push([id, rules])
+    if (!rules?.length) continue
+    // (its colour: the one colour every piece of its runs is painted in (a filled rule's fill, a stroked rule's stroke: TeX's
+    // rule takes the colour current where its command runs, and LaTeX's colour drivers set both), stated where some glyph of the
+    // group is not set in it)
+    const [colour] = colours
+    const known = colours.size === 1 && colour !== undefined && colour >= 0
+    if (known && [...own].some((q) => shown(q) && glyphs[q]!.fill !== colour)) out.push([id, rules, colour])
+    else out.push([id, rules])
   }
   return out
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100
+
+/**
+ * A group's glyphs (positions in `glyphs`, the member's text glyphs in stream order): its letters and digits as aligned (`qs`,
+ * group-style.ts groupLettersOf); every glyph between its first and its last in stream order (its punctuation, an element set
+ * inside it); and before and after them, the characters its text holds at either end (`edge`, groupEdgesOf), each the glyph
+ * next in the stream, as long as they agree
+ */
+export function groupGlyphsOf(
+  qs: readonly number[],
+  glyphs: readonly { u: string }[],
+  edge: GroupEdges | undefined,
+): Set<number> {
+  const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
+  const own = new Set<number>()
+  for (let q = qs[0]!; q <= qs.at(-1)!; q++) own.add(q)
+  const extend = (from: number, side: -1 | 1, chars: string[]) => {
+    let k = from + side
+    for (const c of chars) {
+      while (k >= 0 && k < glyphs.length && !shown(k)) k += side
+      if (glyphs[k]?.u.normalize('NFKC') !== c.normalize('NFKC')) return
+      own.add(k)
+      k += side
+    }
+  }
+  if (edge) {
+    extend(qs[0]!, -1, [...edge.lead].reverse())
+    extend(qs.at(-1)!, 1, [...edge.trail])
+  }
+  return own
+}

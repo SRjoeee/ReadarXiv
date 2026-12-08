@@ -358,7 +358,20 @@ export const LinkTo = z.union([z.object({ url: z.string() }), z.object({ dest: z
  *  (packages/engine locate/group-rules.ts): the typesetter draws each under its translation's run on every line it is laid on,
  *  in its text's fill, scaled as its text is; absent where none is so read (a dashed line, a wave, a highlight, a line two
  *  groups share, a group that is part of a word), and a part made before states none: its line is erased with the text and not
- *  drawn, as before */
+ *  drawn, as before. Where several groups hold the same glyphs (`\href{…}{\uline{…}}`), the outermost alone states the line.
+ *  `ruleColour`: the colour its lines are painted in on A (0xRRGGBB: a filled rule's fill, a stroked rule's stroke; pdfTeX
+ *  strokes a thin rule), stated with `rules` where some glyph of the group is not set in it (`\underline{\textcolor{red}{…}}`:
+ *  a black line under red letters): the typesetter draws its lines in it; absent where every glyph is, or where the reading
+ *  knows no one colour of its lines, and on a part made before: its lines in its text's fill.
+ *  `box`: the fill TeX painted behind its text and the frame round it (color.sty's `\colorbox`, `\fcolorbox`; the kernel's
+ *  `\fbox`, `\framebox`; a paper's macro around one), read off A's ink where it is the group's beyond doubt (its glyphs on one
+ *  line, a seen fill painted right before them or four rules closing a rectangle round them, holding every glyph of the group
+ *  and none other, the unit holding text outside it; packages/engine locate/group-boxes.ts) and claimed with the unit's text:
+ *  its outer edges from the group's text (`left` from its first glyph's start, `right` from its last glyph's end, `up` over its
+ *  baseline, `down` under it; PDF units at the group's size on A), its fill (0xRRGGBB) where it has one, its frame's rule
+ *  (thickness, 0xRRGGBB) where it has one: the typesetter draws it round its translation's run on every line it is laid on, the
+ *  fill behind the text, its height never less than the run's ink with the same padding. Absent where none is so read; a part
+ *  made before states none, and a reader of before draws the run without it (the box being erased with the text) */
 export const SpanAt = z.object({
   style: Style.optional(),
   opens: int.optional(),
@@ -368,6 +381,17 @@ export const SpanAt = z.object({
   runin: flag.optional(),
   face: flag.optional(),
   rules: z.array(z.tuple([num, num.positive()])).optional(),
+  ruleColour: int.optional(),
+  box: z
+    .object({
+      left: num.nonnegative(),
+      right: num.nonnegative(),
+      up: num,
+      down: num,
+      fill: int.optional(),
+      rule: z.tuple([num.positive(), int]).optional(),
+    })
+    .optional(),
 })
 /** a member's label: its kind, its ink (on its own baseline: a raised mark's raised), its style and parts; `line` the index of
  *  its member's text line it stands on, by an element's rule (the line whose band its ink meets, the nearest by baseline: El.ink's

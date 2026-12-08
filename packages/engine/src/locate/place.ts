@@ -84,30 +84,84 @@ function notFound(
 /** the letters unit u's text may hold: those its text pieces write, and those of the pieces whose glyphs its ownership gives
  *  its text, as TeX's facts state them: a text symbol's character; a text macro's, its unit's text glyphs between its two
  *  points on B (the reading El.text takes), else the text the probe showed it sets */
-function writtenOf(w: Work, u: number): number {
+function writtenOf(w: Work, u: number): string[] {
   const { ins, placeSpan, unitB, roleB, gB } = w.ix
   const unit = ins.units[u]!
   const classes = new Map(unit.classes ?? [])
-  let n = 0
+  const out: string[] = []
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
-      if (p.t === 'text') n += lettersIn(p.s)
+      if (p.t === 'text') out.push(...lettersOf(p.s))
       else if (p.t === 'span') walk(p.content)
       else if (p.t === 'el') {
         const c = classes.get(p.id)
-        n += lettersIn(symbolText(p.src) ?? c?.sym?.[0] ?? '')
+        out.push(...lettersOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''))
         if (c?.cls !== 'macro' && c?.cls !== 'umacro') continue
         const span = placeSpan.get(`${u}|${p.id}`)
-        let between = 0
+        const between: string[] = []
         if (span)
           for (let b = span[0]; b < span[1]; b++)
-            if (unitB[b] === u && roleB[b] === ROLE.text) between += lettersIn(gB(b).u)
-        n += between || lettersIn(c.text ?? '')
+            if (unitB[b] === u && roleB[b] === ROLE.text) between.push(...lettersOf(gB(b).u))
+        out.push(...(between.length ? between : lettersOf(c.text ?? '')))
       }
     }
   }
   walk(unit.content)
-  return n
+  return out
+}
+/** a text's letters as lettersIn counts them, each one character, in a case: what two spellings of one word share */
+const lettersOf = (t: string): string[] =>
+  (t.normalize('NFKD').match(/[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]/gu) ?? []).map((c) => c.toLowerCase())
+
+/**
+ * Whether the letters unit u's text misses are ink TeX set apart from its level text (docs/PDF-READER.md §18.127): its own text
+ * glyphs on B (`list`, its text's and its loose elements', as the letters rule counts them) and the glyphs in its range that no
+ * unit owns (level ones between its first glyph and its last; turned ones shown there, by the level glyphs before them), taken
+ * together in stream order, spell exactly the letters its source writes (`written`), and those no unit owns hold one at least.
+ * TeX printed them for the unit (a word set turned inside a paragraph, `\rotatebox{90}{…}`: no level line holds it, and the
+ * ownership reads a unit with level text by its level glyphs alone, own.ts TURNED), and nobody's ownership hides them: laid,
+ * the unit's translation would stand beside that ink, the text drawn twice. Anything less exact (another word there, a letter
+ * the class does not print, a ligature's reading) is no such statement, and the unit is laid as before
+ */
+function setApart(w: Work, u: number, list: readonly number[], written: readonly string[]): boolean {
+  const { ins, B, m, unitB, roleB, pieceB, gB } = w.ix
+  if (!list.length) return false
+  let lo = Number.POSITIVE_INFINITY,
+    hi = -1
+  for (const b of list) {
+    if (b < lo) lo = b
+    if (b > hi) hi = b
+  }
+  // (each glyph by its place in the stream: a level one at its index, a turned one just before the level glyph after it)
+  const seq: [at: number, turned: number, u: string, own: boolean][] = []
+  const mine = new Set(list)
+  for (let b = lo; b <= hi; b++) {
+    if (mine.has(b)) {
+      const role = roleB[b] as number
+      if (role === ROLE.label || (role === ROLE.element && (pieceB[b] as number) >= 0)) continue
+      seq.push([b, 1, gB(b).u ?? '', true])
+    } else if ((unitB[b] as number) < 0) seq.push([b, 1, gB(b).u ?? '', false])
+  }
+  B.pages.forEach((pg, p) => {
+    const T = pg.turned,
+      O = ins.turned?.[p]
+    if (!T?.length || !O) return
+    const o = m.offB[p] as number
+    if (o > hi || (m.offB[p + 1] as number) <= lo) return
+    T.forEach((t, j) => {
+      const at = o + t.at
+      if (at > lo && at <= hi && (O.unit[j] as number) < 0) seq.push([at, 0, t.u, false])
+    })
+  })
+  seq.sort((x, y) => x[0] - y[0] || x[1] - y[1])
+  let apart = 0
+  const spelled: string[] = []
+  for (const [, , ch, own] of seq) {
+    const ls = lettersOf(ch)
+    if (!own) apart += ls.length
+    spelled.push(...ls)
+  }
+  return apart > 0 && spelled.length === written.length && spelled.every((c, k) => c === written[k])
 }
 
 /** one placement of unit u from its B glyphs `list` and boxes `boxes` */
@@ -346,10 +400,18 @@ export function place(
     for (const [a, [role, k]] of roleAt)
       if (role !== ROLE.label && !(role === ROLE.element && k >= 0)) claimed += lettersIn(gA(a).u)
     const written = writtenOf(w, u)
-    if (claimed > written) {
+    if (claimed > written.length) {
       for (const [a] of unpaired) claims.hold(a)
       mem.located = false
       mem.cause = unit.why ? `${unit.why}: text past its source` : 'text past its source'
+      return mem
+    }
+    // (and fewer, where what it misses is ink TeX set apart for it that no unit owns, setApart: drawn again beside the
+    // translation; the unit stays the original's)
+    if (claimed < written.length && setApart(w, u, list, written)) {
+      for (const [a] of unpaired) claims.hold(a)
+      mem.located = false
+      mem.cause = unit.why ? `${unit.why}: text set apart` : 'text set apart'
       return mem
     }
   }

@@ -11,6 +11,7 @@ import { fixedFacesOf } from './facts.ts'
 import type { DisplayLine, InkInput, InkStats } from './ink.ts'
 import { r2 } from './lines.ts'
 import type { DestPoint } from './dests.ts'
+import type { GroupBox } from './group-boxes.ts'
 import type { TargetKind } from '@readarxiv/format'
 import type { PaintedFrame } from './frames.ts'
 import type { FloatLine } from './ledger.ts'
@@ -161,7 +162,10 @@ export interface Member {
   spanNamed?: string[]
   /** its groups' lines TeX drew under or through their text, read off A (group-rules.ts): each one's open piece id and its
    *  rules, SpanAt.rules */
-  spanRules?: [string, [offset: number, thickness: number][]][]
+  spanRules?: [string, [offset: number, thickness: number][], colour?: number][]
+  /** its groups' fills behind and frames round their text, read off A (group-boxes.ts): each one's open piece id and its box,
+   *  SpanAt.box */
+  spanBoxes?: [string, GroupBox][]
   /** the facts it carries as read off A's geometry, not stated by TeX */
   read: string[]
   /** its alignment read centred by its own block (facts.ts centredByBlock, a single line's stack): read again on TeX's line once
@@ -191,6 +195,15 @@ export type FloatCause =
   | 'foreign'
   | 'cut'
 export type Box4 = [number, number, number, number]
+/** a box on a page, x0, y0, x1, y1 (PDF units, y up) */
+export type Rect4 = readonly [x0: number, y0: number, x1: number, y1: number]
+/** a painted path's colour (0xRRGGBB): its fill's where the page fills it, its stroke's where it strokes it alone (`stroked`);
+ *  a stroke's true extent where it is one straight solid line (`edge`, locate.ts paintsOf) */
+export interface BoxPaint {
+  colour: number
+  stroked?: true
+  edge?: Rect4
+}
 export interface FloatBox {
   /** its bracket's serial (`fs<n>`), -1 for a caption of no bracket */
   serial: number
@@ -373,6 +386,9 @@ export interface Index {
   /** each A page's closed painted paths that hold text, seen or not (frames.ts framesOnPage), by page (1-based): a member's frame
    *  is read from them (geometry.ts rooms, facts-pass.ts readRoom) */
   readonly paintedA: ReadonlyMap<number, readonly PaintedFrame[]>
+  /** each A page's painted paths' colours by box index, a stroke's true extent with its (locate.ts paintsOf), by page
+   *  (1-based): a group's line's colour is read from them (geometry.ts readGroupRules), a group's fill and frame (groupBoxes) */
+  readonly paintsA: ReadonlyMap<number, ReadonlyMap<number, BoxPaint>>
 }
 
 /** the artefacts' reading the units made on A take (artefacts.ts): whether a unit set wholly in a face of one pitch is kept as
@@ -446,6 +462,9 @@ export interface LocateOptions {
   /** each A page's closed painted paths that hold text (frames.ts framesOnPage), where the raw pages are not given (`pages`):
    *  read from them where they are */
   frames?: (readonly PaintedFrame[] | null)[]
+  /** each A page's painted paths' colours by box index (locate.ts paintsOf), where the raw pages are not given (`pages`): read
+   *  from them where they are */
+  paints?: (ReadonlyMap<number, BoxPaint> | null)[]
   /** every destination A's links name, resolved on A (dests.ts destinationsOf), by its key as Link.to.dest writes it: where each
    *  lands is the last phase's (targets.ts). None given, no destination lands */
   dests?: ReadonlyMap<string, DestPoint | null>
@@ -459,6 +478,7 @@ export function open(
   inkA: Doc,
   m: Mapping,
   paintedA: ReadonlyMap<number, readonly PaintedFrame[]> = new Map(),
+  paintsA: ReadonlyMap<number, ReadonlyMap<number, BoxPaint>> = new Map(),
 ): Work {
   const B = ins.ink
   const NB = m.offB[B.pages.length] as number
@@ -591,6 +611,7 @@ export function open(
       fixedFaces,
       framesA,
       paintedA,
+      paintsA,
     },
     members,
     units,

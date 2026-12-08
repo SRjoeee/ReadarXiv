@@ -61,7 +61,7 @@ const rules = (
   glyphs: RuleGlyph[],
   boxes: RuleBox[],
   edges: Parameters<typeof groupRulesOf>[3] = new Map(),
-) => new Map(groupRulesOf(new Map(groups), glyphs, boxes, edges))
+) => new Map(groupRulesOf(new Map(groups), glyphs, boxes, edges).map(([id, rs]) => [id, rs]))
 const UNDER: GroupRule[] = [[2.69, 0.4]]
 
 describe('the lines TeX drew under or through a group’s text', () => {
@@ -133,8 +133,9 @@ describe('the lines TeX drew under or through a group’s text', () => {
     expect(out.get('outer')).toEqual(UNDER)
     expect(out.has('inner')).toBe(false)
   })
-  it('two groups holding the same glyphs (a link around an underline): none stated, the line not told to be either’s', () => {
+  it('two groups holding the same glyphs (a link around an underline): the line stated once, on the outermost', () => {
     const qs = range(L1, 0, 1, 6)
+    // (the groups in the order the reading gives them, group-style.ts groupLettersOf: a group before the groups it holds)
     const out = rules(
       [
         ['link', qs],
@@ -143,7 +144,42 @@ describe('the lines TeX drew under or through a group’s text', () => {
       a.glyphs,
       pieces(a.words, 1, 6, 700),
     )
-    expect(out.size).toBe(0)
+    expect([...out]).toEqual([['link', UNDER]])
+    // (three deep, `\href{…}{\uline{\textcolor{…}{…}}}`: the outermost alone)
+    const three = rules(
+      [
+        ['link', qs],
+        ['uline', qs],
+        ['colour', qs],
+      ],
+      a.glyphs,
+      pieces(a.words, 1, 6, 700),
+    )
+    expect([...three.keys()]).toEqual(['link'])
+  })
+  // (TeX's rule takes the colour current where the line's command runs, not the colour of the text set inside it:
+  // `\uline{\textcolor{red}{…}}` draws red letters over a black line. The rule's own painted fill, read off A, stated where some
+  // glyph of the group is not set in it; where every glyph is, nothing more is stated, and the typesetter draws the line in its
+  // text's fill as before)
+  const RED = 0xff0000
+  const tinted = (gs: RuleGlyph[], qs: number[], fill: number): RuleGlyph[] =>
+    gs.map((g, q) => (qs.includes(q) ? { ...g, fill } : { ...g, fill: 0 }))
+  const painted = (bs: RuleBox[], fill: number): RuleBox[] =>
+    bs.map((b) => [...b.slice(0, 5), fill] as unknown as RuleBox)
+  it('a black line under red letters: its fill stated with it; one in its letters’ fill: nothing more', () => {
+    const qs = range(L1, 0, 1, 6)
+    const red = tinted(a.glyphs, qs, RED)
+    const black = painted(pieces(a.words, 1, 6, 700), 0)
+    expect(groupRulesOf(new Map([['s1', qs]]), red, black)).toEqual([['s1', UNDER, 0]])
+    // (a red line under red letters: the line as before, no fill stated)
+    const redLine = painted(pieces(a.words, 1, 6, 700), RED)
+    expect(groupRulesOf(new Map([['s1', qs]]), red, redLine)).toEqual([['s1', UNDER]])
+    // (a black line under black letters, and a line whose fill the reading does not know: nothing more)
+    expect(groupRulesOf(new Map([['s1', qs]]), tinted(a.glyphs, qs, 0), black)).toEqual([['s1', UNDER]])
+    expect(groupRulesOf(new Map([['s1', qs]]), red, pieces(a.words, 1, 6, 700))).toEqual([['s1', UNDER]])
+    // (its pieces in two fills: no one fill of the line, nothing more stated)
+    const two = pieces(a.words, 1, 6, 700).map((b, k) => [...b.slice(0, 5), k % 2 ? RED : 0] as unknown as RuleBox)
+    expect(groupRulesOf(new Map([['s1', qs]]), red, two)).toEqual([['s1', UNDER]])
   })
   it('a group whose text ends in punctuation, or holds a number the alignment does not take: its line to its last mark', () => {
     // (the alignment matches letters and digits alone: `\\emph{Long Papers (Volume 1: Long)}`, its glyphs aligned without its

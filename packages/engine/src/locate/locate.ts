@@ -29,7 +29,7 @@ import { keepArtefacts } from './artefacts.ts'
 import { endMarks } from './end-marks.ts'
 import { frameTurned, holdTurned } from './turned-frames.ts'
 import { framesOnPage, type PaintedFrame } from './frames.ts'
-import { frameMeasures, lineGeometry, rooms } from './geometry.ts'
+import { frameMeasures, groupBoxes, lineGeometry, rooms } from './geometry.ts'
 import { floatBoxes } from './floats.ts'
 import { flowsAndTies, rowAligns } from './flows.ts'
 import { leadNames } from './leads.ts'
@@ -41,7 +41,17 @@ import { sentenceStarts } from './sentences.ts'
 import { targetsOf } from './targets.ts'
 import { unitsMadeOnA } from './page-units.ts'
 import { claimTrails } from './trails.ts'
-import { eachBetweenPaired, field, type Located, type LocateOptions, type Member, open, type Work } from './work.ts'
+import {
+  type BoxPaint,
+  eachBetweenPaired,
+  field,
+  type Located,
+  type LocateOptions,
+  type Member,
+  open,
+  type Rect4,
+  type Work,
+} from './work.ts'
 
 export { eachBetweenPaired, type Located, type LocateOptions, type Member }
 export { urlBreaks } from './geometry.ts'
@@ -58,6 +68,63 @@ function paintedOf(inkA: Doc, o: LocateOptions): Map<number, readonly PaintedFra
     if (f?.length) out.set(i + 1, f)
   })
   return out
+}
+
+// ---- each A page's painted paths and the colour each is painted in, read before the ink step takes A's raw pages (as the
+// frames are; given, `paints`, as the frames may be): by box index, a path the page fills in a colour, that colour (pageInk's
+// Shape.colour), and a path it strokes alone, its stroke's colour (Shape.strokeColour); none for a pattern's, a transparent
+// one, one painted at an alpha of 0, a path past SHAPE_NUMBERS_PAGE, one the page does not show. A stroke that is one straight
+// solid line, level or upright, states its true extent (`edge`): its centre line, widened across by half the stroke's width on
+// either side and along by the same where its cap reaches past its ends (a round or projecting square cap; a butt cap ends
+// where the line does), as the PDF defines a stroke (ISO 32000-1 §8.5.3.2, 8.4.3.3): the box the ink reads of it is widened
+// by half its width on every side, past a butt cap's end. The colour of a line TeX drew under a group's text is read from them
+// (geometry.ts readGroupRules), and a group's fill and frame (geometry.ts groupBoxes)
+export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<number, BoxPaint>> {
+  const out = new Map<number, ReadonlyMap<number, BoxPaint>>()
+  inkA.pages.forEach((_, i) => {
+    const given = o.paints?.[i]
+    if (given) {
+      if (given.size) out.set(i + 1, given)
+      return
+    }
+    const shapes = o.pages?.[i]?.shapes,
+      unseen = o.pages?.[i]?.unseen
+    if (!shapes?.size) return
+    const paints = new Map<number, BoxPaint>()
+    for (const [b, sh] of shapes) {
+      if (unseen?.has(b)) continue
+      if (sh.fill) {
+        if (sh.colour !== undefined && !sh.pattern) paints.set(b, { colour: sh.colour })
+      } else if (sh.stroke && sh.strokeColour !== undefined) {
+        const edge = sh.dashed ? null : edgeOf(sh.segs, sh.width ?? 0, sh.cap ?? 0)
+        paints.set(b, { colour: sh.strokeColour, stroked: true, ...(edge ? { edge } : {}) })
+      }
+    }
+    if (paints.size) out.set(i + 1, paints)
+  })
+  return out
+}
+/** a stroke's true extent where its lines lie on one level or one upright line (the module's `paintsOf`), else null */
+function edgeOf(segs: ArrayLike<number>, width: number, cap: number): Rect4 | null {
+  if (!segs.length) return null
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity
+  for (let k = 0; k + 1 < segs.length; k += 2) {
+    const x = segs[k]!,
+      y = segs[k + 1]!
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  const h = width / 2,
+    e = cap === 0 ? 0 : h
+  // (one line: its points within the PDF's rounding of one another across it)
+  if (y1 - y0 <= 0.01) return [x0 - e, (y0 + y1) / 2 - h, x1 + e, (y0 + y1) / 2 + h]
+  if (x1 - x0 <= 0.01) return [(x0 + x1) / 2 - h, y0 - e, (x0 + x1) / 2 + h, y1 + e]
+  return null
 }
 
 // ---- the facts of each located member read off the page for the typesetter (facts-pass.ts)
@@ -85,7 +152,7 @@ function facts(w: Work, owned: Owned): void {
  *  no field of the record: locate makes it and hands each phase the face it may use (ownership.ts), `Claims` to the phases
  *  that claim, `Owned` to those that read who owns a glyph, nothing to the others */
 export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions = {}): Located {
-  const w = open(ins, inkA, m, paintedOf(inkA, o))
+  const w = open(ins, inkA, m, paintedOf(inkA, o), paintsOf(inkA, o))
   const claims = ownershipOf({ size: w.ix.pageA.length, aToB: m.aToB, unitB: w.ix.unitB })
   placeUnits(w, claims) // 1
   const held = holdTurned(w) // 1b: the units TeX set turned held out of the page's readings, for their frames
@@ -93,6 +160,7 @@ export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions 
   keepArtefacts(w, claims) // 3
   unitsMadeOnA(w, claims, o) // 4 (5, the units born on A, went with PIPELINE 135: page-units.ts)
   lineGeometry(w, claims) // 6: reads an ownership still open
+  groupBoxes(w, claims) // 6b: a group's fill and frame, claimed with its member's text
   sentenceStarts(w) // 7
   frameMeasures(w) // 8
   paragraphMeasures(w) // 8, after the frames' measures

@@ -131,6 +131,23 @@ describe('a group’s lines drawn under its translation', () => {
     expect(laid.rules?.length).toBeGreaterThan(0)
     expect((laid.rules ?? []).every((r) => r[4] === 0x0000ff)).toBe(true)
   })
+  it('in the colour the part states of its lines, where their colour is not its text’s (a black line under red letters)', () => {
+    const laid = lay(unit({ cmd: 'uline', rules: [[2.69, 0.4]], colour: 0xff0000, ruleColour: 0 }), [...LATIN], 'de')
+    expect(laid.rules?.length).toBeGreaterThan(0)
+    expect((laid.rules ?? []).every((r) => r[4] === 0)).toBe(true)
+  })
+  it('a group inside the one that states the lines, holding the same text: one line under the run, in the stated colour', () => {
+    const m = unit({ cmd: 'uline', rules: [[2.69, 0.4]], ruleColour: 0 })
+    m.spans = [...m.spans!, ['4', { cmd: 'textcolor', colour: 0xff0000 }]]
+    const nested: Content = [
+      { t: 'text', s: 'In ' },
+      { t: 'span', id: '3', content: [{ t: 'span', id: '4', content: [{ t: 'text', s: 'the long road' }] }] },
+      { t: 'text', s: ', then plain words.' },
+    ]
+    const laid = lay(m, nested, 'de')
+    expect(laid.rules?.length).toBe(1)
+    expect(laid.rules![0]![4]).toBe(0)
+  })
   it('a member with no group of lines states none', () => {
     const laid = lay(unit({ cmd: 'uline' }), [...LATIN], 'de')
     expect('rules' in laid).toBe(false)

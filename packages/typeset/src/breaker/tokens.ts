@@ -45,10 +45,25 @@ export type TStyle = {
    *  the baseline and thickness in ems of the group's size, drawn under its run on every line it is laid on (emit/display.ts
    *  displayRules) */
   rules?: TRules
+  /** the fill behind and the frame round the group it is set in (SpanAt.box), drawn round its run on every line it is laid on
+   *  (emit/display.ts displayBoxes) */
+  box?: TBox
   [more: string]: unknown
 }
-/** a group's lines, as a style carries them (TStyle.rules) */
-export type TRules = { id: unknown; em: [offset: number, thickness: number][] }
+/** a group's lines, as a style carries them (TStyle.rules), and their colour where the part states one (SpanAt.ruleColour) */
+export type TRules = { id: unknown; em: [offset: number, thickness: number][]; colour?: number }
+/** a group's box, as a style carries it (TStyle.box): the group's id, its edges from its text in ems of the group's size (`left`
+ *  before its first item, `right` after its last, `up` over the baseline, `down` under it), its fill and its frame's rule
+ *  (thickness in ems, colour) */
+export type TBox = {
+  id: unknown
+  left: number
+  right: number
+  up: number
+  down: number
+  fill?: number
+  rule?: [thickness: number, colour: number]
+}
 /** a face as B.faces gives it (faces.ts faceOf, by the role table) */
 export type Face = {
   family: string
@@ -97,6 +112,8 @@ export type Token = {
   link?: unknown
   /** a crop set inside a group TeX drew lines under or through, as a text token's `st.rules` states them: the line runs under it */
   rules?: TRules
+  /** a crop set inside a group TeX boxed, as a text token's `st.box` states it: the box holds it */
+  box?: TBox
   cw?: number
   sup?: true
   ph?: string
@@ -983,11 +1000,33 @@ export function tokens(i: TokensInput): Tokens {
       const at = size! > 0 ? size! : (style().rel ?? 1) * of!
       const ruled =
         p.rules?.length && at > 0
-          ? { rules: { id: p.id, em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]) } }
+          ? {
+              rules: {
+                id: p.id,
+                em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]),
+                ...(p.ruleColour !== undefined ? { colour: p.ruleColour } : {}),
+              },
+            }
+          : {}
+      // (the fill behind and the frame round its text, in ems of its size on A as its lines are)
+      const b = p.box
+      const boxed =
+        b && at > 0
+          ? {
+              box: {
+                id: p.id,
+                left: b.left / at,
+                right: b.right / at,
+                up: b.up / at,
+                down: b.down / at,
+                ...(b.fill !== undefined ? { fill: b.fill } : {}),
+                ...(b.rule ? { rule: [b.rule[0] / at, b.rule[1]] as [number, number] } : {}),
+              },
+            }
           : {}
       if (mstack.length)
-        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled })
-      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled })
+        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled, ...boxed })
+      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled, ...boxed })
       return
     }
     if (p.t === 'close') {
@@ -1094,7 +1133,7 @@ export function tokens(i: TokensInput): Tokens {
           (tokens.length > 0 && !lastIsSpace() && (!!r.mark || !(n === 0 && ecglue)))
         if (n === 0) noBreakNext = false
         const c = q.crop as number[]
-        const { link, rules } = style()
+        const { link, rules, box } = style()
         tokens.push({
           crop: q,
           cw: c[2]! - c[0]!,
@@ -1102,6 +1141,7 @@ export function tokens(i: TokensInput): Tokens {
           w100: 0,
           ...(link !== undefined ? { link } : {}),
           ...(rules !== undefined ? { rules } : {}),
+          ...(box !== undefined ? { box } : {}),
         })
       }
       return
