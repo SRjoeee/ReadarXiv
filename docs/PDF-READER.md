@@ -353,8 +353,8 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
 - **A host's surface for the id** (2026-12-08, for a host's card of the paper behind the id, the direction the owner
   approved that day): one optional part, `Slots.arxivLink` (`packages/reader` parts.tsx). Given the paper's id and title it
   answers nothing, and the link keeps its tooltip (a paper with no card, and every host that gives no part, the extension
-  among them: the title's box is pinned whole by the package's `tests/chrome/paper-title.test.ts`), or what the link carries (handlers,
-  `aria-describedby`, a style) and a node, drawn where the tooltip was: after the link and the hidden words of what it does,
+  among them: the title's box is pinned whole by `packages/reader/tests/chrome/paper-title.test.ts`), or what the link
+  carries (handlers, `aria-describedby`, a style) and a node, drawn where the tooltip was: after the link and the hidden words of what it does,
   the next in the tab order, so that Tab from the link goes into the surface with no key handled. The part holds state, so
   it is called as a hook, in a component of its own that is drawn only where the part is given: React's rules hold
   whatever it answers, and the title's own hooks are the same with it or without it. What stays the package's is written
