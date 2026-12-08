@@ -127,7 +127,7 @@ export function rowPieces(m: Placed, content: readonly OutPiece[]): V0Piece[] {
         const runin = spans.get(p.id)?.runin ? { runin: true as const } : {}
         // (the lines TeX drew under or through its text, SpanAt.rules)
         const rules = sp?.rules?.length
-          ? { rules: sp.rules, ...(sp.ruleFill !== undefined ? { ruleFill: sp.ruleFill } : {}) }
+          ? { rules: sp.rules, ...(sp.ruleColour !== undefined ? { ruleColour: sp.ruleColour } : {}) }
           : {}
         // (the fill behind and the frame round its text, SpanAt.box)
         const box = sp?.box ? { box: sp.box } : {}

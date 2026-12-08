@@ -233,9 +233,9 @@ function placedOf(
     }
     for (const id of runin ?? []) spans.set(id, { ...spans.get(id), runin: 1 })
     // (the lines TeX drew under or through a group's text, SpanAt.rules)
-    // (and their fill where some glyph of the group is not set in it, SpanAt.ruleFill)
-    for (const [id, rules, fill] of mem.spanRules ?? [])
-      spans.set(id, { ...spans.get(id), rules, ...(fill !== undefined ? { ruleFill: fill } : {}) })
+    // (and their colour where some glyph of the group is not set in it, SpanAt.ruleColour)
+    for (const [id, rules, colour] of mem.spanRules ?? [])
+      spans.set(id, { ...spans.get(id), rules, ...(colour !== undefined ? { ruleColour: colour } : {}) })
     // (the fill behind and the frame round a group's text, SpanAt.box)
     for (const [id, box] of mem.spanBoxes ?? []) spans.set(id, { ...spans.get(id), box })
     p.spans = [...spans]

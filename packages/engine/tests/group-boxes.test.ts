@@ -11,6 +11,7 @@ import { align } from '../src/align/align.ts'
 import type { Doc } from '../src/doc.ts'
 import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../src/instrument.ts'
 import type { PaintedFrame } from '../src/locate/frames.ts'
+import type { BoxPaint } from '../src/locate/work.ts'
 import { docOf } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
 
@@ -39,13 +40,15 @@ const segs = (x0: number, y0: number, x1: number, y1: number) => [
   y0,
 ]
 /** the line located with `boxes` on both pages, `content` its unit's source; `fills`, the colour of each box painted as a fill
- *  (by index); `held`, those of them that are closed paths holding text (frames.ts, seen; default: every fill) */
+ *  (by index), or how it is painted (BoxPaint: a stroke's); `held`, the fills that are closed paths holding text (frames.ts,
+ *  seen; default: every fill); `spans`, the unit's groups (default: one `\colorbox`, '0') */
 const located = (
   content: Piece[],
   boxes: Box[],
-  fills: Map<number, number>,
-  o: { cell?: boolean; held?: number[] } = {},
+  fills: Map<number, number | BoxPaint>,
+  o: { cell?: boolean; held?: number[]; spans?: [string, Record<string, unknown>][] } = {},
 ) => {
+  const paints = new Map([...fills].map(([b, f]): [number, BoxPaint] => [b, typeof f === 'number' ? { colour: f } : f]))
   const page = (): Doc => docOf([{ lines: [LINE], boxes }])
   const B = page()
   const A = page()
@@ -53,7 +56,7 @@ const located = (
     id: unitId(o.cell ? 'cell' : 'para', content),
     kind: o.cell ? 'cell' : 'para',
     content,
-    spans: [['0', { cmd: 'colorbox' }]],
+    spans: o.spans ?? [['0', { cmd: 'colorbox' }]],
     ...(o.cell ? { cell: { row: 0, col: 0 } } : {}),
   } as InstrumentUnit
   const ins: Instrument = {
@@ -73,11 +76,12 @@ const located = (
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
   const pg = A.pages[0]!
-  const frames: PaintedFrame[] = (o.held ?? [...fills.keys()]).map((b) => {
+  const held = o.held ?? [...paints].filter(([, p]) => !p.stroked).map(([b]) => b)
+  const frames: PaintedFrame[] = held.map((b) => {
     const [x0, y0, x1, y1] = pg.boxes.slice(4 * b, 4 * b + 4) as [number, number, number, number]
     return { b, box: [x0, y0, x1, y1], segs: segs(x0, y0, x1, y1), stroke: false, hw: 0.25, seen: true }
   })
-  const L = locate(ins, A, align(B, A), { frames: [frames], fills: [fills] })
+  const L = locate(ins, A, align(B, A), { frames: [frames], paints: [paints] })
   return L.members[0]!
 }
 const boxed = (word: string): Piece[] => {
@@ -138,9 +142,42 @@ describe('a fill behind a group’s text and a frame round it', () => {
     // (rules whose fill the reading does not know: none)
     expect(located(boxed('red'), frame, new Map(), { held: [] }).spanBoxes).toBeUndefined()
   })
-  it('a fill whose frame is not read (its rules stroked, their colour unknown): none, the fill not claimed', () => {
-    // (\fcolorbox as a PDF may paint it: the background's fill, then four stroked rules round it, whose colour the reading does
-    // not know; the fill drawn round the translation would leave its frame standing round nothing)
+  it('a frame of four stroked rules (pdfTeX’s \\fbox): read at their true edges, stated and claimed', () => {
+    // (pdfTeX strokes a thin rule: each a line of width 0.4 along the rule's middle, butt-capped; the ink's box of it reaches
+    // half the width past either end, its true extent does not)
+    const frame: Box[] = [
+      [5, 0, 98.4, 710.0, 123.6, 710.4],
+      [5, 0, 98.6, 694.4, 99.0, 710.6],
+      [8, 0, 98.4, 694.6, 123.6, 695.0],
+      [8, 0, 123.0, 694.4, 123.4, 710.6],
+    ]
+    const edges: [number, number, number, number][] = [
+      [98.6, 710.0, 123.4, 710.4],
+      [98.6, 694.6, 99.0, 710.4],
+      [98.6, 694.6, 123.4, 695.0],
+      [123.0, 694.6, 123.4, 710.4],
+    ]
+    const stroked = (colour: number) =>
+      new Map(edges.map((edge, b): [number, BoxPaint] => [b, { colour, stroked: true, edge }]))
+    const mem = located(boxed('red'), frame, stroked(0), { held: [] })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, rule: [0.4, 0] }]])
+    for (const b of [0, 1, 2, 3]) expect(mem.textBoxes).toContainEqual([1, b])
+    // (\fcolorbox{red}{yellow}: the background's fill, then the four stroked in the frame's colour round it)
+    const both = located(
+      boxed('red'),
+      [[5, 0, 99, 695, 123, 710], ...frame.map((x): Box => [...x])],
+      new Map<number, number | BoxPaint>([
+        [0, YELLOW],
+        ...[...stroked(0xff0000)].map(([b, p]): [number, BoxPaint] => [b + 1, p]),
+      ]),
+    )
+    expect(both.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, fill: YELLOW, rule: [0.4, 0xff0000] }],
+    ])
+    for (const b of [0, 1, 2, 3, 4]) expect(both.textBoxes).toContainEqual([1, b])
+  })
+  it('a fill whose frame is not read (its rules dashed, or of no colour read): none, the fill not claimed', () => {
+    // (the fill drawn round the translation would leave its frame standing round nothing)
     const t = 0.4
     const boxes: Box[] = [
       [5, 0, 99, 695, 123, 710],
@@ -152,6 +189,12 @@ describe('a fill behind a group’s text and a frame round it', () => {
     const mem = located(boxed('red'), boxes, new Map([[0, YELLOW]]))
     expect(mem.spanBoxes).toBeUndefined()
     expect(mem.textBoxes).not.toContainEqual([1, 0])
+    // (dashed: a colour, no true extent of one line)
+    const dashed = new Map<number, number | BoxPaint>([[0, YELLOW]])
+    for (const b of [1, 2, 3, 4]) dashed.set(b, { colour: 0xff0000, stroked: true })
+    const dash = located(boxed('red'), boxes, dashed)
+    expect(dash.spanBoxes).toBeUndefined()
+    expect(dash.textBoxes).not.toContainEqual([1, 0])
     // (a ground painted before it, a fill holding the box with room to spare (a band across the whole line, the unit's own
     // background): it stays as the page's, the group's fill stated inside it)
     const ground: Box[] = [
@@ -196,5 +239,51 @@ describe('a fill behind a group’s text and a frame round it', () => {
     ])
     expect(mem.textBoxes).toContainEqual([1, 0])
     expect(mem.textBoxes).toContainEqual([1, 1])
+  })
+  /** two highlights abutting in one word, as `\hlA{one}\hlB{two}` sets them: "re" over one fill, "d" over the next */
+  const abutting = () => {
+    const content: Piece[] = [
+      text('In a '),
+      { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text('re')] },
+      { t: 'span', id: '1', style: 'colour', open: '\\colorbox{cyan}{', close: '}', content: [text('d')] },
+      text(' word here'),
+    ]
+    const spans: [string, Record<string, unknown>][] = [
+      ['0', { cmd: 'colorbox' }],
+      ['1', { cmd: 'colorbox' }],
+    ]
+    const boxes: Box[] = [
+      [5, 0, 99, 695, 114, 710],
+      [7, 0, 114, 695, 123, 710],
+    ]
+    return { content, spans, boxes }
+  }
+  it('two groups’ fills side by side, each the other’s neighbour: both stated, both claimed', () => {
+    const { content, spans, boxes } = abutting()
+    const mem = located(
+      content,
+      boxes,
+      new Map([
+        [0, YELLOW],
+        [1, 0x00ffff],
+      ]),
+      { spans },
+    )
+    expect(mem.spanBoxes).toEqual([
+      ['0', { left: 3, right: 0, up: 10, down: 5, fill: YELLOW }],
+      ['1', { left: 0, right: 3, up: 10, down: 5, fill: 0x00ffff }],
+    ])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+    expect(mem.textBoxes).toContainEqual([1, 1])
+  })
+  it('a group’s fill beside another group’s fill the reading does not take: stated still, the other no part of its box', () => {
+    const { content, spans, boxes } = abutting()
+    // (the second not read (here its colour unknown; in 2608.03272v1's `\hlA{one}\hlB{two}.` its group's text holds a mark its
+    // fill does not): it stays the page's, and the first, touching it, is stated still: the second's fill holds a glyph outside
+    // the first group, no part of its box)
+    const one = located(content, boxes, new Map([[0, YELLOW]]), { spans, held: [0, 1] })
+    expect(one.spanBoxes).toEqual([['0', { left: 3, right: 0, up: 10, down: 5, fill: YELLOW }]])
+    expect(one.textBoxes).toContainEqual([1, 0])
+    expect(one.textBoxes).not.toContainEqual([1, 1])
   })
 })

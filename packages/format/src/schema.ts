@@ -359,9 +359,10 @@ export const LinkTo = z.union([z.object({ url: z.string() }), z.object({ dest: z
  *  in its text's fill, scaled as its text is; absent where none is so read (a dashed line, a wave, a highlight, a line two
  *  groups share, a group that is part of a word), and a part made before states none: its line is erased with the text and not
  *  drawn, as before. Where several groups hold the same glyphs (`\href{…}{\uline{…}}`), the outermost alone states the line.
- *  `ruleFill`: the fill its lines are painted in on A (0xRRGGBB), stated with `rules` where some glyph of the group is not set
- *  in it (`\uline{\textcolor{red}{…}}`: a black line under red letters): the typesetter draws its lines in it; absent where
- *  every glyph is, or where the reading knows no one fill of its lines, and on a part made before: its lines in its text's fill.
+ *  `ruleColour`: the colour its lines are painted in on A (0xRRGGBB: a filled rule's fill, a stroked rule's stroke; pdfTeX
+ *  strokes a thin rule), stated with `rules` where some glyph of the group is not set in it (`\underline{\textcolor{red}{…}}`:
+ *  a black line under red letters): the typesetter draws its lines in it; absent where every glyph is, or where the reading
+ *  knows no one colour of its lines, and on a part made before: its lines in its text's fill.
  *  `box`: the fill TeX painted behind its text and the frame round it (color.sty's `\colorbox`, `\fcolorbox`; the kernel's
  *  `\fbox`, `\framebox`; a paper's macro around one), read off A's ink where it is the group's beyond doubt (its glyphs on one
  *  line, a seen fill painted right before them or four rules closing a rectangle round them, holding every glyph of the group
@@ -380,7 +381,7 @@ export const SpanAt = z.object({
   runin: flag.optional(),
   face: flag.optional(),
   rules: z.array(z.tuple([num, num.positive()])).optional(),
-  ruleFill: int.optional(),
+  ruleColour: int.optional(),
   box: z
     .object({
       left: num.nonnegative(),

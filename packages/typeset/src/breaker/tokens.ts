@@ -50,8 +50,8 @@ export type TStyle = {
   box?: TBox
   [more: string]: unknown
 }
-/** a group's lines, as a style carries them (TStyle.rules), and their fill where the part states one (SpanAt.ruleFill) */
-export type TRules = { id: unknown; em: [offset: number, thickness: number][]; fill?: number }
+/** a group's lines, as a style carries them (TStyle.rules), and their colour where the part states one (SpanAt.ruleColour) */
+export type TRules = { id: unknown; em: [offset: number, thickness: number][]; colour?: number }
 /** a group's box, as a style carries it (TStyle.box): the group's id, its edges from its text in ems of the group's size (`left`
  *  before its first item, `right` after its last, `up` over the baseline, `down` under it), its fill and its frame's rule
  *  (thickness in ems, colour) */
@@ -1002,7 +1002,7 @@ export function tokens(i: TokensInput): Tokens {
               rules: {
                 id: p.id,
                 em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]),
-                ...(p.ruleFill !== undefined ? { fill: p.ruleFill } : {}),
+                ...(p.ruleColour !== undefined ? { colour: p.ruleColour } : {}),
               },
             }
           : {}

@@ -131,13 +131,13 @@ describe('a group’s lines drawn under its translation', () => {
     expect(laid.rules?.length).toBeGreaterThan(0)
     expect((laid.rules ?? []).every((r) => r[4] === 0x0000ff)).toBe(true)
   })
-  it('in the fill the part states of its lines, where their fill is not its text’s (a black line under red letters)', () => {
-    const laid = lay(unit({ cmd: 'uline', rules: [[2.69, 0.4]], colour: 0xff0000, ruleFill: 0 }), [...LATIN], 'de')
+  it('in the colour the part states of its lines, where their colour is not its text’s (a black line under red letters)', () => {
+    const laid = lay(unit({ cmd: 'uline', rules: [[2.69, 0.4]], colour: 0xff0000, ruleColour: 0 }), [...LATIN], 'de')
     expect(laid.rules?.length).toBeGreaterThan(0)
     expect((laid.rules ?? []).every((r) => r[4] === 0)).toBe(true)
   })
-  it('a group inside the one that states the lines, holding the same text: one line under the run, in the stated fill', () => {
-    const m = unit({ cmd: 'uline', rules: [[2.69, 0.4]], ruleFill: 0 })
+  it('a group inside the one that states the lines, holding the same text: one line under the run, in the stated colour', () => {
+    const m = unit({ cmd: 'uline', rules: [[2.69, 0.4]], ruleColour: 0 })
     m.spans = [...m.spans!, ['4', { cmd: 'textcolor', colour: 0xff0000 }]]
     const nested: Content = [
       { t: 'text', s: 'In ' },

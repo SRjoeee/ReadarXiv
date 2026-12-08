@@ -200,6 +200,13 @@ export interface Shape {
   pattern?: true
   opaque?: true
   colour?: number
+  /** a stroke's own: its colour as the page's operators set it (0xRRGGBB, every space as PDF.js turns it to RGB; none for a
+   *  pattern's or PDF.js's transparent), its width on the page (`hw` is floored for the ink's reading, this is the PDF's), its
+   *  line cap where not butt (PDF's 1 round, 2 projecting square), whether a dash is in force */
+  strokeColour?: number
+  width?: number
+  cap?: number
+  dashed?: true
 }
 /** why a page's ink is not read whole: nothing read, past a cap, past the walk's backstop; null where it is read whole */
 export type Unread = 'rotated' | 'capped' | 'timedOut'
@@ -249,6 +256,11 @@ interface InkState {
   pendingClip: boolean
   lost: boolean
   fill: number
+  /** the stroke colour, 0xRRGGBB (PDF's default black, 0), or NO_FILL for one of no colour (a pattern, PDF.js's transparent) */
+  stroke: number
+  /** the line cap (PDF's 0 butt, 1 round, 2 projecting square) and whether a dash is in force */
+  cap: number
+  dashed: boolean
   form: number
   formId: number
   /** the outermost form painted now (its number, formId's), 0 on the page itself */
@@ -415,6 +427,9 @@ const fresh = (): InkState => ({
   pendingClip: false,
   lost: false,
   fill: 0,
+  stroke: 0,
+  cap: 0,
+  dashed: false,
   form: 0,
   formId: 0,
   topForm: 0,
@@ -1464,6 +1479,11 @@ export function inkReader(
     setFillRGBColor: FILL_RGB,
     setFillTransparent: FILL_NONE,
     setFillColorN: FILL_N,
+    setStrokeRGBColor: STROKE_RGB,
+    setStrokeTransparent: STROKE_NONE,
+    setStrokeColorN: STROKE_N,
+    setLineCap: LINE_CAP,
+    setDash: DASH,
     setCharWidthAndBounds: D1,
     setCharWidth: D0,
   } = OPS
@@ -2070,6 +2090,14 @@ export function inkReader(
       ...(opaque ? { opaque: true } : {}),
       ...(fill && s.fill !== NO_FILL ? { colour: s.fill } : {}),
       hw: Math.max(0.25, (s.lw / 2) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))),
+      ...(stroke
+        ? {
+            ...(s.stroke !== NO_FILL ? { strokeColour: s.stroke } : {}),
+            width: s.lw * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])),
+            ...(s.cap !== 0 ? { cap: s.cap } : {}),
+            ...(s.dashed ? { dashed: true as const } : {}),
+          }
+        : {}),
     })
   }
   /** showText as the canvas runs it (showText, showType3Text): each glyph's origin, its advance, the line moved on */
@@ -2207,12 +2235,29 @@ export function inkReader(
           s.fill = NO_FILL
           s.tile = fn === FILL_N && a?.[0] === 'TilingPattern'
           break
+        // (the stroke's colour, read as the fill's; its cap and its dash, which tell a rule's true edge (locate/group-boxes.ts))
+        case STROKE_RGB:
+          s.stroke = fillOf(a)
+          break
+        case STROKE_NONE:
+        case STROKE_N:
+          s.stroke = NO_FILL
+          break
+        case LINE_CAP:
+          s.cap = num(a[0])
+          break
+        case DASH:
+          s.dashed = Array.isArray(a[0]) && a[0].some((v) => num(v) > 0)
+          break
         case GSTATE:
           for (const e of gstateOf(a[0])) {
             step(1)
             if (stop) break
             if (!Array.isArray(e)) continue
             if (e[0] === 'LW') s.lw = num(e[1])
+            else if (e[0] === 'LC') s.cap = num(e[1])
+            else if (e[0] === 'D')
+              s.dashed = Array.isArray(e[1]) && Array.isArray(e[1][0]) && e[1][0].some((v: unknown) => num(v) > 0)
             else if (e[0] === 'Font') {
               const font = listOf(e[1])
               if (font) setFont(fontIdOf(font[0]), font[1])

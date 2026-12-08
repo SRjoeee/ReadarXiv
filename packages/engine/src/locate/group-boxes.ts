@@ -12,16 +12,20 @@
 // - a FILL: a closed path the page fills in a colour a reader sees (frames.ts, `seen`), painted after the glyph before the
 //   group's first and before that glyph (TeX paints the box's fill, then its text); two of them, the second inside the first a
 //   rule's width (no more than RULE_EM of the size) from it on every side: `\fcolorbox`'s frame colour and its background;
-// - a FRAME: four thin boxes (each no thicker than RULE_EM of the size, as a rule of the text's lines) painted between the glyph
-//   before the group's first and the glyph after its last, two level and two upright of one thickness and one known fill,
+// - a FRAME: four thin rules (each no thicker than RULE_EM of the size, as a rule of the text's lines) painted between the glyph
+//   before the group's first and the glyph after its last, two level and two upright of one thickness and one known colour,
 //   closing a rectangle (corners meeting within its thickness); round a fill where there is one, that fill against its inner
-//   edge;
+//   edge. A rule filled is its box, in its fill's colour; a rule stroked (pdfTeX strokes a thin rule: `\fbox`'s, `\fcolorbox`'s
+//   frame) is its true extent, the stroke's centre line widened by half its width (locate.ts paintsOf, BoxPaint.edge: the PDF's
+//   definition of a stroke, not the box the ink reads, which a butt cap's end does not reach), in its stroke's colour; a dashed
+//   or curved stroke is no rule;
 // - the box holds every glyph of the group (its advance box along its baseline, its ink's band) and no other glyph of the page
 //   (by its ink's middle);
 // - nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width
-//   of the box: a frame whose rules are stroked is not read (pageInk reads no stroke's colour), and a fill inside it drawn round
-//   the translation would leave the frame standing round nothing. A ground the box stands on (a fill of a known colour holding
-//   it whole, wider than a rule on a side at least: the unit's background) is no such thing, and stays.
+//   of the box: what the reading does not read as the box's (a dashed frame, a rounded one, a shadow) would stand round
+//   nothing once the box is drawn round the translation. A ground the box stands on (a fill of a known colour holding it whole,
+//   wider than a rule on a side at least: the unit's background) is no such thing, and stays; nor is a box holding a glyph
+//   outside the group (the next group's highlight beside it: it stays as it is, or moves with its own group).
 // Stated in PDF units at the group's size on A, from the group's first glyph's start and its last glyph's end, and from its
 // baseline: the typesetter draws the box round its translation's run on each line it is laid on, its height never less than the
 // run's ink with the same padding. Missing acceptable, wrong never: a box not so read states nothing, is claimed by nobody and
@@ -30,6 +34,7 @@ import type { DocPage } from '../doc.ts'
 import { RULE_EM } from '../own/own.ts'
 import type { PaintedFrame } from './frames.ts'
 import { type GroupEdges, groupGlyphsOf } from './group-rules.ts'
+import type { BoxPaint } from './work.ts'
 
 /** a glyph of the member's text as the reading takes it: its character, page, page-local index, advance box along its baseline,
  *  baseline, size and its ink's band */
@@ -56,11 +61,12 @@ export interface GroupBox {
   rule?: [thickness: number, colour: number]
 }
 /** what the reading reads of a page: its glyphs, boxes and their order (DocPage), its closed fills that hold text (frames.ts
- *  framesOnPage, `held`), the colour of each box it fills (`fills`, locate.ts fillsOf), and whether a box is a member's already */
+ *  framesOnPage, `held`), the colour each box is painted in and a stroke's true extent (`paints`, locate.ts paintsOf), and
+ *  whether a box is a member's already */
 export interface BoxPage {
   page: DocPage
   held: readonly PaintedFrame[]
-  fills: ReadonlyMap<number, number> | undefined
+  paints: ReadonlyMap<number, BoxPaint> | undefined
   taken: (b: number) => boolean
 }
 
@@ -98,6 +104,11 @@ export function groupBoxesOf(
     const P = pageOf(g0.page)
     if (!P) continue
     const pg = P.page
+    // (a box's colour where the page fills it, where it strokes it alone)
+    const fillOf = (b: number): number | undefined => {
+      const p = P.paints?.get(b)
+      return p && !p.stroked ? p.colour : undefined
+    }
     const js = own.map((q) => glyphs[q]!.j)
     const jF = Math.min(...js),
       jL = Math.max(...js)
@@ -108,17 +119,21 @@ export function groupBoxesOf(
       Math.max(...own.map((q) => glyphs[q]!.top)),
     ]
     const local = new Set(js)
-    // (a rectangle that holds the group's glyphs and no other glyph of the page, by its ink's middle)
-    const holds = (r: Rect): boolean => {
-      if (!(r[0] <= text[0] + SAME && r[2] >= text[2] - SAME && r[1] <= text[1] + SAME && r[3] >= text[3] - SAME))
-        return false
-      return pg.glyphs.every((g, j) => {
-        if (local.has(j) || g.blank || g.unseen) return true
+    // (whether a rectangle holds a glyph of the page outside the group, by its ink's middle)
+    const holdsOther = (r: Rect): boolean =>
+      pg.glyphs.some((g, j) => {
+        if (local.has(j) || g.blank || g.unseen) return false
         const mx = (g.ix0 + g.ix1) / 2,
           my = (g.top + g.bottom) / 2
-        return !(mx > r[0] && mx < r[2] && my > r[1] && my < r[3])
+        return mx > r[0] && mx < r[2] && my > r[1] && my < r[3]
       })
-    }
+    // (a rectangle that holds the group's glyphs and no other glyph of the page)
+    const holds = (r: Rect): boolean =>
+      r[0] <= text[0] + SAME &&
+      r[2] >= text[2] - SAME &&
+      r[1] <= text[1] + SAME &&
+      r[3] >= text[3] - SAME &&
+      !holdsOther(r)
     const boxOf = (b: number): Rect => [
       pg.boxes[4 * b]!,
       pg.boxes[4 * b + 1]!,
@@ -136,22 +151,26 @@ export function groupBoxesOf(
           f.b < before[1] &&
           f.seen &&
           !f.stroke &&
-          P.fills?.get(f.b) !== undefined &&
+          fillOf(f.b) !== undefined &&
           !P.taken(f.b) &&
           holds(boxOf(f.b)),
       )
       .sort((a, b) => a.b - b.b)
     if (fills.length > 2) continue
-    // ---- its frame: four thin rules of one thickness and one known fill, closing a rectangle round it
+    // ---- its frame: four thin rules of one thickness and one known colour, closing a rectangle round it; a filled rule where
+    // its box is, a stroked one where its true extent is (BoxPaint.edge: one straight solid line, its centre line widened by half
+    // its width), a stroke of another shape (a dash, a curve) none
     const thin = RULE_EM * size
-    const rules: { b: number; r: Rect; level: boolean; t: number }[] = []
+    const rules: { b: number; r: Rect; level: boolean; t: number; colour: number }[] = []
     for (let b = round[0]; b < round[1]; b++) {
-      if ((pg.kinds[b] as number) < 0 || P.fills?.get(b) === undefined || P.taken(b)) continue
-      const r = boxOf(b)
+      const paint = P.paints?.get(b)
+      if ((pg.kinds[b] as number) < 0 || !paint || P.taken(b)) continue
+      const r: Rect | undefined = paint.stroked ? (paint.edge ? [...paint.edge] : undefined) : boxOf(b)
+      if (!r) continue
       const w = r[2] - r[0],
         h = r[3] - r[1]
-      if (h <= thin && w >= 2 * h) rules.push({ b, r, level: true, t: h })
-      else if (w <= thin && h >= 2 * w) rules.push({ b, r, level: false, t: w })
+      if (h <= thin && w >= 2 * h) rules.push({ b, r, level: true, t: h, colour: paint.colour })
+      else if (w <= thin && h >= 2 * w) rules.push({ b, r, level: false, t: w, colour: paint.colour })
     }
     const frames: { rect: Rect; t: number; colour: number; boxes: number[] }[] = []
     const level = rules.filter((x) => x.level),
@@ -167,8 +186,8 @@ export function groupBoxesOf(
             const t = lo.t
             const four = [lo, hi, le, ri]
             if (four.some((x) => Math.abs(x.t - t) >= SAME)) continue
-            const colour = P.fills!.get(lo.b)!
-            if (four.some((x) => P.fills!.get(x.b) !== colour)) continue
+            const colour = lo.colour
+            if (four.some((x) => x.colour !== colour)) continue
             if (!near(le.r[0], rect[0], t) || !near(ri.r[2], rect[2], t)) continue
             if (
               !near(le.r[1], rect[1], t) ||
@@ -196,12 +215,12 @@ export function groupBoxesOf(
       if (!(t > 0 && t <= thin) || [a[3] - b[3], b[1] - a[1], a[2] - b[2]].some((d) => Math.abs(d - t) >= SAME))
         continue
       outer = a
-      fill = P.fills!.get(fills[1]!.b)!
-      rule = [t, P.fills!.get(fills[0]!.b)!]
+      fill = fillOf(fills[1]!.b)!
+      rule = [t, fillOf(fills[0]!.b)!]
       claimed.push(fills[0]!.b, fills[1]!.b)
     } else if (fills.length === 1) {
       const f = boxOf(fills[0]!.b)
-      fill = P.fills!.get(fills[0]!.b)!
+      fill = fillOf(fills[0]!.b)!
       claimed.push(fills[0]!.b)
       outer = f
       if (frame) {
@@ -230,14 +249,16 @@ export function groupBoxesOf(
       box.rule = [r2(rule[0]), rule[1]]
     }
     if (box.left < 0 || box.right < 0) continue
-    // (nothing else painted with the group touches its box, an annotation aside: a frame the reading does not read, its rules
-    // stroked, would stand round nothing once the fill is drawn round the translation)
+    // (nothing else painted with the group touches its box, an annotation aside: what the reading does not read as the box's
+    // (a frame of a dash, of curves, of a colour it does not know; a shadow) would stand round nothing once the box is drawn
+    // round the translation. A box that holds a glyph outside the group is no part of its box (the next group's highlight
+    // beside it, `\hlA{one}\hlB{two}`): it stays as it is, or moves with its own group)
     const near2 = (r: Rect) =>
       r[0] <= outer[2] + thin && r[2] >= outer[0] - thin && r[1] <= outer[3] + thin && r[3] >= outer[1] - thin
     // (a ground it stands on: a fill of a known colour holding the box whole, wider than a frame's rule on a side at least, the
     // unit's or the page's background, which stays)
     const ground = (b: number, r: Rect) =>
-      P.fills?.get(b) !== undefined &&
+      fillOf(b) !== undefined &&
       r[0] <= outer[0] &&
       r[1] <= outer[1] &&
       r[2] >= outer[2] &&
@@ -247,7 +268,7 @@ export function groupBoxesOf(
     for (let b = round[0]; b < round[1] && alone; b++) {
       if ((pg.kinds[b] as number) === -1 || claimed.includes(b)) continue
       const r = boxOf(b)
-      if (near2(r) && !ground(b, r)) alone = false
+      if (near2(r) && !ground(b, r) && !holdsOther(r)) alone = false
     }
     if (!alone) continue
     out.push([id, box, g0.page, claimed.sort((a, b) => a - b)])

@@ -373,7 +373,7 @@ export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: 
  * line, one rectangle per run of the group's items in the line's order (its text, its spaces between them, its elements drawn
  * as crops), from its first item's start to its last one's end, white space at either end aside; at each of the group's offsets
  * below the baseline and thicknesses, in ems of the size the run is drawn at (the line's size, the group's share of it), so
- * that they scale as its text does; in the fill the part states of them (SpanAt.ruleFill: TeX's rule takes the colour current
+ * that they scale as its text does; in the colour the part states of them (SpanAt.ruleColour: TeX's rule takes the colour current
  * where the line's command runs, which a colour set inside it does not change), else in the fill its text names, else none. None for a
  * line set along a direction. TeX's own: ulem.sty draws its line under every line its argument is broken over, and xeCJK's
  * xeCJKfntef.sty sets ulem's commands over CJK text the same way, at the depth ulem reads off the font
@@ -406,7 +406,7 @@ export function displayRules(L: Layout, page: number): DrawnRule[] {
       if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
       const x1 = it.x + (it.w ?? 0)
       if (run) run.x1 = Math.max(run.x1, x1)
-      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: r.fill ?? fillOf(t.st?.color) }
+      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: r.colour ?? fillOf(t.st?.color) }
     }
     end()
   }

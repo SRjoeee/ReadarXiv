@@ -1154,7 +1154,7 @@ function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null
   if (!unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.textBoxes.length || !mem.text.length)
     return
   if (!(unit.spans ?? []).length && !hasSpan(unit.content)) return
-  const { gA, pageA, inkA, fillsA } = w.ix
+  const { gA, pageA, inkA, paintsA } = w.ix
   const order = [...mem.text].sort((x, y) => x - y)
   const glyphs = order.map((a) => {
     const g = gA(a)
@@ -1165,10 +1165,10 @@ function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null
   const { groups } = groupLettersOf(unit.content, glyphs, textOf)
   const boxes = mem.textBoxes.map(([ap, ai]) => {
     const b = inkA.pages[ap - 1]!.boxes
-    const fill = fillsA.get(ap)?.get(ai)
+    const colour = paintsA.get(ap)?.get(ai)?.colour
     const r: RuleBox =
-      fill !== undefined
-        ? [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!, fill]
+      colour !== undefined
+        ? [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!, colour]
         : [ap, b[4 * ai]!, b[4 * ai + 1]!, b[4 * ai + 2]!, b[4 * ai + 3]!]
     return r
   })
@@ -1186,7 +1186,7 @@ const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 's
  * Phase 6b of locate.ts, the only claim of this file
  */
 export function groupBoxes(w: Work, claims: Claims): void {
-  const { gA, pageA, inkA, paintedA, fillsA, m } = w.ix
+  const { gA, pageA, inkA, paintedA, paintsA, m } = w.ix
   const { members, units } = w
   // (each A page's boxes some member holds, by page: read once, when a member first has a box to state)
   let held: Map<number, Set<number>> | null = null
@@ -1234,7 +1234,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
     const boxes = groupBoxesOf(groups, glyphs, groupEdgesOf(unit.content, textOf), (p) => {
       const page = inkA.pages[p - 1]
       if (!page) return null
-      return { page, held: paintedA.get(p) ?? [], fills: fillsA.get(p), taken: (b) => heldOf(p).has(b) }
+      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b) => heldOf(p).has(b) }
     })
     if (!boxes.length) continue
     mem.spanBoxes = boxes.map(([id, box]) => [id, box])
