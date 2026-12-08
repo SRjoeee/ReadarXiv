@@ -8684,7 +8684,21 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   branch (an absent `\else` an empty one) sets it alike: `\ifdim\linewidth>10cm #1\else\textit{#1}\fi` is prose, `\ifdraft
   #1\else #2\fi` none. A test that takes its branches as arguments (no `\fi`) and a loop's body (`\loop … \repeat`, set as often
   as it runs) give none of theirs. Before it, `\else` taking nothing (the statement below) made `#2` of `\ifdraft #1\else #2\fi`
-  a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit. Measured (the source reader over 796 sources of the lab's lists,
+  a pair round the words of a branch TeX skips in draft mode, and `\ifthenelse{…}{#1}{#2}` read both branches' words as one unit.
+- **Several prose arguments are read only where the unit tells all the body sets beside them** (`besideParams`, the fix round of
+  2026-12-08): every token of the body outside the parameters is one the unit states as TeX sets it. A group's brace; a style
+  round a parameter, which the pair round it states (the kernel's face commands, `\mbox`, `\color` and `\textcolor`, a
+  colour's name no text); what sets no ink (a declaration of the font, its size or the paragraph's shape, the kernel's control
+  sequences of nothing, a vertical space: `\smallskip`, `\medskip`, `\bigskip`, `\vspace`, `\addvspace`); a paragraph's end and
+  a forced break (the statement above); and a space (white space, a tie, the kernel's spaces and `\hspace`): between two
+  parameters a space of the unit's text, a text piece of no source (`spaceBetween`), so that the call's source is written as it
+  stands, no mark inside it, and the text holds the space TeX sets (`#1 #2`, `\mbox{#1\,#2}`); at the body's edges nothing, the
+  call's own. Nothing between two parameters joins them (`#1#2`, one word where TeX sets one). Anything else can set ink the unit
+  would not hold, and the call stays one placeholder, as before the reading: a character (`\textbf{#1}: #2`, whose colon TeX sets
+  between two pairs that had none), a formula (a caption's label `#1~$\vert$~#2`), a command not known to set nothing (a
+  conditional, a framed box, `\makecell`, a package's), an environment (a tabular round them, whose preamble may rule its
+  columns), a blank line. The definition's own words are never carried into the unit: a translation of the arguments would put
+  them in another place or none. Measured (the source reader over 796 sources of the lab's lists,
   2026-12-07, with the macro defined more than once above and the running heads below): 11 papers
   move, 183 units in (115 paragraphs, 37 cells, 31 references) for 30 out; every other paper's marked files byte for byte the
   base's, and each moved paper's marked compile the base's on every page.

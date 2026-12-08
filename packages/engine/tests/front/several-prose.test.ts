@@ -123,31 +123,44 @@ describe('a legend: a two-parameter item (a swatch, a label) inside a wrapper of
   })
 })
 
-describe('a caption made by a macro of two prose parameters (its label, its text)', () => {
-  it('one unit of both, as one paragraph (it was one placeholder)', () => {
+// (the reading is made only where the unit tells all the body sets beside its prose parameters: a style round one, what sets no
+// ink, a paragraph's end, a forced break, a space; anything else that can set ink keeps the call one placeholder, as before the
+// reading. The definition's own words are never carried into the unit)
+describe('what the body sets beside its prose parameters', () => {
+  it('a punctuation mark between them (`\\textbf{#1}: #2`): one placeholder, the colon TeX sets no piece of a unit', () => {
+    const us = unitsOf('\\newcommand{\\pair}[2]{\\textbf{#1}: #2}', 'We read \\pair{alpha words}{beta words} here.')
+    expect(holding(us, 'alpha')).toEqual([])
+    expect(holding(us, 'We read')[0]!.pieces.some((p) => p.t === 'ph' && p.src === '\\pair{alpha words}{beta words}')).toBe(true)
+  })
+  it('a formula between them (a caption\'s label, `#1~$\\vert$~#2`): one placeholder', () => {
     const us = unitsOf(
       CAPTION,
       '\\begin{figure}\n\\includegraphics{a.pdf}\n\\figcap{Fig. 1}{The accountability gap and the position of this work.}\n\\end{figure}',
     )
-    expect(holding(us, 'accountability').map(words)).toEqual([
-      'Fig. 1 The accountability gap and the position of this work.',
-    ])
+    expect(holding(us, 'accountability')).toEqual([])
   })
-})
-
-describe('the same in a table cell', () => {
-  const HEAD = '\\newcommand{\\colhead}[2]{\\makecell[c]{\\textbf{#1}\\\\{\\scriptsize #2}}}'
-  const tab = '\\begin{tabular}{l|c}\n\\hline\n\\colhead{Mean}{score of runs} & testing \\\\\n\\hline\n1.5 & 2.5 \\\\\n\\end{tabular}'
-  it('the cell is one unit of both lines, a break between them', () => {
-    const us = unitsOf(HEAD, tab)
-    const cell = us.filter((u) => u.kind === 'cell' && u.cell?.row === 0 && u.cell?.col === 0)
-    expect(cell.map(words)).toEqual(['Mean score of runs'])
-    expect(breaks(cell[0]!)).toBe(1)
+  it('a space between them: a space of the unit\'s text, of no source; none where the body joins them', () => {
+    const plain = (u: Unit) =>
+      u.pieces
+        .filter((p) => p.t === 'text')
+        .map((p) => p.s)
+        .join('')
+    for (const def of ['#1 #2', '\\textbf{#1}\\quad #2', '{#1}~{#2}', '\\mbox{#1\\,#2}\\hspace{1em}']) {
+      const us = unitsOf(`\\newcommand{\\pair}[2]{${def}}`, 'We read \\pair{Green}{apples} here.')
+      expect([def, holding(us, 'We read').map(plain)]).toEqual([def, ['We read Green apples here.\n']])
+      const m = marked(`\\newcommand{\\pair}[2]{${def}}`, 'We read \\pair{Green}{apples} here.')
+      expect(m).toContain('\\pair{Green}{apples')
+      expect(argumentsTouch(m, 'pair')).toBe(true)
+    }
+    const joined = unitsOf('\\newcommand{\\pair}[2]{#1#2}', 'We read \\pair{Green}{apples} here.')
+    expect(holding(joined, 'We read').map(plain)).toEqual(['We read Greenapples here.\n'])
   })
-  it("the cell's start mark stands before the call (outside the box that holds its lines), its end inside the last argument", () => {
-    const m = marked(HEAD, tab)
-    expect(m).toMatch(/\\leavevmode\\axtmark\{t\d+s\}\\colhead\{Mean\}/)
-    expect(m).toMatch(/score of runs\\axtend\{t\d+e\}\}/)
+  it('a command not known to set nothing, an environment, a package\'s box (\\makecell): one placeholder', () => {
+    for (const def of ['#1\\dag #2', '\\fbox{#1} #2', '#1\\ifdraft\\relax\\fi #2', '\\begin{center}#1\\\\#2\\end{center}'])
+      expect([def, holding(unitsOf(`\\newcommand{\\pair}[2]{${def}}`, 'We read \\pair{alpha words}{beta words} here.'), 'alpha')]).toEqual([def, []])
+    const HEAD = '\\newcommand{\\colhead}[2]{\\makecell[c]{\\textbf{#1}\\\\{\\scriptsize #2}}}'
+    const tab = '\\begin{tabular}{l|c}\n\\hline\n\\colhead{Mean}{score of runs} & testing \\\\\n\\hline\n1.5 & 2.5 \\\\\n\\end{tabular}'
+    expect(holding(unitsOf(HEAD, tab), 'Mean')).toEqual([])
   })
 })
 
@@ -167,16 +180,13 @@ describe('three prose parameters, a paragraph end between each two', () => {
 })
 
 describe('two prose parameters the body sets in an environment of its own (a column of a panel and its label)', () => {
+  // (an environment beside them is a command not known to set nothing (a tabular's preamble may rule its columns): one
+  // placeholder each, as before the reading)
   const COL = '\\newcommand{\\column}[2]{\\begin{tabular}[b]{@{}c@{}}#1\\\\#2\\end{tabular}}'
   const fig = '\\begin{figure}\n\\column{\\includegraphics{a.pdf}}{Scene of the test}\\hfill\\column{\\includegraphics{b.pdf}}{Ground truth}\n\\end{figure}'
-  it("each label a unit of its own, walked inside its braces (each call was one placeholder)", () => {
+  it('no unit of the labels: each call one placeholder', () => {
     const us = unitsOf(COL, fig)
-    expect([...holding(us, 'Scene'), ...holding(us, 'Ground')].map(words)).toEqual(['Scene of the test', 'Ground truth'])
-  })
-  it('no mark between a call’s arguments', () => {
-    const m = marked(COL, fig)
-    expect(m).toMatch(/\\axtmark\{\d+s\}Scene of the test\\axtend\{\d+e\}\}/)
-    expect(argumentsTouch(m, 'column')).toBe(true)
+    expect([...holding(us, 'Scene'), ...holding(us, 'Ground')]).toEqual([])
   })
 })
 

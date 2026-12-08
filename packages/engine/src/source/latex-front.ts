@@ -29,7 +29,21 @@ import {
 import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
 import { takesNoArgument } from './tex-args.ts'
-import { DECLARATION_WORDS, MARKLESS_WORDS, selectsArgument } from './tex-kernel.ts'
+import {
+  BREAK_HINTS,
+  DECLARATION_WORDS,
+  INK_FREE_SYMBOLS,
+  INK_FREE_WORDS,
+  MARKLESS_WORDS,
+  NEGATIVE_SPACES,
+  PREFIX_WORDS,
+  SPACE_LENGTHS,
+  SPACE_SYMBOLS,
+  SPACE_WORDS,
+  selectsArgument,
+  VSPACE_LENGTHS,
+  VSPACE_WORDS,
+} from './tex-kernel.ts'
 import type { Arg as RoleArg, ArgPaper, KeySet, Params } from './arg-roles.ts'
 
 // ---------------------------------------------------------------- the types of what the reader reads and makes
@@ -251,6 +265,8 @@ type Macro = {
   breakBetween?: boolean[]
   /** of those breaks, the ones at the body's own level, inside no group or environment of its: in an alignment's cell, its row's end */
   breakTop?: boolean[]
+  /** where the body sets a space between two of them (besideParams): a space of the unit's text, of no source */
+  spaceBetween?: boolean[]
   /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
    *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
   note?: { n: number; by: string }
@@ -602,6 +618,9 @@ function walkProses(
       const n = proses[k]!
       if (cut[k]) endUnit()
       else if (k > 0 && macro.breakBetween?.[k - 1] && b.cur) b.ph('', at, at, false, true)
+      // (a space the body sets between them: a text piece of the unit's whose source is none, as an accent's letter's source
+      // is the accent: the call's source is written as it stands, and its text holds the space TeX sets)
+      else if (k > 0 && macro.spaceBetween?.[k - 1] && !block[k] && !fresh(k) && b.cur) b.letter(' ', '', at, at)
       if (block[k] || fresh(k)) {
         if (block[k]) endUnit()
         walk(s, arg!.start + 1, arg!.end - 1, b, ctx)
@@ -2733,10 +2752,13 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       const p0 = prose.length === 1 ? prose[0] : undefined
       // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
       // its groups': none)
-      const proses =
+      // (and only where the unit tells all the body sets beside them: besideParams)
+      const listed =
         prose.length > 1 && !prose.some((n) => use.stored.has(n)) && (m[1] || /^(?:#\d)*$/.test(m[6]!))
           ? severalProse(t.slice(k + 1, e - 1), prose)
           : null
+      const beside = listed && besideParams(t.slice(k + 1, e - 1), listed)
+      const proses = beside ? listed : null
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
       saw(name, proses)
       out.set(name, {
@@ -2748,7 +2770,9 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(p0 && use.stored.has(p0) && !use.typeset.has(p0) ? { stores: true } : {}),
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
-        ...(proses ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses) } : {}),
+        ...(proses && beside
+          ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses), spaceBetween: beside.spaceBetween }
+          : {}),
         ...(note ? { note } : {}),
       })
     }
@@ -2757,6 +2781,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.proses
       delete m.breakBetween
       delete m.breakTop
+      delete m.spaceBetween
     }
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
@@ -2862,6 +2887,105 @@ function breaksBetween(def: string, proses: readonly number[]): { breakBetween: 
     breakTop.push(at >= 0 && levelAt(at) === 0)
   }
   return { breakBetween, breakTop }
+}
+/**
+ * What a macro's body sets beside its several prose parameters (`proses`, in order, severalProse), where the unit the call is
+ * read into tells all of it (PDF-READER §18.73): every token outside them is one of
+ * - a group's brace; a style around a parameter, which the unit's pair round it states as TeX set it on A: the kernel's face
+ *   commands (INLINE_TEXT), \\mbox (latex.ltx's `\\leavevmode\\hbox`, a box of nothing but its content), a colour (color.sty's
+ *   \\color and \\textcolor, a special that colours what follows, its colour's name no text);
+ * - what sets no ink (tex-kernel.ts): a declaration of the font, its size or the paragraph's shape (DECLARATION_WORDS), TeX's and
+ *   the kernel's control sequences of nothing (INK_FREE_SYMBOLS, INK_FREE_WORDS, BREAK_HINTS, PREFIX_WORDS), a vertical space
+ *   (VSPACE_WORDS, VSPACE_LENGTHS); a paragraph's end (PAR_COMMANDS: the walk ends the unit where it stands, parBetween and the
+ *   call's own sides) and a forced break (`\\\\`, \\newline: breakBetween);
+ * - a space (white space, a tie, the kernel's spaces: SPACE_SYMBOLS, SPACE_WORDS, SPACE_LENGTHS): between two of them it is a
+ *   space of the unit's text (`spaceBetween`, a text piece of no source: the call's source gets nothing), elsewhere the call's
+ *   edge, which sets no ink.
+ * Anything else can set ink the unit would not hold: a character (a word, a punctuation mark: `\\textbf{#1}: #2`), a formula, a
+ * command not known to set nothing (a conditional, a box with a frame, an environment, a package's), a blank line, a parameter
+ * that is no prose one: null, and the call stays one placeholder, as before the reading. Read as TeX tokenizes the body: its
+ * comments out with their line's end (texUncommented), the white space after a control word none
+ */
+function besideParams(def: string, proses: readonly number[]): { spaceBetween: boolean[] } | null {
+  const t = texUncommented(def)
+  const spaceBetween = proses.slice(1).map(() => false)
+  let k = 0
+  const space = () => {
+    if (k > 0 && k < proses.length) spaceBetween[k - 1] = true
+  }
+  // (an argument a command reads that is no text of the call's, a length or a colour: its end, or -1 where it is missing (`open`
+  // `{`) or holds a prose parameter; an optional one (`[`) absent, `i`)
+  const arg = (i: number, open: '{' | '['): number => {
+    const j = skipSpaces(t, i)
+    if (t[j] !== open) return open === '[' ? i : -1
+    const e = matchGroup(t, j, open, open === '[' ? ']' : '}')
+    return e < 0 || proses.some((n) => new RegExp(`#${n}(?!\\d)`).test(t.slice(j, e))) ? -1 : e
+  }
+  for (let i = 0; i < t.length; ) {
+    const c = t[i]!
+    if (/\s/.test(c)) {
+      let j = i
+      while (j < t.length && /\s/.test(t[j]!)) j++
+      if ((t.slice(i, j).match(/\n/g) ?? []).length > 1) return null
+      space()
+      i = j
+      continue
+    }
+    if (c === '#') {
+      if (Number(t[i + 1]) !== proses[k]) return null
+      k++
+      i += 2
+      continue
+    }
+    if (c === '{' || c === '}') {
+      i++
+      continue
+    }
+    if (c === '~') {
+      space()
+      i++
+      continue
+    }
+    if (c !== '\\') return null
+    const { name, end } = commandAt(t, i)
+    if (!isLetter(name[0] ?? '')) {
+      const sym = `\\${/\s/.test(name) ? ' ' : name}`
+      if (name === '\\') {
+        const e = arg(t[end] === '*' ? end + 1 : end, '[')
+        if (e < 0) return null
+        i = e
+      } else if (SPACE_SYMBOLS.includes(sym) && !NEGATIVE_SPACES.includes(sym)) {
+        space()
+        i = end
+      } else if (INK_FREE_SYMBOLS.includes(sym)) i = end
+      else return null
+      continue
+    }
+    let e = end
+    if (SPACE_WORDS.includes(name)) space()
+    else if (SPACE_LENGTHS.includes(name)) {
+      e = arg(end, '{')
+      space()
+    } else if (VSPACE_LENGTHS.includes(name)) e = arg(end, '{')
+    else if (BREAK_HINTS.includes(name)) e = arg(end, '[')
+    else if (name === 'color' || name === 'textcolor') {
+      const model = arg(end, '[')
+      e = model < 0 ? -1 : arg(model, '{')
+    } else if (
+      !INLINE_TEXT.has(name) &&
+      name !== 'mbox' &&
+      !DECLARATION_WORDS.includes(name) &&
+      !INK_FREE_WORDS.includes(name) &&
+      !PREFIX_WORDS.includes(name) &&
+      !VSPACE_WORDS.includes(name) &&
+      !PAR_COMMANDS.has(name)
+    )
+      return null
+    if (e < 0) return null
+    // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
+    i = e === end ? end + (/^[ \t]*\n?[ \t]*/.exec(t.slice(end))?.[0].length ?? 0) : e
+  }
+  return k === proses.length ? { spaceBetween } : null
 }
 /**
  * LaTeX's commands that end the paragraph TeX is setting besides \par and TeX's vertical commands: \endgraf (LaTeX's name for

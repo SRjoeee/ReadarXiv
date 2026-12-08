@@ -221,7 +221,12 @@ export const SPACE_SYMBOLS = Object.freeze(['~', '\\ ', '\\,', '\\:', '\\;', '\\
 /** control words with no argument that are spaces: LaTeX's \enspace, \quad, \qquad, \thinspace and \nobreakspace */
 export const SPACE_WORDS = Object.freeze(['enspace', 'quad', 'qquad', 'thinspace', 'nobreakspace'])
 /** control words whose argument is the space's length: LaTeX's \hspace{…}, starred or not */
-const SPACE_LENGTHS = Object.freeze(['hspace'])
+export const SPACE_LENGTHS = Object.freeze(['hspace'])
+/** vertical space and nothing else, glue between lines, no ink: latex.ltx's \smallskip, \medskip and \bigskip (each
+ *  `\vspace\…skipamount`), and those whose argument is the space's length, \vspace{…} (a \vskip, in a paragraph a \vadjust of one
+ *  after its line) and \addvspace{…} (a \vskip) */
+export const VSPACE_WORDS = Object.freeze(['smallskip', 'medskip', 'bigskip'])
+export const VSPACE_LENGTHS = Object.freeze(['vspace', 'addvspace'])
 /** the spaces of negative width among SPACE_SYMBOLS: what takes room away is no gap a space of the wire's or the layer's fills */
 export const NEGATIVE_SPACES = Object.freeze(['\\!'])
 /** a control symbol that is a space in math alone: amsmath's `\>` (\medspace); in text it is the tabbing environment's tab */
