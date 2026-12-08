@@ -176,7 +176,14 @@ export function groupRulesOf(
         rules = []
         break
       }
-      const mine = ends.map((r): GroupRule => [r2(l.y - r.mid), r2(r.t)]).sort((a, b) => a[0] - b[0])
+      // (a statement the format cannot hold is not made: a line whose thickness is not positive at the part's two decimals
+      // (a stroke of width 0, a hairline under 0.005) is no line of the group's, decided here on each line before the lines
+      // are compared, so that a group whose other lines hold it at 0.01 states none, the lines differing; it still meets the
+      // group's text above, as any run does)
+      const mine = ends
+        .map((r): GroupRule => [r2(l.y - r.mid), r2(r.t)])
+        .filter(([, t]) => t > 0)
+        .sort((a, b) => a[0] - b[0])
       if (rules === null) rules = mine
       else if (
         rules.length !== mine.length ||

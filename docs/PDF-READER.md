@@ -12006,7 +12006,14 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   its end), no other run meets its text there, and every line holds the same rules. Each rule is stated once for the group, its
   middle's distance below the baseline (negative above it: a stroke through) and its thickness, PDF units at the group's size on
   A: the translation's lines are not the original's, so a per-line value would name lines no reader sees. Two rules (a paper's
-  macro around ulem's `\uuline`) are two entries.
+  macro around ulem's `\uuline`) are two entries. A statement the format cannot hold is not made: the part states each value at
+  two decimals and `SpanAt.rules` holds a positive thickness alone, so a line whose thickness is not positive at that precision
+  (a stroke of width 0, a hairline under 0.005) is no line of the group's, decided on each line before the lines are compared:
+  where another of the group's lines holds it at 0.01 the lines differ and none is stated; where every line holds another rule
+  beside it, that rule alone is. It still meets the group's text as any run does. Stated at 0, it was a thickness the schema
+  refuses, and the part's writer refused the whole part, the prepare with it. The round's other values that are rounded and
+  then handed to a bounded field: none (the offset is `num`, unbounded, and finite where the ink is; `face` is the constant
+  1; a group's stated style is the size the instrument or `bundle.ts` `sized` already stated, no rounding of this round's).
 - **Not stated** ("wrong never" outranks coverage; each stays as before, its line erased with the text where the unit claims it):
   a broken run (ulem's `\dashuline`); a run past the group's text (two groups whose lines meet, `\uline{a}\uline{b}`; a table's
   rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is

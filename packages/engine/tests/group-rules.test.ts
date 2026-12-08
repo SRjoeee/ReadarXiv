@@ -3,6 +3,7 @@
 // glyph to its last and no other meets it; none for a dashed line, a highlight, a line two groups share, a table's rule, a group
 // that is part of a word. ulem.sty draws its line in pieces, a word's and a space's, each a rule pdfTeX strokes 0.4 pt thick
 // and whose box the reading widens by half that on every side; the pieces overlap. Words and measures of our own.
+import { SpanAt } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { type GroupRule, groupEdgesOf, groupRulesOf, type RuleBox, type RuleGlyph } from '../src/locate/group-rules.ts'
 
@@ -174,6 +175,32 @@ describe('the lines TeX drew under or through a group’s text', () => {
     const ls = range('In Long Papers) pages', 0, 1, 2).filter((q) => /\p{L}/u.test(outside.glyphs[q]!.u))
     const past = pieces(outside.words, 1, 2, 700)
     expect(rules([['s1', ls]], outside.glyphs, past, new Map([['s1', { lead: '', trail: '' }]])).has('s1')).toBe(false)
+  })
+  // (the part states a line's thickness at two decimals, and the format holds a positive one alone (SpanAt.rules): a hairline,
+  // a stroke of width 0 or under 0.005, is a statement the format cannot hold, no line of the group's, decided on each line
+  // before the lines are compared; the part's writer refused the whole part for it)
+  it('a hairline the format cannot state is no line of the group: never a thickness of 0', () => {
+    const stated = (boxes: RuleBox[]) => {
+      const out = rules([['s1', g]], glyphs, boxes)
+      for (const [, rs] of out) expect(SpanAt.safeParse({ rules: rs }).success).toBe(true)
+      return out.get('s1')
+    }
+    // (under every line of the group, a stroke of width 0, and one 0.004 thick)
+    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0), ...pieces(b.words, 0, 2, 688, 2.69, 0)])).toBeUndefined()
+    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)])).toBeUndefined()
+    // (0.004 on one line and 0.006 on the other: equal within the PDF's rounding, the first not stateable and the second
+    // 0.01; the lines differ once the first is none, so none is stated)
+    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.004), ...pieces(b.words, 0, 2, 688, 2.69, 0.006)])).toBeUndefined()
+    expect(stated([...pieces(a.words, 1, 6, 700, 2.69, 0.006), ...pieces(b.words, 0, 2, 688, 2.69, 0.004)])).toBeUndefined()
+    // (ulem's line under every line and a hairline beside it under every line too: the line the format holds, alone)
+    expect(
+      stated([
+        ...pieces(a.words, 1, 6, 700),
+        ...pieces(b.words, 0, 2, 688),
+        ...pieces(a.words, 1, 6, 700, 1.3, 0),
+        ...pieces(b.words, 0, 2, 688, 1.3, 0),
+      ]),
+    ).toEqual(UNDER)
   })
   it('a group that is part of a word (`\\uline{under}lined`): none', () => {
     const line = setLine('a word underlined here', 700)
