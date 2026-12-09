@@ -6805,7 +6805,8 @@ takes one capital before ".n" ("V.2") and a roman numeral with nothing after it:
   TeX printed in brackets is the number's word with its bracket ("Figure (1).": number "(1", marks ")."), where this rule first
   read the bracket as neither part's, and a relabel drew "Abbildung 1).", "Satz 1)."; at B8, before this rule, the float
   reading kept the bracket and the head's pattern refused the tail. And a named label whose parts leave a glyph of it out says
-  how many (`unheld`: a bracket before its name, a note it holds whole, a bar after its number), and no reader draws it anew:
+  how many (`unheld`: a bracket before its name, a note it holds whole, and, before the separator of symbols below, a bar
+  after its number), and no reader draws it anew:
   the reading's `whole` read only the parts' outer ends, so a glyph left out between them passed ("Theorem 2 (Main result)."
   held whole drew "Satz )."). Over the 88 no label has a bracketed number after a name, and none was drawn wrong: of the 74
   named labels whose parts leave a glyph out (45 list items "(ii)", 29 captions "Figure N |" of 2609.26457v1 and 2610.21085v1),
@@ -12447,15 +12448,18 @@ set it, over other translated words.
 - **Not stated** (as before: the box stays where TeX set it, the text erased): a box round the unit's whole text (its frame,
   `frames.ts`: a reader sees the translation with the original's fill or frame where TeX set it round the original's text, the
   translation laid inside that room); a box over two lines; a fill painted after the group's first glyph; a fill or frame that
-  holds a glyph outside the group (an element's glyph inside the box is the unit's element, no glyph of its text: such a box is
-  not stated); a frame of rules of two thicknesses or two colours, or of a colour the reading does not know (a pattern's); a
-  frame of dashes or of curves (tcolorbox's rounded corners): no rule of it is read, and a fill inside it is not stated either;
+  holds a glyph outside the group (an element's glyph inside the box is the group's only where the lines' phase states the
+  element drawn anew on one line, "A group's elements" above; a kept element's, or one drawn over two lines, is no glyph of
+  the group: such a box is not stated); a frame of rules of two thicknesses or two colours, or of a colour the reading does
+  not know (a pattern's); a frame of dashes or of curves (tcolorbox's rounded corners): no rule of it is read, and a fill
+  inside it is not stated either;
   a `\framebox[w]`'s box is stated as measured from its text (a run shorter than w gets a box with its measured padding); one
   narrower than its text (TeX's overfull box, the text running past its right rule) holds not every glyph of the group and is
   not stated.
-  2608.03272v1's two section titles (`\hlA{one}\hlB{two}.`, two highlights abutting): the second group's text holds the title's
-  closing stop, which its highlight does not (the ink unit's group runs on to it), so its fill is not stated and stays the
-  page's; the first's is stated (the second's fill holds glyphs outside the first group, no part of its box).
+  2608.03272v1's run-in section titles (`\hlA{one}\hlB{two}.`, two highlights abutting) were such a box while the ink made
+  them: the second group's text held the title's closing stop, which its highlight does not, so its fill was not stated and
+  stayed the page's. Read from the source since round fb3 (a parameter handed to another paper macro's prose argument is
+  prose, §18.73), each group's text is its highlight's, and both fills are stated.
 - **Versions.** PIPELINE moves (a part states more; the parts' erase groups claim more boxes on the papers with such groups);
   TRANSLATE and LAYOUT stay; no unit's content or id moves. A part with no such group is byte for byte as before.
 
