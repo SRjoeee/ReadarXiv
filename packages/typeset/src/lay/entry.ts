@@ -28,7 +28,7 @@ import type { Face, Token } from '../breaker/tokens.ts'
 import { type NameRow, nameScriptRuns, runsWidth, setNameOf } from '../shared/names.ts'
 import { ownNamesOf } from '../unit/rename.ts'
 import type { Layout, Tokens } from '../fit/types.ts'
-import type { Item, Laid, Metrics, Page, Rows, Rules, Unlaid } from '../types.ts'
+import type { Item, Laid, Metrics, OnLine, Page, Rows, Rules, Unlaid } from '../types.ts'
 import { inkLines } from '../emit/display.ts'
 import { adapt, rectOf, rowLinesOf, sharedPaper } from './adapt.ts'
 import { cropInks, pageInks } from './clips.ts'
@@ -316,8 +316,9 @@ function framedPage(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: 
   if (!part.frames?.length) return flat
   // (the units TeX set turned, by turn (Part.frames, docs/PDF-READER.md §18.113): each frame laid as a part's flows are, in its
   // own coordinates (the page turned back), by every rule of the lay; then each laid line stated from its origin on the page
-  // along the turn, as a figure text's turned line is (Laid.lines: its items' `dir`, their places along it from x0), and lit in
-  // the frame, which is the turned run's frame (Laid.lit `dir`): the reader draws, lights and selects it through the turn)
+  // along the turn, as a figure text's turned line is (Laid.lines: its items' `dir`, their places along it from x0), its boxes
+  // and rules with their lines (OnLine `at`, `dir`), and lit in the frame, which is the turned run's frame (Laid.lit `dir`): the
+  // reader draws, lights and selects it through the turn)
   // (and each frame's links: the annotations its members own (Link.owner), their boxes in the frame, laid with them as a part's
   // are, moved with their pieces or left at their boxes, then turned back onto the page: a box left where it was is the
   // annotation's own on A. The level lay leaves them at their boxes, owners it does not lay: those of its are dropped)
@@ -393,22 +394,35 @@ function boxOnPage(b: readonly number[], [ux, uy]: readonly [number, number]): [
   return boxInFrame(b, [ux, -uy])
 }
 /** a member laid in a frame of direction (ux, uy) stated on its page: each line from its origin there (the frame's (x0, y)
- *  turned by the frame's direction), its items' places along it and their `dir`; its lit in the frame, the turned run's */
+ *  turned by the frame's direction), its items' places along it and their `dir`; each of its boxes and rules with its line, from
+ *  that line's origin turned (`at`, the same turn of the same point), its places along the line and across it kept, and its
+ *  `dir` (OnLine): every thing it draws stands on the page through this one turn; its lit in the frame, the turned run's */
 function turnedOf(m: Laid, [ux, uy]: [number, number]): Laid {
+  const dir: [number, number] = [ux, uy]
+  // (a point of the frame on the page)
+  const on = (x: number, y: number): [number, number] => [ux * x - uy * y, uy * x + ux * y]
+  const drawn = <T extends OnLine>(r: T): T => {
+    const [px, py] = on(r.at[0], r.at[1])
+    return {
+      ...r,
+      x0: px + (r.x0 - r.at[0]),
+      y0: py + (r.y0 - r.at[1]),
+      x1: px + (r.x1 - r.at[0]),
+      y1: py + (r.y1 - r.at[1]),
+      at: [px, py],
+      dir,
+    }
+  }
   return {
     ...m,
-    frame: [ux, uy],
+    frame: dir,
     lines: m.lines.map(([y, x0, x1, items]) => {
-      const px = ux * x0 - uy * y,
-        py = uy * x0 + ux * y
-      return [
-        py,
-        px,
-        px + (x1 - x0),
-        items.map((it) => ({ ...it, x: px + (it.x - x0), dir: [ux, uy] as [number, number] })),
-      ] as Laid['lines'][number]
+      const [px, py] = on(x0, y)
+      return [py, px, px + (x1 - x0), items.map((it) => ({ ...it, x: px + (it.x - x0), dir }))] as Laid['lines'][number]
     }),
-    lit: { ...m.lit, dir: [ux, uy] },
+    ...(m.rules ? { rules: m.rules.map(drawn) } : {}),
+    ...(m.boxes ? { boxes: m.boxes.map(drawn) } : {}),
+    lit: { ...m.lit, dir },
   }
 }
 /** a part's flows laid (layPage's, its frames aside) */

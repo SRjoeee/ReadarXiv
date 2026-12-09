@@ -1690,7 +1690,7 @@ describe("the session's runtime", () => {
   }
   const start = () =>
     init({ paper: { id: '2600.00001', version: 1 }, here: false, defaults: PREFS, now: 0, visible: true, online: true })
-  it("acquires the first state's resources at once, the original first; keeps the live tickets the resources' (I1)", () => {
+  it("acquires nothing until its maker starts it, then the first state's resources at once, the original first; keeps the live tickets the resources' (I1)", () => {
     const r = recording()
     const crashes: unknown[] = []
     const rt = createRuntime({
@@ -1700,17 +1700,54 @@ describe("the session's runtime", () => {
       crash: (e) => crashes.push(e),
       check: true,
     })
+    expect([r.log, rt.live.size]).toEqual([[], 0])
+    rt.start()
     expect(r.log[0]).toBe('+original#1')
     expect([...rt.live.keys()].sort()).toEqual([...resources(rt.state).keys()].sort())
     const link = [...rt.live].find(([, s]) => s === 'link')?.[0] as Ticket
     r.emits.get(link)?.({ i: 'paper', t: link, doc: ready(1) })
     expect([...rt.live.values()]).toContain('rows')
     expect(crashes).toEqual([])
+    // (a start again acquires nothing more)
+    const acquired = rt.counts.acquired
+    rt.start()
+    expect(rt.counts.acquired).toBe(acquired)
+  })
+  it('a handler reads the runtime its maker holds: a session whose first state wants a resource that reads the state (started offline: the HTML version) is not crashed at its start', () => {
+    const r = recording()
+    const crashes: unknown[] = []
+    const read: (string | null)[] = []
+    const rt = createRuntime({
+      state: init({
+        paper: { id: '2600.00001', version: 1 },
+        here: false,
+        defaults: PREFS,
+        now: 0,
+        visible: true,
+        online: false,
+      }),
+      handlers: {
+        ...r.handlers,
+        // (the reader's own: our server's word on the HTML version read off the session's state, reader.ts)
+        html: () => {
+          read.push(rt.state.doc?.paper ?? null)
+          return undefined
+        },
+      } as unknown as Handlers,
+      effect() {},
+      crash: (e) => crashes.push(e),
+      check: true,
+    })
+    rt.start()
+    expect(crashes).toEqual([])
+    expect(read).toEqual([null])
+    expect([...rt.live.values()]).toContain('html')
   })
   it('applies every input at the time it comes: a wait is minted from it', () => {
     const r = recording()
     let now = 50_000
     const rt = createRuntime({ state: start(), handlers: r.handlers, effect() {}, crash() {}, now: () => now })
+    rt.start()
     const link = [...rt.live].find(([, s]) => s === 'link')?.[0] as Ticket
     now = 90_000
     r.emits.get(link)?.({ i: 'follow.lost', t: link, why: 'limit', afterMs: 2000 })
@@ -1726,6 +1763,7 @@ describe("the session's runtime", () => {
       check: true,
       now: () => 0,
     })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const original = get('original'),
       link = get('link')
@@ -1770,6 +1808,7 @@ describe("the session's runtime", () => {
       ['original', 'link', 'open', 'code', 'composed', 'rows', 'html', 'timer'].map((s) => [s, handler(s)]),
     ) as unknown as Handlers
     const rt = createRuntime({ state: start(), handlers, effect() {}, crash() {}, check: true, now: () => 0 })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const original = get('original'),
       link = get('link')
@@ -1829,6 +1868,7 @@ describe("the session's runtime", () => {
       ['original', 'link', 'open', 'code', 'composed', 'rows', 'html', 'timer'].map((s) => [s, handler(s)]),
     ) as unknown as Handlers
     const rt = createRuntime({ state: start(), handlers, effect() {}, crash() {}, check: true, now: () => 0 })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const first = get('original')
     rt.input({ i: 'original.mismatch', t: first })
@@ -1855,6 +1895,8 @@ describe("the session's runtime", () => {
       b = recording()
     const ra = createRuntime({ state: start(), handlers: a.handlers, effect() {}, crash() {}, check: true })
     const rb = createRuntime({ state: start(), handlers: b.handlers, effect() {}, crash() {}, check: true })
+    ra.start()
+    rb.start()
     const la = [...ra.live].find(([, s]) => s === 'link')?.[0] as Ticket
     a.emits.get(la)?.({ i: 'paper', t: la, doc: ready(1) })
     expect(ra.state.layer.s).toBe('ready')
@@ -1959,6 +2001,7 @@ describe('the session put away and back (the back-forward cache: L11 third round
         },
         now: () => Date.now(),
       })
+      rt.start()
       await vi.advanceTimersByTimeAsync(20)
       expect([asks.length, rt.state.link.s]).toEqual([1, 'stopped'])
       rt.input({ i: 'env.away', on: true })

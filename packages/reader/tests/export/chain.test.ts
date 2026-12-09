@@ -7,7 +7,7 @@ import * as PL from '@cantoo/pdf-lib'
 import { openObjects, type PdfDict, type PdfLib, type PdfRawStream, type PdfRef } from '@readarxiv/engine'
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import type { Page } from '../../src/compose/page.ts'
+import type { Laid, Page } from '../../src/compose/page.ts'
 import { readCff } from '../../src/export/cff.ts'
 import { exportPdf, type Glyphs } from '../../src/export/chain.ts'
 import { readSfnt } from '../../src/export/fonts.ts'
@@ -108,8 +108,9 @@ const glyphs: Glyphs = {
   },
   offsets: (face, text) => [...text].map((_, i) => i * (face === TT ? 60 : 100)),
 }
-type Boxes = { x0: number; y0: number; x1: number; y1: number; fill?: number; rule?: [number, number] }[]
-const laid = (s: string, rules?: [number, number, number, number, number?][], boxes?: Boxes): Page => ({
+type Boxes = NonNullable<Laid['boxes']>
+type Rules = NonNullable<Laid['rules']>
+const laid = (s: string, rules?: Rules, boxes?: Boxes): Page => ({
   page: 1,
   wait: { rows: [], faces: [] },
   links: [[[72, 690, 100, 710], { url: 'https://example.org/a b' }]],
@@ -137,12 +138,7 @@ const laid = (s: string, rules?: [number, number, number, number, number?][], bo
   ],
 })
 
-async function made(
-  form: 'translation' | 'side-by-side',
-  s = ONE,
-  rules?: [number, number, number, number, number?][],
-  boxes?: Boxes,
-) {
+async function made(form: 'translation' | 'side-by-side', s = ONE, rules?: Rules, boxes?: Boxes) {
   const c = composed()
   const r = await exportPdf({
     composed: c.bytes,
@@ -193,8 +189,8 @@ describe('the translated PDF', () => {
   it('draws the lines TeX drew under a group’s text as filled rectangles in its fill, the PDF’s black where it names none', async () => {
     // (lane fb-uline: Laid.rules, a rule as TeX paints one)
     const { file } = await made('translation', ONE, [
-      [72, 697.11, 92, 697.51],
-      [72, 685.11, 90, 685.51, 0x0000ff],
+      { x0: 72, y0: 697.11, x1: 92, y1: 697.51, at: [72, 700] },
+      { x0: 72, y0: 685.11, x1: 90, y1: 685.51, at: [72, 688], fill: 0x0000ff },
     ])
     const { text } = contentOf(file)
     expect(text).toContain('q 0 0 0 rg 72 697.11 20 0.4 re f Q')
@@ -206,8 +202,8 @@ describe('the translated PDF', () => {
   it('paints a group’s fill before its translation’s text and its frame as a band of its rule’s width', async () => {
     // (lane fb2-ink: Laid.boxes, a box as TeX paints one: its fill before its text, its four rules)
     const { file } = await made('translation', ONE, undefined, [
-      { x0: 69, y0: 695, x1: 143, y1: 710, fill: 0xffff00 },
-      { x0: 69, y0: 683, x1: 113, y1: 698, rule: [0.4, 0] },
+      { x0: 69, y0: 695, x1: 143, y1: 710, at: [72, 700], fill: 0xffff00 },
+      { x0: 69, y0: 683, x1: 113, y1: 698, at: [72, 688], rule: [0.4, 0] },
     ])
     const { text } = contentOf(file)
     const fill = text.indexOf('q 1 1 0 rg 69 695 74 15 re f Q')
@@ -217,6 +213,23 @@ describe('the translated PDF', () => {
     expect(text).toContain('q 0 0 0 rg 69 683 44 15 re 69.4 683.4 43.2 14.2 re f* Q')
     // (a page of no such box paints none)
     expect(contentOf((await made('translation')).file).text).not.toMatch(/re f\* Q|1 1 0 rg/)
+  })
+
+  it('paints a box of a line laid in a frame about the line’s origin along its turn', async () => {
+    // (a member TeX set turned, Part.frames: a quarter turn, its line from (300, 100); the box stated from the line's origin
+    // `at` along `dir` and painted in the turn's matrix about it)
+    const { file } = await made('translation', ONE, undefined, [
+      { x0: 373.2, y0: 94.6, x1: 420, y1: 110.4, at: [300, 100], dir: [0, 1], fill: 0xffff00, rule: [0.4, 0] },
+    ])
+    const { text } = contentOf(file)
+    expect(text).toContain('q 1 1 0 rg 0 1 -1 0 300 100 cm 73.2 -5.4 46.8 15.8 re f Q')
+    expect(text).toContain('q 0 0 0 rg 0 1 -1 0 300 100 cm 73.2 -5.4 46.8 15.8 re 73.6 -5 46 15 re f* Q')
+  })
+  it('paints a rule of a line laid in a frame about the line’s origin along its turn', async () => {
+    const { file } = await made('translation', ONE, [
+      { x0: 300, y0: 97.11, x1: 340, y1: 97.51, at: [300, 100], dir: [0, 1] },
+    ])
+    expect(contentOf(file).text).toContain('q 0 0 0 rg 0 1 -1 0 300 100 cm 0 -2.89 40 0.4 re f Q')
   })
 
   it('draws the run in the slice as a Type0 font, its CFF subset to the glyphs drawn, its CIDs the slice’s', async () => {

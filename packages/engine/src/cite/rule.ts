@@ -53,8 +53,9 @@ export const CITE_RULE_DIGEST = '4e362098e49d4113389803a8d66a6fe2253fd426722fda6
  *  `ARXIV:<id>`, the id its one external id) with `from: 'arxiv'`. A record naming no provider is Semantic Scholar's */
 export type CiteRecord = S2Record & { from?: CiteSource }
 /** the providers in their stated order: a work both hold shows Semantic Scholar's record (its title, authors, year, ids and
- *  abstract) and arXiv's abstract where that record has none under the same title (Semantic Scholar's abstract is plain
- *  text; arXiv's is its authors' own with their TeX, which a card shows raw) */
+ *  abstract) and arXiv's abstract where that record has none under the same title. Either provider's abstract is plain
+ *  text that may hold TeX as its authors wrote it (Semantic Scholar's record of 2410.21276 writes `50\%`, as arXiv's does),
+ *  kept as fetched; a card reads its text escapes (format's abstractText) */
 const ORDER: readonly CiteSource[] = ['s2', 'arxiv']
 const fromOf = (r: CiteRecord): CiteSource => r.from ?? 's2'
 

@@ -11355,7 +11355,14 @@ mechanism for a turned header cell, a turned caption of several lines and a side
 - **The lay** (`lay/entry.ts` layPage): each frame laid as a part's flows are, by every rule of the lay, nothing new but the
   frame; then each laid line stated from its origin on the page along the turn, its items' places along it and their `dir`,
   as a figure text's turned line is, and lit in the frame (Laid.lit `dir`, the turned run's frame: the same coordinates); the
-  member carries its frame (`Laid.frame`). A frame's row not come makes its page wait, as any row does.
+  member carries its frame (`Laid.frame`). Its boxes and rules (`Laid.boxes`, `Laid.rules`: §18.128, §18.126) are turned with
+  its lines by the same statement (`turnedOf`): each states the origin of the line it is drawn on (`at`, the line's x0 and
+  baseline), which the turn moves as it moves that line's origin, keeps its places along the line and across it, and takes the
+  line's `dir`; the painters draw it about `at` along the turn as they draw the line's runs (`compose/paint.ts`,
+  `export/chain.ts`), and its extent holds it (§20.6). The painters are not the one place to turn them: there are two, and the
+  extent reads them too, while the lines were already turned here. Before, a frame left them in its own coordinates: a turned
+  caption's `\fbox` was drawn off the page. Its reach in the lab's 794 sources: none (94 units set turned, 16 turning
+  environments, none holding a box or a rule). A frame's row not come makes its page wait, as any row does.
 - **The reader**: nothing of its own. Its painter draws a line of turned items about its origin (`compose/paint.ts`, the
   figure texts' path); its groups turn off a laid member's text group, the turned glyphs' too (the wrap's turned groups,
   `wrap/wrap.ts`): the original's turned glyphs are erased as a level unit's are. The text layer, selection and copy read the
@@ -12264,7 +12271,9 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   xeCJK's xeCJKfntef.sty runs ulem's commands over CJK text at that same depth, under the ideographs), and a fit's size step
   scales the whole member as one. In its text's fill where its group names one (TeX's rule takes the current colour), else
   none: the layer's ink, the PDF's black, the colour TeX's rule takes in black text; CJK_INK is the ideographs' weight, no colour
-  of the text. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
+  of the text. Each states the origin of the line it is drawn on (`at`), as a box does (§18.128), so a frame's turn turns it
+  with its line (§18.113) and the member's extent holds it in that line's own (§20.6): ulem's line, its foot 0.289 em under
+  the baseline, reaches under the line's band (0.22 em), where a preview cut round the band alone would cut it. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
   filter with the text; the PDF download as a filled rectangle (`export/chain.ts`, `re f`). No CSS text-decoration: the text is
   the typesetter's positioned runs, and the line is TeX's measure, not the browser's. A reply that drops the group draws no line.
 - **Versions.** PIPELINE moves (a part states more: `SpanAt.rules`, `SpanAt.face`; every stored part made again); TRANSLATE stays
@@ -12402,7 +12411,9 @@ set it, over other translated words.
   aside), from its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them),
   up and down from the baseline by the line's extent's own reach (its run's ink with `pad`: a tall formula inside the group
   stands inside its box, an ideograph's ink reaches over a Latin word's). Every length scales with
-  the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
+  the size the run is drawn at. Each box states the origin of the line it is drawn on (`at`: its x0 and baseline, as the
+  member's `lines` state them), by which the member's extent holds it in that line's own (`lay/extent.ts`, §20.6), and a frame's
+  turn turns it with its line (§18.113): a preview's crop is cut round what the member draws, its boxes too. The reader paints the fill as an SVG `<rect>` before the
   member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
   after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
   the page canvas's own `invert(88.8%) hue-rotate(180deg)`, so the fill is dimmed exactly as the original's fill on the page
@@ -16165,7 +16176,13 @@ Two fields of the typesetter's `Page`, in memory alone (no stored shape, no vers
   further, over and under its baseline by its ink at its size, raised where raised, and its line whole (the band the
   typesetter sets a line in at the run's size, `tokenBand`: a crop of the ink alone cut a caption's last descenders), slanted by
   the painter's 12° where oblique;
-  each crop's source moved and scaled onto its line; a turned line's along its direction. None for a member not laid or laid
+  each crop's source moved and scaled onto its line; each box drawn round a group's run (`Laid.boxes`, its reach over and under
+  its baseline `boxRuns`', the statement the line's spacing reads), in the line whose origin it states (`at`: the line's x0 and
+  baseline, through a frame's turn too, along its direction there): a frame round a line's last words reaches under the line's band by the run's ink and TeX's room under
+  it, and a preview cut round the member's lines alone cut the frame's foot (#740's probe, a framed second line at baseline
+  688: the crop's foot 685.8, the frame's 682.6); each line drawn under or through a group's run (`Laid.rules`), by the same
+  statement (the line whose origin it states): ulem's underline, its foot 0.289 em under the baseline, past the band's 0.22;
+  a turned line's, and its boxes' and rules', along its direction. None for a member not laid or laid
   with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only
   the original's box).
 - `Laid.lineExtents`: each laid line's own extent, in `lines`' order (null for a line that draws nothing), stated with
@@ -16602,8 +16619,9 @@ candidate goes on to (2) (since `CITE_RULE` 2). (2) Titles, over what (1) left: 
 exactly one reference that no other candidate's titles claim, then the same surname test. A tie's card shows its candidate's
 first record, Semantic Scholar's before arXiv's, with a paperId and a card to show (its title, authors, year and ids), and its
 abstract, else the abstract of another provider's record of the candidate under the same title in the fold (another version's
-abstract is not lent to a title it does not bear; where both hold one, Semantic Scholar's: plain text, where arXiv's is its
-authors' own with their TeX). The references a title can stand in come from an index of the references' words (its rarest
+abstract is not lent to a title it does not bear; where both hold one, Semantic Scholar's, the stated order: either
+provider's abstract is plain text that may hold TeX as its authors wrote it, Semantic Scholar's record of 2410.21276 writing
+`50\%` as arXiv's does, and the file keeps it as fetched). The references a title can stand in come from an index of the references' words (its rarest
 word's), and another provider's record of the same work from an index of the candidates' ids and titles, so the work is not
 records times references (600 by 600: under 50,000 comparisons). Measured over the research's saved answers of 148 papers with no key (the
 pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,429 references of 106 papers with a reference
@@ -16657,9 +16675,15 @@ ellipsis before its ↗ where it is longer (the approved prototype's way: CSS's 
 is then the link's accessible name); 2 px; the quiet line, 12 px / 1.35 in the second ink, one line, tabular figures, its
 authors' side giving way with an ellipsis, the year and the identifier never cut (`Ba, Kiros, Hinton · 2016 ·
 arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
-on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
-(`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
-are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
+on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: a
+provider's abstract is plain text that may hold TeX as its authors wrote it, and each of TeX's seven text escapes (`\%`, `\&`,
+`\$`, `\#`, `\_`, `\{`, `\}`) outside a formula is shown as its character, read left to right as TeX reads it (`\\%` is TeX's
+`\\`, then `%`, both as written); a formula (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) and every other command stand unrendered, nothing
+read as markup (format's `abstractText`, at display: the file keeps the text as fetched), a long unbroken token broken anywhere
+(as the reference's own text and the title are). Before 2026-12-10 the card showed the escapes too, on a false statement that
+Semantic Scholar's abstract holds no TeX (staging: `50\%` on a card); over the pass mark's 3,631 abstracts (Semantic Scholar's
+alone) the reading changes 43, and 465 still hold a backslash after it (a formula's, 25 of them a `\%` inside one, or another
+command's). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
 absolute address: the website's `/abs/<id>` on its own origin, the extension's arXiv PDF page with `#readarxiv`; a host that
 gives none, arXiv's abstract page), or to
 a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is

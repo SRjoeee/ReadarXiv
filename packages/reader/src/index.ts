@@ -60,7 +60,10 @@ export { eventsOf, kindOf, LAYER_WHY } from './chrome/events.ts'
 export { type ChromeOpen, openSession } from './chrome/open.ts'
 // a failed prepare's word, as our server's document names it, to the layer's refusal (the website's tests hold it to its server's words)
 export { PREPARE_WHY } from './session/machine.ts'
-export { type Cause, causeOf } from './chrome/status.ts'
+// (and what a host's own pages around the reader read of the chrome, the chrome's own rather than a copy: whether nothing is
+// shown, whether the translation is there, the paper's abstract on arXiv)
+export { type Cause, causeOf, nothingShown, translationThere } from './chrome/status.ts'
+export { arxivAbstract } from './chrome/links.ts'
 export { mountChrome } from './chrome/mount.tsx'
 export { CATALOGUE_WORDS, linkNameOf, type Words } from './compose/words.ts'
 export {

@@ -90,7 +90,7 @@ describe('a group’s lines drawn under its translation', () => {
       expect(baselines.length).toBeGreaterThanOrEqual(2)
       expect(rules.length).toBe(baselines.length)
       const size = laid.fit!.size
-      rules.forEach(([x0, y0, x1, y1, fill], k) => {
+      rules.forEach(({ x0, y0, x1, y1, fill }, k) => {
         const base = baselines[k]!
         expect(r3((y0 + y1) / 2)).toBe(r3(base - (2.69 / 10) * size))
         expect(r3(y1 - y0)).toBe(r3((0.4 / 10) * size))
@@ -100,14 +100,14 @@ describe('a group’s lines drawn under its translation', () => {
       // (it begins where the group's first character is drawn, and ends where the mark after the group begins: the words
       // after it are not under it)
       const start = charX(laid, baselines[0]!, first)
-      if (start !== undefined) expect(r3(rules[0]![0])).toBe(r3(start))
+      if (start !== undefined) expect(r3(rules[0]!.x0)).toBe(r3(start))
       // (a Latin run's characters state no offsets: the word after the mark, then)
       const after =
         to === 'zh'
           ? charX(laid, baselines.at(-1)!, '，')
           : runsOf(laid).find((r) => r.y === baselines.at(-1) && r.s.startsWith('then'))?.x
       expect(after).toBeDefined()
-      expect(rules.at(-1)![2]).toBeLessThanOrEqual(after! + 0.001)
+      expect(rules.at(-1)!.x1).toBeLessThanOrEqual(after! + 0.001)
     })
   it('a stroke through (a negative offset) is drawn above the baseline; two rules, two rectangles a line', () => {
     const laid = lay(
@@ -122,19 +122,19 @@ describe('a group’s lines drawn under its translation', () => {
       'de',
     )
     const base = laid.lines[0]![0]
-    const onFirst = (laid.rules ?? []).filter(([, y0]) => Math.abs(y0 - base) < 5)
+    const onFirst = (laid.rules ?? []).filter(({ y0 }) => Math.abs(y0 - base) < 5)
     expect(onFirst.length).toBe(2)
-    expect(onFirst.some(([, y0]) => y0 > base)).toBe(true)
+    expect(onFirst.some(({ y0 }) => y0 > base)).toBe(true)
   })
   it('in the fill its group names', () => {
     const laid = lay(unit({ cmd: 'uline', rules: [[2.69, 0.4]], colour: 0x0000ff }), [...LATIN], 'de')
     expect(laid.rules?.length).toBeGreaterThan(0)
-    expect((laid.rules ?? []).every((r) => r[4] === 0x0000ff)).toBe(true)
+    expect((laid.rules ?? []).every((r) => r.fill === 0x0000ff)).toBe(true)
   })
   it('in the colour the part states of its lines, where their colour is not its text’s (a black line under red letters)', () => {
     const laid = lay(unit({ cmd: 'uline', rules: [[2.69, 0.4]], colour: 0xff0000, ruleColour: 0 }), [...LATIN], 'de')
     expect(laid.rules?.length).toBeGreaterThan(0)
-    expect((laid.rules ?? []).every((r) => r[4] === 0)).toBe(true)
+    expect((laid.rules ?? []).every((r) => r.fill === 0)).toBe(true)
   })
   it('a group inside the one that states the lines, holding the same text: one line under the run, in the stated colour', () => {
     const m = unit({ cmd: 'uline', rules: [[2.69, 0.4]], ruleColour: 0 })
@@ -146,7 +146,7 @@ describe('a group’s lines drawn under its translation', () => {
     ]
     const laid = lay(m, nested, 'de')
     expect(laid.rules?.length).toBe(1)
-    expect(laid.rules![0]![4]).toBe(0)
+    expect(laid.rules![0]!.fill).toBe(0)
   })
   it('a member with no group of lines states none', () => {
     const laid = lay(unit({ cmd: 'uline' }), [...LATIN], 'de')
