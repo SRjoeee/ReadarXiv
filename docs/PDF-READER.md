@@ -12140,7 +12140,13 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   thickness meeting within the rule's thickness) begins where its first glyph begins and ends where its last ends (its glyphs
   its letters and digits as `groupLettersOf` aligns them, every glyph between them in the stream, and the punctuation its source
   text holds before its first letter and after its last, each the glyph next in the stream as long as they agree,
-  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; each end within
+  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; a character compared as
+  Unicode's compatibility form reads a glyph, as a letter ligature is its letters, and a typed sequence as TeX's text fonts set
+  it, the one statement of them (`@readarxiv/format` `typed.ts`: `` '' -- --- !` ?` the glyph the font's ligature makes, ` and '
+  the single quotes), or as its characters where a face sets them as typed (round fb3: 2608.12333v1 p1's paragraph, two
+  `\colorbox` groups whose text opens with the typed quote pair, began one glyph late, past the quote TeX made of it, and their
+  fills, painted before the quote, were outside their paint window and stood over the translation; T1's `,,` `<<` `>>` and the
+  straight `"` are left as typed there, OT1 and T1 setting them apart); each end within
   the rule's own thickness: the reading widens a stroke's box by half its thickness, and a stroke's cap may reach half of it past
   its end), no other run meets its text there, and every line holds the same rules. Each rule is stated once for the group, its
   middle's distance below the baseline (negative above it: a stroke through) and its thickness, PDF units at the group's size on

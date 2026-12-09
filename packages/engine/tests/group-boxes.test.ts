@@ -401,3 +401,27 @@ describe('a fill behind a group’s text and a frame round it: the review of rou
     expect(mem.textBoxes).toContainEqual([1, 0])
   })
 })
+
+describe('a fill behind a group’s text whose edge TeX’s font ligates: round fb3', () => {
+  // (`\colorbox{yellow}{``red''}`: the source types two grave accents and two apostrophes, TeX's roman font sets the opening
+  // and the closing double quote, one glyph each. "“" is glyph 5 at x 102..108, "red" 6..8, "”" 9 at x 126..132; the fill
+  // painted before the opening quote, 3 round the text's box)
+  const quoted = (body: string): Piece[] => [
+    text('In a '),
+    { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text(body)] },
+    text(' word here'),
+  ]
+  const LINE_Q = 'In a “red” word here'
+  it('a fill whose body opens with the typed quote pair: stated and claimed, as one whose body opens with a letter', () => {
+    const mem = located(quoted("``red''"), [[5, 0, 99, 695, 135, 710]], new Map([[0, YELLOW]]), { line: LINE_Q })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('the same marks set as typed (a face that ligates none): its glyphs the typed characters, stated as before', () => {
+    // (two grave accents, glyphs 5 and 6 at x 102..114, "red" 7..9, two apostrophes 10, 11 at x 132..144)
+    const mem = located(quoted("``red''"), [[5, 0, 99, 695, 147, 710]], new Map([[0, YELLOW]]), {
+      line: "In a ``red'' word here",
+    })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+  })
+})
