@@ -4603,6 +4603,24 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 138: lanes fb3-ink, fb3-reader and kd-debts (on rebuild/v2 at c9e88b97c, integrated as rebuild/fb3-round), no field added
+  (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 (today's layout maker
+  reads the source reader's cut, which moves in four papers; the gate pack made again under it). Units (§18.73): a parameter a
+  paper's macro hands to another paper macro's prose argument is prose, and one TeX sets only in math (between `\left` and its
+  `\right`, a script's base or operand) is none; a figure's (§18.36): a face the PDF names in the comma style form is one
+  family with its plain face. Parts (§18.39, §18.126, §18.128): a label's separator of symbols after its number; a group's
+  edge compared as TeX's text fonts set its typed marks; a box one member's group claimed held for the next member's groups on
+  its page; a group's box read round its elements as round its text. The typesetter's and the reader's rows of the round (a
+  member's extent holding its boxes and rules, a framed member's boxes and rules turned with its lines, a card's abstract read
+  through its text escapes, the original as served where no origin proves it) are made in memory and store nothing. Over the
+  lab's source lists (800 papers) the units of 4 papers move (198,165 to 198,176), the marked TeX and the marking's probe of
+  the same 4. Over the 792 cached papers the chain moves 15 heads (242 parts, 477 members), each at its own row's commit, none
+  by two lanes: 4 by the units above (2608.01950v1, 2608.02543v1, 2608.03272v1, 2608.04097v1); 8 by the label's separator,
+  2509.01815v3 among them (an affiliation's label `1,∗`, beyond the lane's count); 2608.12333v1 by the edge and the family;
+  2111.09276v1 by the family (beyond the lane's count: its figure units 572 to 561, a figure label's alignment read with its
+  family); 2608.03272v1 and 2610.19159v1 by the element's group; none by the held box (no paper of the lab holds its case). No
+  exit moved, no element newly unfound, no member newly unproven, no line narrower than its ink; four separations moved, all
+  2608.01950v1's, with its units.
 - 137: lanes fb2-front and fb2-ink (on rebuild/v2 at 239875eb0, integrated as rebuild/fb2-round over 0f1b3166d), two fields of
   a part's group added, optional (FORMAT 1: `SpanAt.box`, `SpanAt.ruleColour`; a reader of before strips them and lays as
   before); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise: the wire reads no group's box or
