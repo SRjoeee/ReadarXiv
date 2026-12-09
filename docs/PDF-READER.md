@@ -1764,8 +1764,10 @@ again) with the head's facts, every chunk compared before it is given. That head
 read when a source is made and again when its document opens (`reader.ts` `layerHead`), never the reader's last head read,
 which a newer catalog, a retry or a refusal leaves behind: a re-open made before a newer catalog's head is read takes no facts
 and is proven against nothing at its open, that head proving it once read (the old head's facts would refuse the file the newer
-layer was made over). The composed document, the download (§11.12) and the
-host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
+layer was made over). A head read is the session's before the open original is proven against it: a source tells its refusal
+within the proof's call, and the re-open that mismatch makes takes the head's facts. The composed document, the download
+(§11.12) and the host's report read proven chunks alone: each reads the source after the head. An origin is left at its first
+fault (the fetch
 rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
 or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
 bytes; the last origin is asked again as a ranged source asks. An answer that shows the file of another length than the one

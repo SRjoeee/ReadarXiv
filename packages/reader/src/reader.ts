@@ -1417,8 +1417,11 @@ export function openReader(
             if (!held()) return
             head = h
             mark('head')
-            if (original?.doc) void original.source.prove(h.original)
             rt.input({ i: 'head', digest: r.sha256, head: h })
+            // (the original open proven once the session holds the head: a source tells its refusal within the proof's call, and
+            // the re-open that mismatch makes takes its facts from the session's head. A head the session refused (no add-on) is
+            // proven against by nothing, and an original its input opened again is proven at its own open)
+            if (original?.doc && layerHead() === h) void original.source.prove(h.original)
             // (the paper's text width known as soon as its layer is, wherever the reader is: the first page's part, whose
             // measures it is, asked once, whatever page is in view, after the first sight's gate as every part (the head is read
             // with the code). The object store holds its bytes, so the composer's own read of that page asks nothing again; its

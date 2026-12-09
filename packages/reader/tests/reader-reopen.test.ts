@@ -17,9 +17,11 @@ import type { Host, Reader } from '../src/reader.ts'
 import { backoff } from '../src/session/machine.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 
-/** each proven source the reader made, with the options it was given and the heads' originals it was proven against */
-const { made } = vi.hoisted(() => ({
+/** each proven source the reader made, with the options it was given and the heads' originals it was proven against; the
+ *  sources (by their order) whose proof refuses at once, as a source's does whose held chunk is not the head's */
+const { made, refusing } = vi.hoisted(() => ({
   made: [] as { options: Record<string, unknown>; proved: { bytes: number; sha256: string }[] }[],
+  refusing: new Set<number>(),
 }))
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
   ...(await real<object>()),
@@ -74,6 +76,7 @@ vi.mock('../src/compose/composer.ts', () => ({
   createComposer: () => ({
     on: () => () => {},
     probe: () => ({ laidPages: 0 }),
+    details: () => [],
     page: () => null,
     member: () => null,
     generation: () => 0,
@@ -97,17 +100,25 @@ vi.mock('../src/compose/highlight.ts', () => ({
 }))
 vi.mock('../src/bytes/proven.ts', async (real) => ({
   ...(await real<object>()),
-  provenSource: (options: { origins: readonly Origin[]; facts?: { bytes: number } | null }) => {
+  provenSource: (options: {
+    origins: readonly Origin[]
+    facts?: { bytes: number } | null
+    refused: (e: RangeRefusal) => void
+  }) => {
     const proved: { bytes: number; sha256: string }[] = []
+    const n = made.length
     made.push({ options, proved })
     return {
       read: () => new Promise<Uint8Array>(() => {}),
       bound: { total: options.facts?.bytes ?? 3233, etag: null },
       refusal: null,
       abort() {},
+      // (a refusal told within the call, as the sources' own: every chunk held is compared before the proof's first await)
       prove: async (f: { bytes: number; sha256: string }) => {
         proved.push({ bytes: f.bytes, sha256: f.sha256 })
-        return true
+        if (!refusing.has(n)) return true
+        options.refused(new RangeRefusal('digest', 'a chunk not the head names', 0))
+        return false
       },
       digested: { chunks: 0, proven: 0 },
       counts: { asks: 0, bytes: 0, retries: 0 },
@@ -202,6 +213,7 @@ async function until(ok: () => boolean, said: () => string) {
 }
 beforeEach(() => {
   made.length = 0
+  refusing.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
 afterEach(async () => {
@@ -252,10 +264,15 @@ function refuse(n: number, kind: 'digest' | 'network', chunk = 0) {
 }
 
 describe("the original opened again: the head of the layer the session holds, never the reader's last one", () => {
-  it("a re-open whose document opens while a newer catalog's head is not read yet is proven against none at its open; that head, once read, proves it", async () => {
+  it("a re-open whose document opens while a newer catalog's head is not read yet is proven against none at its open; that head, once read, opens the left again with its facts", async () => {
     const s = server()
     const r = await opened(s)
     expect(made[0]?.proved).toEqual([{ bytes: ORIGINAL.bytes, sha256: ORIGINAL.sha256 }])
+    // (the composed document open over it: the left taken to show that head's original)
+    await until(
+      () => r.probe()['at.composedOpen'] !== undefined,
+      () => JSON.stringify(r.probe()),
+    )
     // (a newer document names a layer made over another original, its head's answer held)
     s.hold(OTHER_CATALOG.path)
     s.tell(docOf(2, OTHER_CATALOG))
@@ -270,11 +287,30 @@ describe("the original opened again: the head of the layer the session holds, ne
     )
     // proven against no head at its open: the reader's last one is a layer's the session let go
     expect(made[1]?.proved).toEqual([])
+    // (that head read: the left, taken to show the old head's original, opened again on the origins after the first with the
+    // new head's facts, and proven against that head at its open)
     s.let(OTHER_CATALOG.path)
     await until(
-      () => (made[1]?.proved.length ?? 0) > 0,
-      () => JSON.stringify({ layer: r.state().layer, proved: made[1]?.proved }),
+      () => (made[2]?.proved.length ?? 0) > 0,
+      () => JSON.stringify({ layer: r.state().layer, made: made.length }),
     )
-    expect(made[1]?.proved).toEqual([{ bytes: 4321, sha256: 'f'.repeat(64) }])
+    expect(made[1]?.proved).toEqual([])
+    expect(made[2]?.options).toMatchObject({ origins: [TWO], facts: { bytes: 4321 } })
+    expect(made[2]?.proved).toEqual([{ bytes: 4321, sha256: 'f'.repeat(64) }])
+  })
+
+  it("a mismatch the head's read finds at once: the re-open takes that head's facts, the session holding it before the proof", async () => {
+    // (the first source's proof refuses as soon as it is given the head, its held chunks compared within the call)
+    refusing.add(0)
+    await opened(server())
+    await until(
+      () => made.length === 2,
+      () => JSON.stringify({ made: made.length }),
+    )
+    expect(made[0]?.proved).toEqual([{ bytes: ORIGINAL.bytes, sha256: ORIGINAL.sha256 }])
+    expect(made[1]?.options).toMatchObject({
+      origins: [TWO],
+      facts: { bytes: ORIGINAL.bytes, chunks: ORIGINAL.chunks },
+    })
   })
 })
