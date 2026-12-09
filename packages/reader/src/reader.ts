@@ -282,7 +282,8 @@ const detailProbe = (c: Composer | null): Record<string, number> => ({
  * facts (before the head the left pane alone takes its chunks), and after a mismatch (`pin`) those after the first (one origin:
  * that one again) with the head's facts, whose own mismatch is a chunk that proved on no origin (`unproven`: what it returns
  * is called once the refusal is told); none, the original at the host's address by ranges, as the extension reads it, and our
- * copy after a mismatch. Once a head is read, our copy is asked by the digest it states for the original, with the paper's id
+ * copy after a mismatch. `head` is the head of the layer the session holds (layerHead), none before it is read: never the
+ * reader's last head read. Once a head is read, our copy is asked by the digest it states for the original, with the paper's id
  * and the version the head was made for, wherever the host forms that address (`Host.copy`, the origins it names for it): the
  * re-open, and a re-open of a host whose original is our copy; a host that forms none, our copy after a mismatch at the address
  * that names the paper alone. `refused` is told `byDigest` where the source reads our copy at the address of a digest
@@ -875,6 +876,13 @@ export function openReader(
   /** the runtime once made: a resource its first step acquires (the link, where the visit names a target) is acquired while
    *  `rt` is being made, when the session holds no document yet */
   let made: Runtime | null = null
+  /** the head of the layer the session holds (none before it is read, none for a layer not ready): the one the original's source
+   *  takes its facts and its copy's address from, and its document is proven against once open; never the reader's last head
+   *  read, which a newer catalog, a retry or a refusal leaves behind */
+  const layerHead = (): Head | null => {
+    const l = made?.state.layer
+    return l?.s === 'ready' ? l.head : null
+  }
   const handlers: Handlers = {
     original(spec, t, emit, signal) {
       let opened = false,
@@ -903,7 +911,7 @@ export function openReader(
         )
       const { source, url, proven } = originalSourceOf(host, ref, {
         pin: spec.pin,
-        head,
+        head: layerHead(),
         paper,
         store,
         signal,
@@ -932,7 +940,9 @@ export function openReader(
           // (the worker of an original let go before, still left to its destroy, ends now)
           k.opened('original')
           if (original?.source === source) original.doc = doc
-          if (head) void source.prove(head.original)
+          // (a head not read yet proves it once read: the head's read below)
+          const h = layerHead()
+          if (h) void source.prove(h.original)
           mark('originalOpen')
           emit({ i: 'original.opened', t, pages: doc.numPages, bytes: source.bound?.total ?? 0 })
           void titleFrom(doc, signal)

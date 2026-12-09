@@ -470,6 +470,26 @@ describe("the original from a host's origins: the proven source", () => {
     })
   })
 
+  it("the re-open's facts are the head of the layer the session holds: a newer catalog's not read yet, none (never the reader's last head)", async () => {
+    const s = server()
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    refuse(0, 2)
+    await pass()
+    expect(made[1]?.options).toMatchObject({ origins: [TWO], facts: { bytes: ORIGINAL.bytes } })
+    // (the re-open's source failed by the network; meanwhile a newer document names a layer made over another original, its
+    // head's answer held)
+    refuseAs(1, 'network')
+    s.hold(OTHER_CATALOG.path)
+    s.tell(docOf(2, OTHER_CATALOG))
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    // opened again by itself a second on: the origins after the first, and no facts (the old head's would refuse the file the
+    // newer layer was made over)
+    await pass(backoff(1) + 100)
+    expect(made).toHaveLength(3)
+    expect(made[2]?.options).toMatchObject({ origins: [TWO], facts: null })
+  })
+
   it("a catalog whose object is no head (format's read refuses it): the layer refused as broken, which a retry asks again", async () => {
     const s = server()
     const r = openReader(document.createElement('div'), {
@@ -549,6 +569,21 @@ describe('our copy of the original once a head is read: asked by the digest the 
     refuseAs(0, 'network')
     await pass(backoff(1) + 100)
     expect(made.map((x) => x.options.url)).toEqual([FIRST, copyOf('2600.00001v1', ORIGINAL.sha256)])
+  })
+
+  it("a re-open while a newer catalog's head is not read yet: our copy at the address that names the paper alone, never by the old head's digest", async () => {
+    const s = server()
+    const r = await opened(s, { copy: copyOf })
+    refuse(0, 0)
+    await pass()
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256)])
+    refuseAs(1, 'network')
+    s.hold(OTHER_CATALOG.path)
+    s.tell(docOf(2, OTHER_CATALOG))
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    await pass(backoff(1) + 100)
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256), FIRST])
   })
 
   it("arXiv's address opened again once a head is read (the extension's): arXiv's, never our copy", async () => {

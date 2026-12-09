@@ -1760,7 +1760,11 @@ Content-Range and no ETag is read: the length is the head's, or before it the an
 Before any head (a first open, the paper being prepared) the left pane alone takes the chunks, arXiv's file as arXiv serves it
 (the lead's ruling 1, 2026-11-29: nothing of ours lies over it); the head proves every chunk held, and another length or one
 chunk that disagrees refuses the source: both panes are opened again on the origins after the first (one origin: that one
-again) with the head's facts, every chunk compared before it is given. The composed document, the download (§11.12) and the
+again) with the head's facts, every chunk compared before it is given. That head is the one of the layer the session holds,
+read when a source is made and again when its document opens (`reader.ts` `layerHead`), never the reader's last head read,
+which a newer catalog, a retry or a refusal leaves behind: a re-open made before a newer catalog's head is read takes no facts
+and is proven against nothing at its open, that head proving it once read (the old head's facts would refuse the file the newer
+layer was made over). The composed document, the download (§11.12) and the
 host's report read proven chunks alone: each reads the source after the head. An origin is left at its first fault (the fetch
 rejected, nothing for 10 s, a status other than 200 to the whole and 206 to a range, a body of another length than the file's
 or the range's, a chunk that does not prove), and what is not held is asked of the next origin as one Range of chunk-aligned
@@ -1797,15 +1801,16 @@ ranges as before, our copy after a mismatch (by the head's digest: the next para
 **Our copy once a head is read** (`reader.ts` `originalSourceOf`, `Host.copy`). Our server keeps a file arXiv remade at an
 address that names its bytes (`/api/v2/o/arxiv/<seg>/<sha256>.pdf`), the first copy where it was: no address it serves
 immutable is written twice. So once a head is read, every source of the original the reader opens asks our copy by the
-digest the head states for the original, at the address the host forms from the paper's id (with the version the head was
-made for) and that digest (`Host.copy`): the re-open after a mismatch, and a re-open where the host's original is our copy
-(the website's, opened again after a failure); a host's origins are given the digest too, its own server's origin naming it,
-never arXiv's (`Host.origins`). The open's first source is opened before any head and keeps its address: every chunk it
-brings is proven against the head as before, and an unchanged paper's open asks what it asked (the harness's `copy by
-digest: an unchanged paper`: 7 requests and 394,450 bytes with a host that forms the address and with one that does not,
-none by digest, on the code before this rule and after it). A first copy that is not the head's original (a file arXiv
-remade after it was stored) is asked for again by digest, once: those bytes, proven, and the layer laid; where our server has
-none (a 404 to that address) the original is given up as a second mismatch is (the layer refused `mismatch`, the original
+digest the head states for the original (the head of the layer the session holds: before a newer catalog's head is read,
+none, and our copy at the address that names the paper alone), at the address the host forms from the paper's id (with the
+version the head was made for) and that digest (`Host.copy`): the re-open after a mismatch, and a re-open where the host's
+original is our copy (the website's, opened again after a failure); a host's origins are given the digest too, its own
+server's origin naming it, never arXiv's (`Host.origins`). The open's first source is opened before any head and keeps its
+address: every chunk it brings is proven against the head as before, and an unchanged paper's open asks what it asked (the
+harness's `copy by digest: an unchanged paper`: 7 requests and 394,450 bytes with a host that forms the address and with one
+that does not, none by digest, on the code before this rule and after it). A first copy that is not the head's original (a
+file arXiv remade after it was stored) is asked for again by digest, once: those bytes, proven, and the layer laid; where our
+server has none (a 404 to that address) the original is given up as a second mismatch is (the layer refused `mismatch`, the original
 `unreadable`), never as the paper not found: its head was read. Read through a host's origins, a 404 or 410 of the last origin
 before any byte of it, once the head's facts are given, is that same answer: the source refused for its digest, the first
 chunk not proven told to the host (`Host.unproven`), never asked again as the network's (it was asked again for ever: #733's
