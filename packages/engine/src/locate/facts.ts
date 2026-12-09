@@ -61,11 +61,15 @@ export type FontClass = FontNameClass
 export { classifyFont }
 
 /**
- * A font's family keys as its PostScript name tells them, subset tag off: the name before its first hyphen (DejaVuSans and
- * DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi), and the name without PDF.js's own style words and its hyphens. Nothing else
- * states a family where the engine reads: PDF.js gives the main thread a font's name and its generic class (`fallbackName`), and
- * reads `bold`, `italic` and `black` off the name only for a font it could not load (pdf.worker's Font, its fallback to a system
- * font: /bold/i, /oblique|italic/i, /Black/); its alias table is the worker's own, and a descriptor's /FontFamily is optional
+ * A font's family keys as its PostScript name tells them, subset tag off: the name before its first hyphen or comma (DejaVuSans
+ * and DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi; Calibri and Calibri,Bold), and the name without PDF.js's own style words,
+ * its hyphens and its commas. The comma is the PDF's own separator of family and style: ISO 32000-1 §9.6.3 names a TrueType font
+ * whose bold or italic style the system synthesises by its name, a comma and the style (Bold, Italic or BoldItalic), so a bold
+ * word set so inside a sentence of the plain face is of its family as a hyphen's is (round fb3: before, "Family,Bold" kept its
+ * comma in both keys and a figure's sentence was cut into three units at its bold word). Nothing else states a family where the
+ * engine reads: PDF.js gives the main thread a font's name and its generic class (`fallbackName`), and reads `bold`, `italic`
+ * and `black` off the name only for a font it could not load (pdf.worker's Font, its fallback to a system font: /bold/i,
+ * /oblique|italic/i, /Black/); its alias table is the worker's own, and a descriptor's /FontFamily is optional
  */
 export function familyKeysOf(name: string): readonly [string, string] {
   const n = bare(name)
@@ -73,12 +77,13 @@ export function familyKeysOf(name: string): readonly [string, string] {
   const styled = n
     .replace(/bold|oblique|italic/giu, '')
     .replace(/Black/gu, '')
-    .replace(/-/gu, '')
-  return [n.replace(/-.*$/u, ''), styled]
+    .replace(/[-,]/gu, '')
+  return [n.replace(/[-,].*$/u, ''), styled]
 }
-/** whether two fonts are one family (familyKeysOf): their names equal before the first hyphen, or equal without PDF.js's style
- *  words and the hyphens: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT (2608.06701v1 p2's bubbles, a
- *  bold word inside a row), never ArialMT and ArialNarrow-Bold */
+/** whether two fonts are one family (familyKeysOf): their names equal before the first hyphen or comma, or equal without
+ *  PDF.js's style words, the hyphens and the commas: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT
+ *  (2608.06701v1 p2's bubbles, a bold word inside a row), Calibri and Calibri,Bold (the PDF's comma style form), never ArialMT
+ *  and ArialNarrow-Bold, nor Arial and ArialNarrow,Bold */
 export function oneFamily(a: string, b: string): boolean {
   return sameFamily(familyKeysOf(a), familyKeysOf(b))
 }

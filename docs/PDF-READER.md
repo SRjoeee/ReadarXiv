@@ -6640,10 +6640,14 @@ lines a node holds, each one text, by facts of the text and of the figure's stru
 - **One family.** Two fonts are one family where their names, subset tag off, are equal before the first hyphen (DejaVuSans and
   DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi), or equal once PDF.js's own style words (its /bold/i, /italic|oblique/i,
   /Black/) and the hyphens are taken out: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT; never ArialMT
-  and ArialNarrow-Bold. PDF.js states no family where the engine reads: the main thread gets a font's name and generic class, and
-  its weight and slant only for a font it could not load; its alias table is the worker's own; a descriptor's /FontFamily is
-  optional. A bold word in a row of ArialMT had cut the figure's run ("Open" | "the relevant") and made a row whose bold letters
-  outnumber the others read another face (2608.06701v1 p2's bubbles).
+  and ArialNarrow-Bold. A comma separates family and style as a hyphen does (round fb3, `facts.ts` `familyKeysOf`): ISO
+  32000-1 §9.6.3 names a TrueType font whose bold or italic style the system synthesises by the family's name, a comma and
+  the style (Bold, Italic or BoldItalic), so Calibri and Calibri,Bold are one family, Arial and ArialNarrow,Bold two. Before, the
+  comma stayed in both keys, and 2608.12333v1's Figure 1, an included PDF set in such a face, cut one sentence with a bold word
+  into three units, each sent alone. PDF.js states no family where the engine reads: the main thread gets a font's name and
+  generic class, and its weight and slant only for a font it could not load; its alias table is the worker's own; a descriptor's
+  /FontFamily is optional. A bold word in a row of ArialMT had cut the figure's run ("Open" | "the relevant") and made a row
+  whose bold letters outnumber the others read another face (2608.06701v1 p2's bubbles).
 - **An element's own box.** A rule or a frame inside an element's extent is the element's where its middle stands on the
   element's line, inside the band its glyphs span about their baseline: a paragraph's frame round a citation on another line is
   that citation's, however close the lines stand (2609.19644v1 p58, the same author cited on four lines, every frame taken by the

@@ -649,7 +649,8 @@ export function figureUnitsOf(
   // label cut there was a fragment ("jury,") whose room ended at the letter: drawn at 0.66. TeX's math faces are families of
   // their own (CMMI10 against CMR10) and stay apart. CHANGED: or the name without PDF.js's own style words and its hyphens
   // (facts.ts familyKeysOf): a bold word inside a row of ArialMT is set in Arial-BoldMT, whose part before the hyphen is "Arial",
-  // and the row was cut there, "Open" | "the relevant" (2608.06701v1 p2's bubbles))
+  // and the row was cut there, "Open" | "the relevant" (2608.06701v1 p2's bubbles). A comma separates family and style as a
+  // hyphen does, the PDF's own form for a TrueType face whose style the system synthesises ("Calibri,Bold", ISO 32000-1 §9.6.3))
   const family = new Map<string | undefined, readonly [string, string]>()
   const familyOf = (name: string | undefined) => {
     let f = family.get(name)

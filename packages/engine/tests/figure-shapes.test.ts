@@ -57,6 +57,16 @@ describe('figureUnitsOf reads one line over the faces of one family', () => {
     const narrow = set('Open the relevant', (i) => (i < 4 ? 'ArialNarrow-Bold' : 'ArialMT'))
     expect(figureUnitsOf([narrow], null).units.map((u: { text: string }) => u.text)).toEqual(['Open', 'the relevant'])
   })
+  it('reads a bold word inside a sentence one line where the bold face is named in the PDF’s comma style form (round fb3)', () => {
+    // (a TrueType face whose bold the system synthesises: "Calibri,Bold" beside "Calibri", ISO 32000-1 §9.6.3)
+    const comma = set('Which box holds the key?', (i) => (i >= 10 && i < 15 ? 'ABCDEF+Calibri,Bold' : 'ABCDEF+Calibri'))
+    expect(figureUnitsOf([comma], null).units.map((u: { text: string }) => u.text)).toEqual([
+      'Which box holds the key?',
+    ])
+    // (the narrow face in that form: apart)
+    const narrow = set('Open the relevant', (i) => (i < 4 ? 'ArialNarrow,Bold' : 'Arial'))
+    expect(figureUnitsOf([narrow], null).units.map((u: { text: string }) => u.text)).toEqual(['Open', 'the relevant'])
+  })
 })
 
 describe("figureUnitsOf reads a page's shapes with its own figure texts alone", () => {

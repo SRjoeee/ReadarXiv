@@ -1444,4 +1444,16 @@ describe('one family, as two fonts’ names tell it (PDF.js states no family whe
     expect(oneFamily('CMR10', 'CMMI10')).toBe(false)
     expect(oneFamily('ArialMT', 'Arial-Black')).toBe(false)
   })
+  it('a TrueType face named in the PDF’s comma style form (Family,Bold): one family with its plain face (round fb3)', () => {
+    // (ISO 32000-1 §9.6.3: a TrueType font whose bold or italic style the system synthesises is named with a comma and its
+    // style, Bold, Italic or BoldItalic, after the family's name: the comma separates family and style as a hyphen does)
+    expect(oneFamily('ABCDEF+Calibri', 'ABCDEF+Calibri,Bold')).toBe(true)
+    expect(oneFamily('Calibri', 'Calibri,Italic')).toBe(true)
+    expect(oneFamily('Calibri,Bold', 'GHIJKL+Calibri,BoldItalic')).toBe(true)
+    expect(oneFamily('Calibri,Italic', 'Calibri-Bold')).toBe(true)
+    // (the narrow face is still another family, in either form; so is another family's bold)
+    expect(oneFamily('Arial', 'ArialNarrow,Bold')).toBe(false)
+    expect(oneFamily('ArialMT', 'ArialNarrow,Bold')).toBe(false)
+    expect(oneFamily('Calibri', 'Cambria,Bold')).toBe(false)
+  })
 })
