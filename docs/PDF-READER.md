@@ -1312,7 +1312,9 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   visit), and goes on from it: a follow tells no document that is not newer, and our server's record need not change for a
   refusal that was the tab's own (a mismatch, an object the network failed, a composed document that failed), so a retry that
   waited for a newer document left the layer at none, and one under a newer document of the same catalog read no head:
-  nothing laid again in either (the harness's `reader: a head the network failed to bring`). A document that names no layer
+  nothing laid again in either (the harness's `reader: a head the network failed to bring`). The layer's pages the reader's
+  state tells (`layer.total`) are its own head's, the session's: none known until it is read again (they were the head read
+  before, the old head's pages after a retry). A document that names no layer
   leaves the retry's layer none, the open asking for what the paper lacks. A head read for a catalog the session has let go
   meanwhile is let go too (never the reader's head, never proven against the original: a late one proved the file shown
   against a layer no longer held); an object held to its digest that format's read refuses as a head refuses the layer

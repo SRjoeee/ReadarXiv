@@ -1539,13 +1539,14 @@ export function openReader(
             : { s: 'opening', loaded: s.original.loaded, total: s.original.total },
       // (the look stopped, or paused from one of the session's asks to the next, with no layer to show: a 429's wait, the network or
       // our server out of reach, as a passing refusal (lookSaid); over a layer shown, its `stopped` where the view lacks what the
-      // work would bring; a prepare under way keeps its units, and rows made from them go on)
+      // work would bring; a prepare under way keeps its units, and rows made from them go on. The layer's pages are its own
+      // head's, the session's: none known until it is read, never the head read before, which a retry or a newer catalog leaves)
       layer:
         s.layer.s === 'ready'
           ? {
               s: 'ready',
               laid: s.panes.laid,
-              total: head?.paper.pages ?? 0,
+              total: s.layer.head?.paper.pages ?? 0,
               asOriginal: asOriginalNow(),
               ...(wait.stopped
                 ? { stopped: { why: wait.stopped.why, retryAt: wait.stopped.retryAt, ...self(wait.stopped.self) } }

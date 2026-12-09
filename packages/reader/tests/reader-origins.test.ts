@@ -359,6 +359,26 @@ describe("the original from a host's origins: the proven source", () => {
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
   })
 
+  it("the layer's pages are its own head's: after a retry, before that head is read again, none known (never the head read before)", async () => {
+    const s = server()
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+    refuse(0, 2)
+    await pass()
+    refuse(1, 2)
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    // (the retry: the layer the document held names read again from it, its head asked anew and not read yet)
+    r.do({ do: 'retry' })
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    await until(
+      () => heads.length === 2,
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
+    await until(headRead.bind(null, r), () => JSON.stringify(r.state().layer))
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+  })
+
   it("a head the network failed to bring, the layer refused, then the reader's retry with the same catalog: the head asked again and read", async () => {
     const s = server()
     let failing = 2
