@@ -6640,10 +6640,14 @@ lines a node holds, each one text, by facts of the text and of the figure's stru
 - **One family.** Two fonts are one family where their names, subset tag off, are equal before the first hyphen (DejaVuSans and
   DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi), or equal once PDF.js's own style words (its /bold/i, /italic|oblique/i,
   /Black/) and the hyphens are taken out: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT; never ArialMT
-  and ArialNarrow-Bold. PDF.js states no family where the engine reads: the main thread gets a font's name and generic class, and
-  its weight and slant only for a font it could not load; its alias table is the worker's own; a descriptor's /FontFamily is
-  optional. A bold word in a row of ArialMT had cut the figure's run ("Open" | "the relevant") and made a row whose bold letters
-  outnumber the others read another face (2608.06701v1 p2's bubbles).
+  and ArialNarrow-Bold. A comma separates family and style as a hyphen does (round fb3, `facts.ts` `familyKeysOf`): ISO
+  32000-1 §9.6.3 names a TrueType font whose bold or italic style the system synthesises by the family's name, a comma and
+  the style (Bold, Italic or BoldItalic), so Calibri and Calibri,Bold are one family, Arial and ArialNarrow,Bold two. Before, the
+  comma stayed in both keys, and 2608.12333v1's Figure 1, an included PDF set in such a face, cut one sentence with a bold word
+  into three units, each sent alone. PDF.js states no family where the engine reads: the main thread gets a font's name and
+  generic class, and its weight and slant only for a font it could not load; its alias table is the worker's own; a descriptor's
+  /FontFamily is optional. A bold word in a row of ArialMT had cut the figure's run ("Open" | "the relevant") and made a row
+  whose bold letters outnumber the others read another face (2608.06701v1 p2's bubbles).
 - **An element's own box.** A rule or a frame inside an element's extent is the element's where its middle stands on the
   element's line, inside the band its glyphs span about their baseline: a paragraph's frame round a citation on another line is
   that citation's, however close the lines stand (2609.19644v1 p58, the same author cited on four lines, every frame taken by the
@@ -6788,6 +6792,16 @@ takes one capital before ".n" ("V.2") and a roman numeral with nothing after it:
   held whole drew "Satz )."). Over the 88 no label has a bracketed number after a name, and none was drawn wrong: of the 74
   named labels whose parts leave a glyph out (45 list items "(ii)", 29 captions "Figure N |" of 2609.26457v1 and 2610.21085v1),
   every one was the original's already, its ends unheld.
+- **A separator of symbols** (`labelParts`; the lead's ruling of round fb3, 2026-12-10). The run after the number is the label's
+  punctuation where every glyph of it is Unicode's punctuation or a symbol (P or S) and a number stands before it: a caption
+  package's `labelsep=pipe` sets `$\vert$`, a math symbol (Sm), which the punctuation's reading of \p{P} alone left in no
+  part, so "Figure 6 |" was the name alone, its number and bar unheld, and no reader drew it anew. A letter or a digit after
+  the number stays the number's ("Figure 6a"), a run of punctuation reads as before ("Figure 6:"), and a symbol after no
+  number (a mark's "∗") reads as before. Measured (the chain over the papers whose stored labels are named, of no number and
+  unheld, against the same commit without the rule): every one becomes whole, number and bar, nothing unheld: 31 in 3 of the
+  599 set's 547 papers (2608.10011v1 17, 2608.12435v1 9, 2608.16213v3 5), 57 in 3 of the 245 (2609.19644v1 28, 2610.21085v1
+  17, 2609.26457v1 12), and 2611.34147v1's 13; 2307.16209v1's six chapter heads "N |", a label of no name, gain their number
+  and bar and are still never drawn anew. No unit moves; no stored label holds a symbol in its number or punctuation.
 - **Over the 88** (r14's parts, every member of kind theorem or heading whose label begins with a name the paper declares or
   the zh table holds; rootcause/batch6.md): 566 heads in 34 papers; relabelled before 522, after 530 (stage 1a f12 against r14: exactly these 8 heads change their relabel, every other drawn alike): the 5 of 2610.21312v1 and
   the 3 of 2610.21765v1 (which today's production draws: its characters spell "Definition"). Not by this rule: 2610.21026v1's
@@ -8853,6 +8867,45 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   keywords, which its class stores after a `\par` (now units of the source); by the companion 6 (a class's corresponding author,
   a `\blfootnote`, an unmarked or an IEEE note: a footnote unit each where a pair was); by the empty group 4, an empty pair gone
   and the words the same. The four JINST and JHEP papers keep their author's note as its own footnote unit, unchanged.
+- **A parameter TeX sets only in math is no prose** (`paramUse`; the lead's ruling of round fb3, 2026-12-10): one between
+  `\left` and its `\right` (a `\middle` among them: the delimiters and all between), and a script's base or operand (the group,
+  parameter or command with its arguments right before `_` or `^`, or the operand right after one), as one inside
+  `\ensuremath` is. Read as text, `\left\langle #1 \right\rangle` (2608.02543v1's `\ps`) made the macro a wrapper of prose, and
+  its calls in the paper's equation environment, which the reader reads as text (a paper's environment handing its body to
+  `equation`: the reader's fault, not this rule's), put more of a formula's letters in a unit. No table of the engine stated
+  either: the role table types `\left`'s delimiter alone, and the formulas the walk knows are environments and math shifts.
+  The script part reads nothing in a paper where `_` or `^` is no script (`scriptsOf`): one that loads the underscore package,
+  or gives either another code at a file's top level (`changesScripts`; a code set to its own, natbib's ``\catcode`\_=8``, a
+  character `^^M` names, a code given inside a group or a definition, hyperref's and REVTeX's URL sanitizers, and a code read
+  are none). An escaped `\_` is a command and stays text. Measured (the source reader over the round's 792 papers with a
+  source, 0 failed, the reading without the rule in the same process): one paper's units move, 2608.02543v1's 237 to 236, 20
+  for 19, the letters inside its displays' `\ps` calls no text of theirs; 2 papers keep the script part off (the underscore
+  package), where a first reading of every `\catcode` of the two had taken 56 more (all restores, `^^` names, grouped
+  sanitizers and reads), and with them read as scripts no unit of the 56 moves.
+- **A parameter a body hands to another paper macro's prose argument is prose** (`paperMacros`' `handProse`, `paramUse` while
+  it runs; the lead's ruling of round fb3, 2026-12-09): as one the body sets in `\textbf` is. A call of a paper's macro was a
+  command not known inside another's body, every argument of it no text, so a wrapper of a wrapper had no prose argument and
+  each call was one placeholder: 2608.03272v1's `\hlExtract{#1}` = `\hlbox{ExtractFill}{#1}`, `\hlbox` setting its second in a
+  `\colorbox`, made its ten run-in headings (`\subsubsection{\textcolor{…}{\hlExtract{\textbf{…}}}}`) no unit and its terms
+  in a paragraph no words of it, the ink making the headings from the page instead. The bodies are read again with the paper
+  macros' prose arguments known, each call's arguments as the walk takes them (`macroArgs`), round after round, a level of
+  macros at each, until no reading changes; a macro a round has given prose is read no more, so a cycle (two macros handing
+  their parameter to each other, neither setting it) gains none. Only a definition in one of the paper's own `.tex` files, the
+  name's only one, of no prose today gains a reading so: a style or class file's macros are its typesetting machinery, whose
+  arguments have rules of their own (an author block's places), and keep exactly their reading; a name defined more than once
+  keeps the rule of several definitions. What it hands may be any paper macro's prose argument, whatever file defines it,
+  that reading being today's. A parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
+  inside a formula, `\ensuremath`, where TeX sets it only in math (the rule above: a call a script follows hands its last
+  argument as a script's base) or as an argument the role table types as no text is none (`paramUse` as before); a call
+  standing in a formula is the formula's (the walk's). A parameter standing unbraced as the callee's argument
+  (`\hlbox{red}#1`) is read as before. Wrong never, missing acceptable: a body handing two such parameters keeps the rules of
+  several (`severalProse`, `besideParams`: 2610.19159v1's step headers, whose body sets a paper macro and a bracket beside
+  its prose parameters, gain none). Measured (the source reader over the round's 792 papers with a source, 0 failed, on the
+  rule above, without this one in the same process): 20 macros gain prose in 12 papers; units move in 3, 91 for 103:
+  2608.03272v1 159 to 169 (its ten run-in headings units; its terms' words in their paragraphs and captions), 2608.01950v1
+  110 to 112 (its revision macro `\rev` = `\BLACK{}{#1}`: whole sentences, each one placeholder, now its paragraphs' words),
+  2608.04097v1 413 alike (66 references gain their journal's text, `\doiref`'s second argument). In the 9 others no unit
+  moves.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
@@ -12140,7 +12193,13 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   thickness meeting within the rule's thickness) begins where its first glyph begins and ends where its last ends (its glyphs
   its letters and digits as `groupLettersOf` aligns them, every glyph between them in the stream, and the punctuation its source
   text holds before its first letter and after its last, each the glyph next in the stream as long as they agree,
-  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; each end within
+  `groupEdgesOf`: 2611.27116v1's `\emph{… (Volume 1: Long Papers)}` ends under its parenthesis; a character compared as
+  Unicode's compatibility form reads a glyph, as a letter ligature is its letters, and a typed sequence as TeX's text fonts set
+  it, the one statement of them (`@readarxiv/format` `typed.ts`: `` '' -- --- !` ?` the glyph the font's ligature makes, ` and '
+  the single quotes), or as its characters where a face sets them as typed (round fb3: 2608.12333v1 p1's paragraph, two
+  `\colorbox` groups whose text opens with the typed quote pair, began one glyph late, past the quote TeX made of it, and their
+  fills, painted before the quote, were outside their paint window and stood over the translation; T1's `,,` `<<` `>>` and the
+  straight `"` are left as typed there, OT1 and T1 setting them apart); each end within
   the rule's own thickness: the reading widens a stroke's box by half its thickness, and a stroke's cap may reach half of it past
   its end), no other run meets its text there, and every line holds the same rules. Each rule is stated once for the group, its
   middle's distance below the baseline (negative above it: a stroke through) and its thickness, PDF units at the group's size on
@@ -12290,6 +12349,22 @@ set it, over other translated words.
   read apart from the room at its sides, which a fixed-width `\framebox[w]` round a short word widens alone), its fill's
   colour, its frame's rule (thickness, colour: a stroked rule's stroke). The colours are read where the rules' are
   (`locate.ts` `paintsOf`, §18.126).
+- **A group's elements** (the lead's ruling of 2026-12-10): TeX's box is an `\hbox` of the group's content, a formula as much
+  as a word, so a group's glyphs are its text's (its letters as `groupLettersOf` aligns them, with their edges) and its
+  elements' that the lines' phase states drawn anew on one line (`El.ink` of one segment, no `keep`), each glyph at its
+  element's stated extent on that line's baseline, set among the text's glyphs in stream order (`geometry.ts` `groupBoxes`,
+  `distinctGroups`' `els`: every glyph between a group's elements and its letters is its own too, and a group of elements alone
+  is read after the groups of letters). Before, an element's glyphs were no group's: a group of a formula alone
+  (`\colorbox{…}{$k{=}0$}`) had no glyph of its own, one of a formula and a word (`\colorbox{…}{$k$=3}`) a box holding a glyph
+  not its own; neither was stated, and when its line was laid anew the box stayed where TeX set it, under other words. Since a
+  parameter a paper macro's body hands to another's prose argument is prose (§18.73), 2608.03272v1's `\hlIT{$k$}` is such a
+  group, and its 15 boxes (11 round a formula alone, 4 round a formula and a digit) stood so; 2610.19159v1's 11 index boxes round "Step N | Recovered native record" (the bar a
+  symbol element) on pages 158 to 163 stood under the role's words after them. Over the 55 papers whose files call a box
+  command, or a macro of their own around one, with math or a command in its argument (the only papers where a box's group can
+  hold an element, of the 792 with a source), two heads move, those two; the fills under a laid line's glyphs (its text's and
+  its elements') no member holds: 15 to 0 and 610 to 599. The typesetter draws the box round the element's crop as round any
+  crop inside the group (`boxRuns`): at a group's end that is a crop, the box drawn stands the crop's antialiased margin (0.4,
+  `cropOfBox`) wider than TeX's.
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
   page's background are never claimed).

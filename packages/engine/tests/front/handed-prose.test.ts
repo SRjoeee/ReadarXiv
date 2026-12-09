@@ -1,0 +1,102 @@
+// @vitest-environment node
+// A paper's macro whose body hands a parameter to another paper macro's prose argument (docs/PDF-READER.md §18.73): the
+// parameter is prose too, as a parameter the body sets in \textbf is. Read so over the paper's macros until no reading changes:
+// a level of macros at each round, a cycle none, a definition in a style or class file the paper ships keeping exactly the
+// reading it had (a class's macros are its typesetting machinery), and a name defined more than once keeping the rule of
+// several definitions. A call inside a formula is the formula's, as before. Sources of our own, read through the source
+// reader's public reading (loadProject).
+import { describe, expect, it } from 'vitest'
+import { inMemory, loadProject } from '../../src/source/latex-front.ts'
+
+type Piece = { t: string; s?: string; src?: string }
+type Unit = { kind: string; pieces: Piece[] }
+const enc = (s: string) => new TextEncoder().encode(s)
+const doc = (preamble: string, body: string) =>
+  `\\documentclass{article}\n\\usepackage{xcolor}\n${preamble}\n\\begin{document}\nThe running text of the paper.\n\n${body}\n\\end{document}\n`
+const unitsOf = (preamble: string, body: string, more: [string, string][] = []): Unit[] =>
+  loadProject(
+    inMemory(new Map([['main.tex', enc(doc(preamble, body))], ...more.map(([f, t]): [string, Uint8Array] => [f, enc(t)])])),
+    'main.tex',
+  ).units
+const words = (u: Unit) =>
+  u.pieces
+    .filter((p) => p.t === 'text')
+    .map((p) => p.s)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+const holding = (us: Unit[], w: string) => us.filter((u) => words(u).includes(w))
+const placeholders = (u: Unit) => u.pieces.filter((p) => p.t === 'ph').map((p) => p.src)
+
+// (a highlight of the shape a paper uses for its run-in headings and its terms: a box of a colour, the text its second argument)
+const HLBOX = '\\newcommand{\\hlbox}[2]{{\\setlength{\\fboxsep}{1pt}\\colorbox{#1}{#2}}}'
+const HLY = '\\newcommand{\\hlY}[1]{\\hlbox{yellow}{#1}}'
+
+describe('two levels: a parameter handed to another paper macro’s prose argument', () => {
+  it('in a paragraph: the argument’s words are the paragraph’s (they were one placeholder, no word of it sent)', () => {
+    const us = unitsOf(`${HLBOX}\n${HLY}`, 'We measure the \\hlY{catalog concentration} of the users.')
+    expect(holding(us, 'We measure').map(words)).toEqual(['We measure the catalog concentration of the users.'])
+  })
+  it('a heading made of such calls alone: a unit of its own (it was none)', () => {
+    const us = unitsOf(
+      `${HLBOX}\n${HLY}`,
+      '\\subsubsection{\\textcolor{red}{\\hlY{\\textbf{Leakage}}}}\\label{s:l}\nThe attack reads the memory.',
+    )
+    expect(holding(us, 'Leakage').map((u) => [u.kind, words(u)])).toEqual([['heading', 'Leakage']])
+  })
+  it('a .tex macro handing it to the prose argument of a macro a style file defines: that reading is today’s', () => {
+    const sty = `\\ProvidesPackage{hl}\n${HLBOX}\n`
+    const us = unitsOf(`\\usepackage{hl}\n${HLY}`, 'We measure the \\hlY{catalog concentration} of the users.', [
+      ['hl.sty', sty],
+    ])
+    expect(holding(us, 'We measure').map(words)).toEqual(['We measure the catalog concentration of the users.'])
+  })
+})
+
+describe('three levels: read at the second round', () => {
+  it('a wrapper of a wrapper of the highlight', () => {
+    const us = unitsOf(`${HLBOX}\n${HLY}\n\\newcommand{\\hlZ}[1]{\\hlY{#1}}`, 'We measure the \\hlZ{item overlap} of the users.')
+    expect(holding(us, 'We measure').map(words)).toEqual(['We measure the item overlap of the users.'])
+  })
+})
+
+describe('what stays as it was', () => {
+  it('a cycle: two macros handing their parameter to each other, neither setting it, are no prose', () => {
+    const us = unitsOf(
+      '\\newcommand{\\cyA}[1]{\\cyB{#1}}\n\\newcommand{\\cyB}[1]{\\cyA{#1}}',
+      'We measure the \\cyA{looped words} of the users.',
+    )
+    expect(holding(us, 'looped')).toEqual([])
+    expect(placeholders(holding(us, 'We measure')[0]!)).toContain('\\cyA{looped words}')
+  })
+  it('a parameter handed to another paper macro’s argument that is no prose (the colour) stays none', () => {
+    const us = unitsOf(`${HLBOX}\n\\newcommand{\\shade}[1]{\\hlbox{#1}{\\strut}}`, 'We measure the \\shade{orange} of the users.')
+    expect(holding(us, 'orange')).toEqual([])
+    expect(placeholders(holding(us, 'We measure')[0]!)).toContain('\\shade{orange}')
+  })
+  it('a macro of no parameter whose body has words of its own, in a highlight: read as before', () => {
+    const us = unitsOf(`${HLBOX}\n${HLY}\n\\newcommand{\\named}{\\hlY{Named term}}`, 'We measure the \\named{} of the users.')
+    expect(holding(us, 'We measure').map((u) => [words(u), placeholders(u)])).toEqual([
+      ['We measure the of the users.', ['\\named{}']],
+    ])
+  })
+  it('the same shape in a style file the paper ships: nothing gained', () => {
+    const sty = `\\ProvidesPackage{hl}\n${HLBOX}\n${HLY}\n`
+    const us = unitsOf('\\usepackage{hl}', 'We measure the \\hlY{catalog concentration} of the users.', [['hl.sty', sty]])
+    expect(holding(us, 'catalog')).toEqual([])
+    expect(placeholders(holding(us, 'We measure')[0]!)).toContain('\\hlY{catalog concentration}')
+  })
+  it('a name defined twice: the rule of several definitions, nothing gained', () => {
+    const us = unitsOf(
+      `${HLBOX}\n${HLY}\n\\renewcommand{\\hlY}[1]{\\hlbox{green}{#1}}`,
+      'We measure the \\hlY{catalog concentration} of the users.',
+    )
+    expect(holding(us, 'catalog')).toEqual([])
+  })
+  it('a call inside a formula: the formula’s, read as before', () => {
+    const us = unitsOf(`${HLBOX}\n${HLY}`, 'We measure the rate $a + \\hlY{b}$ of the users.')
+    expect(holding(us, 'We measure').map((u) => [words(u), placeholders(u)])).toEqual([
+      ['We measure the rate of the users.', ['$a + \\hlY{b}$']],
+    ])
+  })
+})

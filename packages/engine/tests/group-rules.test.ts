@@ -5,7 +5,14 @@
 // and whose box the reading widens by half that on every side; the pieces overlap. Words and measures of our own.
 import { SpanAt } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
-import { type GroupRule, groupEdgesOf, groupRulesOf, type RuleBox, type RuleGlyph } from '../src/locate/group-rules.ts'
+import {
+  type GroupRule,
+  groupEdgesOf,
+  groupGlyphsOf,
+  groupRulesOf,
+  type RuleBox,
+  type RuleGlyph,
+} from '../src/locate/group-rules.ts'
 
 const SIZE = 10
 const CHAR = 5
@@ -286,5 +293,31 @@ describe('the lines TeX drew under a group’s text: the review of round fb2', (
       edges,
     )
     expect([...both]).toEqual([['inner', UNDER]])
+  })
+})
+
+describe('a group’s edges compared as TeX’s text fonts set them: round fb3', () => {
+  // (a group's letters are aligned alone; the characters its source holds at either end are each the glyph next in the stream.
+  // TeX's roman font sets a typed pair of grave accents as the opening double quote, two apostrophes as the closing one, two
+  // and three hyphens as the en and the em dash, !` and ?` as the inverted marks, ` and ' as the single quotes: one statement
+  // of them, format's typed.ts)
+  const glyphsOf = (s: string) => [...s].map((u) => ({ u }))
+  const own = (line: string, letters: number[], lead: string, trail: string) =>
+    [...groupGlyphsOf(letters, glyphsOf(line), { lead, trail })].sort((a, b) => a - b)
+  it('the typed quote pair at either end: the quote glyph TeX made of it is the group’s', () => {
+    // ("a “red” b": the letters 3..5)
+    expect(own('a “red” b', [3, 4, 5], '``', "''")).toEqual([2, 3, 4, 5, 6])
+  })
+  it('a dash, an inverted mark, a single quote, with other punctuation beyond them', () => {
+    expect(own('x (–red—) y', [4, 5, 6], '(--', '---)')).toEqual([2, 3, 4, 5, 6, 7, 8])
+    expect(own('x ¡red! y', [3, 4, 5], '!`', '!')).toEqual([2, 3, 4, 5, 6])
+    expect(own('x ‘red’ y', [3, 4, 5], '`', "'")).toEqual([2, 3, 4, 5, 6])
+  })
+  it('the marks set as typed (a face that ligates none): the typed characters, as before', () => {
+    expect(own("a ``red'' b", [4, 5, 6], '``', "''")).toEqual([2, 3, 4, 5, 6, 7, 8])
+    expect(own('x --red y', [4, 5, 6], '--', '')).toEqual([2, 3, 4, 5, 6])
+  })
+  it('a glyph that is neither: the group ends at its letters', () => {
+    expect(own('a "red" b', [3, 4, 5], '``', '')).toEqual([3, 4, 5])
   })
 })
