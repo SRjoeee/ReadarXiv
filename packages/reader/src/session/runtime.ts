@@ -2,7 +2,10 @@
 // is applied waits its turn), an input whose ticket is not live dropped before `step` and counted (routing: the region code holds
 // no guard), and after every step the resources diffed: a ticket new is acquired by its slot's handler, once the releases of
 // that slot under way have settled, a ticket gone released (its signal aborted, its release run), dependents first. An acquisition that resolves after its ticket went is let go at once
-// by the handler's own signal. The live tickets equal `resources(state)`'s keys after every step (checked).
+// by the handler's own signal. The live tickets equal `resources(state)`'s keys after every step (checked). Nothing is acquired
+// until its maker holds the runtime and starts it (`start`): a handler reads the session's state of the runtime its maker
+// holds, and the first state's handlers, run inside the maker's call, read it before it was made (a session started offline,
+// whose first state wants the paper's HTML version, crashed at its start; reader.ts held a copy of the runtime for one handler).
 import { type Effect, type Input, resources, type Spec, type State, step, type Ticket, ticketOf } from './machine.ts'
 
 type Emit = (x: Input) => void
@@ -21,6 +24,9 @@ const ORDER: Spec['slot'][] = ['rows', 'composed', 'code', 'open', 'link', 'html
 
 export interface Runtime {
   readonly state: State
+  /** the first state's resources acquired, once its maker holds the runtime (a handler may read it): nothing before. A start
+   *  again acquires nothing more (the resources live are those the state names) */
+  start(): void
   input(x: Input): void
   subscribe(f: (s: State) => void): () => void
   /** the live tickets and their slots */
@@ -168,6 +174,9 @@ export function createRuntime(o: {
       return new Map([...live].map(([t, r]) => [t, r.slot]))
     },
     counts,
+    start() {
+      diff()
+    },
     input(x) {
       queue.push(x)
       drain()
@@ -182,7 +191,5 @@ export function createRuntime(o: {
       listeners.clear()
     },
   }
-  // the first state's resources: the original's first, before openReader returns
-  diff()
   return rt
 }

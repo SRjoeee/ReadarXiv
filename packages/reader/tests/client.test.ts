@@ -877,6 +877,7 @@ describe("the client: the follow's pace (staging, 2026-11-07: a done paper follo
       check: true,
       now: () => timers.now,
     })
+    rt.start()
     const tell = (slot: string, x: (t: Ticket) => Input) => {
       const t = [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
       emits.get(t)?.(x(t))

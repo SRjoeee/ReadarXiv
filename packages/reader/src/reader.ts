@@ -872,9 +872,7 @@ export function openReader(
     if (!signal.aborted && title) rt.input({ i: 'paper.title', title })
   }
 
-  /** the runtime once made: a resource its first step acquires (the link, where the visit names a target) is acquired while
-   *  `rt` is being made, when the session holds no document yet */
-  let made: Runtime | null = null
+  // (each handler reads the session's state of `rt`: the runtime acquires nothing until it is made and started, below)
   const handlers: Handlers = {
     original(spec, t, emit, signal) {
       let opened = false,
@@ -965,7 +963,7 @@ export function openReader(
         fetch: host.fetch,
         paper,
         target: spec.target,
-        held: made?.state.doc ?? null,
+        held: rt.state.doc,
         signal,
         wake: () => {
           if (!w.due) return new Promise<void>((go) => (w.go = go))
@@ -1366,7 +1364,8 @@ export function openReader(
       tellSoon()
     },
   })
-  made = rt
+  // the first state's resources, now that `rt` is held: the original's first, before openReader returns
+  rt.start()
   // ---- the objects wanted (the head), and the view following the state
   /** the catalogs whose head is being read: one read at a time, while it is under way (a layer of the same catalog ready again
    *  after a refusal reads its head again: a mark kept for the visit left it with no head for good) */
