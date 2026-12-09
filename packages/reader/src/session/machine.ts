@@ -795,8 +795,8 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
           // showing it until the new layer lands. The source is refused for good, and PDF.js waits for ever for a range it asks
           // of it (the open itself where its document is still opening, a page whose chunks it has not read where it is
           // open, on both panes): so the ticket ends, its document let go, and the original is read again from every origin
-          // with no facts, as served: arXiv's file, unproven, nothing of ours over it, as a visit with no layer shows it (the
-          // lead's ruling of 2026-11-30), the left taken to show no head's original; never unavailable)
+          // with no facts, as served: arXiv's file, unproven, nothing of ours over it, as a visit with no layer shows it, the
+          // left taken to show no head's original; never unavailable)
           if (s.layer.s === 'ready')
             s.layer = { s: 'refused', why: 'mismatch', retryAt: null, timer: null, catalog: s.layer.catalog.sha256 }
           s.original = { s: 'opening', t: '', pin: false, served: true, loaded: 0, total: 0 }
