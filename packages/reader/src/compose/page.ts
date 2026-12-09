@@ -100,8 +100,8 @@ export interface Laid {
     dir?: [ux: number, uy: number]
     band?: true
   }
-  /** the union of everything it draws on this page as the painter draws it (each run's ink box, each crop's placed box), PDF
-   *  units; none where it is not laid or draws nothing here: what a preview of the right pane cuts round it */
+  /** the union of everything it draws on this page as the painter draws it (each run's ink box, each crop's placed box, each of
+   *  its `boxes`), PDF units; none where it is not laid or draws nothing here: what a preview of the right pane cuts round it */
   extent?: Box
   /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: what a preview's seam reads
    *  of the lines at a page's or a column's break (preview/crop.ts) */

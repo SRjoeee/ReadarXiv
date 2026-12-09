@@ -12327,7 +12327,8 @@ set it, over other translated words.
   aside), from its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them),
   up and down from the baseline by the line's extent's own reach (its run's ink with `pad`: a tall formula inside the group
   stands inside its box, an ideograph's ink reaches over a Latin word's). Every length scales with
-  the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
+  the size the run is drawn at. Each box states the baseline of the line it is drawn on (`base`), by which the member's extent
+  holds it in that line's own (`lay/extent.ts`, §20.6): a preview's crop is cut round what the member draws, its boxes too. The reader paints the fill as an SVG `<rect>` before the
   member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
   after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
   the page canvas's own `invert(88.8%) hue-rotate(180deg)`, so the fill is dimmed exactly as the original's fill on the page
@@ -16090,7 +16091,11 @@ Two fields of the typesetter's `Page`, in memory alone (no stored shape, no vers
   further, over and under its baseline by its ink at its size, raised where raised, and its line whole (the band the
   typesetter sets a line in at the run's size, `tokenBand`: a crop of the ink alone cut a caption's last descenders), slanted by
   the painter's 12° where oblique;
-  each crop's source moved and scaled onto its line; a turned line's along its direction. None for a member not laid or laid
+  each crop's source moved and scaled onto its line; each box drawn round a group's run (`Laid.boxes`, its reach over and under
+  its baseline `boxRuns`', the statement the line's spacing reads), in the line whose baseline it states (`base`) and whose
+  across it stands in: a frame round a line's last words reaches under the line's band by the run's ink and TeX's room under
+  it, and a preview cut round the member's lines alone cut the frame's foot (#740's probe, a framed second line at baseline
+  688: the crop's foot 685.8, the frame's 682.6); a turned line's along its direction. None for a member not laid or laid
   with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only
   the original's box).
 - `Laid.lineExtents`: each laid line's own extent, in `lines`' order (null for a line that draws nothing), stated with

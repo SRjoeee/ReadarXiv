@@ -8,6 +8,11 @@
 //   caption cut its last line's descenders where the ink alone was read); an oblique run (`skew`) slanted about its baseline by
 //   the painter's 12°;
 // - a crop: its source's box moved and scaled onto its line, its base on the line's baseline (paint.ts placeOf);
+// - a box drawn round a group's run (Laid.boxes: a fill, a frame), as it is stated for the painter (emit/display.ts
+//   displayBoxes, its reach over and under its baseline breaker/break.ts boxRuns', the one statement the line's spacing reads
+//   too): the line's whose baseline it is drawn on (`base`) and whose across it stands in (two lines of one member on one
+//   baseline are two columns' lines); a frame round a line's last word reaches under its band by the run's ink and TeX's room
+//   under it (#740's probe: a framed second line at baseline 688, its band's foot 685.8, the frame's 682.6);
 // - a line set along a direction (`dir`: a turned figure text, a frame's line): each of those from the line's origin along it,
 //   its ink across it, the page's box of the turned corners.
 // None for a member not laid, or laid with no item on the page.
@@ -104,12 +109,13 @@ const union = (e: Box | null, b: Box): Box =>
  *  a preview's seam reads of the lines at a page's or a column's break, where the member's one box spans both of its parts */
 export function lineExtentsOf(m: Laid, metrics: Metrics): (Box | null)[] | undefined {
   if (m.state !== 'laid') return undefined
-  return m.lines.map(([y, lx, , items]) => {
+  return m.lines.map(([y, lx, x1, items]) => {
     let e: Box | null = null
     for (const it of items) {
       const b = itemBox(it, y, lx, metrics)
       if (b) e = union(e, b)
     }
+    for (const b of m.boxes ?? []) if (b.base === y && b.x0 < x1 && b.x1 > lx) e = union(e, [b.x0, b.y0, b.x1, b.y1])
     return e
   })
 }

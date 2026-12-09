@@ -197,13 +197,15 @@ export type Laid = {
    *  displayRules; absent where it has none */
   rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
   /** the fills behind and the frames round its groups' text (SpanAt.box), drawn round their translation on this page: each its
-   *  outer rectangle (PDF units, y up), its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule
-   *  (thickness, 0xRRGGBB) where it has one, inside the rectangle's edge; emit/display.ts displayBoxes; absent where it has none */
+   *  outer rectangle (PDF units, y up), the baseline of the line it is drawn on (`base`, which its extent's line holds it by),
+   *  its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one,
+   *  inside the rectangle's edge; emit/display.ts displayBoxes; absent where it has none */
   boxes?: {
     x0: number
     y0: number
     x1: number
     y1: number
+    base: number
     fill?: number
     rule?: [thickness: number, colour: number]
   }[]
@@ -220,7 +222,7 @@ export type Laid = {
     band?: true
   }
   /** the union of everything it draws on this page as the painter draws it (lay/extent.ts: each run's ink box, each crop's placed
-   *  box; a turned line's along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
+   *  box, each of its `boxes`; a turned line's along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
    *  right pane cuts round it (the translation's own extent, never only the original's box) */
   extent?: Box
   /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: a preview's seam reads the

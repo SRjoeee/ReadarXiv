@@ -300,14 +300,16 @@ export function displayLines(L: Layout, page: number): DisplayLine[] {
   return out
 }
 
-/** a group's box drawn round its translation's run on a line: its outer rectangle on the page (PDF units, y up), its fill
- *  (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one, drawn inside
- *  the rectangle's edge */
+/** a group's box drawn round its translation's run on a line: its outer rectangle on the page (PDF units, y up), the baseline
+ *  of the line it is drawn on (`base`: its reach over and under it is boxRuns' `up` and `down`, by which the line's extent holds
+ *  it, lay/extent.ts), its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB)
+ *  where it has one, drawn inside the rectangle's edge */
 export type DrawnBox = {
   x0: number
   y0: number
   x1: number
   y1: number
+  base: number
   fill?: number
   rule?: [thickness: number, colour: number]
 }
@@ -347,6 +349,7 @@ export function displayBoxes(L: Layout, page: number, m: FitMeasure): DrawnBox[]
         y0: line.baseline - r.down,
         x1: x1 + b.right * r.last,
         y1: line.baseline + r.up,
+        base: line.baseline,
         ...(b.fill !== undefined ? { fill: b.fill } : {}),
         ...(b.rule ? { rule: [b.rule[0] * size, b.rule[1]] as [number, number] } : {}),
       })
