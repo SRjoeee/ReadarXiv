@@ -1188,7 +1188,8 @@ const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 's
 export function groupBoxes(w: Work, claims: Claims): void {
   const { gA, pageA, inkA, paintedA, paintsA, m } = w.ix
   const { members, units } = w
-  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state)
+  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state; a page's set kept once
+  // asked for, so that a box claimed below on a page no member held one on is held for the next member's groups)
   let held: Map<number, Set<number>> | null = null
   const heldOf = (p: number): Set<number> => {
     if (!held) {
@@ -1202,7 +1203,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
         for (const l of x.elBoxes.values()) add(l)
       }
     }
-    return held.get(p) ?? new Set()
+    return held.get(p) ?? held.set(p, new Set()).get(p)!
   }
   for (const mem of members) {
     const unit = mem.unit >= 0 ? units[mem.unit]! : null

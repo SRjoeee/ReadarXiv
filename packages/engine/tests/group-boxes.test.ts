@@ -425,3 +425,63 @@ describe('a fill behind a group’s text whose edge TeX’s font ligates: round 
     expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
   })
 })
+
+describe('a box one member’s group holds is no other’s: round fb3', () => {
+  // (two units on one page, no box any member holds before groupBoxes reads it: line 1 "In a red", its "red" glyphs 5..7 at
+  // x 102..120, ink 698..707; line 2 "red word" set from x 102 on the baseline 688, its "red" glyphs 8..10, ink 686..695. Each
+  // "red" a frame of four black rules 0.4 thick, and the two frames one rule apart: the rule between the lines (box 3, at
+  // y 696..696.4) is the bottom of the first frame and the top of the second, painted between glyph 7 and glyph 8, after the
+  // first group's text and before the second's, the one box both groups' windows hold (painted between the glyph before a
+  // group's first and the glyph after its last). Boxes: 0, 1 the first frame's left and top, before its text; 2 its right,
+  // before its last glyph; 3 the shared rule; 4 the second frame's left, after its first glyph; 5, 6 its right and bottom,
+  // after its text: no other box of either window touches the other's frame)
+  const t = 0.4
+  const boxes: Box[] = [
+    [5, 0, 98.6, 696, 98.6 + t, 710.4],
+    [5, 0, 98.6, 710.4 - t, 123.4, 710.4],
+    [7, 0, 123.4 - t, 696, 123.4, 710.4],
+    [8, 0, 98.6, 696, 123.4, 696 + t],
+    [9, 0, 98.6, 682, 98.6 + t, 696 + t],
+    [11, 0, 123.4 - t, 682, 123.4, 696 + t],
+    [11, 0, 98.6, 682, 123.4, 682 + t],
+  ]
+  const framed = (before: string, after: string): Piece[] => [
+    ...(before ? [text(before)] : []),
+    { t: 'span', id: '0', style: 'colour', open: '\\fbox{', close: '}', content: [text('red')] },
+    ...(after ? [text(after)] : []),
+  ]
+  it('the rule the first group’s frame claimed is not claimed again by the second’s, which has no frame without it', () => {
+    const page = (): Doc => docOf([{ lines: ['In a red', { text: 'red word', x: 102 }], boxes }])
+    const B = page()
+    const A = page()
+    const units = [framed('In a ', ''), framed('', ' word')].map(
+      (content) =>
+        ({ id: unitId('para', content), kind: 'para', content, spans: [['0', { cmd: 'fbox' }]] }) as InstrumentUnit,
+    )
+    const ins: Instrument = {
+      ink: B,
+      units,
+      glyphs: B.pages.map((pg) => {
+        const O = ownersOf(pg.glyphs.length)
+        pg.glyphs.forEach((_, j) => {
+          O.unit[j] = j < 8 ? 0 : 1
+          O.role[j] = ROLE.text
+        })
+        return O
+      }),
+      boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
+      turned: [],
+      tex: {},
+      made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
+    }
+    const black = new Map([0, 1, 2, 3, 4, 5, 6].map((b): [number, BoxPaint] => [b, { colour: 0 }]))
+    const L = locate(ins, A, align(B, A), { frames: [[]], paints: [black] })
+    const [first, second] = [L.members.find((m) => m.unit === 0)!, L.members.find((m) => m.unit === 1)!]
+    expect(first.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 4, pad: [3.4, 2], rule: [0.4, 0] }],
+    ])
+    for (const b of [0, 1, 2, 3]) expect(first.textBoxes).toContainEqual([1, b])
+    expect(second.textBoxes).not.toContainEqual([1, 3])
+    expect(second.spanBoxes).toBeUndefined()
+  })
+})
