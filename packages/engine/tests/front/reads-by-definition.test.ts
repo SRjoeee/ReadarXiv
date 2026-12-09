@@ -264,3 +264,14 @@ describe('the review of round fb2: what a body gives its last call, and how ofte
     expect(holding(unitsOf(twice, 'We read \\once{the cache is cleared} here.'), 'cache')).toEqual([])
   })
 })
+
+describe('the cloud review of round fb2: the last call is the last one at the body’s top level', () => {
+  const complete = (def: string) => completeMacros([{ text: def }]).map(([n]) => n)
+  it('a call inside the bracket of a command the table does not count says nothing of what the body reads on', () => {
+    // (`\prefcite{key}`: \cite takes its key from after the body; \mbox{see} is its optional argument's, complete or not)
+    expect(complete('\\newcommand{\\prefcite}{\\cite[\\mbox{see}]}')).toEqual([])
+    expect(complete('\\def\\prefcite{\\cite[\\mbox{see}]}')).toEqual([])
+    // (a counted call at the top level after it still ends the body)
+    expect(complete('\\def\\seebox{\\cite[x]{key}\\mbox{see}}')).toEqual(['seebox'])
+  })
+})

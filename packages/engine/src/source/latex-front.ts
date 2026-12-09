@@ -3811,6 +3811,30 @@ const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments
  * bracket)
  */
 function lastCall(t: string, counts: (name: string) => number | null) {
+  /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
+   *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
+  const bracketsAfter = (s: string, i: number): number => {
+    let at = i
+    for (;;) {
+      let q = at
+      while (q < s.length && /\s/.test(s[q]!)) q++
+      if (s[q] !== '[') return at
+      let e = -1
+      for (let j = q + 1; j < s.length; j++) {
+        if (s[j] === '\\') j++
+        else if (s[j] === '{') {
+          const g = matchGroup(s, j)
+          if (g < 0) return at
+          j = g - 1
+        } else if (s[j] === ']') {
+          e = j + 1
+          break
+        }
+      }
+      if (e < 0) return at
+      at = e
+    }
+  }
   let last: { n: number | null; complete: boolean } | null = null
   for (let i = 0; i < t.length; ) {
     if (t[i] === '{') {
@@ -3833,6 +3857,10 @@ function lastCall(t: string, counts: (name: string) => number | null) {
       continue
     }
     const n = counts(name)
+    // (a command the table does not count: a bracket after it (its optional argument, `\\cite[\\mbox{see}]`) is that command's
+    // argument, and a call inside it no call at the body's top level: it says nothing of what the body reads on, and the body
+    // that ends in the bracket is judged by readsOn's guard on a trailing bracket)
+    if (n === null) i = bracketsAfter(t, i)
     let k = 0,
       parameter = false
     for (; n !== null && k < n; k++) {

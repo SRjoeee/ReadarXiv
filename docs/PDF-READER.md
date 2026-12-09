@@ -8787,7 +8787,10 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   counted command before it, each argument a group or one token as TeX takes it; all its arguments inside the body, it reads
   nothing on, some past the end, it reads on. A parameter standing unbraced among them is as many tokens as the call's argument
   (`\def\size#1{\@setfontsize#1\f@size}` called `\size{\small}{12pt}` takes its third from after the call): such a call is not
-  known to have them all; and a command TeX does not run (`\string\mbox\textbf`: `\mbox` is printed) is no call. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  known to have them all; a command TeX does not run (`\string\mbox\textbf`: `\mbox` is printed) is no call; and a call inside
+  the bracket after a command the counts do not give (its optional argument, `\cite[\mbox{see}]`) is that command's argument, no
+  call at the body's top level: `\newcommand{\prefcite}{\cite[\mbox{see}]}` reads `\cite`'s key from after the call, and the
+  body that ends in the bracket reads on by the trailing bracket's rule. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
   paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
   read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
   two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated
