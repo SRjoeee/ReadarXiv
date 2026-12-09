@@ -8857,6 +8857,21 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   keywords, which its class stores after a `\par` (now units of the source); by the companion 6 (a class's corresponding author,
   a `\blfootnote`, an unmarked or an IEEE note: a footnote unit each where a pair was); by the empty group 4, an empty pair gone
   and the words the same. The four JINST and JHEP papers keep their author's note as its own footnote unit, unchanged.
+- **A parameter TeX sets only in math is no prose** (`paramUse`; the lead's ruling of round fb3, 2026-12-10): one between
+  `\left` and its `\right` (a `\middle` among them: the delimiters and all between), and a script's base or operand (the group,
+  parameter or command with its arguments right before `_` or `^`, or the operand right after one), as one inside
+  `\ensuremath` is. Read as text, `\left\langle #1 \right\rangle` (2608.02543v1's `\ps`) made the macro a wrapper of prose, and
+  its calls in the paper's equation environment, which the reader reads as text (a paper's environment handing its body to
+  `equation`: the reader's fault, not this rule's), put more of a formula's letters in a unit. No table of the engine stated
+  either: the role table types `\left`'s delimiter alone, and the formulas the walk knows are environments and math shifts.
+  The script part reads nothing in a paper where `_` or `^` is no script (`scriptsOf`): one that loads the underscore package,
+  or gives either another code at a file's top level (`changesScripts`; a code set to its own, natbib's ``\catcode`\_=8``, a
+  character `^^M` names, a code given inside a group or a definition, hyperref's and REVTeX's URL sanitizers, and a code read
+  are none). An escaped `\_` is a command and stays text. Measured (the source reader over the round's 792 papers with a
+  source, 0 failed, the reading without the rule in the same process): one paper's units move, 2608.02543v1's 237 to 236, 20
+  for 19, the letters inside its displays' `\ps` calls no text of theirs; 2 papers keep the script part off (the underscore
+  package), where a first reading of every `\catcode` of the two had taken 56 more (all restores, `^^` names, grouped
+  sanitizers and reads), and with them read as scripts no unit of the 56 moves.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

@@ -2643,6 +2643,79 @@ function readOnParams(s: string, e: number, to: number, use: ParamUse) {
     } else if (s[k] === '#' && /\d/.test(s[k + 1] ?? '')) use.other.add(Number(s[++k]))
   }
 }
+/** whether TeX reads `_` and `^` as scripts in the paper read (scriptsOf), for the time a project is read; else true */
+let scripts = true
+/** whether the paper keeps `_` and `^` TeX's scripts: not where it loads the underscore package (which makes `_` a character
+ *  in text) or gives either another category code (changesScripts) */
+function scriptsOf(texts: readonly string[], packages: KeySet<string>): boolean {
+  return !packages.has('underscore') && !texts.some(changesScripts)
+}
+/** a \\catcode of `_` or `^` given a value: by its character (`\\catcode\`\\_`, not `^^M`'s: a character TeX names by `^^`)
+ *  or its code (95, 94, "5F, "5E, '137, '136), then the value, a number or `\\active` (a \\catcode with neither after it is a
+ *  code read, `\\chardef\\x=\\catcode94`) */
+const CATCODE_SCRIPT =
+  /\\catcode\s*(?:`\\?([_^])(?!\^)|(95|94|"5[EF]|'13[67])(?!\d))\s*(?:=\s*)?(\d+|\\active(?![A-Za-z@]))/g
+/** whether a file gives `_` or `^` another category code than its script's (8, 7) where the rest of the paper reads it: at
+ *  its top level, a code given inside a group (braces, `\\begingroup`, `\\bgroup`) being that group's (REVTeX's URL sanitizer
+ *  in a paper's .bbl, `\\catcode \`\\_12` for the link alone; hyperref's own in a class); natbib's `\\catcode\`\\_=8` sets the
+ *  code it has */
+function changesScripts(text: string): boolean {
+  const t = uncommented(text)
+  for (const m of t.matchAll(CATCODE_SCRIPT)) {
+    const under = m[1] ? m[1] === '_' : /^(?:95|"5F|'137)$/.test(m[2] ?? '')
+    const code = m[3]!.startsWith('\\') ? 13 : Number(m[3])
+    if (code === (under ? 8 : 7)) continue
+    if (groupsAt(t, m.index) > 0) continue
+    return true
+  }
+  return false
+}
+/** how many groups are open at s[k], from the text's start: braces (an escaped one none), `\\begingroup`, `\\bgroup` */
+function groupsAt(s: string, k: number): number {
+  let d = 0
+  for (let i = 0; i < k; i++) {
+    const c = s[i]
+    if (c === '{') d++
+    else if (c === '}') d = Math.max(0, d - 1)
+    else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'begingroup' || name === 'bgroup') d++
+      else if (name === 'endgroup' || name === 'egroup') d = Math.max(0, d - 1)
+      i = end - 1
+    }
+  }
+  return d
+}
+/** whether a script, `_` or `^`, follows at s[k] (white space before it skipped): what stands right before it is its base, set
+ *  in math (where the paper keeps them scripts) */
+function scriptAt(s: string, k: number, to: number): boolean {
+  if (!scripts) return false
+  const j = skipSpaces(s, k)
+  return j < to && (s[j] === '_' || s[j] === '^')
+}
+/** past the `\\right` that closes a `\\left` whose name ends at `from`, and its delimiter (a `\\left` inside it closed first;
+ *  groups passed over whole, comments out), or `to` where none does before it */
+function rightOf(s: string, from: number, to: number): number {
+  let open = 0
+  for (let i = from; i < to; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '{') {
+      const e = matchGroup(s, i)
+      if (e < 0 || e > to) return to
+      i = e - 1
+    } else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'left') open++
+      else if (name === 'right' && open-- === 0) {
+        const k = skipSpaces(s, end)
+        return Math.min(to, s[k] === '\\' ? commandAt(s, k).end : k + 1)
+      }
+      i = end - 1
+    }
+  }
+  return to
+}
 /**
  * Where a macro body sets its parameters: `text` those it typesets as prose — bare, in a group, in \\textbf and the
  * like, in the content of a box — and `other` those it hands to anything else: \\label, \\ref, a width, math. What it puts
@@ -2666,7 +2739,8 @@ function paramUse(
     if (c === '#') {
       if (/\d/.test(s[i + 1] ?? '')) {
         const n = Number(s[i + 1])
-        if (textual) {
+        // (a script's base, `#1^{\\!*}`: set in math)
+        if (textual && !scriptAt(s, i + 2, to)) {
           use.text.add(n)
           ;(storing ? use.stored : use.typeset).add(n)
         } else use.other.add(n)
@@ -2690,8 +2764,28 @@ function paramUse(
         i++
         continue
       }
-      paramUse(s, i + 1, e - 1, textual, use, storing)
+      paramUse(s, i + 1, e - 1, textual && !scriptAt(s, e, to), use, storing)
       i = e
+      continue
+    }
+    // (a script's operand, the group or token right after `_` or `^`, a command with the arguments it takes: set in math)
+    if ((c === '_' || c === '^') && scripts) {
+      const k = skipSpaces(s, i + 1)
+      const op = s[k] === '\\' ? commandAt(s, k) : null
+      const e =
+        s[k] === '{'
+          ? matchGroup(s, k)
+          : s[k] === '#' && /\d/.test(s[k + 1] ?? '')
+            ? k + 2
+            : op
+              ? takesNone(op.name)
+                ? op.end
+                : commandArgs(s, op.end, op.name, to).end
+              : k + 1
+      if (e > k && e <= to) {
+        paramUse(s, k, e, false, use, storing)
+        i = e
+      } else i++
       continue
     }
     if (c !== '\\') {
@@ -2699,6 +2793,13 @@ function paramUse(
       continue
     }
     const { name, end } = commandAt(s, i)
+    // (TeX's `\left … \right`, a `\middle` among them: set only in math, its delimiters and all between)
+    if (name === 'left') {
+      const e = rightOf(s, end, to)
+      paramUse(s, end, e, false, use, storing)
+      i = e
+      continue
+    }
     // (a body's parameter is its call's text only where TeX sets it so on every run (PDF-READER §18.73): in a conditional, one
     // every branch sets alike (mergeBranches), its test's operands handed to the test; anything else of a conditional's, of a
     // test that takes its branches as arguments (no \fi: to its group's end) and of a loop's body (set as often as it runs) no
@@ -2796,7 +2897,13 @@ function paramUse(
     // (a note command's text is the note's, a unit of its own where the call stands as the direct call's: no prose of the body's,
     // but its `note`, the companion of §18.73's reading of a command by its definition)
     const noteArg = isNoteCommand(name) ? (name === 'footnotetext' ? reqs.at(-1) : reqs[0]) : undefined
+    // (the call's last group, where a script follows it, is the script's base: `\\ps{#1}_{\\rho}`, set in math)
+    const based = args.at(-1)?.end === e && scriptAt(s, e, to) ? args.at(-1) : undefined
     for (const a of args) {
+      if (a === based) {
+        paramUse(s, a.start + 1, a.end - 1, false, use, storing)
+        continue
+      }
       if (a === noteArg && textual && !stored) {
         const inner = throughBoxes(paramUse(s, a.start + 1, a.end - 1, true, freshUse(), storing))
         for (const n of inner.text) use.note.set(n, name)
@@ -9014,10 +9121,15 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     outerDecoders = decoders,
     outerWalking = walking,
     outerDefinitions = ownDefinitions,
-    outerJudged = ownJudged
+    outerJudged = ownJudged,
+    outerScripts = scripts
   paper = paperOf(own.map((x) => x.text))
   ownDefinitions = ownDefinitionsOf(own.map((x) => x.text))
   ownJudged = new Map()
+  scripts = scriptsOf(
+    own.map((x) => x.text),
+    paper.packages,
+  )
   // (the job's .bbl, which \\bibliography reads, decoded as the package's own TeX is: BibTeX writes it in the .bib's bytes, the
   // encoding the paper declares; it is read as none of the package's own files otherwise)
   const mainRel = [normalizePath(main), normalizePath(`${main}.tex`)].find((f) => fsys.read(f)),
@@ -9031,6 +9143,7 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     walking = outerWalking
     ownDefinitions = outerDefinitions
     ownJudged = outerJudged
+    scripts = outerScripts
   }
 }
 /** each of the package's files that is not UTF-8, by its normalized name, with its decoding (INPUT_ENCODINGS): the one the
