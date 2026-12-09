@@ -3,7 +3,7 @@
  "pipeline": "18",
  "layout": {
   "schema": 6,
-  "version": "52"
+  "version": "53"
  },
  "compileImage": {
   "texlive": "texlive/texlive@sha256:7056390eac37715fd3e01875037ceb4016cb17d44c611f7bbbfa7a012007979f",
@@ -23,8 +23,8 @@
    "fmtutil": "r77314"
   }
  },
- "made": "2026-12-08T17:13:26.984Z",
- "digest": "2624abddf59e387834c3b0a0977d50db53ed928304c7ee5121c820a679ba8617",
+ "made": "2026-12-09T22:26:57.678Z",
+ "digest": "58d3c62de2d5f9669efa3007aa5dcc9f0fae7a13dd178b3fbe6ffaa5209c011a",
  "bucket": "readarxiv-ci",
  "files": [
   {
@@ -527,9 +527,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-de/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-de/base.pdf",
@@ -539,9 +539,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-de/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-de/record.json",
@@ -563,9 +563,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-es/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-es/base.pdf",
@@ -575,9 +575,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-es/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-es/record.json",
@@ -599,9 +599,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-fr/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-fr/base.pdf",
@@ -611,9 +611,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-fr/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-fr/record.json",
@@ -635,9 +635,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ja/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-ja/base.pdf",
@@ -647,9 +647,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ja/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-ja/record.json",
@@ -671,9 +671,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ko/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-ko/base.pdf",
@@ -683,9 +683,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ko/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-ko/record.json",
@@ -707,9 +707,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ru/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-ru/base.pdf",
@@ -719,9 +719,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-ru/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-ru/record.json",
@@ -743,9 +743,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-zh/base.json",
-   "sha256": "2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e",
+   "sha256": "b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d",
    "bytes": 596,
-   "url": "r2://readarxiv-ci/gate-pack/2fa9eb0bbc90246945462d8101dd569d4bc1f35548263f3bc35cb6402780c37e"
+   "url": "r2://readarxiv-ci/gate-pack/b0dc49a9f96681a48d4ed7d124162fdab297b5cfc1c34942e0d2636ade797d4d"
   },
   {
    "path": "fixtures/1512.03385v1-zh/base.pdf",
@@ -755,9 +755,9 @@
   },
   {
    "path": "fixtures/1512.03385v1-zh/layout.json",
-   "sha256": "ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9",
+   "sha256": "2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1",
    "bytes": 137063,
-   "url": "r2://readarxiv-ci/gate-pack/ef5827a0bc2c1abed1cea213dac1579ac9f1079371b932dabbc593a4eb3a69b9"
+   "url": "r2://readarxiv-ci/gate-pack/2a5def07b9b738588e35414680b608772c67362d9a7de2ab79d48f09e4a7d1a1"
   },
   {
    "path": "fixtures/1512.03385v1-zh/record.json",
@@ -779,9 +779,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-de/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-de/base.pdf",
@@ -791,9 +791,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-de/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-de/record.json",
@@ -815,9 +815,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-es/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-es/base.pdf",
@@ -827,9 +827,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-es/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-es/record.json",
@@ -851,9 +851,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-fr/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-fr/base.pdf",
@@ -863,9 +863,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-fr/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-fr/record.json",
@@ -887,9 +887,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ja/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-ja/base.pdf",
@@ -899,9 +899,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ja/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-ja/record.json",
@@ -923,9 +923,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ko/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-ko/base.pdf",
@@ -935,9 +935,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ko/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-ko/record.json",
@@ -959,9 +959,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ru/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-ru/base.pdf",
@@ -971,9 +971,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-ru/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-ru/record.json",
@@ -995,9 +995,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-zh/base.json",
-   "sha256": "a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb",
+   "sha256": "bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410",
    "bytes": 616,
-   "url": "r2://readarxiv-ci/gate-pack/a934ea14c52b0df412e9e8635636b33c305adabaf454aedc7d0a0efccc5331fb"
+   "url": "r2://readarxiv-ci/gate-pack/bcba9d0ca7041027e4c4d4721d3528f5d4d2391dc0e59f90fd684c079fb7b410"
   },
   {
    "path": "fixtures/1706.03762v7-zh/base.pdf",
@@ -1007,9 +1007,9 @@
   },
   {
    "path": "fixtures/1706.03762v7-zh/layout.json",
-   "sha256": "5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2",
+   "sha256": "4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad",
    "bytes": 67194,
-   "url": "r2://readarxiv-ci/gate-pack/5eb5c174adaa062db3ebe87677c8bc7759c5b25a2b6aaf28e31e4ecfda5b95b2"
+   "url": "r2://readarxiv-ci/gate-pack/4ac378bc58d129ebbe7b686dab4a33bc3795aa6b9db1983cb99295eebf05afad"
   },
   {
    "path": "fixtures/1706.03762v7-zh/record.json",
@@ -1031,9 +1031,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-de/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-de/base.pdf",
@@ -1043,9 +1043,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-de/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-de/record.json",
@@ -1067,9 +1067,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-es/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-es/base.pdf",
@@ -1079,9 +1079,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-es/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-es/record.json",
@@ -1103,9 +1103,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-fr/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-fr/base.pdf",
@@ -1115,9 +1115,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-fr/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-fr/record.json",
@@ -1139,9 +1139,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ja/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-ja/base.pdf",
@@ -1151,9 +1151,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ja/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-ja/record.json",
@@ -1175,9 +1175,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ko/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-ko/base.pdf",
@@ -1187,9 +1187,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ko/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-ko/record.json",
@@ -1211,9 +1211,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ru/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-ru/base.pdf",
@@ -1223,9 +1223,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-ru/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-ru/record.json",
@@ -1247,9 +1247,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-zh/base.json",
-   "sha256": "a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14",
+   "sha256": "b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8",
    "bytes": 753,
-   "url": "r2://readarxiv-ci/gate-pack/a4a2210b728d7eb8ecc4d98721a924cc0acf83af1e87273c1c6a5a9c4131eb14"
+   "url": "r2://readarxiv-ci/gate-pack/b324c0d8c104931b3fa349a791889e5e908a9e1980b879ab2e45728f69d7d3e8"
   },
   {
    "path": "fixtures/1810.04805v2-zh/base.pdf",
@@ -1259,9 +1259,9 @@
   },
   {
    "path": "fixtures/1810.04805v2-zh/layout.json",
-   "sha256": "9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0",
+   "sha256": "bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec",
    "bytes": 170800,
-   "url": "r2://readarxiv-ci/gate-pack/9d43ff490439171501a095deda3dbe9c3eb98b2e6e45ce04bac86662391377f0"
+   "url": "r2://readarxiv-ci/gate-pack/bd9cbd9bbb230b8e472a1d876057c593a3cb9f0eccafa49db0bd341a27452cec"
   },
   {
    "path": "fixtures/1810.04805v2-zh/record.json",
@@ -1283,9 +1283,9 @@
   },
   {
    "path": "fixtures/2307.16209v1-zh/base.json",
-   "sha256": "ceb4d714ef89c68d7a9d9afde2ab7acc070cb51caaeb908a163e5779a4eedfac",
+   "sha256": "703521a6c136eae6169aefc5066253924224efd67c9f5aa8ffb3e91454996bd0",
    "bytes": 690,
-   "url": "r2://readarxiv-ci/gate-pack/ceb4d714ef89c68d7a9d9afde2ab7acc070cb51caaeb908a163e5779a4eedfac"
+   "url": "r2://readarxiv-ci/gate-pack/703521a6c136eae6169aefc5066253924224efd67c9f5aa8ffb3e91454996bd0"
   },
   {
    "path": "fixtures/2307.16209v1-zh/base.pdf",
@@ -1295,9 +1295,9 @@
   },
   {
    "path": "fixtures/2307.16209v1-zh/layout.json",
-   "sha256": "c8fa57468ba8c850e75cd511d0acd3543510185e41980193e822ebc6c45d4faf",
+   "sha256": "45d99496601c7053100b164784acf16548e88bc51174142d93acfe559ca4248a",
    "bytes": 589482,
-   "url": "r2://readarxiv-ci/gate-pack/c8fa57468ba8c850e75cd511d0acd3543510185e41980193e822ebc6c45d4faf"
+   "url": "r2://readarxiv-ci/gate-pack/45d99496601c7053100b164784acf16548e88bc51174142d93acfe559ca4248a"
   },
   {
    "path": "fixtures/2307.16209v1-zh/record.json",
@@ -1319,9 +1319,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-de/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-de/base.pdf",
@@ -1331,9 +1331,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-de/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-de/record.json",
@@ -1355,9 +1355,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-es/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-es/base.pdf",
@@ -1367,9 +1367,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-es/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-es/record.json",
@@ -1391,9 +1391,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-fr/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-fr/base.pdf",
@@ -1403,9 +1403,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-fr/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-fr/record.json",
@@ -1427,9 +1427,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ja/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-ja/base.pdf",
@@ -1439,9 +1439,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ja/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-ja/record.json",
@@ -1463,9 +1463,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ko/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-ko/base.pdf",
@@ -1475,9 +1475,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ko/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-ko/record.json",
@@ -1499,9 +1499,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ru/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-ru/base.pdf",
@@ -1511,9 +1511,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-ru/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-ru/record.json",
@@ -1535,9 +1535,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-zh/base.json",
-   "sha256": "a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9",
+   "sha256": "d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9",
    "bytes": 538,
-   "url": "r2://readarxiv-ci/gate-pack/a2e3a83532bdc4235da87717e251845bd69fe3219f8e511a40341c53f3a5f9a9"
+   "url": "r2://readarxiv-ci/gate-pack/d95376dabbdd97d29e5d79a4b934af5f9e718400a571a3e0297fe2a37a3acee9"
   },
   {
    "path": "fixtures/2608.04322v1-zh/base.pdf",
@@ -1547,9 +1547,9 @@
   },
   {
    "path": "fixtures/2608.04322v1-zh/layout.json",
-   "sha256": "f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072",
+   "sha256": "2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f",
    "bytes": 175944,
-   "url": "r2://readarxiv-ci/gate-pack/f2d30580116f770c08eecb8bf71933dd6a6b4c31f3647f1b68012d6b03f2a072"
+   "url": "r2://readarxiv-ci/gate-pack/2d28e5beea8001b81b9ab74a9625004421b8ab5b0725ffb47c4c912abe67647f"
   },
   {
    "path": "fixtures/2608.04322v1-zh/record.json",
@@ -1571,9 +1571,9 @@
   },
   {
    "path": "fixtures/2608.16117v1-de/base.json",
-   "sha256": "ceeb2597f8c8dc0ddda7ce1932796c4abd66673fd135aa837269a5831a5cebcf",
+   "sha256": "3ca3e534f2a11c1d619a85dd72e1d76d4ed6eae7e0b076dc2d2e8b352ae9c63b",
    "bytes": 595,
-   "url": "r2://readarxiv-ci/gate-pack/ceeb2597f8c8dc0ddda7ce1932796c4abd66673fd135aa837269a5831a5cebcf"
+   "url": "r2://readarxiv-ci/gate-pack/3ca3e534f2a11c1d619a85dd72e1d76d4ed6eae7e0b076dc2d2e8b352ae9c63b"
   },
   {
    "path": "fixtures/2608.16117v1-de/base.pdf",
@@ -1583,9 +1583,9 @@
   },
   {
    "path": "fixtures/2608.16117v1-de/layout.json",
-   "sha256": "c3f69ca955dd1bec48df17f63143afcca6054a8327e706838d3ef5837c0cf80c",
+   "sha256": "81b46b650dd2990fb2ffe9fd547eb1507997fcf5208b3b467006d0a579e4ccb2",
    "bytes": 172094,
-   "url": "r2://readarxiv-ci/gate-pack/c3f69ca955dd1bec48df17f63143afcca6054a8327e706838d3ef5837c0cf80c"
+   "url": "r2://readarxiv-ci/gate-pack/81b46b650dd2990fb2ffe9fd547eb1507997fcf5208b3b467006d0a579e4ccb2"
   },
   {
    "path": "fixtures/2608.16117v1-de/record.json",
@@ -1607,9 +1607,9 @@
   },
   {
    "path": "fixtures/2608.16117v1-zh/base.json",
-   "sha256": "ceeb2597f8c8dc0ddda7ce1932796c4abd66673fd135aa837269a5831a5cebcf",
+   "sha256": "3ca3e534f2a11c1d619a85dd72e1d76d4ed6eae7e0b076dc2d2e8b352ae9c63b",
    "bytes": 595,
-   "url": "r2://readarxiv-ci/gate-pack/ceeb2597f8c8dc0ddda7ce1932796c4abd66673fd135aa837269a5831a5cebcf"
+   "url": "r2://readarxiv-ci/gate-pack/3ca3e534f2a11c1d619a85dd72e1d76d4ed6eae7e0b076dc2d2e8b352ae9c63b"
   },
   {
    "path": "fixtures/2608.16117v1-zh/base.pdf",
@@ -1619,9 +1619,9 @@
   },
   {
    "path": "fixtures/2608.16117v1-zh/layout.json",
-   "sha256": "c3f69ca955dd1bec48df17f63143afcca6054a8327e706838d3ef5837c0cf80c",
+   "sha256": "81b46b650dd2990fb2ffe9fd547eb1507997fcf5208b3b467006d0a579e4ccb2",
    "bytes": 172094,
-   "url": "r2://readarxiv-ci/gate-pack/c3f69ca955dd1bec48df17f63143afcca6054a8327e706838d3ef5837c0cf80c"
+   "url": "r2://readarxiv-ci/gate-pack/81b46b650dd2990fb2ffe9fd547eb1507997fcf5208b3b467006d0a579e4ccb2"
   },
   {
    "path": "fixtures/2608.16117v1-zh/record.json",
@@ -1643,9 +1643,9 @@
   },
   {
    "path": "fixtures/2609.26457v1-zh/base.json",
-   "sha256": "c43a5cf33796f905b41cea0502cef168767600607d4f8cb436419fc9860f4848",
+   "sha256": "3aaa50d7c959d91e42befc5d0cfedb9f27dbb4270d1d87ae317a2818261790dc",
    "bytes": 2875,
-   "url": "r2://readarxiv-ci/gate-pack/c43a5cf33796f905b41cea0502cef168767600607d4f8cb436419fc9860f4848"
+   "url": "r2://readarxiv-ci/gate-pack/3aaa50d7c959d91e42befc5d0cfedb9f27dbb4270d1d87ae317a2818261790dc"
   },
   {
    "path": "fixtures/2609.26457v1-zh/base.pdf",
@@ -1655,9 +1655,9 @@
   },
   {
    "path": "fixtures/2609.26457v1-zh/layout.json",
-   "sha256": "d83269544bd4bd3ab064c80f8c55ce25f59a929e018d3ee5aab729b57ee8f3f5",
+   "sha256": "15685e18863e71d92daf25f69d8c3a6481050b77070a35c9c93a4b73e53b9e3b",
    "bytes": 162610,
-   "url": "r2://readarxiv-ci/gate-pack/d83269544bd4bd3ab064c80f8c55ce25f59a929e018d3ee5aab729b57ee8f3f5"
+   "url": "r2://readarxiv-ci/gate-pack/15685e18863e71d92daf25f69d8c3a6481050b77070a35c9c93a4b73e53b9e3b"
   },
   {
    "path": "fixtures/2609.26457v1-zh/record.json",
