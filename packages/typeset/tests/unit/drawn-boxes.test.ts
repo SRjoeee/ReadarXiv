@@ -37,16 +37,16 @@ const unit = (venue: SpanAt): Placed => ({
   els: [],
   spans: [['3', venue]],
 })
-const part = (m: Placed): Part => ({
+const part = (m: Placed, paper: Record<string, unknown> = {}): Part => ({
   format: 1,
   page: 1,
-  paper: { faces: { fonts: [['NimbusRomNo9L-Regu', 100]] }, bases: 1 },
+  paper: { faces: { fonts: [['NimbusRomNo9L-Regu', 100]] }, bases: 1, ...paper } as Part['paper'],
   flows: [[m]],
 })
-const lay = (m: Placed, c: Content, to: string): Laid => {
+const lay = (m: Placed, c: Content, to: string, paper: Record<string, unknown> = {}): Laid => {
   const r: Row = { id, ok: true, by: 'test', content: c }
   const rows: Rows = { get: (k) => (k === id ? r : undefined), done: true }
-  const laid = layPage(part(m), rows, rulesFor(to), metrics).members[0]!
+  const laid = layPage(part(m, paper), rows, rulesFor(to), metrics).members[0]!
   expect(laid.state).toBe('laid')
   return laid
 }
@@ -247,5 +247,26 @@ describe('a group’s box drawn round its translation: the review of round fb2',
     const [b] = laid.boxes!
     expect(b!.y1 - y).toBeGreaterThanOrEqual(12 * scale + 3 * scale - 0.001)
     expect(y - b!.y0).toBeGreaterThanOrEqual(8 * scale + 3 * scale - 0.001)
+  })
+})
+
+describe('a group’s box drawn round its translation: the cloud review of round fb2', () => {
+  const FRAME = {
+    left: 3.4,
+    right: 3.4,
+    up: 10.4,
+    down: 5.4,
+    pad: [3.4, 3.4] as [number, number],
+    rule: [0.4, 0] as [number, number],
+  }
+  it('a boxed word that fits its empty line bare and not with its sides: cut, never set whole past the line’s end', () => {
+    // (39 letters of 5 at 10 pt: 195 of the line's 200, 201.8 with the frame's 3.4 a side)
+    const long: Content = [
+      { t: 'text', s: 'In ' },
+      { t: 'span', id: '3', content: [{ t: 'text', s: 'a'.repeat(39) }] },
+    ]
+    const laid = lay(unit({ cmd: 'fbox', box: FRAME }), long, 'de')
+    for (const b of laid.boxes ?? []) expect(r3(b.x1)).toBeLessThanOrEqual(260)
+    for (const r of runsOf(laid)) expect(r3(r.x + em(r.size, r.s))).toBeLessThanOrEqual(260)
   })
 })

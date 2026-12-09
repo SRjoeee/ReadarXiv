@@ -966,7 +966,9 @@ function breakLines(
         continue
       }
       if (!line.items.length) {
-        // nothing on the line yet, and the group is longer than it: cut by characters (a URL, a long formula word)
+        // nothing on the line yet, and the group is longer than it: cut by characters (a URL, a long formula word). A token is
+        // cut where it is wider than the line with its boxed piece's sides, the width the fit's budget holds it at (`fits`,
+        // groupOf): one that fits bare and not with its box's room was set whole, its frame past the line's end
         if (tokens[i + 1]?.cont) {
           // (a word of small capitals the layer draws, cut into runs of one case, `cont`: as many of its characters as the line
           // holds, across its runs, as a word of one token is cut below; never its first run alone on a line of its own)
@@ -1044,7 +1046,11 @@ function breakLines(
           }
           line.x += used
           i = q
-        } else if (t0.s && graphemesOf(t0.s).length > 1 && tokW(t0, f, st, scale) > cap) {
+        } else if (
+          t0.s &&
+          graphemesOf(t0.s).length > 1 &&
+          tokW(t0, f, st, scale) + sidesW({ sides: sidesOf(t0, true) }) > cap
+        ) {
           const chars = graphemesOf(t0.s)
           let k = 0,
             used = 0
@@ -1082,7 +1088,7 @@ function breakLines(
           })
         } else if (
           t0.crop?.breaks?.length &&
-          tokW(t0, f, st, scale) > cap &&
+          tokW(t0, f, st, scale) + sidesW({ sides: sidesOf(t0, true) }) > cap &&
           urlCut(t0, cap - sidesW({ sides: sidesOf(t0, true) }), scale, true)
         ) {
           // (a URL longer than the line by itself: cut at the last of its break points that fits, else at its first; a boxed

@@ -12297,7 +12297,9 @@ set it, over other translated words.
   box as the line's last) takes over that piece's room after it. So the frame stands between its neighbours and inside the
   measure: before, the box's padding was added at the drawing, after the line was broken, and a framed ideograph between two
   others at 10 pt drew its sides inside both neighbours' slots, a piece broken at a line's end ran past the measure. A closing mark at a
-  piece's end hangs no blank half past the line (the box's side stands after it).
+  piece's end hangs no blank half past the line (the box's side stands after it). A token alone on its line is cut where it is
+  wider than the line with its piece's sides, the width the fit's budget holds it at (the cloud review of round fb2): a word
+  that fits bare and not with its box's room was set whole, its frame past the line's end.
 - **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
   `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
   its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them), up and down
