@@ -281,17 +281,14 @@ describe('the cloud review of round fb2: the last call is the last one at the bo
     expect(holding(us, 'standard').map(words)).toEqual(['We use the standard method here.'])
   })
   it('a body of half-open intervals is read in time linear in its length (an unmatched bracket scanned once)', () => {
+    // (32,000 intervals, one a line: read once, a few hundredths of a second; scanned again from each unmatched bracket to the
+    // body's end, about twenty seconds. One time against a bound far from both, not a ratio of two times of a few
+    // milliseconds, which moves with the load of the machine running the suite)
     const body = (n: number) => Array.from({ length: n }, () => '$\\left[0,1\\right)$').join('\n')
-    const time = (n: number) => {
-      const b = body(n),
-        t0 = performance.now()
-      readsOn(b)
-      return performance.now() - t0
-    }
-    time(500)
-    const small = Math.min(time(4000), time(4000)),
-      large = Math.min(time(16000), time(16000))
-    // (four times the body: linear asks about four times the time; the rescan asked sixteen)
-    expect(large / Math.max(small, 0.5)).toBeLessThan(8)
+    readsOn(body(500))
+    const b = body(32000),
+      t0 = performance.now()
+    readsOn(b)
+    expect(performance.now() - t0).toBeLessThan(1000)
   })
 })
