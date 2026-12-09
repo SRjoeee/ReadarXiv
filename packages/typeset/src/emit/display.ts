@@ -4,7 +4,8 @@
 // the item's, scaled by the line's scale). The SVG markup and the device pixels are the painter's; this is what they draw,
 // in PDF units on A.
 import { type Face, relOf, type TRules, type Token } from '../breaker/tokens.ts'
-import { fontString } from '../breaker/measure.ts'
+import { boxRuns } from '../breaker/break.ts'
+import { type FitMeasure, fontString } from '../breaker/measure.ts'
 import { charsOf, clustersOf } from '../breaker/script.ts'
 import type { FitState, LaidItem, LaidLine, Layout } from '../fit/types.ts'
 import type { FaceId, Item } from '../types.ts'
@@ -43,7 +44,8 @@ const clusterToken = (t: Token): boolean =>
 
 /**
  * A laid line's runs in order: single CJK characters of one face share a run, each at its own place; a word
- * flows in its face from its own place with the words glued to it; a space is copied with the text before it; the line's last
+ * flows in its face from its own place with the words glued to it (never across a boxed group's side, LaidItem.sides: the room
+ * the breaker reserved there is the box's); a space is copied with the text before it; the line's last
  * Latin word, and a word explicit glue of a space's width or more follows, copy a space after them; a crop is a run of its own
  */
 export function lineRuns(line: LaidLine, L: Layout): LineRun[] {
@@ -108,6 +110,8 @@ export function lineRuns(line: LaidLine, L: Layout): LineRun[] {
         !prev?.t.space &&
         !prev?.t.kern &&
         !prev?.kern &&
+        !prev?.sides?.[1] &&
+        !it.sides?.[0] &&
         prev?.t.cls === t.cls &&
         !t.brk &&
         !clusterToken(t) &&
@@ -296,6 +300,61 @@ export function displayLines(L: Layout, page: number): DisplayLine[] {
   return out
 }
 
+/** a group's box drawn round its translation's run on a line: its outer rectangle on the page (PDF units, y up), its fill
+ *  (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one, drawn inside
+ *  the rectangle's edge */
+export type DrawnBox = {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  fill?: number
+  rule?: [thickness: number, colour: number]
+}
+
+/**
+ * The fills behind and the frames round a group's text (SpanAt.box: `\colorbox`, `\fcolorbox`, `\fbox`), drawn round its
+ * translation on page `page`: on each laid line, one box per run of the group's items (breaker/break.ts boxRuns). TeX's box is an
+ * `\hbox`, which no line breaks; where the typesetter breaks the run (it is longer than the line), each laid piece is boxed whole
+ * (the lead's ruling A1 of 2026-12-08). Across, from its first item's start less `left` to its last one's end plus `right`: the
+ * room the breaker reserved on the line at the piece's two ends (breaker/break.ts sidesOf), so that the box stands between its
+ * neighbours. Up and down, from the baseline, its run's own ink and TeX's room over and under it, the reach the line's extent
+ * holds (boxRuns: the line under a box taller than the line stands apart by it), apart from the room at its sides (a
+ * fixed-width `\framebox` widens its sides alone). Every length in ems of the size the run is drawn at (`left` at its first
+ * item's, `right` at its last one's, as the breaker reserves them), so that it scales as its text does; `m`, the measures the
+ * layout was laid by. None for a line set along a direction
+ */
+export function displayBoxes(L: Layout, page: number, m: FitMeasure): DrawnBox[] {
+  const out: DrawnBox[] = []
+  for (const line of L.lines) {
+    if (line.page !== page) continue
+    const LS = segOf(line, L)
+    for (const r of boxRuns(line.items, LS.f, LS.scale, m)) {
+      const { b, size } = r
+      let x0 = Number.POSITIVE_INFINITY,
+        x1 = Number.NEGATIVE_INFINITY
+      for (let i = r.from; i <= r.to; i++) {
+        const it = line.items[i]!
+        if (it.x === undefined || it.t.space || (it.t.s !== undefined && !/\S/.test(it.t.s))) continue
+        // (its slot on the line, as the breaker placed it: a mark's shift aside, breaker/place.ts placeItems)
+        const x = it.x - (it.shift ?? 0)
+        x0 = Math.min(x0, x)
+        x1 = Math.max(x1, x + (it.w ?? 0))
+      }
+      if (!(x1 >= x0)) continue
+      out.push({
+        x0: x0 - b.left * size,
+        y0: line.baseline - r.down,
+        x1: x1 + b.right * r.last,
+        y1: line.baseline + r.up,
+        ...(b.fill !== undefined ? { fill: b.fill } : {}),
+        ...(b.rule ? { rule: [b.rule[0] * size, b.rule[1]] as [number, number] } : {}),
+      })
+    }
+  }
+  return out
+}
+
 /** a line drawn under or through a group's translation: its rectangle on the page (PDF units, y up) and its fill (0xRRGGBB;
  *  none: the layer's ink, the PDF's black) */
 export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: number]
@@ -305,7 +364,8 @@ export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: 
  * line, one rectangle per run of the group's items in the line's order (its text, its spaces between them, its elements drawn
  * as crops), from its first item's start to its last one's end, white space at either end aside; at each of the group's offsets
  * below the baseline and thicknesses, in ems of the size the run is drawn at (the line's size, the group's share of it), so
- * that they scale as its text does; in the fill its text names (TeX's rule takes the current colour), else none. None for a
+ * that they scale as its text does; in the colour the part states of them (SpanAt.ruleColour: TeX's rule takes the colour current
+ * where the line's command runs, which a colour set inside it does not change), else in the fill its text names, else none. None for a
  * line set along a direction. TeX's own: ulem.sty draws its line under every line its argument is broken over, and xeCJK's
  * xeCJKfntef.sty sets ulem's commands over CJK text the same way, at the depth ulem reads off the font
  */
@@ -337,7 +397,7 @@ export function displayRules(L: Layout, page: number): DrawnRule[] {
       if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
       const x1 = it.x + (it.w ?? 0)
       if (run) run.x1 = Math.max(run.x1, x1)
-      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: fillOf(t.st?.color) }
+      else run = { r, x0: it.x, x1, size: LF * relOf(t), fill: r.colour ?? fillOf(t.st?.color) }
     }
     end()
   }

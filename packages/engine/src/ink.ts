@@ -117,6 +117,10 @@ export type PageInk = {
   pictures?: InkPoint[]
   figures?: Map<string, Box4>
   unseen?: Set<number>
+  /** with `indices`: the boxes of paths painted so that drawing them again in their colour would not paint them as they are
+   *  (paintsAsIs): a fill not opaque or a pattern's, a stroke alone not opaque and Normal; a rule of a line is never one of them
+   *  (own/own.ts lineRulesOf): the page's ink. Absent where there is none */
+  unrepaintable?: Set<number>
   cut?: Map<number, Box4>
   capped: boolean
   timedOut: boolean
@@ -200,6 +204,17 @@ export interface Shape {
   pattern?: true
   opaque?: true
   colour?: number
+  /** a stroke's own: its colour as the page's operators set it (0xRRGGBB, every space as PDF.js turns it to RGB; none for a
+   *  pattern's or PDF.js's transparent), its width on the page (`hw` is floored for the ink's reading, this is the PDF's; none
+   *  under a transform that scales across and along differently, whose level and upright lines are of two widths), its
+   *  line cap where not butt (PDF's 1 round, 2 projecting square), whether a dash is in force, and whether it covers what was
+   *  painted under it as a fill's `opaque` does (`strokeOpaque`: at a stroking alpha of 1, under no blend mode but Normal and no
+   *  soft mask) */
+  strokeColour?: number
+  strokeOpaque?: true
+  width?: number
+  cap?: number
+  dashed?: true
 }
 /** why a page's ink is not read whole: nothing read, past a cap, past the walk's backstop; null where it is read whole */
 export type Unread = 'rotated' | 'capped' | 'timedOut'
@@ -249,6 +264,11 @@ interface InkState {
   pendingClip: boolean
   lost: boolean
   fill: number
+  /** the stroke colour, 0xRRGGBB (PDF's default black, 0), or NO_FILL for one of no colour (a pattern, PDF.js's transparent) */
+  stroke: number
+  /** the line cap (PDF's 0 butt, 1 round, 2 projecting square) and whether a dash is in force */
+  cap: number
+  dashed: boolean
   form: number
   formId: number
   /** the outermost form painted now (its number, formId's), 0 on the page itself */
@@ -415,6 +435,9 @@ const fresh = (): InkState => ({
   pendingClip: false,
   lost: false,
   fill: 0,
+  stroke: 0,
+  cap: 0,
+  dashed: false,
   form: 0,
   formId: 0,
   topForm: 0,
@@ -431,6 +454,16 @@ const fresh = (): InkState => ({
 /** whether a matrix keeps a rectangle on the page's axes (a scale, a translation, a quarter turn, a mirror) */
 const squareOf = (m: Matrix): boolean =>
   (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9) || (Math.abs(m[0]) < 1e-9 && Math.abs(m[3]) < 1e-9)
+/** whether a matrix scales across and along alike (a uniform scale, turned or mirrored or not: its two columns at a right angle
+ *  and of one length, within the arithmetic's rounding of their size), so that a stroke's one width is its width on the page in
+ *  every direction */
+const similar = (m: Matrix): boolean => {
+  const n = m[0] * m[0] + m[1] * m[1] + m[2] * m[2] + m[3] * m[3]
+  return (
+    Math.abs(m[0] * m[2] + m[1] * m[3]) <= 1e-9 * n &&
+    Math.abs(m[0] * m[0] + m[1] * m[1] - m[2] * m[2] - m[3] * m[3]) <= 1e-9 * n
+  )
+}
 /** whether a path PDF.js gives (constructPath's data: 0 moveTo, 1 lineTo, 2 and 3 curves, 4 closePath) is one rectangle on the
  *  page's axes under matrix `m`: one subpath of four corners, its edges level and upright in turn (0.01 of a unit across) */
 function rectPathOf(m: Matrix, path: unknown): boolean {
@@ -1464,6 +1497,11 @@ export function inkReader(
     setFillRGBColor: FILL_RGB,
     setFillTransparent: FILL_NONE,
     setFillColorN: FILL_N,
+    setStrokeRGBColor: STROKE_RGB,
+    setStrokeTransparent: STROKE_NONE,
+    setStrokeColorN: STROKE_N,
+    setLineCap: LINE_CAP,
+    setDash: DASH,
     setCharWidthAndBounds: D1,
     setCharWidth: D0,
   } = OPS
@@ -1591,6 +1629,13 @@ export function inkReader(
    *  pattern nor PDF.js's transparent; an image by its samples (imageCover) */
   const opaquePaint = (): boolean => fillAlpha() >= 1 && !s.bm && !s.sm && !s.gblend && s.rclip
   const opaqueNow = (): boolean => s.fill !== NO_FILL && opaquePaint()
+  /** a stroke's own: at its own alpha (`CA`) of 1, the rest as opaquePaint, in a colour */
+  const strokeOpaqueNow = (): boolean =>
+    s.stroke !== NO_FILL && strokeAlpha() >= 1 && !s.bm && !s.sm && !s.gblend && s.rclip
+  /** whether a path painted now by `op` is drawn again as it is in one colour: a fill (a fill and a stroke at once by its fill)
+   *  opaque and no pattern's, a stroke alone opaque and Normal; as locate.ts paintsOf reads a shape's `opaque`, `pattern` and
+   *  `strokeOpaque` */
+  const paintsAsIs = (op: unknown): boolean => (FILLS.has(op) ? opaqueNow() && !s.tile : strokeOpaqueNow())
   /** what a Type 3 glyph's procedure paints, once a font and glyph: `d0` where it begins with d0, and where it paints, by the
    *  alpha the text gives it (`fill`, `stroke`: a fill's paint, or a stroke's, under no alpha of its own) or at an alpha its own
    *  ExtGState set above 0 (`lit`), as PDF.js keeps a procedure's alpha entries; a fill's paint is a path filled, a bitmap's mask
@@ -1967,6 +2012,8 @@ export function inkReader(
    *  as they show */
   const unseen = new Set<number>(),
     cut = new Map<number, Box4>()
+  /** PageInk.unrepaintable */
+  const unrepaintable = new Set<number>()
   const covers = coverReading(unseen, step, () => stop)
   let picture = 0,
     shapeNumbers = 0
@@ -2070,6 +2117,17 @@ export function inkReader(
       ...(opaque ? { opaque: true } : {}),
       ...(fill && s.fill !== NO_FILL ? { colour: s.fill } : {}),
       hw: Math.max(0.25, (s.lw / 2) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))),
+      ...(stroke
+        ? {
+            ...(s.stroke !== NO_FILL ? { strokeColour: s.stroke } : {}),
+            ...(strokeOpaqueNow() ? { strokeOpaque: true as const } : {}),
+            // (one width only under a transform that scales across and along alike, turned or mirrored or not: a level and an
+            // upright line of one stroke are of two widths under any other, which one number does not state)
+            ...(similar(m) ? { width: s.lw * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) } : {}),
+            ...(s.cap !== 0 ? { cap: s.cap } : {}),
+            ...(s.dashed ? { dashed: true as const } : {}),
+          }
+        : {}),
     })
   }
   /** showText as the canvas runs it (showText, showType3Text): each glyph's origin, its advance, the line moved on */
@@ -2207,12 +2265,29 @@ export function inkReader(
           s.fill = NO_FILL
           s.tile = fn === FILL_N && a?.[0] === 'TilingPattern'
           break
+        // (the stroke's colour, read as the fill's; its cap and its dash, which tell a rule's true edge (locate/group-boxes.ts))
+        case STROKE_RGB:
+          s.stroke = fillOf(a)
+          break
+        case STROKE_NONE:
+        case STROKE_N:
+          s.stroke = NO_FILL
+          break
+        case LINE_CAP:
+          s.cap = num(a[0])
+          break
+        case DASH:
+          s.dashed = Array.isArray(a[0]) && a[0].some((v) => num(v) > 0)
+          break
         case GSTATE:
           for (const e of gstateOf(a[0])) {
             step(1)
             if (stop) break
             if (!Array.isArray(e)) continue
             if (e[0] === 'LW') s.lw = num(e[1])
+            else if (e[0] === 'LC') s.cap = num(e[1])
+            else if (e[0] === 'D')
+              s.dashed = Array.isArray(e[1]) && Array.isArray(e[1][0]) && e[1][0].some((v: unknown) => num(v) > 0)
             else if (e[0] === 'Font') {
               const font = listOf(e[1])
               if (font) setFont(fontIdOf(font[0]), font[1])
@@ -2359,6 +2434,8 @@ export function inkReader(
               inAnnotation || inMask ? -1 : pathAt,
               turned ? Math.max(FILLS.has(op) ? fillAlpha() : 0, STROKES.has(op) ? strokeAlpha() : 0) : 1,
             )
+            // (a path its paint does not let be drawn again as it is: PageInk.unrepaintable)
+            if (indices && boxes.length > had && !inAnnotation && !inMask && !paintsAsIs(op)) unrepaintable.add(had / 4)
             // (a figure's path, its segments kept: whether it crosses a figure's label is its lines', not its box's)
             // (`shapesAll`: every path's, where the page's figures are not told by its own forms and pictures: arXiv's page, whose
             // pictures' points are B's and whose included figures its producer may have flattened)
@@ -2513,6 +2590,7 @@ export function inkReader(
       regions: regionsOfPoints(regionPoints, glyphs.length),
       ...(indices ? { paths, ...(forms ? { boxForms } : {}), shows: showAt + 1 } : {}),
       ...(turned ? { turned: turnedOut, shapes, pictures, figures: figureBoxes, unseen, cut } : {}),
+      ...(indices && unrepaintable.size ? { unrepaintable } : {}),
       capped: listed > OPS_CAP || over || deep || many,
       timedOut: late,
       degraded: tiles !== null,

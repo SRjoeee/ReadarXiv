@@ -45,10 +45,26 @@ export type TStyle = {
    *  the baseline and thickness in ems of the group's size, drawn under its run on every line it is laid on (emit/display.ts
    *  displayRules) */
   rules?: TRules
+  /** the fill behind and the frame round the group it is set in (SpanAt.box), drawn round its run on every line it is laid on
+   *  (emit/display.ts displayBoxes) */
+  box?: TBox
   [more: string]: unknown
 }
-/** a group's lines, as a style carries them (TStyle.rules) */
-export type TRules = { id: unknown; em: [offset: number, thickness: number][] }
+/** a group's lines, as a style carries them (TStyle.rules), and their colour where the part states one (SpanAt.ruleColour) */
+export type TRules = { id: unknown; em: [offset: number, thickness: number][]; colour?: number }
+/** a group's box, as a style carries it (TStyle.box): the group's id, its edges from its text in ems of the group's size (`left`
+ *  before its first item, `right` after its last, `up` over the baseline, `down` under it), the room between its ink and its top
+ *  and bottom (`pad`, ems), its fill and its frame's rule (thickness in ems, colour) */
+export type TBox = {
+  id: unknown
+  left: number
+  right: number
+  up: number
+  down: number
+  pad: [over: number, under: number]
+  fill?: number
+  rule?: [thickness: number, colour: number]
+}
 /** a face as B.faces gives it (faces.ts faceOf, by the role table) */
 export type Face = {
   family: string
@@ -67,6 +83,10 @@ export type Fill = readonly [order: 1 | 2, n: number]
 const fillWith = (f: Fill | undefined, o: 1 | 2): Fill => (!f || o > f[0] ? [o, 1] : o === f[0] ? [o, f[1] + 1] : f)
 /** a token's size over its member's: its group's (TStyle.rel, a group TeX set at another size), else 1 */
 export const relOf = (t: { st?: TStyle | undefined }): number => t.st?.rel ?? 1
+/** the box of the group a token is set in (SpanAt.box): a crop's own (Token.box), a text token's or a space's its style's
+ *  (TStyle.box); the breaker reserves its sides (break.ts) and the drawing draws it there (emit/display.ts displayBoxes) */
+export const boxOfToken = (t: { crop?: unknown; box?: TBox; st?: TStyle | undefined }): TBox | undefined =>
+  t.crop ? t.box : t.st?.box
 /** a token (layer2.d.mts Token): a run of one face, a space, a crop, or a control token */
 export type Token = {
   s?: string
@@ -97,6 +117,8 @@ export type Token = {
   link?: unknown
   /** a crop set inside a group TeX drew lines under or through, as a text token's `st.rules` states them: the line runs under it */
   rules?: TRules
+  /** a crop set inside a group TeX boxed, as a text token's `st.box` states it: the box holds it */
+  box?: TBox
   cw?: number
   sup?: true
   ph?: string
@@ -936,7 +958,8 @@ export function tokens(i: TokensInput): Tokens {
       // its ligatures read (`` '' -- --- !` ?`), its single ` and ' its own; a source's text the whole table; none in the
       // typewriter face, which sets none of them)
       const line = s.replace(/\n/g, ' ')
-      const text = style().fam === 'mono' ? line : texTyped(line, !(p as TextPiece).tr)
+      const typed = style().fam === 'mono' ? null : !(p as TextPiece).tr
+      const text = typed === null ? line : texTyped(line, typed)
       const sm = at
         ? sh === raw
           ? true
@@ -944,7 +967,8 @@ export function tokens(i: TokensInput): Tokens {
             ? Int32Array.from({ length: raw.length }, (_, x) => x)
             : null
         : null
-      const map = sm ? transformMap(s, text) : null
+      // (its characters placed by the same table in the same mode: transformMap reads texTyped's own pass)
+      const map = sm ? transformMap(s, text, typed) : null
       // (a mark in the marks' style where the part states a marks' base: Placed.markFace)
       const markSt = mstack.length ? mstyle() : null
       pushText(
@@ -981,11 +1005,34 @@ export function tokens(i: TokensInput): Tokens {
       const at = size! > 0 ? size! : (style().rel ?? 1) * of!
       const ruled =
         p.rules?.length && at > 0
-          ? { rules: { id: p.id, em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]) } }
+          ? {
+              rules: {
+                id: p.id,
+                em: p.rules.map(([o, t]): [number, number] => [o / at, t / at]),
+                ...(p.ruleColour !== undefined ? { colour: p.ruleColour } : {}),
+              },
+            }
+          : {}
+      // (the fill behind and the frame round its text, in ems of its size on A as its lines are)
+      const b = p.box
+      const boxed =
+        b && at > 0
+          ? {
+              box: {
+                id: p.id,
+                left: b.left / at,
+                right: b.right / at,
+                up: b.up / at,
+                down: b.down / at,
+                pad: [b.pad[0] / at, b.pad[1] / at] as [number, number],
+                ...(b.fill !== undefined ? { fill: b.fill } : {}),
+                ...(b.rule ? { rule: [b.rule[0] / at, b.rule[1]] as [number, number] } : {}),
+              },
+            }
           : {}
       if (mstack.length)
-        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled })
-      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled })
+        mstack.push({ ...(openStyle(p, mstyle(), designs) ?? mstyle()), ...rel, ...run, ...link, ...ruled, ...boxed })
+      stack.push({ ...(next ?? style()), ...rel, ...run, ...link, ...ruled, ...boxed })
       return
     }
     if (p.t === 'close') {
@@ -1092,7 +1139,7 @@ export function tokens(i: TokensInput): Tokens {
           (tokens.length > 0 && !lastIsSpace() && (!!r.mark || !(n === 0 && ecglue)))
         if (n === 0) noBreakNext = false
         const c = q.crop as number[]
-        const { link, rules } = style()
+        const { link, rules, box } = style()
         tokens.push({
           crop: q,
           cw: c[2]! - c[0]!,
@@ -1100,6 +1147,7 @@ export function tokens(i: TokensInput): Tokens {
           w100: 0,
           ...(link !== undefined ? { link } : {}),
           ...(rules !== undefined ? { rules } : {}),
+          ...(box !== undefined ? { box } : {}),
         })
       }
       return

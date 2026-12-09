@@ -41,6 +41,17 @@ export function texTyped(s: string, source: boolean): string {
   return s.replace(source ? ALL : LIGS, (t) => SET.get(t) as string)
 }
 
+/** each sequence texTyped reads in a text, in the same pass: where it stands, how many characters it is and what the font sets
+ *  for it. What a reader that maps a drawn text back to the typed one reads (the typesetter's word table), so that the two
+ *  never differ */
+export function texTypedMarks(s: string, source: boolean): { at: number; n: number; set: string }[] {
+  return [...s.matchAll(source ? ALL : LIGS)].map((m) => ({
+    at: m.index,
+    n: m[0].length,
+    set: SET.get(m[0]) as string,
+  }))
+}
+
 /** a group's command (its open as the source types it, `\cmd{`, or a declaration, `\cmd`) that sets the typewriter face:
  *  article.cls's \tt, latex.ltx's \texttt and \ttfamily, url.sty's \url and \path, listings.sty's \lstinline, and \code, a
  *  paper's own (its cases the rule ledger's). The typesetter's style commands read it (B.tokens), as a citation's card does */

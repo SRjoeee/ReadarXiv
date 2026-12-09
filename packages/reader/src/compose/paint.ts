@@ -70,6 +70,19 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
     if (m.state !== 'laid' || !m.lines.length) continue
     const g = document.createElementNS(SVG, 'g')
     g.dataset.axtOrd = String(m.ord)
+    const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`
+    // (the fills TeX painted behind a group's text, each round its translation's run: drawn before the text, behind it, as TeX
+    // paints its box's fill before its text)
+    for (const b of m.boxes ?? []) {
+      if (b.fill === undefined) continue
+      const r = document.createElementNS(SVG, 'rect')
+      r.setAttribute('x', String(X(b.x0)))
+      r.setAttribute('y', String(Y(b.y1)))
+      r.setAttribute('width', String(n2(b.x1 - b.x0)))
+      r.setAttribute('height', String(n2(b.y1 - b.y0)))
+      r.setAttribute('fill', hex(b.fill))
+      g.append(r)
+    }
     for (const [y, x0, , items] of m.lines) {
       let text: SVGTextElement | null = null
       let frame = ''
@@ -126,6 +139,19 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
       r.setAttribute('height', String(n4(y1 - y0)))
       if (fill !== undefined) r.setAttribute('fill', `#${fill.toString(16).padStart(6, '0')}`)
       g.append(r)
+    }
+    // (the frames TeX drew round a group's text: the band between the box's outer edge and its rule's width inside it, filled as
+    // TeX's four rules are)
+    for (const b of m.boxes ?? []) {
+      if (!b.rule) continue
+      const [t, colour] = b.rule
+      const p = document.createElementNS(SVG, 'path')
+      const out = `M${X(b.x0)} ${Y(b.y1)}H${X(b.x1)}V${Y(b.y0)}H${X(b.x0)}Z`
+      const inn = `M${X(b.x0 + t)} ${Y(b.y1 - t)}H${X(b.x1 - t)}V${Y(b.y0 + t)}H${X(b.x0 + t)}Z`
+      p.setAttribute('d', out + inn)
+      p.setAttribute('fill-rule', 'evenodd')
+      p.setAttribute('fill', hex(colour))
+      g.append(p)
     }
     svg.append(g)
   }

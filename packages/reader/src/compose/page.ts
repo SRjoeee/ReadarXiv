@@ -78,6 +78,17 @@ export interface Laid {
   /** the lines TeX drew under or through its groups' text, drawn under their translation: each a rectangle [x0, y0, x1, y1]
    *  (PDF units, y up) and its fill (0xRRGGBB; none, the layer's ink); absent where it has none */
   rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
+  /** the fills behind and the frames round its groups' text, drawn round their translation: each its outer rectangle (PDF
+   *  units, y up), its fill (0xRRGGBB) where it has one, painted behind the text, and its frame's rule (thickness, 0xRRGGBB)
+   *  where it has one, inside the rectangle's edge; absent where it has none */
+  boxes?: {
+    x0: number
+    y0: number
+    x1: number
+    y1: number
+    fill?: number
+    rule?: [thickness: number, colour: number]
+  }[]
   /** per sentence (one entry: the member lights whole), on A (left) and as drawn (right); `own`: its kept ink; `dir` a member
    *  set along a direction (a turned figure text): its boxes in its run's frame, [s0, t0, s1, t1] along `dir` and across it
    *  (the page's point s·(ux, uy) + t·(−uy, ux)), lit turned with its text; `band` a figure text: lit on its lines' band alone

@@ -1,5 +1,6 @@
 // A row's text pieces as the breaker reads them: a translation's TeX escapes undone (each its own character), and the offsets
 // of its characters in the unit's plain text, by which the page's word table places each token (highlight).
+import { texTypedMarks } from '@readarxiv/format'
 
 /** a text piece of a row: its text, and whether it is the translation's (TeX's escapes in it) */
 export type TextPiece = { t: 'text'; s: string; tr?: boolean }
@@ -59,30 +60,22 @@ export function plainTracker(): PlainTracker {
   }
 }
 /** each character of a piece's transformed text by the index of its first character in the piece's string and how many it
- *  stands for; null where the transformed text is not `expected` */
-export function transformMap(s: string, expected: string): { from: number[]; span: number[] } | null {
+ *  stands for; null where the transformed text is not `expected`. The transform is the drawing's: its line ends spaces, and
+ *  TeX's typed marks read by format's table (texTypedMarks, the pass texTyped makes) in the drawing's mode, `typed`: a source's
+ *  whole table (true), a reply's ligatures (false), none in the typewriter face (null) */
+export function transformMap(
+  s: string,
+  expected: string,
+  typed: boolean | null,
+): { from: number[]; span: number[] } | null {
   let out = ''
   const from: number[] = [],
     span: number[] = []
-  for (let i = 0; i < s.length; ) {
-    const c = s[i]!
-    let ch = c,
-      n = 1
-    if (c === '-' && s[i + 1] === '-') {
-      if (s[i + 2] === '-') {
-        ch = '—'
-        n = 3
-      } else {
-        ch = '–'
-        n = 2
-      }
-    } else if (c === '`' && s[i + 1] === '`') {
-      ch = '“'
-      n = 2
-    } else if (c === "'" && s[i + 1] === "'") {
-      ch = '”'
-      n = 2
-    } else if (c === '\n') ch = ' '
+  const marks = typed === null ? [] : texTypedMarks(s, typed)
+  for (let i = 0, m = 0; i < s.length; ) {
+    const mark = marks[m]?.at === i ? marks[m++] : undefined
+    const ch = mark ? mark.set : s[i] === '\n' ? ' ' : s[i]!,
+      n = mark ? mark.n : 1
     out += ch
     for (let q = 0; q < ch.length; q++) {
       from.push(i)

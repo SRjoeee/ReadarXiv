@@ -105,6 +105,25 @@ describe('Laid.lit by sentence', () => {
     expect(new Set(order.map((x) => x[0]))).toEqual(new Set(rows.map((_, j) => j)))
     expect(laid.lit.own).toEqual([])
   })
+  it('pairs by sentence a translation that echoes TeX’s typed marks, as each is drawn: an inverted mark, a dash', () => {
+    // (a text piece's characters are placed in the unit's plain text by the map of what it is drawn as, format's texTyped: a map
+    // that knew four of the table's marks placed none of a piece holding an inverted one, and the unit lit whole, one entry a pane)
+    const typed = (tr: string, starts: string[]): Laid => {
+      const r: Row = {
+        id,
+        ok: true,
+        by: 'test',
+        content: [{ t: 'text', s: tr }],
+        sentences: { src: [15, 30], tr: starts.map((w) => tr.indexOf(w)) },
+      }
+      return laidOf(member({ align: 'l' }), r)
+    }
+    expect([
+      typed('Eins zwei drei. !`Vier fünf sechs! Sieben acht neun.', ['!`Vier', 'Sieben']).lit.right.length,
+      typed('Eins zwei drei. ?`Vier fünf sechs? Sieben acht neun.', ['?`Vier', 'Sieben']).lit.right.length,
+      typed('Eins zwei drei. Vier -- fünf sechs. Sieben acht neun.', ['Vier', 'Sieben']).lit.right.length,
+    ]).toEqual([3, 3, 3])
+  })
   it('leaves no gap between two sentences on a row: each runs to the next one’s start, the last to the row’s end', () => {
     // (as today's shapes tile a row: the space after a full stop is the sentence's before it, so that a pointer over it lights
     // that sentence; on both panes. The coordinator's full parity, round 3: 23 rows of 21 pages with 2.9–10.3 pt between)

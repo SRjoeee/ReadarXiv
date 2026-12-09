@@ -120,8 +120,19 @@ export type FitParams = {
   stand?: 'm' | 'b'
   [more: string]: unknown
 }
-/** a laid item: its token, width, place and what the placing set on it */
-export type LaidItem = { t: Token; w: number; x?: number; shift?: number; asp?: number; kern?: number; cut?: boolean }
+/** a laid item: its token, its width, its place; `shift` a mark's shift off its slot, `asp` the room before it (CJK-Latin
+ *  autospace), `kern` the explicit glue after it, `cut` a mark that lost its blank half; `sides` the room a boxed group's piece
+ *  takes on the line at its two ends (SpanAt.box: before the item that opens it, after the one that ends it; breaker/break.ts) */
+export type LaidItem = {
+  t: Token
+  w: number
+  x?: number
+  shift?: number
+  asp?: number
+  kern?: number
+  cut?: boolean
+  sides?: [before: number, after: number]
+}
 /** a laid line (a slot filled): its block, page, extent, baseline, the original's line it stands on, its items */
 export type LaidLine = {
   block: number

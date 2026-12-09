@@ -82,6 +82,8 @@ export type OwnPage = {
   paths: readonly (number | undefined)[]
   /** each box's placed form (pageInk's `boxForms`: the form XObject painted that painted it, 0 for the page's own), where read */
   forms?: readonly number[]
+  /** the boxes whose paint the ink cannot draw again as it is (pageInk's `unrepaintable`), where read */
+  unrepaintable?: ReadonlySet<number>
   points: readonly InkPoint[]
   boxAt?: ArrayLike<number>
   view?: View
@@ -1704,7 +1706,10 @@ function oneInk(pages: readonly OwnPage[], bOwn: (string | null)[][]) {
  * size past either end, painted by no placed form (one included graphic is one ink: oneInk), and no part of a frame: no other
  * thin box of `boxes` that is no such rule meets it within its own
  * thickness (amsthm's \openbox, a \fbox: their upright sides; kept whole the page's; a box behind the text, thick both ways, is
- * none). A line: the glyphs on one baseline of a page (a placeholder between them, its runs one line). The work is counted as
+ * none). Nor a box whose paint the ink cannot draw again as it is (`unrepaintable`, pageInk's: a translucent line, one under a
+ * blend mode, a pattern's): drawn again under the translation it would be drawn opaque, in a colour it is not, so it is no
+ * rule of the line, never erased with its text: the page's ink, where TeX set it (it still tells a frame's part, as any thin
+ * box does). A line: the glyphs on one baseline of a page (a placeholder between them, its runs one line). The work is counted as
  * it is done (each glyph and box read, each line and box compared): past `max` the reading stops, `over`, with no rule (a PDF's
  * content is anyone's: a line of 20,000 rules beside 20,000 thin boxes would be 400 million comparisons). Returns
  * { rules, work, over }
@@ -1715,6 +1720,7 @@ export function lineRulesOf(
     boxes: readonly number[]
     paths: readonly (number | undefined)[]
     forms?: readonly number[]
+    unrepaintable?: ReadonlySet<number>
   }[],
   glyphs: readonly Place[],
   boxes: readonly Place[],
@@ -1796,7 +1802,7 @@ export function lineRulesOf(
         Math.min(a1 - a0, b1 - b0) <= RULE_EM * size && a0 <= x1 + e && x0 - e <= a1 && b0 <= y1 + e && y0 - e <= b1
       )
     })
-    if (!framed) rules.push(x)
+    if (!framed && !pages[x[0] - 1]!.unrepaintable?.has(x[1])) rules.push(x)
   }
   return { rules, work, over: false }
 }

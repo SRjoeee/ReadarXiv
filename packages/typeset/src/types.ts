@@ -196,6 +196,17 @@ export type Laid = {
    *  rectangle [x0, y0, x1, y1] (PDF units, y up) and its fill (0xRRGGBB; none, the layer's ink), emit/display.ts
    *  displayRules; absent where it has none */
   rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
+  /** the fills behind and the frames round its groups' text (SpanAt.box), drawn round their translation on this page: each its
+   *  outer rectangle (PDF units, y up), its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule
+   *  (thickness, 0xRRGGBB) where it has one, inside the rectangle's edge; emit/display.ts displayBoxes; absent where it has none */
+  boxes?: {
+    x0: number
+    y0: number
+    x1: number
+    y1: number
+    fill?: number
+    rule?: [thickness: number, colour: number]
+  }[]
   /** per sentence, on A (left) and as drawn (right); `own`: its kept ink, the same boxes on both panes; `dir` where the member is
    *  set along a direction (a figure text the original sets turned, Placed.dir): every box of it is in its run's frame, [s0, t0,
    *  s1, t1] along `dir` and across it (the page's point s·(ux, uy) + t·(−uy, ux)), lit turned with its text; `band` a figure

@@ -28,7 +28,7 @@ import {
 } from './arg-roles.ts'
 import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
-import { takesNoArgument } from './tex-args.ts'
+import { kernelArguments, takesNoArgument } from './tex-args.ts'
 import {
   BREAK_HINTS,
   DECLARATION_WORDS,
@@ -270,6 +270,9 @@ type Macro = {
   breakTop?: boolean[]
   /** where the body sets a space between two of them (besideParams): a space of the unit's text, of no source */
   spaceBetween?: boolean[]
+  /** where it sets one before the first of them, after the last (besideParams): a space of the unit's text, of no source, where
+   *  the unit's text has none there already */
+  spaceEdge?: [boolean, boolean]
   /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
    *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
   note?: { n: number; by: string }
@@ -616,6 +619,17 @@ function walkProses(
     !args.some((_, k) => rowEnd(k))
   ) {
     endText()
+    // (a space the body sets at its edge, as one between them: where the unit's text has none there already, one word's space
+    // whatever glue TeX sets, as between them; none where the call begins the unit, where TeX, between paragraphs, sets none).
+    // What TeX set right before the call decides: a space of the text, or glue; a placeholder that sets something (`$x$`)
+    // stands between an earlier space and the call, which then sets its own
+    const spaceAt = (at: number) => b.letter(' ', '', at, at)
+    const before = b.cur?.pieces.findLast((p) => p.t === 'text' || (p.t === 'ph' && p.src !== ''))
+    const spaced =
+      before?.t === 'text'
+        ? /\s$/.test(before.s)
+        : before?.t === 'ph' && (before as { glue?: string }).glue !== undefined
+    if (macro.spaceEdge?.[0] && !block[0] && b.cur && !spaced) spaceAt(i)
     let at = i
     for (const [k, arg] of args.entries()) {
       const n = proses[k]!
@@ -644,6 +658,7 @@ function walkProses(
       for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
       at = tails ? call.end : closeTo
     }
+    if (macro.spaceEdge?.[1] && !block[last] && b.cur && !/^\s/.test(s[call.end] ?? '')) spaceAt(call.end)
     return true
   }
   return false
@@ -2560,11 +2575,12 @@ function governed(
 /**
  * A conditional's branches read each as its own body (`branches`, each a ParamUse), into `use`: a parameter each of them
  * sets alike (as text, handed elsewhere, stored, a note's: the same in every one; an implicit empty one, a conditional with no
- * \\else, sets none) is one TeX sets so on every run, whichever it takes; any other is a parameter of a branch TeX may skip,
- * no text (`other`). A register shown in every branch is shown; what a branch puts into a register is kept as it is
- * (throughBoxes reads it against the registers shown)
+ * \\else, sets none) and exactly once (`times`, each branch's count of the parameter: `#1\\else #1#1` sets the call's text once
+ * on one run and twice on the other, which no unit holding it once states) is one TeX sets so on every run, whichever it takes;
+ * any other is a parameter of a branch TeX may skip or set more than once, no text (`other`). A register shown in every branch
+ * is shown; what a branch puts into a register is kept as it is (throughBoxes reads it against the registers shown)
  */
-function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
+function mergeBranches(use: ParamUse, branches: readonly ParamUse[], times: readonly ReadonlyMap<number, number>[]) {
   const sig = (u: ParamUse, n: number) =>
     `${+u.text.has(n)}${+u.other.has(n)}${+u.typeset.has(n)}${+u.stored.has(n)}${u.note.get(n) ?? ''}`
   const all = new Set<number>()
@@ -2572,7 +2588,7 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
     for (const n of [...u.text, ...u.other, ...u.typeset, ...u.stored, ...u.note.keys()]) all.add(n)
   const [first] = branches
   for (const n of all) {
-    if (!first || !branches.every((u) => sig(u, n) === sig(first, n))) {
+    if (!first || !branches.every((u, k) => sig(u, n) === sig(first, n) && times[k]?.get(n) === 1)) {
       use.other.add(n)
       continue
     }
@@ -2581,6 +2597,37 @@ function mergeBranches(use: ParamUse, branches: readonly ParamUse[]) {
   }
   for (const u of branches) use.boxes.push(...u.boxes)
   for (const r of first?.shown ?? []) if (branches.every((u) => u.shown.has(r))) use.shown.add(r)
+}
+/** how often a stretch of a body sets each of its parameters (`#n`; a nested definition's `##n` is that one's) on every run
+ *  through it, its comments out: a conditional inside it (governed) counts as its branches do, each read so in turn, where
+ *  every branch (an implicit empty one too) sets it as often; NaN where they differ, a count no run is sure of */
+function parameterTimes(s: string, from: number, to: number): Map<number, number> {
+  const out = new Map<number, number>()
+  const add = (n: number, k: number) => out.set(n, (out.get(n) ?? 0) + k)
+  for (let i = from; i < to; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '#') {
+      if (s[i + 1] === '#') i++
+      else if (/\d/.test(s[i + 1] ?? '')) add(Number(s[++i]), 1)
+    } else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      const g = CONDITIONAL.test(name) ? governed(s, end, to, false) : null
+      if (!g?.cuts) {
+        i = end - 1
+        continue
+      }
+      const arms: Map<number, number>[] = []
+      for (let k = 0; k + 1 < g.cuts.length; k += 2) arms.push(parameterTimes(s, g.cuts[k]!, g.cuts[k + 1]!))
+      if (g.implicit) arms.push(new Map())
+      for (const n of new Set(arms.flatMap((a) => [...a.keys()]))) {
+        const first = arms[0]!.get(n) ?? 0
+        add(n, arms.every((a) => (a.get(n) ?? 0) === first) ? first : Number.NaN)
+      }
+      i = g.end - 1
+    }
+  }
+  return out
 }
 /** the parameters in the run of tokens right after a command at `e` (white space before it skipped, up to white space or a
  *  closing brace), each handed to it (`other`): a command the table does not know reads what follows as its arguments, up to
@@ -2661,11 +2708,17 @@ function paramUse(
       const g = governed(s, end, to, name === 'loop')
       if (g.cuts && name !== 'loop') {
         readOnParams(s, end, to, use)
-        const branches: ParamUse[] = []
-        for (let k = 0; k + 1 < g.cuts.length; k += 2)
+        const branches: ParamUse[] = [],
+          times: Map<number, number>[] = []
+        for (let k = 0; k + 1 < g.cuts.length; k += 2) {
           branches.push(paramUse(s, g.cuts[k]!, g.cuts[k + 1]!, textual, freshUse(), storing))
-        if (g.implicit) branches.push(freshUse())
-        mergeBranches(use, branches)
+          times.push(parameterTimes(s, g.cuts[k]!, g.cuts[k + 1]!))
+        }
+        if (g.implicit) {
+          branches.push(freshUse())
+          times.push(new Map())
+        }
+        mergeBranches(use, branches, times)
       } else paramUse(s, end, g.cuts ? g.cuts.at(-1)! : g.end, false, use, storing)
       i = g.end
       continue
@@ -2854,7 +2907,12 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
         ...(proses && beside
-          ? { proses, ...breaksBetween(t.slice(k + 1, e - 1), proses), spaceBetween: beside.spaceBetween }
+          ? {
+              proses,
+              ...breaksBetween(t.slice(k + 1, e - 1), proses),
+              spaceBetween: beside.spaceBetween,
+              ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
+            }
           : {}),
         ...(note ? { note } : {}),
       })
@@ -2865,6 +2923,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.breakBetween
       delete m.breakTop
       delete m.spaceBetween
+      delete m.spaceEdge
     }
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
@@ -2982,19 +3041,25 @@ function breaksBetween(def: string, proses: readonly number[]): { breakBetween: 
  *   (VSPACE_WORDS, VSPACE_LENGTHS); a paragraph's end (PAR_COMMANDS: the walk ends the unit where it stands, parBetween and the
  *   call's own sides) and a forced break (`\\\\`, \\newline: breakBetween);
  * - a space (white space, a tie, the kernel's spaces: SPACE_SYMBOLS, SPACE_WORDS, SPACE_LENGTHS): between two of them it is a
- *   space of the unit's text (`spaceBetween`, a text piece of no source: the call's source gets nothing), elsewhere the call's
- *   edge, which sets no ink.
+ *   space of the unit's text (`spaceBetween`, a text piece of no source: the call's source gets nothing), and before the first
+ *   or after the last (`spaceEdge`) a space of the unit's text too, where TeX sets it: the body sets that glue on every call
+ *   (`{#1 #2 }` called as `\\pair{green}{apples}are red` is set "green apples are red").
  * Anything else can set ink the unit would not hold: a character (a word, a punctuation mark: `\\textbf{#1}: #2`), a formula, a
  * command not known to set nothing (a conditional, a box with a frame, an environment, a package's), a blank line, a parameter
  * that is no prose one: null, and the call stays one placeholder, as before the reading. Read as TeX tokenizes the body: its
  * comments out with their line's end (texUncommented), the white space after a control word none
  */
-function besideParams(def: string, proses: readonly number[]): { spaceBetween: boolean[] } | null {
+function besideParams(
+  def: string,
+  proses: readonly number[],
+): { spaceBetween: boolean[]; spaceEdge: [boolean, boolean] } | null {
   const t = texUncommented(def)
   const spaceBetween = proses.slice(1).map(() => false)
+  const spaceEdge: [boolean, boolean] = [false, false]
   let k = 0
   const space = () => {
     if (k > 0 && k < proses.length) spaceBetween[k - 1] = true
+    else spaceEdge[k === 0 ? 0 : 1] = true
   }
   // (an argument a command reads that is no text of the call's, a length or a colour: its end, or -1 where it is missing (`open`
   // `{`) or holds a prose parameter; an optional one (`[`) absent, `i`)
@@ -3068,7 +3133,7 @@ function besideParams(def: string, proses: readonly number[]): { spaceBetween: b
     // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
     i = e === end ? end + (/^[ \t]*\n?[ \t]*/.exec(t.slice(end))?.[0].length ?? 0) : e
   }
-  return k === proses.length ? { spaceBetween } : null
+  return k === proses.length ? { spaceBetween, spaceEdge } : null
 }
 /**
  * LaTeX's commands that end the paragraph TeX is setting besides \par and TeX's vertical commands: \endgraf (LaTeX's name for
@@ -3668,7 +3733,7 @@ function tailOf(body: string) {
  * body's last: the token right before it one of OPERAND_OF (`\\string\\url`, `\\noexpand\\url`), or the one before that, past an
  * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`)
  */
-function operandAt(s: string, at: number) {
+export function operandAt(s: string, at: number) {
   // (the token ending before `to`: a control word's name, else the character; null at the text's start. White space and comments
   // are passed over as TeX passes them, a comment through its line's end: `\\string% note⏎\\url` is \\string's operand)
   const tokenBefore = (
@@ -3733,11 +3798,109 @@ const SECOND_OPERAND_OF: NameSet = new Set([
   'providecommand',
   'DeclareRobustCommand',
 ])
+/** a kernel command's count of arguments for the paper read (tex-args.ts kernelArguments): none for a name the paper defines,
+ *  whose own definition is its reading */
+const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments(name))
+/**
+ * The last command at a body's top level that is no argument of a command before it whose count the kernel's table gives
+ * (`counts`): `\\@setfontsize\\large{12pt}{14}` is \\@setfontsize's call, \\large its first argument. Each undelimited argument
+ * is a group or a single token, white space before it skipped, as TeX takes it; a parameter standing unbraced among them is as
+ * many tokens as the call's argument, which no definition says, and the body is not known to give them all. A command TeX does
+ * not run (operandAt: \\string's operand) is no call. Its count (null where none is given) and whether the body gives it all of
+ * them; null where the body has no such command, or a control symbol stands after it (`\\\\`, which looks for a star or a
+ * bracket). `none`: whether a command is known to take no argument (takesNone, or the judgment tex-args-make.mjs builds the
+ * kernel's table by), after which a bracket is the body's own text
+ */
+function lastCall(t: string, counts: (name: string) => number | null, none: (name: string) => boolean) {
+  /** where no closing bracket stands at the body's top level from there to its end (a search that found none): a later
+   *  bracket past it finds none either, and is not searched again (`\\left[0,1\\right)` a line was a search per line) */
+  let unclosed = t.length + 1
+  /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
+   *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
+  const bracketsAfter = (i: number): number => {
+    let at = i
+    for (;;) {
+      let q = at
+      while (q < t.length && /\s/.test(t[q]!)) q++
+      if (t[q] !== '[' || q >= unclosed) return at
+      let e = -1
+      for (let j = q + 1; j < t.length; j++) {
+        if (t[j] === '\\') j++
+        else if (t[j] === '{') {
+          const g = matchGroup(t, j)
+          if (g < 0) break
+          j = g - 1
+        } else if (t[j] === ']') {
+          e = j + 1
+          break
+        }
+      }
+      if (e < 0) {
+        unclosed = q
+        return at
+      }
+      at = e
+    }
+  }
+  let last: { n: number | null; complete: boolean } | null = null
+  for (let i = 0; i < t.length; ) {
+    if (t[i] === '{') {
+      const e = matchGroup(t, i)
+      if (e < 0) return null
+      i = e
+      continue
+    }
+    if (t[i] !== '\\') {
+      i++
+      continue
+    }
+    const { name, end } = commandAt(t, i)
+    // (an operand TeX does not run, as tailOf reads one: \\string\\mbox prints \\mbox's name, no call of it)
+    const operand = operandAt(t, i)
+    i = end
+    if (operand) continue
+    if (!isLetter(name[0] ?? '')) {
+      last = null
+      continue
+    }
+    const n = counts(name)
+    // (a command the table does not count: a bracket after it (its optional argument, `\\cite[\\mbox{see}]`) is that command's
+    // argument, and a call inside it no call at the body's top level: it says nothing of what the body reads on, and the body
+    // that ends in the bracket is judged by readsOn's guard on a trailing bracket. Not after one known to take none: there the
+    // bracket is the body's own text (`\\bfseries[\\mbox{ISO}]`), and a call in it read as any other)
+    if (n === null && !none(name)) i = bracketsAfter(i)
+    let k = 0,
+      parameter = false
+    for (; n !== null && k < n; k++) {
+      while (i < t.length && /\s/.test(t[i]!)) i++
+      if (i >= t.length) break
+      // (an unbraced parameter is as many tokens as the call's argument has, which the definition does not say: a call that
+      // takes one so is not known to have all its operands in the body)
+      if (t[i] === '#' && /\d/.test(t[i + 1] ?? '')) {
+        parameter = true
+        i += 2
+        continue
+      }
+      // (a control word's token is its letters alone, a star after it the next token)
+      i =
+        t[i] === '{'
+          ? matchGroup(t, i)
+          : t[i] === '\\'
+            ? i + 1 + (/^[A-Za-z@]+/.exec(t.slice(i + 1))?.[0].length || 1)
+            : i + 1
+      if (i < 0) return null
+    }
+    last = { n, complete: n !== null && k === n && !parameter }
+  }
+  return last
+}
 /** whether a macro body ends where something after a call goes on being read: in a command whose arguments it does not
  *  all give (by the role table), in one the table does not know, after a bracket (\\includegraphics[…]), or with a
  *  look ahead anywhere in it. A last command that takes no argument (takesNone; `kernel`, the judgment
- *  tex-args-make.mjs builds the kernel's part of that table by) ends it */
-export function readsOn(body: string, kernel?: (name: string) => boolean) {
+ *  tex-args-make.mjs builds the kernel's part of that table by) ends it; so does a last command of the kernel's whose arguments
+ *  the body gives all of (lastCall, by `counts`: the kernel's table's for the paper read, countOf; the counts tex-args-make.mjs
+ *  judges, or none, as it builds the table), and one whose arguments run past the body's end reads on */
+export function readsOn(body: string, kernel?: (name: string) => boolean, counts = countOf) {
   // (latex.ltx's \@ifnextchar, \@ifstar, \kernel@ifnextchar, \@ifnch, \@testopt, \@protected@testopt, \@dblarg,
   // \IfBooleanTF, \NewDocumentCommand; TeX's \futurelet, \afterassignment, \expandafter, \csname)
   if (
@@ -3747,6 +3910,8 @@ export function readsOn(body: string, kernel?: (name: string) => boolean) {
   )
     return true
   const t = texTrimEnd(uncommented(body))
+  const call = lastCall(t, counts, kernel ?? takesNone)
+  if (call?.n != null) return !call.complete
   // (a body that ends in a control word may read on, but where the reader's own table says that word takes nothing: given, the
   // kernel's table as tex-args-make.mjs builds it, whose bodies end in the kernel's own commands and registers)
   const tail = kernel ? /(?<!\\)\\([A-Za-z@]+)$/.exec(t) : null

@@ -6,7 +6,9 @@
 //   - the commands LaTeX's own files define with no parameter and a body that reads nothing after it (`none`), read from the
 //     compile image's TeX Live files (latex.ltx, the standard class article.cls and its size10.clo, the required tools'
 //     array.sty, each by its SHA-256);
-//   - the few the two cannot state, each with its reason (`byDefinition`).
+//   - the few the two cannot state, each with its reason (`byDefinition`);
+// and beside them how many arguments the kernel's commands that take some take (`takes`, from the same files): what a macro
+// body's last command reads, all of them given inside the body or not (latex-front.ts readsOn).
 // A command of a package the reader cannot see is in none of them: it keeps the front end's reading of a command it does not
 // know (every adjacent group may be its argument). A command the paper defines is read by its own definition where its call is
 // walked (paperMacros). A command of no argument read as one takes the group after it: the {\small …} a table sat in, taken for
@@ -24,6 +26,12 @@ export const BY_DEFINITION: readonly string[] = Object.freeze(Object.keys(TABLE.
 export const KERNEL_NO_ARGUMENT: readonly string[] = Object.freeze([...TABLE.none])
 
 const NONE: ReadonlySet<string> = new Set([...PRIMITIVES_NO_OPERAND, ...KERNEL_NO_ARGUMENT, ...BY_DEFINITION])
+const TAKES: ReadonlyMap<string, number> = new Map(Object.entries(TABLE.takes))
 
 /** whether a command takes no argument: a group or a token after it is never its (one of the three parts above) */
 export const takesNoArgument = (name: string): boolean => NONE.has(name)
+/** how many undelimited arguments a kernel command takes, each a group or a single token, and nothing after them (the table's
+ *  `takes`, generated as `none` is: every definition of the name in the files of that count, none of its bodies reading on once
+ *  it has them); null where the files do not give it (a name of no argument, a look ahead, an optional argument, a delimited
+ *  parameter text, a \let, a name they do not define) */
+export const kernelArguments = (name: string): number | null => TAKES.get(name) ?? null
