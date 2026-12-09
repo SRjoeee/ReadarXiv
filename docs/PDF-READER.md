@@ -8872,6 +8872,30 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   for 19, the letters inside its displays' `\ps` calls no text of theirs; 2 papers keep the script part off (the underscore
   package), where a first reading of every `\catcode` of the two had taken 56 more (all restores, `^^` names, grouped
   sanitizers and reads), and with them read as scripts no unit of the 56 moves.
+- **A parameter a body hands to another paper macro's prose argument is prose** (`paperMacros`' `handProse`, `paramUse` while
+  it runs; the lead's ruling of round fb3, 2026-12-09): as one the body sets in `\textbf` is. A call of a paper's macro was a
+  command not known inside another's body, every argument of it no text, so a wrapper of a wrapper had no prose argument and
+  each call was one placeholder: 2608.03272v1's `\hlExtract{#1}` = `\hlbox{ExtractFill}{#1}`, `\hlbox` setting its second in a
+  `\colorbox`, made its ten run-in headings (`\subsubsection{\textcolor{…}{\hlExtract{\textbf{…}}}}`) no unit and its terms
+  in a paragraph no words of it, the ink making the headings from the page instead. The bodies are read again with the paper
+  macros' prose arguments known, each call's arguments as the walk takes them (`macroArgs`), round after round, a level of
+  macros at each, until no reading changes; a macro a round has given prose is read no more, so a cycle (two macros handing
+  their parameter to each other, neither setting it) gains none. Only a definition in one of the paper's own `.tex` files, the
+  name's only one, of no prose today gains a reading so: a style or class file's macros are its typesetting machinery, whose
+  arguments have rules of their own (an author block's places), and keep exactly their reading; a name defined more than once
+  keeps the rule of several definitions. What it hands may be any paper macro's prose argument, whatever file defines it,
+  that reading being today's. A parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
+  inside a formula, `\ensuremath`, where TeX sets it only in math (the rule above: a call a script follows hands its last
+  argument as a script's base) or as an argument the role table types as no text is none (`paramUse` as before); a call
+  standing in a formula is the formula's (the walk's). A parameter standing unbraced as the callee's argument
+  (`\hlbox{red}#1`) is read as before. Wrong never, missing acceptable: a body handing two such parameters keeps the rules of
+  several (`severalProse`, `besideParams`: 2610.19159v1's step headers, whose body sets a paper macro and a bracket beside
+  its prose parameters, gain none). Measured (the source reader over the round's 792 papers with a source, 0 failed, on the
+  rule above, without this one in the same process): 20 macros gain prose in 12 papers; units move in 3, 91 for 103:
+  2608.03272v1 159 to 169 (its ten run-in headings units; its terms' words in their paragraphs and captions), 2608.01950v1
+  110 to 112 (its revision macro `\rev` = `\BLACK{}{#1}`: whole sentences, each one placeholder, now its paragraphs' words),
+  2608.04097v1 413 alike (66 references gain their journal's text, `\doiref`'s second argument). In the 9 others no unit
+  moves.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

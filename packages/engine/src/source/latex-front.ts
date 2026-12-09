@@ -2876,6 +2876,24 @@ function paramUse(
         continue
       }
     }
+    // (a call of a paper macro whose prose arguments handProse knows: the arguments TeX takes for it, as the walk reads its call
+    // (macroArgs), each of its prose parameters' set as the callee sets it, the optional one and the others handed elsewhere.
+    // Not where a parameter is an argument without braces, `\\hlbox{red}#1`: macroArgs takes its `#` alone, as no call has one)
+    const callee = handed?.get(name)
+    const call = callee && macroArgs(s, end, callee, to)
+    if (callee && call && !call.reqs.some((r) => !r.group && s[r.start] === '#')) {
+      const o = skipSpaces(s, end),
+        oe = callee.opt && s[o] === '[' ? matchGroup(s, o, '[', ']') : -1
+      if (oe > 0) paramUse(s, o + 1, oe - 1, false, use, storing)
+      // (its last argument, where a script follows the call, the script's base: set in math, as a command's is below)
+      const based = scriptAt(s, call.end, to) ? call.reqs.length - 1 : -1
+      call.reqs.forEach((r, j) => {
+        const set = textual && j !== based && callee.slots.includes(j + 1 + (callee.opt ? 1 : 0))
+        paramUse(s, r.group ? r.start + 1 : r.start, r.group ? r.end - 1 : r.end, set, use, storing)
+      })
+      i = call.end
+      continue
+    }
     const { args, end: e, known } = commandArgs(s, end, name)
     const reqs = args.filter((a) => a.kind === 'req')
     // typeset as prose: the text of a font command or a box, of a caption or a footnote (2608.06007's
@@ -2944,6 +2962,10 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   const several = new Map<string, Set<string>>()
   const saw = (name: string, proses: number[] | null) =>
     several.set(name, (several.get(name) ?? new Set()).add(proses ? proses.join() : ''))
+  // (how many definitions the files make of each name, and where the last of one of a parameter stands in one of the paper's
+  // own .tex files, its body to be read again by handProse)
+  const defined = new Map<string, number>()
+  const again = new Map<string, Again>()
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
   for (const { file, text: t } of files)
@@ -2952,6 +2974,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
       // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
       if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      defined.set(name, (defined.get(name) ?? 0) + 1)
       // \\providecommand defines nothing a definition before it made (2608.16190's \\def\\cpanauthor{…} and its fallback)
       if (m[1] === 'providecommand' && out.has(name)) continue
       // nor is a fallback a package the paper loads overrides (arg-roles.ts overriddenFallback: llncs.cls'
@@ -2976,53 +2999,24 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         saw(name, null)
         continue
       }
-      const use = throughBoxes(paramUse(t, k + 1, e - 1))
-      // (a parameter it hands to a note command and sets nowhere else where it stands (stored by a definition too, as a class's
-      // corresponding author is) is that note's text: no prose of the call's, and where it is the body's one such parameter and
-      // the body sets no prose, the call's note, isNoteCommand; beside prose, the call one placeholder, as a body of two prose
-      // parameters was)
-      const notes = [...use.note.keys()].filter(
-        (n) => n <= params && !use.other.has(n) && !use.typeset.has(n) && !(opt && n === 1),
-      )
-      const texts = [...use.text].filter(
-        (n) => n <= params && !use.other.has(n) && !notes.includes(n) && !(opt && n === 1),
-      )
-      const prose = notes.length ? [] : texts
-      const note = notes.length === 1 && !texts.length ? { n: notes[0]!, by: use.note.get(notes[0]!)! } : null
-      // one that only stores its prose (\\def\\@copyrightclause{#1}: ceurart's, set on the first page and in the PDF's
-      // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
-      // marked where it was called, left a translation's leading on every page after it)
-      const p0 = prose.length === 1 ? prose[0] : undefined
       // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
       // its groups': none)
-      // (and only where the unit tells all the body sets beside them: besideParams)
-      const listed =
-        prose.length > 1 && !prose.some((n) => use.stored.has(n)) && (m[1] || /^(?:#\d)*$/.test(m[6]!))
-          ? severalProse(t.slice(k + 1, e - 1), prose)
-          : null
-      const beside = listed && besideParams(t.slice(k + 1, e - 1), listed)
-      const proses = beside ? listed : null
+      const read = proseRead(t, k, e, params, opt, !!m[1] || /^(?:#\d)*$/.test(m[6]!))
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
-      saw(name, proses)
+      saw(name, read.several?.proses ?? null)
       out.set(name, {
         params,
         opt,
-        prose: p0,
+        prose: read.prose,
         def: t.slice(k + 1, e - 1),
         defFile: file,
-        ...(p0 && use.stored.has(p0) && !use.typeset.has(p0) ? { stores: true } : {}),
+        ...(read.stores ? { stores: true } : {}),
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
-        ...(proses && beside
-          ? {
-              proses,
-              ...breaksBetween(t.slice(k + 1, e - 1), proses),
-              spaceBetween: beside.spaceBetween,
-              ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
-            }
-          : {}),
-        ...(note ? { note } : {}),
+        ...read.several,
+        ...(read.note ? { note: read.note } : {}),
       })
+      if (params && /\.tex$/i.test(file)) again.set(name, { t, k, e, plain: !!m[1] || /^(?:#\d)*$/.test(m[6]!) })
     }
   for (const [name, m] of out)
     if (m.proses && several.get(name)!.size > 1) {
@@ -3032,6 +3026,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.spaceBetween
       delete m.spaceEdge
     }
+  handProse(out, again, defined)
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
   resolveParEnds(
@@ -3044,6 +3039,95 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
     scan,
   )
   return out
+}
+/** a definition's body in its file (`t`, the brace that opens it at `k`, past the one that closes it `e`), and whether its
+ *  parameters are its groups' (`plain`: a \\newcommand's, a \\def of undelimited parameters), for handProse to read again */
+type Again = { t: string; k: number; e: number; plain: boolean }
+/**
+ * What a definition's body sets as prose (paperMacros): the one parameter (`prose`) or the several (`several`, severalProse and
+ * besideParams, with what the body sets between them), whether it only stores it (`stores`), the note it hands one to (`note`)
+ */
+function proseRead(t: string, k: number, e: number, params: number, opt: boolean, plain: boolean) {
+  const use = throughBoxes(paramUse(t, k + 1, e - 1))
+  // (a parameter it hands to a note command and sets nowhere else where it stands (stored by a definition too, as a class's
+  // corresponding author is) is that note's text: no prose of the call's, and where it is the body's one such parameter and
+  // the body sets no prose, the call's note, isNoteCommand; beside prose, the call one placeholder, as a body of two prose
+  // parameters was)
+  const notes = [...use.note.keys()].filter(
+    (n) => n <= params && !use.other.has(n) && !use.typeset.has(n) && !(opt && n === 1),
+  )
+  const texts = [...use.text].filter((n) => n <= params && !use.other.has(n) && !notes.includes(n) && !(opt && n === 1))
+  const prose = notes.length ? [] : texts
+  const note = notes.length === 1 && !texts.length ? { n: notes[0]!, by: use.note.get(notes[0]!)! } : null
+  // one that only stores its prose (\\def\\@copyrightclause{#1}: ceurart's, set on the first page and in the PDF's
+  // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
+  // marked where it was called, left a translation's leading on every page after it)
+  const p0 = prose.length === 1 ? prose[0] : undefined
+  // (several only where the unit tells all the body sets beside them: besideParams)
+  const listed =
+    prose.length > 1 && !prose.some((n) => use.stored.has(n)) && plain
+      ? severalProse(t.slice(k + 1, e - 1), prose)
+      : null
+  const beside = listed && besideParams(t.slice(k + 1, e - 1), listed)
+  return {
+    prose: p0,
+    stores: !!p0 && use.stored.has(p0) && !use.typeset.has(p0),
+    several:
+      listed && beside
+        ? {
+            proses: listed,
+            ...breaksBetween(t.slice(k + 1, e - 1), listed),
+            spaceBetween: beside.spaceBetween,
+            ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
+          }
+        : null,
+    note,
+  }
+}
+/** the prose arguments of the paper's macros while handProse reads a body again (paramUse): a call of one sets the parameters
+ *  its prose arguments hold as prose, those of its other arguments handed elsewhere; else null */
+let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly number[] }> | null = null
+/**
+ * A parameter a paper's macro hands to another paper macro's prose argument (its `prose`, one of its `proses`) is prose, as one
+ * it sets in \\textbf is (PDF-READER §18.73): 2608.03272v1's `\\hlExtract{#1}` = `\\hlbox{ExtractFill}{#1}`, \\hlbox setting its
+ * second in a \\colorbox, made each of its run-in headings, \\subsubsection{\\textcolor{…}{\\hlExtract{\\textbf{MAMA}}}}, one
+ * placeholder and no unit, and its terms in a paragraph no words of it. Read again with those arguments known, round after
+ * round, a level of macros at each, until no reading changes; a macro whose reading a round has changed is read no more, so
+ * that a cycle (two macros handing their parameter to each other, neither setting it) is none. A body is read so only where it
+ * is one of the paper's own .tex files' (`again`) and the name's only definition (`defined`), its reading today none of its
+ * parameters prose: a style or class file's macros are its typesetting machinery, whose arguments have rules of their own (an
+ * author block's places), and a macro defined more than once keeps the rule of several definitions. What it hands may be any
+ * paper macro's prose argument, whatever file defines it: that reading is today's. A call inside a formula is the formula's
+ * (the walk's), and a body's call inside one hands nothing (paramUse reads a formula's parameters as no text)
+ */
+function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, defined: ReadonlyMap<string, number>) {
+  const open = [...again].filter(([name]) => {
+    const m = out.get(name)
+    return defined.get(name) === 1 && m && !m.prose && !m.proses && !m.note
+  })
+  for (;;) {
+    const slots = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
+    // (a macro that stores its prose sets it elsewhere, not where its call stands: none handed to it is set at the call)
+    for (const [name, m] of out) {
+      const p = m.proses ?? (m.prose && !m.stores ? [m.prose] : [])
+      if (p.length) slots.set(name, { params: m.params, opt: m.opt, slots: p })
+    }
+    const gained: [string, Macro][] = []
+    handed = slots
+    try {
+      for (const [name, d] of open) {
+        const m = out.get(name)!
+        if (m.prose || m.proses) continue
+        const read = proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain)
+        if (read.prose === undefined && !read.several) continue
+        gained.push([name, { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }])
+      }
+    } finally {
+      handed = null
+    }
+    if (!gained.length) return
+    for (const [name, m] of gained) out.set(name, m)
+  }
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */
