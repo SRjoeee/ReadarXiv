@@ -1778,17 +1778,26 @@ says the length, whichever of the two answers comes first, and brings the tail's
 and on the last refuses the source as a chunk that disagrees does, so that the host is told (a file remade shorter, its end
 inside the tail, was refused for the network with the whole read let go, and never reported: #713's review). A chunk
 that proves on no origin is told to the host once a visit with the catalog it was read under (`Host.unproven`): its verdict
-`changed` (the host's server read that chunk itself and found the file remade) lets the layer go, reads the original again
-from every origin and follows the document again, where the session still holds that catalog's layer refused (a verdict that
-comes after a retry read another catalog does nothing); any other verdict leaves the layer refused `mismatch`. A re-open whose
-own source is so refused ends there, its document let go, the original unavailable (`unreadable`, asked again by a retry or
-by the verdict `changed`, never by itself: the same bytes would be read), whether PDF.js is still opening its document or has
-opened it: PDF.js waits for ever for a range its source refuses, the open of a file's end (the pane stood "opening" for good:
-#713's review; the harness's `proven: after a mismatch, a range that fails while PDF.js opens the re-open`), or, once it is
-open, a page whose chunks it has not read, on both panes (one kept open with its pages left such a page blank for good: the
-harness's `proven: after a mismatch, the re-open's own once its document is open`). A document let go (the original opened
-again, a composed document replaced) is destroyed on a worker left to it (`pdfjs/kit.ts` `retire`), and the next document of
-its role opens on a worker of its own at once: PDF.js 6.3.289's destroy waits for its worker to end every task, and a task
+`changed` (the host's server read that chunk itself and found the file remade) lets the layer go and follows the document
+again, where the session still holds that catalog's layer refused (a verdict that comes after a retry read another catalog
+does nothing); any other verdict leaves the layer refused `mismatch`. A re-open whose own source is so refused ends there, its
+document let go, whether PDF.js is still opening its document or has opened it: PDF.js waits for ever for a range its source
+refuses, the open of a file's end (the pane stood "opening" for good: #713's review; the harness's `proven: no origin proves
+the original, a range that fails while PDF.js opens the re-open`), or, once it is open, a page whose chunks it has not read, on
+both panes (one kept open with its pages left such a page blank for good: the harness's `proven: after a mismatch, the
+re-open's own once its document is open`). No origin proves the layer's original then, our copy either, and the original's
+pane shows arXiv's file as served (the lead's ruling, 2026-11-30): the original is read again from every origin with no facts,
+unproven, nothing of ours over it, as a visit with no layer shows it, and never proven against the refused layer's head; it
+was unavailable (`unreadable`) from #714 to this ruling. The translation's pane shows the layer's refusal, or, where the layer
+was not ready (our server prepares its replacement), the preparing state, until the server's new layer lands: its head read
+proves the file as served, as a first open's is proven, and our copy is asked again where it does not prove. The verdict
+`changed` keeps the file as served (it is read from every origin already); a document that still names the refused catalog
+reads its head again, and our copy, refused again, leaves the file as served again. The file as served refused with no head
+to prove it against (its origins disagree on its bytes or its length) is unavailable (`unreadable`), asked again by a retry,
+never by itself: the same bytes would be read (`session/machine.ts`, the original's `served`). A document let go (the
+original opened again, a composed document replaced) is destroyed on a worker left to it (`pdfjs/kit.ts` `retire`), and
+the next document of its role opens on a worker of its own at once: PDF.js 6.3.289's destroy waits for its worker to end
+every task, and a task
 that waits on a range when its document is destroyed never ends (its ChunkedStreamManager, once aborted, answers a request in
 transit as aborted and asks it again of nobody), so the release that waited on it kept the original opened again after a
 mismatch from ever opening (the same harness check; seen with no range of the reader's unanswered: the range in transit inside
@@ -1812,11 +1821,11 @@ address: every chunk it brings is proven against the head as before, and an unch
 harness's `copy by digest: an unchanged paper`: 7 requests and 394,450 bytes with a host that forms the address and with one
 that does not, none by digest, on the code before this rule and after it). A first copy that is not the head's original (a
 file arXiv remade after it was stored) is asked for again by digest, once: those bytes, proven, and the layer laid; where our
-server has none (a 404 to that address) the original is given up as a second mismatch is (the layer refused `mismatch`, the original
-`unreadable`), never as the paper not found: its head was read. Read through a host's origins, a 404 or 410 of the last origin
-before any byte of it, once the head's facts are given, is that same answer: the source refused for its digest, the first
-chunk not proven told to the host (`Host.unproven`), never asked again as the network's (it was asked again for ever: #733's
-review). A host that forms no such address (one written before it)
+server has none (a 404 to that address) our copy is given up as a second mismatch is (the layer refused `mismatch`, the
+original read again as served: the paragraph before), never as the paper not found: its head was read. Read through a host's
+origins, a 404 or 410 of the last origin before any byte of it, once the head's facts are given, is that same answer: the
+source refused for its digest, the first chunk not proven told to the host (`Host.unproven`), never asked again as the
+network's (it was asked again for ever: #733's review). A host that forms no such address (one written before it)
 reads our copy after a mismatch at the address that names the paper alone, as before. And a source holds a chunk the store
 gives it that it did not read itself to the head's digests before it gives it, as one it fetched (`bytes/source.ts`): a
 re-open at the same address (the website's original is our copy) took the chunk the refused source had read from the store

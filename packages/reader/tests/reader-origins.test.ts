@@ -251,7 +251,7 @@ describe("the original from a host's origins: the proven source", () => {
     expect(made.map((x) => [x.kind, x.options.url])).toEqual([['ranged', 'https://arxiv.org/pdf/2600.00001v1']])
   })
 
-  it("the origins all and no facts; after a mismatch, the origins after the first and the head's facts", async () => {
+  it("the origins all and no facts; after a mismatch, the origins after the first and the head's facts; after theirs, the origins all again and no facts, the file as served", async () => {
     const unproven = vi.fn(async () => 'same' as const)
     const r = await opened(server(), { origins: () => [ONE, TWO], unproven })
     expect(made.map((x) => x.kind)).toEqual(['proven'])
@@ -269,16 +269,20 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     expect(unproven.mock.calls).toEqual([[{ catalog: CATALOG, chunk: 3 }]])
+    // no origin proves: the original read again from every origin with no facts (arXiv's file as served), never unavailable
+    expect(made.map((x) => x.kind)).toEqual(['proven', 'proven', 'proven'])
+    expect(made[2]?.options).toMatchObject({ origins: [ONE, TWO], facts: null })
+    expect(r.state().original).toMatchObject({ s: 'opening' })
     // told once a visit
     refuse(1, 4)
     await pass()
     expect(unproven).toHaveBeenCalledTimes(1)
-    // each origin's counts in the probe, summed over the visit's sources
+    // each origin's counts in the probe, summed over the visit's sources (each stand-in counts one ask of each origin it reads)
     expect(r.probe()).toMatchObject({
-      'original.one.asks': 1,
+      'original.one.asks': 2,
       'original.one.left': 'stall',
-      'original.two.asks': 2,
-      'original.two.proven': 2,
+      'original.two.asks': 3,
+      'original.two.proven': 3,
       'original.two.left': null,
     })
   })
@@ -516,7 +520,7 @@ describe("the original from a host's origins: the proven source", () => {
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'broken' })
   })
 
-  it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer', async () => {
+  it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer, the origin read again as served', async () => {
     const unproven = vi.fn(async () => null)
     const r = await opened(server(), { origins: () => [ONE], unproven })
     refuse(0, 1)
@@ -526,6 +530,7 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     expect(unproven.mock.calls).toEqual([[{ catalog: CATALOG, chunk: 1 }]])
+    expect(made[2]?.options).toMatchObject({ origins: [ONE], facts: null })
   })
 })
 
@@ -614,14 +619,15 @@ describe('our copy of the original once a head is read: asked by the digest the 
     expect(made[1]?.options).toMatchObject({ origins: [byDigest], facts: { bytes: ORIGINAL.bytes } })
   })
 
-  it('no copy of those bytes on our server (a 404 to the address that names them): the original given up as a second mismatch, never the paper not found', async () => {
+  it("no copy of those bytes on our server (a 404 to the address that names them): the layer refused as a second mismatch, the original read again at arXiv's address as served, never the paper not found", async () => {
     const r = await opened(server(), { copy: copyOf })
     refuse(0, 0)
     await pass()
     refuseAs(1, 'missing')
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
-    expect(r.state().original).toMatchObject({ s: 'failed', why: 'unreadable' })
+    expect(r.state().original).toMatchObject({ s: 'opening' })
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256), ARXIV])
   })
 
   it('a host that names no copy: a 404 to the address that names the paper alone is what it was (the paper not found)', async () => {

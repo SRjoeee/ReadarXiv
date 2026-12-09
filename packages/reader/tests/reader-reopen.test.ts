@@ -299,6 +299,26 @@ describe("the original opened again: the head of the layer the session holds, ne
     expect(made[2]?.proved).toEqual([{ bytes: 4321, sha256: 'f'.repeat(64) }])
   })
 
+  it('no origin proves, our copy either: the original read again from every origin and shown as served, proven against no head at its open (the layer refused), nothing of ours over it', async () => {
+    const r = await opened(server())
+    refuse(0, 'digest', 2)
+    await until(
+      () => made.length === 2 && r.state().original.s === 'open',
+      () => JSON.stringify({ original: r.state().original, made: made.length }),
+    )
+    expect(made[1]?.options).toMatchObject({ origins: [TWO], facts: { bytes: ORIGINAL.bytes } })
+    expect(r.state().original).toMatchObject({ s: 'open', ours: true })
+    refuse(1, 'digest', 2)
+    await until(
+      () => made.length === 3 && r.state().original.s === 'open',
+      () => JSON.stringify({ original: r.state().original, layer: r.state().layer, made: made.length }),
+    )
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    expect(made[2]?.options).toMatchObject({ origins: [ONE, TWO], facts: null })
+    expect(made[2]?.proved).toEqual([])
+    expect(r.state().original).toMatchObject({ s: 'open', ours: false })
+  })
+
   it("a mismatch the head's read finds at once: the re-open takes that head's facts, the session holding it before the proof", async () => {
     // (the first source's proof refuses as soon as it is given the head, its held chunks compared within the call)
     refusing.add(0)
