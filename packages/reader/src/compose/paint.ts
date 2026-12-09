@@ -15,7 +15,7 @@
 import type { PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import type { DetailArea, OptionalContentConfig } from '../stack/stack.ts'
 import type { Faces } from './faces.ts'
-import type { Ink, Item, Page } from './page.ts'
+import type { Ink, Item, OnLine, Page } from './page.ts'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const n2 = (v: number) => Math.round(v * 100) / 100
@@ -66,6 +66,16 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
   if (lang) svg.setAttribute('lang', lang)
   const Y = (y: number) => n2(vy1 - y)
   const X = (x: number) => n2(x - vx0)
+  // (what is set along a direction, a figure text the original sets turned or a line laid in a frame: drawn turned about the
+  // point it is stated from, the SVG's y down)
+  const turnAt = (x: number, y: number, [ux, uy]: readonly [number, number]) =>
+    `translate(${X(x)} ${Y(y)}) rotate(${n2((-Math.atan2(uy, ux) * 180) / Math.PI)})`
+  // (a box or a rule on its line (OnLine): where it stands, or about its line's origin along the line's direction, as the
+  // line's runs are)
+  const onLine = (r: OnLine) =>
+    r.dir
+      ? { turn: turnAt(r.at[0], r.at[1], r.dir), x: (v: number) => n2(v - r.at[0]), y: (v: number) => n2(r.at[1] - v) }
+      : { turn: '', x: X, y: Y }
   for (const m of page.members) {
     if (m.state !== 'laid' || !m.lines.length) continue
     const g = document.createElementNS(SVG, 'g')
@@ -75,9 +85,11 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
     // paints its box's fill before its text)
     for (const b of m.boxes ?? []) {
       if (b.fill === undefined) continue
+      const at = onLine(b)
       const r = document.createElementNS(SVG, 'rect')
-      r.setAttribute('x', String(X(b.x0)))
-      r.setAttribute('y', String(Y(b.y1)))
+      if (at.turn) r.setAttribute('transform', at.turn)
+      r.setAttribute('x', String(at.x(b.x0)))
+      r.setAttribute('y', String(at.y(b.y1)))
       r.setAttribute('width', String(n2(b.x1 - b.x0)))
       r.setAttribute('height', String(n2(b.y1 - b.y0)))
       r.setAttribute('fill', hex(b.fill))
@@ -90,9 +102,7 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
         if (isCrop(it)) continue
         // (a run set along a direction, a figure text the original sets turned: its line's <text> turned about the line's origin,
         // the SVG's y down; the run at its place along it, its raise across it)
-        const turn = it.dir
-          ? `translate(${X(x0)} ${Y(y)}) rotate(${n2((-Math.atan2(it.dir[1], it.dir[0]) * 180) / Math.PI)})`
-          : ''
+        const turn = it.dir ? turnAt(x0, y, it.dir) : ''
         const span = document.createElementNS(SVG, 'tspan')
         span.setAttribute('class', faces.classOf(it.face))
         if (turn) {
@@ -131,13 +141,15 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
       }
     }
     // (the lines TeX drew under or through a group's text, each a rectangle under its translation's run, in its text's fill)
-    for (const [x0, y0, x1, y1, fill] of m.rules ?? []) {
+    for (const l of m.rules ?? []) {
+      const at = onLine(l)
       const r = document.createElementNS(SVG, 'rect')
-      r.setAttribute('x', String(X(x0)))
-      r.setAttribute('y', String(Y(y1)))
-      r.setAttribute('width', String(n2(x1 - x0)))
-      r.setAttribute('height', String(n4(y1 - y0)))
-      if (fill !== undefined) r.setAttribute('fill', `#${fill.toString(16).padStart(6, '0')}`)
+      if (at.turn) r.setAttribute('transform', at.turn)
+      r.setAttribute('x', String(at.x(l.x0)))
+      r.setAttribute('y', String(at.y(l.y1)))
+      r.setAttribute('width', String(n2(l.x1 - l.x0)))
+      r.setAttribute('height', String(n4(l.y1 - l.y0)))
+      if (l.fill !== undefined) r.setAttribute('fill', `#${l.fill.toString(16).padStart(6, '0')}`)
       g.append(r)
     }
     // (the frames TeX drew round a group's text: the band between the box's outer edge and its rule's width inside it, filled as
@@ -145,9 +157,11 @@ export function svgOf(page: Page, vp: PageViewport, faces: Faces, lang = ''): SV
     for (const b of m.boxes ?? []) {
       if (!b.rule) continue
       const [t, colour] = b.rule
+      const { turn, x, y } = onLine(b)
       const p = document.createElementNS(SVG, 'path')
-      const out = `M${X(b.x0)} ${Y(b.y1)}H${X(b.x1)}V${Y(b.y0)}H${X(b.x0)}Z`
-      const inn = `M${X(b.x0 + t)} ${Y(b.y1 - t)}H${X(b.x1 - t)}V${Y(b.y0 + t)}H${X(b.x0 + t)}Z`
+      if (turn) p.setAttribute('transform', turn)
+      const out = `M${x(b.x0)} ${y(b.y1)}H${x(b.x1)}V${y(b.y0)}H${x(b.x0)}Z`
+      const inn = `M${x(b.x0 + t)} ${y(b.y1 - t)}H${x(b.x1 - t)}V${y(b.y0 + t)}H${x(b.x0 + t)}Z`
       p.setAttribute('d', out + inn)
       p.setAttribute('fill-rule', 'evenodd')
       p.setAttribute('fill', hex(colour))

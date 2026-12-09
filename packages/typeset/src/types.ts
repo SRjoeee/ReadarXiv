@@ -161,6 +161,19 @@ export type Item =
  *  tracking, the room TeX left under its blocks, one step of its sizes; and at a column's foot the room past TeX's text block bottom
  *  (the borrow's own, §18.37). Here, where Laid states it, so that the page's fill imports it and no type cycle runs through it */
 export type EvenKnob = 'track' | 'room' | 'size' | 'foot'
+/** what a laid line draws beside its runs (Laid.rules, Laid.boxes), stated on the line as its runs are: `at` the line's origin
+ *  (its `lines` entry's x0 and baseline, by which the line's extent holds it, lay/extent.ts), its rectangle [x0, y0, x1, y1] its
+ *  places along the line and across it (PDF units, y up: on a level line the page's own); `dir` where the line is laid in a
+ *  frame (Part.frames), the line's: its places then along `dir` from `at` and across it, the page's point
+ *  at + (x - at.x)·(ux, uy) + (y - at.y)·(-uy, ux), as the line's runs are (lay/entry.ts turnedOf) */
+export type OnLine = {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  at: [x: number, y: number]
+  dir?: [ux: number, uy: number]
+}
 /** one member on one page, as laid */
 export type Laid = {
   ord: number
@@ -192,23 +205,15 @@ export type Laid = {
   /** its laid lines on this page, baseline first (a turned line, its items' `dir`: from its origin (x0, y), x1 − x0 its length
    *  along it) */
   lines: [y: number, x0: number, x1: number, items: Item[]][]
-  /** the lines TeX drew under or through its groups' text (SpanAt.rules), drawn under their translation on this page: each a
-   *  rectangle [x0, y0, x1, y1] (PDF units, y up) and its fill (0xRRGGBB; none, the layer's ink), emit/display.ts
+  /** the lines TeX drew under or through its groups' text (SpanAt.rules), drawn under their translation on this page: each its
+   *  rectangle on the line it is drawn on (OnLine) and its fill (0xRRGGBB; none, the layer's ink), emit/display.ts
    *  displayRules; absent where it has none */
-  rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
+  rules?: (OnLine & { fill?: number })[]
   /** the fills behind and the frames round its groups' text (SpanAt.box), drawn round their translation on this page: each its
-   *  outer rectangle (PDF units, y up), the baseline of the line it is drawn on (`base`, which its extent's line holds it by),
-   *  its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one,
-   *  inside the rectangle's edge; emit/display.ts displayBoxes; absent where it has none */
-  boxes?: {
-    x0: number
-    y0: number
-    x1: number
-    y1: number
-    base: number
-    fill?: number
-    rule?: [thickness: number, colour: number]
-  }[]
+   *  outer rectangle on the line it is drawn on (OnLine), its fill (0xRRGGBB) where it has one, drawn behind the text, and its
+   *  frame's rule (thickness, 0xRRGGBB) where it has one, inside the rectangle's edge; emit/display.ts displayBoxes; absent where
+   *  it has none */
+  boxes?: (OnLine & { fill?: number; rule?: [thickness: number, colour: number] })[]
   /** per sentence, on A (left) and as drawn (right); `own`: its kept ink, the same boxes on both panes; `dir` where the member is
    *  set along a direction (a figure text the original sets turned, Placed.dir): every box of it is in its run's frame, [s0, t0,
    *  s1, t1] along `dir` and across it (the page's point s·(ux, uy) + t·(−uy, ux)), lit turned with its text; `band` a figure
@@ -222,7 +227,7 @@ export type Laid = {
     band?: true
   }
   /** the union of everything it draws on this page as the painter draws it (lay/extent.ts: each run's ink box, each crop's placed
-   *  box, each of its `boxes`; a turned line's along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
+   *  box, each of its `boxes`; a turned line's, and its boxes', along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
    *  right pane cuts round it (the translation's own extent, never only the original's box) */
   extent?: Box
   /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: a preview's seam reads the

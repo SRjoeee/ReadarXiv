@@ -11302,7 +11302,14 @@ mechanism for a turned header cell, a turned caption of several lines and a side
 - **The lay** (`lay/entry.ts` layPage): each frame laid as a part's flows are, by every rule of the lay, nothing new but the
   frame; then each laid line stated from its origin on the page along the turn, its items' places along it and their `dir`,
   as a figure text's turned line is, and lit in the frame (Laid.lit `dir`, the turned run's frame: the same coordinates); the
-  member carries its frame (`Laid.frame`). A frame's row not come makes its page wait, as any row does.
+  member carries its frame (`Laid.frame`). Its boxes and rules (`Laid.boxes`, `Laid.rules`: §18.128, §18.126) are turned with
+  its lines by the same statement (`turnedOf`): each states the origin of the line it is drawn on (`at`, the line's x0 and
+  baseline), which the turn moves as it moves that line's origin, keeps its places along the line and across it, and takes the
+  line's `dir`; the painters draw it about `at` along the turn as they draw the line's runs (`compose/paint.ts`,
+  `export/chain.ts`), and its extent holds it (§20.6). The painters are not the one place to turn them: there are two, and the
+  extent reads them too, while the lines were already turned here. Before, a frame left them in its own coordinates: a turned
+  caption's `\fbox` was drawn off the page. Its reach in the lab's 794 sources: none (94 units set turned, 16 turning
+  environments, none holding a box or a rule). A frame's row not come makes its page wait, as any row does.
 - **The reader**: nothing of its own. Its painter draws a line of turned items about its origin (`compose/paint.ts`, the
   figure texts' path); its groups turn off a laid member's text group, the turned glyphs' too (the wrap's turned groups,
   `wrap/wrap.ts`): the original's turned glyphs are erased as a level unit's are. The text layer, selection and copy read the
@@ -12205,7 +12212,8 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   xeCJK's xeCJKfntef.sty runs ulem's commands over CJK text at that same depth, under the ideographs), and a fit's size step
   scales the whole member as one. In its text's fill where its group names one (TeX's rule takes the current colour), else
   none: the layer's ink, the PDF's black, the colour TeX's rule takes in black text; CJK_INK is the ideographs' weight, no colour
-  of the text. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
+  of the text. Each states the origin of the line it is drawn on (`at`), as a box does (§18.128), so a frame's turn turns it
+  with its line (§18.113). The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
   filter with the text; the PDF download as a filled rectangle (`export/chain.ts`, `re f`). No CSS text-decoration: the text is
   the typesetter's positioned runs, and the line is TeX's measure, not the browser's. A reply that drops the group draws no line.
 - **Versions.** PIPELINE moves (a part states more: `SpanAt.rules`, `SpanAt.face`; every stored part made again); TRANSLATE stays
@@ -12327,8 +12335,9 @@ set it, over other translated words.
   aside), from its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them),
   up and down from the baseline by the line's extent's own reach (its run's ink with `pad`: a tall formula inside the group
   stands inside its box, an ideograph's ink reaches over a Latin word's). Every length scales with
-  the size the run is drawn at. Each box states the baseline of the line it is drawn on (`base`), by which the member's extent
-  holds it in that line's own (`lay/extent.ts`, §20.6): a preview's crop is cut round what the member draws, its boxes too. The reader paints the fill as an SVG `<rect>` before the
+  the size the run is drawn at. Each box states the origin of the line it is drawn on (`at`: its x0 and baseline, as the
+  member's `lines` state them), by which the member's extent holds it in that line's own (`lay/extent.ts`, §20.6), and a frame's
+  turn turns it with its line (§18.113): a preview's crop is cut round what the member draws, its boxes too. The reader paints the fill as an SVG `<rect>` before the
   member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
   after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
   the page canvas's own `invert(88.8%) hue-rotate(180deg)`, so the fill is dimmed exactly as the original's fill on the page
@@ -16092,8 +16101,8 @@ Two fields of the typesetter's `Page`, in memory alone (no stored shape, no vers
   typesetter sets a line in at the run's size, `tokenBand`: a crop of the ink alone cut a caption's last descenders), slanted by
   the painter's 12° where oblique;
   each crop's source moved and scaled onto its line; each box drawn round a group's run (`Laid.boxes`, its reach over and under
-  its baseline `boxRuns`', the statement the line's spacing reads), in the line whose baseline it states (`base`) and whose
-  across it stands in: a frame round a line's last words reaches under the line's band by the run's ink and TeX's room under
+  its baseline `boxRuns`', the statement the line's spacing reads), in the line whose origin it states (`at`: the line's x0 and
+  baseline, through a frame's turn too, along its direction there): a frame round a line's last words reaches under the line's band by the run's ink and TeX's room under
   it, and a preview cut round the member's lines alone cut the frame's foot (#740's probe, a framed second line at baseline
   688: the crop's foot 685.8, the frame's 682.6); a turned line's along its direction. None for a member not laid or laid
   with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only

@@ -10,16 +10,16 @@
 // - a crop: its source's box moved and scaled onto its line, its base on the line's baseline (paint.ts placeOf);
 // - a box drawn round a group's run (Laid.boxes: a fill, a frame), as it is stated for the painter (emit/display.ts
 //   displayBoxes, its reach over and under its baseline breaker/break.ts boxRuns', the one statement the line's spacing reads
-//   too): the line's whose baseline it is drawn on (`base`) and whose across it stands in (two lines of one member on one
-//   baseline are two columns' lines); a frame round a line's last word reaches under its band by the run's ink and TeX's room
-//   under it (#740's probe: a framed second line at baseline 688, its band's foot 685.8, the frame's 682.6);
+//   too): the line's whose origin it states (OnLine `at`: the line's x0 and baseline, exactly as `lines` states them, through a
+//   frame's turn too); a frame round a line's last word reaches under its band by the run's ink and TeX's room under it
+//   (#740's probe: a framed second line at baseline 688, its band's foot 685.8, the frame's 682.6);
 // - a line set along a direction (`dir`: a turned figure text, a frame's line): each of those from the line's origin along it,
-//   its ink across it, the page's box of the turned corners.
+//   its ink across it, the page's box of the turned corners; a frame's line's boxes the same (their `dir`).
 // None for a member not laid, or laid with no item on the page.
 import type { Box } from '@readarxiv/format'
 import { CJK } from '../breaker/script.ts'
 import { tokenBand } from '../emit/sentences.ts'
-import type { Item, Laid, Metrics } from '../types.ts'
+import type { Item, Laid, Metrics, OnLine } from '../types.ts'
 
 /** the painter's slant of an oblique run (reader compose/paint.ts OBLIQUE_DEG) */
 const OBLIQUE = Math.tan((12 * Math.PI) / 180)
@@ -80,14 +80,11 @@ function cropBox(it: Crop, y: number, lx: number): Box {
   return [k * s[0] + cx, k * s[1] + cy, k * s[2] + cx, k * s[3] + cy]
 }
 
-/** each item's drawn box on the page (a run of white space draws nothing and is none) */
-function itemBox(it: Item, y: number, lx: number, metrics: Metrics): Box | null {
-  if ('src' in it) return cropBox(it, y, lx)
-  if (!it.s.trim()) return null
-  const [a0, b0, a1, b1] = runFrame(it, lx, metrics)
-  if (!it.dir) return [lx + a0, y + b0, lx + a1, y + b1]
-  const [ux, uy] = it.dir
-  // (from the line's origin (lx, y): along it by a, across it (its left, (-uy, ux)) by b)
+/** a box stated from a line's origin (lx, y), [a0, b0, a1, b1] along the line and across it, on the page: level, where it
+ *  stands; along a direction, the page's box of its corners (along it by a, across it (its left, (-uy, ux)) by b) */
+function alongBox(lx: number, y: number, [a0, b0, a1, b1]: Box, dir: readonly [number, number] | undefined): Box {
+  if (!dir) return [lx + a0, y + b0, lx + a1, y + b1]
+  const [ux, uy] = dir
   const pts = [
     [a0, b0],
     [a1, b0],
@@ -102,6 +99,20 @@ function itemBox(it: Item, y: number, lx: number, metrics: Metrics): Box | null 
   ]
 }
 
+/** each item's drawn box on the page (a run of white space draws nothing and is none) */
+function itemBox(it: Item, y: number, lx: number, metrics: Metrics): Box | null {
+  if ('src' in it) return cropBox(it, y, lx)
+  if (!it.s.trim()) return null
+  return alongBox(lx, y, runFrame(it, lx, metrics), it.dir)
+}
+
+/** what a line draws beside its runs (OnLine: a box, a rule) on the page: where it stands, or along its line's direction from
+ *  the line's origin, which it states (`at`) */
+const onLineBox = (r: OnLine): Box =>
+  r.dir
+    ? alongBox(r.at[0], r.at[1], [r.x0 - r.at[0], r.y0 - r.at[1], r.x1 - r.at[0], r.y1 - r.at[1]], r.dir)
+    : [r.x0, r.y0, r.x1, r.y1]
+
 const union = (e: Box | null, b: Box): Box =>
   e ? [Math.min(e[0], b[0]), Math.min(e[1], b[1]), Math.max(e[2], b[2]), Math.max(e[3], b[3])] : b
 
@@ -109,13 +120,14 @@ const union = (e: Box | null, b: Box): Box =>
  *  a preview's seam reads of the lines at a page's or a column's break, where the member's one box spans both of its parts */
 export function lineExtentsOf(m: Laid, metrics: Metrics): (Box | null)[] | undefined {
   if (m.state !== 'laid') return undefined
-  return m.lines.map(([y, lx, x1, items]) => {
+  return m.lines.map(([y, lx, , items]) => {
     let e: Box | null = null
     for (const it of items) {
       const b = itemBox(it, y, lx, metrics)
       if (b) e = union(e, b)
     }
-    for (const b of m.boxes ?? []) if (b.base === y && b.x0 < x1 && b.x1 > lx) e = union(e, [b.x0, b.y0, b.x1, b.y1])
+    // (each box drawn on this line: the one whose origin it states)
+    for (const b of m.boxes ?? []) if (b.at[0] === lx && b.at[1] === y) e = union(e, onLineBox(b))
     return e
   })
 }
