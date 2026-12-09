@@ -3812,27 +3812,33 @@ const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments
  * kernel's table by), after which a bracket is the body's own text
  */
 function lastCall(t: string, counts: (name: string) => number | null, none: (name: string) => boolean) {
+  /** where no closing bracket stands at the body's top level from there to its end (a search that found none): a later
+   *  bracket past it finds none either, and is not searched again (`\\left[0,1\\right)` a line was a search per line) */
+  let unclosed = t.length + 1
   /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
    *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
-  const bracketsAfter = (s: string, i: number): number => {
+  const bracketsAfter = (i: number): number => {
     let at = i
     for (;;) {
       let q = at
-      while (q < s.length && /\s/.test(s[q]!)) q++
-      if (s[q] !== '[') return at
+      while (q < t.length && /\s/.test(t[q]!)) q++
+      if (t[q] !== '[' || q >= unclosed) return at
       let e = -1
-      for (let j = q + 1; j < s.length; j++) {
-        if (s[j] === '\\') j++
-        else if (s[j] === '{') {
-          const g = matchGroup(s, j)
-          if (g < 0) return at
+      for (let j = q + 1; j < t.length; j++) {
+        if (t[j] === '\\') j++
+        else if (t[j] === '{') {
+          const g = matchGroup(t, j)
+          if (g < 0) break
           j = g - 1
-        } else if (s[j] === ']') {
+        } else if (t[j] === ']') {
           e = j + 1
           break
         }
       }
-      if (e < 0) return at
+      if (e < 0) {
+        unclosed = q
+        return at
+      }
       at = e
     }
   }
@@ -3862,7 +3868,7 @@ function lastCall(t: string, counts: (name: string) => number | null, none: (nam
     // argument, and a call inside it no call at the body's top level: it says nothing of what the body reads on, and the body
     // that ends in the bracket is judged by readsOn's guard on a trailing bracket. Not after one known to take none: there the
     // bracket is the body's own text (`\\bfseries[\\mbox{ISO}]`), and a call in it read as any other)
-    if (n === null && !none(name)) i = bracketsAfter(t, i)
+    if (n === null && !none(name)) i = bracketsAfter(i)
     let k = 0,
       parameter = false
     for (; n !== null && k < n; k++) {

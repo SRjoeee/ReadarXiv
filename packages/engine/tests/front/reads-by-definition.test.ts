@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { probeSamples } from '../../src/marks/marks.ts'
-import { completeMacros, inMemory, loadProject } from '../../src/source/latex-front.ts'
+import { completeMacros, inMemory, loadProject, readsOn } from '../../src/source/latex-front.ts'
 import { KERNEL_NO_ARGUMENT, kernelArguments, takesNoArgument } from '../../src/source/tex-args.ts'
 
 type Piece = { t: string; s?: string; src?: string; unit?: Unit }
@@ -279,5 +279,19 @@ describe('the cloud review of round fb2: the last call is the last one at the bo
     expect(complete('\\newcommand{\\badge}{\\bfseries[\\mbox{ISO}]}')).toEqual(['badge'])
     const us = unitsOf('\\newcommand{\\badge}{\\bfseries[\\mbox{ISO}]}', 'We use \\badge{the standard method} here.')
     expect(holding(us, 'standard').map(words)).toEqual(['We use the standard method here.'])
+  })
+  it('a body of half-open intervals is read in time linear in its length (an unmatched bracket scanned once)', () => {
+    const body = (n: number) => Array.from({ length: n }, () => '$\\left[0,1\\right)$').join('\n')
+    const time = (n: number) => {
+      const b = body(n),
+        t0 = performance.now()
+      readsOn(b)
+      return performance.now() - t0
+    }
+    time(500)
+    const small = Math.min(time(4000), time(4000)),
+      large = Math.min(time(16000), time(16000))
+    // (four times the body: linear asks about four times the time; the rescan asked sixteen)
+    expect(large / Math.max(small, 0.5)).toBeLessThan(8)
   })
 })
