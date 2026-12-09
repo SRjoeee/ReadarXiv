@@ -3,12 +3,12 @@
 // its raise, its fill, its slant; a crop's copy text over it) and where a crop is laid (its ink's top on the line, its width
 // the item's, scaled by the line's scale). The SVG markup and the device pixels are the painter's; this is what they draw,
 // in PDF units on A.
-import { boxOfToken, type Face, relOf, type TBox, type TRules, type Token } from '../breaker/tokens.ts'
-import { fontString } from '../breaker/measure.ts'
+import { type Face, relOf, type TRules, type Token } from '../breaker/tokens.ts'
+import { boxRuns } from '../breaker/break.ts'
+import { type FitMeasure, fontString } from '../breaker/measure.ts'
 import { charsOf, clustersOf } from '../breaker/script.ts'
 import type { FitState, LaidItem, LaidLine, Layout } from '../fit/types.ts'
 import type { FaceId, Item } from '../types.ts'
-import { tokenBox } from './sentences.ts'
 
 /** the least kern after a word that copies as a space, em of the line's size */
 const COPY_SPACE_EM = 0.25
@@ -314,63 +314,43 @@ export type DrawnBox = {
 
 /**
  * The fills behind and the frames round a group's text (SpanAt.box: `\colorbox`, `\fcolorbox`, `\fbox`), drawn round its
- * translation on page `page`: on each laid line, one box per run of the group's items in the line's order (its text, its spaces
- * between them, its elements drawn as crops), white space at either end aside. TeX's box is an `\hbox`, which no line breaks;
- * where the typesetter breaks the run (it is longer than the line), each laid piece is boxed whole (the lead's ruling A1 of
- * 2026-12-08). Across, from its first item's start less `left` to its last one's end plus `right`: the room the breaker
- * reserved on the line at the piece's two ends (breaker/break.ts sidesOf), so that the box stands between its neighbours. Up
- * and down, from the baseline, the box as TeX measured it (`up`, `down`), never less than the run's own drawn ink (each item's
- * box as the page's table holds it, sentences.ts tokenBox: a crop's drawn ink, a text token's band; a translation's ideographs
- * reach higher than the original's letters) with the room TeX left over and under its text's ink (`pad`), apart from the room at
- * its sides (a fixed-width `\framebox` widens its sides alone). Every length in ems of the size the run is drawn at (`left` at
- * its first item's, `right` at its last one's, as the breaker reserves them), so that it scales as its text does. None for a
- * line set along a direction
+ * translation on page `page`: on each laid line, one box per run of the group's items (breaker/break.ts boxRuns). TeX's box is an
+ * `\hbox`, which no line breaks; where the typesetter breaks the run (it is longer than the line), each laid piece is boxed whole
+ * (the lead's ruling A1 of 2026-12-08). Across, from its first item's start less `left` to its last one's end plus `right`: the
+ * room the breaker reserved on the line at the piece's two ends (breaker/break.ts sidesOf), so that the box stands between its
+ * neighbours. Up and down, from the baseline, its run's own ink and TeX's room over and under it, the reach the line's extent
+ * holds (boxRuns: the line under a box taller than the line stands apart by it), apart from the room at its sides (a
+ * fixed-width `\framebox` widens its sides alone). Every length in ems of the size the run is drawn at (`left` at its first
+ * item's, `right` at its last one's, as the breaker reserves them), so that it scales as its text does; `m`, the measures the
+ * layout was laid by. None for a line set along a direction
  */
-export function displayBoxes(L: Layout, page: number): DrawnBox[] {
+export function displayBoxes(L: Layout, page: number, m: FitMeasure): DrawnBox[] {
   const out: DrawnBox[] = []
   for (const line of L.lines) {
     if (line.page !== page) continue
-    const LF = segOf(line, L).f
-    let run: { b: TBox; x0: number; x1: number; size: number; last: number; top: number; bottom: number } | null = null
-    const end = () => {
-      if (!run) return
-      const { b, size } = run
-      const y1 = line.baseline + Math.max(b.up * size, run.top - line.baseline + b.pad[0] * size),
-        y0 = line.baseline - Math.max(b.down * size, line.baseline - run.bottom + b.pad[1] * size)
+    const LS = segOf(line, L)
+    for (const r of boxRuns(line.items, LS.f, LS.scale, m)) {
+      const { b, size } = r
+      let x0 = Number.POSITIVE_INFINITY,
+        x1 = Number.NEGATIVE_INFINITY
+      for (let i = r.from; i <= r.to; i++) {
+        const it = line.items[i]!
+        if (it.x === undefined || it.t.space || (it.t.s !== undefined && !/\S/.test(it.t.s))) continue
+        // (its slot on the line, as the breaker placed it: a mark's shift aside, breaker/place.ts placeItems)
+        const x = it.x - (it.shift ?? 0)
+        x0 = Math.min(x0, x)
+        x1 = Math.max(x1, x + (it.w ?? 0))
+      }
+      if (!(x1 >= x0)) continue
       out.push({
-        x0: run.x0 - b.left * size,
-        y0,
-        x1: run.x1 + b.right * run.last,
-        y1,
+        x0: x0 - b.left * size,
+        y0: line.baseline - r.down,
+        x1: x1 + b.right * r.last,
+        y1: line.baseline + r.up,
         ...(b.fill !== undefined ? { fill: b.fill } : {}),
         ...(b.rule ? { rule: [b.rule[0] * size, b.rule[1]] as [number, number] } : {}),
       })
-      run = null
     }
-    for (const it of line.items) {
-      const t = it.t
-      const b = boxOfToken(t)
-      if (!b || it.x === undefined || (it as { dir?: unknown }).dir) {
-        end()
-        continue
-      }
-      if (run && run.b.id !== b.id) end()
-      if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
-      // (its slot on the line, as the breaker placed it: a mark's shift aside, breaker/place.ts placeItems)
-      const x0 = it.x - (it.shift ?? 0),
-        x1 = x0 + (it.w ?? 0)
-      const ink = tokenBox(it, line, L)
-      const top = ink?.top ?? line.baseline,
-        bottom = ink?.bottom ?? line.baseline
-      const size = LF * relOf(t)
-      if (run) {
-        run.x1 = Math.max(run.x1, x1)
-        run.last = size
-        run.top = Math.max(run.top, top)
-        run.bottom = Math.min(run.bottom, bottom)
-      } else run = { b, x0, x1, size, last: size, top, bottom }
-    }
-    end()
   }
   return out
 }

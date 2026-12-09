@@ -9,7 +9,7 @@ import type { FitBlock, FitParams, FitState, LaidItem, LaidLine } from '../fit/t
 import type { Mins } from './hyph.ts'
 import type { FitMeasure } from './measure.ts'
 import type { Slot } from './slots.ts'
-import { boxOfToken, type Face, relOf, type Token } from './tokens.ts'
+import { boxOfToken, type Face, relOf, type TBox, type Token } from './tokens.ts'
 
 /** a breaking at a state: its lines, the tokens it laid from (its own copy where it cut one), how many it set of all */
 export type Broken = { lines: LaidLine[]; tokens: Token[]; rest: number; total: number; spilled?: boolean }
@@ -90,17 +90,83 @@ function cropExtent(r: Crop): { up: number; down: number } {
     ? { up: b.top - b.baseline, down: b.baseline - b.bottom }
     : { up: r.crop[3] - r.baseline, down: r.baseline - r.crop[1] }
 }
+/** a text token's ink over its baseline (`a`) and under it (`d`), PDF units at its line's drawn size `f`: ink100 of its text,
+ *  the drawn glyphs' own (a superscript at 0.62 of the size raised 0.36 em, small capitals the layer draws at their share, `sc`,
+ *  as svgOfUnit sets them) */
+function textInk(t: Token & { s: string; face: Face }, f: number, m: FitMeasure): { a: number; d: number } {
+  const ink = m.ink100(t.s, t.face),
+    k = (t.sup ? 0.62 : 1) * (t.sc ?? 1) * relOf(t),
+    up = t.sup ? 0.36 * f : 0
+  return { a: up + (ink.a * k * f) / 100, d: (ink.d * k * f) / 100 - up }
+}
+/** a boxed run on a laid line (boxRuns): its box, its first and last items (indices in the line's, white space at either end
+ *  aside), the size its first and its last item are drawn at, and its reach over and under the baseline */
+export type BoxRun = { b: TBox; from: number; to: number; size: number; last: number; up: number; down: number }
+/**
+ * The boxes of a group's runs on a laid line (SpanAt.box: `\colorbox`, `\fcolorbox`, `\fbox`), at the line's drawn size `f`
+ * and the layout's `scale`: one per run of the group's items in the line's order (its text, its spaces between them, its
+ * elements drawn as crops), white space at either end aside, none along a direction. A box's vertical extent is its run's own
+ * ink and the room TeX stated over and under it (`pad`, its frame's rule inside it): over, the ink's height and the room over;
+ * under, the ink's depth and the room under. Text's ink as the line's extent measures it (textInk, the served glyphs'), a
+ * crop's its drawn rectangle. TeX measures its `\hbox` the same way, by the glyphs set in it (2608.12010v1 p23's `green`:
+ * 4.58 and 2.97 over the baseline, TeX's 7.56); a font's ascent and descent in their place (sentences.ts tokenBand, 0.75 and
+ * 0.22 em) asked a line 2.88 more than TeX's box, opened it, and stepped the paragraph down a sixth of its size. The original's
+ * own `up` and `down` are its run's measure, not the translation's: never read. One statement for the line's extent
+ * (lineExtent, which TeX's \lineskip rule spaces the lines by) and the box drawn (emit/display.ts displayBoxes)
+ */
+export function boxRuns(items: readonly LaidItem[], f: number, scale: number, m: FitMeasure): BoxRun[] {
+  const out: BoxRun[] = []
+  let run: { b: TBox; from: number; to: number; size: number; last: number; a: number; d: number } | null = null
+  const end = () => {
+    if (!run) return
+    const { b, from, to, size, last } = run
+    out.push({ b, from, to, size, last, up: run.a + b.pad[0] * size, down: run.d + b.pad[1] * size })
+    run = null
+  }
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!,
+      t = it.t
+    const b = boxOfToken(t)
+    if (!b || (it as { dir?: unknown }).dir) {
+      end()
+      continue
+    }
+    if (run && run.b.id !== b.id) end()
+    if (t.space || (t.s !== undefined && !/\S/.test(t.s))) continue
+    let a = 0,
+      d = 0
+    if (t.crop) {
+      const r = t.crop as Crop
+      a = (r.crop[3]! - r.baseline) * scale
+      d = (r.baseline - r.crop[1]!) * scale
+    } else if (typeof t.s === 'string' && t.face) ({ a, d } = textInk(t as Token & { s: string; face: Face }, f, m))
+    const size = f * relOf(t)
+    if (run) {
+      run.to = i
+      run.last = size
+      run.a = Math.max(run.a, a)
+      run.d = Math.max(run.d, d)
+    } else run = { b, from: i, to: i, size, last: size, a, d }
+  }
+  end()
+  return out
+}
 /**
  * A laid line's extent over its baseline (`a`) and under it (`d`), PDF units, at its drawn size `f` and the layout's
- * `scale`: its text's ink (ink100, the drawn glyphs' own; a superscript at 0.62 of the size raised 0.36 em, small capitals the
- * layer draws at their share, `sc`, as svgOfUnit sets them) and each crop's, over and under its TeX baseline, drawn at the scale
- * (cropOfBox). `text`: its text's alone
+ * `scale`: its text's ink (textInk), each crop's, over and under its TeX baseline, drawn at the scale (cropOfBox), and each
+ * boxed run's box (boxRuns: its run's ink and TeX's room over and under it), as the drawing draws it: TeX's line skip sets the
+ * line under a box taller than the line apart by the box's height, and a frame drawn past the line's extent crossed the next
+ * line's glyphs. `text`: its text's alone
  */
 export function lineExtent(line: { items: readonly LaidItem[] }, f: number, scale: number, m: FitMeasure): Extent {
   let a = 0,
     d = 0,
     ta = 0,
     td = 0
+  for (const r of boxRuns(line.items, f, scale, m)) {
+    a = Math.max(a, r.up)
+    d = Math.max(d, r.down)
+  }
   for (const it of line.items) {
     const t = it.t
     if (t.crop) {
@@ -110,11 +176,9 @@ export function lineExtent(line: { items: readonly LaidItem[] }, f: number, scal
       continue
     }
     if (!t.s || t.space || !t.face) continue
-    const ink = m.ink100(t.s, t.face),
-      k = (t.sup ? 0.62 : 1) * (t.sc ?? 1) * relOf(t),
-      up = t.sup ? 0.36 * f : 0
-    ta = Math.max(ta, up + (ink.a * k * f) / 100)
-    td = Math.max(td, (ink.d * k * f) / 100 - up)
+    const ink = textInk(t as Token & { s: string; face: Face }, f, m)
+    ta = Math.max(ta, ink.a)
+    td = Math.max(td, ink.d)
   }
   return { a: Math.max(a, ta), d: Math.max(d, td), text: { a: ta, d: td } }
 }

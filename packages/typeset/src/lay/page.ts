@@ -429,7 +429,7 @@ function layPageOnce(
       const over = L ? pastBottom(L, x.unit!.blocks) : 0
       const ev = x.unit?.evened
       const rules = L ? displayRules(L, page) : []
-      const boxes = L ? displayBoxes(L, page) : []
+      const boxes = L ? displayBoxes(L, page, x.unit!.P.measure) : []
       return {
         ord: x.m.ord,
         state: x.unit ? 'laid' : x.state === 'laid' ? 'cells' : x.state,

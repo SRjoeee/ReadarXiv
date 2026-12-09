@@ -12300,12 +12300,24 @@ set it, over other translated words.
   piece's end hangs no blank half past the line (the box's side stands after it). A token alone on its line is cut where it is
   wider than the line with its piece's sides, the width the fit's budget holds it at (the cloud review of round fb2): a word
   that fits bare and not with its box's room was set whole, its frame past the line's end.
+- **Its room over and under** (`breaker/break.ts` `boxRuns`, `lineExtent`; the cloud review of round fb2, the lead's ruling of
+  2026-12-09): a box's vertical extent is its run's own ink and the room TeX stated over and under it (`pad`, a frame's rule
+  inside it): over, the ink's height and the room over; under, the ink's depth and the room under. Text's ink as the line's
+  extent measures it (the served glyphs'), a crop's its drawn rectangle; the original's own `up` and `down` (its run's measure,
+  not the translation's) are not read. TeX measures its `\hbox` the same way, by the glyphs set in it: 2608.12010v1 p23's
+  `\colorbox{green}`, 4.58 of ink and 2.97 of room, 7.55 against TeX's 7.56; 2608.27181v1 p8's `first`, 7.28 against 7.25.
+  The one statement is the line's extent and the box drawn, so TeX's `\lineskip` rule (`settle`) sets the line under a box
+  taller than the line apart by what TeX's rule asks of it and no more. Before, the room was added at the drawing alone: a frame
+  broken over two lines 12 apart (`\fboxsep` and `\fboxrule`, 3.4 over and under) drew the lower piece's top at 699.99 over
+  the upper piece's bottom at 693.84, its rule across the upper line's glyphs. A font's ascent and descent in the ink's place
+  (`tokenBand`, 0.75 and 0.22 em) asked 2608.12010v1's line 10.44 where TeX's box is 7.56, opened a line TeX never opened, and
+  stepped the paragraph from 9.96 to 8.22. A paper that states no `\lineskip` opens no line (as before), and counts the pair as
+  one the rule would have opened (`unopened`).
 - **The drawing** (`emit/display.ts` `displayBoxes`, `Laid.boxes`; the group's tokens carry the box in ems of its size on A,
-  `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (white space at either end aside), from
-  its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them), up and down
-  from the baseline as TeX measured it, never less than the run's own drawn ink with `pad` over and under it (each item's box as
-  the page's table holds it, `sentences.ts` `tokenBox`: a crop's drawn ink, so a tall formula inside the group stands inside its
-  box; a text token's band, where an ideograph's 0.88 em reaches over a Latin word's measured height). Every length scales with
+  `TStyle.box`, a crop inside it too): on every laid line one box per run of its items (`boxRuns`: white space at either end
+  aside), from its first item's slot's start less `left` to its last one's end plus `right` (where the breaker reserved them),
+  up and down from the baseline by the line's extent's own reach (its run's ink with `pad`: a tall formula inside the group
+  stands inside its box, an ideograph's ink reaches over a Latin word's). Every length scales with
   the size the run is drawn at. The reader paints the fill as an SVG `<rect>` before the
   member's text (behind it, as TeX paints its box's fill before its text), the frame as an even-odd band of its rule's width
   after it (`compose/paint.ts`), under the dark theme's filter with the text and the page (`styles.ts`: the overlay's SVG takes
