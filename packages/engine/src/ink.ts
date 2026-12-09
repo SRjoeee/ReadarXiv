@@ -117,6 +117,10 @@ export type PageInk = {
   pictures?: InkPoint[]
   figures?: Map<string, Box4>
   unseen?: Set<number>
+  /** with `indices`: the boxes of paths painted so that drawing them again in their colour would not paint them as they are
+   *  (paintsAsIs): a fill not opaque or a pattern's, a stroke alone not opaque and Normal; a rule of a line is never one of them
+   *  (own/own.ts lineRulesOf): the page's ink. Absent where there is none */
+  unrepaintable?: Set<number>
   cut?: Map<number, Box4>
   capped: boolean
   timedOut: boolean
@@ -1628,6 +1632,10 @@ export function inkReader(
   /** a stroke's own: at its own alpha (`CA`) of 1, the rest as opaquePaint, in a colour */
   const strokeOpaqueNow = (): boolean =>
     s.stroke !== NO_FILL && strokeAlpha() >= 1 && !s.bm && !s.sm && !s.gblend && s.rclip
+  /** whether a path painted now by `op` is drawn again as it is in one colour: a fill (a fill and a stroke at once by its fill)
+   *  opaque and no pattern's, a stroke alone opaque and Normal; as locate.ts paintsOf reads a shape's `opaque`, `pattern` and
+   *  `strokeOpaque` */
+  const paintsAsIs = (op: unknown): boolean => (FILLS.has(op) ? opaqueNow() && !s.tile : strokeOpaqueNow())
   /** what a Type 3 glyph's procedure paints, once a font and glyph: `d0` where it begins with d0, and where it paints, by the
    *  alpha the text gives it (`fill`, `stroke`: a fill's paint, or a stroke's, under no alpha of its own) or at an alpha its own
    *  ExtGState set above 0 (`lit`), as PDF.js keeps a procedure's alpha entries; a fill's paint is a path filled, a bitmap's mask
@@ -2004,6 +2012,8 @@ export function inkReader(
    *  as they show */
   const unseen = new Set<number>(),
     cut = new Map<number, Box4>()
+  /** PageInk.unrepaintable */
+  const unrepaintable = new Set<number>()
   const covers = coverReading(unseen, step, () => stop)
   let picture = 0,
     shapeNumbers = 0
@@ -2424,6 +2434,8 @@ export function inkReader(
               inAnnotation || inMask ? -1 : pathAt,
               turned ? Math.max(FILLS.has(op) ? fillAlpha() : 0, STROKES.has(op) ? strokeAlpha() : 0) : 1,
             )
+            // (a path its paint does not let be drawn again as it is: PageInk.unrepaintable)
+            if (indices && boxes.length > had && !inAnnotation && !inMask && !paintsAsIs(op)) unrepaintable.add(had / 4)
             // (a figure's path, its segments kept: whether it crosses a figure's label is its lines', not its box's)
             // (`shapesAll`: every path's, where the page's figures are not told by its own forms and pictures: arXiv's page, whose
             // pictures' points are B's and whose included figures its producer may have flattened)
@@ -2578,6 +2590,7 @@ export function inkReader(
       regions: regionsOfPoints(regionPoints, glyphs.length),
       ...(indices ? { paths, ...(forms ? { boxForms } : {}), shows: showAt + 1 } : {}),
       ...(turned ? { turned: turnedOut, shapes, pictures, figures: figureBoxes, unseen, cut } : {}),
+      ...(indices && unrepaintable.size ? { unrepaintable } : {}),
       capped: listed > OPS_CAP || over || deep || many,
       timedOut: late,
       degraded: tiles !== null,

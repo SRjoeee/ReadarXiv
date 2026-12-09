@@ -9,6 +9,7 @@ import type { Doc } from '../src/doc.ts'
 import { pageInk, type Shape } from '../src/ink.ts'
 import { type RuleBox, type RuleGlyph, groupRulesOf } from '../src/locate/group-rules.ts'
 import { paintsOf } from '../src/locate/locate.ts'
+import { lineRulesOf } from '../src/own/own.ts'
 
 const OPTIONS = { verbosity: 0, useSystemFonts: false, isEvalSupported: false, fontExtraProperties: true }
 
@@ -193,5 +194,93 @@ describe('the cloud review of round fb2: a stroke a frame reads is painted opaqu
     const shapes = new Map<number, Shape>([[0, { segs, hw: 0.25, stroke: true, fill: false, strokeColour: 0xff0000 }]])
     const paints = paintsOf({ pages: [{}] } as unknown as Doc, { pages: [{ shapes }] as never }).get(1) ?? new Map()
     expect(paints.get(0)).toBeUndefined()
+  })
+})
+
+describe('the local review of the fix round: a rule the ink cannot paint again as it is, no rule of a line', () => {
+  /** a page of ours, B as the ownership reads it (its boxes' paths, no shapes): black words on baseline 700 from x 72 and
+   *  `rule` painted under them, with the graphics states it sets by name */
+  async function lineOf(rule: string, states: Record<string, Record<string, number | string>> = {}) {
+    const doc = await PL.PDFDocument.create()
+    const page = doc.addPage([612, 792])
+    page.node.setFontDictionary(PL.PDFName.of('F1'), (await doc.embedFont(PL.StandardFonts.Helvetica)).ref)
+    page.node.set(
+      PL.PDFName.of('Resources'),
+      doc.context.obj({
+        Font: page.node.Resources()!.get(PL.PDFName.of('Font'))!,
+        ExtGState: Object.fromEntries(
+          Object.entries(states).map(([k, v]) => [
+            k,
+            doc.context.obj(
+              Object.fromEntries(Object.entries(v).map(([e, x]) => [e, typeof x === 'string' ? PL.PDFName.of(x) : x])),
+            ),
+          ]),
+        ),
+      }),
+    )
+    page.node.set(
+      PL.PDFName.of('Contents'),
+      doc.context.register(doc.context.stream(`0 g BT /F1 10 Tf 72 700 Td (Words of ours here) Tj ET ${rule}`)),
+    )
+    const bytes = new Uint8Array(await doc.save({ useObjectStreams: false }))
+    const task = getDocument({ ...OPTIONS, data: bytes.slice() } as never)
+    try {
+      const pg = await (await task.promise).getPage(1)
+      return pageInk(
+        OPS as never,
+        (await pg.getOperatorList()) as never,
+        pg.commonObjs as never,
+        { rotate: 0, indices: true, turned: true, forms: true, shapes: false } as never,
+      ) as unknown as {
+        glyphs: { u?: string; x0: number; x1: number; y: number; size: number; fill?: number }[]
+        boxes: number[]
+        paths: number[]
+        boxForms?: number[]
+        unrepaintable?: Set<number>
+      }
+    } finally {
+      await task.destroy()
+    }
+  }
+  /** the rules the words' unit claims (own.ts lineRulesOf, erased with them) and the line its group of every word is stated
+   *  (group-rules.ts groupRulesOf, off the claimed boxes and the colours locate reads of them) */
+  async function claimedAndStated(rule: string, states: Record<string, Record<string, number | string>> = {}) {
+    const ink = await lineOf(rule, states)
+    const page = { ...ink, glyphs: ink.glyphs as never, forms: ink.boxForms }
+    const claimed = lineRulesOf(
+      [page],
+      ink.glyphs.map((_, g) => [1, g] as [number, number]),
+      ink.paths.map((_, b) => [1, b] as [number, number]),
+    ).rules
+    const paints = (await paintsOn(rule, states)).paints
+    const glyphs: RuleGlyph[] = ink.glyphs.map((g) => ({ ...g, u: g.u ?? '', page: 1, fill: g.fill ?? 0 }))
+    const boxes: RuleBox[] = claimed.map(([, b]) => {
+      const B = ink.boxes,
+        c = paints.get(b)?.colour
+      return c !== undefined
+        ? [1, B[4 * b]!, B[4 * b + 1]!, B[4 * b + 2]!, B[4 * b + 3]!, c]
+        : [1, B[4 * b]!, B[4 * b + 1]!, B[4 * b + 2]!, B[4 * b + 3]!]
+    })
+    const stated = groupRulesOf(new Map([['s1', glyphs.map((_, q) => q)]]), glyphs, boxes)
+    return { claimed: claimed.map(([, b]) => b), stated }
+  }
+  // (a red line 0.4 wide, 2.69 under the words' baseline, along them: Helvetica's 84.73 at 10)
+  const RED = '1 0 0 RG 0.4 w 72 697.31 m 156.73 697.31 l S'
+  it('an opaque red line under black words: claimed with them, stated in its red', async () => {
+    const { claimed, stated } = await claimedAndStated(RED)
+    expect(claimed).toEqual([0])
+    expect(stated.map(([, , c]) => c)).toEqual([0xff0000])
+  })
+  it('the same line stroked translucent or under a blend mode: no rule of the line, the page’s ink, no line stated', async () => {
+    for (const G of [{ CA: 0.5 }, { BM: 'Multiply' }] as Record<string, number | string>[]) {
+      const { claimed, stated } = await claimedAndStated(`/G gs ${RED}`, { G })
+      expect(claimed).toEqual([])
+      expect(stated).toEqual([])
+    }
+  })
+  it('a line filled translucent (`re f` under an alpha of a half): the same', async () => {
+    const { claimed, stated } = await claimedAndStated('/G gs 1 0 0 rg 72 697.11 84.73 0.4 re f', { G: { ca: 0.5 } })
+    expect(claimed).toEqual([])
+    expect(stated).toEqual([])
   })
 })

@@ -12165,6 +12165,14 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
+- **A line the ink cannot paint again as it is** (the local review of the fix round; `ink.ts` `PageInk.unrepaintable`,
+  `paintsAsIs`): a rule stroked or filled translucent, under a blend mode but Normal, a soft mask, a clip that is no rectangle,
+  or a pattern's is no rule of a line at all (`own.ts` `lineRulesOf`, the unit's claim and an ink unit's): not claimed with
+  the text, not erased with it, no group's line; it stays the page's ink where TeX set it, as a frame of such rules does
+  (§18.128). Drawn again it would be drawn opaque, and in no colour the reading knows: with the frame's refusal alone, a
+  translucent red line under black words lost its red and was drawn black. That a box's paint cannot be drawn again (stated by the ink) and that
+  its colour was not read (a path past SHAPE_NUMBERS_PAGE: drawn in the text's colour, as before) are two facts, never one
+  absence. A filled rule's translucency was never read here before either: K6 refused it as a box's fill alone.
 - **Groups holding the same glyphs** (`\href{…}{\uline{…}}`, `\uline{\textcolor{…}{…}}`; the lead's ruling of 2026-12-08):
   which of them TeX's line belongs to no reading of A tells, so a convention decides: the OUTERMOST carries it, exactly one,
   the first of them in `groupLettersOf`'s order (a group before every group it holds), and the groups inside it none. The same

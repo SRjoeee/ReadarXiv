@@ -89,9 +89,11 @@ function diff(a: unknown, b: unknown, at = ''): string | null {
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     // (a shape's fill colour (PDF-READER §18.112: a frame a reader sees) and a stroke's own colour, width, cap, dash and
     // whether it is painted opaque and Normal (§18.128: a frame's stroked rules), the values the walk adds since the copy,
-    // passed over on the walk's side alone; every other value of a shape held as before)
+    // passed over on the walk's side alone; every other value of a shape held as before. And a page's boxes whose paint the
+    // walk cannot draw again as it is (`unrepaintable`: a rule of a line is never one of them), stated since the copy too)
     const ADDED = new Set(['colour', 'strokeColour', 'width', 'cap', 'dashed', 'strokeOpaque'])
-    const added = (o: object, other: object) => (k: string) => !(ADDED.has(k) && 'segs' in o && !(k in other))
+    const added = (o: object, other: object) => (k: string) =>
+      !(((ADDED.has(k) && 'segs' in o) || (k === 'unrepaintable' && 'boxes' in o && 'glyphs' in o)) && !(k in other))
     const ka = Object.keys(a).filter(added(a, b)), kb = Object.keys(b)
     if (ka.join() !== kb.join()) return `${at}: keys ${ka.join()} against ${kb.join()}`
     for (const k of ka) {

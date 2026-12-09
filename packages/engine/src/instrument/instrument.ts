@@ -128,6 +128,7 @@ type BPage = {
   boxes: number[]
   paths: number[]
   forms?: number[]
+  unrepaintable?: PageInk['unrepaintable']
   points: InkPoint[]
   paras?: InkPoint[]
   paraEnds?: PageInk['paraEnds']
@@ -2336,6 +2337,7 @@ export async function instrumentOf({
       boxes: raw.boxes,
       paths: raw.paths!,
       ...(raw.boxForms ? { forms: raw.boxForms } : {}),
+      ...(raw.unrepaintable ? { unrepaintable: raw.unrepaintable } : {}),
       points: raw.points.map(lower),
       paras: raw.paras ?? [],
       paraEnds: raw.paraEnds ?? [],

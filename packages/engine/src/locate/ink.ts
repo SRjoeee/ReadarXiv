@@ -1323,6 +1323,8 @@ function pageOf(
     figures: raw.figures ?? new Map(),
     unseen: raw.unseen ?? new Set(),
     cut: raw.cut ?? new Map(),
+    // (the boxes whose paint the ink cannot draw again as it is: no rule of an ink unit's line, own/own.ts lineRulesOf)
+    ...(raw.unrepaintable ? { unrepaintable: raw.unrepaintable } : {}),
   }
 }
 
