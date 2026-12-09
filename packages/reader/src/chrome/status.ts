@@ -117,7 +117,7 @@ export function stageOf(state: ReaderState): Stage | null {
 }
 /** some of the translation is there to be read: a page laid, or the layer's pages known and rows of them in (the website's
  *  "drawn": the layer's first rows taken this visit) */
-const translationThere = (state: ReaderState): boolean =>
+export const translationThere = (state: ReaderState): boolean =>
   state.layer.laid > 0 || (state.layer.total > 0 && state.translated.got > 0)
 /** neither side has anything to show: the original could not be read, nothing of the translation is there, and none is to be
  *  had now (its layer refused, for now or for the paper): the website's `originalLost && layer === 'unavailable'` (its
