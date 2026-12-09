@@ -3808,9 +3808,10 @@ const countOf = (name: string) => (paper?.own.has(name) ? null : kernelArguments
  * many tokens as the call's argument, which no definition says, and the body is not known to give them all. A command TeX does
  * not run (operandAt: \\string's operand) is no call. Its count (null where none is given) and whether the body gives it all of
  * them; null where the body has no such command, or a control symbol stands after it (`\\\\`, which looks for a star or a
- * bracket)
+ * bracket). `none`: whether a command is known to take no argument (takesNone, or the judgment tex-args-make.mjs builds the
+ * kernel's table by), after which a bracket is the body's own text
  */
-function lastCall(t: string, counts: (name: string) => number | null) {
+function lastCall(t: string, counts: (name: string) => number | null, none: (name: string) => boolean) {
   /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
    *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
   const bracketsAfter = (s: string, i: number): number => {
@@ -3859,8 +3860,9 @@ function lastCall(t: string, counts: (name: string) => number | null) {
     const n = counts(name)
     // (a command the table does not count: a bracket after it (its optional argument, `\\cite[\\mbox{see}]`) is that command's
     // argument, and a call inside it no call at the body's top level: it says nothing of what the body reads on, and the body
-    // that ends in the bracket is judged by readsOn's guard on a trailing bracket)
-    if (n === null) i = bracketsAfter(t, i)
+    // that ends in the bracket is judged by readsOn's guard on a trailing bracket. Not after one known to take none: there the
+    // bracket is the body's own text (`\\bfseries[\\mbox{ISO}]`), and a call in it read as any other)
+    if (n === null && !none(name)) i = bracketsAfter(t, i)
     let k = 0,
       parameter = false
     for (; n !== null && k < n; k++) {
@@ -3902,7 +3904,7 @@ export function readsOn(body: string, kernel?: (name: string) => boolean, counts
   )
     return true
   const t = texTrimEnd(uncommented(body))
-  const call = lastCall(t, counts)
+  const call = lastCall(t, counts, kernel ?? takesNone)
   if (call?.n != null) return !call.complete
   // (a body that ends in a control word may read on, but where the reader's own table says that word takes nothing: given, the
   // kernel's table as tex-args-make.mjs builds it, whose bodies end in the kernel's own commands and registers)

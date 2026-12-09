@@ -8790,7 +8790,8 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   known to have them all; a command TeX does not run (`\string\mbox\textbf`: `\mbox` is printed) is no call; and a call inside
   the bracket after a command the counts do not give (its optional argument, `\cite[\mbox{see}]`) is that command's argument, no
   call at the body's top level: `\newcommand{\prefcite}{\cite[\mbox{see}]}` reads `\cite`'s key from after the call, and the
-  body that ends in the bracket reads on by the trailing bracket's rule. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  body that ends in the bracket reads on by the trailing bracket's rule (after a command known to take none, `\bfseries[\mbox{ISO}]`,
+  the bracket is the body's own text, and a call in it read as any other). A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
   paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
   read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
   two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated

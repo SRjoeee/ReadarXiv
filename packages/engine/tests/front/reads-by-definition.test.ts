@@ -274,4 +274,10 @@ describe('the cloud review of round fb2: the last call is the last one at the bo
     // (a counted call at the top level after it still ends the body)
     expect(complete('\\def\\seebox{\\cite[x]{key}\\mbox{see}}')).toEqual(['seebox'])
   })
+  it('after a command known to take no argument a bracket is the body’s own text, a call in it read as before', () => {
+    // (\bfseries takes nothing: `[` and `]` are characters the body sets, \mbox{ISO} its complete last call)
+    expect(complete('\\newcommand{\\badge}{\\bfseries[\\mbox{ISO}]}')).toEqual(['badge'])
+    const us = unitsOf('\\newcommand{\\badge}{\\bfseries[\\mbox{ISO}]}', 'We use \\badge{the standard method} here.')
+    expect(holding(us, 'standard').map(words)).toEqual(['We use the standard method here.'])
+  })
 })
