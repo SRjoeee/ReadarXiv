@@ -41,7 +41,8 @@ const segs = (x0: number, y0: number, x1: number, y1: number) => [
 ]
 /** the line located with `boxes` on both pages, `content` its unit's source; `fills`, the colour of each box painted as a fill
  *  (by index), or how it is painted (BoxPaint: a stroke's); `held`, the fills that are closed paths holding text (frames.ts,
- *  seen; default: every fill); `spans`, the unit's groups (default: one `\colorbox`, '0') */
+ *  seen; default: every fill); `spans`, the unit's groups (default: one `\colorbox`, '0'); `els`, the glyphs an element owns
+ *  (glyph index, its piece's id), the rest the unit's text */
 const located = (
   content: Piece[],
   boxes: Box[],
@@ -52,6 +53,7 @@ const located = (
     spans?: [string, Record<string, unknown>][]
     line?: string
     outline?: Map<number, number[]>
+    els?: [glyph: number, piece: number][]
   } = {},
 ) => {
   const paints = new Map([...fills].map(([b, f]): [number, BoxPaint] => [b, typeof f === 'number' ? { colour: f } : f]))
@@ -74,6 +76,10 @@ const located = (
         O.unit[j] = 0
         O.role[j] = ROLE.text
       })
+      for (const [j, piece] of o.els ?? []) {
+        O.role[j] = ROLE.element
+        O.piece[j] = piece
+      }
       return O
     }),
     boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
@@ -483,5 +489,62 @@ describe('a box one member’s group holds is no other’s: round fb3', () => {
     for (const b of [0, 1, 2, 3]) expect(first.textBoxes).toContainEqual([1, b])
     expect(second.textBoxes).not.toContainEqual([1, 3])
     expect(second.spanBoxes).toBeUndefined()
+  })
+})
+
+describe('a group holding an element: its edges are its elements’ extents as locate states them', () => {
+  // (TeX's box is an \hbox of the group's content, its text and its elements alike. "red" set as a formula: glyphs 5..7 the
+  // element's, El.ink [1, 102, 698, 120, 707] on the line's baseline 700. Before, a group of a formula alone had no glyph of its
+  // own (group-style.ts groupLettersOf aligns letters of its text alone), and a group of a formula and a word a box holding the
+  // formula's glyphs, no glyph of its: no box either way, and the fill stood where TeX set it under the laid line's other words)
+  const formula: Piece = { t: 'el', id: '1', kind: 'math', src: '$red$' }
+  const RED: [number, number][] = [
+    [5, 1],
+    [6, 1],
+    [7, 1],
+  ]
+  it('a fill round a lone formula in a sentence (`\\colorbox{…}{$k{=}3$}`): stated and claimed with the text', () => {
+    const content: Piece[] = [
+      text('In a '),
+      { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [formula] },
+      text(' word here'),
+    ]
+    const mem = located(content, [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.located).toBe(true)
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('a fill round a formula and a word (`\\colorbox{…}{$k$=3}`): from the formula’s start to the word’s end', () => {
+    // ("red word": the formula 5..7, the word 9..12, x 126..150)
+    const content: Piece[] = [
+      text('In a '),
+      {
+        t: 'span',
+        id: '0',
+        style: 'colour',
+        open: '\\colorbox{yellow}{',
+        close: '}',
+        content: [formula, text(' word')],
+      },
+      text(' here'),
+    ]
+    const mem = located(content, [[5, 0, 99, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('a group of text alone, as before, a formula beside it no glyph of the group’s', () => {
+    const content: Piece[] = [
+      text('In a '),
+      formula,
+      text(' '),
+      { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text('word')] },
+      text(' here'),
+    ]
+    const mem = located(content, [[9, 0, 123, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    // (a fill holding the formula beside the group too: a glyph of the page outside the group, none)
+    const wide = located(content, [[5, 0, 99, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(wide.spanBoxes).toBeUndefined()
+    expect(wide.textBoxes).not.toContainEqual([1, 0])
   })
 })

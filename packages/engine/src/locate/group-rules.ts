@@ -207,18 +207,30 @@ const r2 = (v: number) => Math.round(v * 100) / 100
  * a group before it: two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`), whose line or box no
  * reading of A tells apart, are read once, as the first. Glyphs, not letters alone: `\emph{(\colorbox{…}{red})}`'s two groups
  * share their letters, and the outer one's parentheses are its own, so the inner one is a group of its own (its fill round its
- * letters alone). The one statement of which groups the lines (groupRulesOf) and the boxes (group-boxes.ts) are read for
+ * letters alone). `els`, where the caller reads them, each group's elements' glyphs (positions in `glyphs`) by its id: its own
+ * as its letters are, every glyph between them and its letters too, and a group of elements alone (`\colorbox{…}{$k$}`, no
+ * letter of its own) read by them, after the groups of letters. The one statement of which groups the lines (groupRulesOf) and
+ * the boxes (group-boxes.ts) are read for
  */
 export function distinctGroups(
   groups: ReadonlyMap<string, readonly number[]>,
   glyphs: readonly { u: string }[],
   edges: ReadonlyMap<string, GroupEdges>,
+  els: ReadonlyMap<string, readonly number[]> = new Map(),
 ): [id: string, own: Set<number>][] {
   const out: [string, Set<number>][] = []
   const seen = new Set<string>()
-  for (const [id, qs] of groups) {
-    if (!qs.length) continue
-    const own = groupGlyphsOf(qs, glyphs, edges.get(id))
+  for (const id of new Set([...groups.keys(), ...els.keys()])) {
+    const qs = groups.get(id) ?? []
+    const inner = els.get(id) ?? []
+    if (!qs.length && !inner.length) continue
+    const own = qs.length ? groupGlyphsOf(qs, glyphs, edges.get(id)) : new Set<number>()
+    if (inner.length) {
+      for (const q of inner) own.add(q)
+      const lo = Math.min(...own),
+        hi = Math.max(...own)
+      for (let q = lo; q <= hi; q++) own.add(q)
+    }
     const key = [...own].sort((a, b) => a - b).join()
     if (seen.has(key)) continue
     seen.add(key)

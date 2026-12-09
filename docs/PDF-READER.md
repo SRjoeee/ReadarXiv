@@ -12349,6 +12349,22 @@ set it, over other translated words.
   read apart from the room at its sides, which a fixed-width `\framebox[w]` round a short word widens alone), its fill's
   colour, its frame's rule (thickness, colour: a stroked rule's stroke). The colours are read where the rules' are
   (`locate.ts` `paintsOf`, §18.126).
+- **A group's elements** (the lead's ruling of 2026-12-10): TeX's box is an `\hbox` of the group's content, a formula as much
+  as a word, so a group's glyphs are its text's (its letters as `groupLettersOf` aligns them, with their edges) and its
+  elements' that the lines' phase states drawn anew on one line (`El.ink` of one segment, no `keep`), each glyph at its
+  element's stated extent on that line's baseline, set among the text's glyphs in stream order (`geometry.ts` `groupBoxes`,
+  `distinctGroups`' `els`: every glyph between a group's elements and its letters is its own too, and a group of elements alone
+  is read after the groups of letters). Before, an element's glyphs were no group's: a group of a formula alone
+  (`\colorbox{…}{$k{=}0$}`) had no glyph of its own, one of a formula and a word (`\colorbox{…}{$k$=3}`) a box holding a glyph
+  not its own; neither was stated, and when its line was laid anew the box stayed where TeX set it, under other words. Since a
+  parameter a paper macro's body hands to another's prose argument is prose (§18.73), 2608.03272v1's `\hlIT{$k$}` is such a
+  group, and its 15 boxes (11 round a formula alone, 4 round a formula and a digit) stood so; 2610.19159v1's 11 index boxes round "Step N | Recovered native record" (the bar a
+  symbol element) on pages 158 to 163 stood under the role's words after them. Over the 55 papers whose files call a box
+  command, or a macro of their own around one, with math or a command in its argument (the only papers where a box's group can
+  hold an element, of the 792 with a source), two heads move, those two; the fills under a laid line's glyphs (its text's and
+  its elements') no member holds: 15 to 0 and 610 to 599. The typesetter draws the box round the element's crop as round any
+  crop inside the group (`boxRuns`): at a group's end that is a crop, the box drawn stands the crop's antialiased margin (0.4,
+  `cropOfBox`) wider than TeX's.
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
   page's background are never claimed).
