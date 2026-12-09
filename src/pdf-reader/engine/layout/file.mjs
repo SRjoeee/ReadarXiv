@@ -267,8 +267,11 @@ export { LayoutRefusal } from './json.mjs'
   counts for it (a class's `\small` as IEEEtran writes it, `\@setfontsize{\small}{9}{10pt}`) as reading nothing on, and a space
   a paper's macro sets at the edge of its prose parameters as a space of the unit's text (PDF-READER §18.73), and the marking's
   probe asks TeX about the size commands so granted before punctuation, so that a file of 51 holds such a paper with its units,
-  and the marks round them, as cut and asked before */
-export const LAYOUT = '52'
+  and the marks round them, as cut and asked before; 53 (with PIPELINE 138): the source reader's cut, which this maker reads,
+  reads a parameter a paper's macro hands to another paper macro's prose argument as prose, and a parameter TeX sets only in
+  math (between `\left` and its `\right`, a script's base or operand) as no prose (PDF-READER §18.73), so that a file of 52
+  holds such a paper with its units, and the marks round them, as cut before */
+export const LAYOUT = '53'
 /** the file's schema: 2 holds `names`; 3 `lineskip`; 4 PH_FLAG.JOINED and PH_FLAG.OUTSIDE; 5 a found placeholder's fill, its
  *  row's last number where its glyphs are not black (4 + 6 × n + 1: 0xRRGGBB, or MIXED_FILL), and `colours`, each colour
  *  piece's run's fill [unit, k, 0xRRGGBB], a key the file holds only where it has a row; and, of a maker of 18 on, `unlaid`,
