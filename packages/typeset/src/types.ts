@@ -227,7 +227,7 @@ export type Laid = {
     band?: true
   }
   /** the union of everything it draws on this page as the painter draws it (lay/extent.ts: each run's ink box, each crop's placed
-   *  box, each of its `boxes`; a turned line's, and its boxes', along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
+   *  box, each of its `boxes` and `rules`; a turned line's, and theirs, along its direction), PDF units; none where it is not laid or draws nothing here. What a preview of the
    *  right pane cuts round it (the translation's own extent, never only the original's box) */
   extent?: Box
   /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: a preview's seam reads the

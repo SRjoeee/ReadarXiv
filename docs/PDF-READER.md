@@ -12213,7 +12213,8 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   scales the whole member as one. In its text's fill where its group names one (TeX's rule takes the current colour), else
   none: the layer's ink, the PDF's black, the colour TeX's rule takes in black text; CJK_INK is the ideographs' weight, no colour
   of the text. Each states the origin of the line it is drawn on (`at`), as a box does (§18.128), so a frame's turn turns it
-  with its line (§18.113). The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
+  with its line (§18.113) and the member's extent holds it in that line's own (§20.6): ulem's line, its foot 0.289 em under
+  the baseline, reaches under the line's band (0.22 em), where a preview cut round the band alone would cut it. The reader draws each as an SVG `<rect>` in its member's group (`compose/paint.ts`), under the dark theme's
   filter with the text; the PDF download as a filled rectangle (`export/chain.ts`, `re f`). No CSS text-decoration: the text is
   the typesetter's positioned runs, and the line is TeX's measure, not the browser's. A reply that drops the group draws no line.
 - **Versions.** PIPELINE moves (a part states more: `SpanAt.rules`, `SpanAt.face`; every stored part made again); TRANSLATE stays
@@ -16104,7 +16105,9 @@ Two fields of the typesetter's `Page`, in memory alone (no stored shape, no vers
   its baseline `boxRuns`', the statement the line's spacing reads), in the line whose origin it states (`at`: the line's x0 and
   baseline, through a frame's turn too, along its direction there): a frame round a line's last words reaches under the line's band by the run's ink and TeX's room under
   it, and a preview cut round the member's lines alone cut the frame's foot (#740's probe, a framed second line at baseline
-  688: the crop's foot 685.8, the frame's 682.6); a turned line's along its direction. None for a member not laid or laid
+  688: the crop's foot 685.8, the frame's 682.6); each line drawn under or through a group's run (`Laid.rules`), by the same
+  statement (the line whose origin it states): ulem's underline, its foot 0.289 em under the baseline, past the band's 0.22;
+  a turned line's, and its boxes' and rules', along its direction. None for a member not laid or laid
   with nothing on the page. A preview of the right pane cuts round it (the design's L12: what the translation draws, never only
   the original's box).
 - `Laid.lineExtents`: each laid line's own extent, in `lines`' order (null for a line that draws nothing), stated with

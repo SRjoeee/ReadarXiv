@@ -250,6 +250,43 @@ describe('layPage states each laid member’s extent', () => {
     // (the line before it draws no box: its own extent is its items' alone, the frame of the line after it none of its)
     expect(m!.lineExtents![i - 1]![1]).toBeCloseTo(m!.lines[i - 1]![0] - 0.22 * m!.fit!.size, 9)
   })
+  it('a line TeX drew under a group (SpanAt.rules: ulem’s, at its depth) lies inside its extent and inside the extent of the line it is drawn on, past the line’s band', () => {
+    // (\uline at 10 pt: ulem's \ULdepth, the depth of `(j`, its line's middle 2.69 under the baseline and 0.4 thick: its foot
+    // 0.289 em under the baseline, past the line's band (0.22 em under it) and the run's ink (0.2 em). The group on the second
+    // line, at baseline 688)
+    const p = layPage(
+      part([member({ els: [], spans: [['3', { cmd: 'uline', rules: [[2.69, 0.4]] }]] })]),
+      rowsOf([
+        row([
+          { t: 'text', s: 'Ein Satz, der weiter und weiter läuft, bis die Zeile bricht, und dann ' },
+          { t: 'span', id: '3', content: [{ t: 'text', s: 'rot' }] },
+          { t: 'text', s: '.' },
+        ]),
+      ]),
+      rules,
+      metrics,
+    )
+    const [m] = p.members
+    expect(m!.state).toBe('laid')
+    const size = m!.fit!.size
+    const rs = m!.rules ?? []
+    expect(rs.length).toBe(1)
+    const r = rs[0]!
+    const drawn: Box = [r.x0, r.y0, r.x1, r.y1]
+    // (the line it is drawn on: the one whose origin it states)
+    const i = m!.lines.findIndex(([y, x0]) => r.at[0] === x0 && r.at[1] === y)
+    expect(i).toBe(m!.lines.length - 1)
+    expect(m!.lines[i]![0]).toBe(688)
+    expect(r.y0).toBeCloseTo(688 - 0.289 * size, 9)
+    expect(r.y0).toBeLessThan(688 - 0.22 * size)
+    // (its foot first, the edge a preview cut it at)
+    expect(m!.extent![1]).toBeLessThanOrEqual(r.y0 + 1e-9)
+    expect(m!.lineExtents![i]![1]).toBeLessThanOrEqual(r.y0 + 1e-9)
+    expect(inside(drawn, m!.extent!)).toBe(true)
+    expect(inside(drawn, m!.lineExtents![i]!)).toBe(true)
+    // (the line before it draws no rule: its own extent is its items' alone)
+    expect(m!.lineExtents![i - 1]![1]).toBeCloseTo(m!.lines[i - 1]![0] - 0.22 * size, 9)
+  })
   it('a member not laid has no extent (its rows ended without its own; a page that waits)', () => {
     expect(layPage(part([member()]), rowsOf([], true), rules, metrics).members[0]!.extent).toBeUndefined()
     expect(layPage(part([member()]), rowsOf([]), rules, metrics).members[0]!.extent).toBeUndefined()

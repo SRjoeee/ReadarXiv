@@ -122,12 +122,17 @@ describe('a member laid in a frame draws its boxes and its rules on the page thr
       if (dir[0] === 0) for (const p of corners(F.rules![0]!)) expect(holds([0, 0, 612, 792], p)).toBe(true)
     })
   }
-  it('its extent holds its frame turned, and the line the frame is drawn on holds it in its own', () => {
-    const F = framed([0, 1])
-    const b = F.boxes![0]!
-    for (const p of corners(b)) expect(holds(F.extent!, p)).toBe(true)
-    const i = F.lines.findIndex(([y, x0]) => b.at[0] === x0 && b.at[1] === y)
-    expect(i).toBeGreaterThanOrEqual(0)
-    for (const p of corners(b)) expect(holds(F.lineExtents![i]!, p)).toBe(true)
-  })
+  for (const [name, dir] of [
+    ['a quarter turn', [0, 1]],
+    ['a turn of 30°', [C30, S30]],
+  ] as [string, [number, number]][])
+    it(`${name}: its extent holds its frame and its line turned, each in the extent of the line it is drawn on`, () => {
+      const F = framed(dir)
+      for (const r of [F.boxes![0]!, F.rules![0]!]) {
+        for (const p of corners(r)) expect(holds(F.extent!, p)).toBe(true)
+        const i = F.lines.findIndex(([y, x0]) => r.at[0] === x0 && r.at[1] === y)
+        expect(i).toBeGreaterThanOrEqual(0)
+        for (const p of corners(r)) expect(holds(F.lineExtents![i]!, p)).toBe(true)
+      }
+    })
 })

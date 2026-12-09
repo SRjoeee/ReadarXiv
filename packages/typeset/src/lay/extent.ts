@@ -13,8 +13,11 @@
 //   too): the line's whose origin it states (OnLine `at`: the line's x0 and baseline, exactly as `lines` states them, through a
 //   frame's turn too); a frame round a line's last word reaches under its band by the run's ink and TeX's room under it
 //   (#740's probe: a framed second line at baseline 688, its band's foot 685.8, the frame's 682.6);
+// - a line drawn under or through a group's run (Laid.rules: an underline, a stroke), as it is stated for the painter
+//   (emit/display.ts displayRules), by the same statement as a box: the line's whose origin it states; ulem's underline, at the
+//   depth of `(j` (its foot 0.289 em under the baseline at 10 pt), reaches under the band (0.22 em);
 // - a line set along a direction (`dir`: a turned figure text, a frame's line): each of those from the line's origin along it,
-//   its ink across it, the page's box of the turned corners; a frame's line's boxes the same (their `dir`).
+//   its ink across it, the page's box of the turned corners; a frame's line's boxes and rules the same (their `dir`).
 // None for a member not laid, or laid with no item on the page.
 import type { Box } from '@readarxiv/format'
 import { CJK } from '../breaker/script.ts'
@@ -126,8 +129,9 @@ export function lineExtentsOf(m: Laid, metrics: Metrics): (Box | null)[] | undef
       const b = itemBox(it, y, lx, metrics)
       if (b) e = union(e, b)
     }
-    // (each box drawn on this line: the one whose origin it states)
-    for (const b of m.boxes ?? []) if (b.at[0] === lx && b.at[1] === y) e = union(e, onLineBox(b))
+    // (each box and each rule drawn on this line: the one whose origin it states)
+    for (const r of [...(m.boxes ?? []), ...(m.rules ?? [])])
+      if (r.at[0] === lx && r.at[1] === y) e = union(e, onLineBox(r))
     return e
   })
 }
