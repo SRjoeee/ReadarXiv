@@ -203,8 +203,11 @@ export interface Shape {
   /** a stroke's own: its colour as the page's operators set it (0xRRGGBB, every space as PDF.js turns it to RGB; none for a
    *  pattern's or PDF.js's transparent), its width on the page (`hw` is floored for the ink's reading, this is the PDF's; none
    *  under a transform that scales across and along differently, whose level and upright lines are of two widths), its
-   *  line cap where not butt (PDF's 1 round, 2 projecting square), whether a dash is in force */
+   *  line cap where not butt (PDF's 1 round, 2 projecting square), whether a dash is in force, and whether it covers what was
+   *  painted under it as a fill's `opaque` does (`strokeOpaque`: at a stroking alpha of 1, under no blend mode but Normal and no
+   *  soft mask) */
   strokeColour?: number
+  strokeOpaque?: true
   width?: number
   cap?: number
   dashed?: true
@@ -1622,6 +1625,9 @@ export function inkReader(
    *  pattern nor PDF.js's transparent; an image by its samples (imageCover) */
   const opaquePaint = (): boolean => fillAlpha() >= 1 && !s.bm && !s.sm && !s.gblend && s.rclip
   const opaqueNow = (): boolean => s.fill !== NO_FILL && opaquePaint()
+  /** a stroke's own: at its own alpha (`CA`) of 1, the rest as opaquePaint, in a colour */
+  const strokeOpaqueNow = (): boolean =>
+    s.stroke !== NO_FILL && strokeAlpha() >= 1 && !s.bm && !s.sm && !s.gblend && s.rclip
   /** what a Type 3 glyph's procedure paints, once a font and glyph: `d0` where it begins with d0, and where it paints, by the
    *  alpha the text gives it (`fill`, `stroke`: a fill's paint, or a stroke's, under no alpha of its own) or at an alpha its own
    *  ExtGState set above 0 (`lit`), as PDF.js keeps a procedure's alpha entries; a fill's paint is a path filled, a bitmap's mask
@@ -2104,6 +2110,7 @@ export function inkReader(
       ...(stroke
         ? {
             ...(s.stroke !== NO_FILL ? { strokeColour: s.stroke } : {}),
+            ...(strokeOpaqueNow() ? { strokeOpaque: true as const } : {}),
             // (one width only under a transform that scales across and along alike, turned or mirrored or not: a level and an
             // upright line of one stroke are of two widths under any other, which one number does not state)
             ...(similar(m) ? { width: s.lw * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) } : {}),

@@ -12256,7 +12256,9 @@ set it, over other translated words.
   colour holding the box whole, wider than a rule on a side at least: the unit's background, which stays), and a box holding a
   glyph outside the group aside (no part of the group's box: the next group's highlight beside it, `\hlA{one}\hlB{two}`, which
   stays as it is or moves with its own group).
-  A frame's rule is read where the PDF paints it. A FILLED rule (`re f`) is its box, in its fill. A STROKED one (pdfTeX strokes
+  A frame's rule is read where the PDF paints it, and only where it is painted opaque: a stroke as a fill (`Shape.strokeOpaque`:
+  a stroking alpha of 1, under no blend mode but Normal and no soft mask; a stroke the ink cannot tell is so is not read, so a
+  frame of translucent rules stays the page's, never drawn again opaque round the translation). A FILLED rule (`re f`) is its box, in its fill. A STROKED one (pdfTeX strokes
   a thin rule: `\fbox`'s and `\fcolorbox`'s frame, `\fboxrule` 0.4 pt, as a line along the rule's middle) is its true extent:
   the stroke's centre line, widened across by half the stroke's width on either side and along by the same where its cap
   reaches past its ends (a round or projecting square cap; pdfTeX's butt cap ends where the line does), as ISO 32000-1 defines a

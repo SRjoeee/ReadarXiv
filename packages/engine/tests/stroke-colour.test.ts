@@ -14,10 +14,28 @@ const OPTIONS = { verbosity: 0, useSystemFonts: false, isEvalSupported: false, f
 
 /** the page pageInk reads of a page of 300 by 300 whose content is `content`, as locate reads A's (`turned`, every path's
  *  shape) */
-async function inkOf(content: string): Promise<{ shapes: Map<number, Shape>; boxes: ArrayLike<number> }> {
+async function inkOf(
+  content: string,
+  states: Record<string, Record<string, number | string>> = {},
+): Promise<{ shapes: Map<number, Shape>; boxes: ArrayLike<number> }> {
   const doc = await PL.PDFDocument.create()
   const page = doc.addPage([300, 300])
   page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.stream(content)))
+  // (the graphics states the content sets by name, `/G gs`: an alpha, a blend mode)
+  if (Object.keys(states).length)
+    page.node.set(
+      PL.PDFName.of('Resources'),
+      doc.context.obj({
+        ExtGState: Object.fromEntries(
+          Object.entries(states).map(([k, v]) => [
+            k,
+            doc.context.obj(
+              Object.fromEntries(Object.entries(v).map(([e, x]) => [e, typeof x === 'string' ? PL.PDFName.of(x) : x])),
+            ),
+          ]),
+        ),
+      }),
+    )
   const bytes = new Uint8Array(await doc.save({ useObjectStreams: false }))
   const task = getDocument({ ...OPTIONS, data: bytes.slice() } as never)
   try {
@@ -39,8 +57,8 @@ async function shapesOf(content: string): Promise<Shape[]> {
   return [...ink.shapes.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s)
 }
 /** the colour and true extent locate reads of each path of such a page (locate.ts paintsOf), by box index */
-async function paintsOn(content: string) {
-  const ink = await inkOf(content)
+async function paintsOn(content: string, states: Record<string, Record<string, number | string>> = {}) {
+  const ink = await inkOf(content, states)
   const paints = paintsOf({ pages: [{}] } as unknown as Doc, { pages: [ink] as never }).get(1) ?? new Map()
   return { ink, paints }
 }
@@ -157,5 +175,23 @@ describe('a fill’s colour and a stroke’s true extent: the review of round fb
     expect((await paintsOn('0.4 w 72 100 m 80 100 l 90 100 m 107 100 l S')).paints.get(0)?.edge).toBeUndefined()
     const met = (await paintsOn('0.4 w 72 100 m 90 100 l 90 100 m 107 100 l S')).paints.get(0)
     expect(met?.edge?.map((v: number) => Math.round(v * 1000) / 1000)).toEqual([72, 99.8, 107, 100.2])
+  })
+})
+
+describe('the cloud review of round fb2: a stroke a frame reads is painted opaque and normal', () => {
+  // (a red frame of four rules round a word, 0.4 wide: TeX's \fcolorbox drawn as one stroked rectangle)
+  const FRAME = '1 0 0 RG 0.4 w 70 95 60 20 re S'
+  it('a frame stroked at an alpha of a half, or under a blend mode other than Normal: no paint of the page’s', async () => {
+    expect((await paintsOn(FRAME)).paints.get(0)).toMatchObject({ colour: 0xff0000, stroked: true })
+    expect((await paintsOn(`/G gs ${FRAME}`, { G: { CA: 0.5 } })).paints.get(0)).toBeUndefined()
+    expect((await paintsOn(`/G gs ${FRAME}`, { G: { BM: 'Multiply' } })).paints.get(0)).toBeUndefined()
+    // (the fill's alpha is not the stroke's: a stroke at 1 under a fill alpha of a half is read)
+    expect((await paintsOn(`/G gs ${FRAME}`, { G: { ca: 0.5 } })).paints.get(0)).toMatchObject({ colour: 0xff0000 })
+  })
+  it('a stroke the ink cannot tell is opaque is not claimed', () => {
+    const segs = Float32Array.from([70, 95, 130, 95, 130, 95, 130, 115, 130, 115, 70, 115, 70, 115, 70, 95])
+    const shapes = new Map<number, Shape>([[0, { segs, hw: 0.25, stroke: true, fill: false, strokeColour: 0xff0000 }]])
+    const paints = paintsOf({ pages: [{}] } as unknown as Doc, { pages: [{ shapes }] as never }).get(1) ?? new Map()
+    expect(paints.get(0)).toBeUndefined()
   })
 })

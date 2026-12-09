@@ -74,7 +74,9 @@ function paintedOf(inkA: Doc, o: LocateOptions): Map<number, readonly PaintedFra
 // frames are; given, `paints`, as the frames may be): by box index, a path the page fills in a colour, that colour (pageInk's
 // Shape.colour) where the fill covers what was painted under it (Shape.opaque: at an alpha of 1, under no blend mode but Normal
 // and no soft mask; a translucent highlight's colour is not what the page shows there, and drawn again it would be drawn
-// opaque), and a path it strokes alone, its stroke's colour (Shape.strokeColour); none for a pattern's, a transparent one, one
+// opaque), and a path it strokes alone, its stroke's colour (Shape.strokeColour) where its stroke covers what was painted under it
+// as a fill's must (Shape.strokeOpaque: at a stroking alpha of 1, Normal, no soft mask; a frame's side or a rule read off a
+// translucent stroke would be drawn again opaque, and one the ink cannot tell is opaque is not claimed); none for a pattern's, a transparent one, one
 // painted at an alpha of 0, a path past SHAPE_NUMBERS_PAGE, one the page does not show. A stroke that is one straight solid
 // line, level or upright, states its true extent (`edge`): its centre line, widened across by half the stroke's width on
 // either side and along by the same where its cap reaches past its ends (a round or projecting square cap; a butt cap ends
@@ -99,7 +101,7 @@ export function paintsOf(inkA: Doc, o: LocateOptions): Map<number, ReadonlyMap<n
       if (unseen?.has(b)) continue
       if (sh.fill) {
         if (sh.colour !== undefined && !sh.pattern && sh.opaque) paints.set(b, { colour: sh.colour })
-      } else if (sh.stroke && sh.strokeColour !== undefined) {
+      } else if (sh.stroke && sh.strokeColour !== undefined && sh.strokeOpaque) {
         const edge = sh.dashed || sh.width === undefined ? null : edgeOf(sh.segs, sh.width, sh.cap ?? 0)
         paints.set(b, { colour: sh.strokeColour, stroked: true, ...(edge ? { edge } : {}) })
       }
