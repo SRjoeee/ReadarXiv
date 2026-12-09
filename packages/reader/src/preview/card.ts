@@ -11,9 +11,10 @@
 // sheet, the ellipsis before the ↗) and the quiet line (authors · year · the identifier, one line: the authors give way, the year
 // and the identifier never; an arXiv id the card's second link, to arXiv's abstract page, where the title goes to the host's
 // reader, in the line's dress at rest; a double click selects an identifier that is text whole), then 7 px, the whole abstract
-// in the same scroller, as the text it is (an arXiv abstract's TeX unrendered: text, never markup); a paper with no abstract is
-// its head alone. All of it English (`lang="en"`), never translated.
-import type { Cite } from '@readarxiv/format/cites'
+// in the same scroller, as the text it is (TeX's text escapes its characters, format's abstractText; a formula and every
+// other command as written: text, never markup); a paper with no abstract is its head alone. All of it English
+// (`lang="en"`), never translated.
+import { abstractText, type Cite } from '@readarxiv/format/cites'
 import { arxivAbstract } from '../chrome/links.ts'
 import { asLinkOut } from '../compose/links.ts'
 import type { EntryLink } from './entry-links.ts'
@@ -309,7 +310,7 @@ function metaCard(
     const abs = document.createElement('p')
     abs.className = 'axt-pv-abs'
     abs.lang = 'en'
-    abs.textContent = curly(m.abstract.replace(/\s+/g, ' ').trim())
+    abs.textContent = curly(abstractText(m.abstract).replace(/\s+/g, ' ').trim())
     s = scrollerOf(abs)
     el.append(s.frame)
     described = abs

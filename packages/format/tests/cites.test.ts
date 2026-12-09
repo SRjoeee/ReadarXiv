@@ -1,8 +1,10 @@
-// The citation file (link previews, phase 2: `@readarxiv/format/cites`): read back as written, its every bound and guard; and
-// the one reading of a reference's own text, which the card and the tie rule both read. References and records of our own.
+// The citation file (link previews, phase 2: `@readarxiv/format/cites`): read back as written, its every bound and guard; the
+// one reading of a reference's own text, which the card and the tie rule both read; and an abstract as its card shows it.
+// References, records and abstracts of our own.
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
+  abstractText,
   type Cite,
   type Cites,
   CITES_BOUNDS,
@@ -323,5 +325,27 @@ describe('referenceText: a reference’s own text, the card’s and the rule’s
     expect(at('6')).toBe('in https://example.invalid/x')
     expect(at('7')).toBe('https://example.invalid/x')
     expect(q.at.has('8')).toBe(false)
+  })
+})
+
+describe('abstractText: a provider’s abstract as its card shows it', () => {
+  it('each of TeX’s seven text escapes outside a formula is its character', () => {
+    expect(abstractText('faster and 50\\% cheaper')).toBe('faster and 50% cheaper')
+    expect(abstractText('R\\&D, \\$5, \\#3, a\\_b, \\{x\\}')).toBe('R&D, $5, #3, a_b, {x}')
+  })
+  it('a formula stands as written, its escapes and its commands with it', () => {
+    for (const s of ['$\\{1\\}$', 'in $50\\%$ of runs', '$$\\{a\\}$$', '\\(\\{a\\}\\)', '\\[\\#\\]'])
+      expect(abstractText(s)).toBe(s)
+    // (an escaped dollar opens no formula; after a formula's end the text's escapes are read again)
+    expect(abstractText('\\$5 and $x\\%$ then 9\\%')).toBe('$5 and $x\\%$ then 9%')
+  })
+  it('read as TeX reads it: a backslash and the character after it are one token', () => {
+    // (`\\` is TeX's control symbol, then `%`: both as written; a backslash then an escape's backslash then `%`: `\\` and `%`)
+    expect(abstractText('a line\\\\% end')).toBe('a line\\\\% end')
+    expect(abstractText('\\\\\\%')).toBe('\\\\%')
+  })
+  it('every other command stands as written: a backslash before a letter, an accent, a backslash at the end', () => {
+    for (const s of ['\\alpha and \\emph{x}', '\\textbf{50}', 'na\\"ive', 'a trailing \\'])
+      expect(abstractText(s)).toBe(s)
   })
 })

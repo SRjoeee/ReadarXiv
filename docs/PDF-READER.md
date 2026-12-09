@@ -16544,8 +16544,9 @@ candidate goes on to (2) (since `CITE_RULE` 2). (2) Titles, over what (1) left: 
 exactly one reference that no other candidate's titles claim, then the same surname test. A tie's card shows its candidate's
 first record, Semantic Scholar's before arXiv's, with a paperId and a card to show (its title, authors, year and ids), and its
 abstract, else the abstract of another provider's record of the candidate under the same title in the fold (another version's
-abstract is not lent to a title it does not bear; where both hold one, Semantic Scholar's: plain text, where arXiv's is its
-authors' own with their TeX). The references a title can stand in come from an index of the references' words (its rarest
+abstract is not lent to a title it does not bear; where both hold one, Semantic Scholar's, the stated order: either
+provider's abstract is plain text that may hold TeX as its authors wrote it, Semantic Scholar's record of 2410.21276 writing
+`50\%` as arXiv's does, and the file keeps it as fetched). The references a title can stand in come from an index of the references' words (its rarest
 word's), and another provider's record of the same work from an index of the candidates' ids and titles, so the work is not
 records times references (600 by 600: under 50,000 comparisons). Measured over the research's saved answers of 148 papers with no key (the
 pass-mark script's `--refs-only` dry run, `lab/pdf/cites/`, `CITE_RULE` 1): 4,429 references of 106 papers with a reference
@@ -16599,9 +16600,15 @@ ellipsis before its ↗ where it is longer (the approved prototype's way: CSS's 
 is then the link's accessible name); 2 px; the quiet line, 12 px / 1.35 in the second ink, one line, tabular figures, its
 authors' side giving way with an ellipsis, the year and the identifier never cut (`Ba, Kiros, Hinton · 2016 ·
 arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, the year left out where unknown); a double click
-on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: an arXiv abstract's TeX
-(`$…$`) unrendered, nothing read as markup, a long unbroken token broken anywhere (as the reference's own text and the title
-are). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
+on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: a
+provider's abstract is plain text that may hold TeX as its authors wrote it, and each of TeX's seven text escapes (`\%`, `\&`,
+`\$`, `\#`, `\_`, `\{`, `\}`) outside a formula is shown as its character, read left to right as TeX reads it (`\\%` is TeX's
+`\\`, then `%`, both as written); a formula (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) and every other command stand unrendered, nothing
+read as markup (format's `abstractText`, at display: the file keeps the text as fetched), a long unbroken token broken anywhere
+(as the reference's own text and the title are). Before 2026-12-10 the card showed the escapes too, on a false statement that
+Semantic Scholar's abstract holds no TeX (staging: `50\%` on a card); over the pass mark's 3,631 abstracts (Semantic Scholar's
+alone) the reading changes 43, and 465 still hold a backslash after it (a formula's, 25 of them a `\%` inside one, or another
+command's). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an
 absolute address: the website's `/abs/<id>` on its own origin, the extension's arXiv PDF page with `#readarxiv`; a host that
 gives none, arXiv's abstract page), or to
 a DOI's page at doi.org (each segment of its path percent-encoded), opened by the reader's opener in a new tab. The link is

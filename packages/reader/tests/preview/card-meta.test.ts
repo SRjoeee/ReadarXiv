@@ -1,9 +1,9 @@
 // A citation's card with its cited paper (preview/card.ts; link previews' §3.3-3.5, phase 2: docs/PDF-READER.md §20.8): the
 // title, the card's one link, ending in its glyph, where it has an address (a plain text where the cite names neither id); the
 // quiet line, authors · year · the identifier, the authors giving way and the year and the identifier never cut, a double click
-// selecting the identifier whole; the whole abstract in the scroller of phase 1, as the text it is (an arXiv abstract's TeX
-// unrendered, nothing read as markup, a long unbroken token wrapping). A cite with no abstract is its head alone. No cite: phase
-// 1's card, unchanged. Cites of our own.
+// selecting the identifier whole; the whole abstract in the scroller of phase 1, as the text it is (TeX's text escapes its
+// characters, a formula and every other command as written, nothing read as markup, a long unbroken token wrapping). A cite
+// with no abstract is its head alone. No cite: phase 1's card, unchanged. Cites of our own.
 import type { Cite } from '@readarxiv/format/cites'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cardOf, metaOf, paperHref, quietOf } from '../../src/preview/card.ts'
@@ -168,6 +168,12 @@ describe('the card with its cited paper', () => {
     const css = READER_CSS.replace(/\s+/g, ' ')
     expect(css).toMatch(/\.axt-pv-abs[^{]*\{[^}]*overflow-wrap: anywhere;/)
     expect(css).toMatch(/\.axt-pv-title \{[^}]*overflow-wrap: anywhere;/)
+  })
+  it('an abstract’s text escapes are its characters, a formula’s and every command’s stand as written', () => {
+    const c = card(cite({ abstract: 'It is faster and 50\\% cheaper on $\\{1\\}$ by \\textbf{9}\\%.' }))
+    expect(c.el.querySelector('.axt-pv-abs')?.textContent).toBe(
+      'It is faster and 50% cheaper on $\\{1\\}$ by \\textbf{9}%.',
+    )
   })
   it('a double click on the identifier selects it whole', () => {
     const c = card(cite())
