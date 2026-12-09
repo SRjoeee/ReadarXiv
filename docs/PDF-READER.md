@@ -6792,6 +6792,16 @@ takes one capital before ".n" ("V.2") and a roman numeral with nothing after it:
   held whole drew "Satz )."). Over the 88 no label has a bracketed number after a name, and none was drawn wrong: of the 74
   named labels whose parts leave a glyph out (45 list items "(ii)", 29 captions "Figure N |" of 2609.26457v1 and 2610.21085v1),
   every one was the original's already, its ends unheld.
+- **A separator of symbols** (`labelParts`; the lead's ruling of round fb3, 2026-12-10). The run after the number is the label's
+  punctuation where every glyph of it is Unicode's punctuation or a symbol (P or S) and a number stands before it: a caption
+  package's `labelsep=pipe` sets `$\vert$`, a math symbol (Sm), which the punctuation's reading of \p{P} alone left in no
+  part, so "Figure 6 |" was the name alone, its number and bar unheld, and no reader drew it anew. A letter or a digit after
+  the number stays the number's ("Figure 6a"), a run of punctuation reads as before ("Figure 6:"), and a symbol after no
+  number (a mark's "∗") reads as before. Measured (the chain over the papers whose stored labels are named, of no number and
+  unheld, against the same commit without the rule): every one becomes whole, number and bar, nothing unheld: 31 in 3 of the
+  599 set's 547 papers (2608.10011v1 17, 2608.12435v1 9, 2608.16213v3 5), 57 in 3 of the 245 (2609.19644v1 28, 2610.21085v1
+  17, 2609.26457v1 12), and 2611.34147v1's 13; 2307.16209v1's six chapter heads "N |", a label of no name, gain their number
+  and bar and are still never drawn anew. No unit moves; no stored label holds a symbol in its number or punctuation.
 - **Over the 88** (r14's parts, every member of kind theorem or heading whose label begins with a name the paper declares or
   the zh table holds; rootcause/batch6.md): 566 heads in 34 papers; relabelled before 522, after 530 (stage 1a f12 against r14: exactly these 8 heads change their relabel, every other drawn alike): the 5 of 2610.21312v1 and
   the 3 of 2610.21765v1 (which today's production draws: its characters spell "Definition"). Not by this rule: 2610.21026v1's

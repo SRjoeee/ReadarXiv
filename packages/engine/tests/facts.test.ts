@@ -155,6 +155,28 @@ describe('a label’s parts (B16)', () => {
     // (a label of no name is never drawn anew, and says nothing: a reference's "[12]", an item's "(3)")
     expect(labelParts(run('(3)'), 1).unheld).toBeUndefined()
   })
+  it('reads a run of symbols after the number as its separator: a caption package’s `labelsep=pipe`, a math bar (Sm)', () => {
+    // (read as punctuation only where Unicode calls it so, the bar was no part: the label was its name alone, two glyphs
+    // unheld, and no reader drew it anew)
+    const bar = labelParts(run('Figure 6 |'), 1)
+    expect(bar).toMatchObject({
+      name: ['Figure', expect.anything()],
+      num: ['6', expect.anything()],
+      punct: ['|', expect.anything()],
+    })
+    expect(bar.unheld).toBeUndefined()
+    // (a letter or a digit after the number stays the number's, and a separator of punctuation reads as before)
+    const letter = labelParts(run('Figure 6a'), 1)
+    expect(letter).toMatchObject({ name: ['Figure', expect.anything()], num: ['6a', expect.anything()] })
+    expect(letter.punct).toBeUndefined()
+    expect(labelParts(run('Figure 6:'), 1)).toMatchObject({
+      name: ['Figure', expect.anything()],
+      num: ['6', expect.anything()],
+      punct: [':', expect.anything()],
+    })
+    // (a symbol after no number is read as before: no part of a mark's or a name's)
+    expect(labelParts(run('∗'), 1)).toEqual({})
+  })
   it('gives an abbreviated name its own stop, which stands between no digits of the number (Fig., Tab., Eq., Thm., Def., Sec.)', () => {
     // (2610.21880v1's IEEE captions, "Fig. 4.": the name "Fig" and the number ".4" drew no target word)
     const fig = labelParts(run('Fig. 4.'), 1)
