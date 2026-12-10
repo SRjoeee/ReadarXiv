@@ -48,6 +48,7 @@ describe('a parameter TeX sets only in math', () => {
       '\\catcode`\\^^M=13',
       '\\providecommand\\clean{\\catcode `\\^12\\catcode `\\_12\\relax}',
       '\\begingroup\n\\catcode`\\_\\active\n\\gdef\\clean{}\n\\endgroup',
+      '{\\\\global\\catcode`\\_=12 }',
       '\\chardef\\hat=\\catcode94 \\catcode94=7',
     ])
       expect(read(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, '\\gs{alpha words}'), pre).toEqual(['We write here.'])
@@ -63,6 +64,16 @@ describe('what stays text', () => {
       'We write alpha words here.',
     ])
     expect(read('\\catcode`\\_=12\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual(['We write alpha words here.'])
+  })
+  it('a \\catcode under the \\global prefix inside a group: it outlives the group, the paper’s as at the top level', () => {
+    for (const pre of [
+      '{\\global\\catcode`\\_=12 }',
+      '\\begingroup\n\\global \\catcode`\\_=12\n\\endgroup',
+      '\\bgroup\\global\\catcode94=12 \\egroup',
+    ])
+      expect
+        .soft(read(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, '\\gs{alpha words}'), pre)
+        .toEqual(['We write alpha words here.'])
   })
   it('a body defined inside a group that gives `_` another code: read as TeX reads it there, its `_` a character', () => {
     for (const pre of [

@@ -8929,7 +8929,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   The script part reads nothing in a paper where `_` or `^` is no script (`scriptsOf`): one that loads the underscore package,
   or gives either another code at a file's top level (`changesScripts`; a code set to its own, natbib's ``\catcode`\_=8``, a
   character `^^M` names, a code given inside a group or a definition, hyperref's and REVTeX's URL sanitizers, and a code read
-  are none). A code given inside a group is that group's, and its bodies': a body defined between that `\catcode` and the
+  are none). A code given under the `\global` prefix is the paper's wherever it stands, as TeX's prefixed assignment outlives
+  every group (``{\global\catcode`\_=12 }``; a finding of the pull request's review). A code given inside a group with no such
+  prefix is that group's, and its bodies': a body defined between that `\catcode` and the
   group's end is read as TeX reads it there, with no script test (`scriptlessIn`; in
   `{\catcode95=12 \gdef\plain#1{\textbf{#1}_}}` the `_` is a character, and the rule had made `\plain`'s calls one placeholder
   where the line read their words). TeX's character notation is read before a script is looked for (`texChar`): `^^20` is a
