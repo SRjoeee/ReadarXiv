@@ -4620,7 +4620,10 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   2111.09276v1 by the family (beyond the lane's count: its figure units 572 to 561, a figure label's alignment read with its
   family); 2608.03272v1 and 2610.19159v1 by the element's group; none by the held box (no paper of the lab holds its case). No
   exit moved, no element newly unfound, no member newly unproven, no line narrower than its ink; four separations moved, all
-  2608.01950v1's, with its units.
+  2608.01950v1's, with its units. The round's fix round then reads a figure text alone in a node of its own, centred in it, as
+  `centre` (§19.12): against the round's first head 77 heads move (206 parts, 767 members), alignments alone and each to
+  `centre` (493 from `start`, 274 from `end`), every one a figure text; no unit, exit, tie or separation moves with them, and
+  over the source lists nothing moves.
 - 137: lanes fb2-front and fb2-ink (on rebuild/v2 at 239875eb0, integrated as rebuild/fb2-round over 0f1b3166d), two fields of
   a part's group added, optional (FORMAT 1: `SpanAt.box`, `SpanAt.ruleColour`; a reader of before strips them and lays as
   before); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise: the wire reads no group's box or
