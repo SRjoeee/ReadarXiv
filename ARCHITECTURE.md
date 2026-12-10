@@ -189,7 +189,8 @@ prepare is the private repository's and not described here.
 2. The session is a machine (`packages/reader/src/session/machine.ts`): `step` is pure, each state declares the resources it
    owns, and the runtime acquires and lets go of them (`packages/reader/src/session/runtime.ts`: the first state's once its
    maker holds it and starts it, so that a handler reads the session's state of the runtime as made; a session started offline,
-   whose first state wants the paper's HTML version, had crashed at its start). It reads A by ranges in 64 KiB chunks (`packages/reader/src/bytes/source.ts`)
+   whose first state wants the paper's HTML version, had crashed at its start; an input given before the start is held and
+   applied at it, in arrival order, as nothing is acquired before it). It reads A by ranges in 64 KiB chunks (`packages/reader/src/bytes/source.ts`)
    into the left pane, asks our server `POST /api/v2/open` with no target (the extension makes its own rows) and follows the
    paper's document at `GET /api/v2/papers/<seg>` (`packages/reader/src/session/client.ts`).
 3. Once the document names a layer, the reader loads its layer code (after the first page drawn in a pane shown, the right's

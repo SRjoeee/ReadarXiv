@@ -1766,6 +1766,17 @@ describe("the session's runtime", () => {
     rt.start()
     expect(rt.counts.acquired).toBe(acquired)
   })
+  it('an input given before its start is held, nothing acquired, and applied at the start in arrival order', () => {
+    const r = recording()
+    const rt = createRuntime({ state: start(), handlers: r.handlers, effect() {}, crash() {}, check: true })
+    rt.input({ i: 'paper.title', title: 'A title told before the start' })
+    rt.input({ i: 'paper.title', title: 'A second, ignored once one is held' })
+    expect([r.log, rt.live.size, rt.state.title]).toEqual([[], 0, ''])
+    rt.start()
+    expect(r.log[0]).toBe('+original#1')
+    expect(rt.state.title).toBe('A title told before the start')
+    expect(rt.counts.inputs).toBe(2)
+  })
   it('a handler reads the runtime its maker holds: a session whose first state wants a resource that reads the state (started offline: the HTML version) is not crashed at its start', () => {
     const r = recording()
     const crashes: unknown[] = []
