@@ -501,10 +501,45 @@ describe('figureUnitsOf reads a text alone in a node of its own against that nod
       ['The key is in it', 'centre'],
     ])
   })
-  it('keeps a text set from its start in its own box at its start: another box’s line ending where it ends is no column of it', () => {
-    // (the box 96 to 230: the question 4.5 from its left edge, 10.5 from its right, its middle 3 off the box's)
+  it('reads a text its own box does not centre as before: its columns with the page’s other runs decide it', () => {
+    // (the box 96 to 230: the question 4.5 from its left edge, 10.5 from its right, its middle 3 off the box's: no node's
+    // centre, so the end column it shares with the other box's lower line, which ends at 220 too, sets it as before)
     const pg = pageOf([question, ...other], [{ segs: rect(96, 92, 230, 112), hw: 0.5 }, otherBox])
-    expect(anchors(pg)[0]).toEqual(['Which box holds the key?', 'start'])
+    expect(anchors(pg)[0]).toEqual(['Which box holds the key?', 'end'])
+  })
+  it('keeps the start of the rows above a text its own box does not centre, whatever ink nearer its end tells', () => {
+    // (three rows from 100, then a text from 100 to 175 in a box 95 to 176.5: 4.5 inside before it, 1 after it, so alone it
+    // reads its end; its middle 1.75 off the box's, past ALIGN_TOL: the rows' start column sets it)
+    const pg = pageOf(
+      [
+        line('Alpha', 100, 214),
+        line('Beta gamma', 100, 200),
+        line('Delta rho mu', 100, 186),
+        line('Composite score', 100, 158),
+      ],
+      [{ segs: rect(95, 155, 176.5, 167), hw: 0.5 }],
+    )
+    expect(anchors(pg)).toEqual([
+      ['Alpha', 'start'],
+      ['Beta gamma', 'start'],
+      ['Delta rho mu', 'start'],
+      ['Composite score', 'start'],
+    ])
+  })
+  it('keeps the column of a text whose column partner its own box centres: the partner centred, the text as before', () => {
+    // ("Step one", 100 to 140, centred in a box 95 to 145; "reduction" below, 100 to 145, an arrow's stroke 1 after its end, so
+    // alone it reads its end: their start column sets it as before, and the box centres "Step one" whatever its column)
+    const pg = pageOf(
+      [line('Step one', 100, 200), line('reduction', 100, 180)],
+      [
+        { segs: rect(95, 196, 145, 210), hw: 0.5 },
+        { segs: [146, 182.5, 190, 182.5], hw: 0.2 },
+      ],
+    )
+    expect(anchors(pg)).toEqual([
+      ['Step one', 'centre'],
+      ['reduction', 'start'],
+    ])
   })
   it('centres a label on a fill its own width, whatever arrows touch its two ends (2111.09276v1 p3’s "Task Similarity")', () => {
     // (the fill 100 to 174.9 behind "Task Similarity", 100 to 175; an arrow's stroke ending 1.2 before it, another 0.1 after it)

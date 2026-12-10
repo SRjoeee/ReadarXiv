@@ -67,9 +67,10 @@
 // them (a legend's "…" tells its column's start) — keeps its column's edge as its anchor, whatever it read alone (a legend's
 // entry with its frame right after it was set from its end, the longest one centred). CHANGED (round fb3): a level unit alone in
 // a node of its own — the innermost closed path round it, round no other run, its edges within ANCHOR_REACH of the unit's ends
-// (nodesOf) — is laid as that node lays it: `centre` where its middle is the node's within ALIGN_TOL, whatever ink nearer one
-// end told (a badge on the node's corner, an arrow touching its fill), and in no column: a line of another node that ends where
-// it ends tells nothing of it. The units of one column, and those of one
+// (nodesOf) — whose middle is the node's within ALIGN_TOL is `centre`, whatever ink nearer one end told (a badge on the node's
+// corner, an arrow touching its fill) and whatever its columns. Nothing else changes: a unit its node does not centre is read
+// as before (its reading alone, its columns), and every unit's runs count for the others' columns as before, a centred one's
+// too. The units of one column, and those of one
 // figure, size and direction on one baseline, are one set (`set`, its first unit's k): the part's size tie, which no size
 // reads. Its room (`before`, `after`) is the free line beside its box: to the nearest ink
 // its band meets (or the edge of the ground it stands on), ROOM_CLEAR short of it, within its figure's extent (pageInk's
@@ -408,8 +409,6 @@ interface Evidence {
   axes: readonly Axis[]
   unit: FigureUnit | null
   space: number | null
-  /** (CHANGED, round fb3) its unit alone in a node of its own (nodesOf): in no column */
-  alone: boolean
 }
 
 /** a unit's band's ascent and descent at most, in em: past it no glyph stands at the size the unit is drawn at, so a run a glyph of
@@ -916,24 +915,21 @@ export function figureUnitsOf(
       stats.letters += (text.match(/\p{L}/gu) ?? []).length
       for (const x of r.gs) (x.turned ? turnedMap : glyphMap).set(x.i, k)
     }
-    // (CHANGED, round fb3: a unit alone in a node of its own is laid as its node lays it: centred where its middle is the node's
-    // within ALIGN_TOL, whatever ink nearer one end told, and in no column with another node's runs. 2608.12333v1 p1's query,
-    // centred in its box 1.1 em from each edge, was set from its start by the badge on the box's corner 0.17 em before it, then
-    // from its end by a line of the box beside ending where it ends; 2111.09276v1 p3's "Task Similarity", centred on its fill,
-    // from its end by the arrow touching it there)
+    // (CHANGED, round fb3: a unit alone in a node of its own whose middle is the node's within ALIGN_TOL is centred, whatever ink
+    // nearer one end told and whatever its columns; nothing else changes. 2608.12333v1 p1's query, centred in its box 1.1 em from
+    // each edge, was set from its start by the badge on the box's corner 0.17 em before it, then from its end by a line of the box
+    // beside ending where it ends; 2111.09276v1 p3's "Task Similarity", centred on its fill, from its end by the arrow touching it
+    // there. A unit its node does not centre keeps its reading and its columns, and a centred one's runs and its reading alone
+    // still count for the others' columns: taken out of them, a text set from the start of the rows above it read its own end, and
+    // a column partner of a centred one lost the edge it shared)
     // (the page's level units: those whose run goes along the page, read for their nodes and their containers)
     const level = mine.filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
-    const nodes = nodesOf(pg, runs, level)
-    if (nodes.size)
-      for (const e of evidence) {
-        const box = e.unit && nodes.get(e.unit)
-        if (!e.unit || !box) continue
-        e.alone = true
-        if (Math.abs(e.unit.x + e.unit.length / 2 - (box[0] + box[2]) / 2) <= ALIGN_TOL * e.unit.size)
-          e.unit.anchor = 'centre'
-      }
-    // (the page's units in their columns and sets, then each one's room on its line)
+    const centred: FigureUnit[] = []
+    for (const [u, box] of nodesOf(pg, runs, level))
+      if (Math.abs(u.x + u.length / 2 - (box[0] + box[2]) / 2) <= ALIGN_TOL * u.size) centred.push(u)
+    // (the page's units in their columns and sets, the centred ones then centred, then each one's room on its line)
     setsOf(mine, evidence, stats)
+    for (const u of centred) u.anchor = 'centre'
     roomsOf(pg, S, mine)
     // (CHANGED: the closed paths that hold units alone, read while the page's shapes are kept: the lines of a node, F3)
     holds.push(
@@ -1297,7 +1293,6 @@ function edgesOf(r: Run, gs: readonly StreamGlyph[]): Evidence {
     axes: square ? AXES.slice(0, 1) : AXES,
     unit: null,
     space: spaceOf(f, gs, r.size),
-    alone: false,
   }
 }
 
@@ -1332,8 +1327,8 @@ type Axis = (typeof AXES)[number]
  * tick's number tell its column's edge too). A unit in a column with another unit keeps that column's edge as its anchor — the
  * edge the most of its runs share; where edges tie, the one the most of the column's units read alone (roomOf), else the
  * first of EDGES — whatever it read alone: a legend's entry with its frame near its end is set from its start as its column
- * is. CHANGED (round fb3): a unit alone in a node of its own (nodesOf, its evidence `alone`) is in no column, nor are its runs
- * counted for another's: the node it is laid in tells its edge, not a line of another node that ends where it ends. A set: the
+ * is. (A unit its own node centres is centred after its columns are read, figureUnitsOf: its runs and its reading alone count
+ * here as every unit's do.) A set: the
  * units of one column of one edge, and the units of one key on one baseline (within RUN_DY of their size: an
  * axis's words, a legend laid in a row), joined; its number `set` is its first unit's k: the part's size tie, which no size
  * reads (each unit fitted by its own width, PDF-READER §19.12). Counts the sets of two units or more (`sets`), the units in them
@@ -1366,12 +1361,9 @@ function setsOf(
       })
     }
   }
-  // (CHANGED, round fb3: a unit alone in a node of its own in no column, its node what its edge is read against, nodesOf)
   const byKey = new Map<string, number[]>()
-  for (let i = 0; i < evidence.length; i++) {
-    const e = evidence[i]!
-    if (!e.alone) (byKey.get(e.key) ?? byKey.set(e.key, []).get(e.key)!).push(i)
-  }
+  // biome-ignore lint/suspicious/useIterableCallbackReturn: the list made and pushed to in one statement, as written; forEach drops what it returns
+  evidence.forEach((e, i) => (byKey.get(e.key) ?? byKey.set(e.key, []).get(e.key)!).push(i))
   const lines: Column[] = EDGES.flatMap((edge) =>
     AXES.map((axis) => ({ edge, axis, parent: new Int32Array(evidence.length).map((_, i) => i) })),
   )
