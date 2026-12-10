@@ -2712,13 +2712,13 @@ function scriptAt(s: string, k: number, to: number): boolean {
   return false
 }
 /** the character TeX reads at s[j] and the length of its source: TeX's notation `^^` and two lowercase hex digits (`^^20`, a
- *  space; `^^5f`, `_`) or `^^` and a character of code under 128 (its code 64 off: `^^M`), read before any token is, else s[j] */
+ *  space; `^^5f`, `_`) or `^^` and a character under 0x80 (its code xor 0x40: `^^M`), read before any token is, else s[j] */
 function texChar(s: string, j: number): [string, number] {
   if (s[j] === '^' && s[j + 1] === '^' && j + 2 < s.length) {
     if (/^[0-9a-f]{2}/.test(s.slice(j + 2, j + 4)))
       return [String.fromCharCode(Number.parseInt(s.slice(j + 2, j + 4), 16)), 4]
     const c = s.charCodeAt(j + 2)
-    if (c < 128) return [String.fromCharCode(c < 64 ? c + 64 : c - 64), 3]
+    if (c < 0x80) return [String.fromCharCode(c ^ 0x40), 3]
   }
   return [s[j] ?? '', 1]
 }
@@ -3229,7 +3229,7 @@ function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, d
       handed = null
     }
     if (read.prose === undefined && !read.several) return
-    const got = { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }
+    const got: Macro = { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }
     out.set(name, got)
     hand(name, got)
   }
