@@ -16757,9 +16757,12 @@ arXiv:1607.06450`, three surnames then `+N`, `doi:<the DOI>` for a DOI alone, th
 on an identifier that is text selects it whole; 7 px; the abstract in §20.7's scroller and type, as the text it is: a
 provider's abstract is plain text that may hold TeX as its authors wrote it, and each of TeX's seven text escapes (`\%`, `\&`,
 `\$`, `\#`, `\_`, `\{`, `\}`) outside a formula is shown as its character, read left to right as TeX reads it (`\\%` is TeX's
-`\\`, then `%`, both as written); a formula (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`) and every other command stand unrendered, nothing
-read as markup (format's `abstractText`, at display: the file keeps the text as fetched), a long unbroken token broken anywhere
-(as the reference's own text and the title are). Before 2026-12-10 the card showed the escapes too, on a false statement that
+`\\`, then `%`, both as written); a formula (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`), `\verb`'s body to its delimiter and every
+other command stand unrendered, nothing read as markup (format's `abstractText`, at display: the file keeps the text as
+fetched). The text changes only where that reading is whole: one that ends inside a formula (a plain text's literal dollar,
+`For $5 we process $\{x\}$`, pairs the dollars otherwise than meant, and a formula's escapes were taken out) or in a `\verb`
+never closed shows the abstract as written (round fb3's fix round, two findings of the review; over the 3,631 abstracts
+below the same 43 change). A long unbroken token is broken anywhere (as the reference's own text and the title are). Before 2026-12-10 the card showed the escapes too, on a false statement that
 Semantic Scholar's abstract holds no TeX (staging: `50\%` on a card); over the pass mark's 3,631 abstracts (Semantic Scholar's
 alone) the reading changes 43, and 465 still hold a backslash after it (a formula's, 25 of them a `\%` inside one, or another
 command's). All of it `lang="en"`, never translated. The title goes to the host's reader of an arXiv paper (`Host.paperAddress`, an

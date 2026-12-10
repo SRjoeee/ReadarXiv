@@ -86,7 +86,10 @@ const TEXT_ESCAPES = new Set(['%', '&', '$', '#', '_', '{', '}'])
  * (`\%`, `\&`, `\$`, `\#`, `\_`, `\{`, `\}`) outside a formula is its character, and nothing else is read: a formula (`$…$`,
  * `$$…$$`, `\(…\)`, `\[…\]`) and every other command stand as written. Read left to right as TeX reads it: a backslash and
  * the character after it are one token, so an escaped dollar opens no formula and `\\%` is TeX's `\\`, then `%`, both as
- * written; a backslash before a letter begins a command, as written. The stored file keeps the text as fetched
+ * written; a backslash before a letter begins a command, as written, and `\\verb`'s body to its delimiter is characters, as
+ * written. The text changes only where that reading is whole: one that ends inside a formula (a literal dollar of a plain
+ * text, `For $5 we process $\\{x\\}$`, pairs the dollars otherwise than they were meant) or in a `\\verb` never closed returns
+ * the abstract as written. The stored file keeps the text as fetched
  */
 export function abstractText(s: string): string {
   let out = ''
@@ -95,6 +98,15 @@ export function abstractText(s: string): string {
   for (let i = 0; i < s.length; ) {
     const c = s[i] as string
     const d = s[i + 1]
+    const verb = !math && c === '\\' && /^verb\*?[^A-Za-z*]/.exec(s.slice(i + 1, i + 7))
+    if (verb) {
+      const at = i + verb[0].length
+      const end = s.indexOf(s[at] as string, at + 1)
+      if (end < 0) return s
+      out += s.slice(i, end + 1)
+      i = end + 1
+      continue
+    }
     if (c === '\\' && d !== undefined) {
       if (!math && TEXT_ESCAPES.has(d)) out += d
       else {
@@ -117,7 +129,7 @@ export function abstractText(s: string): string {
     out += c
     i++
   }
-  return out
+  return math ? s : out
 }
 
 /** a part's byte bound's equal (io.ts BOUNDS.part): a paper of 600 references whose every abstract is 3,000 characters is

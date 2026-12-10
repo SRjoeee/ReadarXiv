@@ -348,4 +348,14 @@ describe('abstractText: a provider’s abstract as its card shows it', () => {
     for (const s of ['\\alpha and \\emph{x}', '\\textbf{50}', 'na\\"ive', 'a trailing \\'])
       expect(abstractText(s)).toBe(s)
   })
+  it('a reading that ends inside a formula is no reading: the abstract as written (a literal dollar, which pairs unknown)', () => {
+    for (const s of ['For $5 we process $\\{x\\}$ with 10\\% less time.', 'a cost of $5 and 10\\% more', '\\(x \\% y'])
+      expect(abstractText(s)).toBe(s)
+  })
+  it('\\verb’s body, to its delimiter, stands as written (its backslashes and dollars are characters); one never closed, the abstract', () => {
+    expect(abstractText('quote \\verb|\\_| and \\verb*+$+ in 9\\%')).toBe('quote \\verb|\\_| and \\verb*+$+ in 9%')
+    expect(abstractText('open \\verb|\\_ and 9\\%')).toBe('open \\verb|\\_ and 9\\%')
+    // (a command whose name begins with `verb` is another command)
+    expect(abstractText('\\verbatimfont 9\\%')).toBe('\\verbatimfont 9%')
+  })
 })
