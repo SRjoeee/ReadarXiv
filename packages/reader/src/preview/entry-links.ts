@@ -14,7 +14,9 @@
 //   of "arXiv:1607.06450"; the typesetter's own reading of such a link, typeset emit/links.ts `bare`);
 // - else none. Links of one address that meet, stand apart by white space alone, or stand in one element or group are one (an
 //   \href or a \url set over two lines is two annotations, a \url broken after its "mlr." the stop under neither); two of other
-//   addresses over one character are neither.
+//   addresses over one character are neither. CHANGED (round fb3): a word with two destinations is no link, and neither is any
+//   link that touches it, however far a chain of them runs (each link tested against the furthest end of every link before it,
+//   a withheld one's too): missing, never wrong.
 import type { Part, Placed } from '@readarxiv/format'
 import { urlAllowed } from '../compose/links.ts'
 
@@ -103,8 +105,12 @@ export function entryLinks(
   }
   found.sort((a, b) => a.from - b.from || a.to - b.to)
   // (one address's links that meet, stand apart by white space alone or stand in one piece: one; another address's over one
-  // character: neither)
+  // character: neither. CHANGED (round fb3): every link read is kept in `out`, a withheld one too, and a link is tested against
+  // the furthest end of all of them (`end`), so that a word with two destinations withholds every link that touches it, however
+  // far the chain runs: "one two", "two three", "three four" of three addresses are all withheld, where the third had stood,
+  // its "three" under the second as well)
   const out: ((typeof found)[number] & { wrong?: true })[] = []
+  let end = -1
   for (const l of found) {
     const last = out.at(-1)
     if (
@@ -113,8 +119,11 @@ export function entryLinks(
       (!/\S/.test(text.slice(last.to, l.from)) || (last.of !== null && last.of === l.of))
     )
       last.to = Math.max(last.to, l.to)
-    else if (last && l.from < last.to) last.wrong = true
-    else out.push({ ...l })
+    else if (l.from < end) {
+      for (const o of out) if (o.to > l.from) o.wrong = true
+      out.push({ ...l, wrong: true })
+    } else out.push({ ...l })
+    end = Math.max(end, l.to)
   }
   return out.filter((l) => !l.wrong).map(({ from, to, url }) => ({ from, to, url }))
 }

@@ -145,4 +145,17 @@ describe('entryLinks', () => {
       ]),
     ).toEqual([])
   })
+  it('a word with two destinations is no link, and neither is any link that touches it, however far the chain runs (round fb3)', () => {
+    // (three addresses over "one two", "two three", "three four": "two" and "three" each under two of them, so none is a link;
+    // "five six" after them, touching none of their words, is)
+    const content: Unit['content'] = [{ t: 'text', s: 'G. Writer. one two three four five six.' }]
+    expect(
+      linksOf(content, {}, [
+        { box, owner: [4, ''], text: 'one two', to: { url: 'https://example.invalid/a' } },
+        { box, owner: [4, ''], text: 'two three', to: { url: 'https://example.invalid/b' } },
+        { box, owner: [4, ''], text: 'three four', to: { url: 'https://example.invalid/c' } },
+        { box, owner: [4, ''], text: 'five six', to: { url: 'https://example.invalid/d' } },
+      ]),
+    ).toEqual([['five six', 'https://example.invalid/d']])
+  })
 })
