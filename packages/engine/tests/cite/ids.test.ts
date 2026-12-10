@@ -239,4 +239,20 @@ describe('the references of a layer, their text and their ids', () => {
     const a = unit(hex('a'), [{ t: 'text', s: 'A. Alder.' }])
     expect(referencesOf([a], new Map(), new Map([[a.id, [3]]]))).toEqual([])
   })
+  it('an id is read from the source’s own text, never as TeX’s font sets its marks: the text keeps them set (round fb3)', () => {
+    // (a DOI and an old-style arXiv id typed in a text piece with `--` and `---`, which the roman font sets as dashes; the
+    // reference's text, its card's, shows the dashes)
+    const a = unit(hex('a'), [
+      { t: 'text', s: 'A. Alder. Rooms, 2001--2002. doi:10.5555/example--v2 and 10.5555/b---c; arXiv:hep-th/9901001.' },
+    ])
+    const p = part(3, [member(4, a.id, 3)])
+    expect(referencesOf([a], new Map([[3, p]]), new Map([[a.id, [3]]]))).toEqual([
+      {
+        unit: a.id,
+        text: 'A. Alder. Rooms, 2001–2002. doi:10.5555/example–v2 and 10.5555/b—c; arXiv:hep-th/9901001.',
+        arxiv: ['hep-th/9901001'],
+        doi: ['10.5555/b---c', '10.5555/example--v2'],
+      },
+    ])
+  })
 })

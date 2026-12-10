@@ -16293,7 +16293,10 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   straight one: the card's `curly` pairs it), and the typewriter face's own (OT1's `cmtt10` ligates ``!` `` ``?` `` alone, T1's
   `ectt1000` every ligature but the em dash). Over the 90 papers of the release check (2026-12-07): 451 of 4,226 cards read
   otherwise, in 66 papers, no element's text among them moved; the citation rule reads the same ids and the same folded words
-  of all 451 (its fold drops every mark). The display pairs laid by the typesetter before and after, over the door's rows and
+  of all 451 (its fold drops every mark). An identifier is never read from the card's text (round fb3): the rule reads a
+  reference's ids from its text as the source types it (`referenceText`'s `typed` false, no mark set), so a DOI typed
+  `10.5555/example--v2` is that DOI, where the card shows `10.5555/example–v2`; over the round's 775 bundles (33,908
+  references, 15,186 naming an id) no id moves. The display pairs laid by the typesetter before and after, over the door's rows and
   Google's (92 pairs each): every pair's dump the same, no member's line count, size or slots moved (their rows hold no
   ``!` `` ``?` ``, and no typewriter group of theirs holds the four marks). Nothing stored moves: the units, the wire and the
   compile side's code are as they were (PIPELINE, TRANSLATE and LAYOUT stay; the engine's own readings of these marks,
@@ -16631,7 +16634,8 @@ the member the target's page places: a reference set over two pages is one membe
 card reads all of it, as the rule does, and has no target in any case, §20.3's `pieces`; the rule reads a unit placed more
 than once, equal content set twice, over every placement, the card the one on its page: over the run's 193 papers, 59
 references stand on two pages, none with a target, and 5,504 have one, the card's reading the rule's for every one); its ids are
-those its text, its elements' and groups' TeX and its links' addresses name. A link's address is read as it means its
+those its text as the source types it (round fb3: no mark TeX's font sets, see "Its marks"), its elements' and groups' TeX and
+its links' addresses name. A link's address is read as it means its
 characters (since `CITE_RULE` 5): its escapes decoded once, by the URL's percent-decoding, so that a DOI whose `<`, `>` or
 slash a resolver's address escapes (`%3C`, `%3E`, `%2F`) is that DOI, and an escape escaped (`%2528`) stays one escape (`%28`),
 never decoded twice; a DOI in it is its characters to white space (the delimiters a source puts round a DOI are, in an

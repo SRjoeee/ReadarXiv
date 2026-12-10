@@ -197,11 +197,15 @@ export function memberOf(part: Part, unitId: string): Placed | null {
  * over a page is one member, which each page's part holds whole); a member of another unit is none of its; null where none
  * given places the unit. `at`: where each of its pieces that reads as something stands in the text (an element's, a group's, by
  * its id, at any depth): from its first character that is not white space to after its last (a link's words in the card, the
- * reader's preview/entry-links.ts); a piece that reads as white space alone, or as nothing, has none
+ * reader's preview/entry-links.ts); a piece that reads as white space alone, or as nothing, has none.
+ * CHANGED (round fb3): `typed` false reads each text piece as the source types it, no mark set (texTyped's `--` is no en dash
+ * there): what an identifier is read from (engine's cite/rule.ts referencesOf: a DOI, an arXiv id, an address are the source's
+ * characters, never a typographic rendering of them); the card's text is the typed one
  */
 export function referenceText(
   unit: Unit,
   members: readonly Placed[],
+  typed = true,
 ): { text: string; label: string | null; lost: number; at: ReadonlyMap<string, readonly [number, number]> } | null {
   const own = members.filter((m) => m.text === unit.id)
   if (own.length === 0) return null
@@ -223,7 +227,7 @@ export function referenceText(
   const walk = (pieces: readonly Piece[], tt: boolean): void => {
     for (const p of pieces) {
       const from = raw.length
-      if (p.t === 'text') raw += tt ? p.s : texTyped(p.s, true)
+      if (p.t === 'text') raw += tt || !typed ? p.s : texTyped(p.s, true)
       else if (p.t === 'span') {
         const sp = groups.get(p.id)
         walk(p.content, tt || typewriter(p.open, sp?.cmd) || sp?.style?.role === 'mono')
