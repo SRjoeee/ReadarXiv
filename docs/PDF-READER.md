@@ -6688,7 +6688,9 @@ lines a node holds, each one text, by facts of the text and of the figure's stru
   into three units, each sent alone. PDF.js states no family where the engine reads: the main thread gets a font's name and
   generic class, and its weight and slant only for a font it could not load; its alias table is the worker's own; a descriptor's
   /FontFamily is optional. A bold word in a row of ArialMT had cut the figure's run ("Open" | "the relevant") and made a row
-  whose bold letters outnumber the others read another face (2608.06701v1 p2's bubbles).
+  whose bold letters outnumber the others read another face (2608.06701v1 p2's bubbles). A text so joined into one unit is laid
+  as the node it stands alone in lays it (§19.12, round fb3's fix): 2608.12333v1 p1's query, one unit now, had read its
+  alignment from a badge and another box's line, and was drawn right of its box's middle.
 - **An element's own box.** A rule or a frame inside an element's extent is the element's where its middle stands on the
   element's line, inside the band its glyphs span about their baseline: a paragraph's frame round a citation on another line is
   that citation's, however close the lines stand (2609.19644v1 p58, the same author cited on four lines, every frame taken by the
@@ -15222,7 +15224,15 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   and below its baseline whose extent its box meets, two at least, tell the column's edges, and a unit whose start lies on their
   common start within `ALIGN_TOL` is `start`, whose end on their end `end`, whose middle on their middle `centre` (a heading a
   class sets flush in a boxed panel, 2610.37668v1's "Abstract" over its two-column abstract: read alone it was `centre`, its
-  shorter Chinese set an em in from the column's edge); else `centre`. A unit whose
+  shorter Chinese set an em in from the column's edge); else `centre`. A level unit alone in a node of its own (round fb3,
+  `nodesOf`) — the innermost closed path round it (the smallest by its box's area whose box and inside hold its glyphs' ink
+  centres: a fill holds a label whose ink stands a hair past it), round no other run of the page (a badge's digit inside a path
+  of its own is the badge's, a tab's title astride the node's edge the tab's), its edges within `ANCHOR_REACH` of the unit's
+  ends (a box made round its text, not a panel it stands in) — is laid as that node lays it: `centre` where its middle is the
+  node's within `ALIGN_TOL`, whatever ink nearer one end told, and in no column (below). 2608.12333v1 p1's query, centred in its
+  box 1.1 em from each edge, read `start` from the badge on the box's corner 0.17 em before it, then `end` from the context box's
+  last line, which ends where it ends; 2111.09276v1 p3's "Task Similarity", centred on its grey fill, read `end` from the arrow
+  touching its end (0.02 em; the one before it 0.25 em). A unit whose
   band meets other ink inside its box (another glyph, a stroke's segment widened by its half line width, a fill's edge, an image
   or a shading not holding the band) is `crowded`, left the original's: a translation there could cover that ink. Ink is what
   the page shows, and a ground lies under the text (PIPELINE 56, the owner's report of 2026-11-02 on 1706.03762v7 pp13-15,
@@ -15329,7 +15339,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   column's edge as its anchor — the edge the most of its runs share, a tie broken by the readings of its units, then
   start, end, middle — whatever it read alone: a legend's longest entry with its frame right after it ("Patch size",
   0.4 em before the frame and 0.8 em after its sample) read as centred. A number alone at a word's edge makes no column,
-  so an axis's title over a tick's label stays centred. A **set** (`set`, its first unit's k) is the units of one column of
+  so an axis's title over a tick's label stays centred. A unit alone in a node of its own is in no column, nor are its runs
+  counted for another's (round fb3): its node tells its edge, not a line of another node that ends where it ends. A **set**
+  (`set`, its first unit's k) is the units of one column of
   one edge and those of one figure, size and direction on one baseline (an axis's words, a legend laid in a row, the two
   panels' x titles of one figure), joined: the part's size tie, which no size reads. A unit's **room** (`before`, `after`, PDF units along its direction) is the free
   line beside its box: to the nearest ink its band meets (a glyph, a stroke, a fill's edge, an image, the edge of a ground

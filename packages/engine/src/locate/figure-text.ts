@@ -65,7 +65,11 @@
 // A unit in a column — runs of one figure, size and direction whose starts, ends or middles lie on one line
 // within ALIGN_TOL (across their direction; for turned runs a level or upright line of the page too), two units or more among
 // them (a legend's "…" tells its column's start) — keeps its column's edge as its anchor, whatever it read alone (a legend's
-// entry with its frame right after it was set from its end, the longest one centred). The units of one column, and those of one
+// entry with its frame right after it was set from its end, the longest one centred). CHANGED (round fb3): a level unit alone in
+// a node of its own — the innermost closed path round it, round no other run, its edges within ANCHOR_REACH of the unit's ends
+// (nodesOf) — is laid as that node lays it: `centre` where its middle is the node's within ALIGN_TOL, whatever ink nearer one
+// end told (a badge on the node's corner, an arrow touching its fill), and in no column: a line of another node that ends where
+// it ends tells nothing of it. The units of one column, and those of one
 // figure, size and direction on one baseline, are one set (`set`, its first unit's k): the part's size tie, which no size
 // reads. Its room (`before`, `after`) is the free line beside its box: to the nearest ink
 // its band meets (or the edge of the ground it stands on), ROOM_CLEAR short of it, within its figure's extent (pageInk's
@@ -404,6 +408,8 @@ interface Evidence {
   axes: readonly Axis[]
   unit: FigureUnit | null
   space: number | null
+  /** (CHANGED, round fb3) its unit alone in a node of its own (nodesOf): in no column */
+  alone: boolean
 }
 
 /** a unit's band's ascent and descent at most, in em: past it no glyph stands at the size the unit is drawn at, so a run a glyph of
@@ -910,6 +916,20 @@ export function figureUnitsOf(
       stats.letters += (text.match(/\p{L}/gu) ?? []).length
       for (const x of r.gs) (x.turned ? turnedMap : glyphMap).set(x.i, k)
     }
+    // (CHANGED, round fb3: a unit alone in a node of its own is laid as its node lays it: centred where its middle is the node's
+    // within ALIGN_TOL, whatever ink nearer one end told, and in no column with another node's runs. 2608.12333v1 p1's query,
+    // centred in its box 1.1 em from each edge, was set from its start by the badge on the box's corner 0.17 em before it, then
+    // from its end by a line of the box beside ending where it ends; 2111.09276v1 p3's "Task Similarity", centred on its fill,
+    // from its end by the arrow touching it there)
+    const nodes = nodesOf(pg, runs, mine)
+    if (nodes.size)
+      for (const e of evidence) {
+        const box = e.unit && nodes.get(e.unit)
+        if (!e.unit || !box) continue
+        e.alone = true
+        if (Math.abs(e.unit.x + e.unit.length / 2 - (box[0] + box[2]) / 2) <= ALIGN_TOL * e.unit.size)
+          e.unit.anchor = 'centre'
+      }
     // (the page's units in their columns and sets, then each one's room on its line)
     setsOf(mine, evidence, stats)
     roomsOf(pg, S, mine)
@@ -1077,6 +1097,96 @@ export function interiorOf(segs: ArrayLike<number>, x: number, y: number): boole
   return c
 }
 
+/**
+ * CHANGED (round fb3): the level units of a page each alone in a node of its own, with that node's box [x0, y0, x1, y1]
+ * (PDF-READER §19.12). A run's node is the innermost closed path round it: the smallest by its box's area (a tie by its index)
+ * whose box and inside (interiorOf) hold the ink centre of each of its level glyphs, as a node's fill holds a label whose ink
+ * stands a hair past it (2111.09276v1 p3's "Task Similarity", 0.11 past its fill's end). A unit is alone in its node where no
+ * other run of the page has that node for its own (a badge's digit inside a path of its own is the badge's, a tab's title
+ * astride the node's edge the tab's: 2608.12333v1 p1's query box), and that node's edges stand within ANCHOR_REACH of its ends,
+ * the reach the ink beside a unit tells its anchor within (roomOf): a box made round its text, not a panel it stands in
+ */
+function nodesOf(pg: FigurePage, runs: readonly Run[], mine: readonly Mine[]): Map<FigureUnit, Box> {
+  const out = new Map<FigureUnit, Box>()
+  const SH = pg.shapes ?? null,
+    B = pg.boxes ?? [],
+    U = pg.unseen ?? null
+  const level = mine.filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
+  if (!SH || !level.length) return out
+  // (the page's paths shown, each with its box, smallest first (a tie by its index): whether it closes is asked where its box
+  // holds a run)
+  // (`!`: a shape's box is one of the page's boxes)
+  const paths: { b: number; box: Box; area: number; segs: ArrayLike<number>; closed?: boolean }[] = []
+  for (const [b, shape] of SH) {
+    if (!shape || U?.has(b) || 4 * b + 3 >= B.length) continue
+    const box: Box = [
+      Math.min(B[4 * b]!, B[4 * b + 2]!),
+      Math.min(B[4 * b + 1]!, B[4 * b + 3]!),
+      Math.max(B[4 * b]!, B[4 * b + 2]!),
+      Math.max(B[4 * b + 1]!, B[4 * b + 3]!),
+    ]
+    paths.push({ b, box, area: (box[2] - box[0]) * (box[3] - box[1]), segs: shape.segs })
+  }
+  paths.sort((p, q) => p.area - q.area || p.b - q.b)
+  // (each run's level glyphs' ink centres with their extent, and its node, an index of `paths` (-1: none), each asked once)
+  const centres = new Map<Run, { cs: (readonly [number, number])[]; ext: Box } | null>()
+  const centresOf = (r: Run) => {
+    // (`!`: the entry `has` tells is there)
+    if (centres.has(r)) return centres.get(r)!
+    const cs = r.gs.flatMap((x) =>
+      x.turned || x.blank ? [] : [[(x.ink[0] + x.ink[2]) / 2, (x.ink[1] + x.ink[3]) / 2] as const],
+    )
+    const c = cs.length
+      ? {
+          cs,
+          ext: [
+            Math.min(...cs.map(([x]) => x)),
+            Math.min(...cs.map(([, y]) => y)),
+            Math.max(...cs.map(([x]) => x)),
+            Math.max(...cs.map(([, y]) => y)),
+          ] as const,
+        }
+      : null
+    centres.set(r, c)
+    return c
+  }
+  const inBox = (e: Box, box: Box) => e[0] >= box[0] && e[2] <= box[2] && e[1] >= box[1] && e[3] <= box[3]
+  const nodes = new Map<Run, number>()
+  const nodeOf = (r: Run) => {
+    let best = nodes.get(r)
+    if (best !== undefined) return best
+    best = -1
+    const c = centresOf(r)
+    // (`!`: j in range by the loop's test)
+    for (let j = 0; c && j < paths.length; j++) {
+      const p = paths[j]!
+      if (!inBox(c.ext, p.box)) continue
+      p.closed ??= closedPath(p.segs)
+      if (p.closed && c.cs.every(([x, y]) => interiorOf(p.segs, x, y))) {
+        best = j
+        break
+      }
+    }
+    nodes.set(r, best)
+    return best
+  }
+  for (const { u, r } of level) {
+    const j = nodeOf(r)
+    if (j < 0) continue
+    // (`!`: j an index of `paths`)
+    const { box } = paths[j]!
+    const reach = ANCHOR_REACH * u.size
+    if (u.x - box[0] > reach || box[2] - (u.x + u.length) > reach) continue
+    // (another run whose node it is too: of those whose glyphs' ink centres the node's box holds)
+    const shared = runs.some((o) => {
+      const c = o === r ? null : centresOf(o)
+      return !!c && inBox(c.ext, box) && nodeOf(o) === j
+    })
+    if (!shared) out.set(u, box)
+  }
+  return out
+}
+
 /** the page's text lines a unit's column is read from: the level glyphs a unit owns (its group in `owners`), by baseline, a line
  *  cut where two glyphs stand a size apart (two columns' lines on one baseline), each { y, x0, x1, size } by its glyphs'
  *  advances */
@@ -1188,6 +1298,7 @@ function edgesOf(r: Run, gs: readonly StreamGlyph[]): Evidence {
     axes: square ? AXES.slice(0, 1) : AXES,
     unit: null,
     space: spaceOf(f, gs, r.size),
+    alone: false,
   }
 }
 
@@ -1222,7 +1333,9 @@ type Axis = (typeof AXES)[number]
  * tick's number tell its column's edge too). A unit in a column with another unit keeps that column's edge as its anchor — the
  * edge the most of its runs share; where edges tie, the one the most of the column's units read alone (roomOf), else the
  * first of EDGES — whatever it read alone: a legend's entry with its frame near its end is set from its start as its column
- * is. A set: the units of one column of one edge, and the units of one key on one baseline (within RUN_DY of their size: an
+ * is. CHANGED (round fb3): a unit alone in a node of its own (nodesOf, its evidence `alone`) is in no column, nor are its runs
+ * counted for another's: the node it is laid in tells its edge, not a line of another node that ends where it ends. A set: the
+ * units of one column of one edge, and the units of one key on one baseline (within RUN_DY of their size: an
  * axis's words, a legend laid in a row), joined; its number `set` is its first unit's k: the part's size tie, which no size
  * reads (each unit fitted by its own width, PDF-READER §19.12). Counts the sets of two units or more (`sets`), the units in them
  * (`grouped`) and those whose anchor the column changed (`aligned`)
@@ -1254,9 +1367,12 @@ function setsOf(
       })
     }
   }
+  // (CHANGED, round fb3: a unit alone in a node of its own in no column, its node what its edge is read against, nodesOf)
   const byKey = new Map<string, number[]>()
-  // biome-ignore lint/suspicious/useIterableCallbackReturn: the list made and pushed to in one statement, as written; forEach drops what it returns
-  evidence.forEach((e, i) => (byKey.get(e.key) ?? byKey.set(e.key, []).get(e.key)!).push(i))
+  for (let i = 0; i < evidence.length; i++) {
+    const e = evidence[i]!
+    if (!e.alone) (byKey.get(e.key) ?? byKey.set(e.key, []).get(e.key)!).push(i)
+  }
   const lines: Column[] = EDGES.flatMap((edge) =>
     AXES.map((axis) => ({ edge, axis, parent: new Int32Array(evidence.length).map((_, i) => i) })),
   )
