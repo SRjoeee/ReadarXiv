@@ -3051,8 +3051,9 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   const several = new Map<string, Set<string>>()
   const saw = (name: string, proses: number[] | null) =>
     several.set(name, (several.get(name) ?? new Set()).add(proses ? proses.join() : ''))
-  // (how many definitions the files make of each name, and where the last of one of a parameter stands in one of the paper's
-  // own .tex files, its body to be read again by handProse)
+  // (how many definitions the files make of each name, in any form (ANY_DEFINITION: \\let and the document commands among
+  // them, `\\let\\inner\\label` after `\\newcommand\\inner[1]{\\textbf{#1}}` a second), and where the last of one of a parameter
+  // stands in one of the paper's own .tex files, its body to be read again by handProse)
   const defined = new Map<string, number>()
   const again = new Map<string, Again>()
   const re =
@@ -3060,12 +3061,13 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   for (const { file, text: t } of files) {
     const comment = commentsIn(t),
       codes = scriptlessIn(t)
+    // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
+    for (const m of t.matchAll(ANY_DEFINITION))
+      if (comment(m.index) < 0 && !inOwnCall(t, m.index, m[1]!)) defined.set(m[1]!, (defined.get(m[1]!) ?? 0) + 1)
     for (const m of t.matchAll(re)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
-      // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
       if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
-      defined.set(name, (defined.get(name) ?? 0) + 1)
       // \\providecommand defines nothing a definition before it made (2608.16190's \\def\\cpanauthor{…} and its fallback)
       if (m[1] === 'providecommand' && out.has(name)) continue
       // nor is a fallback a package the paper loads overrides (arg-roles.ts overriddenFallback: llncs.cls'
@@ -3192,8 +3194,9 @@ let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly 
  * places), and a macro defined more than once keeps the rule of several definitions. A call inside a formula is the formula's
  * (the walk's), and a body's call inside one hands nothing (paramUse reads a formula's parameters as no text).
  * A parameter is handed only through a callee whose reading of the call is known whole (`hand`): a name the files define once,
- * whatever file (which of two definitions a call meets is not read here: `\\inner` = `\\label{#1}` redefined later as
- * `\\textbf{#1}` made a wrapper's label key text), whose body sets no words of its own (a call of `\\nb` = `Notebook~#1` is
+ * whatever file, in any form (`defined`: ANY_DEFINITION, a \\let among them; which of two definitions a call meets is not read
+ * here: `\\inner` = `\\label{#1}` redefined later as `\\textbf{#1}`, or `\\inner` = `\\textbf{#1}` given `\\let\\inner\\label`
+ * later, made a wrapper's label key text), whose body sets no words of its own (a call of `\\nb` = `Notebook~#1` is
  * read with its word, by expandedText; through `\\wnb` = `\\nb{#1}` the word was lost, "six" alone), and that sets its prose
  * where its call stands (none it stores). A body is read once, after every body it calls (dependencies first): its reading the
  * same whatever the depth of its callees, the rule of several applied to the whole. A body that calls itself, through others or

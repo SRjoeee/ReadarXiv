@@ -110,6 +110,16 @@ describe('a parameter is handed only through a callee whose reading of the call 
     expect(holding(us, 'sec:key')).toEqual([])
     expect(placeholders(holding(us, 'We measure')[0]!)).toContain('\\wrap{sec:key}')
   })
+  it('a callee a \\let gives another meaning is defined twice: the wrapper hands nothing (its label key no text)', () => {
+    for (const re of ['\\let\\inner\\label', '\\let\\inner=\\label', '\\global\\let\\inner\\label']) {
+      const us = unitsOf(
+        `\\newcommand{\\inner}[1]{\\textbf{#1}}\n\\newcommand{\\wrap}[1]{\\inner{#1}}\n${re}`,
+        'We measure the rate\\wrap{sec:key} of the users.',
+      )
+      expect.soft(holding(us, 'sec:key'), re).toEqual([])
+      expect.soft(placeholders(holding(us, 'We measure')[0]!), re).toContain('\\wrap{sec:key}')
+    }
+  })
   it('a callee that prints words of its own: the wrapper is no prose (its call would lose them), the direct call as before', () => {
     const us = unitsOf(
       '\\newcommand{\\nb}[1]{Notebook~#1}\n\\newcommand{\\wnb}[1]{\\nb{#1}}',

@@ -8954,8 +8954,10 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   of no prose by its own body gains a reading so: a style or class file's macros are its typesetting machinery, whose
   arguments have rules of their own (an author block's places), and keep exactly their reading; a name defined more than once
   keeps the rule of several definitions. A parameter is handed only through a callee whose reading of the call is known
-  whole: one any file defines once (which of two definitions a call meets is not read: `\inner` = `\label{#1}` redefined
-  later as `\textbf{#1}` made a wrapper's label key text), whose body sets no words of its own (a direct call of `\nb` =
+  whole: one any file defines once, counted in every form the source reader knows a definition by (`ANY_DEFINITION`: a
+  `\let` of the name and the document commands among them; which of two definitions a call meets is not read: `\inner` =
+  `\label{#1}` redefined later as `\textbf{#1}` made a wrapper's label key text, and so did `\let\inner\label` after
+  `\inner` = `\textbf{#1}`, a finding of the pull request's review), whose body sets no words of its own (a direct call of `\nb` =
   `Notebook~#1` is read with its word; through `\wnb` = `\nb{#1}` the word was lost) and that does not store its prose; a
   wrapper of any other callee stays one placeholder (round fb3's fix round, the review's three findings, one rule). A
   parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
