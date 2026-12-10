@@ -1,10 +1,10 @@
 // @vitest-environment node
 // A paper's macro whose body hands a parameter to another paper macro's prose argument (docs/PDF-READER.md §18.73): the
-// parameter is prose too, as a parameter the body sets in \textbf is. Read so over the paper's macros until no reading changes:
-// a level of macros at each round, a cycle none, a definition in a style or class file the paper ships keeping exactly the
-// reading it had (a class's macros are its typesetting machinery), and a name defined more than once keeping the rule of
-// several definitions. A call inside a formula is the formula's, as before. Sources of our own, read through the source
-// reader's public reading (loadProject).
+// parameter is prose too, as a parameter the body sets in \textbf is. Each body read once, after the bodies it calls, a cycle
+// none; handed only through a callee defined once that sets no words of its own; a definition in a style or class file the
+// paper ships keeping exactly the reading it had (a class's macros are its typesetting machinery), and a name defined more than
+// once keeping the rule of several definitions. A call inside a formula is the formula's, as before. Sources of our own, read
+// through the source reader's public reading (loadProject).
 import { describe, expect, it } from 'vitest'
 import { inMemory, loadProject } from '../../src/source/latex-front.ts'
 
@@ -44,7 +44,7 @@ describe('two levels: a parameter handed to another paper macro’s prose argume
     )
     expect(holding(us, 'Leakage').map((u) => [u.kind, words(u)])).toEqual([['heading', 'Leakage']])
   })
-  it('a .tex macro handing it to the prose argument of a macro a style file defines: that reading is today’s', () => {
+  it('a .tex macro handing it to the prose argument of a macro a style file defines: that macro’s own reading', () => {
     const sty = `\\ProvidesPackage{hl}\n${HLBOX}\n`
     const us = unitsOf(`\\usepackage{hl}\n${HLY}`, 'We measure the \\hlY{catalog concentration} of the users.', [
       ['hl.sty', sty],
@@ -53,7 +53,7 @@ describe('two levels: a parameter handed to another paper macro’s prose argume
   })
 })
 
-describe('three levels: read at the second round', () => {
+describe('three levels: the wrapper read after the wrapper it calls', () => {
   it('a wrapper of a wrapper of the highlight', () => {
     const us = unitsOf(`${HLBOX}\n${HLY}\n\\newcommand{\\hlZ}[1]{\\hlY{#1}}`, 'We measure the \\hlZ{item overlap} of the users.')
     expect(holding(us, 'We measure').map(words)).toEqual(['We measure the item overlap of the users.'])
@@ -98,5 +98,34 @@ describe('what stays as it was', () => {
     expect(holding(us, 'We measure').map((u) => [words(u), placeholders(u)])).toEqual([
       ['We measure the rate of the users.', ['$a + \\hlY{b}$']],
     ])
+  })
+})
+
+describe('a parameter is handed only through a callee whose reading of the call is known whole', () => {
+  it('a callee defined twice: which definition a call meets is unknown, the wrapper hands nothing (its label key no text)', () => {
+    const us = unitsOf(
+      '\\newcommand{\\inner}[1]{\\label{#1}}\n\\newcommand{\\wrap}[1]{\\inner{#1}}',
+      'We measure the rate\\wrap{sec:key} of the users.\n\n\\renewcommand{\\inner}[1]{\\textbf{#1}}\nThe attack reads the memory.',
+    )
+    expect(holding(us, 'sec:key')).toEqual([])
+    expect(placeholders(holding(us, 'We measure')[0]!)).toContain('\\wrap{sec:key}')
+  })
+  it('a callee that prints words of its own: the wrapper is no prose (its call would lose them), the direct call as before', () => {
+    const us = unitsOf(
+      '\\newcommand{\\nb}[1]{Notebook~#1}\n\\newcommand{\\wnb}[1]{\\nb{#1}}',
+      'We read \\nb{four} and \\wnb{six} of the users.',
+    )
+    expect(holding(us, 'We read').map((u) => [words(u), placeholders(u)])).toEqual([
+      ['We read Notebook four and of the users.', ['\\wnb{six}']],
+    ])
+  })
+  it('a wrapper is read once its callees are read: both its parameters prose whatever their depth, the rule of several applied to the two', () => {
+    const pre = `${HLBOX}\n${HLY}\n\\newcommand{\\hlYY}[1]{\\hlY{#1}}`
+    const flat = unitsOf(`${pre}\n\\newcommand{\\pair}[2]{\\hlY{#1}, \\hlY{#2}}`, 'We see \\pair{alpha one}{beta two} here.')
+    const deep = unitsOf(`${pre}\n\\newcommand{\\pair}[2]{\\hlY{#1}, \\hlYY{#2}}`, 'We see \\pair{alpha one}{beta two} here.')
+    const read = (us: Unit[]) => holding(us, 'We see').map((u) => [words(u), placeholders(u).length])
+    expect(read(deep)).toEqual(read(flat))
+    // (a body of two calls between its prose parameters is none the several rule vouches for: one placeholder, as it was)
+    expect(read(flat)).toEqual([['We see here.', 1]])
   })
 })

@@ -8937,13 +8937,18 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   each call was one placeholder: 2608.03272v1's `\hlExtract{#1}` = `\hlbox{ExtractFill}{#1}`, `\hlbox` setting its second in a
   `\colorbox`, made its ten run-in headings (`\subsubsection{\textcolor{…}{\hlExtract{\textbf{…}}}}`) no unit and its terms
   in a paragraph no words of it, the ink making the headings from the page instead. The bodies are read again with the paper
-  macros' prose arguments known, each call's arguments as the walk takes them (`macroArgs`), round after round, a level of
-  macros at each, until no reading changes; a macro a round has given prose is read no more, so a cycle (two macros handing
-  their parameter to each other, neither setting it) gains none. Only a definition in one of the paper's own `.tex` files, the
-  name's only one, of no prose today gains a reading so: a style or class file's macros are its typesetting machinery, whose
+  macros' prose arguments known, each call's arguments as the walk takes them (`macroArgs`), each body once, after every body
+  it calls (dependencies first), so that its reading does not depend on the depth of its callees and the rule of several
+  applies to the whole of it; a body that calls itself, through others or not (a cycle: two macros handing their parameter to
+  each other, neither setting it), gains none. Only a definition in one of the paper's own `.tex` files, the name's only one,
+  of no prose by its own body gains a reading so: a style or class file's macros are its typesetting machinery, whose
   arguments have rules of their own (an author block's places), and keep exactly their reading; a name defined more than once
-  keeps the rule of several definitions. What it hands may be any paper macro's prose argument, whatever file defines it,
-  that reading being today's. A parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
+  keeps the rule of several definitions. A parameter is handed only through a callee whose reading of the call is known
+  whole: one any file defines once (which of two definitions a call meets is not read: `\inner` = `\label{#1}` redefined
+  later as `\textbf{#1}` made a wrapper's label key text), whose body sets no words of its own (a direct call of `\nb` =
+  `Notebook~#1` is read with its word; through `\wnb` = `\nb{#1}` the word was lost) and that does not store its prose; a
+  wrapper of any other callee stays one placeholder (round fb3's fix round, the review's three findings, one rule). A
+  parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
   inside a formula, `\ensuremath`, where TeX sets it only in math (the rule above: a call a script follows hands its last
   argument as a script's base) or as an argument the role table types as no text is none (`paramUse` as before); a call
   standing in a formula is the formula's (the walk's). A parameter standing unbraced as the callee's argument

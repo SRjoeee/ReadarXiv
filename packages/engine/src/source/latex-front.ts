@@ -3105,43 +3105,65 @@ let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly 
  * A parameter a paper's macro hands to another paper macro's prose argument (its `prose`, one of its `proses`) is prose, as one
  * it sets in \\textbf is (PDF-READER §18.73): 2608.03272v1's `\\hlExtract{#1}` = `\\hlbox{ExtractFill}{#1}`, \\hlbox setting its
  * second in a \\colorbox, made each of its run-in headings, \\subsubsection{\\textcolor{…}{\\hlExtract{\\textbf{MAMA}}}}, one
- * placeholder and no unit, and its terms in a paragraph no words of it. Read again with those arguments known, round after
- * round, a level of macros at each, until no reading changes; a macro whose reading a round has changed is read no more, so
- * that a cycle (two macros handing their parameter to each other, neither setting it) is none. A body is read so only where it
- * is one of the paper's own .tex files' (`again`) and the name's only definition (`defined`), its reading today none of its
- * parameters prose: a style or class file's macros are its typesetting machinery, whose arguments have rules of their own (an
- * author block's places), and a macro defined more than once keeps the rule of several definitions. What it hands may be any
- * paper macro's prose argument, whatever file defines it: that reading is today's. A call inside a formula is the formula's
- * (the walk's), and a body's call inside one hands nothing (paramUse reads a formula's parameters as no text)
+ * placeholder and no unit, and its terms in a paragraph no words of it. A body is read so only where it is one of the paper's own
+ * .tex files' (`again`) and the name's only definition (`defined`), its reading by its own body none of its parameters prose: a
+ * style or class file's macros are its typesetting machinery, whose arguments have rules of their own (an author block's
+ * places), and a macro defined more than once keeps the rule of several definitions. A call inside a formula is the formula's
+ * (the walk's), and a body's call inside one hands nothing (paramUse reads a formula's parameters as no text).
+ * A parameter is handed only through a callee whose reading of the call is known whole (`hand`): a name the files define once,
+ * whatever file (which of two definitions a call meets is not read here: `\\inner` = `\\label{#1}` redefined later as
+ * `\\textbf{#1}` made a wrapper's label key text), whose body sets no words of its own (a call of `\\nb` = `Notebook~#1` is
+ * read with its word, by expandedText; through `\\wnb` = `\\nb{#1}` the word was lost, "six" alone), and that sets its prose
+ * where its call stands (none it stores). A body is read once, after every body it calls (dependencies first): its reading the
+ * same whatever the depth of its callees, the rule of several applied to the whole. A body that calls itself, through others or
+ * not (a cycle: two macros handing their parameter to each other, neither setting it), is read no more: none
  */
 function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, defined: ReadonlyMap<string, number>) {
-  const open = [...again].filter(([name]) => {
-    const m = out.get(name)
-    return defined.get(name) === 1 && m && !m.prose && !m.proses && !m.note
-  })
-  for (;;) {
-    const slots = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
-    // (a macro that stores its prose sets it elsewhere, not where its call stands: none handed to it is set at the call)
-    for (const [name, m] of out) {
-      const p = m.proses ?? (m.prose && !m.stores ? [m.prose] : [])
-      if (p.length) slots.set(name, { params: m.params, opt: m.opt, slots: p })
+  const open = new Map(
+    [...again].filter(([name]) => {
+      const m = out.get(name)
+      return defined.get(name) === 1 && m && !m.prose && !m.proses && !m.note
+    }),
+  )
+  const slots = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
+  const hand = (name: string, m: Macro) => {
+    const p = m.proses ?? (m.prose && !m.stores ? [m.prose] : [])
+    if (p.length && defined.get(name) === 1 && !setsWords(m))
+      slots.set(name, { params: m.params, opt: m.opt, slots: p })
+  }
+  for (const [name, m] of out) hand(name, m)
+  // (a body's callees among the bodies read: every name it writes, more than the calls paramUse meets, so that a cycle is
+  // found wherever one may stand)
+  const state = new Map<string, 'wait' | 'done'>(),
+    cycle = new Set<string>(),
+    stack: string[] = []
+  const settle = (name: string, d: Again) => {
+    state.set(name, 'wait')
+    stack.push(name)
+    for (const [, c] of uncommented(d.t.slice(d.k + 1, d.e - 1)).matchAll(/\\([A-Za-z@]+)/g)) {
+      const callee = open.get(c!)
+      if (!callee) continue
+      const s = state.get(c!)
+      if (s === 'wait') for (let j = stack.indexOf(c!); j < stack.length; j++) cycle.add(stack[j]!)
+      else if (!s) settle(c!, callee)
     }
-    const gained: [string, Macro][] = []
+    stack.pop()
+    state.set(name, 'done')
+    if (cycle.has(name)) return
+    const m = out.get(name)!
     handed = slots
+    let read: ReturnType<typeof proseRead>
     try {
-      for (const [name, d] of open) {
-        const m = out.get(name)!
-        if (m.prose || m.proses) continue
-        const read = proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain)
-        if (read.prose === undefined && !read.several) continue
-        gained.push([name, { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }])
-      }
+      read = proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain)
     } finally {
       handed = null
     }
-    if (!gained.length) return
-    for (const [name, m] of gained) out.set(name, m)
+    if (read.prose === undefined && !read.several) return
+    const got = { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }
+    out.set(name, got)
+    hand(name, got)
   }
+  for (const [name, d] of open) if (!state.has(name)) settle(name, d)
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */
