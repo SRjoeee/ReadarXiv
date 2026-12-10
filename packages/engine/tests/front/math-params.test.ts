@@ -64,4 +64,19 @@ describe('what stays text', () => {
     ])
     expect(read('\\catcode`\\_=12\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual(['We write alpha words here.'])
   })
+  it('a body defined inside a group that gives `_` another code: read as TeX reads it there, its `_` a character', () => {
+    for (const pre of [
+      '{\\catcode95=12 \\gdef\\plain#1{\\textbf{#1}_}}',
+      '\\begingroup\\catcode`\\_=12\n\\gdef\\plain#1{\\textbf{#1}_}\\endgroup',
+    ])
+      expect(read(pre, '\\plain{alpha words}'), pre).toEqual(['We write alpha words here.'])
+    // (a body defined after that group closes: the script part applies)
+    expect(read('{\\catcode95=12 \\gdef\\clean{}}\\gdef\\plain#1{\\textbf{#1}_}', '\\plain{alpha words}')).toEqual([
+      'We write here.',
+    ])
+  })
+  it('TeX’s character notation (`^^20`, a space) beside the parameter: no script, prose; `^^5f` names `_`, a script', () => {
+    expect(read('\\newcommand{\\plain}[1]{\\textbf{#1}^^20}', '\\plain{alpha words}')).toEqual(['We write alpha words here.'])
+    expect(read('\\newcommand{\\gs}[1]{G^^5f{#1}}', '\\gs{alpha words}')).toEqual(['We write here.'])
+  })
 })

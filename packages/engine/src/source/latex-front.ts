@@ -276,6 +276,8 @@ type Macro = {
   /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
    *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
   note?: { n: number; by: string }
+  /** its body defined where a group gives `_` or `^` another code (scriptlessIn): read with no script test */
+  scriptless?: true
 }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
@@ -2092,7 +2094,7 @@ function argumentSet(def: Macro | BibDef) {
     opt = !!def.opt && def.params > 0
   const sel = selectsArgument(def.params, body)
   if (sel) return { of: sel.of, arg: sel.arg, opt: opt && sel.of === def.params }
-  const use = throughBoxes(paramUse(body, 0, body.length))
+  const use = underCodes('scriptless' in def && def.scriptless, () => throughBoxes(paramUse(body, 0, body.length)))
   const text = [...use.text].filter((n) => n <= def.params && !use.other.has(n) && !(opt && n === 1))
   return text.length === 1 ? { of: def.params, arg: text[0]!, opt } : null
 }
@@ -2698,12 +2700,70 @@ function groupsAt(s: string, k: number): number {
   }
   return d
 }
-/** whether a script, `_` or `^`, follows at s[k] (white space before it skipped): what stands right before it is its base, set
- *  in math (where the paper keeps them scripts) */
+/** whether a script, `_` or `^`, follows at s[k] (white space before it skipped, a space TeX's notation names too): what stands
+ *  right before it is its base, set in math (where the paper keeps them scripts) */
 function scriptAt(s: string, k: number, to: number): boolean {
   if (!scripts) return false
-  const j = skipSpaces(s, k)
-  return j < to && (s[j] === '_' || s[j] === '^')
+  for (let j = skipSpaces(s, k); j < to; ) {
+    const [c, n] = texChar(s, j)
+    if (n === 1 || !/\s/.test(c)) return c === '_' || c === '^'
+    j = skipSpaces(s, j + n)
+  }
+  return false
+}
+/** the character TeX reads at s[j] and the length of its source: TeX's notation `^^` and two lowercase hex digits (`^^20`, a
+ *  space; `^^5f`, `_`) or `^^` and a character of code under 128 (its code 64 off: `^^M`), read before any token is, else s[j] */
+function texChar(s: string, j: number): [string, number] {
+  if (s[j] === '^' && s[j + 1] === '^' && j + 2 < s.length) {
+    if (/^[0-9a-f]{2}/.test(s.slice(j + 2, j + 4)))
+      return [String.fromCharCode(Number.parseInt(s.slice(j + 2, j + 4), 16)), 4]
+    const c = s.charCodeAt(j + 2)
+    if (c < 128) return [String.fromCharCode(c < 64 ? c + 64 : c - 64), 3]
+  }
+  return [s[j] ?? '', 1]
+}
+/** past the end of the innermost group open at s[k] (its `}`, `\\endgroup` or `\\egroup`; comments out), or -1 where none
+ *  closes it (s[k] at the top level) */
+function groupEnd(s: string, k: number): number {
+  let d = 0
+  for (let i = k; i < s.length; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '{') d++
+    else if (c === '}' && d-- === 0) return i + 1
+    else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'begingroup' || name === 'bgroup') d++
+      else if ((name === 'endgroup' || name === 'egroup') && d-- === 0) return end
+      i = end - 1
+    }
+  }
+  return -1
+}
+/** where a group gives `_` or `^` another code than its script's, in a file's text: from that \\catcode to the group's end. A
+ *  body defined there TeX reads under that code, its `_` a character (`{\\catcode95=12 \\gdef\\plain#1{\\textbf{#1}_}}`), and is
+ *  read with no script test (scriptless): the code a group gives is that group's (changesScripts), and its bodies' */
+function scriptlessIn(t: string): [number, number][] {
+  const out: [number, number][] = []
+  const comment = commentsIn(t)
+  for (const m of t.matchAll(CATCODE_SCRIPT)) {
+    const under = m[1] ? m[1] === '_' : /^(?:95|"5F|'137)$/.test(m[2] ?? '')
+    const code = m[3]!.startsWith('\\') ? 13 : Number(m[3])
+    if (code === (under ? 8 : 7) || comment(m.index) >= 0) continue
+    const e = groupEnd(t, m.index)
+    if (e > 0) out.push([m.index, e])
+  }
+  return out
+}
+/** what `read` gives with the script test off where `off` says a body was defined under another code (scriptlessIn) */
+function underCodes<T>(off: boolean | undefined, read: () => T): T {
+  if (!off || !scripts) return read()
+  scripts = false
+  try {
+    return read()
+  } finally {
+    scripts = true
+  }
 }
 /** past the `\\right` that closes a `\\left` whose name ends at `from`, and its delimiter (a `\\left` inside it closed first;
  *  groups passed over whole, comments out), or `to` where none does before it */
@@ -2782,7 +2842,13 @@ function paramUse(
     }
     // (a script's operand, the group or token right after `_` or `^`, a command with the arguments it takes: set in math)
     if ((c === '_' || c === '^') && scripts) {
-      const k = skipSpaces(s, i + 1)
+      // (TeX's notation of another character, `^^20`, is that character: no script)
+      const [ch, n] = texChar(s, i)
+      if (ch !== '_' && ch !== '^') {
+        i += n
+        continue
+      }
+      const k = skipSpaces(s, i + n)
       const op = s[k] === '\\' ? commandAt(s, k) : null
       const e =
         s[k] === '{'
@@ -2981,7 +3047,8 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
   for (const { file, text: t } of files) {
-    const comment = commentsIn(t)
+    const comment = commentsIn(t),
+      codes = scriptlessIn(t)
     for (const m of t.matchAll(re)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
@@ -3014,7 +3081,9 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       }
       // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
       // its groups': none)
-      const read = proseRead(t, k, e, params, opt, !!m[1] || /^(?:#\d)*$/.test(m[6]!))
+      const scriptless = codes.some(([a, b]) => a < m.index && m.index < b),
+        plain = !!m[1] || /^(?:#\d)*$/.test(m[6]!)
+      const read = underCodes(scriptless, () => proseRead(t, k, e, params, opt, plain))
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
       saw(name, read.several?.proses ?? null)
       out.set(name, {
@@ -3028,8 +3097,9 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         ...(then ? { then } : {}),
         ...read.several,
         ...(read.note ? { note: read.note } : {}),
+        ...(scriptless ? { scriptless: true as const } : {}),
       })
-      if (params && /\.tex$/i.test(file)) again.set(name, { t, k, e, plain: !!m[1] || /^(?:#\d)*$/.test(m[6]!) })
+      if (params && /\.tex$/i.test(file)) again.set(name, { t, k, e, plain, scriptless })
     }
   }
   for (const [name, m] of out)
@@ -3056,7 +3126,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
 }
 /** a definition's body in its file (`t`, the brace that opens it at `k`, past the one that closes it `e`), and whether its
  *  parameters are its groups' (`plain`: a \\newcommand's, a \\def of undelimited parameters), for handProse to read again */
-type Again = { t: string; k: number; e: number; plain: boolean }
+type Again = { t: string; k: number; e: number; plain: boolean; scriptless: boolean }
 /**
  * What a definition's body sets as prose (paperMacros): the one parameter (`prose`) or the several (`several`, severalProse and
  * besideParams, with what the body sets between them), whether it only stores it (`stores`), the note it hands one to (`note`)
@@ -3154,7 +3224,7 @@ function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, d
     handed = slots
     let read: ReturnType<typeof proseRead>
     try {
-      read = proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain)
+      read = underCodes(d.scriptless, () => proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain))
     } finally {
       handed = null
     }

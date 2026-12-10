@@ -8926,11 +8926,16 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   The script part reads nothing in a paper where `_` or `^` is no script (`scriptsOf`): one that loads the underscore package,
   or gives either another code at a file's top level (`changesScripts`; a code set to its own, natbib's ``\catcode`\_=8``, a
   character `^^M` names, a code given inside a group or a definition, hyperref's and REVTeX's URL sanitizers, and a code read
-  are none). An escaped `\_` is a command and stays text. Measured (the source reader over the round's 792 papers with a
-  source, 0 failed, the reading without the rule in the same process): one paper's units move, 2608.02543v1's 237 to 236, 20
-  for 19, the letters inside its displays' `\ps` calls no text of theirs; 2 papers keep the script part off (the underscore
-  package), where a first reading of every `\catcode` of the two had taken 56 more (all restores, `^^` names, grouped
-  sanitizers and reads), and with them read as scripts no unit of the 56 moves.
+  are none). A code given inside a group is that group's, and its bodies': a body defined between that `\catcode` and the
+  group's end is read as TeX reads it there, with no script test (`scriptlessIn`; in
+  `{\catcode95=12 \gdef\plain#1{\textbf{#1}_}}` the `_` is a character, and the rule had made `\plain`'s calls one placeholder
+  where the line read their words). TeX's character notation is read before a script is looked for (`texChar`): `^^20` is a
+  space, no script (`\textbf{#1}^^20` had made the same placeholder), and `^^5f` is `_`, a script (round fb3's fix round, two
+  findings of the review). An escaped `\_` is a command and stays text. Measured (the source reader over the round's 792
+  papers with a source, 0 failed, the reading without the rule in the same process): one paper's units move, 2608.02543v1's
+  237 to 236, 20 for 19, the letters inside its displays' `\ps` calls no text of theirs; 2 papers keep the script part off
+  (the underscore package), where a first reading of every `\catcode` of the two had taken 56 more (all restores, `^^` names,
+  grouped sanitizers and reads), and with them read as scripts no unit of the 56 moves.
 - **A parameter a body hands to another paper macro's prose argument is prose** (`paperMacros`' `handProse`, `paramUse` while
   it runs; the lead's ruling of round fb3, 2026-12-09): as one the body sets in `\textbf` is. A call of a paper's macro was a
   command not known inside another's body, every argument of it no text, so a wrapper of a wrapper had no prose argument and
