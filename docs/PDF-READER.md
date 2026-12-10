@@ -8849,7 +8849,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   the bracket after a command the counts do not give (its optional argument, `\cite[\mbox{see}]`) is that command's argument, no
   call at the body's top level: `\newcommand{\prefcite}{\cite[\mbox{see}]}` reads `\cite`'s key from after the call, and the
   body that ends in the bracket reads on by the trailing bracket's rule (after a command known to take none, `\bfseries[\mbox{ISO}]`,
-  the bracket is the body's own text, and a call in it read as any other). A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
+  the bracket is the body's own text, and a call in it read as any other). Whether a command is such an operand is asked of
+  the tokens before it, past white space and comments as TeX passes them; where a comment begins is read forward with the
+  body, carried from one command to the next, never found again by scanning back to its line's start (`commentsIn`, round
+  fb3): asked from the line's start at each command, a body of 3,000 commands on one line (28,000 characters) took 182 ms
+  and one of 12,000 2.7 s, read forward 1.7 ms and 5.9 ms. Every search of the source reader that asks whether a match stands in a comment
+  reads them so, one reader a text, so a file written on one line is read once, not once a match. A class's `\def\small{\@setfontsize{\small}{9}{10pt}}` (IEEEtran's) and a
   paper's `\renewcommand\LARGE{\@setfontsize\LARGE{15pt}{17}}` (whose last control word is `\@setfontsize`'s first argument)
   read on before it, and the withdrawal below took `\small` and `\LARGE` from the table: an affiliation line read as nothing,
   two title cells lost. A paper's own definition of a counted name is its reading, as for the names of no argument. Not stated
@@ -12856,7 +12861,7 @@ own), each part carrying its pages' cell rules (`rules`).
     counted a commented brace, so `Take $x % { note⏎+y$ and $z$ here.` sent `x` and `+y` as text and made ` and ` a formula;
     a display's `$$` and `\]` were found by searching, a commented one taken for the end. Every scan for where a formula,
     a display or an environment ends now passes over a comment as the file's group reader does (`matchGroup`: a backslash and
-    the character after it a pair, then `%` to its line's end), or asks `inComment` of a match it found by searching:
+    the character after it a pair, then `%` to its line's end), or asks the file's comments of a match it found by searching (`commentsIn` since round fb3, read forward as the search goes):
     `mathEnd` for `$…$`, `\(…\)`, `$$…$$` and `\[…\]`; the end of the paper's own begin and end commands for a display
     (`\beq … \eeq`); `endOfEnv` and the TikZ node reader, whose own test read `\\%` as an escaped percent. Over para-start's 89
     papers nothing moves: the front end's units and project byte for byte as before, and stage 1a's bundles (2,722 objects)

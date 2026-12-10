@@ -1131,9 +1131,10 @@ const isLineEnv = (env: string, lineEnvs: ReadonlySet<string> | null | undefined
 /** whether the line `at` stands on holds, before it, the \\begin or the \\end of an environment read by lines: nothing
  *  of ours goes there (LINE_ENVS) */
 const lineBound = (text: string, at: number, lineEnvs: ReadonlySet<string> | null | undefined) => {
-  const from = text.lastIndexOf('\n', at - 1) + 1
+  const from = text.lastIndexOf('\n', at - 1) + 1,
+    comment = commentsIn(text)
   for (const m of text.slice(from, at).matchAll(/\\(?:begin|end)\s*\{([^}]+)\}/g))
-    if (isLineEnv(m[1]!.trim(), lineEnvs) && !inComment(text, from + m.index)) return true
+    if (isLineEnv(m[1]!.trim(), lineEnvs) && comment(from + m.index) < 0) return true
   return false
 }
 /** the text accents: ot1enc.def's and t1enc.def's \\DeclareTextAccent \\', \\`, \\", \\^, \\~, \\=, \\., \\u, \\v, \\H, \\r and
@@ -1822,7 +1823,8 @@ function bodyPercents(
     depth = 0,
     bracket = 0,
     conds = 0
-  const envs: string[] = []
+  const envs: string[] = [],
+    comment = commentsIn(text)
   for (let i = 0; i < n; i++) {
     const c = text[i]
     if (c === '%') {
@@ -1912,7 +1914,14 @@ function bodyPercents(
     // (a command TeX does not run but prints, shows, compares or defines, the operand of the one before it — `\\string\\url`,
     // `\\meaning\\href`, `\\noexpand\\url`: tailOf's operands, OPERAND_OF and SECOND_OPERAND_OF —, reads no address: what follows
     // it is a group, its `%` a comment)
-    if (!URL_READERS.has(name) || bracket > 0 || conds > 0 || envs.length || defined?.has(name) || operandAt(text, at))
+    if (
+      !URL_READERS.has(name) ||
+      bracket > 0 ||
+      conds > 0 ||
+      envs.length ||
+      defined?.has(name) ||
+      operandAt(text, at, comment)
+    )
       continue
     const r = literalAddress(text, end, name, out)
     if (!r) continue
@@ -2234,9 +2243,10 @@ let ownJudged = new Map<string, boolean>()
  *  among them), each read as OwnDefinition; a comment's none */
 function ownDefinitionsOf(texts: readonly string[]): Map<string, OwnDefinition[]> {
   const out = new Map<string, OwnDefinition[]>()
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(ANY_DEFINITION)) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const name = m[1]!,
         definer = /^\\([A-Za-z]+)/.exec(m[0])![1]!
       let k = skipSpaces(t, m.index + m[0].length)
@@ -2263,6 +2273,7 @@ function ownDefinitionsOf(texts: readonly string[]): Map<string, OwnDefinition[]
       }
       ;(out.get(name) ?? out.set(name, []).get(name)!).push(d)
     }
+  }
   return out
 }
 /**
@@ -2381,10 +2392,11 @@ function endOfEnv(s: string, i: number, name: string): [number, number] {
   re.lastIndex = i
   let depth = 1,
     m: RegExpExecArray | null
+  const comment = commentsIn(s)
   // biome-ignore lint/suspicious/noAssignInExpressions: as written
   while ((m = re.exec(s))) {
     // a match inside a comment does not count (one after `\\%` too: a line break, then the comment)
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     if (m[1] === 'begin') depth++
     else if (--depth === 0) return [m.index, m.index + m[0].length]
   }
@@ -2968,12 +2980,13 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   const again = new Map<string, Again>()
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
-  for (const { file, text: t } of files)
+  for (const { file, text: t } of files) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(re)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
       // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       defined.set(name, (defined.get(name) ?? 0) + 1)
       // \\providecommand defines nothing a definition before it made (2608.16190's \\def\\cpanauthor{…} and its fallback)
       if (m[1] === 'providecommand' && out.has(name)) continue
@@ -3018,6 +3031,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       })
       if (params && /\.tex$/i.test(file)) again.set(name, { t, k, e, plain: !!m[1] || /^(?:#\d)*$/.test(m[6]!) })
     }
+  }
   for (const [name, m] of out)
     if (m.proses && several.get(name)!.size > 1) {
       delete m.proses
@@ -3843,15 +3857,16 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
   const defs =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d)*)(?=\{))/g
   for (const { text: t } of files) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(ANY_DEFINITION))
-      if (!inComment(t, m.index) && !inOwnCall(t, m.index, m[1]!)) every.set(m[1]!, (every.get(m[1]!) ?? 0) + 1)
+      if (comment(m.index) < 0 && !inOwnCall(t, m.index, m[1]!)) every.set(m[1]!, (every.get(m[1]!) ?? 0) + 1)
     // (each definition with its body's range: one inside another's body is that macro's doing, made when it is called, not the
     // definition in effect where the paper calls it)
     const here: { name: string; params: number; at: number; k: number; e: number; bracket: boolean }[] = []
     for (const m of t.matchAll(defs)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       const k = skipSpaces(t, m.index + m[0].length)
       here.push({ name, params, at: m.index, k, e: t[k] === '{' ? matchGroup(t, k) : -1, bracket: t[k] === '[' })
     }
@@ -3869,7 +3884,7 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
     for (const m of t.matchAll(DOCUMENT_COMMAND)) {
       const name = (m[1] ?? m[2])!,
         spec = m[3]!.trim().split(/\s+/).filter(Boolean)
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       const k = m.index + m[0].length,
         e = t[k] === '{' ? matchGroup(t, k) : -1
       const body = e < 0 ? '' : t.slice(k + 1, e - 1)
@@ -3922,9 +3937,11 @@ function tailOf(body: string) {
 /**
  * Whether the control word at s[at] (its backslash) is an operand TeX does not run, by the tokens before it, as tailOf reads a
  * body's last: the token right before it one of OPERAND_OF (`\\string\\url`, `\\noexpand\\url`), or the one before that, past an
- * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`)
+ * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`). `comment`: the text's comments as a scan that asks
+ * in order reads them (commentsIn), carried from one position to the next; one read for this question alone where none is given
+ * (CHANGED, round fb3: each question read its line's comments from the line's start)
  */
-export function operandAt(s: string, at: number) {
+export function operandAt(s: string, at: number, comment = commentsIn(s)) {
   // (the token ending before `to`: a control word's name, else the character; null at the text's start. White space and comments
   // are passed over as TeX passes them, a comment through its line's end: `\\string% note⏎\\url` is \\string's operand)
   const tokenBefore = (
@@ -3933,7 +3950,7 @@ export function operandAt(s: string, at: number) {
     let k = to
     for (;;) {
       while (k > 0 && /\s/.test(s[k - 1]!)) k--
-      const c = k > 0 ? commentAt(s, k - 1) : -1
+      const c = k > 0 ? comment(k - 1) : -1
       if (c < 0) break
       k = c
     }
@@ -4006,6 +4023,8 @@ function lastCall(t: string, counts: (name: string) => number | null, none: (nam
   /** where no closing bracket stands at the body's top level from there to its end (a search that found none): a later
    *  bracket past it finds none either, and is not searched again (`\\left[0,1\\right)` a line was a search per line) */
   let unclosed = t.length + 1
+  /** the body's comments, read forward as the commands are (operandAt) */
+  const comment = commentsIn(t)
   /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
    *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
   const bracketsAfter = (i: number): number => {
@@ -4047,7 +4066,7 @@ function lastCall(t: string, counts: (name: string) => number | null, none: (nam
     }
     const { name, end } = commandAt(t, i)
     // (an operand TeX does not run, as tailOf reads one: \\string\\mbox prints \\mbox's name, no call of it)
-    const operand = operandAt(t, i)
+    const operand = operandAt(t, i, comment)
     i = end
     if (operand) continue
     if (!isLetter(name[0] ?? '')) {
@@ -4791,8 +4810,9 @@ function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number
   re.lastIndex = from
   let depth = 1,
     upto = first
+  const comment = commentsIn(s)
   for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     if (m[1]) {
       if (m[2]!.trim() !== env) continue
       if (m[1] === 'begin') depth++
@@ -5439,9 +5459,10 @@ function tikzText(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   }
   re.lastIndex = from
   let m: RegExpExecArray | null
+  const comment = commentsIn(s)
   // biome-ignore lint/suspicious/noAssignInExpressions: as written
   while ((m = re.exec(s)) && m.index < to) {
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     let k = m.index + m[0].length
     if (/node$/.test(m[0])) {
       // between `node` and its text TikZ allows options, a name and a position, in any order
@@ -5937,24 +5958,46 @@ function newifValues(texts: readonly string[], ifs: ReadonlySet<string>, until?:
   return out
 }
 
-/** whether s[at] is inside a comment: an unescaped % before it on its line */
-function inComment(s: string, at: number) {
-  return commentAt(s, at) >= 0
-}
-/** where the comment s[at] is inside begins: the unescaped % before it on its line; -1 where it is in none */
-function commentAt(s: string, at: number) {
-  for (let k = s.lastIndexOf('\n', at - 1) + 1; k < at; k++) {
-    if (s[k] === '\\') k++
-    else if (s[k] === '%') return k
+/**
+ * The comments of s, read forward: for a position, where the comment it is inside begins (the unescaped % before it on its
+ * line, a backslash and the character after it a pair), or -1 where it is in none. What the reader has read of a line is carried
+ * from one position asked to the next, never read again by scanning back to the line's start: a scan that asks at each command
+ * or match in order reads each line once, however long. A position before the line read last (a look back past a line's end,
+ * operandAt's) reads its own line from its start, once.
+ * (CHANGED, round fb3: each position was read from its line's start, so that a macro's body or a file on one line was read
+ * once per command or match, quadratic in the line)
+ */
+export function commentsIn(s: string): (at: number) => number {
+  // (s[from, k) is read, no line break in it, `first` its first unescaped %, or -1; nothing read before the first position)
+  let from = Number.POSITIVE_INFINITY,
+    k = 0,
+    first = -1
+  return (at: number) => {
+    if (at < from) {
+      from = k = s.lastIndexOf('\n', at - 1) + 1
+      first = -1
+    }
+    for (; k < at; k++) {
+      const c = s[k]
+      if (c === '\n') {
+        from = k + 1
+        first = -1
+      } else if (first >= 0) continue
+      // (a backslash pairs with the character after it, a line's end excepted: the line ends there all the same)
+      else if (c === '\\') {
+        if (s[k + 1] !== '\n') k++
+      } else if (c === '%') first = k
+    }
+    return first >= 0 && first < at ? first : -1
   }
-  return -1
 }
 /** the names of each \\bibliography{…} in s[from, to) outside comments, in order (its required argument, split at commas) */
 function bibliographiesIn(s: string, from: number, to: number) {
-  const out: string[][] = []
+  const out: string[][] = [],
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\bibliography(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if (inComment(s, at)) continue
+    if (comment(at) >= 0) continue
     const { args } = argsAfter(s, at + m[0].length, 1)
     if (args[0]?.kind === 'req' && args[0].end <= to)
       out.push(
@@ -5970,9 +6013,10 @@ function bibliographiesIn(s: string, from: number, to: number) {
 /** each \\thanks or \\footnote in s[from, to), walked alone: a footnote unit of its own, with no paragraph around it */
 function frontNotes(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   let past = from
+  const comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\(?:thanks|footnote)(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if (at < past || inComment(s, at)) continue
+    if (at < past || comment(at) >= 0) continue
     const { args, end } = argsOfForm(s, at + m[0].length, unitForm(m[0].slice(1), ctx))
     if (!args.some((a) => a.kind === 'req')) continue
     frontNote(s, at, end, b, ctx)
@@ -6139,10 +6183,11 @@ function frontBlock(
     return
   }
   // the notes, wherever they are in the argument (as frontNotes finds them), and the rows' and blocks' ends at its top level
-  const notes: { at: number; end: number }[] = []
+  const notes: { at: number; end: number }[] = [],
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\(?:thanks|footnote)(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if ((notes.length && at < notes.at(-1)!.end) || inComment(s, at)) continue
+    if ((notes.length && at < notes.at(-1)!.end) || comment(at) >= 0) continue
     const { args, end } = argsOfForm(s, at + m[0].length, unitForm(m[0].slice(1), ctx))
     if (args.some((a) => a.kind === 'req')) notes.push({ at, end })
   }
@@ -6343,10 +6388,11 @@ const CODE_KEY = /^postcode$/i
  *  a postcode (CODE_KEY) and a value of no word as they are, and its notes as frontNotes cuts them */
 function frontValues(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   frontNotes(s, from, to, b, ctx)
-  const block = { text: s.slice(from, to) }
+  const block = { text: s.slice(from, to) },
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/(?:^|[,{\s])([A-Za-z]+)\s*=\s*\{/g)) {
     const open = from + m.index + m[0].length - 1
-    if (inComment(s, open) || CODE_KEY.test(m[1]!)) continue
+    if (comment(open) >= 0 || CODE_KEY.test(m[1]!)) continue
     const close = matchGroup(s, open)
     if (
       close < 0 ||
@@ -6754,6 +6800,8 @@ function bibliographyCall(s: string, end: number, b: Builder, ctx: Ctx, endUnit:
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
     textStart = -1
+  // (whether a match the walk searched for is in a comment, read forward as the walk goes: commentsIn)
+  const comment = commentsIn(s)
   const endText = () => {
     if (textStart >= 0 && textStart < i) b.text(s.slice(textStart, i), textStart, i)
     textStart = -1
@@ -7116,7 +7164,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       )
       re.lastIndex = end
       let m = re.exec(s)
-      while (m && inComment(s, m.index)) m = re.exec(s)
+      while (m && comment(m.index) >= 0) m = re.exec(s)
       const stop = m && m.index < to ? m.index + m[0].length : end
       endText()
       // (a display's: it ends where its partner begins, as a spelled one's before its \end{…}, PhPiece.closes)
@@ -7213,7 +7261,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         // lines (LINE_ENVS: a row hidden in a comment). What stands in a TeX comment (`\\\\ % \\begin{comment} …`) TeX
         // never reads, so it keeps the table fitted
         const body = s.slice(i, afterEnd),
-          read = (m: RegExpExecArray) => !inComment(s, i + m.index)
+          read = (m: RegExpExecArray) => comment(i + m.index) < 0
         const verbatim =
           [...body.matchAll(/\\(?:verb|lstinline|mintinline)(?![A-Za-z])/g)].some(read) ||
           [...body.matchAll(/\\begin\s*\{([^}]+)\}/g)].some((m) => isLineEnv(m[1]!.trim(), ctx.lineEnvs) && read(m))
@@ -9015,11 +9063,12 @@ const ownEnvsOf = (texts: readonly string[]) =>
 const envDefs = (texts: readonly string[]) => {
   const out = new Map<string, Params>(),
     begins = new Map<string, string>()
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(
       /\\(?:(?:re)?newenvironment|provideenvironment)\s*\*?\s*\{([^}]+)\}\s*(?:\[\s*(\d)\s*\])?\s*(\[)?/g,
     )) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const n = Number(m[2] ?? 0),
         opt = !!m[3] && n > 0,
         name = m[1]!.trim()
@@ -9038,6 +9087,7 @@ const envDefs = (texts: readonly string[]) => {
       const inner = e > 0 ? /\\begin\s*\{([^{}]+)\}$/.exec(uncommented(t.slice(k + 1, e - 1)).trim()) : null
       if (inner) begins.set(name, inner[1]!.trim())
     }
+  }
   // (the begun environment's parameters as the walk reads it: the paper's own definition, else the role table's; a chain of
   // such environments followed to its end, a cycle to none)
   const paramsAt = (name: string, seen = new Set<string>()): Params | null => {
@@ -9070,11 +9120,12 @@ const TABLE_END =
 const tableWrapsOf = (texts: readonly string[]) => {
   const out = new Set<string>(),
     count = (code: string, re: RegExp) => [...code.matchAll(re)].length
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(
       /\\(?:re)?newenvironment\s*\*?\s*\{([^}]+)\}\s*(?:\[\s*\d\s*\])?\s*(?:\[[^\]]*\])?\s*(?=\{)/g,
     )) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const name = m[1]!.trim(),
         k = m.index + m[0].length,
         e = matchGroup(t, k),
@@ -9087,6 +9138,7 @@ const tableWrapsOf = (texts: readonly string[]) => {
       const open = count(begin, TABLE_BEGIN) - count(begin, TABLE_END)
       if (open > 0 && count(end, TABLE_END) - count(end, TABLE_BEGIN) >= open) out.add(name)
     }
+  }
   return out
 }
 
