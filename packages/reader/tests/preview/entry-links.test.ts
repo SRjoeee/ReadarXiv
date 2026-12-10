@@ -158,4 +158,41 @@ describe('entryLinks', () => {
       ]),
     ).toEqual([['five six', 'https://example.invalid/d']])
   })
+  it('one address’s annotations are one link before it is judged: a word of it under another address withholds all of it, in either order', () => {
+    // (A over "alpha beta" and "gamma", apart by white space alone: one link "alpha beta gamma"; B over "beta", a word with two
+    // destinations: neither link stands, its "gamma" neither; and the mirror, A over "alpha" and "beta gamma", B over "gamma")
+    const content: Unit['content'] = [{ t: 'text', s: 'H. Writer. alpha beta gamma.' }]
+    const a = { url: 'https://example.invalid/a' },
+      b = { url: 'https://example.invalid/b' }
+    expect(
+      linksOf(content, {}, [
+        { box, owner: [4, ''], text: 'alpha beta', to: a },
+        { box, owner: [4, ''], text: 'gamma', to: a },
+        { box, owner: [4, ''], text: 'beta', to: b },
+      ]),
+    ).toEqual([])
+    expect(
+      linksOf(content, {}, [
+        { box, owner: [4, ''], text: 'alpha', to: a },
+        { box, owner: [4, ''], text: 'beta gamma', to: a },
+        { box, owner: [4, ''], text: 'gamma', to: b },
+      ]),
+    ).toEqual([])
+  })
+  it('two annotations of one address with another address’s link between them and over none of their words: three links', () => {
+    const content: Unit['content'] = [{ t: 'text', s: 'H. Writer. alpha beta gamma.' }]
+    const a = { url: 'https://example.invalid/a' },
+      b = { url: 'https://example.invalid/b' }
+    expect(
+      linksOf(content, {}, [
+        { box, owner: [4, ''], text: 'alpha', to: a },
+        { box, owner: [4, ''], text: 'beta', to: b },
+        { box, owner: [4, ''], text: 'gamma', to: a },
+      ]),
+    ).toEqual([
+      ['alpha', a.url],
+      ['beta', b.url],
+      ['gamma', a.url],
+    ])
+  })
 })

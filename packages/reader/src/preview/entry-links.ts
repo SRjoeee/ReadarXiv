@@ -16,7 +16,8 @@
 //   \href or a \url set over two lines is two annotations, a \url broken after its "mlr." the stop under neither); two of other
 //   addresses over one character are neither. CHANGED (round fb3): a word with two destinations is no link, and neither is any
 //   link that touches it, however far a chain of them runs (each link tested against the furthest end of every link before it,
-//   a withheld one's too): missing, never wrong.
+//   a withheld one's too): missing, never wrong. One address's link is formed whole before any is judged, so the answer does
+//   not hang on the order of its annotations.
 import type { Part, Placed } from '@readarxiv/format'
 import { urlAllowed } from '../compose/links.ts'
 
@@ -104,22 +105,24 @@ export function entryLinks(
     if (r) found.push({ from: r[0], to: r[1], url, of })
   }
   found.sort((a, b) => a.from - b.from || a.to - b.to)
-  // (one address's links that meet, stand apart by white space alone or stand in one piece: one; another address's over one
-  // character: neither. CHANGED (round fb3): every link read is kept in `out`, a withheld one too, and a link is tested against
-  // the furthest end of all of them (`end`), so that a word with two destinations withholds every link that touches it, however
-  // far the chain runs: "one two", "two three", "three four" of three addresses are all withheld, where the third had stood,
-  // its "three" under the second as well)
+  // (one address's links that meet, stand apart by white space alone or stand in one piece: one, formed FIRST, each address's
+  // own, so that a link is judged whole: A over "alpha beta" and "gamma" is one link, and B over "beta" withholds all of it,
+  // its "gamma" too, in either order of the annotations)
+  const one: typeof found = []
+  for (const l of found) {
+    const same = one.findLast((o) => hrefOf(o.url) === hrefOf(l.url))
+    if (same && (!/\S/.test(text.slice(same.to, l.from)) || (same.of !== null && same.of === l.of)))
+      same.to = Math.max(same.to, l.to)
+    else one.push({ ...l })
+  }
+  // (another address's over one character: neither. CHANGED (round fb3): every link is kept in `out`, a withheld one too, and
+  // a link is tested against the furthest end of all of them (`end`), so that a word with two destinations withholds every
+  // link that touches it, however far the chain runs: "one two", "two three", "three four" of three addresses are all
+  // withheld, where the third had stood, its "three" under the second as well)
   const out: ((typeof found)[number] & { wrong?: true })[] = []
   let end = -1
-  for (const l of found) {
-    const last = out.at(-1)
-    if (
-      last &&
-      hrefOf(last.url) === hrefOf(l.url) &&
-      (!/\S/.test(text.slice(last.to, l.from)) || (last.of !== null && last.of === l.of))
-    )
-      last.to = Math.max(last.to, l.to)
-    else if (l.from < end) {
+  for (const l of one) {
+    if (l.from < end) {
       for (const o of out) if (o.to > l.from) o.wrong = true
       out.push({ ...l, wrong: true })
     } else out.push({ ...l })
