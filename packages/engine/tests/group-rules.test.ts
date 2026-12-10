@@ -6,6 +6,7 @@
 import { SpanAt } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import {
+  distinctGroups,
   type GroupRule,
   groupEdgesOf,
   groupGlyphsOf,
@@ -319,5 +320,15 @@ describe('a group’s edges compared as TeX’s text fonts set them: round fb3',
   })
   it('a glyph that is neither: the group ends at its letters', () => {
     expect(own('a "red" b', [3, 4, 5], '``', '')).toEqual([3, 4, 5])
+  })
+})
+
+describe('distinctGroups reads a group of any length one glyph at a time', () => {
+  it('a group of 300,000 element glyphs (one spanning pages, before the boxes refuse it): read, no RangeError', () => {
+    // (its extremes were taken as spread arguments, past V8's bound on a call's: "Maximum call stack size exceeded")
+    const n = 300_000
+    const glyphs = Array.from({ length: n }, () => ({ u: 'x' }))
+    const out = distinctGroups(new Map(), glyphs, new Map(), new Map([['0', Array.from({ length: n }, (_, q) => q)]]))
+    expect(out.map(([id, own]) => [id, own.size])).toEqual([['0', n]])
   })
 })

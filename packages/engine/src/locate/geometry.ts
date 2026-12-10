@@ -1251,9 +1251,13 @@ export function groupBoxes(w: Work, claims: Claims): void {
     const inGroups = elementsOfGroups(unit.content)
     const stated = new Map(mem.elements)
     const extent = new Map<number, Ink>()
+    // (those elements, anchors of the groups holding them (group-rules.ts groupEdgesOf), and the paint each owns (an overbar, a
+    // fraction's bar: drawn again with its element), its group's own and no veto of its box)
+    const anchored = new Set<string>()
     for (const id of new Set([...inGroups.values()].flat())) {
       const el = stated.get(id)
       if (!el || el.keep || el.ink.length !== 1) continue
+      anchored.add(id)
       for (const a of mem.els.get(id) ?? []) extent.set(a, el.ink[0]!)
     }
     if (!groups.size && !extent.size) continue
@@ -1270,21 +1274,25 @@ export function groupBoxes(w: Work, claims: Claims): void {
     })
     const letters = new Map([...groups].map(([id, qs]) => [id, qs.map((q) => at.get(order[q]!)!)]))
     const els = new Map<string, number[]>()
+    const elPaint = new Map<string, [number, number][]>()
     for (const [id, list] of inGroups) {
       const qs = list.flatMap((e) => (mem.els.get(e) ?? []).filter((a) => extent.has(a)).map((a) => at.get(a)!))
       qs.sort((x, y) => x - y)
       if (qs.length) els.set(id, qs)
+      const paint = list.filter((e) => anchored.has(e)).flatMap((e) => mem.elBoxes.get(e) ?? [])
+      if (paint.length) elPaint.set(id, paint)
     }
     const boxes = groupBoxesOf(
       letters,
       both,
-      groupEdgesOf(unit.content, textOf),
+      groupEdgesOf(unit.content, textOf, (el) => anchored.has(el.id)),
       (p) => {
         const page = inkA.pages[p - 1]
         if (!page) return null
         return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b) => heldOf(p).has(b) }
       },
       els,
+      elPaint,
     )
     if (!boxes.length) continue
     mem.spanBoxes = boxes.map(([id, box]) => [id, box])

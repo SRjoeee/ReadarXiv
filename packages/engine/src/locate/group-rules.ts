@@ -41,27 +41,34 @@ export type RuleBox = readonly [page: number, x0: number, y0: number, x1: number
  *  through) and its thickness, PDF units at the group's size on A */
 export type GroupRule = [offset: number, thickness: number]
 
-/** a group's characters before its first letter or digit and after its last, spaces aside, as its text in the source holds
- *  them (`\emph{… Long Papers)}`: its closing parenthesis). The alignment that finds a group's glyphs (group-style.ts
- *  groupLettersOf) matches letters and digits alone, so these stand under the group's line as no glyph of its */
+/** a group's characters before its first anchor and after its last, spaces aside, as its text in the source holds them
+ *  (`\emph{… Long Papers)}`: its closing parenthesis). Its anchors are its letters and digits, and, where the reader reads
+ *  them (`anchored`: group-boxes.ts, an element drawn anew on one line), its elements: the alignment that finds a group's
+ *  glyphs (group-style.ts groupLettersOf) matches letters and digits alone, and an element's glyphs are its own, so these
+ *  stand under the group's line as no glyph of its */
 export type GroupEdges = { lead: string; trail: string }
 /** each group's edges (GroupEdges) by its open piece id, off the unit's content; `textOf`, an element's text where it is
- *  text (its class's) */
+ *  text (its class's); `anchored`, whether an element of no such text is an anchor of the groups holding it */
 export function groupEdgesOf(
   content: readonly Piece[],
   textOf: (el: Extract<Piece, { t: 'el' }>) => string | undefined,
+  anchored: (el: Extract<Piece, { t: 'el' }>) => boolean = () => false,
 ): Map<string, GroupEdges> {
   const out = new Map<string, GroupEdges>()
+  // (an anchored element stands in the group's text as one character of its own: `\colorbox{…}{($x$)}` has its parentheses
+  // at its edges, round the formula)
+  const EL = '￼'
+  const anchor = (c: string) => c === EL || [...c].some(isLetterOrDigit)
   const walk = (list: readonly Piece[]): string =>
     list
       .map((p) => {
         if (p.t === 'text') return p.s
-        if (p.t === 'el') return textOf(p) ?? ''
+        if (p.t === 'el') return textOf(p) ?? (anchored(p) ? EL : '')
         if (p.t !== 'span') return ''
         const s = walk(p.content)
         const chars = [...s].filter((c) => /\S/u.test(c))
-        const a = chars.findIndex((c) => [...c].some(isLetterOrDigit))
-        const b = chars.findLastIndex((c) => [...c].some(isLetterOrDigit))
+        const a = chars.findIndex(anchor)
+        const b = chars.findLastIndex(anchor)
         if (a >= 0) out.set(p.id, { lead: chars.slice(0, a).join(''), trail: chars.slice(b + 1).join('') })
         return s
       })
@@ -207,10 +214,11 @@ const r2 = (v: number) => Math.round(v * 100) / 100
  * a group before it: two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`), whose line or box no
  * reading of A tells apart, are read once, as the first. Glyphs, not letters alone: `\emph{(\colorbox{…}{red})}`'s two groups
  * share their letters, and the outer one's parentheses are its own, so the inner one is a group of its own (its fill round its
- * letters alone). `els`, where the caller reads them, each group's elements' glyphs (positions in `glyphs`) by its id: its own
- * as its letters are, every glyph between them and its letters too, and a group of elements alone (`\colorbox{…}{$k$}`, no
- * letter of its own) read by them, after the groups of letters. The one statement of which groups the lines (groupRulesOf) and
- * the boxes (group-boxes.ts) are read for
+ * letters alone). `els`, where the caller reads them, each group's elements' glyphs (positions in `glyphs`) by its id: anchors
+ * of the group as its letters are (groupGlyphsOf over both: every glyph between them, and its edges read from the first and
+ * the last of them, `\colorbox{…}{($x$)}`'s parentheses round its formula), and a group of elements alone
+ * (`\colorbox{…}{$k$}`, no letter of its own) read by them, after the groups of letters. The one statement of which groups the
+ * lines (groupRulesOf) and the boxes (group-boxes.ts) are read for
  */
 export function distinctGroups(
   groups: ReadonlyMap<string, readonly number[]>,
@@ -224,13 +232,9 @@ export function distinctGroups(
     const qs = groups.get(id) ?? []
     const inner = els.get(id) ?? []
     if (!qs.length && !inner.length) continue
-    const own = qs.length ? groupGlyphsOf(qs, glyphs, edges.get(id)) : new Set<number>()
-    if (inner.length) {
-      for (const q of inner) own.add(q)
-      const lo = Math.min(...own),
-        hi = Math.max(...own)
-      for (let q = lo; q <= hi; q++) own.add(q)
-    }
+    // (its anchors in stream order, letters and elements: a group's glyphs are as many as its text, read one at a time)
+    const anchors = inner.length ? [...new Set([...qs, ...inner])].sort((a, b) => a - b) : qs
+    const own = groupGlyphsOf(anchors, glyphs, edges.get(id))
     const key = [...own].sort((a, b) => a - b).join()
     if (seen.has(key)) continue
     seen.add(key)

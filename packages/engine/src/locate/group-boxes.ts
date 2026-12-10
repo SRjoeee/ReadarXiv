@@ -30,6 +30,9 @@
 //   no rule. Only rules that can be a side of a box round the group's text are compared, each side looked up by its position;
 // - the box holds every glyph of the group (its advance box along its baseline, its ink's band) and no other glyph of the page
 //   (by its ink's middle);
+//   Its anchors are its letters and those elements alike: its edges (a parenthesis round a formula, `($x$)`) read from the
+//   first and the last of either (group-rules.ts distinctGroups), and what such an element paints (an overbar, a fraction's
+//   bar, drawn again with its element) the group's;
 // - nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width
 //   of the box: what the reading does not read as the box's (a dashed frame, a rounded one, a shadow) would stand round
 //   nothing once the box is drawn round the translation. A ground the box stands on (a fill of a known colour holding it whole,
@@ -81,7 +84,8 @@ type Rule = { b: number; r: Rect; level: boolean; t: number; colour: number }
  * the module's rule reads one. `glyphs`, the member's text glyphs and its groups' elements' (each at its element's extent on
  * its line's baseline) in stream order; `groups`, each group's letters (positions in `glyphs`: group-style.ts groupLettersOf);
  * `els`, each group's elements' glyphs (positions in `glyphs`), any depth inside it; `edges`, each group's characters at
- * either end its letters are not (group-rules.ts groupEdgesOf); `pageOf`, what the reading reads of an A page (1-based)
+ * either end its anchors are not (group-rules.ts groupEdgesOf); `pageOf`, what the reading reads of an A page (1-based);
+ * `elPaint`, the boxes those elements own ([page, index]: an overbar, a fraction's bar), the group's as its elements are
  */
 export function groupBoxesOf(
   groups: ReadonlyMap<string, readonly number[]>,
@@ -89,6 +93,7 @@ export function groupBoxesOf(
   edges: ReadonlyMap<string, GroupEdges>,
   pageOf: (page: number) => BoxPage | null,
   els: ReadonlyMap<string, readonly number[]> = new Map(),
+  elPaint: ReadonlyMap<string, readonly (readonly [number, number])[]> = new Map(),
 ): [id: string, box: GroupBox, page: number, boxes: number[]][] {
   const out: [string, GroupBox, number, number[]][] = []
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
@@ -299,9 +304,11 @@ export function groupBoxesOf(
       r[2] >= outer[2] &&
       r[3] >= outer[3] &&
       Math.max(outer[0] - r[0], outer[1] - r[1], r[2] - outer[2], r[3] - outer[3]) > thin
+    // (what an element of the group paints is the group's: drawn again with its element, no veto)
+    const inner = new Set((elPaint.get(id) ?? []).filter(([p]) => p === g0.page).map(([, b]) => b))
     let alone = true
     for (let b = round[0]; b < round[1] && alone; b++) {
-      if ((pg.kinds[b] as number) === -1 || claimed.includes(b)) continue
+      if ((pg.kinds[b] as number) === -1 || claimed.includes(b) || inner.has(b)) continue
       const r = boxOf(b)
       if (near2(r) && !ground(b, r) && !holdsOther(r)) alone = false
     }

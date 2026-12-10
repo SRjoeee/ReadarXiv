@@ -12422,7 +12422,14 @@ set it, over other translated words.
   elements' that the lines' phase states drawn anew on one line (`El.ink` of one segment, no `keep`), each glyph at its
   element's stated extent on that line's baseline, set among the text's glyphs in stream order (`geometry.ts` `groupBoxes`,
   `distinctGroups`' `els`: every glyph between a group's elements and its letters is its own too, and a group of elements alone
-  is read after the groups of letters). Before, an element's glyphs were no group's: a group of a formula alone
+  is read after the groups of letters). The rule stated whole (round fb3's fix round, three findings of the review): a group's
+  anchors are its letters AND such elements, its edges (the characters past its first and its last anchor, `groupEdgesOf`'s
+  `anchored`) read from the first and the last of either (`\colorbox{…}{($x$)}`, `\colorbox{…}{($x$ word)}`: the parentheses
+  round the formula its own; before, they were read from its letters alone, missed, and the fill holding them stood where TeX
+  set it), its glyphs gathered one at a time (a group of any length; its extremes were spread arguments, which threw past
+  300,000 glyphs, a group spanning pages); and the paint such an element owns (an overbar, a fraction's bar: drawn again with
+  its element) is the group's, no veto of its box (`groupBoxesOf`' `elPaint`; before, the bar read as an unrelated
+  decoration and left the fill behind). Before, an element's glyphs were no group's: a group of a formula alone
   (`\colorbox{…}{$k{=}0$}`) had no glyph of its own, one of a formula and a word (`\colorbox{…}{$k$=3}`) a box holding a glyph
   not its own; neither was stated, and when its line was laid anew the box stayed where TeX set it, under other words. Since a
   parameter a paper macro's body hands to another's prose argument is prose (§18.73), 2608.03272v1's `\hlIT{$k$}` is such a
