@@ -8961,21 +8961,49 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   whole: one any file defines once, counted in every form the source reader knows a definition by (`ANY_DEFINITION`: a
   `\let` of the name and the document commands among them; which of two definitions a call meets is not read: `\inner` =
   `\label{#1}` redefined later as `\textbf{#1}` made a wrapper's label key text, and so did `\let\inner\label` after
-  `\inner` = `\textbf{#1}`, a finding of the pull request's review), whose body sets no words of its own (a direct call of `\nb` =
-  `Notebook~#1` is read with its word; through `\wnb` = `\nb{#1}` the word was lost) and that does not store its prose; a
-  wrapper of any other callee stays one placeholder (round fb3's fix round, the review's three findings, one rule). A
-  parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
+  `\inner` = `\textbf{#1}`, a finding of the pull request's review), whose body sets nothing of its own beside its prose
+  (`setsOnlyProse`) and that does not store its prose; and a wrapper keeps what it gains only where its own body, its
+  callees' calls read so, sets nothing beside it either. A wrapper's call is a pair round its argument: the argument's
+  text, and a style, a colour, a fill or a frame the pair states round it, never a character, a space or a break of a
+  body's, so a callee's own word or mark would be lost through it, from the text and from its placeholders when the
+  paragraph is laid again. A direct call of `\nb` = `Notebook~#1` is read with its word, and a call of `\wnb` = `\nb{#1}`
+  would set "six" alone; `\inner` = `(#1)` sets "(alpha)", and a call of `\wrap` = `\inner{#1}` would set "beta" alone (a
+  finding of the pull request's review: a callee that sets no word had been taken for one that sets nothing), as a call
+  of `(\hlY{#1})` would without its own parentheses. A body sets nothing of its own where, read as TeX tokenizes it, each
+  prose parameter stands once and every other token is a group's brace; a face command of the kernel, `\mbox`, a colour
+  (`\color`, `\textcolor`), a fill or a frame round its text (`\colorbox`, `\fcolorbox`, `\fbox`, `\framebox`, read off the
+  ink: §18.128), their text read by the same rule and their other arguments (a colour's name, a width) no text; a
+  declaration of the font, its size or the paragraph's shape, `\protect`, `\relax`, `\@`, `\/`, `\-`, a length's assignment
+  (`\setlength`, `\addtolength`); or a call of a callee admitted so, its prose arguments read by the same rule. Anything
+  else (a word, a punctuation mark, a digit, white space or a tie, a formula, a note, a citation, `\xspace`, a definition,
+  an environment, another of the paper's macros) leaves the wrapper one placeholder, as before the reading: missing, never
+  wrong, a wrapper that stores its argument or sets it in an environment among them, though the walk would read either
+  whole. A callee's marks are not carried through to its wrapper's pair: no short carry is exact for a callee of several
+  prose arguments, one that stores its argument and a wrapper of a wrapper (round fb3's fix rounds, the review's findings,
+  one rule). A parameter handed to an argument that is no prose (a colour, a key) stays none; one handed
   inside a formula, `\ensuremath`, where TeX sets it only in math (the rule above: a call a script follows hands its last
   argument as a script's base) or as an argument the role table types as no text is none (`paramUse` as before); a call
   standing in a formula is the formula's (the walk's). A parameter standing unbraced as the callee's argument
   (`\hlbox{red}#1`) is read as before. Wrong never, missing acceptable: a body handing two such parameters keeps the rules of
   several (`severalProse`, `besideParams`: 2610.19159v1's step headers, whose body sets a paper macro and a bracket beside
   its prose parameters, gain none). Measured (the source reader over the round's 792 papers with a source, 0 failed, on the
-  rule above, without this one in the same process): 20 macros gain prose in 12 papers; units move in 3, 91 for 103:
-  2608.03272v1 159 to 169 (its ten run-in headings units; its terms' words in their paragraphs and captions), 2608.01950v1
-  110 to 112 (its revision macro `\rev` = `\BLACK{}{#1}`: whole sentences, each one placeholder, now its paragraphs' words),
-  2608.04097v1 413 alike (66 references gain their journal's text, `\doiref`'s second argument). In the 9 others no unit
-  moves.
+  rule above, without this one in the same process, a callee then admitted where its body set no word): 20 macros gain
+  prose in 12 papers; units move in 3, 91 for 103: 2608.03272v1 159 to 169 (its ten run-in headings units; its terms' words
+  in their paragraphs and captions), 2608.01950v1 110 to 112 (its revision macro `\rev` = `\BLACK{}{#1}`: whole sentences,
+  each one placeholder, now its paragraphs' words), 2608.04097v1 413 alike (66 references gain their journal's text,
+  `\doiref`'s second argument). In the 9 others no unit moves. The test of a body's whole output, measured against the test
+  of words alone (the same reader over 800 papers, 799 with a source, 0 failed, in one process): no unit, marked original,
+  unmarked file or probe request moves, 198,176 units on each side. In the 17 papers where the reading first gained, 18
+  gains are 10: the three papers above keep theirs (`\hlExtract`'s five, `\rev`, `\arxivref` and `\doiref`), and so do
+  2608.06007v1's `\code` = `\mbox{\texttt{#1}}` (its `\texttt` the paper's, a declaration of the font and size round its
+  argument) and 2610.30875v1's `\figplan` = `\todo{#1}` (`\todo` a colour). The 8 others go back to one placeholder, none
+  of them moving a unit, and 7 of them are wrappers whose call would have lost a mark of a callee's or of their own: a
+  label and a colon a callee sets in bold inside a group (2608.22816v1), a ± and a thin space before a number
+  (2610.40276v1's `\pmest` = `\est{\pmse{#1}}`), a redefined `\section`'s full stop and dash (2608.16171v1), two notes'
+  labels in parentheses (2509.03253v2), a comment's label in brackets (2301.00599v1), an arrow and a second argument
+  (2510.25626v2's `\production`). The eighth, 2510.25626v2's `\funct` = `\mymacro{{\color{…} #1}}`, is missing by the
+  test's reading of the space after `\color`'s argument as a space, which TeX does not set (`\color` ends in
+  `\ignorespaces`, in color.sty and in xcolor.sty).
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

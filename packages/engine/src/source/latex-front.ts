@@ -3188,11 +3188,15 @@ let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly 
  * A parameter is handed only through a callee whose reading of the call is known whole (`hand`): a name the files define once,
  * whatever file, in any form (`defined`: ANY_DEFINITION, a \\let among them; which of two definitions a call meets is not read
  * here: `\\inner` = `\\label{#1}` redefined later as `\\textbf{#1}`, or `\\inner` = `\\textbf{#1}` given `\\let\\inner\\label`
- * later, made a wrapper's label key text), whose body sets no words of its own (a call of `\\nb` = `Notebook~#1` is
- * read with its word, by expandedText; through `\\wnb` = `\\nb{#1}` the word was lost, "six" alone), and that sets its prose
- * where its call stands (none it stores). A body is read once, after every body it calls (dependencies first): its reading the
- * same whatever the depth of its callees, the rule of several applied to the whole. A body that calls itself, through others or
- * not (a cycle: two macros handing their parameter to each other, neither setting it), is read no more: none
+ * later, made a wrapper's label key text), whose body sets nothing of its own beside its prose (setsOnlyProse), and that sets
+ * its prose where its call stands (none it stores). A wrapper's call is a pair round its argument, which sets that argument
+ * alone, so a callee's own word or mark would be lost through it: a call of `\\nb` = `Notebook~#1` is read with its word (by
+ * expandedText), one of `\\wnb` = `\\nb{#1}` would set "six" alone; `\\inner` = `(#1)` sets "(alpha)", `\\wrap` = `\\inner{#1}`
+ * would set "beta" alone. A wrapper keeps what it gains only where its own body, its callees' calls read so, sets nothing
+ * beside it either (`(\\hlY{#1})`'s parentheses): else it keeps its reading by its own body, one placeholder. A body is read
+ * once, after every body it calls (dependencies first): its reading the same whatever the depth of its callees, the rule of
+ * several applied to the whole. A body that calls itself, through others or not (a cycle: two macros handing their parameter
+ * to each other, neither setting it), is read no more: none
  */
 function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, defined: ReadonlyMap<string, number>) {
   const open = new Map(
@@ -3202,12 +3206,16 @@ function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, d
     }),
   )
   const slots = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
-  const hand = (name: string, m: Macro) => {
+  // (whether a macro is a callee a parameter is handed through, its body read through `through`: none for a body whose
+  // reading is its own, so that no order of the paper's macros changes it; the callees admitted before it for a wrapper's)
+  const hand = (name: string, m: Macro, through: NonNullable<typeof handed>) => {
     const p = m.proses ?? (m.prose && !m.stores ? [m.prose] : [])
-    if (p.length && defined.get(name) === 1 && !setsWords(m))
-      slots.set(name, { params: m.params, opt: m.opt, slots: p })
+    if (!p.length || defined.get(name) !== 1 || !setsOnlyProse(m.def, p, through, defined)) return false
+    slots.set(name, { params: m.params, opt: m.opt, slots: p })
+    return true
   }
-  for (const [name, m] of out) hand(name, m)
+  const none = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
+  for (const [name, m] of out) hand(name, m, none)
   // (a body's callees among the bodies read: every name it writes, more than the calls paramUse meets, so that a cycle is
   // found wherever one may stand)
   const state = new Map<string, 'wait' | 'done'>(),
@@ -3236,10 +3244,102 @@ function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, d
     }
     if (read.prose === undefined && !read.several) return
     const got: Macro = { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }
-    out.set(name, got)
-    hand(name, got)
+    if (hand(name, got, slots)) out.set(name, got)
   }
   for (const [name, d] of open) if (!state.has(name)) settle(name, d)
+}
+/** the commands besides the kernel's face commands (INLINE_TEXT) that set nothing of their own beside their text (setsOnlyProse):
+ *  latex.ltx's \\mbox (a box of nothing but it), \\fbox and \\framebox (a frame round it), color.sty's \\color and \\textcolor
+ *  (its colour), \\colorbox and \\fcolorbox (a fill behind it), the pair round a call stating each (a fill and a frame read off
+ *  the ink, locate/group-boxes.ts); latex.ltx's \\setlength and \\addtolength (a length's assignment, no node) */
+const NOTHING_BESIDE = new Set([
+  'mbox',
+  'fbox',
+  'framebox',
+  'color',
+  'textcolor',
+  'colorbox',
+  'fcolorbox',
+  'setlength',
+  'addtolength',
+])
+/**
+ * Whether a macro's body sets nothing of its own beside its prose parameters (`p`): handProse's test of a callee a parameter is
+ * handed through, and of the wrapper read so (PDF-READER §18.73). Such a body's call is a pair round its argument, the
+ * argument's text, and a style, a colour, a fill or a frame the pair states. Read as TeX tokenizes the body (its comments out
+ * with their line's end, texUncommented; the white space after a control word none): each prose parameter stands once, where
+ * the body sets it as text, and every other token is
+ * - a group's brace;
+ * - a command of INLINE_TEXT or NOTHING_BESIDE, as the role table reads its arguments (arg-roles.ts): its text (a face
+ *   command's one argument, a text or a content one) read by this rule, the others (a colour's name, a width, a length) no text;
+ * - what sets nothing: a declaration of the font, its size or the paragraph's shape (DECLARATION_WORDS), \\protect
+ *   (PREFIX_WORDS), TeX's \\relax, a control symbol of no space (INK_FREE_SYMBOLS but SPACE_SYMBOLS: \\@, \\/, \\-);
+ * - a call of a macro this test admitted (`through`): its prose arguments read by this rule, braced, its others no text (its
+ *   body sets none of them).
+ * Anything else is a character, a space or a break of the body's own, which the pair would not set: a word, a punctuation
+ * mark, a digit, white space or a tie, a formula, a control symbol of space, any other command (a note, a citation,
+ * \\xspace, a definition, a conditional, an environment), another of the paper's macros, a parameter that is no prose one:
+ * false
+ */
+function setsOnlyProse(
+  def: string,
+  p: readonly number[],
+  through: NonNullable<typeof handed>,
+  defined: ReadonlyMap<string, number>,
+): boolean {
+  const t = texUncommented(def)
+  const seen: number[] = []
+  // (the tokens from `i` to `to`, each one of the above)
+  const only = (i: number, to: number): boolean => {
+    while (i < to) {
+      const c = t[i]!
+      if (c === '{' || c === '}') {
+        i++
+        continue
+      }
+      if (c === '#') {
+        const n = Number(t[i + 1])
+        if (!p.includes(n)) return false
+        seen.push(n)
+        i += 2
+        continue
+      }
+      if (c !== '\\') return false
+      const { name, end } = commandAt(t, i)
+      if (!isLetter(name[0] ?? '')) {
+        const sym = `\\${/\s/.test(name) ? ' ' : name}`
+        if (!INK_FREE_SYMBOLS.includes(sym) || SPACE_SYMBOLS.includes(sym)) return false
+        i = end
+        continue
+      }
+      if (DECLARATION_WORDS.includes(name) || PREFIX_WORDS.includes(name) || name === 'relax') {
+        // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
+        i = end + (/^[ \t]*\n?[ \t]*/.exec(t.slice(end))?.[0].length ?? 0)
+        continue
+      }
+      const callee = through.get(name)
+      if (callee) {
+        const call = macroArgs(t, end, callee, to)
+        if (!call) return false
+        for (const [j, r] of call.reqs.entries()) {
+          const prose = callee.slots.includes(j + 1 + (callee.opt ? 1 : 0))
+          if (prose && !(r.group && only(r.start + 1, r.end - 1))) return false
+        }
+        i = call.end
+        continue
+      }
+      if (defined.has(name) || (!INLINE_TEXT.has(name) && !NOTHING_BESIDE.has(name))) return false
+      const call = commandArgs(t, end, name, to)
+      if (!call.known) return false
+      for (const a of call.args) {
+        const text = a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req')
+        if (text && !(a.kind !== 'inner' && t[a.start] === '{' && only(a.start + 1, a.end - 1))) return false
+      }
+      i = call.end
+    }
+    return true
+  }
+  return only(0, t.length) && seen.length === p.length && p.every((n) => seen.includes(n))
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */

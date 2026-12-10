@@ -1,10 +1,11 @@
 // @vitest-environment node
 // A paper's macro whose body hands a parameter to another paper macro's prose argument (docs/PDF-READER.md §18.73): the
 // parameter is prose too, as a parameter the body sets in \textbf is. Each body read once, after the bodies it calls, a cycle
-// none; handed only through a callee defined once that sets no words of its own; a definition in a style or class file the
-// paper ships keeping exactly the reading it had (a class's macros are its typesetting machinery), and a name defined more than
-// once keeping the rule of several definitions. A call inside a formula is the formula's, as before. Sources of our own, read
-// through the source reader's public reading (loadProject).
+// none; handed only through a callee defined once that sets nothing of its own beside the argument (no word, mark, space or
+// break: the wrapper's call is a pair round the argument alone), and kept by a wrapper only where it sets nothing of its own
+// either; a definition in a style or class file the paper ships keeping exactly the reading it had (a class's macros are its
+// typesetting machinery), and a name defined more than once keeping the rule of several definitions. A call inside a formula
+// is the formula's, as before. Sources of our own, read through the source reader's public reading (loadProject).
 import { describe, expect, it } from 'vitest'
 import { inMemory, loadProject } from '../../src/source/latex-front.ts'
 
@@ -137,5 +138,85 @@ describe('a parameter is handed only through a callee whose reading of the call 
     expect(read(deep)).toEqual(read(flat))
     // (a body of two calls between its prose parameters is none the several rule vouches for: one placeholder, as it was)
     expect(read(flat)).toEqual([['We see here.', 1]])
+  })
+})
+
+describe('a body is read through its callees only where each sets nothing of its own beside the argument', () => {
+  // (a wrapper's call is a pair round its argument: it states a style, a colour, a fill or a frame round it, and sets no
+  // character, space or break of a body's)
+  const W = '\\newcommand{\\wrap}[1]{\\inner{#1}}'
+  const read = (us: Unit[]) => holding(us, 'We read').map((u) => [words(u), placeholders(u)])
+  it('a callee that prints parentheses round its argument: its direct call reads them, its wrapper is one placeholder', () => {
+    const us = unitsOf(`\\newcommand{\\inner}[1]{(#1)}\n${W}`, 'We read \\inner{alpha} and \\wrap{beta} here.')
+    expect(read(us)).toEqual([['We read (alpha) and here.', ['\\wrap{beta}']]])
+  })
+  it('a callee that prints any other mark, space or command of its own: its wrapper is one placeholder', () => {
+    for (const body of [
+      '[#1]',
+      '#1:',
+      '--#1--',
+      '\\textbf{(#1)}',
+      '#1 2',
+      '~#1',
+      '\\ #1',
+      '\\S#1',
+      '#1\\dag',
+      '#1\\textsuperscript{*}',
+      '$\\star$#1',
+      '#1$^{*}$',
+      '\\textbf{#1}\\xspace',
+      '\\textbf{Note:} #1',
+      '\\textbf{#1 more}',
+      '\\textbf{#1} ',
+      '\n\\textbf{#1}\n',
+      '#1\\footnote{A note.}',
+      '#1~\\cite{key}',
+      '\\hspace{2pt}#1',
+      '\\gdef\\kept{#1}(#1)',
+    ]) {
+      const us = unitsOf(`\\newcommand{\\inner}[1]{${body}}\n${W}`, 'We read \\wrap{beta} here.')
+      expect.soft(read(us), JSON.stringify(body)).toEqual([['We read here.', ['\\wrap{beta}']]])
+    }
+  })
+  it('a callee of two prose arguments given a word or a space of the wrapper’s own: the wrapper is one placeholder', () => {
+    for (const [two, call] of [
+      ['\\textbf{#1}\\textbf{#2}', '\\two{#1}{x}'],
+      ['\\textbf{#1} \\textbf{#2}', '\\two{#1}{}'],
+    ]) {
+      const us = unitsOf(`\\newcommand{\\two}[2]{${two}}\n\\newcommand{\\wone}[1]{${call}}`, 'We read \\wone{beta} here.')
+      expect.soft(read(us), `${two} ${call}`).toEqual([['We read here.', ['\\wone{beta}']]])
+    }
+  })
+  it('a wrapper of such a wrapper: one placeholder too', () => {
+    const us = unitsOf(
+      `\\newcommand{\\inner}[1]{(#1)}\n${W}\n\\newcommand{\\outer}[1]{\\wrap{#1}}`,
+      'We read \\wrap{beta} and \\outer{gamma} here.',
+    )
+    expect(read(us)).toEqual([['We read and here.', ['\\wrap{beta}', '\\outer{gamma}']]])
+  })
+  it('a wrapper that prints a mark of its own round a callee that prints none: one placeholder', () => {
+    for (const body of ['(\\hlY{#1})', '\\hlY{#1}:', '~\\hlY{#1}', '\\hlY{#1}$^{*}$']) {
+      const us = unitsOf(`${HLBOX}\n${HLY}\n\\newcommand{\\term}[1]{${body}}`, 'We read \\term{beta} here.')
+      expect.soft(read(us), body).toEqual([['We read here.', ['\\term{beta}']]])
+    }
+  })
+  it('a callee that sets nothing of its own beside its argument still hands it', () => {
+    for (const [pre, call] of [
+      [`\\newcommand{\\inner}[1]{\\textbf{#1}}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{#1}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{\\underline{#1}}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{\\fbox{#1}}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{{\\color{blue}#1}}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{{\\itshape #1\\/}}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[1]{\\protect\\textbf{#1}\\relax}\n${W}`, '\\wrap{beta}'],
+      [`\\newcommand{\\inner}[2][x]{\\textbf{#2}}\n${W}`, '\\wrap{beta}'],
+      [`${HLBOX}\n${HLY}\n\\newcommand{\\term}[1]{\\textbf{\\hlY{#1}}}`, '\\term{beta}'],
+      // (a colour given an empty group, the argument after it a group of its own; a fallback that sets its second argument)
+      ['\\newcommand{\\BLACK}[1]{\\textcolor{black}{#1}}\n\\newcommand{\\rev}[1]{\\BLACK{}{#1}}', '\\rev{beta}'],
+      ['\\newcommand{\\href}[2]{#2}\n\\newcommand{\\doiref}[2]{\\href{https://doi.org/#1}{#2}}', '\\doiref{10.1/x}{beta}'],
+    ]) {
+      const us = unitsOf(pre!, `We read ${call} here.`)
+      expect.soft(read(us), call).toEqual([['We read beta here.', []]])
+    }
   })
 })
