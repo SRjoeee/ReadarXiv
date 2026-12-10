@@ -2671,29 +2671,21 @@ const CATCODE_SCRIPT =
   /\\catcode\s*(?:`\\?([_^])(?!\^)|(95|94|"5[EF]|'13[67])(?!\d))\s*(?:=\s*)?(\d+|\\active(?![A-Za-z@]))/g
 /** whether a file gives `_` or `^` another category code than its script's (8, 7) where the rest of the paper reads it: at
  *  its top level, a code given inside a group (braces, `\\begingroup`, `\\bgroup`) being that group's (REVTeX's URL sanitizer
- *  in a paper's .bbl, `\\catcode \`\\_12` for the link alone; hyperref's own in a class), but not one right under the
- *  `\\global` prefix, which outlives every group (TeX's rule for a prefixed assignment); natbib's `\\catcode\`\\_=8` sets the
- *  code it has */
+ *  in a paper's .bbl, `\\catcode \`\\_12` for the link alone; hyperref's own in a class); natbib's `\\catcode\`\\_=8` sets the
+ *  code it has. One under `\\global` inside a group is the group's too, a limit: TeX runs a definition's body only when it is
+ *  called, so `{\\global\\catcode\`\\_=12 }` is not told from the same in a `\\def` or `\\newcommand` body without running
+ *  TeX. Read as the paper's, a macro never called turned the scripts off and a wrapper's math argument was prose; read as the
+ *  group's, a wrapper's prose argument stays one placeholder (missing, never wrong) */
 function changesScripts(text: string): boolean {
   const t = uncommented(text)
   for (const m of t.matchAll(CATCODE_SCRIPT)) {
     const under = m[1] ? m[1] === '_' : /^(?:95|"5F|'137)$/.test(m[2] ?? '')
     const code = m[3]!.startsWith('\\') ? 13 : Number(m[3])
     if (code === (under ? 8 : 7)) continue
-    if (groupsAt(t, m.index) > 0 && !globalBefore(t, m.index)) continue
+    if (groupsAt(t, m.index) > 0) continue
     return true
   }
   return false
-}
-/** whether the command right before s[k] (white space between) is `\\global`: an escape of its own, not the second
- *  character of a `\\\\` */
-function globalBefore(s: string, k: number): boolean {
-  let j = k
-  while (j > 0 && /\s/.test(s[j - 1] as string)) j--
-  if (!s.endsWith('\\global', j)) return false
-  let n = 0
-  while (j - 7 - n > 0 && s[j - 8 - n] === '\\') n++
-  return n % 2 === 0
 }
 /** how many groups are open at s[k], from the text's start: braces (an escaped one none), `\\begingroup`, `\\bgroup` */
 function groupsAt(s: string, k: number): number {

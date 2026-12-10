@@ -53,6 +53,19 @@ describe('a parameter TeX sets only in math', () => {
     ])
       expect(read(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, '\\gs{alpha words}'), pre).toEqual(['We write here.'])
   })
+  it('a macro never called whose body gives `_` another code under \\global: TeX never runs the body, `_` stays a script, the wrapper’s call one placeholder (read as the paper’s code, its math argument had been prose)', () => {
+    expect(read('\\newcommand\\us{\\global\\catcode`\\_=12 }\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual([
+      'We write here.',
+    ])
+  })
+  it('the limit: a \\catcode under \\global inside a group is the group’s, as one in a body must be (TeX runs a body only when it is called, which the source alone does not tell), so a wrapper’s prose argument stays one placeholder: missing, never wrong', () => {
+    for (const pre of [
+      '{\\global\\catcode`\\_=12 }',
+      '\\begingroup\n\\global \\catcode`\\_=12\n\\endgroup',
+      '\\bgroup\\global\\catcode94=12 \\egroup',
+    ])
+      expect.soft(read(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, '\\gs{alpha words}'), pre).toEqual(['We write here.'])
+  })
 })
 
 describe('what stays text', () => {
@@ -64,16 +77,6 @@ describe('what stays text', () => {
       'We write alpha words here.',
     ])
     expect(read('\\catcode`\\_=12\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual(['We write alpha words here.'])
-  })
-  it('a \\catcode under the \\global prefix inside a group: it outlives the group, the paper’s as at the top level', () => {
-    for (const pre of [
-      '{\\global\\catcode`\\_=12 }',
-      '\\begingroup\n\\global \\catcode`\\_=12\n\\endgroup',
-      '\\bgroup\\global\\catcode94=12 \\egroup',
-    ])
-      expect
-        .soft(read(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, '\\gs{alpha words}'), pre)
-        .toEqual(['We write alpha words here.'])
   })
   it('a body defined inside a group that gives `_` another code: read as TeX reads it there, its `_` a character', () => {
     for (const pre of [
