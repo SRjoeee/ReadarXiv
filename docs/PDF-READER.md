@@ -16345,14 +16345,19 @@ and its jump. One layer for every kind (`previews.ts`), from the three link sour
   whose text alone holds its characters); one over bare words, no group naming its address (arXiv's over an identifier), at its
   characters where they stand in the whole text once, as whole words (Unicode's word boundaries, UAX #29: the typesetter's
   reading of such a link); else none. One address's links that meet, stand apart by white space alone, or stand in one element
-  or group are one (an `\href` over two lines; a `\url` broken after "mlr.", the stop under neither annotation); two of other
-  addresses over one character are neither, and so is every link that touches a word two destinations hold, however far a
-  chain of them runs (round fb3: each link is tested against the furthest end of every link before it, a withheld one's too;
-  over "one two", "two three" and "three four" of three addresses the third had stood, its "three" under the second as well).
+  or group are one (an `\href` over two lines; a `\url` broken after "mlr.", the stop under neither annotation), never across
+  a gap a link of another address stands in; two of other addresses over one character are neither, and so is every link
+  that touches a word two destinations hold, however far a chain of them runs (round fb3: each link is tested against the
+  furthest end of every link before it, a withheld one's too; over "one two", "two three" and "three four" of three addresses
+  the third had stood, its "three" under the second as well).
   One address's link is formed whole before any link is judged, so that the answer does not hang on the order of the
   annotations: A over "alpha beta" and over "gamma", B over "beta", withholds all of A, its "gamma" too (judged one fragment
   at a time, "gamma" had stood a link while the A it is one with was withheld); A over "alpha" and over "gamma" with B over
-  "beta" between them and over none of A's words is three links.
+  "beta" between them and over none of A's words is three links. So is one element's "Code Data Demo" of A, B and A (a
+  paper's macro setting three links, its element owning the three annotations): joined as one element's, A's two had
+  covered B's "Data" and all three were withheld, where the line before the round had three (a finding of the pull
+  request's review). A over "alpha beta" and over "gamma" with B over "beta gamma", in A's gap and over a word on each
+  side of it, withholds every link.
   The places are format's `referenceText`'s (`at`:
   each element's and group's place in the text it reads, the text unchanged), so that the card's words and its links come from
   one reading. The card's text is the original's on both panes (above), so the links stand at the original's words on both. A

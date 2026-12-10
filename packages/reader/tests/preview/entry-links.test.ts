@@ -195,4 +195,43 @@ describe('entryLinks', () => {
       ['gamma', a.url],
     ])
   })
+  it('two annotations of one address in one element are never one across another address’s link between them: three links', () => {
+    // (a paper's macro sets "Code Data Demo" with three links, A, B and A, its element owning all three annotations: joined as
+    // one element's, A's two had covered B's "Data", and all three were withheld)
+    const content: Unit['content'] = [
+      { t: 'text', s: 'K. Writer. A study. ' },
+      { t: 'el', id: '1', kind: 'macro', src: '\\links' },
+      { t: 'text', s: '. 2026.' },
+    ]
+    const m = {
+      els: [['1', { kind: 'macro', text: 'Code Data Demo', ink: [[6, 100, 498, 200, 507, 500]] }]] as Placed['els'],
+    }
+    const a = { url: 'https://example.invalid/a' },
+      b = { url: 'https://example.invalid/b' }
+    expect(
+      linksOf(content, m, [
+        { box, owner: [4, '1'], text: 'Code', to: a },
+        { box, owner: [4, '1'], text: 'Data', to: b },
+        { box, owner: [4, '1'], text: 'Demo', to: a },
+      ]),
+    ).toEqual([
+      ['Code', a.url],
+      ['Data', b.url],
+      ['Demo', a.url],
+    ])
+  })
+  it('two annotations of one address with another address’s link over the white space between them and their words: every link withheld', () => {
+    // (A over "alpha beta" and over "gamma", B over "beta gamma": B stands in A's gap, so A's two are not one, and B holds a word
+    // of each, "beta" and "gamma", each a word with two destinations)
+    const content: Unit['content'] = [{ t: 'text', s: 'H. Writer. alpha beta gamma.' }]
+    const a = { url: 'https://example.invalid/a' },
+      b = { url: 'https://example.invalid/b' }
+    expect(
+      linksOf(content, {}, [
+        { box, owner: [4, ''], text: 'alpha beta', to: a },
+        { box, owner: [4, ''], text: 'gamma', to: a },
+        { box, owner: [4, ''], text: 'beta gamma', to: b },
+      ]),
+    ).toEqual([])
+  })
 })
