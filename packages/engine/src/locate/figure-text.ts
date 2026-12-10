@@ -921,7 +921,9 @@ export function figureUnitsOf(
     // centred in its box 1.1 em from each edge, was set from its start by the badge on the box's corner 0.17 em before it, then
     // from its end by a line of the box beside ending where it ends; 2111.09276v1 p3's "Task Similarity", centred on its fill,
     // from its end by the arrow touching it there)
-    const nodes = nodesOf(pg, runs, mine)
+    // (the page's level units: those whose run goes along the page, read for their nodes and their containers)
+    const level = mine.filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
+    const nodes = nodesOf(pg, runs, level)
     if (nodes.size)
       for (const e of evidence) {
         const box = e.unit && nodes.get(e.unit)
@@ -937,9 +939,7 @@ export function figureUnitsOf(
     holds.push(
       ...containersOf(
         pg,
-        mine
-          .filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
-          .map((m) => ({ k: m.u.k, gs: m.r.gs.filter((x) => !x.turned && !x.blank).map((x) => x.i) })),
+        level.map((m) => ({ k: m.u.k, gs: m.r.gs.filter((x) => !x.turned && !x.blank).map((x) => x.i) })),
         pi + 1,
         stats,
         (i) => glyphMap.has(i),
@@ -1106,12 +1106,11 @@ export function interiorOf(segs: ArrayLike<number>, x: number, y: number): boole
  * astride the node's edge the tab's: 2608.12333v1 p1's query box), and that node's edges stand within ANCHOR_REACH of its ends,
  * the reach the ink beside a unit tells its anchor within (roomOf): a box made round its text, not a panel it stands in
  */
-function nodesOf(pg: FigurePage, runs: readonly Run[], mine: readonly Mine[]): Map<FigureUnit, Box> {
+function nodesOf(pg: FigurePage, runs: readonly Run[], level: readonly Mine[]): Map<FigureUnit, Box> {
   const out = new Map<FigureUnit, Box>()
   const SH = pg.shapes ?? null,
     B = pg.boxes ?? [],
     U = pg.unseen ?? null
-  const level = mine.filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
   if (!SH || !level.length) return out
   // (the page's paths shown, each with its box, smallest first (a tie by its index): whether it closes is asked where its box
   // holds a run)
