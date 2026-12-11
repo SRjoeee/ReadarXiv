@@ -1,5 +1,5 @@
 {
- "pipeline": "138",
+ "pipeline": "139",
  "units": {
   "sample-1": [
    "heading: text",
@@ -124,7 +124,6 @@
    "para: open,text,close,text",
    "para: text",
    "para: text",
-   "para: open,text,close,text",
    "para: open,text,close,text",
    "para: text",
    "para: open,text,close,text"

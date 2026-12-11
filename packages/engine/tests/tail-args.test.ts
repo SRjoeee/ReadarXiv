@@ -4,7 +4,10 @@
 // drawn by no element. Each argument after the prose one is a piece of its own (source/latex-front.ts tailGroups), marked
 // inside its braces only where TeX answers that those marks move nothing and that the tail sets something (marks/marks.ts
 // tailSamples): a tail TeX never prints (a \label's key) is left unmarked because TeX says so, not because a list does.
-// Content of our own.
+// Since PDF-READER §18.129 a direct call is a pair only where its body sets beside its prose nothing the engine's tables do not
+// tell sets no ink: a body that prints its other argument (that superscript) keeps the call one placeholder, and a pair's tails
+// are arguments its body hands to what sets none (a key, \label's, \index's). The probe and the marking below are TeX's answers,
+// given here. Content of our own.
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../src/compile/live.ts'
 import {
@@ -20,7 +23,7 @@ import { tailGroups, tailPiece } from '../src/source/latex-front.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const TEX = `\\documentclass{article}
-\\newcommand{\\authorname}[2]{\\mbox{#1\\textsuperscript{#2}}}
+\\newcommand{\\authorname}[2]{\\mbox{#1}\\index{#2}}
 \\newcommand{\\term}[2]{\\emph{#1}\\label{#2}}
 \\begin{document}
 Our own first paragraph, long enough to be a unit of its own, with \\authorname{Cy Doe}{3} in it and more words after it.
@@ -50,8 +53,8 @@ describe("a pair's tail argument is a piece of its own", () => {
     expect(s.map((x) => x.src)).toEqual(['\\authorname{Cy Doe}{3}', '\\term{key word}{sec:ours}'])
     expect(probeSamples(paper().units).filter((x) => x.ahead)).toHaveLength(2)
     const tex = aheadSection(s)
-    // (the opening mark set on a box's empty list too, \axthpk's rule: the tail's braces open the list of the box its macro
-    // sets it in, `\textsuperscript{#2}`'s, where \axtpma's rule for the paragraph TeX resumes after a display gobbled it)
+    // (the opening mark set on a box's empty list too, \axthpk's rule: the tail's braces may open the list of a box its macro
+    // sets it in, where \axtpma's rule for the paragraph TeX resumes after a display gobbled it)
     expect(tex).toContain('\\authorname{Cy Doe}{\\axthpk{q0a}3\\axtpm{q0b}}')
     expect(tex).toContain('\\authorname{Cy Doe}{}')
   })

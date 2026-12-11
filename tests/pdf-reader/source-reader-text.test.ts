@@ -58,9 +58,9 @@ describe('S1 under review (#457, Codex): an address, a formula, a Latin-1 macros
     expect(units(p)[0]!.pieces.filter(x => x.t === 'ph').map(x => x.src)).toEqual(['\\contact{a@b.com}'])
   })
 
-  it('a formula\'s letters are no words of the macro (\\(xy\\)): it stays the pair around its argument', () => {
+  it('a formula\'s letters are no words of the macro (\\(xy\\)), but the formula is ink beside its prose: the call one placeholder (PDF-READER §18.129; a pair round the argument lost it)', () => {
     const p = project(doc('The \\tagged{important result} follows.', '\\newcommand{\\tagged}[1]{#1 \\(xy\\)}'))
-    expect(texts(p)).toEqual(['The important result follows.'])
+    expect(texts(p)).toEqual(['The follows.'])
   })
 
   it('the body is read in the encoding of the file that defines it, the argument in the caller\'s', () => {

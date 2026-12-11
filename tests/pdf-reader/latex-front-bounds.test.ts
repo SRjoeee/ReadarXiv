@@ -178,6 +178,37 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
   if ('value' in b) {
     const held = new Set(b.value.units.flatMap((u) => u.pieces.flatMap((p) => ((p as { t?: string }).t === 'nested' ? [(p as { unit: unknown }).unit] : []))))
     for (const u of b.value.units) if (u.nested && !held.has(u)) delete u.nested
+    // (and another: a direct call of a paper's macro is a pair round its argument only where its body sets beside its prose
+    // nothing the engine's tables do not tell sets no ink, else one placeholder, PDF-READER §18.129. Of PREAMBLE's, \mysec's
+    // body sets \section after it, which reads on, \keep's \let, \shown's \string: each call of them one placeholder, its
+    // source the pair's. A placeholder's source goes with the command its body ends in where an argument of that command
+    // follows the call (the walk's goOn): the heading \mysec's \section begins there, and the unit before it ends before the
+    // call, which is no unit's)
+    for (const u of b.value.units) {
+      const pieces = u.pieces as { t?: string; id?: number; src?: string; s?: string }[]
+      for (let k = 0; k < pieces.length; k++) {
+        const open = pieces[k]!
+        if (open.t !== 'open' || !/^\\(?:mysec|keep|shown)\{$/.test(open.src ?? '')) continue
+        const end = pieces.findIndex((p, j) => j > k && p.t === 'close' && p.id === open.id)
+        if (end < 0) continue
+        const src = pieces.slice(k, end + 1).map((p) => p.src ?? p.s ?? '').join('')
+        pieces.splice(k, end - k + 1, { t: 'ph', src })
+        // (an argument that follows: a group closed in the file, `\\` escaping the next character)
+        const rest = now.texText(files.get(u.file as string)!).slice(u.end as number)
+        const at = /^\s*/.exec(rest)![0].length
+        let depth = 0, j = at
+        for (; rest[at] === '{' && j < rest.length; j++) {
+          if (rest[j] === '\\') j++
+          else if (rest[j] === '{') depth++
+          else if (rest[j] === '}' && --depth === 0) break
+        }
+        const closed = rest[at] === '{' && j < rest.length
+        if (k === pieces.length - 1 && src.startsWith('\\mysec{') && closed) {
+          pieces.pop()
+          u.end = (u.end as number) - src.length
+        }
+      }
+    }
   }
   expect(a, label).toEqual(b)
   if (!('value' in a) || !('value' in b)) return

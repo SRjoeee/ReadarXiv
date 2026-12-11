@@ -295,12 +295,14 @@ describe("the second review round's cases: TeX's order, the prose kept, every \\
       ['para', 'After it.'],
     ])
   })
-  it('a closing macro that sets prose of its argument before its \\end keeps that prose in a unit', () => {
+  it('a closing macro that sets prose of its argument before its \\end: the call one placeholder (the \\end beside the prose is no table’s, PDF-READER §18.129; as a pair, the unit read on past it)', () => {
     const units = kinds(
       '\\begin{quote} First quoted words. \\finishquote{The final quoted sentence.} After the quote.\n\nThe next paragraph.',
       '\\newcommand{\\finishquote}[1]{#1\\end{quote}}\n',
     )
-    expect(units.map(([, t]) => t).join(' ')).toContain('The final quoted sentence.')
+    const text = units.map(([, t]) => t).join(' ')
+    expect(text).toContain('First quoted words.')
+    expect(text).not.toContain('The final quoted sentence.')
   })
   it("a display's closing macro that sets more of the formula before its \\end closes it, one display (the control)", () => {
     expect(read('Words before the formula\n\\begin{equation} x = y \\eeq\nand words after it.', '\\newcommand{\\eeq}{\\nonumber\\end{equation}}\n')).toEqual([

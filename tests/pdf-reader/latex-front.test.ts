@@ -308,7 +308,8 @@ describe('the paper\'s own macros (2608.06007: its run-in headings \\nosection{�
       '\\bl{Bulleted words} and \\figref{fig:alpha} with \\vect{xyz} and \\hl{red words} end.',
     )
     const text = (p.units as Unit[]).map(textOf).join('|')
-    expect(text).toContain('Bulleted words')
+    // (a bullet beside the prose keeps the call one placeholder: a pair round the argument lost the bullet, PDF-READER §18.129)
+    expect(text).not.toContain('Bulleted words')
     expect(text).toContain('red words')
     expect(text).not.toMatch(/fig:alpha|xyz/)
   })
@@ -1066,7 +1067,8 @@ describe('nothing is inserted inside a call or between a subscript and its opera
 
   it('a call followed by no argument, or a macro that ends in a command that takes none or one the walk does not know, is read as before', () => {
     const p = paperOf(`${BOOK}\\newcommand{\\bfx}[1]{\\textbf{#1}\\relax}\\newcommand{\\sys}[1]{\\textsc{#1}\\xspace}`, '\\strangechapter{$\\infty$}\n\nA paragraph after it.\n\n\\bfx{Bold} {words after} end, \\sys{Name} {words too} end.')
-    expect(units(p)).toEqual([['para', 'A paragraph after it.'], ['para', 'Bold words after end, Name words too end.']])
+    // (\\sys's call one placeholder: \\xspace reads what follows the call, no table's, PDF-READER §18.129)
+    expect(units(p)).toEqual([['para', 'A paragraph after it.'], ['para', 'Bold words after end,  words too end.']])
     expect(marked(p)[0]).toContain('\\strangechapter{$\\infty$}\n\n\\axtlines{0}')
   })
 
@@ -1078,7 +1080,8 @@ describe('nothing is inserted inside a call or between a subscript and its opera
       'Before it.', '\\strangechapter{7}X title body words here.', '\\strangechapter{$\\infty$}\\Title more words here.',
       '\\plain{3}Y and the words of it.', 'We use \\lead{Name}Z words after it, and \\sys{Name} words too.',
     ].join('\n\n'))
-    expect(units(p)).toEqual([['para', 'Before it.'], ['para', 'title body words here.'], ['para', 'more words here.'], ['para', 'and the words of it.'], ['para', 'We use Name words after it, and Name words too.']])
+    // (\\lead's and \\sys's calls one placeholder each: a note's mark and \\xspace beside the prose, PDF-READER §18.129)
+    expect(units(p)).toEqual([['para', 'Before it.'], ['para', 'title body words here.'], ['para', 'more words here.'], ['para', 'and the words of it.'], ['para', 'We use  words after it, and  words too.']])
     for (const text of marked(p)) {
       for (const call of ['\\strangechapter{7}X', '\\strangechapter{$\\infty$}\\Title', '\\plain{3}Y', '\\lead{Name}Z', '\\sys{Name} words']) expect(text).toContain(call)
       // (the layout compile's head point, \\axthpk, stands before the whole call: none of ours between the call and the token it takes)
@@ -1093,7 +1096,10 @@ describe('nothing is inserted inside a call or between a subscript and its opera
       '\\newcommand{\\keepto}[1]{#1\\global\\let\\saved = \\chapter}', '\\newcommand{\\alias}[1]{#1\\renewcommand\\saved\\section}',
       '\\newcommand{\\reset}[1]{#1\\let\\saved\\relax\\section}',
     ].join('\n'), 'Before \\showname{x} {grouped prose} and \\keep{y} {more of it} and \\keepto{z} {the rest}, \\alias{v} {its words} end.\n\n\\reset{Words}{A Section}')
-    expect(units(p)).toEqual([['para', 'Before x grouped prose and y more of it and z the rest, v its words end.'], ['para', 'Words'], ['heading', 'A Section', 1]])
+    // (the calls of a body that sets \\string, \\let or \\global beside its prose one placeholder each, no table's (PDF-READER
+    // §18.129); \\renewcommand, which the role table proves sets no letters, keeps \\alias's pair. \\reset's call goes with the
+    // heading its body ends in, as a call's source does, its prose no unit)
+    expect(units(p)).toEqual([['para', 'Before  grouped prose and  more of it and  the rest, v its words end.'], ['heading', 'A Section', 1]])
   })
 
   it('an environment of the paper\'s own that sets a display is math, the paragraph around it one unit (2310.20360\'s eqsplit)', () => {

@@ -69,13 +69,13 @@ describe("a macro's body's groups: taken off at most 20 levels deep (setsWords)"
       ),
     })
   it('a word in a group 20 deep is no word of the body; one in a group 21 deep is', () => {
-    const at20 = call(19)
-    const at21 = call(20)
-    expect(at20.map(textOf)).toEqual(['We read the words of it here.'])
-    expect(at21.map(textOf)).toEqual(['We read here.'])
-    expect(at21[0]!.pieces.filter((p) => p.t === 'ph').map((p) => p.src)).toEqual([
-      `\\nb{the words of it}`,
-    ])
+    // (past the bound, the word is the body's own and the call one placeholder; within it, the call reaches the pair site,
+    // whose rule reads every token whatever its depth, the word one, and keeps the call one placeholder too: PDF-READER §18.129)
+    for (const inner of [19, 20]) {
+      const us = call(inner)
+      expect(us.map(textOf), `${inner}`).toEqual(['We read here.'])
+      expect(us[0]!.pieces.filter((p) => p.t === 'ph').map((p) => p.src), `${inner}`).toEqual([`\\nb{the words of it}`])
+    }
   })
 })
 
