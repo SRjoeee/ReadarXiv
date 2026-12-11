@@ -8,7 +8,7 @@ import { boxRuns } from '../breaker/break.ts'
 import { type FitMeasure, fontString } from '../breaker/measure.ts'
 import { charsOf, clustersOf } from '../breaker/script.ts'
 import type { FitState, LaidItem, LaidLine, Layout } from '../fit/types.ts'
-import type { FaceId, Item } from '../types.ts'
+import type { FaceId, Item, OnLine } from '../types.ts'
 
 /** the least kern after a word that copies as a space, em of the line's size */
 const COPY_SPACE_EM = 0.25
@@ -300,14 +300,10 @@ export function displayLines(L: Layout, page: number): DisplayLine[] {
   return out
 }
 
-/** a group's box drawn round its translation's run on a line: its outer rectangle on the page (PDF units, y up), its fill
- *  (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule (thickness, 0xRRGGBB) where it has one, drawn inside
- *  the rectangle's edge */
-export type DrawnBox = {
-  x0: number
-  y0: number
-  x1: number
-  y1: number
+/** a group's box drawn round its translation's run on a line (OnLine: its outer rectangle, its reach over and under the
+ *  baseline boxRuns' `up` and `down`), its fill (0xRRGGBB) where it has one, drawn behind the text, and its frame's rule
+ *  (thickness, 0xRRGGBB) where it has one, drawn inside the rectangle's edge */
+export type DrawnBox = OnLine & {
   fill?: number
   rule?: [thickness: number, colour: number]
 }
@@ -347,6 +343,7 @@ export function displayBoxes(L: Layout, page: number, m: FitMeasure): DrawnBox[]
         y0: line.baseline - r.down,
         x1: x1 + b.right * r.last,
         y1: line.baseline + r.up,
+        at: [line.x0, line.baseline],
         ...(b.fill !== undefined ? { fill: b.fill } : {}),
         ...(b.rule ? { rule: [b.rule[0] * size, b.rule[1]] as [number, number] } : {}),
       })
@@ -355,9 +352,9 @@ export function displayBoxes(L: Layout, page: number, m: FitMeasure): DrawnBox[]
   return out
 }
 
-/** a line drawn under or through a group's translation: its rectangle on the page (PDF units, y up) and its fill (0xRRGGBB;
- *  none: the layer's ink, the PDF's black) */
-export type DrawnRule = [x0: number, y0: number, x1: number, y1: number, fill?: number]
+/** a line drawn under or through a group's translation on a line (OnLine: its rectangle) and its fill (0xRRGGBB; none: the
+ *  layer's ink, the PDF's black) */
+export type DrawnRule = OnLine & { fill?: number }
 
 /**
  * The lines TeX drew under or through a group's text (SpanAt.rules), drawn under its translation on page `page`: on each laid
@@ -381,7 +378,14 @@ export function displayRules(L: Layout, page: number): DrawnRule[] {
         const mid = line.baseline - o * run.size,
           h = t * run.size
         const y0 = mid - h / 2
-        out.push([run.x0, y0, run.x1, y0 + h, ...(run.fill !== undefined ? [run.fill] : [])] as DrawnRule)
+        out.push({
+          x0: run.x0,
+          y0,
+          x1: run.x1,
+          y1: y0 + h,
+          at: [line.x0, line.baseline],
+          ...(run.fill !== undefined ? { fill: run.fill } : {}),
+        })
       }
       run = null
     }

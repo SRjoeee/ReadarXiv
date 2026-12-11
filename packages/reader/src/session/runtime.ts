@@ -2,7 +2,14 @@
 // is applied waits its turn), an input whose ticket is not live dropped before `step` and counted (routing: the region code holds
 // no guard), and after every step the resources diffed: a ticket new is acquired by its slot's handler, once the releases of
 // that slot under way have settled, a ticket gone released (its signal aborted, its release run), dependents first. An acquisition that resolves after its ticket went is let go at once
-// by the handler's own signal. The live tickets equal `resources(state)`'s keys after every step (checked).
+// by the handler's own signal. The live tickets equal `resources(state)`'s keys after every step (checked). Nothing is acquired
+// until its maker holds the runtime and starts it (`start`): a handler reads the session's state of the runtime its maker
+// holds, and the first state's handlers, run inside the maker's call, read it before it was made (a session started offline,
+// whose first state wants the paper's HTML version, crashed at its start; reader.ts held a copy of the runtime for one handler).
+// An input given before the start is held, not applied, and applied at the start in arrival order: applied at once, its step
+// diffed the resources and acquired the original, the timers and the link before the start (`paper.title` alone did); held
+// rather than refused, because such an input is the maker's own telling (a title it knows), which a refusal would lose or make
+// every maker order its calls round the start.
 import { type Effect, type Input, resources, type Spec, type State, step, type Ticket, ticketOf } from './machine.ts'
 
 type Emit = (x: Input) => void
@@ -21,6 +28,10 @@ const ORDER: Spec['slot'][] = ['rows', 'composed', 'code', 'open', 'link', 'html
 
 export interface Runtime {
   readonly state: State
+  /** the first state's resources acquired, once its maker holds the runtime (a handler may read it): nothing before, an input
+   *  given before it held and applied here first. A start again acquires nothing more (the resources live are those the state
+   *  names) */
+  start(): void
   input(x: Input): void
   subscribe(f: (s: State) => void): () => void
   /** the live tickets and their slots */
@@ -45,7 +56,8 @@ export function createRuntime(o: {
   const counts = { inputs: 0, dropped: 0, acquired: 0, released: 0 }
   const listeners = new Set<(s: State) => void>()
   const queue: Input[] = []
-  let applying = false
+  let applying = false,
+    started = false
   const pending: Promise<unknown>[] = []
   /** each slot's releases under way: a ticket of the slot is acquired once they have settled, never sleeping on them. A PDF.js
    *  role's worker went only after its document's `destroy()` had resolved, and a replacement opened before then took the
@@ -168,9 +180,15 @@ export function createRuntime(o: {
       return new Map([...live].map(([t, r]) => [t, r.slot]))
     },
     counts,
+    start() {
+      started = true
+      // (the inputs held before it first, each step diffed: then the state's resources, those of the first state where none was)
+      drain()
+      diff()
+    },
     input(x) {
       queue.push(x)
-      drain()
+      if (started) drain()
     },
     subscribe(f) {
       listeners.add(f)
@@ -182,7 +200,5 @@ export function createRuntime(o: {
       listeners.clear()
     },
   }
-  // the first state's resources: the original's first, before openReader returns
-  diff()
   return rt
 }

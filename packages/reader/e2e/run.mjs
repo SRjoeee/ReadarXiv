@@ -2802,10 +2802,11 @@ await check(
   },
 )
 await check(
-  "proven: after a mismatch, a range that fails while PDF.js opens the re-open: the original's pane ends unavailable, never opening for ever, nothing asked again",
+  "proven: no origin proves the original, a range that fails while PDF.js opens the re-open: the original's pane shows the file as served (open, not ours, nothing laid over it), never opening for ever, nothing asked again once it is open",
   async () => {
     // (the file's last chunk not the head's on both origins: the re-open after the mismatch reads it under the head's facts, and
-    // PDF.js, which reads a file's end before it opens, waits for ever for the range of it the source refuses)
+    // PDF.js, which reads a file's end before it opens, waits for ever for the range of it the source refuses; the original is
+    // then read again from every origin with no facts: the lead's ruling of 2026-11-30, PDF-READER §11.5)
     Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
     const { page, context } = await newPage()
     try {
@@ -2814,17 +2815,31 @@ await check(
       })
       await longReader(page)
       await waitFor(page, () => window.__h.readers[0].reader.state().layer.s === 'refused', undefined, 25_000)
+      // (the left's first page drawn from the file as served)
+      await waitFor(
+        page,
+        () => {
+          const v = document.querySelector('.axt-pane.left .pdfViewer > .page[data-page-number="1"]')
+          return !!v?.hasAttribute('data-loaded') && !!v.querySelector('.canvasWrapper > canvas')
+        },
+        undefined,
+        15_000,
+      )
       const from = longMark()
       await page.waitForTimeout(3000)
       const st = await page.evaluate(() => window.__h.readers[0].reader.state())
       const told = await page.evaluate(() => window.__h.unproven)
+      const p = await probe(page)
       const asks = longAsks(from)
       assert(st.layer.why === 'mismatch', `the layer ${JSON.stringify(st.layer)}`)
       assert(
         told.length === 1 && told[0].catalog === LONG.head && told[0].chunk === LONG.chunks - 1,
         `the host told ${JSON.stringify(told)}`,
       )
-      assert(st.original.s === 'failed', `the original 3 s after the layer was refused: ${JSON.stringify(st.original)}`)
+      assert(
+        st.original.s === 'open' && !st.original.ours && p.laidPages === 0,
+        `the original 3 s after its first page was drawn: ${JSON.stringify(st.original)}, pages laid ${p.laidPages}`,
+      )
       assert(
         asks.hidden.length + asks.ours.length === 0,
         `asked again since: ${JSON.stringify({ hidden: asks.hidden.map((x) => x.range), ours: asks.ours.map((x) => x.range) })}`,
@@ -2837,7 +2852,7 @@ await check(
   },
 )
 await check(
-  "proven: after a mismatch, the file remade: the host's verdict 'changed' opens the original again from every origin, and the layer made again over it is laid",
+  "proven: after a mismatch, the file remade: the original read again from every origin as served, the host's verdict 'changed' follows the document again, and the layer made again over the file is laid",
   async () => {
     Object.assign(longModes, { hidden: 'trailer', ours: 'trailer' })
     // (our server prepares the paper again over the file remade once its copy is asked: the document followed after the
@@ -2994,7 +3009,7 @@ const leftDrawn = (page, n) =>
     return !!v?.hasAttribute('data-loaded') && !!v.querySelector('.canvasWrapper > canvas')
   }, n)
 await check(
-  "proven: after a mismatch, the re-open's own once its document is open: no page waits for ever on a source refused for good, the original unavailable; the reader's retry opens a document over a source of its own on both panes, the layer's head read again and laid",
+  "proven: after a mismatch, the re-open's own once its document is open: no page waits for ever on a source refused for good, the original's pane shows the file as served, its page 2 drawn; the reader's retry opens our copy on both panes, the layer's head read again and laid",
   async () => {
     // (chunk 3 not the head's on both origins: the first open's proof refuses it, and the re-open on our server's copy opens
     // from chunk 0 and the tail while its stream stands after chunk 2; chunk 3 then comes, and is refused, before page 2,
@@ -3030,11 +3045,13 @@ await check(
         told.length === 1 && told[0].catalog === LATE.head && told[0].chunk === LATE.at,
         `the host told ${JSON.stringify(told)}`,
       )
+      // (the original read again from every origin with no facts: arXiv's file as served, nothing of ours over it)
       assert(
-        st.original.s === 'failed' && st.original.why === 'unreadable',
+        st.original.s === 'open' && !st.original.ours && page2,
         `the original 3 s after its source was refused: ${JSON.stringify(st.original)}; the left's page 2 drawn: ${page2}`,
       )
-      // the reader's retry, our server's copy right again: a document over a source of its own, on both panes
+      // the reader's retry, our server's copy right again: the head read again proves the file as served other, and our copy
+      // is opened on both panes
       Object.assign(lateModes, { ours: 'right', hold: null })
       await page.evaluate(() => window.__h.readers[0].reader.do({ do: 'retry' }))
       await readerLaid(page)

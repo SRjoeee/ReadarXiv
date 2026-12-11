@@ -57,6 +57,16 @@ describe('figureUnitsOf reads one line over the faces of one family', () => {
     const narrow = set('Open the relevant', (i) => (i < 4 ? 'ArialNarrow-Bold' : 'ArialMT'))
     expect(figureUnitsOf([narrow], null).units.map((u: { text: string }) => u.text)).toEqual(['Open', 'the relevant'])
   })
+  it('reads a bold word inside a sentence one line where the bold face is named in the PDF’s comma style form (round fb3)', () => {
+    // (a TrueType face whose bold the system synthesises: "Calibri,Bold" beside "Calibri", ISO 32000-1 §9.6.3)
+    const comma = set('Which box holds the key?', (i) => (i >= 10 && i < 15 ? 'ABCDEF+Calibri,Bold' : 'ABCDEF+Calibri'))
+    expect(figureUnitsOf([comma], null).units.map((u: { text: string }) => u.text)).toEqual([
+      'Which box holds the key?',
+    ])
+    // (the narrow face in that form: apart)
+    const narrow = set('Open the relevant', (i) => (i < 4 ? 'ArialNarrow,Bold' : 'Arial'))
+    expect(figureUnitsOf([narrow], null).units.map((u: { text: string }) => u.text)).toEqual(['Open', 'the relevant'])
+  })
 })
 
 describe("figureUnitsOf reads a page's shapes with its own figure texts alone", () => {
@@ -406,5 +416,156 @@ describe('figure-text: a glyph no run holds inside a closed path is the line rea
     const texts = figureLinesOf([pg] as never, fig, () => false, fixed)
     expect(texts.map((t) => [t.ks, t.para?.by])).toEqual([[[0, 1, 2], 'container']])
     expect(texts[0]!.claimed).toEqual([pg.glyphs.length - 1])
+  })
+})
+
+describe('figureUnitsOf reads a text alone in a node of its own against that node (round fb3)', () => {
+  /** the glyphs of `text` from (x, y) at 10 pt, 5 wide each, in one figure (form 1), one face */
+  const line = (text: string, x: number, y: number): FigureGlyph[] =>
+    [...text].map((u, i) => ({
+      u,
+      n: 0,
+      k: i,
+      x0: x + 5 * i,
+      x1: x + 5 * (i + 1),
+      ix0: x + 5 * i,
+      ix1: x + 5 * (i + 1),
+      y,
+      top: y + 7,
+      bottom: y - 2,
+      size: 10,
+      font: 'ArialMT',
+      fill: 0,
+      form: true,
+      fid: 1,
+    }))
+  /** a closed rectangle's segments */
+  const rect = (x0: number, y0: number, x1: number, y1: number) => [
+    x0,
+    y0,
+    x1,
+    y0,
+    x1,
+    y0,
+    x1,
+    y1,
+    x1,
+    y1,
+    x0,
+    y1,
+    x0,
+    y1,
+    x0,
+    y0,
+  ]
+  /** a page of the lines and the paths given (each its segments, stroked unless filled), every path painted before the text,
+   *  each line shown by a text operation of its own (`n`) */
+  const pageOf = (lines: FigureGlyph[][], paths: { segs: number[]; fill?: boolean; hw?: number }[]) => {
+    const glyphs = lines.flatMap((l, n) => l.map((g) => ({ ...g, n })))
+    const boxes = paths.flatMap(({ segs, hw = 0 }) => {
+      const xs = segs.filter((_, i) => i % 2 === 0),
+        ys = segs.filter((_, i) => i % 2 === 1)
+      return [Math.min(...xs) - hw, Math.min(...ys) - hw, Math.max(...xs) + hw, Math.max(...ys) + hw]
+    })
+    return {
+      glyphs,
+      turned: [],
+      boxes,
+      shapes: new Map(
+        paths.map((p, b): [number, TodayShape] => [
+          b,
+          { segs: Float32Array.from(p.segs), stroke: !p.fill, fill: !!p.fill, hw: p.hw ?? 0 },
+        ]),
+      ),
+      paths: paths.map(() => 0),
+      boxAt: glyphs.map(() => paths.length),
+      view: [0, 0, 400, 400],
+      figures: new Map([['1:0', [0, 0, 400, 400]]]),
+      pictures: [],
+      points: [],
+    }
+  }
+  const anchors = (pg: ReturnType<typeof pageOf>) =>
+    figureUnitsOf([pg] as never, null).units.map((u: { text: string; anchor?: string }) => [u.text, u.anchor])
+  // (a question alone in its box, 100 to 220 inside 88 to 232, a badge over the box's corner 2 before its start across its
+  // band, and another box holding two lines, the lower one ending at 220 too: 2608.12333v1 p1's query box and its context box)
+  const question = line('Which box holds the key?', 100, 100)
+  const badge = { segs: rect(95, 104, 98, 115), fill: true }
+  const other = [line('Look here', 157.5, 160), line('The key is in it', 140, 146)]
+  const otherBox = { segs: rect(128, 138, 232, 172), hw: 0.5 }
+  it('centres a text whose box holds it alone at its middle, whatever ink beside it and an edge it shares with another box’s line', () => {
+    const pg = pageOf([question, ...other], [{ segs: rect(88, 92, 232, 112), hw: 0.5 }, badge, otherBox])
+    expect(anchors(pg)).toEqual([
+      ['Which box holds the key?', 'centre'],
+      ['Look here', 'centre'],
+      ['The key is in it', 'centre'],
+    ])
+  })
+  it('reads a text its own box does not centre as before: its columns with the page’s other runs decide it', () => {
+    // (the box 96 to 230: the question 4.5 from its left edge, 10.5 from its right, its middle 3 off the box's: no node's
+    // centre, so the end column it shares with the other box's lower line, which ends at 220 too, sets it as before)
+    const pg = pageOf([question, ...other], [{ segs: rect(96, 92, 230, 112), hw: 0.5 }, otherBox])
+    expect(anchors(pg)[0]).toEqual(['Which box holds the key?', 'end'])
+  })
+  it('keeps the start of the rows above a text its own box does not centre, whatever ink nearer its end tells', () => {
+    // (three rows from 100, then a text from 100 to 175 in a box 95 to 176.5: 4.5 inside before it, 1 after it, so alone it
+    // reads its end; its middle 1.75 off the box's, past ALIGN_TOL: the rows' start column sets it)
+    const pg = pageOf(
+      [
+        line('Alpha', 100, 214),
+        line('Beta gamma', 100, 200),
+        line('Delta rho mu', 100, 186),
+        line('Composite score', 100, 158),
+      ],
+      [{ segs: rect(95, 155, 176.5, 167), hw: 0.5 }],
+    )
+    expect(anchors(pg)).toEqual([
+      ['Alpha', 'start'],
+      ['Beta gamma', 'start'],
+      ['Delta rho mu', 'start'],
+      ['Composite score', 'start'],
+    ])
+  })
+  it('keeps the column of a text whose column partner its own box centres: the partner centred, the text as before', () => {
+    // ("Step one", 100 to 140, centred in a box 95 to 145; "reduction" below, 100 to 145, an arrow's stroke 1 after its end, so
+    // alone it reads its end: their start column sets it as before, and the box centres "Step one" whatever its column)
+    const pg = pageOf(
+      [line('Step one', 100, 200), line('reduction', 100, 180)],
+      [
+        { segs: rect(95, 196, 145, 210), hw: 0.5 },
+        { segs: [146, 182.5, 190, 182.5], hw: 0.2 },
+      ],
+    )
+    expect(anchors(pg)).toEqual([
+      ['Step one', 'centre'],
+      ['reduction', 'start'],
+    ])
+  })
+  it('centres a label on a fill its own width, whatever arrows touch its two ends (2111.09276v1 p3’s "Task Similarity")', () => {
+    // (the fill 100 to 174.9 behind "Task Similarity", 100 to 175; an arrow's stroke ending 1.2 before it, another 0.1 after it)
+    const pg = pageOf(
+      [line('Task Similarity', 100, 200)],
+      [
+        { segs: rect(100, 198, 174.9, 209.5), fill: true },
+        { segs: [60, 203.5, 98.6, 203.5], hw: 0.2 },
+        { segs: [175.3, 203.5, 220, 203.5], hw: 0.2 },
+      ],
+    )
+    expect(anchors(pg)).toEqual([['Task Similarity', 'centre']])
+  })
+  it('reads as before a text in a box whose edges stand past the anchor’s reach, or in a box another text shares', () => {
+    // (the box 80 to 240, 20 from each end of the question, past 1.5 em: no node of it, the badge and the other box's line read
+    // as they were)
+    const wide = pageOf([question, ...other], [{ segs: rect(80, 92, 240, 112), hw: 0.5 }, badge, otherBox])
+    expect(anchors(wide)[0]).toEqual(['Which box holds the key?', 'end'])
+    // (a second text in the question's box, set from the same start: the box holds two, and their start column reads them)
+    const shared = pageOf(
+      [question, line('see below', 100, 84), ...other],
+      [{ segs: rect(88, 80, 232, 112), hw: 0.5 }, badge, otherBox],
+    )
+    expect(anchors(shared).slice(0, 2)).toEqual([
+      ['Which box holds the key?', 'start'],
+      ['see below', 'start'],
+    ])
   })
 })

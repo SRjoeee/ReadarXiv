@@ -65,7 +65,12 @@
 // A unit in a column — runs of one figure, size and direction whose starts, ends or middles lie on one line
 // within ALIGN_TOL (across their direction; for turned runs a level or upright line of the page too), two units or more among
 // them (a legend's "…" tells its column's start) — keeps its column's edge as its anchor, whatever it read alone (a legend's
-// entry with its frame right after it was set from its end, the longest one centred). The units of one column, and those of one
+// entry with its frame right after it was set from its end, the longest one centred). CHANGED (round fb3): a level unit alone in
+// a node of its own — the innermost closed path round it, round no other run, its edges within ANCHOR_REACH of the unit's ends
+// (nodesOf) — whose middle is the node's within ALIGN_TOL is `centre`, whatever ink nearer one end told (a badge on the node's
+// corner, an arrow touching its fill) and whatever its columns. Nothing else changes: a unit its node does not centre is read
+// as before (its reading alone, its columns), and every unit's runs count for the others' columns as before, a centred one's
+// too. The units of one column, and those of one
 // figure, size and direction on one baseline, are one set (`set`, its first unit's k): the part's size tie, which no size
 // reads. Its room (`before`, `after`) is the free line beside its box: to the nearest ink
 // its band meets (or the edge of the ground it stands on), ROOM_CLEAR short of it, within its figure's extent (pageInk's
@@ -649,7 +654,8 @@ export function figureUnitsOf(
   // label cut there was a fragment ("jury,") whose room ended at the letter: drawn at 0.66. TeX's math faces are families of
   // their own (CMMI10 against CMR10) and stay apart. CHANGED: or the name without PDF.js's own style words and its hyphens
   // (facts.ts familyKeysOf): a bold word inside a row of ArialMT is set in Arial-BoldMT, whose part before the hyphen is "Arial",
-  // and the row was cut there, "Open" | "the relevant" (2608.06701v1 p2's bubbles))
+  // and the row was cut there, "Open" | "the relevant" (2608.06701v1 p2's bubbles). A comma separates family and style as a
+  // hyphen does, the PDF's own form for a TrueType face whose style the system synthesises ("Calibri,Bold", ISO 32000-1 §9.6.3))
   const family = new Map<string | undefined, readonly [string, string]>()
   const familyOf = (name: string | undefined) => {
     let f = family.get(name)
@@ -909,16 +915,27 @@ export function figureUnitsOf(
       stats.letters += (text.match(/\p{L}/gu) ?? []).length
       for (const x of r.gs) (x.turned ? turnedMap : glyphMap).set(x.i, k)
     }
-    // (the page's units in their columns and sets, then each one's room on its line)
+    // (CHANGED, round fb3: a unit alone in a node of its own whose middle is the node's within ALIGN_TOL is centred, whatever ink
+    // nearer one end told and whatever its columns; nothing else changes. 2608.12333v1 p1's query, centred in its box 1.1 em from
+    // each edge, was set from its start by the badge on the box's corner 0.17 em before it, then from its end by a line of the box
+    // beside ending where it ends; 2111.09276v1 p3's "Task Similarity", centred on its fill, from its end by the arrow touching it
+    // there. A unit its node does not centre keeps its reading and its columns, and a centred one's runs and its reading alone
+    // still count for the others' columns: taken out of them, a text set from the start of the rows above it read its own end, and
+    // a column partner of a centred one lost the edge it shared)
+    // (the page's level units: those whose run goes along the page, read for their nodes and their containers)
+    const level = mine.filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
+    const centred: FigureUnit[] = []
+    for (const [u, box] of nodesOf(pg, runs, level))
+      if (Math.abs(u.x + u.length / 2 - (box[0] + box[2]) / 2) <= ALIGN_TOL * u.size) centred.push(u)
+    // (the page's units in their columns and sets, the centred ones then centred, then each one's room on its line)
     setsOf(mine, evidence, stats)
+    for (const u of centred) u.anchor = 'centre'
     roomsOf(pg, S, mine)
     // (CHANGED: the closed paths that hold units alone, read while the page's shapes are kept: the lines of a node, F3)
     holds.push(
       ...containersOf(
         pg,
-        mine
-          .filter((m) => Math.abs(m.u.ux - 1) < 1e-6 && Math.abs(m.u.uy) < 1e-6)
-          .map((m) => ({ k: m.u.k, gs: m.r.gs.filter((x) => !x.turned && !x.blank).map((x) => x.i) })),
+        level.map((m) => ({ k: m.u.k, gs: m.r.gs.filter((x) => !x.turned && !x.blank).map((x) => x.i) })),
         pi + 1,
         stats,
         (i) => glyphMap.has(i),
@@ -1076,6 +1093,95 @@ export function interiorOf(segs: ArrayLike<number>, x: number, y: number): boole
   return c
 }
 
+/**
+ * CHANGED (round fb3): the level units of a page each alone in a node of its own, with that node's box [x0, y0, x1, y1]
+ * (PDF-READER §19.12). A run's node is the innermost closed path round it: the smallest by its box's area (a tie by its index)
+ * whose box and inside (interiorOf) hold the ink centre of each of its level glyphs, as a node's fill holds a label whose ink
+ * stands a hair past it (2111.09276v1 p3's "Task Similarity", 0.11 past its fill's end). A unit is alone in its node where no
+ * other run of the page has that node for its own (a badge's digit inside a path of its own is the badge's, a tab's title
+ * astride the node's edge the tab's: 2608.12333v1 p1's query box), and that node's edges stand within ANCHOR_REACH of its ends,
+ * the reach the ink beside a unit tells its anchor within (roomOf): a box made round its text, not a panel it stands in
+ */
+function nodesOf(pg: FigurePage, runs: readonly Run[], level: readonly Mine[]): Map<FigureUnit, Box> {
+  const out = new Map<FigureUnit, Box>()
+  const SH = pg.shapes ?? null,
+    B = pg.boxes ?? [],
+    U = pg.unseen ?? null
+  if (!SH || !level.length) return out
+  // (the page's paths shown, each with its box, smallest first (a tie by its index): whether it closes is asked where its box
+  // holds a run)
+  // (`!`: a shape's box is one of the page's boxes)
+  const paths: { b: number; box: Box; area: number; segs: ArrayLike<number>; closed?: boolean }[] = []
+  for (const [b, shape] of SH) {
+    if (!shape || U?.has(b) || 4 * b + 3 >= B.length) continue
+    const box: Box = [
+      Math.min(B[4 * b]!, B[4 * b + 2]!),
+      Math.min(B[4 * b + 1]!, B[4 * b + 3]!),
+      Math.max(B[4 * b]!, B[4 * b + 2]!),
+      Math.max(B[4 * b + 1]!, B[4 * b + 3]!),
+    ]
+    paths.push({ b, box, area: (box[2] - box[0]) * (box[3] - box[1]), segs: shape.segs })
+  }
+  paths.sort((p, q) => p.area - q.area || p.b - q.b)
+  // (each run's level glyphs' ink centres with their extent, and its node, an index of `paths` (-1: none), each asked once)
+  const centres = new Map<Run, { cs: (readonly [number, number])[]; ext: Box } | null>()
+  const centresOf = (r: Run) => {
+    // (`!`: the entry `has` tells is there)
+    if (centres.has(r)) return centres.get(r)!
+    const cs = r.gs.flatMap((x) =>
+      x.turned || x.blank ? [] : [[(x.ink[0] + x.ink[2]) / 2, (x.ink[1] + x.ink[3]) / 2] as const],
+    )
+    const c = cs.length
+      ? {
+          cs,
+          ext: [
+            Math.min(...cs.map(([x]) => x)),
+            Math.min(...cs.map(([, y]) => y)),
+            Math.max(...cs.map(([x]) => x)),
+            Math.max(...cs.map(([, y]) => y)),
+          ] as const,
+        }
+      : null
+    centres.set(r, c)
+    return c
+  }
+  const inBox = (e: Box, box: Box) => e[0] >= box[0] && e[2] <= box[2] && e[1] >= box[1] && e[3] <= box[3]
+  const nodes = new Map<Run, number>()
+  const nodeOf = (r: Run) => {
+    let best = nodes.get(r)
+    if (best !== undefined) return best
+    best = -1
+    const c = centresOf(r)
+    // (`!`: j in range by the loop's test)
+    for (let j = 0; c && j < paths.length; j++) {
+      const p = paths[j]!
+      if (!inBox(c.ext, p.box)) continue
+      p.closed ??= closedPath(p.segs)
+      if (p.closed && c.cs.every(([x, y]) => interiorOf(p.segs, x, y))) {
+        best = j
+        break
+      }
+    }
+    nodes.set(r, best)
+    return best
+  }
+  for (const { u, r } of level) {
+    const j = nodeOf(r)
+    if (j < 0) continue
+    // (`!`: j an index of `paths`)
+    const { box } = paths[j]!
+    const reach = ANCHOR_REACH * u.size
+    if (u.x - box[0] > reach || box[2] - (u.x + u.length) > reach) continue
+    // (another run whose node it is too: of those whose glyphs' ink centres the node's box holds)
+    const shared = runs.some((o) => {
+      const c = o === r ? null : centresOf(o)
+      return !!c && inBox(c.ext, box) && nodeOf(o) === j
+    })
+    if (!shared) out.set(u, box)
+  }
+  return out
+}
+
 /** the page's text lines a unit's column is read from: the level glyphs a unit owns (its group in `owners`), by baseline, a line
  *  cut where two glyphs stand a size apart (two columns' lines on one baseline), each { y, x0, x1, size } by its glyphs'
  *  advances */
@@ -1221,7 +1327,9 @@ type Axis = (typeof AXES)[number]
  * tick's number tell its column's edge too). A unit in a column with another unit keeps that column's edge as its anchor — the
  * edge the most of its runs share; where edges tie, the one the most of the column's units read alone (roomOf), else the
  * first of EDGES — whatever it read alone: a legend's entry with its frame near its end is set from its start as its column
- * is. A set: the units of one column of one edge, and the units of one key on one baseline (within RUN_DY of their size: an
+ * is. (A unit its own node centres is centred after its columns are read, figureUnitsOf: its runs and its reading alone count
+ * here as every unit's do.) A set: the
+ * units of one column of one edge, and the units of one key on one baseline (within RUN_DY of their size: an
  * axis's words, a legend laid in a row), joined; its number `set` is its first unit's k: the part's size tie, which no size
  * reads (each unit fitted by its own width, PDF-READER §19.12). Counts the sets of two units or more (`sets`), the units in them
  * (`grouped`) and those whose anchor the column changed (`aligned`)

@@ -5,7 +5,8 @@
 //   - A reference is a bibliography entry's unit (kind `reference` with `entry`) or a biblatex entry's (`inkreferences`): what
 //     the head states a reference target for (locate/targets.ts). Its text is its own text over every member that places it
 //     (format's referenceText: what its card shows); its ids are those its text, its elements' and groups' TeX and its links'
-//     addresses name (ids.ts: an address read as it means its characters, its escapes decoded once).
+//     addresses name (ids.ts: an address read as it means its characters, its escapes decoded once). CHANGED (round fb3): its
+//     text as the source types it, no mark TeX's font sets (referenceText's `typed` false): an id is the source's characters.
 //   - A record is one entry of a provider's answers, its provider its own `from`: Semantic Scholar's (a record naming none is
 //     its), arXiv's read in the same shape (its paperId `ARXIV:<id>`, the id its one external id). One call of the rule reads
 //     every provider's records together, so that two providers are never two chances (a reference refused on one provider's
@@ -53,8 +54,9 @@ export const CITE_RULE_DIGEST = '4e362098e49d4113389803a8d66a6fe2253fd426722fda6
  *  `ARXIV:<id>`, the id its one external id) with `from: 'arxiv'`. A record naming no provider is Semantic Scholar's */
 export type CiteRecord = S2Record & { from?: CiteSource }
 /** the providers in their stated order: a work both hold shows Semantic Scholar's record (its title, authors, year, ids and
- *  abstract) and arXiv's abstract where that record has none under the same title (Semantic Scholar's abstract is plain
- *  text; arXiv's is its authors' own with their TeX, which a card shows raw) */
+ *  abstract) and arXiv's abstract where that record has none under the same title. Either provider's abstract is plain
+ *  text that may hold TeX as its authors wrote it (Semantic Scholar's record of 2410.21276 writes `50\%`, as arXiv's does),
+ *  kept as fetched; a card reads its text escapes (format's abstractText) */
 const ORDER: readonly CiteSource[] = ['s2', 'arxiv']
 const fromOf = (r: CiteRecord): CiteSource => r.from ?? 's2'
 
@@ -86,12 +88,12 @@ export function referencesOf(
       if (!part) continue
       for (const flow of part.flows) for (const m of flow) if (m.text === u.id) placed.push({ m, part })
     }
-    const r = referenceText(
-      u,
-      placed.map((x) => x.m),
-    )
+    const members = placed.map((x) => x.m)
+    const r = referenceText(u, members)
     if (!r || r.text === '') continue
-    const texts = [r.text]
+    // (CHANGED, round fb3: its ids read from its text as the source types it, never as TeX's font sets its marks: a DOI typed
+    // `10.5555/example--v2` is that DOI, which the card shows with an en dash; the same pieces, `typed` false)
+    const texts = [referenceText(u, members, false)?.text ?? '']
     const walk = (pieces: readonly Piece[]) => {
       for (const p of pieces) {
         if (p.t === 'el') texts.push(p.src)

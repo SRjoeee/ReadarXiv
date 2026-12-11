@@ -41,7 +41,8 @@ const segs = (x0: number, y0: number, x1: number, y1: number) => [
 ]
 /** the line located with `boxes` on both pages, `content` its unit's source; `fills`, the colour of each box painted as a fill
  *  (by index), or how it is painted (BoxPaint: a stroke's); `held`, the fills that are closed paths holding text (frames.ts,
- *  seen; default: every fill); `spans`, the unit's groups (default: one `\colorbox`, '0') */
+ *  seen; default: every fill); `spans`, the unit's groups (default: one `\colorbox`, '0'); `els`, the glyphs an element owns
+ *  (glyph index, its piece's id), the rest the unit's text */
 const located = (
   content: Piece[],
   boxes: Box[],
@@ -52,6 +53,8 @@ const located = (
     spans?: [string, Record<string, unknown>][]
     line?: string
     outline?: Map<number, number[]>
+    els?: [glyph: number, piece: number][]
+    elBoxes?: [box: number, piece: number][]
   } = {},
 ) => {
   const paints = new Map([...fills].map(([b, f]): [number, BoxPaint] => [b, typeof f === 'number' ? { colour: f } : f]))
@@ -74,9 +77,21 @@ const located = (
         O.unit[j] = 0
         O.role[j] = ROLE.text
       })
+      for (const [j, piece] of o.els ?? []) {
+        O.role[j] = ROLE.element
+        O.piece[j] = piece
+      }
       return O
     }),
-    boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
+    boxes: B.pages.map((pg) => {
+      const O = ownersOf(pg.kinds.length)
+      for (const [b, piece] of o.elBoxes ?? []) {
+        O.unit[b] = 0
+        O.role[b] = ROLE.element
+        O.piece[b] = piece
+      }
+      return O
+    }),
     turned: [],
     tex: {},
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
@@ -399,5 +414,208 @@ describe('a fill behind a group’s text and a frame round it: the review of rou
     })
     expect(mem.spanBoxes).toEqual([['1', { left: 2.5, right: 2.5, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
     expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+})
+
+describe('a fill behind a group’s text whose edge TeX’s font ligates: round fb3', () => {
+  // (`\colorbox{yellow}{``red''}`: the source types two grave accents and two apostrophes, TeX's roman font sets the opening
+  // and the closing double quote, one glyph each. "“" is glyph 5 at x 102..108, "red" 6..8, "”" 9 at x 126..132; the fill
+  // painted before the opening quote, 3 round the text's box)
+  const quoted = (body: string): Piece[] => [
+    text('In a '),
+    { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text(body)] },
+    text(' word here'),
+  ]
+  const LINE_Q = 'In a “red” word here'
+  it('a fill whose body opens with the typed quote pair: stated and claimed, as one whose body opens with a letter', () => {
+    const mem = located(quoted("``red''"), [[5, 0, 99, 695, 135, 710]], new Map([[0, YELLOW]]), { line: LINE_Q })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('the same marks set as typed (a face that ligates none): its glyphs the typed characters, stated as before', () => {
+    // (two grave accents, glyphs 5 and 6 at x 102..114, "red" 7..9, two apostrophes 10, 11 at x 132..144)
+    const mem = located(quoted("``red''"), [[5, 0, 99, 695, 147, 710]], new Map([[0, YELLOW]]), {
+      line: "In a ``red'' word here",
+    })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+  })
+})
+
+describe('a box one member’s group holds is no other’s: round fb3', () => {
+  // (two units on one page, no box any member holds before groupBoxes reads it: line 1 "In a red", its "red" glyphs 5..7 at
+  // x 102..120, ink 698..707; line 2 "red word" set from x 102 on the baseline 688, its "red" glyphs 8..10, ink 686..695. Each
+  // "red" a frame of four black rules 0.4 thick, and the two frames one rule apart: the rule between the lines (box 3, at
+  // y 696..696.4) is the bottom of the first frame and the top of the second, painted between glyph 7 and glyph 8, after the
+  // first group's text and before the second's, the one box both groups' windows hold (painted between the glyph before a
+  // group's first and the glyph after its last). Boxes: 0, 1 the first frame's left and top, before its text; 2 its right,
+  // before its last glyph; 3 the shared rule; 4 the second frame's left, after its first glyph; 5, 6 its right and bottom,
+  // after its text: no other box of either window touches the other's frame)
+  const t = 0.4
+  const boxes: Box[] = [
+    [5, 0, 98.6, 696, 98.6 + t, 710.4],
+    [5, 0, 98.6, 710.4 - t, 123.4, 710.4],
+    [7, 0, 123.4 - t, 696, 123.4, 710.4],
+    [8, 0, 98.6, 696, 123.4, 696 + t],
+    [9, 0, 98.6, 682, 98.6 + t, 696 + t],
+    [11, 0, 123.4 - t, 682, 123.4, 696 + t],
+    [11, 0, 98.6, 682, 123.4, 682 + t],
+  ]
+  const framed = (before: string, after: string): Piece[] => [
+    ...(before ? [text(before)] : []),
+    { t: 'span', id: '0', style: 'colour', open: '\\fbox{', close: '}', content: [text('red')] },
+    ...(after ? [text(after)] : []),
+  ]
+  it('the rule the first group’s frame claimed is not claimed again by the second’s, which has no frame without it', () => {
+    const page = (): Doc => docOf([{ lines: ['In a red', { text: 'red word', x: 102 }], boxes }])
+    const B = page()
+    const A = page()
+    const units = [framed('In a ', ''), framed('', ' word')].map(
+      (content) =>
+        ({ id: unitId('para', content), kind: 'para', content, spans: [['0', { cmd: 'fbox' }]] }) as InstrumentUnit,
+    )
+    const ins: Instrument = {
+      ink: B,
+      units,
+      glyphs: B.pages.map((pg) => {
+        const O = ownersOf(pg.glyphs.length)
+        pg.glyphs.forEach((_, j) => {
+          O.unit[j] = j < 8 ? 0 : 1
+          O.role[j] = ROLE.text
+        })
+        return O
+      }),
+      boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
+      turned: [],
+      tex: {},
+      made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
+    }
+    const black = new Map([0, 1, 2, 3, 4, 5, 6].map((b): [number, BoxPaint] => [b, { colour: 0 }]))
+    const L = locate(ins, A, align(B, A), { frames: [[]], paints: [black] })
+    const [first, second] = [L.members.find((m) => m.unit === 0)!, L.members.find((m) => m.unit === 1)!]
+    expect(first.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 4, pad: [3.4, 2], rule: [0.4, 0] }],
+    ])
+    for (const b of [0, 1, 2, 3]) expect(first.textBoxes).toContainEqual([1, b])
+    expect(second.textBoxes).not.toContainEqual([1, 3])
+    expect(second.spanBoxes).toBeUndefined()
+  })
+})
+
+describe('a group holding an element: its edges are its elements’ extents as locate states them', () => {
+  // (TeX's box is an \hbox of the group's content, its text and its elements alike. "red" set as a formula: glyphs 5..7 the
+  // element's, El.ink [1, 102, 698, 120, 707] on the line's baseline 700. Before, a group of a formula alone had no glyph of its
+  // own (group-style.ts groupLettersOf aligns letters of its text alone), and a group of a formula and a word a box holding the
+  // formula's glyphs, no glyph of its: no box either way, and the fill stood where TeX set it under the laid line's other words)
+  const formula: Piece = { t: 'el', id: '1', kind: 'math', src: '$red$' }
+  const RED: [number, number][] = [
+    [5, 1],
+    [6, 1],
+    [7, 1],
+  ]
+  it('a fill round a lone formula in a sentence (`\\colorbox{…}{$k{=}3$}`): stated and claimed with the text', () => {
+    const content: Piece[] = [
+      text('In a '),
+      { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [formula] },
+      text(' word here'),
+    ]
+    const mem = located(content, [[5, 0, 99, 695, 123, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.located).toBe(true)
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('a fill round a formula and a word (`\\colorbox{…}{$k$=3}`): from the formula’s start to the word’s end', () => {
+    // ("red word": the formula 5..7, the word 9..12, x 126..150)
+    const content: Piece[] = [
+      text('In a '),
+      {
+        t: 'span',
+        id: '0',
+        style: 'colour',
+        open: '\\colorbox{yellow}{',
+        close: '}',
+        content: [formula, text(' word')],
+      },
+      text(' here'),
+    ]
+    const mem = located(content, [[5, 0, 99, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('a group of text alone, as before, a formula beside it no glyph of the group’s', () => {
+    const content: Piece[] = [
+      text('In a '),
+      formula,
+      text(' '),
+      { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content: [text('word')] },
+      text(' here'),
+    ]
+    const mem = located(content, [[9, 0, 123, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    // (a fill holding the formula beside the group too: a glyph of the page outside the group, none)
+    const wide = located(content, [[5, 0, 99, 695, 153, 710]], new Map([[0, YELLOW]]), { els: RED })
+    expect(wide.spanBoxes).toBeUndefined()
+    expect(wide.textBoxes).not.toContainEqual([1, 0])
+  })
+})
+
+describe('a group holding an element: its anchors are its letters and its elements, and what its elements paint is its own', () => {
+  // ("(xy word)": "(" glyph 5, the formula "xy" 6..7, the word 9..12, ")" 13, x 102..156)
+  const LINE2 = 'In a (xy word) here'
+  const XY: [number, number][] = [
+    [6, 1],
+    [7, 1],
+  ]
+  const formula: Piece = { t: 'el', id: '1', kind: 'math', src: '$xy$' }
+  const group = (content: Piece[]): Piece[] => [
+    text('In a '),
+    { t: 'span', id: '0', style: 'colour', open: '\\colorbox{yellow}{', close: '}', content },
+    text(' here'),
+  ]
+  const FILL = { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }
+  it('a formula at the group’s edge, a parenthesis past it (`\\colorbox{…}{($x$ word)}`): the parenthesis is the group’s', () => {
+    const mem = located(
+      group([text('('), formula, text(' word)')]),
+      [[5, 0, 99, 695, 159, 710]],
+      new Map([[0, YELLOW]]),
+      {
+        els: XY,
+        line: LINE2,
+      },
+    )
+    expect(mem.spanBoxes).toEqual([['0', FILL]])
+    expect(mem.textBoxes).toContainEqual([1, 0])
+  })
+  it('a group of a formula alone in parentheses (`\\colorbox{…}{($x$)}`): read from its formula, its parentheses its own', () => {
+    const mem = located(group([text('('), formula, text(')')]), [[5, 0, 99, 695, 129, 710]], new Map([[0, YELLOW]]), {
+      els: XY,
+      line: 'In a (xy) here',
+    })
+    expect(mem.spanBoxes).toEqual([['0', FILL]])
+  })
+  it('a rule its formula paints (an overbar, the element’s): no veto of the box, the rule still the element’s', () => {
+    // ("xy word": the formula 5..6 under its bar, x 102..114, the word 8..11, to x 144)
+    const mem = located(
+      group([formula, text(' word')]),
+      [
+        [5, 0, 99, 695, 147, 710],
+        [5, 0, 102, 708, 114, 708.4],
+      ],
+      new Map([
+        [0, YELLOW],
+        [1, 0x000000],
+      ]),
+      {
+        els: [
+          [5, 1],
+          [6, 1],
+        ],
+        elBoxes: [[1, 1]],
+        held: [0],
+        line: 'In a xy word here',
+      },
+    )
+    // (the bar is the formula's ink, its top 708.4: the room over the group's ink to the fill's top 1.6)
+    expect(mem.spanBoxes).toEqual([['0', { ...FILL, pad: [1.6, 3] }]])
+    expect([...mem.elBoxes.values()].flat()).toContainEqual([1, 1])
   })
 })

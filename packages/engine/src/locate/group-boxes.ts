@@ -6,6 +6,12 @@
 // it stood where TeX set it, over other translated words. A box is stated with its group (SpanAt.box) and claimed with the
 // unit's text (Member.textBoxes: erased with it, drawn again round its translation by the typesetter) only where it is the
 // group's beyond doubt, read off A's ink alone:
+// - the group's glyphs are its text's (its letters as aligned, group-style.ts groupLettersOf, with their edges) and its
+//   elements' that locate states drawn anew on one line (El.ink: one segment, no `keep`), each at that extent on that line's
+//   baseline: TeX's box is an `\hbox` of the group's content, a formula as much as a word, so a group of a formula alone
+//   (`\colorbox{…}{$k$}`) is read by the formula's extent, one of a formula and a word from the formula's start to the word's
+//   end. Before, a formula was no glyph of the group's: the first group had none, the second a box holding a glyph not its
+//   own, and either box stayed where TeX set it, under the laid line's other words;
 // - the group's glyphs stand on one line of one page, and the unit has text outside the group (a box round the unit's whole
 //   text is its frame, frames.ts, and stays the page's as before); not in a table's cell (a `\cellcolor` and the table's rules
 //   cannot be told from a group's box by the ink: geometry.ts reads none there);
@@ -24,6 +30,9 @@
 //   no rule. Only rules that can be a side of a box round the group's text are compared, each side looked up by its position;
 // - the box holds every glyph of the group (its advance box along its baseline, its ink's band) and no other glyph of the page
 //   (by its ink's middle);
+//   Its anchors are its letters and those elements alike: its edges (a parenthesis round a formula, `($x$)`) read from the
+//   first and the last of either (group-rules.ts distinctGroups), and what such an element paints (an overbar, a fraction's
+//   bar, drawn again with its element) the group's;
 // - nothing else painted between the glyph before the group and the glyph after it (an annotation aside) within a rule's width
 //   of the box: what the reading does not read as the box's (a dashed frame, a rounded one, a shadow) would stand round
 //   nothing once the box is drawn round the translation. A ground the box stands on (a fill of a known colour holding it whole,
@@ -72,20 +81,24 @@ type Rule = { b: number; r: Rect; level: boolean; t: number; colour: number }
 
 /**
  * Each group's box (GroupBox) by its open piece id, with the page's boxes it is painted with (their indices on its page), where
- * the module's rule reads one. `groups`, each group's glyphs (positions in `glyphs`, the member's text glyphs in stream order:
- * group-style.ts groupLettersOf); `edges`, each group's characters at either end its letters are not (group-rules.ts
- * groupEdgesOf); `pageOf`, what the reading reads of an A page (1-based)
+ * the module's rule reads one. `glyphs`, the member's text glyphs and its groups' elements' (each at its element's extent on
+ * its line's baseline) in stream order; `groups`, each group's letters (positions in `glyphs`: group-style.ts groupLettersOf);
+ * `els`, each group's elements' glyphs (positions in `glyphs`), any depth inside it; `edges`, each group's characters at
+ * either end its anchors are not (group-rules.ts groupEdgesOf); `pageOf`, what the reading reads of an A page (1-based);
+ * `elPaint`, the boxes those elements own ([page, index]: an overbar, a fraction's bar), the group's as its elements are
  */
 export function groupBoxesOf(
   groups: ReadonlyMap<string, readonly number[]>,
   glyphs: readonly BoxGlyph[],
   edges: ReadonlyMap<string, GroupEdges>,
   pageOf: (page: number) => BoxPage | null,
+  els: ReadonlyMap<string, readonly number[]> = new Map(),
+  elPaint: ReadonlyMap<string, readonly (readonly [number, number])[]> = new Map(),
 ): [id: string, box: GroupBox, page: number, boxes: number[]][] {
   const out: [string, GroupBox, number, number[]][] = []
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
   // (a group whose glyphs are those of a group before it, read once: group-rules.ts distinctGroups)
-  for (const [id, all] of distinctGroups(groups, glyphs, edges)) {
+  for (const [id, all] of distinctGroups(groups, glyphs, edges, els)) {
     const own = [...all].filter(shown).sort((a, b) => a - b)
     if (!own.length) continue
     // ---- its glyphs on one line of one page, and text of the unit's outside it
@@ -291,9 +304,11 @@ export function groupBoxesOf(
       r[2] >= outer[2] &&
       r[3] >= outer[3] &&
       Math.max(outer[0] - r[0], outer[1] - r[1], r[2] - outer[2], r[3] - outer[3]) > thin
+    // (what an element of the group paints is the group's: drawn again with its element, no veto)
+    const inner = new Set((elPaint.get(id) ?? []).filter(([p]) => p === g0.page).map(([, b]) => b))
     let alone = true
     for (let b = round[0]; b < round[1] && alone; b++) {
-      if ((pg.kinds[b] as number) === -1 || claimed.includes(b)) continue
+      if ((pg.kinds[b] as number) === -1 || claimed.includes(b) || inner.has(b)) continue
       const r = boxOf(b)
       if (near2(r) && !ground(b, r) && !holdsOther(r)) alone = false
     }

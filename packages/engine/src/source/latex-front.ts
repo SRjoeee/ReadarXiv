@@ -276,6 +276,8 @@ type Macro = {
   /** the parameter its body hands to a note command (isNoteCommand) and sets nowhere else, where it sets no prose: the call's
    *  argument is that note's text, a unit of its own as the direct call's (noteUnit), `by` the command */
   note?: { n: number; by: string }
+  /** its body defined where a group gives `_` or `^` another code (scriptlessIn): read with no script test */
+  scriptless?: true
 }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
@@ -1131,9 +1133,10 @@ const isLineEnv = (env: string, lineEnvs: ReadonlySet<string> | null | undefined
 /** whether the line `at` stands on holds, before it, the \\begin or the \\end of an environment read by lines: nothing
  *  of ours goes there (LINE_ENVS) */
 const lineBound = (text: string, at: number, lineEnvs: ReadonlySet<string> | null | undefined) => {
-  const from = text.lastIndexOf('\n', at - 1) + 1
+  const from = text.lastIndexOf('\n', at - 1) + 1,
+    comment = commentsIn(text)
   for (const m of text.slice(from, at).matchAll(/\\(?:begin|end)\s*\{([^}]+)\}/g))
-    if (isLineEnv(m[1]!.trim(), lineEnvs) && !inComment(text, from + m.index)) return true
+    if (isLineEnv(m[1]!.trim(), lineEnvs) && comment(from + m.index) < 0) return true
   return false
 }
 /** the text accents: ot1enc.def's and t1enc.def's \\DeclareTextAccent \\', \\`, \\", \\^, \\~, \\=, \\., \\u, \\v, \\H, \\r and
@@ -1822,7 +1825,8 @@ function bodyPercents(
     depth = 0,
     bracket = 0,
     conds = 0
-  const envs: string[] = []
+  const envs: string[] = [],
+    comment = commentsIn(text)
   for (let i = 0; i < n; i++) {
     const c = text[i]
     if (c === '%') {
@@ -1912,7 +1916,14 @@ function bodyPercents(
     // (a command TeX does not run but prints, shows, compares or defines, the operand of the one before it — `\\string\\url`,
     // `\\meaning\\href`, `\\noexpand\\url`: tailOf's operands, OPERAND_OF and SECOND_OPERAND_OF —, reads no address: what follows
     // it is a group, its `%` a comment)
-    if (!URL_READERS.has(name) || bracket > 0 || conds > 0 || envs.length || defined?.has(name) || operandAt(text, at))
+    if (
+      !URL_READERS.has(name) ||
+      bracket > 0 ||
+      conds > 0 ||
+      envs.length ||
+      defined?.has(name) ||
+      operandAt(text, at, comment)
+    )
       continue
     const r = literalAddress(text, end, name, out)
     if (!r) continue
@@ -2083,7 +2094,7 @@ function argumentSet(def: Macro | BibDef) {
     opt = !!def.opt && def.params > 0
   const sel = selectsArgument(def.params, body)
   if (sel) return { of: sel.of, arg: sel.arg, opt: opt && sel.of === def.params }
-  const use = throughBoxes(paramUse(body, 0, body.length))
+  const use = underCodes('scriptless' in def && def.scriptless, () => throughBoxes(paramUse(body, 0, body.length)))
   const text = [...use.text].filter((n) => n <= def.params && !use.other.has(n) && !(opt && n === 1))
   return text.length === 1 ? { of: def.params, arg: text[0]!, opt } : null
 }
@@ -2234,9 +2245,10 @@ let ownJudged = new Map<string, boolean>()
  *  among them), each read as OwnDefinition; a comment's none */
 function ownDefinitionsOf(texts: readonly string[]): Map<string, OwnDefinition[]> {
   const out = new Map<string, OwnDefinition[]>()
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(ANY_DEFINITION)) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const name = m[1]!,
         definer = /^\\([A-Za-z]+)/.exec(m[0])![1]!
       let k = skipSpaces(t, m.index + m[0].length)
@@ -2263,6 +2275,7 @@ function ownDefinitionsOf(texts: readonly string[]): Map<string, OwnDefinition[]
       }
       ;(out.get(name) ?? out.set(name, []).get(name)!).push(d)
     }
+  }
   return out
 }
 /**
@@ -2381,10 +2394,11 @@ function endOfEnv(s: string, i: number, name: string): [number, number] {
   re.lastIndex = i
   let depth = 1,
     m: RegExpExecArray | null
+  const comment = commentsIn(s)
   // biome-ignore lint/suspicious/noAssignInExpressions: as written
   while ((m = re.exec(s))) {
     // a match inside a comment does not count (one after `\\%` too: a line break, then the comment)
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     if (m[1] === 'begin') depth++
     else if (--depth === 0) return [m.index, m.index + m[0].length]
   }
@@ -2643,6 +2657,140 @@ function readOnParams(s: string, e: number, to: number, use: ParamUse) {
     } else if (s[k] === '#' && /\d/.test(s[k + 1] ?? '')) use.other.add(Number(s[++k]))
   }
 }
+/** whether TeX reads `_` and `^` as scripts in the paper read (scriptsOf), for the time a project is read; else true */
+let scripts = true
+/** whether the paper keeps `_` and `^` TeX's scripts: not where it loads the underscore package (which makes `_` a character
+ *  in text) or gives either another category code (changesScripts) */
+function scriptsOf(texts: readonly string[], packages: KeySet<string>): boolean {
+  return !packages.has('underscore') && !texts.some(changesScripts)
+}
+/** a \\catcode of `_` or `^` given a value: by its character (`\\catcode\`\\_`, not `^^M`'s: a character TeX names by `^^`)
+ *  or its code (95, 94, "5F, "5E, '137, '136), then the value, a number or `\\active` (a \\catcode with neither after it is a
+ *  code read, `\\chardef\\x=\\catcode94`) */
+const CATCODE_SCRIPT =
+  /\\catcode\s*(?:`\\?([_^])(?!\^)|(95|94|"5[EF]|'13[67])(?!\d))\s*(?:=\s*)?(\d+|\\active(?![A-Za-z@]))/g
+/** whether a file gives `_` or `^` another category code than its script's (8, 7) where the rest of the paper reads it: at
+ *  its top level, a code given inside a group (braces, `\\begingroup`, `\\bgroup`) being that group's (REVTeX's URL sanitizer
+ *  in a paper's .bbl, `\\catcode \`\\_12` for the link alone; hyperref's own in a class); natbib's `\\catcode\`\\_=8` sets the
+ *  code it has. One under `\\global` inside a group is the group's too, a limit: TeX runs a definition's body only when it is
+ *  called, so `{\\global\\catcode\`\\_=12 }` is not told from the same in a `\\def` or `\\newcommand` body without running
+ *  TeX. Read as the paper's, a macro never called turned the scripts off and a wrapper's math argument was prose; read as the
+ *  group's, a wrapper's prose argument stays one placeholder (missing, never wrong) */
+function changesScripts(text: string): boolean {
+  const t = uncommented(text)
+  for (const m of t.matchAll(CATCODE_SCRIPT)) {
+    const under = m[1] ? m[1] === '_' : /^(?:95|"5F|'137)$/.test(m[2] ?? '')
+    const code = m[3]!.startsWith('\\') ? 13 : Number(m[3])
+    if (code === (under ? 8 : 7)) continue
+    if (groupsAt(t, m.index) > 0) continue
+    return true
+  }
+  return false
+}
+/** how many groups are open at s[k], from the text's start: braces (an escaped one none), `\\begingroup`, `\\bgroup` */
+function groupsAt(s: string, k: number): number {
+  let d = 0
+  for (let i = 0; i < k; i++) {
+    const c = s[i]
+    if (c === '{') d++
+    else if (c === '}') d = Math.max(0, d - 1)
+    else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'begingroup' || name === 'bgroup') d++
+      else if (name === 'endgroup' || name === 'egroup') d = Math.max(0, d - 1)
+      i = end - 1
+    }
+  }
+  return d
+}
+/** whether a script, `_` or `^`, follows at s[k] (white space before it skipped, a space TeX's notation names too): what stands
+ *  right before it is its base, set in math (where the paper keeps them scripts) */
+function scriptAt(s: string, k: number, to: number): boolean {
+  if (!scripts) return false
+  for (let j = skipSpaces(s, k); j < to; ) {
+    const [c, n] = texChar(s, j)
+    if (n === 1 || !/\s/.test(c)) return c === '_' || c === '^'
+    j = skipSpaces(s, j + n)
+  }
+  return false
+}
+/** the character TeX reads at s[j] and the length of its source: TeX's notation `^^` and two lowercase hex digits (`^^20`, a
+ *  space; `^^5f`, `_`) or `^^` and a character under 0x80 (its code xor 0x40: `^^M`), read before any token is, else s[j] */
+function texChar(s: string, j: number): [string, number] {
+  if (s[j] === '^' && s[j + 1] === '^' && j + 2 < s.length) {
+    if (/^[0-9a-f]{2}/.test(s.slice(j + 2, j + 4)))
+      return [String.fromCharCode(Number.parseInt(s.slice(j + 2, j + 4), 16)), 4]
+    const c = s.charCodeAt(j + 2)
+    if (c < 0x80) return [String.fromCharCode(c ^ 0x40), 3]
+  }
+  return [s[j] ?? '', 1]
+}
+/** past the end of the innermost group open at s[k] (its `}`, `\\endgroup` or `\\egroup`; comments out), or -1 where none
+ *  closes it (s[k] at the top level) */
+function groupEnd(s: string, k: number): number {
+  let d = 0
+  for (let i = k; i < s.length; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '{') d++
+    else if (c === '}' && d-- === 0) return i + 1
+    else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'begingroup' || name === 'bgroup') d++
+      else if ((name === 'endgroup' || name === 'egroup') && d-- === 0) return end
+      i = end - 1
+    }
+  }
+  return -1
+}
+/** where a group gives `_` or `^` another code than its script's, in a file's text: from that \\catcode to the group's end. A
+ *  body defined there TeX reads under that code, its `_` a character (`{\\catcode95=12 \\gdef\\plain#1{\\textbf{#1}_}}`), and is
+ *  read with no script test (scriptless): the code a group gives is that group's (changesScripts), and its bodies' */
+function scriptlessIn(t: string): [number, number][] {
+  const out: [number, number][] = []
+  const comment = commentsIn(t)
+  for (const m of t.matchAll(CATCODE_SCRIPT)) {
+    const under = m[1] ? m[1] === '_' : /^(?:95|"5F|'137)$/.test(m[2] ?? '')
+    const code = m[3]!.startsWith('\\') ? 13 : Number(m[3])
+    if (code === (under ? 8 : 7) || comment(m.index) >= 0) continue
+    const e = groupEnd(t, m.index)
+    if (e > 0) out.push([m.index, e])
+  }
+  return out
+}
+/** what `read` gives with the script test off where `off` says a body was defined under another code (scriptlessIn) */
+function underCodes<T>(off: boolean | undefined, read: () => T): T {
+  if (!off || !scripts) return read()
+  scripts = false
+  try {
+    return read()
+  } finally {
+    scripts = true
+  }
+}
+/** past the `\\right` that closes a `\\left` whose name ends at `from`, and its delimiter (a `\\left` inside it closed first;
+ *  groups passed over whole, comments out), or `to` where none does before it */
+function rightOf(s: string, from: number, to: number): number {
+  let open = 0
+  for (let i = from; i < to; i++) {
+    const c = s[i]
+    if (c === '%') i = skipComment(s, i)
+    else if (c === '{') {
+      const e = matchGroup(s, i)
+      if (e < 0 || e > to) return to
+      i = e - 1
+    } else if (c === '\\') {
+      const { name, end } = commandAt(s, i)
+      if (name === 'left') open++
+      else if (name === 'right' && open-- === 0) {
+        const k = skipSpaces(s, end)
+        return Math.min(to, s[k] === '\\' ? commandAt(s, k).end : k + 1)
+      }
+      i = end - 1
+    }
+  }
+  return to
+}
 /**
  * Where a macro body sets its parameters: `text` those it typesets as prose — bare, in a group, in \\textbf and the
  * like, in the content of a box — and `other` those it hands to anything else: \\label, \\ref, a width, math. What it puts
@@ -2666,7 +2814,8 @@ function paramUse(
     if (c === '#') {
       if (/\d/.test(s[i + 1] ?? '')) {
         const n = Number(s[i + 1])
-        if (textual) {
+        // (a script's base, `#1^{\\!*}`: set in math)
+        if (textual && !scriptAt(s, i + 2, to)) {
           use.text.add(n)
           ;(storing ? use.stored : use.typeset).add(n)
         } else use.other.add(n)
@@ -2690,8 +2839,34 @@ function paramUse(
         i++
         continue
       }
-      paramUse(s, i + 1, e - 1, textual, use, storing)
+      paramUse(s, i + 1, e - 1, textual && !scriptAt(s, e, to), use, storing)
       i = e
+      continue
+    }
+    // (a script's operand, the group or token right after `_` or `^`, a command with the arguments it takes: set in math)
+    if ((c === '_' || c === '^') && scripts) {
+      // (TeX's notation of another character, `^^20`, is that character: no script)
+      const [ch, n] = texChar(s, i)
+      if (ch !== '_' && ch !== '^') {
+        i += n
+        continue
+      }
+      const k = skipSpaces(s, i + n)
+      const op = s[k] === '\\' ? commandAt(s, k) : null
+      const e =
+        s[k] === '{'
+          ? matchGroup(s, k)
+          : s[k] === '#' && /\d/.test(s[k + 1] ?? '')
+            ? k + 2
+            : op
+              ? takesNone(op.name)
+                ? op.end
+                : commandArgs(s, op.end, op.name, to).end
+              : k + 1
+      if (e > k && e <= to) {
+        paramUse(s, k, e, false, use, storing)
+        i = e
+      } else i++
       continue
     }
     if (c !== '\\') {
@@ -2699,6 +2874,13 @@ function paramUse(
       continue
     }
     const { name, end } = commandAt(s, i)
+    // (TeX's `\left … \right`, a `\middle` among them: set only in math, its delimiters and all between)
+    if (name === 'left') {
+      const e = rightOf(s, end, to)
+      paramUse(s, end, e, false, use, storing)
+      i = e
+      continue
+    }
     // (a body's parameter is its call's text only where TeX sets it so on every run (PDF-READER §18.73): in a conditional, one
     // every branch sets alike (mergeBranches), its test's operands handed to the test; anything else of a conditional's, of a
     // test that takes its branches as arguments (no \fi: to its group's end) and of a loop's body (set as often as it runs) no
@@ -2775,6 +2957,24 @@ function paramUse(
         continue
       }
     }
+    // (a call of a paper macro whose prose arguments handProse knows: the arguments TeX takes for it, as the walk reads its call
+    // (macroArgs), each of its prose parameters' set as the callee sets it, the optional one and the others handed elsewhere.
+    // Not where a parameter is an argument without braces, `\\hlbox{red}#1`: macroArgs takes its `#` alone, as no call has one)
+    const callee = handed?.get(name)
+    const call = callee && macroArgs(s, end, callee, to)
+    if (callee && call && !call.reqs.some((r) => !r.group && s[r.start] === '#')) {
+      const o = skipSpaces(s, end),
+        oe = callee.opt && s[o] === '[' ? matchGroup(s, o, '[', ']') : -1
+      if (oe > 0) paramUse(s, o + 1, oe - 1, false, use, storing)
+      // (its last argument, where a script follows the call, the script's base: set in math, as a command's is below)
+      const based = scriptAt(s, call.end, to) ? call.reqs.length - 1 : -1
+      call.reqs.forEach((r, j) => {
+        const set = textual && j !== based && callee.slots.includes(j + 1 + (callee.opt ? 1 : 0))
+        paramUse(s, r.group ? r.start + 1 : r.start, r.group ? r.end - 1 : r.end, set, use, storing)
+      })
+      i = call.end
+      continue
+    }
     const { args, end: e, known } = commandArgs(s, end, name)
     const reqs = args.filter((a) => a.kind === 'req')
     // typeset as prose: the text of a font command or a box, of a caption or a footnote (2608.06007's
@@ -2796,7 +2996,13 @@ function paramUse(
     // (a note command's text is the note's, a unit of its own where the call stands as the direct call's: no prose of the body's,
     // but its `note`, the companion of §18.73's reading of a command by its definition)
     const noteArg = isNoteCommand(name) ? (name === 'footnotetext' ? reqs.at(-1) : reqs[0]) : undefined
+    // (the call's last group, where a script follows it, is the script's base: `\\ps{#1}_{\\rho}`, set in math)
+    const based = args.at(-1)?.end === e && scriptAt(s, e, to) ? args.at(-1) : undefined
     for (const a of args) {
+      if (a === based) {
+        paramUse(s, a.start + 1, a.end - 1, false, use, storing)
+        continue
+      }
       if (a === noteArg && textual && !stored) {
         const inner = throughBoxes(paramUse(s, a.start + 1, a.end - 1, true, freshUse(), storing))
         for (const n of inner.text) use.note.set(n, name)
@@ -2837,14 +3043,23 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
   const several = new Map<string, Set<string>>()
   const saw = (name: string, proses: number[] | null) =>
     several.set(name, (several.get(name) ?? new Set()).add(proses ? proses.join() : ''))
+  // (how many definitions the files make of each name, in any form (ANY_DEFINITION: \\let and the document commands among
+  // them, `\\let\\inner\\label` after `\\newcommand\\inner[1]{\\textbf{#1}}` a second), and where the last of one of a parameter
+  // stands in one of the paper's own .tex files, its body to be read again by handProse)
+  const defined = new Map<string, number>()
+  const again = new Map<string, Again>()
   const re =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d\s*)*)(?=\{))/g
-  for (const { file, text: t } of files)
+  for (const { file, text: t } of files) {
+    const comment = commentsIn(t),
+      codes = scriptlessIn(t)
+    // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
+    for (const m of t.matchAll(ANY_DEFINITION))
+      if (comment(m.index) < 0 && !inOwnCall(t, m.index, m[1]!)) defined.set(m[1]!, (defined.get(m[1]!) ?? 0) + 1)
     for (const m of t.matchAll(re)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
-      // (one inside its own call's argument is local to that call: CVPR's \\twocolumn[{\\renewcommand\\twocolumn…}])
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       // \\providecommand defines nothing a definition before it made (2608.16190's \\def\\cpanauthor{…} and its fallback)
       if (m[1] === 'providecommand' && out.has(name)) continue
       // nor is a fallback a package the paper loads overrides (arg-roles.ts overriddenFallback: llncs.cls'
@@ -2869,54 +3084,29 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
         saw(name, null)
         continue
       }
-      const use = throughBoxes(paramUse(t, k + 1, e - 1))
-      // (a parameter it hands to a note command and sets nowhere else where it stands (stored by a definition too, as a class's
-      // corresponding author is) is that note's text: no prose of the call's, and where it is the body's one such parameter and
-      // the body sets no prose, the call's note, isNoteCommand; beside prose, the call one placeholder, as a body of two prose
-      // parameters was)
-      const notes = [...use.note.keys()].filter(
-        (n) => n <= params && !use.other.has(n) && !use.typeset.has(n) && !(opt && n === 1),
-      )
-      const texts = [...use.text].filter(
-        (n) => n <= params && !use.other.has(n) && !notes.includes(n) && !(opt && n === 1),
-      )
-      const prose = notes.length ? [] : texts
-      const note = notes.length === 1 && !texts.length ? { n: notes[0]!, by: use.note.get(notes[0]!)! } : null
-      // one that only stores its prose (\\def\\@copyrightclause{#1}: ceurart's, set on the first page and in the PDF's
-      // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
-      // marked where it was called, left a translation's leading on every page after it)
-      const p0 = prose.length === 1 ? prose[0] : undefined
       // (several: a \\def whose parameter text is more than its parameters delimits them, TeX's reading of a call another than
       // its groups': none)
-      // (and only where the unit tells all the body sets beside them: besideParams)
-      const listed =
-        prose.length > 1 && !prose.some((n) => use.stored.has(n)) && (m[1] || /^(?:#\d)*$/.test(m[6]!))
-          ? severalProse(t.slice(k + 1, e - 1), prose)
-          : null
-      const beside = listed && besideParams(t.slice(k + 1, e - 1), listed)
-      const proses = beside ? listed : null
+      const scriptless = codes.some(([a, b]) => a < m.index && m.index < b),
+        plain = !!m[1] || /^(?:#\d)*$/.test(m[6]!)
+      const read = underCodes(scriptless, () => proseRead(t, k, e, params, opt, plain))
       const then = params ? tailOf(t.slice(k + 1, e - 1)) : null
-      saw(name, proses)
+      saw(name, read.several?.proses ?? null)
       out.set(name, {
         params,
         opt,
-        prose: p0,
+        prose: read.prose,
         def: t.slice(k + 1, e - 1),
         defFile: file,
-        ...(p0 && use.stored.has(p0) && !use.typeset.has(p0) ? { stores: true } : {}),
+        ...(read.stores ? { stores: true } : {}),
         ...(params ? {} : { body: { file, start: k + 1, end: e - 1 } }),
         ...(then ? { then } : {}),
-        ...(proses && beside
-          ? {
-              proses,
-              ...breaksBetween(t.slice(k + 1, e - 1), proses),
-              spaceBetween: beside.spaceBetween,
-              ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
-            }
-          : {}),
-        ...(note ? { note } : {}),
+        ...read.several,
+        ...(read.note ? { note: read.note } : {}),
+        ...(scriptless ? { scriptless: true as const } : {}),
       })
+      if (params && /\.tex$/i.test(file)) again.set(name, { t, k, e, plain, scriptless })
     }
+  }
   for (const [name, m] of out)
     if (m.proses && several.get(name)!.size > 1) {
       delete m.proses
@@ -2925,6 +3115,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.spaceBetween
       delete m.spaceEdge
     }
+  handProse(out, again, defined)
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
   resolveParEnds(
@@ -2937,6 +3128,218 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
     scan,
   )
   return out
+}
+/** a definition's body in its file (`t`, the brace that opens it at `k`, past the one that closes it `e`), and whether its
+ *  parameters are its groups' (`plain`: a \\newcommand's, a \\def of undelimited parameters), for handProse to read again */
+type Again = { t: string; k: number; e: number; plain: boolean; scriptless: boolean }
+/**
+ * What a definition's body sets as prose (paperMacros): the one parameter (`prose`) or the several (`several`, severalProse and
+ * besideParams, with what the body sets between them), whether it only stores it (`stores`), the note it hands one to (`note`)
+ */
+function proseRead(t: string, k: number, e: number, params: number, opt: boolean, plain: boolean) {
+  const use = throughBoxes(paramUse(t, k + 1, e - 1))
+  // (a parameter it hands to a note command and sets nowhere else where it stands (stored by a definition too, as a class's
+  // corresponding author is) is that note's text: no prose of the call's, and where it is the body's one such parameter and
+  // the body sets no prose, the call's note, isNoteCommand; beside prose, the call one placeholder, as a body of two prose
+  // parameters was)
+  const notes = [...use.note.keys()].filter(
+    (n) => n <= params && !use.other.has(n) && !use.typeset.has(n) && !(opt && n === 1),
+  )
+  const texts = [...use.text].filter((n) => n <= params && !use.other.has(n) && !notes.includes(n) && !(opt && n === 1))
+  const prose = notes.length ? [] : texts
+  const note = notes.length === 1 && !texts.length ? { n: notes[0]!, by: use.note.get(notes[0]!)! } : null
+  // one that only stores its prose (\\def\\@copyrightclause{#1}: ceurart's, set on the first page and in the PDF's
+  // metadata) has it set elsewhere, perhaps more than once: a front unit, with no mark (2608.12096's \\conference,
+  // marked where it was called, left a translation's leading on every page after it)
+  const p0 = prose.length === 1 ? prose[0] : undefined
+  // (several only where the unit tells all the body sets beside them: besideParams)
+  const listed =
+    prose.length > 1 && !prose.some((n) => use.stored.has(n)) && plain
+      ? severalProse(t.slice(k + 1, e - 1), prose)
+      : null
+  const beside = listed && besideParams(t.slice(k + 1, e - 1), listed)
+  return {
+    prose: p0,
+    stores: !!p0 && use.stored.has(p0) && !use.typeset.has(p0),
+    several:
+      listed && beside
+        ? {
+            proses: listed,
+            ...breaksBetween(t.slice(k + 1, e - 1), listed),
+            spaceBetween: beside.spaceBetween,
+            ...(beside.spaceEdge.some(Boolean) ? { spaceEdge: beside.spaceEdge } : {}),
+          }
+        : null,
+    note,
+  }
+}
+/** the prose arguments of the paper's macros while handProse reads a body again (paramUse): a call of one sets the parameters
+ *  its prose arguments hold as prose, those of its other arguments handed elsewhere; else null */
+let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly number[] }> | null = null
+/**
+ * A parameter a paper's macro hands to another paper macro's prose argument (its `prose`, one of its `proses`) is prose, as one
+ * it sets in \\textbf is (PDF-READER §18.73): 2608.03272v1's `\\hlExtract{#1}` = `\\hlbox{ExtractFill}{#1}`, \\hlbox setting its
+ * second in a \\colorbox, made each of its run-in headings, \\subsubsection{\\textcolor{…}{\\hlExtract{\\textbf{MAMA}}}}, one
+ * placeholder and no unit, and its terms in a paragraph no words of it. A body is read so only where it is one of the paper's own
+ * .tex files' (`again`) and the name's only definition (`defined`), its reading by its own body none of its parameters prose: a
+ * style or class file's macros are its typesetting machinery, whose arguments have rules of their own (an author block's
+ * places), and a macro defined more than once keeps the rule of several definitions. A call inside a formula is the formula's
+ * (the walk's), and a body's call inside one hands nothing (paramUse reads a formula's parameters as no text).
+ * A parameter is handed only through a callee whose reading of the call is known whole (`hand`): a name the files define once,
+ * whatever file, in any form (`defined`: ANY_DEFINITION, a \\let among them; which of two definitions a call meets is not read
+ * here: `\\inner` = `\\label{#1}` redefined later as `\\textbf{#1}`, or `\\inner` = `\\textbf{#1}` given `\\let\\inner\\label`
+ * later, made a wrapper's label key text), whose body sets nothing of its own beside its prose (setsOnlyProse), and that sets
+ * its prose where its call stands (none it stores). A wrapper's call is a pair round its argument, which sets that argument
+ * alone, so a callee's own word or mark would be lost through it: a call of `\\nb` = `Notebook~#1` is read with its word (by
+ * expandedText), one of `\\wnb` = `\\nb{#1}` would set "six" alone; `\\inner` = `(#1)` sets "(alpha)", `\\wrap` = `\\inner{#1}`
+ * would set "beta" alone. A wrapper keeps what it gains only where its own body, its callees' calls read so, sets nothing
+ * beside it either (`(\\hlY{#1})`'s parentheses): else it keeps its reading by its own body, one placeholder. A body is read
+ * once, after every body it calls (dependencies first): its reading the same whatever the depth of its callees, the rule of
+ * several applied to the whole. A body that calls itself, through others or not (a cycle: two macros handing their parameter
+ * to each other, neither setting it), is read no more: none
+ */
+function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, defined: ReadonlyMap<string, number>) {
+  const open = new Map(
+    [...again].filter(([name]) => {
+      const m = out.get(name)
+      return defined.get(name) === 1 && m && !m.prose && !m.proses && !m.note
+    }),
+  )
+  const slots = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
+  // (whether a macro is a callee a parameter is handed through, its body read through `through`: none for a body whose
+  // reading is its own, so that no order of the paper's macros changes it; the callees admitted before it for a wrapper's)
+  const hand = (name: string, m: Macro, through: NonNullable<typeof handed>) => {
+    const p = m.proses ?? (m.prose && !m.stores ? [m.prose] : [])
+    if (!p.length || defined.get(name) !== 1 || !setsOnlyProse(m.def, p, through, defined)) return false
+    slots.set(name, { params: m.params, opt: m.opt, slots: p })
+    return true
+  }
+  const none = new Map<string, { params: number; opt: boolean; slots: readonly number[] }>()
+  for (const [name, m] of out) hand(name, m, none)
+  // (a body's callees among the bodies read: every name it writes, more than the calls paramUse meets, so that a cycle is
+  // found wherever one may stand)
+  const state = new Map<string, 'wait' | 'done'>(),
+    cycle = new Set<string>(),
+    stack: string[] = []
+  const settle = (name: string, d: Again) => {
+    state.set(name, 'wait')
+    stack.push(name)
+    for (const [, c] of uncommented(d.t.slice(d.k + 1, d.e - 1)).matchAll(/\\([A-Za-z@]+)/g)) {
+      const callee = open.get(c!)
+      if (!callee) continue
+      const s = state.get(c!)
+      if (s === 'wait') for (let j = stack.indexOf(c!); j < stack.length; j++) cycle.add(stack[j]!)
+      else if (!s) settle(c!, callee)
+    }
+    stack.pop()
+    state.set(name, 'done')
+    if (cycle.has(name)) return
+    const m = out.get(name)!
+    handed = slots
+    let read: ReturnType<typeof proseRead>
+    try {
+      read = underCodes(d.scriptless, () => proseRead(d.t, d.k, d.e, m.params, m.opt, d.plain))
+    } finally {
+      handed = null
+    }
+    if (read.prose === undefined && !read.several) return
+    const got: Macro = { ...m, prose: read.prose, ...(read.stores ? { stores: true } : {}), ...read.several }
+    if (hand(name, got, slots)) out.set(name, got)
+  }
+  for (const [name, d] of open) if (!state.has(name)) settle(name, d)
+}
+/** the commands besides the kernel's face commands (INLINE_TEXT) that set nothing of their own beside their text (setsOnlyProse):
+ *  latex.ltx's \\mbox (a box of nothing but it), \\fbox and \\framebox (a frame round it), color.sty's \\color and \\textcolor
+ *  (its colour), \\colorbox and \\fcolorbox (a fill behind it), the pair round a call stating each (a fill and a frame read off
+ *  the ink, locate/group-boxes.ts); latex.ltx's \\setlength and \\addtolength (a length's assignment, no node) */
+const NOTHING_BESIDE = new Set([
+  'mbox',
+  'fbox',
+  'framebox',
+  'color',
+  'textcolor',
+  'colorbox',
+  'fcolorbox',
+  'setlength',
+  'addtolength',
+])
+/**
+ * Whether a macro's body sets nothing of its own beside its prose parameters (`p`): handProse's test of a callee a parameter is
+ * handed through, and of the wrapper read so (PDF-READER §18.73). Such a body's call is a pair round its argument, the
+ * argument's text, and a style, a colour, a fill or a frame the pair states. Read as TeX tokenizes the body (its comments out
+ * with their line's end, texUncommented; the white space after a control word none): each prose parameter stands once, where
+ * the body sets it as text, and every other token is
+ * - a group's brace;
+ * - a command of INLINE_TEXT or NOTHING_BESIDE, as the role table reads its arguments (arg-roles.ts): its text (a face
+ *   command's one argument, a text or a content one) read by this rule, the others (a colour's name, a width, a length) no text;
+ * - what sets nothing: a declaration of the font, its size or the paragraph's shape (DECLARATION_WORDS), \\protect
+ *   (PREFIX_WORDS), TeX's \\relax, a control symbol of no space (INK_FREE_SYMBOLS but SPACE_SYMBOLS: \\@, \\/, \\-);
+ * - a call of a macro this test admitted (`through`): its prose arguments read by this rule, braced, its others no text (its
+ *   body sets none of them).
+ * Anything else is a character, a space or a break of the body's own, which the pair would not set: a word, a punctuation
+ * mark, a digit, white space or a tie, a formula, a control symbol of space, any other command (a note, a citation,
+ * \\xspace, a definition, a conditional, an environment), another of the paper's macros, a parameter that is no prose one:
+ * false
+ */
+function setsOnlyProse(
+  def: string,
+  p: readonly number[],
+  through: NonNullable<typeof handed>,
+  defined: ReadonlyMap<string, number>,
+): boolean {
+  const t = texUncommented(def)
+  const seen: number[] = []
+  // (the tokens from `i` to `to`, each one of the above)
+  const only = (i: number, to: number): boolean => {
+    while (i < to) {
+      const c = t[i]!
+      if (c === '{' || c === '}') {
+        i++
+        continue
+      }
+      if (c === '#') {
+        const n = Number(t[i + 1])
+        if (!p.includes(n)) return false
+        seen.push(n)
+        i += 2
+        continue
+      }
+      if (c !== '\\') return false
+      const { name, end } = commandAt(t, i)
+      if (!isLetter(name[0] ?? '')) {
+        const sym = `\\${/\s/.test(name) ? ' ' : name}`
+        if (!INK_FREE_SYMBOLS.includes(sym) || SPACE_SYMBOLS.includes(sym)) return false
+        i = end
+        continue
+      }
+      if (DECLARATION_WORDS.includes(name) || PREFIX_WORDS.includes(name) || name === 'relax') {
+        // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
+        i = end + (/^[ \t]*\n?[ \t]*/.exec(t.slice(end))?.[0].length ?? 0)
+        continue
+      }
+      const callee = through.get(name)
+      if (callee) {
+        const call = macroArgs(t, end, callee, to)
+        if (!call) return false
+        for (const [j, r] of call.reqs.entries()) {
+          const prose = callee.slots.includes(j + 1 + (callee.opt ? 1 : 0))
+          if (prose && !(r.group && only(r.start + 1, r.end - 1))) return false
+        }
+        i = call.end
+        continue
+      }
+      if (defined.has(name) || (!INLINE_TEXT.has(name) && !NOTHING_BESIDE.has(name))) return false
+      const call = commandArgs(t, end, name, to)
+      if (!call.known) return false
+      for (const a of call.args) {
+        const text = a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req')
+        if (text && !(a.kind !== 'inner' && t[a.start] === '{' && only(a.start + 1, a.end - 1))) return false
+      }
+      i = call.end
+    }
+    return true
+  }
+  return only(0, t.length) && seen.length === p.length && p.every((n) => seen.includes(n))
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */
@@ -3652,15 +4055,16 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
   const defs =
     /\\(?:((?:re)?newcommand|providecommand|DeclareRobustCommand)\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[(\d)\])?|(?:[egx]?def)\s*\\([A-Za-z@]+)\s*((?:#\d)*)(?=\{))/g
   for (const { text: t } of files) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(ANY_DEFINITION))
-      if (!inComment(t, m.index) && !inOwnCall(t, m.index, m[1]!)) every.set(m[1]!, (every.get(m[1]!) ?? 0) + 1)
+      if (comment(m.index) < 0 && !inOwnCall(t, m.index, m[1]!)) every.set(m[1]!, (every.get(m[1]!) ?? 0) + 1)
     // (each definition with its body's range: one inside another's body is that macro's doing, made when it is called, not the
     // definition in effect where the paper calls it)
     const here: { name: string; params: number; at: number; k: number; e: number; bracket: boolean }[] = []
     for (const m of t.matchAll(defs)) {
       const name = (m[2] ?? m[3] ?? m[5])!,
         params = m[1] ? Number(m[4] ?? 0) : (m[6]!.match(/#\d/g) ?? []).length
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       const k = skipSpaces(t, m.index + m[0].length)
       here.push({ name, params, at: m.index, k, e: t[k] === '{' ? matchGroup(t, k) : -1, bracket: t[k] === '[' })
     }
@@ -3678,7 +4082,7 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
     for (const m of t.matchAll(DOCUMENT_COMMAND)) {
       const name = (m[1] ?? m[2])!,
         spec = m[3]!.trim().split(/\s+/).filter(Boolean)
-      if (inComment(t, m.index) || inOwnCall(t, m.index, name)) continue
+      if (comment(m.index) >= 0 || inOwnCall(t, m.index, name)) continue
       const k = m.index + m[0].length,
         e = t[k] === '{' ? matchGroup(t, k) : -1
       const body = e < 0 ? '' : t.slice(k + 1, e - 1)
@@ -3731,9 +4135,11 @@ function tailOf(body: string) {
 /**
  * Whether the control word at s[at] (its backslash) is an operand TeX does not run, by the tokens before it, as tailOf reads a
  * body's last: the token right before it one of OPERAND_OF (`\\string\\url`, `\\noexpand\\url`), or the one before that, past an
- * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`)
+ * `=`, one of SECOND_OPERAND_OF (`\\let\\saved\\url`, `\\let\\saved=\\url`). `comment`: the text's comments as a scan that asks
+ * in order reads them (commentsIn), carried from one position to the next; one read for this question alone where none is given
+ * (CHANGED, round fb3: each question read its line's comments from the line's start)
  */
-export function operandAt(s: string, at: number) {
+export function operandAt(s: string, at: number, comment = commentsIn(s)) {
   // (the token ending before `to`: a control word's name, else the character; null at the text's start. White space and comments
   // are passed over as TeX passes them, a comment through its line's end: `\\string% note⏎\\url` is \\string's operand)
   const tokenBefore = (
@@ -3742,7 +4148,7 @@ export function operandAt(s: string, at: number) {
     let k = to
     for (;;) {
       while (k > 0 && /\s/.test(s[k - 1]!)) k--
-      const c = k > 0 ? commentAt(s, k - 1) : -1
+      const c = k > 0 ? comment(k - 1) : -1
       if (c < 0) break
       k = c
     }
@@ -3815,6 +4221,8 @@ function lastCall(t: string, counts: (name: string) => number | null, none: (nam
   /** where no closing bracket stands at the body's top level from there to its end (a search that found none): a later
    *  bracket past it finds none either, and is not searched again (`\\left[0,1\\right)` a line was a search per line) */
   let unclosed = t.length + 1
+  /** the body's comments, read forward as the commands are (operandAt) */
+  const comment = commentsIn(t)
   /** past the brackets that follow `i` (white space before each skipped), each to its closing bracket, a brace group inside it
    *  whole, as TeX delimits an optional argument; `i` itself where none follows, or one runs past the body's end */
   const bracketsAfter = (i: number): number => {
@@ -3856,7 +4264,7 @@ function lastCall(t: string, counts: (name: string) => number | null, none: (nam
     }
     const { name, end } = commandAt(t, i)
     // (an operand TeX does not run, as tailOf reads one: \\string\\mbox prints \\mbox's name, no call of it)
-    const operand = operandAt(t, i)
+    const operand = operandAt(t, i, comment)
     i = end
     if (operand) continue
     if (!isLetter(name[0] ?? '')) {
@@ -4600,8 +5008,9 @@ function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number
   re.lastIndex = from
   let depth = 1,
     upto = first
+  const comment = commentsIn(s)
   for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     if (m[1]) {
       if (m[2]!.trim() !== env) continue
       if (m[1] === 'begin') depth++
@@ -5248,9 +5657,10 @@ function tikzText(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   }
   re.lastIndex = from
   let m: RegExpExecArray | null
+  const comment = commentsIn(s)
   // biome-ignore lint/suspicious/noAssignInExpressions: as written
   while ((m = re.exec(s)) && m.index < to) {
-    if (inComment(s, m.index)) continue
+    if (comment(m.index) >= 0) continue
     let k = m.index + m[0].length
     if (/node$/.test(m[0])) {
       // between `node` and its text TikZ allows options, a name and a position, in any order
@@ -5746,24 +6156,46 @@ function newifValues(texts: readonly string[], ifs: ReadonlySet<string>, until?:
   return out
 }
 
-/** whether s[at] is inside a comment: an unescaped % before it on its line */
-function inComment(s: string, at: number) {
-  return commentAt(s, at) >= 0
-}
-/** where the comment s[at] is inside begins: the unescaped % before it on its line; -1 where it is in none */
-function commentAt(s: string, at: number) {
-  for (let k = s.lastIndexOf('\n', at - 1) + 1; k < at; k++) {
-    if (s[k] === '\\') k++
-    else if (s[k] === '%') return k
+/**
+ * The comments of s, read forward: for a position, where the comment it is inside begins (the unescaped % before it on its
+ * line, a backslash and the character after it a pair), or -1 where it is in none. What the reader has read of a line is carried
+ * from one position asked to the next, never read again by scanning back to the line's start: a scan that asks at each command
+ * or match in order reads each line once, however long. A position before the line read last (a look back past a line's end,
+ * operandAt's) reads its own line from its start, once.
+ * (CHANGED, round fb3: each position was read from its line's start, so that a macro's body or a file on one line was read
+ * once per command or match, quadratic in the line)
+ */
+export function commentsIn(s: string): (at: number) => number {
+  // (s[from, k) is read, no line break in it, `first` its first unescaped %, or -1; nothing read before the first position)
+  let from = Number.POSITIVE_INFINITY,
+    k = 0,
+    first = -1
+  return (at: number) => {
+    if (at < from) {
+      from = k = s.lastIndexOf('\n', at - 1) + 1
+      first = -1
+    }
+    for (; k < at; k++) {
+      const c = s[k]
+      if (c === '\n') {
+        from = k + 1
+        first = -1
+      } else if (first >= 0) continue
+      // (a backslash pairs with the character after it, a line's end excepted: the line ends there all the same)
+      else if (c === '\\') {
+        if (s[k + 1] !== '\n') k++
+      } else if (c === '%') first = k
+    }
+    return first >= 0 && first < at ? first : -1
   }
-  return -1
 }
 /** the names of each \\bibliography{…} in s[from, to) outside comments, in order (its required argument, split at commas) */
 function bibliographiesIn(s: string, from: number, to: number) {
-  const out: string[][] = []
+  const out: string[][] = [],
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\bibliography(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if (inComment(s, at)) continue
+    if (comment(at) >= 0) continue
     const { args } = argsAfter(s, at + m[0].length, 1)
     if (args[0]?.kind === 'req' && args[0].end <= to)
       out.push(
@@ -5779,9 +6211,10 @@ function bibliographiesIn(s: string, from: number, to: number) {
 /** each \\thanks or \\footnote in s[from, to), walked alone: a footnote unit of its own, with no paragraph around it */
 function frontNotes(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   let past = from
+  const comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\(?:thanks|footnote)(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if (at < past || inComment(s, at)) continue
+    if (at < past || comment(at) >= 0) continue
     const { args, end } = argsOfForm(s, at + m[0].length, unitForm(m[0].slice(1), ctx))
     if (!args.some((a) => a.kind === 'req')) continue
     frontNote(s, at, end, b, ctx)
@@ -5948,10 +6381,11 @@ function frontBlock(
     return
   }
   // the notes, wherever they are in the argument (as frontNotes finds them), and the rows' and blocks' ends at its top level
-  const notes: { at: number; end: number }[] = []
+  const notes: { at: number; end: number }[] = [],
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/\\(?:thanks|footnote)(?![A-Za-z@])/g)) {
     const at = from + m.index
-    if ((notes.length && at < notes.at(-1)!.end) || inComment(s, at)) continue
+    if ((notes.length && at < notes.at(-1)!.end) || comment(at) >= 0) continue
     const { args, end } = argsOfForm(s, at + m[0].length, unitForm(m[0].slice(1), ctx))
     if (args.some((a) => a.kind === 'req')) notes.push({ at, end })
   }
@@ -6152,10 +6586,11 @@ const CODE_KEY = /^postcode$/i
  *  a postcode (CODE_KEY) and a value of no word as they are, and its notes as frontNotes cuts them */
 function frontValues(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   frontNotes(s, from, to, b, ctx)
-  const block = { text: s.slice(from, to) }
+  const block = { text: s.slice(from, to) },
+    comment = commentsIn(s)
   for (const m of s.slice(from, to).matchAll(/(?:^|[,{\s])([A-Za-z]+)\s*=\s*\{/g)) {
     const open = from + m.index + m[0].length - 1
-    if (inComment(s, open) || CODE_KEY.test(m[1]!)) continue
+    if (comment(open) >= 0 || CODE_KEY.test(m[1]!)) continue
     const close = matchGroup(s, open)
     if (
       close < 0 ||
@@ -6563,6 +6998,8 @@ function bibliographyCall(s: string, end: number, b: Builder, ctx: Ctx, endUnit:
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
     textStart = -1
+  // (whether a match the walk searched for is in a comment, read forward as the walk goes: commentsIn)
+  const comment = commentsIn(s)
   const endText = () => {
     if (textStart >= 0 && textStart < i) b.text(s.slice(textStart, i), textStart, i)
     textStart = -1
@@ -6925,7 +7362,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       )
       re.lastIndex = end
       let m = re.exec(s)
-      while (m && inComment(s, m.index)) m = re.exec(s)
+      while (m && comment(m.index) >= 0) m = re.exec(s)
       const stop = m && m.index < to ? m.index + m[0].length : end
       endText()
       // (a display's: it ends where its partner begins, as a spelled one's before its \end{…}, PhPiece.closes)
@@ -7022,7 +7459,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         // lines (LINE_ENVS: a row hidden in a comment). What stands in a TeX comment (`\\\\ % \\begin{comment} …`) TeX
         // never reads, so it keeps the table fitted
         const body = s.slice(i, afterEnd),
-          read = (m: RegExpExecArray) => !inComment(s, i + m.index)
+          read = (m: RegExpExecArray) => comment(i + m.index) < 0
         const verbatim =
           [...body.matchAll(/\\(?:verb|lstinline|mintinline)(?![A-Za-z])/g)].some(read) ||
           [...body.matchAll(/\\begin\s*\{([^}]+)\}/g)].some((m) => isLineEnv(m[1]!.trim(), ctx.lineEnvs) && read(m))
@@ -8824,11 +9261,12 @@ const ownEnvsOf = (texts: readonly string[]) =>
 const envDefs = (texts: readonly string[]) => {
   const out = new Map<string, Params>(),
     begins = new Map<string, string>()
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(
       /\\(?:(?:re)?newenvironment|provideenvironment)\s*\*?\s*\{([^}]+)\}\s*(?:\[\s*(\d)\s*\])?\s*(\[)?/g,
     )) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const n = Number(m[2] ?? 0),
         opt = !!m[3] && n > 0,
         name = m[1]!.trim()
@@ -8847,6 +9285,7 @@ const envDefs = (texts: readonly string[]) => {
       const inner = e > 0 ? /\\begin\s*\{([^{}]+)\}$/.exec(uncommented(t.slice(k + 1, e - 1)).trim()) : null
       if (inner) begins.set(name, inner[1]!.trim())
     }
+  }
   // (the begun environment's parameters as the walk reads it: the paper's own definition, else the role table's; a chain of
   // such environments followed to its end, a cycle to none)
   const paramsAt = (name: string, seen = new Set<string>()): Params | null => {
@@ -8879,11 +9318,12 @@ const TABLE_END =
 const tableWrapsOf = (texts: readonly string[]) => {
   const out = new Set<string>(),
     count = (code: string, re: RegExp) => [...code.matchAll(re)].length
-  for (const t of texts)
+  for (const t of texts) {
+    const comment = commentsIn(t)
     for (const m of t.matchAll(
       /\\(?:re)?newenvironment\s*\*?\s*\{([^}]+)\}\s*(?:\[\s*\d\s*\])?\s*(?:\[[^\]]*\])?\s*(?=\{)/g,
     )) {
-      if (inComment(t, m.index)) continue
+      if (comment(m.index) >= 0) continue
       const name = m[1]!.trim(),
         k = m.index + m[0].length,
         e = matchGroup(t, k),
@@ -8896,6 +9336,7 @@ const tableWrapsOf = (texts: readonly string[]) => {
       const open = count(begin, TABLE_BEGIN) - count(begin, TABLE_END)
       if (open > 0 && count(end, TABLE_END) - count(end, TABLE_BEGIN) >= open) out.add(name)
     }
+  }
   return out
 }
 
@@ -9014,10 +9455,15 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     outerDecoders = decoders,
     outerWalking = walking,
     outerDefinitions = ownDefinitions,
-    outerJudged = ownJudged
+    outerJudged = ownJudged,
+    outerScripts = scripts
   paper = paperOf(own.map((x) => x.text))
   ownDefinitions = ownDefinitionsOf(own.map((x) => x.text))
   ownJudged = new Map()
+  scripts = scriptsOf(
+    own.map((x) => x.text),
+    paper.packages,
+  )
   // (the job's .bbl, which \\bibliography reads, decoded as the package's own TeX is: BibTeX writes it in the .bib's bytes, the
   // encoding the paper declares; it is read as none of the package's own files otherwise)
   const mainRel = [normalizePath(main), normalizePath(`${main}.tex`)].find((f) => fsys.read(f)),
@@ -9031,6 +9477,7 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     walking = outerWalking
     ownDefinitions = outerDefinitions
     ownJudged = outerJudged
+    scripts = outerScripts
   }
 }
 /** each of the package's files that is not UTF-8, by its normalized name, with its decoding (INPUT_ENCODINGS): the one the

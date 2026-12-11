@@ -198,29 +198,34 @@ describe('the session: the original', () => {
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     // (passing, as today's: our copy not to be had is the bilingual version not to be had now, with its retry)
     expect(holdOf(m.s)).toBeNull()
+    // (no origin proves it, our copy either: the original read again from every origin as served, nothing of ours over it)
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
   })
-  it("a file remade (the host's server's verdict on the refused layer's catalog): the layer let go, the original opened unpinned, the document followed again", () => {
+  it("a file remade (the host's server's verdict on the refused layer's catalog): the layer let go, the document followed again, the original read as served kept", () => {
     const m = composedNow()
     m.feed({ i: 'original.mismatch', t: m.live('original') })
     const pinned = m.live('original')
     m.feed({ i: 'original.mismatch', t: pinned })
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
     expect(m.has('link')).toBe(false)
-    const failed = m.s.original
+    const served = m.live('original')
+    const before = m.s.original
     // another catalog's verdict: nothing
     m.feed({ i: 'original.changed', catalog: 'e'.repeat(64) })
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch' })
-    expect(m.s.original).toEqual(failed)
+    expect(m.s.original).toEqual(before)
     m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
     expect(m.s.layer).toEqual({ s: 'none' })
     expect(m.s.bound).toBeNull()
-    expect(m.s.original).toMatchObject({ s: 'opening', pin: false })
-    expect(m.live('original')).not.toBe(pinned)
+    // (read from every origin since no origin proved it: kept as it is, never asked again)
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
+    expect(m.live('original')).toBe(served)
+    expect(served).not.toBe(pinned)
     expect(m.released).toContain(pinned)
     expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
     expect(m.has('link')).toBe(true)
   })
-  it("after a mismatch, the re-open's own while PDF.js still opens it (its source refused for good: PDF.js waits for ever for the range it asked): the original unavailable, its ticket let go; the verdict 'changed' or a retry opens it again", () => {
+  it("after a mismatch, the re-open's own while PDF.js still opens it (its source refused for good: PDF.js waits for ever for the range it asked): its ticket let go, the layer refused, the original read again from every origin as served, never unavailable; the verdict 'changed' or a retry keeps it", () => {
     const pinnedOpening = () => {
       const m = composedNow()
       m.feed({ i: 'original.mismatch', t: m.live('original') })
@@ -230,57 +235,105 @@ describe('the session: the original', () => {
     }
     const { m, pinned } = pinnedOpening()
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
-    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: true, retryAt: null })
+    // arXiv's file as served (the lead's ruling of 2026-11-30): unproven, nothing of ours over it, a ticket of its own over a
+    // source of its own, the left taken to show no head's original
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
     expect(m.released).toContain(pinned)
-    expect(m.has('original')).toBe(false)
-    // (not asked again by itself: the same bytes would be read)
-    m.at(60_000).feed({ i: 'env.online', on: true })
-    expect(m.has('original')).toBe(false)
-    // (PDF.js's own failure of that document, told after it: its ticket gone, dropped)
+    const served = m.live('original')
+    expect(served).not.toBe(pinned)
+    expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
+    expect(m.s.bound).toBeNull()
+    // (PDF.js's own failure of the document let go, told after it: its ticket gone, dropped)
     const dropped = m.dropped
     m.feed({ i: 'original.failed', t: pinned, why: 'network' })
     expect(m.dropped).toBe(dropped + 1)
-    // the host's verdict 'changed' (the file remade): the original read again from every origin, the document followed again
+    // the file as served open: the original's pane shows it
+    m.feed({ i: 'original.opened', t: served, pages: 4, bytes: 9 })
+    expect(m.s.original).toMatchObject({ s: 'open', pin: false, served: true })
+    // the host's verdict 'changed' (the file remade): the document followed again, the file as served kept
     m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
-    expect(m.s.original).toMatchObject({ s: 'opening', pin: false })
-    expect([...resources(m.s).values()]).toContainEqual({ slot: 'original', pin: false })
+    expect(m.live('original')).toBe(served)
     expect(m.has('link')).toBe(true)
-    // any other verdict: the reader's retry asks both again
+    // any other verdict: the reader's retry reads the layer again from the document held (its head asked anew), the file as
+    // served kept
     const other = pinnedOpening().m
+    const kept = other.live('original')
     other.feed({ i: 'cmd.retry' })
-    expect(other.s.original).toMatchObject({ s: 'opening', pin: true })
-    expect(other.has('original')).toBe(true)
-    // (the layer the document held names read again from it: its head asked anew)
+    expect(other.live('original')).toBe(kept)
     expect(other.s.layer).toMatchObject({ s: 'ready', catalog: CATALOG, head: null })
   })
-  it("after a mismatch, the re-open's own once its document has opened (its source refused for good: a page whose chunks PDF.js has not read would wait for ever): the original unavailable, its ticket let go; a retry or the verdict 'changed' opens it again", () => {
-    const pinnedOpen = () => {
-      const m = composedNow()
-      m.feed({ i: 'original.mismatch', t: m.live('original') })
-      const pinned = m.live('original')
-      m.feed({ i: 'original.opened', t: pinned, pages: 4, bytes: 9 })
-      expect(m.s.original).toMatchObject({ s: 'open', pin: true })
-      m.feed({ i: 'original.mismatch', t: pinned })
-      return { m, pinned }
-    }
-    const { m, pinned } = pinnedOpen()
+  it("after a mismatch, the re-open's own once its document has opened (its source refused for good: a page whose chunks PDF.js has not read would wait for ever): its ticket let go, the original read again from every origin as served; a retry's head that the file as served is not of puts our copy on both panes again", () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    const pinned = m.live('original')
+    m.feed({ i: 'original.opened', t: pinned, pages: 4, bytes: 9 })
+    expect(m.s.original).toMatchObject({ s: 'open', pin: true })
+    m.feed({ i: 'original.mismatch', t: pinned })
     expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
-    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: true, retryAt: null })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
     expect(m.released).toContain(pinned)
+    const served = m.live('original')
+    m.feed({ i: 'original.opened', t: served, pages: 4, bytes: 9 })
+    // the reader's retry: the layer read again from the document held, the file as served kept
+    m.feed({ i: 'cmd.retry' })
+    expect(m.live('original')).toBe(served)
+    expect(m.s.layer).toMatchObject({ s: 'ready', catalog: CATALOG, head: null })
+    // its head read, and the file as served not its original (the reader's proof): our copy with that head, for both panes
+    m.feed({ i: 'code.loaded', t: m.live('code') }, { i: 'head', digest: CATALOG.sha256, head: HEAD })
+    m.feed({ i: 'original.mismatch', t: served })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: true })
+    expect(m.live('original')).not.toBe(served)
+  })
+  it('the file as served refused with no head to prove it against (its origins disagree on it): the original unavailable, never read again by itself; a retry reads it again as served', () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: false, retryAt: null })
     expect(m.has('original')).toBe(false)
     // (not asked again by itself: the same bytes would be read)
     m.at(60_000).feed({ i: 'env.online', on: true })
     expect(m.has('original')).toBe(false)
-    // the reader's retry: both asked again, the original with a ticket of its own
     m.feed({ i: 'cmd.retry' })
-    expect(m.s.original).toMatchObject({ s: 'opening', pin: true })
-    expect(m.live('original')).not.toBe(pinned)
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
+  })
+  it('the file as served failed by the network: read again by itself as served, so that its own refusal with no head still ends there', () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.failed', t: m.live('original'), why: 'network' })
+    expect(m.s.original).toMatchObject({ s: 'failed', why: 'network', served: true })
+    const timer = (m.s.original as { timer: Ticket }).timer
+    m.feed({ i: 'time', t: timer, now: 1000 })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    expect(m.s.original).toMatchObject({ s: 'failed', why: 'unreadable', pin: false })
+  })
+  it('no origin proves while our server prepares the layer again (its document names none, a prepare under way): the preparing kept, the original read as served', () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    const pinned = m.live('original')
+    m.feed({ i: 'paper', t: m.live('link'), doc: preparing(2) })
+    expect(m.s.layer).toMatchObject({ s: 'preparing' })
+    m.feed({ i: 'original.mismatch', t: pinned })
+    expect(m.s.layer).toMatchObject({ s: 'preparing' })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
+  })
+  it("the verdict 'changed' while our server still names the same catalog: its head read again, the file as served not its original, our copy refused again, and the original's pane keeps the file as served", () => {
+    const m = composedNow()
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    m.feed({ i: 'original.opened', t: m.live('original'), pages: 4, bytes: 9 })
+    m.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
+    // (the document followed again names the same catalog: its head read again)
+    m.feed({ i: 'paper', t: m.live('link'), doc: ready(2) })
     expect(m.s.layer).toMatchObject({ s: 'ready', catalog: CATALOG, head: null })
-    // the host's verdict 'changed': the original read again from every origin
-    const other = pinnedOpen().m
-    other.feed({ i: 'original.changed', catalog: CATALOG.sha256 })
-    expect(other.s.original).toMatchObject({ s: 'opening', pin: false })
-    expect([...resources(other.s).values()]).toContainEqual({ slot: 'original', pin: false })
+    m.feed({ i: 'code.loaded', t: m.live('code') }, { i: 'head', digest: CATALOG.sha256, head: HEAD })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: true })
+    m.feed({ i: 'original.mismatch', t: m.live('original') })
+    expect(m.s.layer).toMatchObject({ s: 'refused', why: 'mismatch', catalog: CATALOG.sha256 })
+    expect(m.s.original).toMatchObject({ s: 'opening', pin: false, served: true })
   })
   it("the reader's retry of a layer refused for a passing cause, the document held naming it: the layer read again from that document (its head asked again), none waiting for a newer one, which our server need not write", () => {
     const fails: ((m: ReturnType<typeof machine>) => void)[] = [
@@ -1690,7 +1743,7 @@ describe("the session's runtime", () => {
   }
   const start = () =>
     init({ paper: { id: '2600.00001', version: 1 }, here: false, defaults: PREFS, now: 0, visible: true, online: true })
-  it("acquires the first state's resources at once, the original first; keeps the live tickets the resources' (I1)", () => {
+  it("acquires nothing until its maker starts it, then the first state's resources at once, the original first; keeps the live tickets the resources' (I1)", () => {
     const r = recording()
     const crashes: unknown[] = []
     const rt = createRuntime({
@@ -1700,17 +1753,65 @@ describe("the session's runtime", () => {
       crash: (e) => crashes.push(e),
       check: true,
     })
+    expect([r.log, rt.live.size]).toEqual([[], 0])
+    rt.start()
     expect(r.log[0]).toBe('+original#1')
     expect([...rt.live.keys()].sort()).toEqual([...resources(rt.state).keys()].sort())
     const link = [...rt.live].find(([, s]) => s === 'link')?.[0] as Ticket
     r.emits.get(link)?.({ i: 'paper', t: link, doc: ready(1) })
     expect([...rt.live.values()]).toContain('rows')
     expect(crashes).toEqual([])
+    // (a start again acquires nothing more)
+    const acquired = rt.counts.acquired
+    rt.start()
+    expect(rt.counts.acquired).toBe(acquired)
+  })
+  it('an input given before its start is held, nothing acquired, and applied at the start in arrival order', () => {
+    const r = recording()
+    const rt = createRuntime({ state: start(), handlers: r.handlers, effect() {}, crash() {}, check: true })
+    rt.input({ i: 'paper.title', title: 'A title told before the start' })
+    rt.input({ i: 'paper.title', title: 'A second, ignored once one is held' })
+    expect([r.log, rt.live.size, rt.state.title]).toEqual([[], 0, ''])
+    rt.start()
+    expect(r.log[0]).toBe('+original#1')
+    expect(rt.state.title).toBe('A title told before the start')
+    expect(rt.counts.inputs).toBe(2)
+  })
+  it('a handler reads the runtime its maker holds: a session whose first state wants a resource that reads the state (started offline: the HTML version) is not crashed at its start', () => {
+    const r = recording()
+    const crashes: unknown[] = []
+    const read: (string | null)[] = []
+    const rt = createRuntime({
+      state: init({
+        paper: { id: '2600.00001', version: 1 },
+        here: false,
+        defaults: PREFS,
+        now: 0,
+        visible: true,
+        online: false,
+      }),
+      handlers: {
+        ...r.handlers,
+        // (the reader's own: our server's word on the HTML version read off the session's state, reader.ts)
+        html: () => {
+          read.push(rt.state.doc?.paper ?? null)
+          return undefined
+        },
+      } as unknown as Handlers,
+      effect() {},
+      crash: (e) => crashes.push(e),
+      check: true,
+    })
+    rt.start()
+    expect(crashes).toEqual([])
+    expect(read).toEqual([null])
+    expect([...rt.live.values()]).toContain('html')
   })
   it('applies every input at the time it comes: a wait is minted from it', () => {
     const r = recording()
     let now = 50_000
     const rt = createRuntime({ state: start(), handlers: r.handlers, effect() {}, crash() {}, now: () => now })
+    rt.start()
     const link = [...rt.live].find(([, s]) => s === 'link')?.[0] as Ticket
     now = 90_000
     r.emits.get(link)?.({ i: 'follow.lost', t: link, why: 'limit', afterMs: 2000 })
@@ -1726,6 +1827,7 @@ describe("the session's runtime", () => {
       check: true,
       now: () => 0,
     })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const original = get('original'),
       link = get('link')
@@ -1770,6 +1872,7 @@ describe("the session's runtime", () => {
       ['original', 'link', 'open', 'code', 'composed', 'rows', 'html', 'timer'].map((s) => [s, handler(s)]),
     ) as unknown as Handlers
     const rt = createRuntime({ state: start(), handlers, effect() {}, crash() {}, check: true, now: () => 0 })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const original = get('original'),
       link = get('link')
@@ -1829,6 +1932,7 @@ describe("the session's runtime", () => {
       ['original', 'link', 'open', 'code', 'composed', 'rows', 'html', 'timer'].map((s) => [s, handler(s)]),
     ) as unknown as Handlers
     const rt = createRuntime({ state: start(), handlers, effect() {}, crash() {}, check: true, now: () => 0 })
+    rt.start()
     const get = (slot: string) => [...rt.live].find(([, s]) => s === slot)?.[0] as Ticket
     const first = get('original')
     rt.input({ i: 'original.mismatch', t: first })
@@ -1855,6 +1959,8 @@ describe("the session's runtime", () => {
       b = recording()
     const ra = createRuntime({ state: start(), handlers: a.handlers, effect() {}, crash() {}, check: true })
     const rb = createRuntime({ state: start(), handlers: b.handlers, effect() {}, crash() {}, check: true })
+    ra.start()
+    rb.start()
     const la = [...ra.live].find(([, s]) => s === 'link')?.[0] as Ticket
     a.emits.get(la)?.({ i: 'paper', t: la, doc: ready(1) })
     expect(ra.state.layer.s).toBe('ready')
@@ -1959,6 +2065,7 @@ describe('the session put away and back (the back-forward cache: L11 third round
         },
         now: () => Date.now(),
       })
+      rt.start()
       await vi.advanceTimersByTimeAsync(20)
       expect([asks.length, rt.state.link.s]).toEqual([1, 'stopped'])
       rt.input({ i: 'env.away', on: true })

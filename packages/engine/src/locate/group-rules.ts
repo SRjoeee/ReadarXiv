@@ -18,7 +18,7 @@
 // colour current where the line's command runs, not the colour of the text set inside it: `\underline{\textcolor{red}{…}}`,
 // red letters over a black line), stated where some glyph of the group is not set in it; nothing more where every glyph is, or
 // where the reading knows no one colour of its pieces.
-import type { Piece } from '@readarxiv/format'
+import { type Piece, texTypedMarks } from '@readarxiv/format'
 import { isLetterOrDigit } from '@readarxiv/text'
 import { RULE_EM } from '../own/own.ts'
 
@@ -41,27 +41,34 @@ export type RuleBox = readonly [page: number, x0: number, y0: number, x1: number
  *  through) and its thickness, PDF units at the group's size on A */
 export type GroupRule = [offset: number, thickness: number]
 
-/** a group's characters before its first letter or digit and after its last, spaces aside, as its text in the source holds
- *  them (`\emph{… Long Papers)}`: its closing parenthesis). The alignment that finds a group's glyphs (group-style.ts
- *  groupLettersOf) matches letters and digits alone, so these stand under the group's line as no glyph of its */
+/** a group's characters before its first anchor and after its last, spaces aside, as its text in the source holds them
+ *  (`\emph{… Long Papers)}`: its closing parenthesis). Its anchors are its letters and digits, and, where the reader reads
+ *  them (`anchored`: group-boxes.ts, an element drawn anew on one line), its elements: the alignment that finds a group's
+ *  glyphs (group-style.ts groupLettersOf) matches letters and digits alone, and an element's glyphs are its own, so these
+ *  stand under the group's line as no glyph of its */
 export type GroupEdges = { lead: string; trail: string }
 /** each group's edges (GroupEdges) by its open piece id, off the unit's content; `textOf`, an element's text where it is
- *  text (its class's) */
+ *  text (its class's); `anchored`, whether an element of no such text is an anchor of the groups holding it */
 export function groupEdgesOf(
   content: readonly Piece[],
   textOf: (el: Extract<Piece, { t: 'el' }>) => string | undefined,
+  anchored: (el: Extract<Piece, { t: 'el' }>) => boolean = () => false,
 ): Map<string, GroupEdges> {
   const out = new Map<string, GroupEdges>()
+  // (an anchored element stands in the group's text as one character of its own: `\colorbox{…}{($x$)}` has its parentheses
+  // at its edges, round the formula)
+  const EL = '￼'
+  const anchor = (c: string) => c === EL || [...c].some(isLetterOrDigit)
   const walk = (list: readonly Piece[]): string =>
     list
       .map((p) => {
         if (p.t === 'text') return p.s
-        if (p.t === 'el') return textOf(p) ?? ''
+        if (p.t === 'el') return textOf(p) ?? (anchored(p) ? EL : '')
         if (p.t !== 'span') return ''
         const s = walk(p.content)
         const chars = [...s].filter((c) => /\S/u.test(c))
-        const a = chars.findIndex((c) => [...c].some(isLetterOrDigit))
-        const b = chars.findLastIndex((c) => [...c].some(isLetterOrDigit))
+        const a = chars.findIndex(anchor)
+        const b = chars.findLastIndex(anchor)
         if (a >= 0) out.set(p.id, { lead: chars.slice(0, a).join(''), trail: chars.slice(b + 1).join('') })
         return s
       })
@@ -207,18 +214,27 @@ const r2 = (v: number) => Math.round(v * 100) / 100
  * a group before it: two groups holding the same glyphs, one inside the other (`\href{…}{\uline{…}}`), whose line or box no
  * reading of A tells apart, are read once, as the first. Glyphs, not letters alone: `\emph{(\colorbox{…}{red})}`'s two groups
  * share their letters, and the outer one's parentheses are its own, so the inner one is a group of its own (its fill round its
- * letters alone). The one statement of which groups the lines (groupRulesOf) and the boxes (group-boxes.ts) are read for
+ * letters alone). `els`, where the caller reads them, each group's elements' glyphs (positions in `glyphs`) by its id: anchors
+ * of the group as its letters are (groupGlyphsOf over both: every glyph between them, and its edges read from the first and
+ * the last of them, `\colorbox{…}{($x$)}`'s parentheses round its formula), and a group of elements alone
+ * (`\colorbox{…}{$k$}`, no letter of its own) read by them, after the groups of letters. The one statement of which groups the
+ * lines (groupRulesOf) and the boxes (group-boxes.ts) are read for
  */
 export function distinctGroups(
   groups: ReadonlyMap<string, readonly number[]>,
   glyphs: readonly { u: string }[],
   edges: ReadonlyMap<string, GroupEdges>,
+  els: ReadonlyMap<string, readonly number[]> = new Map(),
 ): [id: string, own: Set<number>][] {
   const out: [string, Set<number>][] = []
   const seen = new Set<string>()
-  for (const [id, qs] of groups) {
-    if (!qs.length) continue
-    const own = groupGlyphsOf(qs, glyphs, edges.get(id))
+  for (const id of new Set([...groups.keys(), ...els.keys()])) {
+    const qs = groups.get(id) ?? []
+    const inner = els.get(id) ?? []
+    if (!qs.length && !inner.length) continue
+    // (its anchors in stream order, letters and elements: a group's glyphs are as many as its text, read one at a time)
+    const anchors = inner.length ? [...new Set([...qs, ...inner])].sort((a, b) => a - b) : qs
+    const own = groupGlyphsOf(anchors, glyphs, edges.get(id))
     const key = [...own].sort((a, b) => a - b).join()
     if (seen.has(key)) continue
     seen.add(key)
@@ -227,11 +243,29 @@ export function distinctGroups(
   return out
 }
 
+/** an edge's characters as glyphs stand for them, in the source's order: a sequence TeX's text fonts set as one glyph of their
+ *  own (format's typed.ts, the one statement of them: the ligatures `` '' -- --- !` ?` and the quotes ` ') is that glyph (`set`)
+ *  or, in a face that sets it as typed (the typewriter's), its characters (`typed`); any other character is itself */
+function edgeSteps(s: string): { set: string | null; typed: string[] }[] {
+  const out: { set: string | null; typed: string[] }[] = []
+  const marks = texTypedMarks(s, true)
+  for (let i = 0, m = 0; i < s.length; ) {
+    const mark = marks[m]?.at === i ? marks[m++] : undefined
+    const typed = mark ? [...s.slice(i, i + mark.n)] : [String.fromCodePoint(s.codePointAt(i)!)]
+    out.push({ set: mark?.set ?? null, typed })
+    i += mark ? mark.n : typed[0]!.length
+  }
+  return out
+}
+
 /**
  * A group's glyphs (positions in `glyphs`, the member's text glyphs in stream order): its letters and digits as aligned (`qs`,
  * group-style.ts groupLettersOf); every glyph between its first and its last in stream order (its punctuation, an element set
  * inside it); and before and after them, the characters its text holds at either end (`edge`, groupEdgesOf), each the glyph
- * next in the stream, as long as they agree
+ * next in the stream, as long as they agree. A character is compared as Unicode's compatibility form reads a glyph (NFKC: a
+ * letter ligature its letters), and a typed sequence as TeX's text fonts set it (edgeSteps: the glyph TeX made of `` is the
+ * opening double quote; before, the two grave accents met no glyph, the group began one glyph late and a fill painted before its
+ * quote was outside its paint window)
  */
 export function groupGlyphsOf(
   qs: readonly number[],
@@ -241,18 +275,33 @@ export function groupGlyphsOf(
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
   const own = new Set<number>()
   for (let q = qs[0]!; q <= qs.at(-1)!; q++) own.add(q)
-  const extend = (from: number, side: -1 | 1, chars: string[]) => {
+  const is = (q: number, c: string) => glyphs[q]?.u.normalize('NFKC') === c.normalize('NFKC')
+  const extend = (from: number, side: -1 | 1, edge: string) => {
     let k = from + side
-    for (const c of chars) {
+    const next = () => {
       while (k >= 0 && k < glyphs.length && !shown(k)) k += side
-      if (glyphs[k]?.u.normalize('NFKC') !== c.normalize('NFKC')) return
-      own.add(k)
-      k += side
+      return k
+    }
+    const steps = edgeSteps(edge)
+    for (const step of side < 0 ? steps.reverse() : steps) {
+      // (the glyph TeX's font sets for it; else its characters as typed, all of them)
+      if (step.set !== null && is(next(), step.set)) {
+        own.add(k)
+        k += side
+        continue
+      }
+      const took: number[] = []
+      for (const c of side < 0 ? [...step.typed].reverse() : step.typed) {
+        if (!is(next(), c)) return
+        took.push(k)
+        k += side
+      }
+      for (const q of took) own.add(q)
     }
   }
   if (edge) {
-    extend(qs[0]!, -1, [...edge.lead].reverse())
-    extend(qs.at(-1)!, 1, [...edge.trail])
+    extend(qs[0]!, -1, edge.lead)
+    extend(qs.at(-1)!, 1, edge.trail)
   }
   return own
 }

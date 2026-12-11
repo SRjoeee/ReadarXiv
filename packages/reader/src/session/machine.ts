@@ -114,10 +114,21 @@ export type RowsWhy =
 /** a document from the server (format's PaperDoc: the follow's, and the open's) */
 export type Doc = PaperDoc
 
+/** `pin`: our copy, after a mismatch (a host's origins: those after the first, with the head's facts). `served`: read again from
+ *  every origin with no facts after no origin proved the layer's original, our copy either: arXiv's file as served, unproven,
+ *  nothing of ours over it, as a visit with no layer shows it; its own refusal with no head to prove it against ends there */
 export type OriginalRegion =
-  | { s: 'opening'; t: Ticket; pin: boolean; loaded: number; total: number }
-  | { s: 'open'; t: Ticket; pin: boolean; pages: number; bytes: number }
-  | { s: 'failed'; why: OriginalWhy; pin: boolean; retryAt: number | null; timer: Ticket | null; tries: number }
+  | { s: 'opening'; t: Ticket; pin: boolean; served?: true; loaded: number; total: number }
+  | { s: 'open'; t: Ticket; pin: boolean; served?: true; pages: number; bytes: number }
+  | {
+      s: 'failed'
+      why: OriginalWhy
+      pin: boolean
+      served?: true
+      retryAt: number | null
+      timer: Ticket | null
+      tries: number
+    }
 /** why the look at our server stopped: a 429's (`busy`, `limit`, `rate`), the network itself (`network`), or our server out of
  *  reach or at fault (`unreachable`) */
 export type StopWhy = 'busy' | 'limit' | 'rate' | 'network' | 'unreachable'
@@ -256,10 +267,12 @@ export type Input =
   | { i: 'original.opened'; t: Ticket; pages: number; bytes: number }
   | { i: 'original.failed'; t: Ticket; why: OriginalWhy }
   /** the head's chunk digests do not hold the bytes read, or a chunk read again is not the one first read: our copy for both
-   *  panes (a host's origins: those after the first) */
+   *  panes (a host's origins: those after the first); our copy's own: the layer refused, the original read again from every
+   *  origin as served */
   | { i: 'original.mismatch'; t: Ticket }
   /** the host's server's verdict on a chunk that proved on no origin (Host.unproven): the file was remade after the layer of
-   *  `catalog` was made over it. A layer refused `mismatch` under that catalog is let go, and the original read again */
+   *  `catalog` was made over it. A layer refused `mismatch` under that catalog is let go and the document followed again, the
+   *  original as served kept (one that failed read again so) */
   | { i: 'original.changed'; catalog: string }
   | { i: 'paper'; t: Ticket; doc: Doc }
   /** the follow's stream lost, asked again (client.ts onQuiet) */
@@ -400,6 +413,9 @@ const sameRefs = (a: readonly Ref[], b: readonly Ref[]) =>
 /** the session's pace for asking again by itself after a failure, its `tries`-th wait: a second, doubled to BACKOFF_MAX_MS (the
  *  look the network stopped; our server's rows an object of which could not be read, reader.ts) */
 export const backoff = (tries: number) => Math.min(BACKOFF_MAX_MS, BACKOFF_MS * 2 ** Math.max(0, tries - 1))
+/** the original's `served` mark, carried by its next region: the file as served stays so through its open, a failure and the
+ *  reading again after it */
+const servedOf = (o: OriginalRegion): { served?: true } => (o.served ? { served: true } : {})
 /**
  * A failed prepare's `why`, as our server's document names it, to the layer's refusal, each named: the paper's own (lasting:
  * no bilingual version, the HTML one offered where there is one), our server's admission (the queue, the visitor's limit), and
@@ -752,7 +768,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       break
     case 'original.opened':
       if (s.original.s === 'opening' && x.t === s.original.t)
-        s.original = { s: 'open', t: x.t, pin: s.original.pin, pages: x.pages, bytes: x.bytes }
+        s.original = { s: 'open', t: x.t, pin: s.original.pin, ...servedOf(s.original), pages: x.pages, bytes: x.bytes }
       break
     case 'original.failed':
       if ((s.original.s === 'opening' || s.original.s === 'open') && x.t === s.original.t) {
@@ -761,6 +777,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
           s: 'failed',
           why: x.why,
           pin: s.original.pin,
+          ...servedOf(s.original),
           retryAt: x.why === 'network' ? s.now + backoff(tries) : null,
           timer: null,
           tries,
@@ -773,18 +790,29 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       // the tab's bytes are not the layer's: our copy for both panes, once; a second mismatch refuses the layer
       if (s.original.s !== 'failed' && x.t === s.original.t) {
         if (s.original.pin) {
-          s.layer = {
-            s: 'refused',
-            why: 'mismatch',
+          // (no origin proves the layer's original, our copy either: the layer refused where it was ready, the catalog named
+          // for the host's verdict; one not ready, a prepare of its replacement under way, kept, the translation's pane
+          // showing it until the new layer lands. The source is refused for good, and PDF.js waits for ever for a range it asks
+          // of it (the open itself where its document is still opening, a page whose chunks it has not read where it is
+          // open, on both panes): so the ticket ends, its document let go, and the original is read again from every origin
+          // with no facts, as served: arXiv's file, unproven, nothing of ours over it, as a visit with no layer shows it, the
+          // left taken to show no head's original; never unavailable)
+          if (s.layer.s === 'ready')
+            s.layer = { s: 'refused', why: 'mismatch', retryAt: null, timer: null, catalog: s.layer.catalog.sha256 }
+          s.original = { s: 'opening', t: '', pin: false, served: true, loaded: 0, total: 0 }
+          s.bound = null
+        } else if (s.original.served && !(s.layer.s === 'ready' && s.layer.head)) {
+          // (the file as served refused with no head to prove it against: its origins disagree on it. Unavailable, a failure
+          // that is not the network's (the same bytes would be read again): a retry reads it again)
+          s.original = {
+            s: 'failed',
+            why: 'unreadable',
+            pin: false,
+            served: true,
             retryAt: null,
             timer: null,
-            ...(s.layer.s === 'ready' ? { catalog: s.layer.catalog.sha256 } : {}),
+            tries: 1,
           }
-          // (its source is refused for good, and PDF.js waits for ever for a range it asks of it: the open itself where its
-          // document is still opening, a page whose chunks it has not read where it is open, on both panes. So the ticket ends,
-          // its document let go, the original unavailable as a failure that is not the network's (the same bytes would be read
-          // again): a retry or the host's verdict that the file was remade opens it again, a document over a source of its own)
-          s.original = { s: 'failed', why: 'unreadable', pin: true, retryAt: null, timer: null, tries: 1 }
           s.gate = { open: true, timer: null }
         } else {
           s.original = { s: 'opening', t: '', pin: true, loaded: 0, total: 0 }
@@ -793,11 +821,12 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       }
       break
     case 'original.changed':
-      // (the file remade: the layer made over the old one let go, the document followed again, the original read again from
-      // every origin, the left taken to show none yet)
+      // (the file remade: the layer made over the old one let go, the document followed again, the left taken to show none yet;
+      // the original as served kept, read from every origin already, and one that failed read again so)
       if (s.layer.s === 'refused' && s.layer.why === 'mismatch' && s.layer.catalog === x.catalog) {
         s.layer = { s: 'none' }
-        s.original = { s: 'opening', t: '', pin: false, loaded: 0, total: 0 }
+        if (s.original.s === 'failed')
+          s.original = { s: 'opening', t: '', pin: false, served: true, loaded: 0, total: 0 }
         s.bound = null
       }
       break
@@ -961,7 +990,7 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'cmd.retry':
       // (never before a named time: retryAt holds)
       if (s.original.s === 'failed' && (s.original.retryAt === null || s.original.retryAt <= s.now))
-        s.original = { s: 'opening', t: '', pin: s.original.pin, loaded: 0, total: 0 }
+        s.original = { s: 'opening', t: '', pin: s.original.pin, ...servedOf(s.original), loaded: 0, total: 0 }
       // (a passing refusal: the layer the document held names read again from it, its head asked anew, since a follow tells no
       // document that is not newer and our server's record need not change (the refusal was this tab's: a mismatch, an object
       // the network failed, a composed document that failed); one that names none, the open asks for what the paper lacks)
@@ -1017,7 +1046,7 @@ function settle(s0: State): State {
     const o = s.original
     if (o.retryAt !== null && !o.timer) s.original = { ...o, timer: take('timer') }
     else if (o.retryAt === null && o.why === 'network' && s.online)
-      s.original = { s: 'opening', t: take('original'), pin: o.pin, loaded: 0, total: 0 }
+      s.original = { s: 'opening', t: take('original'), pin: o.pin, ...servedOf(o), loaded: 0, total: 0 }
   }
   // 2. engaged: a translated display chosen in a visible document, once
   if (!s.engaged && s.visible && chosenOf(s) !== 'original') s.engaged = true

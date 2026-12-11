@@ -1177,6 +1177,20 @@ function readGroupRules(w: Work, mem: Member, unit: Work['units'][number] | null
 }
 /** whether a unit's content holds a group */
 const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 'span')
+/** each group's elements, by its open piece id: the ids of the element pieces inside it, at any depth */
+function elementsOfGroups(
+  list: readonly Piece[],
+  out = new Map<string, string[]>(),
+  open: readonly string[] = [],
+): Map<string, string[]> {
+  for (const p of list) {
+    if (p.t === 'span') {
+      if (!out.has(p.id)) out.set(p.id, [])
+      elementsOfGroups(p.content, out, [...open, p.id])
+    } else if (p.t === 'el') for (const id of open) out.get(id)!.push(p.id)
+  }
+  return out
+}
 
 /**
  * The fills behind and the frames round each located member's groups (group-boxes.ts groupBoxesOf: `\colorbox`, `\fcolorbox`,
@@ -1188,7 +1202,8 @@ const hasSpan = (list: readonly Piece[]): boolean => list.some((p) => p.t === 's
 export function groupBoxes(w: Work, claims: Claims): void {
   const { gA, pageA, inkA, paintedA, paintsA, m } = w.ix
   const { members, units } = w
-  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state)
+  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state; a page's set kept once
+  // asked for, so that a box claimed below on a page no member held one on is held for the next member's groups)
   let held: Map<number, Set<number>> | null = null
   const heldOf = (p: number): Set<number> => {
     if (!held) {
@@ -1202,7 +1217,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
         for (const l of x.elBoxes.values()) add(l)
       }
     }
-    return held.get(p) ?? new Set()
+    return held.get(p) ?? held.set(p, new Set()).get(p)!
   }
   for (const mem of members) {
     const unit = mem.unit >= 0 ? units[mem.unit]! : null
@@ -1230,12 +1245,55 @@ export function groupBoxes(w: Work, claims: Claims): void {
     const classOf = new Map(unit.classes ?? [])
     const textOf = (el: Extract<Piece, { t: 'el' }>) => classOf.get(el.id)?.text
     const { groups } = groupLettersOf(unit.content, glyphs, textOf)
-    if (!groups.size) continue
-    const boxes = groupBoxesOf(groups, glyphs, groupEdgesOf(unit.content, textOf), (p) => {
-      const page = inkA.pages[p - 1]
-      if (!page) return null
-      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b) => heldOf(p).has(b) }
+    // (a group's elements are its own as its letters are (group-boxes.ts): each element inside a group that the lines' phase
+    // (lineGeometry, phase 6) states drawn anew on one line, El.ink one segment and no `keep`, its glyphs at that extent on that
+    // line's baseline, set among the text's glyphs in stream order)
+    const inGroups = elementsOfGroups(unit.content)
+    const stated = new Map(mem.elements)
+    const extent = new Map<number, Ink>()
+    // (those elements, anchors of the groups holding them (group-rules.ts groupEdgesOf), and the paint each owns (an overbar, a
+    // fraction's bar: drawn again with its element), its group's own and no veto of its box)
+    const anchored = new Set<string>()
+    for (const id of new Set([...inGroups.values()].flat())) {
+      const el = stated.get(id)
+      if (!el || el.keep || el.ink.length !== 1) continue
+      anchored.add(id)
+      for (const a of mem.els.get(id) ?? []) extent.set(a, el.ink[0]!)
+    }
+    if (!groups.size && !extent.size) continue
+    const all = [...new Set([...order, ...extent.keys()])].sort((x, y) => x - y)
+    const at = new Map(all.map((a, q) => [a, q]))
+    const textAt = new Map(order.map((a, q) => [a, glyphs[q]!]))
+    const both = all.map((a) => {
+      const t = textAt.get(a)
+      if (t) return t
+      const g = gA(a),
+        p = pageA[a] as number,
+        [, x0, bottom, x1, top, y] = extent.get(a)!
+      return { u: g.u, page: p, j: a - (m.offA[p - 1] as number), x0, x1, y, size: g.size, top, bottom }
     })
+    const letters = new Map([...groups].map(([id, qs]) => [id, qs.map((q) => at.get(order[q]!)!)]))
+    const els = new Map<string, number[]>()
+    const elPaint = new Map<string, [number, number][]>()
+    for (const [id, list] of inGroups) {
+      const qs = list.flatMap((e) => (mem.els.get(e) ?? []).filter((a) => extent.has(a)).map((a) => at.get(a)!))
+      qs.sort((x, y) => x - y)
+      if (qs.length) els.set(id, qs)
+      const paint = list.filter((e) => anchored.has(e)).flatMap((e) => mem.elBoxes.get(e) ?? [])
+      if (paint.length) elPaint.set(id, paint)
+    }
+    const boxes = groupBoxesOf(
+      letters,
+      both,
+      groupEdgesOf(unit.content, textOf, (el) => anchored.has(el.id)),
+      (p) => {
+        const page = inkA.pages[p - 1]
+        if (!page) return null
+        return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b) => heldOf(p).has(b) }
+      },
+      els,
+      elPaint,
+    )
     if (!boxes.length) continue
     mem.spanBoxes = boxes.map(([id, box]) => [id, box])
     const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))

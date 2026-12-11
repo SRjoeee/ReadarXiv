@@ -25,7 +25,7 @@ import {
   type PdfRawStream,
   type PdfRef,
 } from '@readarxiv/engine'
-import type { Item, Page } from '../compose/page.ts'
+import type { Item, OnLine, Page } from '../compose/page.ts'
 import { cropsOf, faceScale } from '../compose/paint.ts'
 import { type BakedForm, type BakeStats, type Box, makeBaker, newBakeStats, type Within } from './bake.ts'
 import { fontBodies, fontFileOf, type SfntFont } from './fonts.ts'
@@ -747,13 +747,26 @@ export async function exportPdf(o: ExportInput): Promise<{ parts: Uint8Array[]; 
       out.push(`q ${clip} W n ${f2(k)} 0 0 ${f2(k)} ${f2(tx)} ${f2(ty)} cm /${nm} Do Q`)
     }
     const rgOf = (c: number) => [16, 8, 0].map((sh) => f2(((c >> sh) & 255) / 255)).join(' ')
+    // (a box or a rule on its line (OnLine): where it stands, or in the matrix of its line's direction about the line's origin,
+    // its rectangle there from the origin, as the line's runs are set along it)
+    const onLine = (r: OnLine): { cm: string; x0: number; y0: number } => {
+      if (!r.dir) return { cm: '', x0: r.x0, y0: r.y0 }
+      const [ux, uy] = r.dir
+      return {
+        cm: `${[ux, uy, -uy, ux, r.at[0], r.at[1]].map(f2).join(' ')} cm `,
+        x0: r.x0 - r.at[0],
+        y0: r.y0 - r.at[1],
+      }
+    }
     for (const m of page.members) {
       if (m.state !== 'laid') continue
       // (the fills TeX painted behind a group's text, each round its translation's run: painted before the text, as TeX paints a
       // box's fill before its text)
       for (const b of m.boxes ?? [])
-        if (b.fill !== undefined)
-          out.push(`q ${rgOf(b.fill)} rg ${f2(b.x0)} ${f2(b.y0)} ${f2(b.x1 - b.x0)} ${f2(b.y1 - b.y0)} re f Q`)
+        if (b.fill !== undefined) {
+          const { cm, x0, y0 } = onLine(b)
+          out.push(`q ${rgOf(b.fill)} rg ${cm}${f2(x0)} ${f2(y0)} ${f2(b.x1 - b.x0)} ${f2(b.y1 - b.y0)} re f Q`)
+        }
       for (const [y, x0, , items] of m.lines)
         for (const it of items as Item[]) {
           if ('src' in it) {
@@ -835,17 +848,20 @@ export async function exportPdf(o: ExportInput): Promise<{ parts: Uint8Array[]; 
         }
       // (the lines TeX drew under or through a group's text, each a filled rectangle under its translation's run, in its text's
       // fill, as TeX paints a rule)
-      for (const [x0, y0, x1, y1, fill = 0] of m.rules ?? [])
-        out.push(
-          `q ${[16, 8, 0].map((sh) => f2(((fill >> sh) & 255) / 255)).join(' ')} rg ${f2(x0)} ${f2(y0)} ${f2(x1 - x0)} ${f2(y1 - y0)} re f Q`,
-        )
+      for (const l of m.rules ?? []) {
+        const { cm, x0, y0 } = onLine(l)
+        out.push(`q ${rgOf(l.fill ?? 0)} rg ${cm}${f2(x0)} ${f2(y0)} ${f2(l.x1 - l.x0)} ${f2(l.y1 - l.y0)} re f Q`)
+      }
       // (the frames TeX drew round a group's text: the band between the box's outer edge and its rule's width inside it, filled
       // by the even-odd rule, as TeX's four rules fill it)
       for (const b of m.boxes ?? []) {
         if (!b.rule) continue
         const [t, colour] = b.rule
+        const { cm, x0, y0 } = onLine(b)
+        const w = b.x1 - b.x0,
+          h = b.y1 - b.y0
         out.push(
-          `q ${rgOf(colour)} rg ${f2(b.x0)} ${f2(b.y0)} ${f2(b.x1 - b.x0)} ${f2(b.y1 - b.y0)} re ${f2(b.x0 + t)} ${f2(b.y0 + t)} ${f2(b.x1 - b.x0 - 2 * t)} ${f2(b.y1 - b.y0 - 2 * t)} re f* Q`,
+          `q ${rgOf(colour)} rg ${cm}${f2(x0)} ${f2(y0)} ${f2(w)} ${f2(h)} re ${f2(x0 + t)} ${f2(y0 + t)} ${f2(w - 2 * t)} ${f2(h - 2 * t)} re f* Q`,
         )
       }
     }

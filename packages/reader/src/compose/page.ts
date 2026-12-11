@@ -65,6 +65,19 @@ type Why =
   | 'kind'
   | 'error'
 
+/** what a laid line draws beside its runs (Laid.rules, Laid.boxes), stated on the line as its runs are: `at` the line's origin
+ *  (its `lines` entry's x0 and baseline), its rectangle [x0, y0, x1, y1] its places along the line and across it (PDF units, y
+ *  up: on a level line the page's own); `dir` where the line is laid in a frame (a unit TeX set turned, Part.frames), the
+ *  line's: its places then along `dir` from `at` and across it, drawn about `at` as the line's runs are about its origin */
+export type OnLine = {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  at: [x: number, y: number]
+  dir?: [ux: number, uy: number]
+}
+
 export interface Laid {
   ord: number
   page: number
@@ -75,20 +88,13 @@ export interface Laid {
   /** laid lines on this page, baseline first (a turned line, its items' `dir`: from its origin (x0, y), x1 − x0 its length
    *  along it) */
   lines: [y: number, x0: number, x1: number, items: Item[]][]
-  /** the lines TeX drew under or through its groups' text, drawn under their translation: each a rectangle [x0, y0, x1, y1]
-   *  (PDF units, y up) and its fill (0xRRGGBB; none, the layer's ink); absent where it has none */
-  rules?: [x0: number, y0: number, x1: number, y1: number, fill?: number][]
-  /** the fills behind and the frames round its groups' text, drawn round their translation: each its outer rectangle (PDF
-   *  units, y up), its fill (0xRRGGBB) where it has one, painted behind the text, and its frame's rule (thickness, 0xRRGGBB)
-   *  where it has one, inside the rectangle's edge; absent where it has none */
-  boxes?: {
-    x0: number
-    y0: number
-    x1: number
-    y1: number
-    fill?: number
-    rule?: [thickness: number, colour: number]
-  }[]
+  /** the lines TeX drew under or through its groups' text, drawn under their translation: each its rectangle on the line it is
+   *  drawn on (OnLine) and its fill (0xRRGGBB; none, the layer's ink); absent where it has none */
+  rules?: (OnLine & { fill?: number })[]
+  /** the fills behind and the frames round its groups' text, drawn round their translation: each its outer rectangle on the line
+   *  it is drawn on (OnLine), its fill (0xRRGGBB) where it has one, painted behind the text, and its frame's rule (thickness,
+   *  0xRRGGBB) where it has one, inside the rectangle's edge; absent where it has none */
+  boxes?: (OnLine & { fill?: number; rule?: [thickness: number, colour: number] })[]
   /** per sentence (one entry: the member lights whole), on A (left) and as drawn (right); `own`: its kept ink; `dir` a member
    *  set along a direction (a turned figure text): its boxes in its run's frame, [s0, t0, s1, t1] along `dir` and across it
    *  (the page's point s·(ux, uy) + t·(−uy, ux)), lit turned with its text; `band` a figure text: lit on its lines' band alone
@@ -100,8 +106,8 @@ export interface Laid {
     dir?: [ux: number, uy: number]
     band?: true
   }
-  /** the union of everything it draws on this page as the painter draws it (each run's ink box, each crop's placed box), PDF
-   *  units; none where it is not laid or draws nothing here: what a preview of the right pane cuts round it */
+  /** the union of everything it draws on this page as the painter draws it (each run's ink box, each crop's placed box, each of
+   *  its `boxes` and `rules`), PDF units; none where it is not laid or draws nothing here: what a preview of the right pane cuts round it */
   extent?: Box
   /** each laid line's extent, in `lines`' order (null: the line draws nothing), stated with `extent`: what a preview's seam reads
    *  of the lines at a page's or a column's break (preview/crop.ts) */

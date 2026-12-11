@@ -251,7 +251,7 @@ describe("the original from a host's origins: the proven source", () => {
     expect(made.map((x) => [x.kind, x.options.url])).toEqual([['ranged', 'https://arxiv.org/pdf/2600.00001v1']])
   })
 
-  it("the origins all and no facts; after a mismatch, the origins after the first and the head's facts", async () => {
+  it("the origins all and no facts; after a mismatch, the origins after the first and the head's facts; after theirs, the origins all again and no facts, the file as served", async () => {
     const unproven = vi.fn(async () => 'same' as const)
     const r = await opened(server(), { origins: () => [ONE, TWO], unproven })
     expect(made.map((x) => x.kind)).toEqual(['proven'])
@@ -269,16 +269,20 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     expect(unproven.mock.calls).toEqual([[{ catalog: CATALOG, chunk: 3 }]])
+    // no origin proves: the original read again from every origin with no facts (arXiv's file as served), never unavailable
+    expect(made.map((x) => x.kind)).toEqual(['proven', 'proven', 'proven'])
+    expect(made[2]?.options).toMatchObject({ origins: [ONE, TWO], facts: null })
+    expect(r.state().original).toMatchObject({ s: 'opening' })
     // told once a visit
     refuse(1, 4)
     await pass()
     expect(unproven).toHaveBeenCalledTimes(1)
-    // each origin's counts in the probe, summed over the visit's sources
+    // each origin's counts in the probe, summed over the visit's sources (each stand-in counts one ask of each origin it reads)
     expect(r.probe()).toMatchObject({
-      'original.one.asks': 1,
+      'original.one.asks': 2,
       'original.one.left': 'stall',
-      'original.two.asks': 2,
-      'original.two.proven': 2,
+      'original.two.asks': 3,
+      'original.two.proven': 3,
       'original.two.left': null,
     })
   })
@@ -356,6 +360,26 @@ describe("the original from a host's origins: the proven source", () => {
       () => JSON.stringify({ heads, layer: r.state().layer }),
     )
     expect(heads).toEqual([CATALOG.sha256, CATALOG.sha256])
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+  })
+
+  it("the layer's pages are its own head's: after a retry, before that head is read again, none known (never the head read before)", async () => {
+    const s = server()
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
+    refuse(0, 2)
+    await pass()
+    refuse(1, 2)
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
+    // (the retry: the layer the document held names read again from it, its head asked anew and not read yet)
+    r.do({ do: 'retry' })
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    await until(
+      () => heads.length === 2,
+      () => JSON.stringify({ heads, layer: r.state().layer }),
+    )
+    await until(headRead.bind(null, r), () => JSON.stringify(r.state().layer))
     expect(r.state().layer).toMatchObject({ s: 'ready', total: 2 })
   })
 
@@ -450,6 +474,26 @@ describe("the original from a host's origins: the proven source", () => {
     })
   })
 
+  it("the re-open's facts are the head of the layer the session holds: a newer catalog's not read yet, none (never the reader's last head)", async () => {
+    const s = server()
+    const r = await opened(s, { origins: () => [ONE, TWO], unproven: async () => 'same' })
+    refuse(0, 2)
+    await pass()
+    expect(made[1]?.options).toMatchObject({ origins: [TWO], facts: { bytes: ORIGINAL.bytes } })
+    // (the re-open's source failed by the network; meanwhile a newer document names a layer made over another original, its
+    // head's answer held)
+    refuseAs(1, 'network')
+    s.hold(OTHER_CATALOG.path)
+    s.tell(docOf(2, OTHER_CATALOG))
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    // opened again by itself a second on: the origins after the first, and no facts (the old head's would refuse the file the
+    // newer layer was made over)
+    await pass(backoff(1) + 100)
+    expect(made).toHaveLength(3)
+    expect(made[2]?.options).toMatchObject({ origins: [TWO], facts: null })
+  })
+
   it("a catalog whose object is no head (format's read refuses it): the layer refused as broken, which a retry asks again", async () => {
     const s = server()
     const r = openReader(document.createElement('div'), {
@@ -476,7 +520,7 @@ describe("the original from a host's origins: the proven source", () => {
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'broken' })
   })
 
-  it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer', async () => {
+  it('one origin: the re-open after a mismatch reads it again with the facts, and its mismatch refuses the layer, the origin read again as served', async () => {
     const unproven = vi.fn(async () => null)
     const r = await opened(server(), { origins: () => [ONE], unproven })
     refuse(0, 1)
@@ -486,6 +530,7 @@ describe("the original from a host's origins: the proven source", () => {
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
     expect(unproven.mock.calls).toEqual([[{ catalog: CATALOG, chunk: 1 }]])
+    expect(made[2]?.options).toMatchObject({ origins: [ONE], facts: null })
   })
 })
 
@@ -531,6 +576,21 @@ describe('our copy of the original once a head is read: asked by the digest the 
     expect(made.map((x) => x.options.url)).toEqual([FIRST, copyOf('2600.00001v1', ORIGINAL.sha256)])
   })
 
+  it("a re-open while a newer catalog's head is not read yet: our copy at the address that names the paper alone, never by the old head's digest", async () => {
+    const s = server()
+    const r = await opened(s, { copy: copyOf })
+    refuse(0, 0)
+    await pass()
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256)])
+    refuseAs(1, 'network')
+    s.hold(OTHER_CATALOG.path)
+    s.tell(docOf(2, OTHER_CATALOG))
+    await pass()
+    expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+    await pass(backoff(1) + 100)
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256), FIRST])
+  })
+
   it("arXiv's address opened again once a head is read (the extension's): arXiv's, never our copy", async () => {
     const copy = vi.fn(copyOf)
     await opened(server(), { copy })
@@ -559,14 +619,15 @@ describe('our copy of the original once a head is read: asked by the digest the 
     expect(made[1]?.options).toMatchObject({ origins: [byDigest], facts: { bytes: ORIGINAL.bytes } })
   })
 
-  it('no copy of those bytes on our server (a 404 to the address that names them): the original given up as a second mismatch, never the paper not found', async () => {
+  it("no copy of those bytes on our server (a 404 to the address that names them): the layer refused as a second mismatch, the original read again at arXiv's address as served, never the paper not found", async () => {
     const r = await opened(server(), { copy: copyOf })
     refuse(0, 0)
     await pass()
     refuseAs(1, 'missing')
     await pass()
     expect(r.state().layer).toMatchObject({ s: 'refused', why: 'mismatch' })
-    expect(r.state().original).toMatchObject({ s: 'failed', why: 'unreadable' })
+    expect(r.state().original).toMatchObject({ s: 'opening' })
+    expect(made.map((x) => x.options.url)).toEqual([ARXIV, copyOf('2600.00001v1', ORIGINAL.sha256), ARXIV])
   })
 
   it('a host that names no copy: a 404 to the address that names the paper alone is what it was (the paper not found)', async () => {

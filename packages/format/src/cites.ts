@@ -10,7 +10,7 @@
 // And the one reading of a reference's own text, its label apart, which the reader's citation card shows: the tie rule reads
 // it too, over every member that places the reference, where the card reads the member its target's page places (the same
 // text: a reference set over two pages is one member, held whole by each page's part). And the one reading of an arXiv id and
-// of an address's characters, by which the tie rule and the reader both read an id.
+// of an address's characters, by which the tie rule and the reader both read an id; and of an abstract as its card shows it.
 import { z } from 'zod'
 import { fromUtf8, sha256Hex, utf8 } from './bytes.ts'
 import { canonical, FormatError, shapeOf } from './io.ts'
@@ -37,7 +37,8 @@ export const Cite = z
     /** without its version: `1607.06450`, `hep-th/9901001` */
     arxiv: z.string().max(40).nullable(),
     doi: z.string().max(300).nullable(),
-    /** as fetched; null where the record has none, or one past 12,000 characters (left out, never cut) */
+    /** as fetched: the provider's plain text, which may hold TeX as its authors wrote it (either provider's: abstractText);
+     *  null where the record has none, or one past 12,000 characters (left out, never cut) */
     abstract: z.string().min(1).max(12_000).nullable(),
     /** the provider of title, authors, year, abstract (null where no abstract) */
     from: z.tuple([CiteSource, CiteSource, CiteSource, CiteSource.nullable()]),
@@ -76,6 +77,60 @@ export const Cites = z
 export type CiteSource = z.infer<typeof CiteSource>
 export type Cite = z.infer<typeof Cite>
 export type Cites = z.infer<typeof Cites>
+
+/** the characters LaTeX's text escapes stand for (`\%` a percent sign, …): TeX's own characters, written so in a text */
+const TEXT_ESCAPES = new Set(['%', '&', '$', '#', '_', '{', '}'])
+/**
+ * An abstract as its card shows it (docs/PDF-READER.md §20.8). A provider's abstract is plain text that may hold TeX as its
+ * authors wrote it, Semantic Scholar's as arXiv's (its record of 2410.21276 writes `50\%`): each of TeX's seven text escapes
+ * (`\%`, `\&`, `\$`, `\#`, `\_`, `\{`, `\}`) outside a formula is its character, and nothing else is read: a formula (`$…$`,
+ * `$$…$$`, `\(…\)`, `\[…\]`) and every other command stand as written. Read left to right as TeX reads it: a backslash and
+ * the character after it are one token, so an escaped dollar opens no formula and `\\%` is TeX's `\\`, then `%`, both as
+ * written; a backslash before a letter begins a command, as written, and `\\verb`'s body to its delimiter is characters, as
+ * written. The text changes only where that reading is whole: one that ends inside a formula (a literal dollar of a plain
+ * text, `For $5 we process $\\{x\\}$`, pairs the dollars otherwise than they were meant) or in a `\\verb` never closed returns
+ * the abstract as written. The stored file keeps the text as fetched
+ */
+export function abstractText(s: string): string {
+  let out = ''
+  // (the formula the text is in, by its closing token: none, `$`, `$$`, `\)`, `\]`)
+  let math = ''
+  for (let i = 0; i < s.length; ) {
+    const c = s[i] as string
+    const d = s[i + 1]
+    const verb = !math && c === '\\' && /^verb\*?[^A-Za-z*]/.exec(s.slice(i + 1, i + 7))
+    if (verb) {
+      const at = i + verb[0].length
+      const end = s.indexOf(s[at] as string, at + 1)
+      if (end < 0) return s
+      out += s.slice(i, end + 1)
+      i = end + 1
+      continue
+    }
+    if (c === '\\' && d !== undefined) {
+      if (!math && TEXT_ESCAPES.has(d)) out += d
+      else {
+        if (!math && (d === '(' || d === '[')) math = d === '(' ? '\\)' : '\\]'
+        else if (math === c + d) math = ''
+        out += c + d
+      }
+      i += 2
+      continue
+    }
+    if (c === '$') {
+      // (TeX's: `$$` a display outside a formula and inside one; inside an inline formula a `$` ends it)
+      const t = d === '$' && math !== '$' ? '$$' : '$'
+      if (!math) math = t
+      else if (math === t) math = ''
+      out += t
+      i += t.length
+      continue
+    }
+    out += c
+    i++
+  }
+  return math ? s : out
+}
 
 /** a part's byte bound's equal (io.ts BOUNDS.part): a paper of 600 references whose every abstract is 3,000 characters is
  *  about 2 MB (the measured files, PDF-READER §20.8: 38 KB on average, 152 KB the largest); the website leaves the longest
@@ -154,11 +209,15 @@ export function memberOf(part: Part, unitId: string): Placed | null {
  * over a page is one member, which each page's part holds whole); a member of another unit is none of its; null where none
  * given places the unit. `at`: where each of its pieces that reads as something stands in the text (an element's, a group's, by
  * its id, at any depth): from its first character that is not white space to after its last (a link's words in the card, the
- * reader's preview/entry-links.ts); a piece that reads as white space alone, or as nothing, has none
+ * reader's preview/entry-links.ts); a piece that reads as white space alone, or as nothing, has none.
+ * CHANGED (round fb3): `typed` false reads each text piece as the source types it, no mark set (texTyped's `--` is no en dash
+ * there): what an identifier is read from (engine's cite/rule.ts referencesOf: a DOI, an arXiv id, an address are the source's
+ * characters, never a typographic rendering of them); the card's text is the typed one
  */
 export function referenceText(
   unit: Unit,
   members: readonly Placed[],
+  typed = true,
 ): { text: string; label: string | null; lost: number; at: ReadonlyMap<string, readonly [number, number]> } | null {
   const own = members.filter((m) => m.text === unit.id)
   if (own.length === 0) return null
@@ -180,7 +239,7 @@ export function referenceText(
   const walk = (pieces: readonly Piece[], tt: boolean): void => {
     for (const p of pieces) {
       const from = raw.length
-      if (p.t === 'text') raw += tt ? p.s : texTyped(p.s, true)
+      if (p.t === 'text') raw += tt || !typed ? p.s : texTyped(p.s, true)
       else if (p.t === 'span') {
         const sp = groups.get(p.id)
         walk(p.content, tt || typewriter(p.open, sp?.cmd) || sp?.style?.role === 'mono')

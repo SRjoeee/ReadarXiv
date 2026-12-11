@@ -13,8 +13,12 @@
 //   whole text exactly once, white space aside, and there as whole words (Unicode's word boundaries, UAX #29: "1607" is no word
 //   of "arXiv:1607.06450"; the typesetter's own reading of such a link, typeset emit/links.ts `bare`);
 // - else none. Links of one address that meet, stand apart by white space alone, or stand in one element or group are one (an
-//   \href or a \url set over two lines is two annotations, a \url broken after its "mlr." the stop under neither); two of other
-//   addresses over one character are neither.
+//   \href or a \url set over two lines is two annotations, a \url broken after its "mlr." the stop under neither), never across
+//   a gap a link of another address stands in (one element's "Code Data Demo" of addresses A, B and A is three links); two of
+//   other addresses over one character are neither. CHANGED (round fb3): a word with two destinations is no link, and neither
+//   is any link that touches it, however far a chain of them runs (each link tested against the furthest end of every link
+//   before it, a withheld one's too): missing, never wrong. One address's link is formed whole before any is judged, so the
+//   answer does not hang on the order of its annotations.
 import type { Part, Placed } from '@readarxiv/format'
 import { urlAllowed } from '../compose/links.ts'
 
@@ -102,19 +106,36 @@ export function entryLinks(
     if (r) found.push({ from: r[0], to: r[1], url, of })
   }
   found.sort((a, b) => a.from - b.from || a.to - b.to)
-  // (one address's links that meet, stand apart by white space alone or stand in one piece: one; another address's over one
-  // character: neither)
-  const out: ((typeof found)[number] & { wrong?: true })[] = []
+  // (whether a found link of another address than `url` stands in text[from, to): some of its characters there)
+  const crossed = (url: string, from: number, to: number): boolean =>
+    found.some((f) => hrefOf(f.url) !== hrefOf(url) && Math.max(f.from, from) < Math.min(f.to, to))
+  // (one address's links that meet, stand apart by white space alone or stand in one piece: one, formed FIRST, each address's
+  // own, so that a link is judged whole: A over "alpha beta" and "gamma" is one link, and B over "beta" withholds all of it,
+  // its "gamma" too, in either order of the annotations. Never across a gap a found link of another address stands in: one
+  // element's "Code", "Data" and "Demo" of A, B and A are three links, where A joined over B's "Data" withheld all three)
+  const one: typeof found = []
   for (const l of found) {
-    const last = out.at(-1)
+    const same = one.findLast((o) => hrefOf(o.url) === hrefOf(l.url))
     if (
-      last &&
-      hrefOf(last.url) === hrefOf(l.url) &&
-      (!/\S/.test(text.slice(last.to, l.from)) || (last.of !== null && last.of === l.of))
+      same &&
+      (!/\S/.test(text.slice(same.to, l.from)) || (same.of !== null && same.of === l.of)) &&
+      !crossed(l.url, same.to, l.from)
     )
-      last.to = Math.max(last.to, l.to)
-    else if (last && l.from < last.to) last.wrong = true
-    else out.push({ ...l })
+      same.to = Math.max(same.to, l.to)
+    else one.push({ ...l })
+  }
+  // (another address's over one character: neither. CHANGED (round fb3): every link is kept in `out`, a withheld one too, and
+  // a link is tested against the furthest end of all of them (`end`), so that a word with two destinations withholds every
+  // link that touches it, however far the chain runs: "one two", "two three", "three four" of three addresses are all
+  // withheld, where the third had stood, its "three" under the second as well)
+  const out: ((typeof found)[number] & { wrong?: true })[] = []
+  let end = -1
+  for (const l of one) {
+    if (l.from < end) {
+      for (const o of out) if (o.to > l.from) o.wrong = true
+      out.push({ ...l, wrong: true })
+    } else out.push({ ...l })
+    end = Math.max(end, l.to)
   }
   return out.filter((l) => !l.wrong).map(({ from, to, url }) => ({ from, to, url }))
 }

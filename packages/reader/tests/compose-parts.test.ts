@@ -820,8 +820,8 @@ describe('the page drawn (svgOf)', () => {
           off: 1,
           lines: [[700, 72, 200, [{ s: 'Tenth Workshop', x: 72, face: 'f', size: 10 }]]],
           rules: [
-            [72, 697.11, 140, 697.51],
-            [72, 685.11, 110, 685.51, 0x0000ff],
+            { x0: 72, y0: 697.11, x1: 140, y1: 697.51, at: [72, 700] },
+            { x0: 72, y0: 685.11, x1: 110, y1: 685.51, at: [72, 688], fill: 0x0000ff },
           ],
           lit: { left: [], right: [], own: [] },
         },
@@ -854,8 +854,8 @@ describe('the page drawn (svgOf)', () => {
           off: 1,
           lines: [[700, 72, 200, [{ s: 'Tenth Workshop', x: 72, face: 'f', size: 10 }]]],
           boxes: [
-            { x0: 69, y0: 695, x1: 143, y1: 710, fill: 0xffff00 },
-            { x0: 69, y0: 683, x1: 113, y1: 698, rule: [0.4, 0] },
+            { x0: 69, y0: 695, x1: 143, y1: 710, at: [72, 700], fill: 0xffff00 },
+            { x0: 69, y0: 683, x1: 113, y1: 698, at: [72, 688], rule: [0.4, 0] },
           ],
           lit: { left: [], right: [], own: [] },
         },
@@ -882,6 +882,65 @@ describe('the page drawn (svgOf)', () => {
     expect(frame.getAttribute('fill')).toBe('#000000')
     expect(frame.getAttribute('fill-rule')).toBe('evenodd')
     expect(frame.getAttribute('d')).toBe('M69 94H113V109H69ZM69.4 94.4H112.6V108.6H69.4Z')
+  })
+  /** a member TeX set turned (Part.frames), a quarter turn, its line from (300, 100) up the page, drawn with its `rules` and
+   *  `boxes` as given */
+  const framedPage = (drawn: object) =>
+    ({
+      page: 1,
+      wait: { rows: [], faces: [] },
+      links: [],
+      members: [
+        {
+          ord: 0,
+          page: 1,
+          state: 'laid',
+          off: 1,
+          lines: [[100, 300, 420, [{ s: 'Tenth Workshop', x: 300, face: 'f', size: 10, dir: [0, 1] }]]],
+          ...drawn,
+          lit: { left: [], right: [], own: [] },
+        },
+      ],
+    }) as unknown as Page
+  const svgOfFramed = (drawn: object) =>
+    svgOf(
+      framedPage(drawn),
+      { viewBox: [0, 0, 612, 792], rotation: 0 } as never,
+      { classOf: () => 'f' } as unknown as Faces,
+    )
+  it('draws a box of a line laid in a frame about the line’s origin along its turn, as the line’s runs', () => {
+    // (its frame round the run at 73.2 to 120 along the line, 5.4 under the baseline to 10.4 over it, stated from the line's
+    // origin `at` along `dir`: its fill and its frame drawn turned about it, as the line's text is. The SVG's y down)
+    const g = svgOfFramed({
+      boxes: [{ x0: 373.2, y0: 94.6, x1: 420, y1: 110.4, at: [300, 100], dir: [0, 1], fill: 0xffff00, rule: [0.4, 0] }],
+    }).querySelector('g')!
+    const turn = g.querySelector('text')!.getAttribute('transform')
+    expect(turn).toBe('translate(300 692) rotate(-90)')
+    const fill = g.querySelector('rect')!
+    expect(['transform', 'x', 'y', 'width', 'height'].map((a) => fill.getAttribute(a))).toEqual([
+      turn,
+      '73.2',
+      '-10.4',
+      '46.8',
+      '15.8',
+    ])
+    const frame = g.querySelector('path')!
+    expect(frame.getAttribute('transform')).toBe(turn)
+    expect(frame.getAttribute('d')).toBe('M73.2 -10.4H120V5.4H73.2ZM73.6 -10H119.6V5H73.6Z')
+  })
+  it('draws a rule of a line laid in a frame about the line’s origin along its turn, as the line’s runs', () => {
+    // (its line under the run's first 40, 2.89 to 2.49 under the baseline)
+    const g = svgOfFramed({
+      rules: [{ x0: 300, y0: 97.11, x1: 340, y1: 97.51, at: [300, 100], dir: [0, 1] }],
+    }).querySelector('g')!
+    const rule = g.querySelector('rect')!
+    expect(['transform', 'x', 'y', 'width', 'height'].map((a) => rule.getAttribute(a))).toEqual([
+      'translate(300 692) rotate(-90)',
+      '0',
+      '2.49',
+      '40',
+      '0.4',
+    ])
   })
   it("sets a superscript run its raise higher than its line (the typesetter's Item.rise: the checkpoint's (10))", () => {
     const page = {

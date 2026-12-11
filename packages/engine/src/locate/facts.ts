@@ -61,11 +61,15 @@ export type FontClass = FontNameClass
 export { classifyFont }
 
 /**
- * A font's family keys as its PostScript name tells them, subset tag off: the name before its first hyphen (DejaVuSans and
- * DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi), and the name without PDF.js's own style words and its hyphens. Nothing else
- * states a family where the engine reads: PDF.js gives the main thread a font's name and its generic class (`fallbackName`), and
- * reads `bold`, `italic` and `black` off the name only for a font it could not load (pdf.worker's Font, its fallback to a system
- * font: /bold/i, /oblique|italic/i, /Black/); its alias table is the worker's own, and a descriptor's /FontFamily is optional
+ * A font's family keys as its PostScript name tells them, subset tag off: the name before its first hyphen or comma (DejaVuSans
+ * and DejaVuSans-Oblique, NimbusRomNo9L-Regu and -Medi; Calibri and Calibri,Bold), and the name without PDF.js's own style words,
+ * its hyphens and its commas. The comma is the PDF's own separator of family and style: ISO 32000-1 §9.6.3 names a TrueType font
+ * whose bold or italic style the system synthesises by its name, a comma and the style (Bold, Italic or BoldItalic), so a bold
+ * word set so inside a sentence of the plain face is of its family as a hyphen's is (round fb3: before, "Family,Bold" kept its
+ * comma in both keys and a figure's sentence was cut into three units at its bold word). Nothing else states a family where the
+ * engine reads: PDF.js gives the main thread a font's name and its generic class (`fallbackName`), and reads `bold`, `italic`
+ * and `black` off the name only for a font it could not load (pdf.worker's Font, its fallback to a system font: /bold/i,
+ * /oblique|italic/i, /Black/); its alias table is the worker's own, and a descriptor's /FontFamily is optional
  */
 export function familyKeysOf(name: string): readonly [string, string] {
   const n = bare(name)
@@ -73,12 +77,13 @@ export function familyKeysOf(name: string): readonly [string, string] {
   const styled = n
     .replace(/bold|oblique|italic/giu, '')
     .replace(/Black/gu, '')
-    .replace(/-/gu, '')
-  return [n.replace(/-.*$/u, ''), styled]
+    .replace(/[-,]/gu, '')
+  return [n.replace(/[-,].*$/u, ''), styled]
 }
-/** whether two fonts are one family (familyKeysOf): their names equal before the first hyphen, or equal without PDF.js's style
- *  words and the hyphens: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT (2608.06701v1 p2's bubbles, a
- *  bold word inside a row), never ArialMT and ArialNarrow-Bold */
+/** whether two fonts are one family (familyKeysOf): their names equal before the first hyphen or comma, or equal without
+ *  PDF.js's style words, the hyphens and the commas: ArialMT and Arial-BoldMT, TimesNewRomanPSMT and TimesNewRomanPS-ItalicMT
+ *  (2608.06701v1 p2's bubbles, a bold word inside a row), Calibri and Calibri,Bold (the PDF's comma style form), never ArialMT
+ *  and ArialNarrow-Bold, nor Arial and ArialNarrow,Bold */
 export function oneFamily(a: string, b: string): boolean {
   return sameFamily(familyKeysOf(a), familyKeysOf(b))
 }
@@ -746,45 +751,8 @@ function wordsOf(t: readonly DocGlyph[]): string {
   })
   return out
 }
-/** a label's parts as TeX set them: its name, TeX's glue, its number, its punctuation (a float's \fnum@<type>, \<type>name~
- *  \the<type>; a theorem-like head's amsthm \thmname{#1}\thmnumber{ #2}, or LaTeX's \@begintheorem's #1 and #2). The number
- *  is the word after the label's last word space where that word is a number as LaTeX prints a counter (a digit in it, a
- *  roman one, a letter alone: "3", "2.1", "A.4", "S2", "TABLE I", "Corollary VI.2"), as TeX printed it (an opening bracket
- *  before its first digit or letter is the number's: "Eq. (3)" is "(3"); where none is, the digits with the dots, letters
- *  and dashes between them at its end ("Fig.S1"; a stop or dash before its first digit or letter stands between none of
- *  them, and is the name's where a name stands before it: "Fig. 4."). The name is its word or words before the number,
- *  from its first letter, with the marks a word holds ("Figure", "Theorem", "Key Lemma", an abbreviation's "Fig.", "Thm."),
- *  read as letters: Unicode's compatibility form (NFKC), a ligature's glyph its letters ("Deﬁnition"'s U+FB01), a space where
- *  TeX set its glue (FLOAT_TIE).
- *  The punctuation is the marks after the number (":", ".", "("). Each with its ink on `page`. Not a pattern of the three's
- *  shapes over the label's text, which takes one capital before a number's first dot and no more: "Corollary VI.2" would
- *  read "CorollaryVI." and "2" (2610.21312v1) */
-export function labelParts(
-  gs: readonly DocGlyph[],
-  page: number,
-): { name?: [string, Ink]; num?: [string, Ink]; punct?: [string, Ink]; unheld?: number } {
-  const t = gs.filter(real)
-  // (across their advances, as the label's own ink and the page's characters, which U.decor and U.label read the parts as: a
-  // label drawn anew starts its line at its first glyph's advance, 2608.04322v1 p5's "IV." at 397.89, its outline at 398.07)
-  const inkOf = (xs: DocGlyph[]): Ink => [
-    page,
-    r2(Math.min(...xs.map((g) => g.x0))),
-    r2(Math.min(...xs.map((g) => g.bottom))),
-    r2(Math.max(...xs.map((g) => g.x1))),
-    r2(Math.max(...xs.map((g) => g.top))),
-    r2(mostOf(xs.map((g) => r2(g.y))) ?? (xs[0] as DocGlyph).y),
-  ]
-  const out: { name?: [string, Ink]; num?: [string, Ink]; punct?: [string, Ink]; unheld?: number } = {}
-  let e = t.length
-  while (e > 0 && /^\p{P}$/u.test((t[e - 1] as DocGlyph).u)) e--
-  if (e < t.length)
-    out.punct = [
-      t
-        .slice(e)
-        .map((g) => g.u)
-        .join(''),
-      inkOf(t.slice(e)),
-    ]
+/** where the number of a label's glyphs `t` ends at `e` (its punctuation after it) begins, `e` where none is (labelParts) */
+function numberOf(t: readonly DocGlyph[], e: number): number {
   let s = e
   // (its number the word after its last space, where that word is a number as LaTeX prints a counter: IEEEtran's "TABLE I", a
   // supplement's "Table S2" whose tie a justified line set tight (FLOAT_TIE), amsthm's "Corollary VI.2" under IEEEtran's
@@ -806,7 +774,55 @@ export function labelParts(
   }
   // (the stops and dashes before the number's first digit or letter, where a name stands before them: the name's)
   if (t.slice(0, s).some((g) => /\p{L}/u.test(g.u))) while (s < e && /^[.\-–]$/u.test((t[s] as DocGlyph).u)) s++
-  if (s < e && (lastWord < e || t.slice(s, e).some((g) => /\p{N}/u.test(g.u))))
+  return s < e && (lastWord < e || t.slice(s, e).some((g) => /\p{N}/u.test(g.u))) ? s : e
+}
+/** a label's parts as TeX set them: its name, TeX's glue, its number, its punctuation (a float's \fnum@<type>, \<type>name~
+ *  \the<type>; a theorem-like head's amsthm \thmname{#1}\thmnumber{ #2}, or LaTeX's \@begintheorem's #1 and #2). The number
+ *  is the word after the label's last word space where that word is a number as LaTeX prints a counter (a digit in it, a
+ *  roman one, a letter alone: "3", "2.1", "A.4", "S2", "TABLE I", "Corollary VI.2"), as TeX printed it (an opening bracket
+ *  before its first digit or letter is the number's: "Eq. (3)" is "(3"); where none is, the digits with the dots, letters
+ *  and dashes between them at its end ("Fig.S1"; a stop or dash before its first digit or letter stands between none of
+ *  them, and is the name's where a name stands before it: "Fig. 4."). The name is its word or words before the number,
+ *  from its first letter, with the marks a word holds ("Figure", "Theorem", "Key Lemma", an abbreviation's "Fig.", "Thm."),
+ *  read as letters: Unicode's compatibility form (NFKC), a ligature's glyph its letters ("Deﬁnition"'s U+FB01), a space where
+ *  TeX set its glue (FLOAT_TIE).
+ *  The punctuation is the marks after the number (":", ".", "("), symbols among them where a number stands before them (a
+ *  caption package's pipe, "|"). Each with its ink on `page`. Not a pattern of the three's
+ *  shapes over the label's text, which takes one capital before a number's first dot and no more: "Corollary VI.2" would
+ *  read "CorollaryVI." and "2" (2610.21312v1) */
+export function labelParts(
+  gs: readonly DocGlyph[],
+  page: number,
+): { name?: [string, Ink]; num?: [string, Ink]; punct?: [string, Ink]; unheld?: number } {
+  const t = gs.filter(real)
+  // (across their advances, as the label's own ink and the page's characters, which U.decor and U.label read the parts as: a
+  // label drawn anew starts its line at its first glyph's advance, 2608.04322v1 p5's "IV." at 397.89, its outline at 398.07)
+  const inkOf = (xs: DocGlyph[]): Ink => [
+    page,
+    r2(Math.min(...xs.map((g) => g.x0))),
+    r2(Math.min(...xs.map((g) => g.bottom))),
+    r2(Math.max(...xs.map((g) => g.x1))),
+    r2(Math.max(...xs.map((g) => g.top))),
+    r2(mostOf(xs.map((g) => r2(g.y))) ?? (xs[0] as DocGlyph).y),
+  ]
+  const out: { name?: [string, Ink]; num?: [string, Ink]; punct?: [string, Ink]; unheld?: number } = {}
+  let e = t.length
+  while (e > 0 && /^\p{P}$/u.test((t[e - 1] as DocGlyph).u)) e--
+  // (a run of symbols with the punctuation after the number, a caption package's `labelsep=pipe`, `$\vert$`, a math symbol:
+  // the label's punctuation, where a number stands before it; after no number, as before)
+  let k = e
+  while (k > 0 && /^[\p{P}\p{S}]$/u.test((t[k - 1] as DocGlyph).u)) k--
+  if (k < e && numberOf(t, k) < k) e = k
+  if (e < t.length)
+    out.punct = [
+      t
+        .slice(e)
+        .map((g) => g.u)
+        .join(''),
+      inkOf(t.slice(e)),
+    ]
+  const s = numberOf(t, e)
+  if (s < e)
     out.num = [
       t
         .slice(s, e)
@@ -814,7 +830,6 @@ export function labelParts(
         .join(''),
       inkOf(t.slice(s, e)),
     ]
-  else s = e
   // (from its first letter, as far as the word's characters go: a sub-figure's "(a" is its letter, "Eq. (" its "Eq.")
   const f = t.findIndex((g, q) => q < s && /\p{L}/u.test(g.u))
   let w = f
