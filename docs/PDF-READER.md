@@ -12549,6 +12549,65 @@ set it, over other translated words.
 - **Versions.** PIPELINE moves (a part states more; the parts' erase groups claim more boxes on the papers with such groups);
   TRANSLATE and LAYOUT stay; no unit's content or id moves. A part with no such group is byte for byte as before.
 
+### 18.129 A paper macro's call is a pair round its prose only where its body sets nothing else a reader sees (the lead's ruling of 2026-12-11)
+
+A paper's macro of one prose parameter, called in a paragraph, a caption or a cell (`\note{…}`), was read as a pair round its
+argument: an open piece (the call's source to the argument's brace), the argument's text, a close piece (`identityPair`). The
+translator is sent the argument's text alone, and the translation laid over the unit stands where TeX set the whole call. What
+the body sets beside the prose was in no unit's text: a label (`\textbf{Note:} #1`), a full stop after a run-in heading, a
+bracket, a bullet, a citation, a line or a row ended inside the unit. The translated unit dropped it, and a unit went on
+across a break the body made. `setsWords` caught only a body's own words outside every group; `setsOnlyProse`, the test a
+wrapper's callee passes (§18.73), was not asked of a direct call. Measured before the rule (the source reader over the lab's
+800 source papers at 7fb88fd2a): 1,890 direct calls in 1,359 units of 70 papers whose body sets more than its prose by
+`setsOnlyProse`, 689 of them losing a mark a reader sees; the others set only what no reader sees there (a vertical space,
+`\noindent`, a size, a fill), so `setsOnlyProse` itself would have taken 870 right units for 489 wrong ones.
+
+- **The rule** (`source/latex-front.ts` `besideProse`, read once a definition, in `paperMacros` after `handProse` and the
+  paragraph ends, from the engine's own tables as `besideParams` is; the walk's pair site): the body is read as TeX tokenizes
+  it (its comments out, the white space after a control word none), its prose parameter standing once, where it sets text;
+  every other token must be one the tables tell sets no ink: a group's brace; a space; a declaration, `\protect`, the
+  kernel's control sequences of nothing, a vertical space, an auxiliary file's key, `\color`, a command the role table proves
+  sets no letters (`textless`: a size, a length's setting, a penalty); a paragraph's end at the body's own level; a face
+  command, a colour, a fill, a frame, a content box but a line box, a cell's box or a table's environment round the prose,
+  their text arguments read by the same rule and their others no text; a call of a callee the paper hands a parameter through
+  (`handProse`), its prose arguments read by the same rule. Anything else refuses the pair: a character, a formula, an
+  alignment's tab, a note, a citation, a reference, a forced break (`\\`, `\newline`, `\linebreak`, `\tabularnewline`, `\cr`),
+  a parameter that is no prose one or the prose one set twice, a conditional (no branch is evaluated), another of the paper's
+  macros, a definition, a command the tables do not know (`\xspace`, which reads what follows the call, so a body that ends
+  in a command, the walk's `then`, is judged too; `\hbox`; `\rule`, whose bar TeX alone tells from a strut; colortbl's
+  `\rowcolor` and `\cellcolor`; `\fontfamily`), any other environment. A refused call is one placeholder, as the walk's other
+  calls are, its pair id spent as the pair's was so that the pairs after it keep theirs: missing, never wrong.
+- **A space and a paragraph's end at the prose's edge.** A word space the body sets before or after its prose (white space, a
+  tie, `\ `, `\enspace`, `\quad`) is a space of the unit's text where the text has none there (`edgeSpaceBefore`,
+  `edgeSpaceAfter`, shared with the reading of several prose arguments), none beside a paragraph's end. A kern is never a
+  word's edge: a thin space (`tex-kernel.ts` `THIN_SPACES`: `\,`, `\:`, `\;`, `\thinspace`) or a length the body gives
+  (`\hspace{0.6pt}` round a swatch, before a full stop) sets no ink and writes no space. A body that ends the paragraph before
+  or after its prose keeps the pair only where the walk ends the unit there (`callEndsParagraph`); else the end would stand
+  inside the unit, and the call is refused. A refused call whose body ends in a command that takes what follows (`then`) hands
+  its source to that command's placeholder as before, and the unit does not end after that command's argument.
+- **Not built.** An evaluator of conditionals: a body that decides by `\if…` what it sets is refused whatever the branch
+  (2610.19159v1's `\trajectoryRole`, 299 units, stays the original's; "wrong never, missing acceptable"). A word list, a case
+  per paper, a threshold. The comment after a `\\` (`\\%`, which the reader's expressions take for an escaped percent sign):
+  over the 800 papers no unit holds such a comment's text, at 7fb88fd2a or with TeX's reading of it; left as it is.
+- **Measured** (the source reader over the same 800 papers, 799 with a source, none failed, 7fb88fd2a and the rule in one
+  process, each paper opened as the prepare opens one): 4,394 direct calls refused; 984 units read otherwise in 50 papers
+  (198,176 units to 197,505: 671 calls were their unit's only letters, and that text stays the original's). 499 units that lost
+  a mark a reader sees are now the original's where the call stands (32 papers: run-in headings' full stops, a funding note's label,
+  brackets and parentheses, bullets, citations over a column's name, a note's mark, rows and lines ended inside the unit, a
+  caption's label); 480 that lost nothing are now the original's too, the ruling's price (21 papers: 299 of them
+  `\trajectoryRole`'s; fills and colours of a cell or a row, `\hbox` round an author's names, `\fontfamily`, `\xspace` after
+  a revision's paragraph, a parameter a title's body sets twice); 5 that joined a heading to its text across `\enspace` are
+  now spaced. No unit read right turns wrong. The marked TeX moves in 49 papers, the marking's probe in 34, the unmarked files
+  in none; none of the gate pack's seven papers moves. A first run read a kern as a word space and wrote a space before what
+  follows in 11 units of 2 papers (a 0.6 pt `\hspace` round a swatch, a 0.05 em one before an affiliation's number): read since as above.
+  Against the estimate made before the rule, unit by unit: each of its 801 units moves as it said (484 wrong, 312 right, 5
+  spaced); 183 more move, 168 right ones whose command no table tells and 15 wrong ones whose row ends inside the unit.
+- **Versions.** PIPELINE moves (what a unit is: its cut, its text, its pieces); TRANSLATE stays (no unit is serialised or a
+  reply read otherwise); LAYOUT stays 53 by the lead's ruling, though today's layout maker reads the source reader's cut, which
+  moves here, and LAYOUT's own rule (`layout/file.mjs`) raises it with any change to what the maker writes: none of the gate
+  pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
+  above, and the key of each unit that moved (its hash): asked of the translator again.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server

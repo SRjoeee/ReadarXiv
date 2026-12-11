@@ -25,6 +25,13 @@ const words = (u: Unit) =>
     .replace(/\s+/g, ' ')
     .trim()
 const holding = (us: Unit[], w: string) => us.filter((u) => words(u).includes(w))
+/** a call's argument that holds a paragraph, walked as the paragraphs it holds where the parameter is prose (a unit each), one
+ *  placeholder where it is not; the direct call of a body with a conditional is one placeholder either way, the conditional no
+ *  table's beside the prose (PDF-READER §18.129), so the reading of the parameter shows here */
+const paragraphs = (preamble: string, name: string) =>
+  unitsOf(preamble, `We read \\${name}{the cache is cleared\n\nand read again} here.`)
+    .map(words)
+    .filter((w) => w === 'the cache is cleared' || w === 'and read again')
 const figure = (inner: string) => `\\begin{figure}\n\\centering\n${inner}\n\\includegraphics{a.pdf}\n\\caption{A caption.}\n\\end{figure}`
 
 describe('a wrapper whose body opens with TeX’s \\par: \\par takes nothing, the group after it is the body’s', () => {
@@ -67,11 +74,9 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
     expect(holding(us, 'cache')).toEqual([])
   })
   it('a parameter every branch sets alike is the body’s prose', () => {
-    const us = unitsOf(
-      '\\newcommand{\\adapt}[1]{\\ifdim\\linewidth>10cm #1\\else\\textit{#1}\\fi}',
-      'We read \\adapt{the cache is cleared} here.',
-    )
-    expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
+    const def = '\\newcommand{\\adapt}[1]{\\ifdim\\linewidth>10cm #1\\else\\textit{#1}\\fi}'
+    expect(paragraphs(def, 'adapt')).toEqual(['the cache is cleared', 'and read again'])
+    expect(holding(unitsOf(def, 'We read \\adapt{the cache is cleared} here.'), 'cache')).toEqual([])
   })
   it('a parameter a branch sets twice is set twice on that run: no text, the call one placeholder', () => {
     // (the branches compared by how often each sets it, not only which they set: `#1\else #1#1` set the text once on one run and
@@ -86,11 +91,9 @@ describe('a conditional’s branches: \\else and \\fi take nothing', () => {
     }
   })
   it('a parameter after \\fi is the body’s prose', () => {
-    const us = unitsOf(
-      `${PRE}\\newcommand{\\lead}[1]{\\ifbrief\\par\\fi #1}`,
-      'Before the call.\n\n\\lead{The second method needs no training.}',
-    )
-    expect(holding(us, 'second method').map(words)).toEqual(['The second method needs no training.'])
+    const def = `${PRE}\\newcommand{\\lead}[1]{\\ifbrief\\par\\fi #1}`
+    expect(paragraphs(def, 'lead')).toEqual(['the cache is cleared', 'and read again'])
+    expect(holding(unitsOf(def, 'Before the call.\n\n\\lead{The second method needs no training.}'), 'second method')).toEqual([])
   })
 })
 
@@ -257,11 +260,10 @@ describe('the review of round fb2: what a body gives its last call, and how ofte
   it('a parameter set once on every path through nested conditionals is set once: prose', () => {
     // (the inner conditional's arms each set #1 once, the outer \\else once: every run sets it once)
     const def = '\\newcommand{\\once}[1]{\\ifx\\a\\b\\ifdim\\linewidth>10cm #1\\else #1\\fi\\else #1\\fi}'
-    const us = unitsOf(def, 'We read \\once{the cache is cleared} here.')
-    expect(holding(us, 'cache').map(words)).toEqual(['We read the cache is cleared here.'])
+    expect(paragraphs(def, 'once')).toEqual(['the cache is cleared', 'and read again'])
     // (and one path of the inner conditional that sets it twice: no text)
     const twice = '\\newcommand{\\once}[1]{\\ifx\\a\\b\\ifdim\\linewidth>10cm #1\\else #1#1\\fi\\else #1\\fi}'
-    expect(holding(unitsOf(twice, 'We read \\once{the cache is cleared} here.'), 'cache')).toEqual([])
+    expect(paragraphs(twice, 'once')).toEqual([])
   })
 })
 

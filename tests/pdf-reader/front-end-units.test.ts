@@ -483,8 +483,13 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     expect(units(p)[0]?.pieces.filter(x => x.t === 'ph').map(x => x.src)).toEqual(['\\hl', '\\method{}'])
   })
   it('a macro whose argument goes to a caption is prose (2608.06007\'s \\ncaption{…} = \\caption{\\textnormal{#1}}); a stored argument too', () => {
+    // (its direct call is one placeholder: \\caption sets its label, "Table 1:", beside the prose, which a pair round the
+    // argument lost, PDF-READER §18.129)
     const p = project(doc('\\begin{table}\\ncaption{The three inter-turn delay presets.}\\end{table}', '\\newcommand{\\ncaption}[1]{\\caption{\\textnormal{#1}}}\n\\newcommand{\\bibl}[1]{\\foo{#1}}'))
-    expect(texts(p)).toEqual(['The three inter-turn delay presets.'])
+    expect(texts(p)).toEqual([])
+    expect(units(p).flatMap(u => u.pieces.filter(x => x.t === 'open').map(x => x.src))).toEqual([])
+    // (prose still: an argument that holds a paragraph is walked as the paragraphs it holds)
+    expect(texts(project(doc('\\ncaption{First words.\n\nSecond words.}', '\\newcommand{\\ncaption}[1]{\\caption{\\textnormal{#1}}}')))).toEqual(['First words.', 'Second words.'])
     expect(texts(project(doc('\\tablecap{Measured properties of the waves.}', '\\def\\tablecap#1{\\gdef\\@tablecap{#1}}')))).toEqual(['Measured properties of the waves.'])
     expect(texts(project(doc('\\bibl{references}', '\\newcommand{\\bibl}[1]{\\foo{#1}}')))).toEqual([])
   })
@@ -497,8 +502,10 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     const cls = '\\newcommand\\ccsdesc[2][100]{%\n  \\ccsdesc@parse#1~#2~~\\ccsdesc@parse@end}\n\\def\\ccsdesc@parse#1~#2~#3~{\\expandafter\\gdef\\csname CCS@General@#2\\endcsname{\\textbf{#2}}\\ccsdesc@parse@finish}\n'
     const p = project(doc('\\ccsdesc[500]{Information systems~Multimedia information systems}\n\nBody words.'), { 'acmart.cls': cls })
     expect(texts(p)).toEqual(['Body words.'])
-    // a parameter that stands apart from such a command is still the macro's prose
-    expect(texts(project(doc('\\nosection{Run-in heading words}', '\\newcommand\\nosection[1]{\\unknownskip\n\\noindent #1}')))).toEqual(['Run-in heading words'])
+    // a parameter that stands apart from such a command is still the macro's prose (an argument that holds a paragraph walked
+    // as the paragraphs it holds); its direct call one placeholder, the command no table's (PDF-READER §18.129)
+    expect(texts(project(doc('\\nosection{Run-in heading words}', '\\newcommand\\nosection[1]{\\unknownskip\n\\noindent #1}')))).toEqual([])
+    expect(texts(project(doc('\\nosection{Run-in heading words.\n\nMore words.}', '\\newcommand\\nosection[1]{\\unknownskip\n\\noindent #1}')))).toEqual(['Run-in heading words.', 'More words.'])
   })
   it('a definition in the body is no text: \\def\\x{…}\'s body stays as it is', () => {
     expect(texts(project(doc('Before. \\def\\foo{\\textbf{Bold words here}} After.')))).toEqual(['Before. After.'])

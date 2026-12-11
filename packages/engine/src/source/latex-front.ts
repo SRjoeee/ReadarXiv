@@ -30,6 +30,7 @@ import { KERNEL_TEXT_SYMBOLS } from './tables.ts'
 import { symbolText, TEXT_SYMBOLS } from './text-symbols.ts'
 import { kernelArguments, takesNoArgument } from './tex-args.ts'
 import {
+  AUX_WORDS,
   BREAK_HINTS,
   DECLARATION_WORDS,
   INK_FREE_SYMBOLS,
@@ -41,6 +42,7 @@ import {
   SPACE_SYMBOLS,
   SPACE_WORDS,
   selectsArgument,
+  THIN_SPACES,
   VSPACE_LENGTHS,
   VSPACE_WORDS,
 } from './tex-kernel.ts'
@@ -278,7 +280,13 @@ type Macro = {
   note?: { n: number; by: string }
   /** its body defined where a group gives `_` or `^` another code (scriptlessIn): read with no script test */
   scriptless?: true
+  /** where its body sets ONE prose parameter (`prose`): what it sets beside it (besideProse), read once the paper's macros are
+   *  known; null where the call is no pair round its argument (the walk's one placeholder) */
+  beside?: Beside | null
 }
+/** what a macro's body sets beside its one prose parameter, where all of it sets no ink (besideProse): a space at the prose's
+ *  edge (`space`: before it, after it), a paragraph's end there (`par`: before it, after it) */
+type Beside = { space: [boolean, boolean]; par: [boolean, boolean] }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
 /** a table fitted to the line (patch's \\axtfit): its file and range, a tabular*'s body where \\axtstar measures it */
@@ -579,6 +587,24 @@ const AUTHOR_KINDS: KeySet<string> = new Set(['author', 'affiliation'])
 /** whether a unit is of an author block (AUTHOR_KINDS): what the TeX path sets and keeps as one block, names and places alike */
 export const inAuthorBlock = (u: { kind?: string } | null | undefined): boolean => AUTHOR_KINDS.has(u?.kind)
 /**
+ * A space a paper macro's body sets at its edge, before its call's prose (besideParams' `spaceEdge`, besideProse's `space`): a
+ * text piece of the unit's whose source is none, where the unit's text has none there already, one word's space whatever glue
+ * TeX sets (besideProse asks it for a word space alone, never a kern); none where the call begins the unit, where TeX, between
+ * paragraphs, sets none. What TeX set right before the call
+ * decides: a space of the text, or glue; a placeholder that sets something (`$x$`) stands between an earlier space and the
+ * call, which then sets its own
+ */
+function edgeSpaceBefore(b: Builder, at: number) {
+  const before = b.cur?.pieces.findLast((p) => p.t === 'text' || (p.t === 'ph' && p.src !== ''))
+  const spaced =
+    before?.t === 'text' ? /\s$/.test(before.s) : before?.t === 'ph' && (before as { glue?: string }).glue !== undefined
+  if (b.cur && !spaced) b.letter(' ', '', at, at)
+}
+/** one it sets after its prose, at the call's end: where the source after the call has none (edgeSpaceBefore) */
+function edgeSpaceAfter(b: Builder, s: string, end: number) {
+  if (b.cur && !/^\s/.test(s[end] ?? '')) b.letter(' ', '', end, end)
+}
+/**
  * A call of a macro of several prose arguments (paperMacros' `proses`: the body sets each once, in the call's order, PDF-READER §18.73): each read
  * as the one prose argument below is, a pair round it in the unit the call stands in or, where it holds a block or the body
  * sets it in an environment of its own, a block of its own; and what the body sets between two of them where it stands: a
@@ -621,17 +647,8 @@ function walkProses(
     !args.some((_, k) => rowEnd(k))
   ) {
     endText()
-    // (a space the body sets at its edge, as one between them: where the unit's text has none there already, one word's space
-    // whatever glue TeX sets, as between them; none where the call begins the unit, where TeX, between paragraphs, sets none).
-    // What TeX set right before the call decides: a space of the text, or glue; a placeholder that sets something (`$x$`)
-    // stands between an earlier space and the call, which then sets its own
-    const spaceAt = (at: number) => b.letter(' ', '', at, at)
-    const before = b.cur?.pieces.findLast((p) => p.t === 'text' || (p.t === 'ph' && p.src !== ''))
-    const spaced =
-      before?.t === 'text'
-        ? /\s$/.test(before.s)
-        : before?.t === 'ph' && (before as { glue?: string }).glue !== undefined
-    if (macro.spaceEdge?.[0] && !block[0] && b.cur && !spaced) spaceAt(i)
+    // (a space the body sets at its edge, as one between them: edgeSpaceBefore, edgeSpaceAfter)
+    if (macro.spaceEdge?.[0] && !block[0]) edgeSpaceBefore(b, i)
     let at = i
     for (const [k, arg] of args.entries()) {
       const n = proses[k]!
@@ -660,7 +677,7 @@ function walkProses(
       for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
       at = tails ? call.end : closeTo
     }
-    if (macro.spaceEdge?.[1] && !block[last] && b.cur && !/^\s/.test(s[call.end] ?? '')) spaceAt(call.end)
+    if (macro.spaceEdge?.[1] && !block[last]) edgeSpaceAfter(b, s, call.end)
     return true
   }
   return false
@@ -867,6 +884,9 @@ const IMPORTS = new Map([
   ['subinputfrom', true],
   ['subincludefrom', true],
 ])
+/** the boxes of a table's cell whose content argument is the cell's text (the role table's `c`): latex.ltx's \\multicolumn and
+ *  \\shortstack, multirow.sty's \\multirow, makecell.sty's \\makecell */
+const CELL_BOXES: ReadonlySet<string> = new Set(['multicolumn', 'multirow', 'makecell', 'shortstack'])
 /** the inline text commands: latex.ltx's \\textbf, \\textit, \\emph, \\textsl, \\textsc, \\underline, \\textup, \\textrm,
  *  \\textsf, \\textmd and \\textnormal, ulem.sty's \\uline */
 const INLINE_TEXT = new Set([
@@ -3115,7 +3135,7 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
       delete m.spaceBetween
       delete m.spaceEdge
     }
-  handProse(out, again, defined)
+  const through = handProse(out, again, defined)
   resolveStoredAtCall(out, files)
   resolveKeeps(out)
   resolveParEnds(
@@ -3127,6 +3147,11 @@ function paperMacros(files: readonly { file: string; text: string }[], scan: Par
     ),
     scan,
   )
+  // (what each body of one prose parameter sets beside it, its callees' readings final: the walk's pair round a call's argument
+  // where it sets no ink there, PDF-READER §18.129)
+  const envs = ownEnvsOf(files.map((f) => f.text))
+  for (const m of out.values())
+    if (m.prose !== undefined && !m.proses) m.beside = besideProse(m.def, m.prose, through, defined, envs)
   return out
 }
 /** a definition's body in its file (`t`, the brace that opens it at `k`, past the one that closes it `e`), and whether its
@@ -3198,7 +3223,11 @@ let handed: ReadonlyMap<string, { params: number; opt: boolean; slots: readonly 
  * several applied to the whole. A body that calls itself, through others or not (a cycle: two macros handing their parameter
  * to each other, neither setting it), is read no more: none
  */
-function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, defined: ReadonlyMap<string, number>) {
+function handProse(
+  out: Map<string, Macro>,
+  again: ReadonlyMap<string, Again>,
+  defined: ReadonlyMap<string, number>,
+): NonNullable<typeof handed> {
   const open = new Map(
     [...again].filter(([name]) => {
       const m = out.get(name)
@@ -3247,6 +3276,8 @@ function handProse(out: Map<string, Macro>, again: ReadonlyMap<string, Again>, d
     if (hand(name, got, slots)) out.set(name, got)
   }
   for (const [name, d] of open) if (!state.has(name)) settle(name, d)
+  // (the callees a parameter is handed through, every body read: besideProse reads a body's calls of them as setsOnlyProse does)
+  return slots
 }
 /** the commands besides the kernel's face commands (INLINE_TEXT) that set nothing of their own beside their text (setsOnlyProse):
  *  latex.ltx's \\mbox (a box of nothing but it), \\fbox and \\framebox (a frame round it), color.sty's \\color and \\textcolor
@@ -3340,6 +3371,183 @@ function setsOnlyProse(
     return true
   }
   return only(0, t.length) && seen.length === p.length && p.every((n) => seen.includes(n))
+}
+/**
+ * What a macro's body sets beside its one prose parameter (`p`), where the walk reads a direct call as a pair round that
+ * argument (PDF-READER §18.129): the pair sets the argument's text alone, and the body's own ink beside it is in no unit's
+ * text, so the call is read so only where the engine's own tables tell that everything else the body sets is no ink. Read
+ * as TeX tokenizes the body (its comments out with their line's end, texUncommented; the white space after a control word
+ * none), the prose parameter standing once, where the body sets it as text; every other token one of
+ * - a group's brace;
+ * - a space: white space, a tie, the kernel's word spaces (SPACE_SYMBOLS but a negative or a thin one, SPACE_WORDS but a thin
+ *   one), before the prose or after it (`space`): a space of the unit's text, where its text has none there (the walk's, as
+ *   besideParams' at the edge of several); a kern (a thin space, THIN_SPACES; a length the body gives, SPACE_LENGTHS) sets no
+ *   ink and is no word's edge: no space of the text (`\\colorbox{#1}{\\hspace{0.6pt}#2\\hspace{0.6pt}}` before a full stop);
+ * - what sets no ink: a declaration (DECLARATION_WORDS) and \\protect (PREFIX_WORDS), as setsOnlyProse reads them; the
+ *   kernel's control sequences of nothing (INK_FREE_SYMBOLS, INK_FREE_WORDS, BREAK_HINTS), a vertical space (VSPACE_WORDS,
+ *   VSPACE_LENGTHS), an auxiliary file's key (AUX_WORDS); color.sty's \\color, whose \\ignorespaces makes the white space after
+ *   it none; a command the role table proves sets no letters (arg-roles.ts textless: a size, a length's setting, a penalty),
+ *   but \\rule, whose bar TeX alone tells from a strut (marks/marks.ts RULE);
+ * - a paragraph's end at the body's own level (`par`: before the prose, after it): PAR_COMMANDS, a blank line, a vertical
+ *   command the role table proves sets no letters (\\vskip); the walk keeps the pair only where its unit ends there
+ *   (callEndsParagraph);
+ * - a style or a box round the prose, its text arguments read by this rule and its others no text (a colour's name, a width,
+ *   a column's specification): the kernel's face commands (INLINE_TEXT), NOTHING_BESIDE's, CONTENT_BOX's but a line box (a line
+ *   of its own where TeX is between paragraphs, LINE_BOXES), a cell's (CELL_BOXES), as the role table reads their arguments;
+ *   a table's environment (TABLE_ENVS, not the paper's own), its arguments as tableArgsEnd reads them; a call of a macro the
+ *   paper hands a parameter through (`through`, handProse), its prose arguments read by this rule, as setsOnlyProse reads one.
+ * Anything else can set ink no unit holds, or break the unit's line inside it: a character (a word, a punctuation mark, a
+ * digit, a formula, an alignment's tab), a forced break (`\\\\`, \\newline, \\linebreak, \\tabularnewline, \\cr), a parameter
+ * that is no prose one, a conditional (no branch is evaluated), another of the paper's macros, a definition, a command the
+ * tables do not know (\\xspace, which reads what follows the call; \\hbox), any other environment: null, the call one
+ * placeholder
+ */
+function besideProse(
+  def: string,
+  p: number,
+  through: NonNullable<typeof handed>,
+  defined: ReadonlyMap<string, number>,
+  envs: ReadonlySet<string>,
+): Beside | null {
+  const t = texUncommented(def)
+  if (t.match(new RegExp(`#${p}(?!\\d)`, 'g'))?.length !== 1) return null
+  const out: Beside = { space: [false, false], par: [false, false] }
+  let seen = 0
+  // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
+  const past = (e: number) => e + (/^[ \t]*\n?[ \t]*/.exec(t.slice(e))?.[0].length ?? 0)
+  // (an argument that is no text, a length or a colour's name, its group from `i`: its end; an optional one not given, `i`; -1
+  // for a required one not given)
+  const group = (i: number, open: '{' | '['): number => {
+    const j = skipSpaces(t, i)
+    if (t[j] !== open) return open === '[' ? i : -1
+    return matchGroup(t, j, open, open === '[' ? ']' : '}')
+  }
+  // (the tokens from `i` to `to`, `top` at the body's own level or in a bare group of it, else in an argument)
+  const read = (i: number, to: number, top: boolean): boolean => {
+    const space = () => {
+      out.space[seen ? 1 : 0] = true
+    }
+    while (i < to) {
+      const c = t[i]!
+      if (c === '{' || c === '}') {
+        i++
+        continue
+      }
+      if (/\s/.test(c)) {
+        const j = i + /^\s*/.exec(t.slice(i, to))![0].length
+        // (a blank line is TeX's \\par)
+        if ((t.slice(i, j).match(/\n/g)?.length ?? 0) > 1) {
+          if (!top) return false
+          out.par[seen ? 1 : 0] = true
+        } else space()
+        i = j
+        continue
+      }
+      if (c === '#') {
+        if (t[i + 1] !== String(p)) return false
+        seen++
+        i += 2
+        continue
+      }
+      if (c === '~') {
+        space()
+        i++
+        continue
+      }
+      if (c !== '\\') return false
+      const { name, end } = commandAt(t, i)
+      if (!isLetter(name[0] ?? '')) {
+        const sym = `\\${/\s/.test(name) ? ' ' : name}`
+        // (a kern, a thin space, is no word's edge: no space of the text)
+        if (SPACE_SYMBOLS.includes(sym) && !NEGATIVE_SPACES.includes(sym)) {
+          if (!THIN_SPACES.includes(sym)) space()
+        } else if (!INK_FREE_SYMBOLS.includes(sym)) return false
+        i = end
+        continue
+      }
+      // (a forced break: a line's or a row's end inside the unit)
+      if (FRONT_ROW.test(name) || FORCED_BREAK.test(`\\${name}`)) return false
+      if (DECLARATION_WORDS.includes(name) || PREFIX_WORDS.includes(name)) {
+        i = past(end)
+        continue
+      }
+      const callee = through.get(name)
+      if (callee) {
+        const call = macroArgs(t, end, callee, to)
+        if (!call) return false
+        for (const [j, r] of call.reqs.entries())
+          if (callee.slots.includes(j + 1 + (callee.opt ? 1 : 0)) && !(r.group && read(r.start + 1, r.end - 1, false)))
+            return false
+        i = call.end
+        continue
+      }
+      if (defined.has(name)) return false
+      if (PAR_COMMANDS.has(name) || VERTICAL_COMMANDS.has(name)) {
+        const e = VERTICAL_COMMANDS.has(name) ? end + (ASSIGNMENT.exec(t.slice(end))?.[0].length ?? 0) : end
+        if (!top || (VERTICAL_COMMANDS.has(name) && !textless(t.slice(i, e), paper))) return false
+        out.par[seen ? 1 : 0] = true
+        i = e === end ? past(end) : e
+        continue
+      }
+      if (name === 'color') {
+        const model = group(end, '['),
+          e = model < 0 ? -1 : group(model, '{')
+        if (e < 0 || e > to) return false
+        i = past(e)
+        continue
+      }
+      if (name === 'begin') {
+        const env = /^\\begin\s*\{([^{}]+)\}/.exec(t.slice(i))
+        if (!env || !TABLE_ENVS.test(env[1]!.trim()) || envs.has(env[1]!.trim())) return false
+        const at = i + env[0].length,
+          [bodyEnd, after] = endOfEnv(t, at, env[1]!.trim())
+        if (bodyEnd === after || after > to) return false
+        if (!read(tableArgsEnd(t, at, bodyEnd, env[1]!.trim(), { ownEnvs: envs }), bodyEnd, false)) return false
+        i = after
+        continue
+      }
+      if (
+        INLINE_TEXT.has(name) ||
+        NOTHING_BESIDE.has(name) ||
+        (CONTENT_BOX.has(name) && !LINE_BOXES.has(name)) ||
+        CELL_BOXES.has(name)
+      ) {
+        const call = commandArgs(t, end, name, to)
+        if (!call.known) return false
+        for (const a of call.args)
+          if (
+            (a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req')) &&
+            !(a.kind !== 'inner' && t[a.start] === '{' && read(a.start + 1, a.end - 1, false))
+          )
+            return false
+        i = call.end
+        continue
+      }
+      let e = end
+      if (SPACE_WORDS.includes(name) || SPACE_LENGTHS.includes(name)) {
+        // (a length the body gives, or a thin space, is a kern: no word's edge, no space of the text)
+        if (SPACE_LENGTHS.includes(name)) e = group(end, '{')
+        else if (!THIN_SPACES.includes(name)) space()
+      } else if (VSPACE_LENGTHS.includes(name)) e = group(end, '{')
+      else if (BREAK_HINTS.includes(name)) e = group(end, '[')
+      else if (AUX_WORDS.includes(name)) {
+        const call = commandArgs(t, end, name, to)
+        e = call.known ? call.end : -1
+      } else if (!INK_FREE_WORDS.includes(name) && !VSPACE_WORDS.includes(name)) {
+        // (a command the role table proves sets no letters, its arguments all there: TeX's own syntax after a register)
+        const params = name === 'rule' ? null : paperParams(name, paper)
+        if (!params) return false
+        const call = params.length === 1 && params[0]!.shape === '=' ? null : commandArgs(t, end, name, to)
+        if (call && !call.known) return false
+        e = call ? call.end : end + (ASSIGNMENT.exec(t.slice(end))?.[0].length ?? 0)
+        if (!textless(t.slice(i, e), paper)) return false
+      }
+      if (e < 0 || e > to) return false
+      i = e === end ? past(end) : e
+    }
+    return true
+  }
+  return read(0, t.length, true) && seen === 1 ? out : null
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */
@@ -4371,7 +4579,8 @@ function bodyPieces(macro: Macro, args: readonly string[] | null, file: WalkFile
 }
 /** whether a macro's body sets words of its own beside what its parameters hold: a word outside every group, command and
  *  formula of it (Notebook~#1; \\textbf{#1}, \\textcolor{red}{#1}, #1\\xspace and \\rowcolor{gray!8}\\multicolumn{6}{…}{#1}
- *  hold none, and stay the pair they were) */
+ *  hold none: the first two stay the pair they were, the last two are one placeholder at the pair site, where besideProse
+ *  finds a command its tables cannot tell, PDF-READER §18.129) */
 function setsWords(macro: Macro) {
   if (macro.words === undefined) {
     // (a formula's letters are no words, in any of the forms the walk reads one: $…$, $$…$$, \\(…\\), \\[…\\], a math environment)
@@ -4469,7 +4678,13 @@ function inGridCell(b: Builder, s: string, i: number): boolean {
 }
 /** where a table environment's own arguments end, as the walk reads them: as its declaration gives them, else by its form
  *  (tabularx's, tabular*'s and tabulary's {width}[pos]{spec}, else [pos]{spec}) */
-function tableArgsEnd(s: string, afterBegin: number, bodyEnd: number, env: string, ctx: Ctx): number {
+function tableArgsEnd(
+  s: string,
+  afterBegin: number,
+  bodyEnd: number,
+  env: string,
+  ctx: { readonly ownEnvs: ReadonlySet<string> },
+): number {
   const tp = ctx.ownEnvs.has(env) ? null : environmentParams(env, paper?.bindings ?? null),
     tr = tp && readArgs(s, afterBegin, tp, bodyEnd)
   return tr?.complete
@@ -7031,6 +7246,10 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     if (next) {
       if (next.end > to) return false
       then = { name, end: call.end }
+      // (a paragraph's end the body of a call the pair site refused sets after its prose (parAt, besideProse) is inside the
+      // call, as a pair's is: the unit goes on. The call one placeholder, which that command's goes with (`at` its start), the
+      // walk reads past the command's argument before it meets parAt, where the unit had ended, and TeX ends no paragraph)
+      if (parAt === call.end && refused === call.end) parAt = -1
       i = at
       return true
     }
@@ -7066,6 +7285,8 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   // its argument, between which neither can a unit's mark nor its line probe (begun there, the probe was \strong's argument and
   // the marked TeX set other text than the paper's): the unit goes on, as the reading was before it read the definition's end)
   let parAt = -1
+  // (the end of the last call the pair site refused, besideProse: goOn)
+  let refused = -1
   while (i < to && !ctx.ended) {
     walkSteps++
     if (parAt >= 0 && i >= parAt && (then || !/\s/.test(s[i]!))) {
@@ -7659,7 +7880,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // \multicolumn{n}{spec}{text}, \multirow[v]{n}{width}[shift]{text}, \makecell[pos]{text}: only the content is prose,
     // the arguments read as the role table gives them. Read as `up to one group more than it needs`, the group after a
     // \multicolumn{2}{c}{…} was taken for its content and the content itself never sent
-    if ((name === 'multicolumn' || name === 'multirow' || name === 'makecell' || name === 'shortstack') && b.cellMode) {
+    if (CELL_BOXES.has(name) && b.cellMode) {
       const read = commandArgs(s, end, name, to),
         last = read.known ? read.args.findLast((a) => a.kind === 'req' && a.role === 'c') : null
       if (last && s[last.start] === '{' && last.end === read.end) {
@@ -7920,16 +8141,27 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
           goOn(macro, call, i)
           continue
         }
-        const id = b.open(s.slice(i, arg.start + 1), i, identityPair(macro, macro.prose))
-        walk(s, arg.start + 1, arg.end - 1, b, ctx)
-        // (the arguments after the prose one, each a braced group right after the one before: each a piece of its own
-        // (tailGroups), which the marking marks inside its braces where TeX answers that marks there move nothing)
-        const tails = tailGroups(s, arg.end, call.end)
-        b.close(id, s.slice(arg.end - 1, tails ? arg.end : call.end), tails ? arg.end : call.end)
-        for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
-        i = call.end
-        goOn(macro, call, i)
-        continue
+        // (the pair sets the argument's text alone: read so only where the body sets no ink beside it and no break inside the
+        // unit, its paragraph's ends those the unit ends at (besideProse, PDF-READER §18.129); else the call is one placeholder,
+        // below, the pair's id spent as the pair's was, so that the pairs after it keep theirs. A space the body sets at the
+        // prose's edge is the unit's (edgeSpaceBefore, edgeSpaceAfter), none beside a paragraph's end)
+        const beside = macro.beside
+        if (beside && !(beside.par[0] && !parEnds?.before) && !(beside.par[1] && !parEnds?.after)) {
+          if (beside.space[0] && !beside.par[0]) edgeSpaceBefore(b, i)
+          const id = b.open(s.slice(i, arg.start + 1), i, identityPair(macro, macro.prose))
+          walk(s, arg.start + 1, arg.end - 1, b, ctx)
+          // (the arguments after the prose one, each a braced group right after the one before: each a piece of its own
+          // (tailGroups), which the marking marks inside its braces where TeX answers that marks there move nothing)
+          const tails = tailGroups(s, arg.end, call.end)
+          b.close(id, s.slice(arg.end - 1, tails ? arg.end : call.end), tails ? arg.end : call.end)
+          for (const [a, e] of tails ?? []) b.tail(s.slice(a, e), e)
+          if (beside.space[1] && !beside.par[1]) edgeSpaceAfter(b, s, call.end)
+          i = call.end
+          goOn(macro, call, i)
+          continue
+        }
+        b.pairId++
+        refused = call.end
       }
     }
     if (call) {
