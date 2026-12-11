@@ -4132,7 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'139'`: a paper macro's call a pair round its one prose argument only where
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'140'`: a unit whose only difference from the original lies wholly inside one
+element drawn from the original's ink is located, the difference that element's rendering, §18.14; 139 a paper macro's call a
+pair round its one prose argument only where
 the engine's tables tell its body sets nothing else a reader sees (no ink beside the prose, no break inside the unit), else
 one placeholder, §18.129; 138 a parameter a paper's macro hands to another paper macro's prose
 argument read as prose and one TeX sets only in math (between `\left` and its `\right`, a script's base or operand) as none,
@@ -4605,6 +4607,15 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 140: lane fb6-element (on rebuild/v2 at debda0dde), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no unit's cut, text or pieces moves, no marked TeX moves). Locate
+  (§18.14): a unit whose only difference from the original lies wholly inside one element of a class drawn from the
+  original's ink (cite, num, other, display, macro, umacro), with no glyph of its text or of another unit in the run, is
+  located, the difference that element's rendering; a difference at a unit's edge, across two pieces or beside a text glyph
+  stays a content difference. What moves is what a located unit carries: its member's placement, its parts, the links it
+  owns, and on the wire a macro-kind element's text read from the original. Over the lab's 790 papers prepared from their
+  caches one unit of one paper is newly located (a display struck by `\cancelto`); on tree 2025, 2201.11903v6's 17 units
+  whose references TeX Live 2025 names "Section" where the original names "Appendix" are located, every one read right.
 - 139: lane fb4-direct (on rebuild/v2 at 7fb88fd2a, production's tree), no field added (FORMAT 1); TRANSLATE_VERSION stays 11
   (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the lead's ruling (today's layout maker reads the
   source reader's cut, which moves, and LAYOUT's rule raises it with any change to what the maker writes; none of the gate
