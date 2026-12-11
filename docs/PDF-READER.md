@@ -4614,8 +4614,9 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   located, the difference that element's rendering; a difference at a unit's edge, across two pieces or beside a text glyph
   stays a content difference. What moves is what a located unit carries: its member's placement, its parts, the links it
   owns, and on the wire a macro-kind element's text read from the original. Over the lab's 790 papers prepared from their
-  caches one unit of one paper is newly located (a display struck by `\cancelto`); on tree 2025, 2201.11903v6's 17 units
-  whose references TeX Live 2025 names "Section" where the original names "Appendix" are located, every one read right.
+  caches no unit outside 2201.11903v6 is newly located; on tree 2025, 15 of 2201.11903v6's 17 units whose references TeX
+  Live 2025 names "Section" where the original names "Appendix" are located, every one read right (two whose reference starts
+  a line stay the original's: A's gap is the element's ink only where A sets it on one row between its partners).
 - 139: lane fb4-direct (on rebuild/v2 at 7fb88fd2a, production's tree), no field added (FORMAT 1); TRANSLATE_VERSION stays 11
   (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the lead's ruling (today's layout maker reads the
   source reader's cut, which moves, and LAYOUT's rule raises it with any change to what the maker writes; none of the gate
@@ -5370,7 +5371,8 @@ our compile set. So `locate/place.ts` reads two more cases as no difference of t
 of ONE such piece, where every glyph of B between the two paired neighbours inside the unit is that piece's and unpaired,
 and A's glyphs between their partners are none paired. (2) On A, the unpaired glyphs between two partners of the unit,
 where B holds between them only unpaired glyphs of one such piece, or nothing while both partners are that piece's: they
-are that element's ink, with the glyphs A set around them that are paired to the piece, whole. The other conditions of
+are that element's ink, with the glyphs A set around them that are paired to the piece, whole, where A sets them inline
+between the two partners (below). The other conditions of
 the walk stay as they were: the glyph free, on its page, and not a form's glyph between two that are not. At the unit's
 start or end nothing of A bounds the element's ink, and the difference stays a content difference. So does a gap that
 spans two pieces or holds a text glyph, a label's, another unit's or no unit's glyph, and a symbol, a space or a zero,
@@ -5393,6 +5395,24 @@ open, a compile no cache holds), one unit is newly located and nothing else move
 (`\cancelto`) arXiv's page strikes with 11 glyphs where ours sets 9, three times, its ink drawn as A's. No unit is lost and
 no other object moves: the other papers' elements read alike on both compiles. Locate's time on 2201.11903v6, the two engines
 run alternately three times each: 2,809, 2,308, 2,085 ms before; 2,675, 2,357, 1,817 ms after.
+
+**Only a gap A sets on one row between its partners (2026-12-12, a review's finding).** A's stream can hold, between two
+partners of the unit, glyphs the page sets elsewhere: a line number in the margin, a footnote's text or a page's foot and the
+next page's running head where the unit crosses a page, a float's caption. Taken as the element's ink, they would be drawn at
+the element's place and erased from their own. So A's unpaired glyphs between two partners are the element's ink only where
+the two partners and every glyph between them stand on one page and on one row (`ON_ROW`, the engine's row test), each glyph
+after the first partner and before the second along the row (`inlineGap`). The element's ink then lies on the stretch of one
+line between two glyphs the unit is paired to. A foreign partner cannot pass: to pass it would have to stand on the unit's own
+row between two of the unit's glyphs, with every glyph between on that stretch, and a glyph there is inline by what the page
+shows. Partners on two rows prove nothing, because a partner may itself be foreign (an A-only caption's letters paired with
+the element's): such a gap is a content difference, as before the round. The boundary this leaves: a word arXiv's page sets
+beside the element and our compile does not ("see also Appendix D.1" against our "see Section D.1") is carried in the
+element's ink, at its place and untranslated, missing and never wrong. A rule that took only gaps whose two partners are both
+the element's would refuse the round's own case, whose first gap is bounded by the text before the reference and the
+element's first paired letter. What stays missing: a reference whose differing name starts a line or is broken across rows,
+and an element whose own glyphs stand off the row. On 2201.11903v6 15 of the 17 units are located, all read right; two go
+back, their reference starting a line ("described in / Appendix E.2", "given in / Appendix G"). 2312.12802v1's display goes
+back too: its strikes stand off the row. Over the 790 papers nothing else moves, the rule only refusing more.
 
 ### 18.15 A paragraph's pitch is TeX's `\baselineskip` (2026-11-09)
 
