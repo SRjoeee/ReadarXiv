@@ -68,29 +68,37 @@ describe('a parameter TeX sets only in math', () => {
   })
 })
 
+// (the parameter is prose where an argument that holds a paragraph is walked as the paragraphs it holds, a unit each; one TeX
+// sets in math stays in the call's one placeholder. A direct call of such a body is one placeholder too: the character it sets
+// beside its prose, `_` or `^^20`, is ink no unit holds, PDF-READER §18.129)
+const paragraphs = (preamble: string, name: string) =>
+  unitsOf(preamble, `We write \\${name}{alpha words\n\nbeta words} here.`)
+    .map(words)
+    .filter((w) => /^(?:alpha|beta) words$/.test(w))
+const PROSE = ['alpha words', 'beta words']
+
 describe('what stays text', () => {
-  it('an escaped underscore beside the parameter (`\\textit{#1}\\_`): prose, as before', () => {
-    expect(read('\\newcommand{\\under}[1]{\\textit{#1}\\_}', '\\under{alpha words}')).toEqual(['We write alpha words here.'])
+  it('an escaped underscore beside the parameter (`\\textit{#1}\\_`): prose, as before; its direct call one placeholder', () => {
+    expect(paragraphs('\\newcommand{\\under}[1]{\\textit{#1}\\_}', 'under')).toEqual(PROSE)
+    expect(read('\\newcommand{\\under}[1]{\\textit{#1}\\_}', '\\under{alpha words}')).toEqual(['We write here.'])
   })
   it('a paper that makes `_` a character (the underscore package, a \\catcode): the script part does not apply', () => {
-    expect(read('\\usepackage{underscore}\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual([
-      'We write alpha words here.',
-    ])
-    expect(read('\\catcode`\\_=12\n\\newcommand{\\gs}[1]{G_{#1}}', '\\gs{alpha words}')).toEqual(['We write alpha words here.'])
+    for (const pre of ['\\usepackage{underscore}', '\\catcode`\\_=12'])
+      expect(paragraphs(`${pre}\n\\newcommand{\\gs}[1]{G_{#1}}`, 'gs'), pre).toEqual(PROSE)
+    // (and the control: in a paper that leaves `_` a script, the operand is math)
+    expect(paragraphs('\\newcommand{\\gs}[1]{G_{#1}}', 'gs')).toEqual([])
   })
   it('a body defined inside a group that gives `_` another code: read as TeX reads it there, its `_` a character', () => {
     for (const pre of [
       '{\\catcode95=12 \\gdef\\plain#1{\\textbf{#1}_}}',
       '\\begingroup\\catcode`\\_=12\n\\gdef\\plain#1{\\textbf{#1}_}\\endgroup',
     ])
-      expect(read(pre, '\\plain{alpha words}'), pre).toEqual(['We write alpha words here.'])
+      expect(paragraphs(pre, 'plain'), pre).toEqual(PROSE)
     // (a body defined after that group closes: the script part applies)
-    expect(read('{\\catcode95=12 \\gdef\\clean{}}\\gdef\\plain#1{\\textbf{#1}_}', '\\plain{alpha words}')).toEqual([
-      'We write here.',
-    ])
+    expect(paragraphs('{\\catcode95=12 \\gdef\\clean{}}\\gdef\\plain#1{\\textbf{#1}_}', 'plain')).toEqual([])
   })
   it('TeX’s character notation (`^^20`, a space) beside the parameter: no script, prose; `^^5f` names `_`, a script', () => {
-    expect(read('\\newcommand{\\plain}[1]{\\textbf{#1}^^20}', '\\plain{alpha words}')).toEqual(['We write alpha words here.'])
-    expect(read('\\newcommand{\\gs}[1]{G^^5f{#1}}', '\\gs{alpha words}')).toEqual(['We write here.'])
+    expect(paragraphs('\\newcommand{\\plain}[1]{\\textbf{#1}^^20}', 'plain')).toEqual(PROSE)
+    expect(paragraphs('\\newcommand{\\gs}[1]{G^^5f{#1}}', 'gs')).toEqual([])
   })
 })

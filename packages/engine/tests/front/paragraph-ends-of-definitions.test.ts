@@ -39,12 +39,19 @@ describe('a definition that ends the paragraph in other forms', () => {
     expect(said[1]).toMatch(/and the words of the next one\.$/)
   })
   it('through another of the paper’s macros (\\endp is \\par): read as TeX expands it', () => {
-    expect(
-      saidOf(
-        '\\newcommand{\\endp}{\\par}\n\\newcommand{\\kick}[1]{{\\small #1}\\endp}',
-        '\\kick{Field notes} A small title of ours.',
-      ),
-    ).toEqual(['Field notes', 'A small title of ours.'])
+    // (the call one placeholder, its body's \\endp no table's (PDF-READER §18.129): the unit it ends holds no text, and is
+    // none, and the words after it are a unit of their own, without the call; read on, it was one unit with them)
+    const units = openPaper(
+      new Map([
+        [
+          'main.tex',
+          enc(
+            '\\documentclass{article}\n\\newcommand{\\endp}{\\par}\n\\newcommand{\\kick}[1]{{\\small #1}\\endp}\n\\begin{document}\n\\kick{Field notes} A small title of ours.\n\\end{document}\n',
+          ),
+        ],
+      ]),
+    ).units.map((u) => (u.pieces as { t: string; s?: string; src?: string }[]).map((p) => (p.t === 'text' ? p.s : p.src)).join('').trim())
+    expect(units).toEqual(['A small title of ours.'])
   })
   it('the white space after a call TeX’s \\par ends is still the unit’s: a unit that ended there already keeps its text', () => {
     const textsOf = (def: string) =>
@@ -91,14 +98,14 @@ describe('a definition that ends the paragraph in other forms', () => {
   it('a \\par in a branch TeX skips, or an operand of \\let, ends no paragraph: one unit (the review of #674)', () => {
     expect(
       saidOf('\\newcommand{\\outer}[1]{#1\\iffalse\\par\\fi}', 'Previous sentence. \\outer{Middle words} Following sentence.'),
-    ).toEqual(['Previous sentence. Middle words Following sentence.'])
+    ).toEqual(['Previous sentence. Following sentence.'])
     expect(
       saidOf('\\newcommand{\\inline}[1]{#1\\let\\saved\\par}', 'See \\inline{the latest} results below.'),
-    ).toEqual(['See the latest results below.'])
+    ).toEqual(['See results below.'])
     // (a branch the source cannot tell ends a paragraph not surely: none)
     expect(
       saidOf('\\newcommand{\\maybe}[1]{#1\\ifdefined\\foo\\par\\fi}', 'Previous sentence. \\maybe{Middle words} Following sentence.'),
-    ).toEqual(['Previous sentence. Middle words Following sentence.'])
+    ).toEqual(['Previous sentence. Following sentence.'])
   })
   it('the side travels through a wrapper: after its argument where the macro it calls ends the paragraph after (the review of #674)', () => {
     // (each unit's text with its placeholders' sources: the wrapper's call stays a placeholder, its argument no prose of its own)
@@ -138,7 +145,7 @@ describe('a definition that ends the paragraph in other forms', () => {
         '\\newcommand{\\inbox}[1]{\\fbox{\\parbox{3cm}{#1\\par}}}',
         'A sentence of ours with \\inbox{boxed words} inside it goes on.',
       ),
-    ).toEqual(['A sentence of ours with boxed words inside it goes on.'])
+    ).toEqual(['A sentence of ours with inside it goes on.'])
   })
 })
 
@@ -165,20 +172,22 @@ describe('a definition that ends the paragraph: the review of round 2 into main 
     ] as const) {
       const marked = markedBody(def, 'Words before. \\labelthen{Label words}{Next words.} More words after.')
       expect(marked, tail).toMatch(/\\labelthen\{[^{}]*\}\{/)
-      // (one unit, as the reading was before it read the definition's end, of TeX's two paragraphs)
+      // (one unit, as the reading was before it read the definition's end, of TeX's two paragraphs; the call's prose in its
+      // placeholder, the command its body ends in no table's, PDF-READER §18.129)
       expect(saidOf(def, 'Words before. \\labelthen{Label words}{Next words.} More words after.'), tail).toEqual([
-        'Words before. Label wordsNext words. More words after.',
+        'Words before. Next words. More words after.',
       ])
     }
   })
   it('a \\par in a branch of a paper’s own conditional TeX does not take ends no paragraph (\\newif, never set: false)', () => {
+    // (the call one placeholder: a conditional beside its prose is no table's, PDF-READER §18.129)
     const def = '\\newif\\ifdraft\n\\newcommand{\\maybe}[1]{#1\\ifdraft\\par\\fi}'
     expect(saidOf(def, 'Previous sentence. \\maybe{The first half} continues here.')).toEqual([
-      'Previous sentence. The first half continues here.',
+      'Previous sentence. continues here.',
     ])
     // (and one TeX surely takes, the conditional set true wherever TeX reads it: the paragraph ends there)
     expect(saidOf(`${def}\n\\drafttrue`, 'Previous sentence. \\maybe{The first half} continues here.')).toEqual([
-      'Previous sentence. The first half',
+      'Previous sentence.',
       'continues here.',
     ])
   })
@@ -188,7 +197,7 @@ describe('a definition that ends the paragraph: the review of round 2 into main 
         '\\renewcommand{\\medbreak}{}\n\\newcommand{\\inlinepiece}[1]{#1\\medbreak}',
         'Previous sentence. \\inlinepiece{an inline sentence} goes on.',
       ),
-    ).toEqual(['Previous sentence. an inline sentence goes on.'])
+    ).toEqual(['Previous sentence. goes on.'])
   })
   it('a \\par inside a box nested in a box of the same environment is the outer box’s own: no paragraph end', () => {
     expect(
@@ -206,7 +215,7 @@ describe('a definition that ends the paragraph: the review of #677', () => {
     // wherever TeX reads it, the `\par` of the true branch cut the paragraph TeX does not end)
     const def = '\\newif\\ifdraft\n\\newcommand{\\maybe}[1]{#1\\ifdraft\\par\\fi}'
     expect(saidOf(def, 'Previous sentence. \\maybe{The first half} continues here.\n\n\\drafttrue Later words.')).toEqual([
-      'Previous sentence. The first half continues here.',
+      'Previous sentence. continues here.',
       'Later words.',
     ])
   })

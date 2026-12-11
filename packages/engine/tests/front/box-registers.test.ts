@@ -57,19 +57,22 @@ describe("a paper's command that sets its argument into a box register it shows:
       ['cell', 'Our method'],
     ])
   })
-  it('\\setbox with \\hbox, shown by \\box inside \\fbox: the argument is text of its paragraph', () => {
+  // (a direct call of such a body in a paragraph is one placeholder: a register's commands, \\setbox, \\hbox, \\box, \\savebox,
+  // \\usebox, are no table's that tells what sets no ink beside the prose, PDF-READER §18.129; the argument is the box's content
+  // where the body sets it in a block of its own, the tables above)
+  it('\\setbox with \\hbox, shown by \\box inside \\fbox: a direct call in a paragraph, one placeholder', () => {
     const units = read(
       '\\newcommand{\\framed}[1]{\\setbox0=\\hbox{#1}\\fbox{\\box0}}',
       'We read \\framed{the boxed words here} in a sentence.',
     )
-    expect(units).toEqual([['para', 'We read the boxed words here in a sentence.']])
+    expect(units).toEqual([['para', 'We read in a sentence.']])
   })
-  it('\\savebox with its optional width, shown by \\usebox', () => {
+  it('\\savebox with its optional width, shown by \\usebox: a direct call in a paragraph, one placeholder', () => {
     const units = read(
       '\\newsavebox{\\keep}\\newcommand{\\kept}[1]{\\savebox{\\keep}[4cm][l]{#1}\\usebox{\\keep}}',
       'We read \\kept{the saved words here} in a sentence.',
     )
-    expect(units).toEqual([['para', 'We read the saved words here in a sentence.']])
+    expect(units).toEqual([['para', 'We read in a sentence.']])
   })
   it('a register the body only measures, never shows: the argument is no text, the call one placeholder, as before', () => {
     const units = unitsOf(
