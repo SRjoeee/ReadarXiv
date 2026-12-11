@@ -10,7 +10,7 @@ import { type PieceClass, ROLE } from '../instrument.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
-import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, piecesOf, type Work } from './work.ts'
+import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
 
 export const empty = ({ members }: Work, u: number, kind: string, id: string): Member => ({
   ord: members.length,
@@ -91,6 +91,28 @@ function inkedPiece(w: Work, classes: ReadonlyMap<string, PieceClass>, b: number
   if (roleB[b] !== ROLE.element || k < 0) return -1
   const cls = classes.get(String(k))?.cls
   return cls !== undefined && INKED_CLASSES.has(cls) ? k : -1
+}
+/** whether A sets every glyph of a gap (its stream between two consecutive paired glyphs, `pv` and `nx`, those wholly off
+ *  their page apart) inline between the two: the two and every glyph on one page and one row (ON_ROW of the first's size, as
+ *  flows.ts reads a row), each glyph after the first and before the second along it. The element's ink then lies on the
+ *  stretch of one line between two glyphs the unit is paired to. A glyph the stream holds there that the page sets elsewhere
+ *  (a margin's line number, a footnote, a float's caption, a running head where a unit crosses a page) is no element's ink:
+ *  drawn at the element's place it would leave its own. Partners on two rows are refused, a foreign partner among them (an
+ *  A-only caption's letters paired with the element's) (PDF-READER §18.14) */
+function inlineGap(w: Work, pv: number, nx: number): boolean {
+  const { gA, pageA, m } = w.ix
+  const page = pageA[pv] as number
+  const p = gA(pv)
+  const n = gA(nx)
+  const onRow = (g: { y: number }) => Math.abs(g.y - p.y) < ON_ROW * p.size
+  if (pageA[nx] !== page || !onRow(n)) return false
+  for (let a = pv + 1; a < nx; a++) {
+    if (m.offpageA[a]) continue
+    const g = gA(a)
+    const x = (g.x0 + g.x1) / 2
+    if (pageA[a] !== page || !onRow(g) || x <= p.x1 || x >= n.x0) return false
+  }
+  return true
 }
 /** the letters unit u's text may hold: those its text pieces write, and those of the pieces whose glyphs its ownership gives
  *  its text, as TeX's facts state them: a text symbol's character; a text macro's, its unit's text glyphs between its two
@@ -386,13 +408,15 @@ export function place(
         // (the one inked element B holds alone between the two partners, -1 none)
         if (piece === undefined) {
           piece = -1
-          if (bn > bp + 1) {
+          // (A's glyphs there set elsewhere than inline between the two: no element's ink, the gap a content difference)
+          const inline = inlineGap(w, pv, nx)
+          if (inline && bn > bp + 1) {
             const k = inked(bp + 1)
             let one = k >= 0
             for (let b = bp + 1; one && b < bn; b++)
               if ((m.bToA[b] as number) >= 0 || unitB[b] !== u || inked(b) !== k) one = false
             if (one) piece = k
-          } else if (bn === bp + 1) {
+          } else if (inline && bn === bp + 1) {
             const k = inked(bp)
             if (k >= 0 && inked(bn) === k) piece = k
           }
