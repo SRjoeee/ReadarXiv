@@ -4132,7 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'139'`: a paper macro's call a pair round its one prose argument only where
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'140'`: a unit whose only difference from the original lies wholly inside one
+element drawn from the original's ink is located, the difference that element's rendering, §18.14; 139 a paper macro's call a
+pair round its one prose argument only where
 the engine's tables tell its body sets nothing else a reader sees (no ink beside the prose, no break inside the unit), else
 one placeholder, §18.129; 138 a parameter a paper's macro hands to another paper macro's prose
 argument read as prose and one TeX sets only in math (between `\left` and its `\right`, a script's base or operand) as none,
@@ -4605,6 +4607,16 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 140: lane fb6-element (on rebuild/v2 at debda0dde), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no unit's cut, text or pieces moves, no marked TeX moves). Locate
+  (§18.14): a unit whose only difference from the original lies wholly inside one element of a class drawn from the
+  original's ink (cite, num, other, display, macro, umacro), with no glyph of its text or of another unit in the run, is
+  located, the difference that element's rendering; a difference at a unit's edge, across two pieces or beside a text glyph
+  stays a content difference. What moves is what a located unit carries: its member's placement, its parts, the links it
+  owns, and on the wire a macro-kind element's text read from the original. Over the lab's 790 papers prepared from their
+  caches no unit outside 2201.11903v6 is newly located; on tree 2025, 15 of 2201.11903v6's 17 units whose references TeX
+  Live 2025 names "Section" where the original names "Appendix" are located, every one read right (two whose reference starts
+  a line stay the original's: A's gap is the element's ink only where A sets it on one row between its partners).
 - 139: lane fb4-direct (on rebuild/v2 at 7fb88fd2a, production's tree), no field added (FORMAT 1); TRANSLATE_VERSION stays 11
   (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the lead's ruling (today's layout maker reads the
   source reader's cut, which moves, and LAYOUT's rule raises it with any change to what the maker writes; none of the gate
@@ -5249,7 +5261,7 @@ too; that one is not set. The box read here and TeX's can differ where an entry 
 an italic correction TeX counts in an entry's width shows on no advance (within `ALIGNED`), and where `@{}`, `\extracolsep` or a
 rule's width sets a spanning cell's union otherwise than its own template.
 
-### 18.14 A link's colour stays on its own words; a unit our compile sets more of is still located (2026-11-09)
+### 18.14 A link's colour stays on its own words; a unit our compile sets more of is still located (2026-11-09); a difference inside one element is its rendering (2026-12-11)
 
 The owner, on round 6's sheet with every toggle on (1810.04805v2 page 11): 「VR 版本丢失了一些原有的蓝色文字格式。并且漏翻了一段 reference。解决这种问题，我们需要从根本问题出发，从长期正确的角度去解决问题」.
 On staging the same paper's page 10 showed both sides of one fault: four link titles drawn black ("Semeval-2017 task 1",
@@ -5345,6 +5357,65 @@ there (an affiliation's "Haining, China" upright under its `\textit` institute n
 
 Not changed here. An italic unit whose translation is mostly `\emph` is still drawn upright by `baseOf`. A run of B-only
 glyphs at a unit's edge (2610.21084v1's abstract, a stray "4" our marked compile sets before it) stays the original's.
+
+**A difference wholly inside one element is that element's rendering (2026-12-11).** The owner read 2201.11903v6 on
+production and found fourteen paragraphs and three captions left English, each translated and none placed. Each holds a
+`\cref` to a section of the appendix. On TeX Live 2025, LaTeX 2025-11-01's first aid for cleveref writes the label's type
+from `\@currentcounter` (the .aux says `[subsection]` where cleveref's appendix code wrote `[subappendix]`), so our compile
+sets "Section D.1" where arXiv's page (and our compile on 2023) sets "Appendix D.1". Inside the unit, B's "S c t o n" and A's
+"A p p n d x" had no partner, and the whole unit stayed the original's. A unit's text must still agree with arXiv's page
+glyph for glyph: that is what makes a translation of the source a translation of the page. An element is not text. It
+travels as the original's ink, and what a reader sees for one of a class drawn from its ink (`INKED_CLASSES`: cite, num,
+other, display, macro, umacro; its crop or its glyphs' text, `El.ink` and `El.text`, read off A) is what A set, whatever
+our compile set. So `locate/place.ts` reads two more cases as no difference of the unit. (1) On B, a run of unpaired glyphs
+of ONE such piece, where every glyph of B between the two paired neighbours inside the unit is that piece's and unpaired,
+and A's glyphs between their partners are none paired. (2) On A, the unpaired glyphs between two partners of the unit,
+where B holds between them only unpaired glyphs of one such piece, or nothing while both partners are that piece's: they
+are that element's ink, with the glyphs A set around them that are paired to the piece, whole, where A sets them inline
+between the two partners (below). The other conditions of
+the walk stay as they were: the glyph free, on its page, and not a form's glyph between two that are not. At the unit's
+start or end nothing of A bounds the element's ink, and the difference stays a content difference. So does a gap that
+spans two pieces or holds a text glyph, a label's, another unit's or no unit's glyph, and a symbol, a space or a zero,
+which are drawn from the source's character or as nothing, so a reader would see our compile's reading. What a reader is
+given for such an element is A's: its crop and its text off A's glyphs (geometry.ts), a link by the A glyphs under it
+(links.ts), a macro's `text` on the wire the placement's (bundle.ts `statedOf`). Its copy text is the source's reading
+(instrument.ts `copyOf`) or, for a macro or a URL, A's glyphs. A reference's `name` stays the marked compile's (`AXT-REFNAME`,
+"Section" for these labels). It is sent to a translator only for an abbreviation of the name written right before the
+reference (§18.23, translate/names.ts), and this rule does not change it.
+
+Measured from the caches, with no new compile, at d571ca473 against the rule. 2201.11903v6 on tree 2025: `content
+difference: char` goes from 17 to 0. The 17 units are the owner's 14 paragraphs and 3 captions. In every one, each `\cref`
+reads "Appendix …" on A, of class `num`, its member's text letters equal its unit's on B, and no glyph of ink inside an
+element's span on A is another's. Nothing else moves except through those placements: the member
+before each one gains the separation to it (`Room.gap`); one beside it loses `stays`, its neighbour's ink now its own;
+45 links are owned by the new members; page 4's part carries page 3's flow, which unit 28 crosses into it; the faces'
+counts move; and 8 units state `text` on their macro elements, from A ("LaMDA", "PaLM", "[Yes]"), so their rows are asked
+again. Over every paper the lab can prepare from its compile caches (790 papers; two could not: an arXiv PDF that does not
+open, a compile no cache holds), one unit is newly located and nothing else moves: 2312.12802v1's paragraph whose display
+(`\cancelto`) arXiv's page strikes with 11 glyphs where ours sets 9, three times, its ink drawn as A's. No unit is lost and
+no other object moves: the other papers' elements read alike on both compiles. Locate's time on 2201.11903v6, the two engines
+run alternately three times each: 2,809, 2,308, 2,085 ms before; 2,675, 2,357, 1,817 ms after.
+
+**Only a gap A sets on one row between its partners (2026-12-12, a review's finding).** A's stream can hold, between two
+partners of the unit, glyphs the page sets elsewhere: a line number in the margin, a footnote's text or a page's foot and the
+next page's running head where the unit crosses a page, a float's caption. Taken as the element's ink, they would be drawn at
+the element's place and erased from their own. So A's unpaired glyphs between two partners are the element's ink only where
+the two partners and every glyph between them stand on one page and on one row (`ON_ROW`, the engine's row test), each glyph
+after the first partner and before the second along the row (`inlineGap`). The element's ink then lies on the stretch of one
+line between two glyphs the unit is paired to. The rule shows where a gap's glyphs stand, not whose the partners are: pairing
+is the alignment's, letter by letter, and a glyph of another setting that it pairs with a letter the element holds on B
+alone, standing on the element's row beyond it, is taken with the element as any mis-paired glyph is. That takes the very
+letter the original's element lacks, set by something else at that place of A's stream and on that row; none stands among the
+units the 790 papers moved. Partners on two rows prove nothing, because a partner may itself be foreign (an A-only caption's
+letters paired with the element's): such a gap is a content difference, as before the round. The boundary this leaves: a word
+arXiv's page sets beside the element and our compile does not ("see also Appendix D.1" against our "see Section D.1") is
+carried in the element's ink, at its place and untranslated, missing and never wrong. A rule that took only gaps whose two
+partners are both the element's would refuse the round's own case, whose first gap is bounded by the text before the
+reference and the element's first paired letter. What stays missing: a reference whose differing name starts a line or is
+broken across rows, and an element whose own glyphs stand off the row. On 2201.11903v6 15 of the 17 units are located, all
+read right; two go back, their reference starting a line ("described in / Appendix E.2", "given in / Appendix G").
+2312.12802v1's display goes back too: its strikes stand off the row. Over the 790 papers nothing else moves, the rule only
+refusing more.
 
 ### 18.15 A paragraph's pitch is TeX's `\baselineskip` (2026-11-09)
 

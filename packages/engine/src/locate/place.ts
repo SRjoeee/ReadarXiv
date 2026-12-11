@@ -6,11 +6,11 @@
 import type { Piece } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
 import { isImage, isPath } from '../doc.ts'
-import { ROLE } from '../instrument.ts'
+import { type PieceClass, ROLE } from '../instrument.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
-import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, piecesOf, type Work } from './work.ts'
+import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
 
 export const empty = ({ members }: Work, u: number, kind: string, id: string): Member => ({
   ord: members.length,
@@ -80,6 +80,39 @@ function notFound(
     return 'element not found'
   }
   return null
+}
+/** the piece of unit u whose element glyph B's glyph b is, where its class is one the reader draws from the ink A set for it
+ *  (INKED_CLASSES: the element's crop or its glyphs' text, El.ink and El.text, read off A); -1 for any other glyph (the unit's
+ *  text, its label, an element of no piece, one drawn from its source (a symbol's character) or as nothing (a space, a zero)):
+ *  where our compile's rendering of such an element differs from A's, a reader would be shown ours */
+function inkedPiece(w: Work, classes: ReadonlyMap<string, PieceClass>, b: number): number {
+  const { roleB, pieceB } = w.ix
+  const k = pieceB[b] as number
+  if (roleB[b] !== ROLE.element || k < 0) return -1
+  const cls = classes.get(String(k))?.cls
+  return cls !== undefined && INKED_CLASSES.has(cls) ? k : -1
+}
+/** whether A sets every glyph of a gap (its stream between two consecutive paired glyphs, `pv` and `nx`, those wholly off
+ *  their page apart) inline between the two: the two and every glyph on one page and one row (ON_ROW of the first's size, as
+ *  flows.ts reads a row), each glyph after the first and before the second along it. The element's ink then lies on the
+ *  stretch of one line between two glyphs the unit is paired to. A glyph the stream holds there that the page sets elsewhere
+ *  (a margin's line number, a footnote, a float's caption, a running head where a unit crosses a page) is no element's ink:
+ *  drawn at the element's place it would leave its own. Partners on two rows are refused, a foreign partner among them (an
+ *  A-only caption's letters paired with the element's) (PDF-READER §18.14) */
+function inlineGap(w: Work, pv: number, nx: number): boolean {
+  const { gA, pageA, m } = w.ix
+  const page = pageA[pv] as number
+  const p = gA(pv)
+  const n = gA(nx)
+  const onRow = (g: { y: number }) => Math.abs(g.y - p.y) < ON_ROW * p.size
+  if (pageA[nx] !== page || !onRow(n)) return false
+  for (let a = pv + 1; a < nx; a++) {
+    if (m.offpageA[a]) continue
+    const g = gA(a)
+    const x = (g.x0 + g.x1) / 2
+    if (pageA[a] !== page || !onRow(g) || x <= p.x1 || x >= n.x0) return false
+  }
+  return true
 }
 /** the letters unit u's text may hold: those its text pieces write, and those of the pieces whose glyphs its ownership gives
  *  its text, as TeX's facts state them: a text symbol's character; a text macro's, its unit's text glyphs between its two
@@ -226,6 +259,11 @@ export function place(
   }
   let bad: string | null = null
   const aIdx: number[] = []
+  let classes: Map<string, PieceClass> | undefined
+  const inked = (b: number) => {
+    classes ??= new Map(unit.classes ?? [])
+    return inkedPiece(w, classes, b)
+  }
   // (B's glyphs with no partner inside the unit, between two of its own whose partners A sets one right after the other:
   // glyphs our compile set where arXiv's set nothing (1810.04805v2 u325: our tree sets the .bbl's UTF-8 quotes round "Cloze
   // procedure", arXiv's 2016 tree read their bytes as characters its OT1 font has no glyph for, TeX's "Missing character",
@@ -233,12 +271,19 @@ export function place(
   // none's, and the unit is located from them; its translation reads its source, those characters with it. A run at the
   // unit's start or end, or one whose neighbours' partners stand apart on A, is no such statement (a line A set elsewhere
   // that no block move paired): a content difference, the unit the original's)
+  // (And a run all of ONE element's glyphs, of a class drawn from its ink (inkedPiece), between two of the unit's whose partners
+  // A sets in order with nothing paired between them: that element's rendering, our compile's, where A set its own (a reference
+  // our tree names "Section D.1" and arXiv's "Appendix D.1"). What a reader sees of it is A's ink, the glyphs A set between
+  // those two partners (the walk on A below gives them the element), and the unit's text agrees glyph for glyph. At the unit's
+  // start or end nothing of A bounds the element's ink: a content difference, as is a run of two pieces or of any text)
   const prevPaired = new Int32Array(list.length).fill(-1)
   for (let i = 0, last = -1; i < list.length; i++) {
     prevPaired[i] = last
     if ((m.bToA[list[i] as number] as number) >= 0) last = i
   }
   let nextPaired = -1
+  let elRun = -1
+  let elRunOk = false
   for (let i = list.length - 1; i >= 0; i--) {
     const b = list[i] as number
     const a = m.bToA[b] as number
@@ -253,6 +298,19 @@ export function place(
       const ap = m.bToA[list[pv] as number] as number
       const an = m.bToA[list[nextPaired] as number] as number
       if (an === ap + 1) continue
+      // (the run read once: every glyph of B between the two partners one inked piece's of the unit, none another unit's or
+      // none's, and A's glyphs between their partners none paired)
+      if (elRun !== nextPaired) {
+        elRun = nextPaired
+        const k = inked(b)
+        const b0 = list[pv] as number
+        const b1 = list[nextPaired] as number
+        elRunOk = k >= 0 && an > ap && b1 > b0
+        for (let x = b0 + 1; elRunOk && x < b1; x++)
+          if ((m.bToA[x] as number) >= 0 || unitB[x] !== u || inked(x) !== k) elRunOk = false
+        for (let x = ap + 1; elRunOk && x < an; x++) if ((m.aToB[x] as number) >= 0) elRunOk = false
+      }
+      if (elRunOk) continue
     }
     bad = `content difference: ${hunkName(m.hunkB[b] as number) === 'none' ? 'bonly' : hunkName(m.hunkB[b] as number)}`
   }
@@ -305,7 +363,11 @@ export function place(
   // text: it stays unclaimed (the figure reading's to make a figure text of, or the original's ink). Any other is text A sets
   // inside the unit that our compile
   // does not: a content difference, and the unit stays the original's (as for B's glyphs with no partner; no fuzzy rescue).
-  // A unit that stays the original's holds those glyphs as A's ink (HELD): no unit is made of them)
+  // But where B holds between the two partners nothing but glyphs with no partner of ONE element of a class drawn from its ink
+  // (inkedPiece), or nothing at all while both partners are that element's, A's glyphs there are that element's ink: its
+  // rendering on arXiv's page, where our compile set another (a reference's name, a number, a citation's label), carried as
+  // the original's ink with the element's glyphs A set around them, whole. A unit that stays the original's holds those glyphs
+  // as A's ink (HELD): no unit is made of them)
   const unpaired: [number, [number, number]][] = []
   if (aIdx.length) {
     const sorted = [...aIdx].sort((x, y) => x - y)
@@ -314,6 +376,7 @@ export function place(
     // (one walk, eachBetweenPaired's; the B range between the two partners read once for a run of unpaired glyphs)
     let run = -1
     let between: boolean | undefined
+    let piece: number | undefined
     eachBetweenPaired(
       lo,
       hi,
@@ -322,6 +385,7 @@ export function place(
         if (nx !== run) {
           run = nx
           between = undefined
+          piece = undefined
         }
         if (m.offpageA[a] || !claims.free(a)) return
         const bp = m.aToB[pv] as number
@@ -341,6 +405,26 @@ export function place(
           return
         }
         if (gA(a).form && !gA(pv).form && !gA(nx).form) return
+        // (the one inked element B holds alone between the two partners, -1 none)
+        if (piece === undefined) {
+          piece = -1
+          // (A's glyphs there set elsewhere than inline between the two: no element's ink, the gap a content difference)
+          const inline = inlineGap(w, pv, nx)
+          if (inline && bn > bp + 1) {
+            const k = inked(bp + 1)
+            let one = k >= 0
+            for (let b = bp + 1; one && b < bn; b++)
+              if ((m.bToA[b] as number) >= 0 || unitB[b] !== u || inked(b) !== k) one = false
+            if (one) piece = k
+          } else if (inline && bn === bp + 1) {
+            const k = inked(bp)
+            if (k >= 0 && inked(bn) === k) piece = k
+          }
+        }
+        if (piece >= 0) {
+          unpaired.push([a, [ROLE.element, piece]])
+          return
+        }
         unpaired.push([a, [ROLE.none, -1]])
         const h = hunkName(m.hunkA[a] as number)
         bad ??= `content difference: ${h === 'none' || h === 'hyphen' ? 'aonly' : h}`
