@@ -93,7 +93,10 @@ piece: a piece's ink is what TeX set between its two points, and a table cell's 
 cell's end, the point `t<i>x` the cell template's end sets: `packages/engine/src/own/stream.ts`, §18.74) and carries it onto A
 by aligning the two documents' glyph sequences (`packages/engine/src/align/align.ts`). A unit is
 **located** where every glyph it owns on B has a partner on A: no partial credit, no threshold; one that is not stays the
-original's, with its cause. Each located unit is placed on A as one or more **members** (`Member`; format's `Placed`): its
+original's, with its cause. Two differences are no difference of the unit, each bounded by partners on both sides inside it:
+glyphs our compile set where A set nothing between two partners A sets one after the other, and a difference wholly inside
+one element the reader draws from its ink on A, which is that element's rendering, carried as A's ink
+(`packages/engine/src/locate/place.ts`, §18.14). Each located unit is placed on A as one or more **members** (`Member`; format's `Placed`): its
 lines, elements, label, style and room read from A's own glyphs, and TeX's statements where B's log has them (a single-line
 table cell's room in its column, `Room.column`, is its column's box, where the column's entries establish it, widened by the
 column's share of the blank beside it, never past the cell's own side: `packages/engine/src/locate/columns.ts`, read in

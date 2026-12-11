@@ -5237,7 +5237,7 @@ too; that one is not set. The box read here and TeX's can differ where an entry 
 an italic correction TeX counts in an entry's width shows on no advance (within `ALIGNED`), and where `@{}`, `\extracolsep` or a
 rule's width sets a spanning cell's union otherwise than its own template.
 
-### 18.14 A link's colour stays on its own words; a unit our compile sets more of is still located (2026-11-09)
+### 18.14 A link's colour stays on its own words; a unit our compile sets more of is still located (2026-11-09); a difference inside one element is its rendering (2026-12-11)
 
 The owner, on round 6's sheet with every toggle on (1810.04805v2 page 11): 「VR 版本丢失了一些原有的蓝色文字格式。并且漏翻了一段 reference。解决这种问题，我们需要从根本问题出发，从长期正确的角度去解决问题」.
 On staging the same paper's page 10 showed both sides of one fault: four link titles drawn black ("Semeval-2017 task 1",
@@ -5333,6 +5333,43 @@ there (an affiliation's "Haining, China" upright under its `\textit` institute n
 
 Not changed here. An italic unit whose translation is mostly `\emph` is still drawn upright by `baseOf`. A run of B-only
 glyphs at a unit's edge (2610.21084v1's abstract, a stray "4" our marked compile sets before it) stays the original's.
+
+**A difference wholly inside one element is that element's rendering (2026-12-11).** The owner read 2201.11903v6 on
+production and found fourteen paragraphs and three captions left English, each translated and none placed. Each holds a
+`\cref` to a section of the appendix. On TeX Live 2025, LaTeX 2025-11-01's first aid for cleveref writes the label's type
+from `\@currentcounter` (the .aux says `[subsection]` where cleveref's appendix code wrote `[subappendix]`), so our compile
+sets "Section D.1" where arXiv's page (and our compile on 2023) sets "Appendix D.1". Inside the unit, B's "S c t o n" and A's
+"A p p n d x" had no partner, and the whole unit stayed the original's. A unit's text must still agree with arXiv's page
+glyph for glyph: that is what makes a translation of the source a translation of the page. An element is not text. It
+travels as the original's ink, and what a reader sees for one of a class drawn from its ink (`INKED_CLASSES`: cite, num,
+other, display, macro, umacro; its crop or its glyphs' text, `El.ink` and `El.text`, read off A) is what A set, whatever
+our compile set. So `locate/place.ts` reads two more cases as no difference of the unit. (1) On B, a run of unpaired glyphs
+of ONE such piece, where every glyph of B between the two paired neighbours inside the unit is that piece's and unpaired,
+and A's glyphs between their partners are none paired. (2) On A, the unpaired glyphs between two partners of the unit,
+where B holds between them only unpaired glyphs of one such piece, or nothing while both partners are that piece's: they
+are that element's ink, with the glyphs A set around them that are paired to the piece, whole. The other conditions of
+the walk stay as they were: the glyph free, on its page, and not a form's glyph between two that are not. At the unit's
+start or end nothing of A bounds the element's ink, and the difference stays a content difference. So does a gap that
+spans two pieces or holds a text glyph, a label's, another unit's or no unit's glyph, and a symbol, a space or a zero,
+which are drawn from the source's character or as nothing, so a reader would see our compile's reading. What a reader is
+given for such an element is A's: its crop and its text off A's glyphs (geometry.ts), a link by the A glyphs under it
+(links.ts), a macro's `text` on the wire the placement's (bundle.ts `statedOf`). Its copy text is the source's reading
+(instrument.ts `copyOf`) or, for a macro or a URL, A's glyphs. A reference's `name` stays the marked compile's (`AXT-REFNAME`,
+"Section" for these labels). It is sent to a translator only for an abbreviation of the name written right before the
+reference (§18.23, translate/names.ts), and this rule does not change it.
+
+Measured from the caches, with no new compile, at d571ca473 against the rule. 2201.11903v6 on tree 2025: `content
+difference: char` goes from 17 to 0. The 17 units are the owner's 14 paragraphs and 3 captions. In every one, each `\cref`
+reads "Appendix …" on A, of class `num`, its member's text letters equal its unit's on B, and no glyph of ink inside an
+element's span on A is another's. Nothing else moves except through those placements: the member
+before each one gains the separation to it (`Room.gap`); one beside it loses `stays`, its neighbour's ink now its own;
+45 links are owned by the new members; page 4's part carries page 3's flow, which unit 28 crosses into it; the faces'
+counts move; and 8 units state `text` on their macro elements, from A ("LaMDA", "PaLM", "[Yes]"), so their rows are asked
+again. Over every paper the lab can prepare from its compile caches (790 papers; two could not: an arXiv PDF that does not
+open, a compile no cache holds), one unit is newly located and nothing else moves: 2312.12802v1's paragraph whose display
+(`\cancelto`) arXiv's page strikes with 11 glyphs where ours sets 9, three times, its ink drawn as A's. No unit is lost and
+no other object moves: the other papers' elements read alike on both compiles. Locate's time on 2201.11903v6, the two engines
+run alternately three times each: 2,809, 2,308, 2,085 ms before; 2,675, 2,357, 1,817 ms after.
 
 ### 18.15 A paragraph's pitch is TeX's `\baselineskip` (2026-11-09)
 
