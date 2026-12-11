@@ -1132,10 +1132,14 @@ only how it meets the rest of the extension.
   banner's TeX Live year), refuses a paper whose PDF is past the page bound there (`PAGES_MAX`, 10,000 pages: `too-large`,
   the reason every host already words for a paper too large, before its tree and before anything is compiled; a budget,
   the value the engine's first layout reader held a document to, which nothing measured), decides the tree (`treeOf`: the paper's declaration, else the banner's year, else the default)
-  and answers a paper of another tree before anything is compiled, runs the front half (`prepareFront`: the
+  and answers a paper of another tree before anything is compiled, unless the host names that tree tried (`tree.tried`: the
+  served trees TeX refused the paper's own source on earlier in this prepare, the host's hand-over, which compiles it on the
+  host's tree), runs the front half (`prepareFront`: the
   bibliography, the source's units handed out before any compile of the marks, the marked compile and its final pass,
   the instrument; or the instrument made again from the stored objects with no TeX, where the original's facts are the
-  ones they were made for) and then the back half, every object handed to the host as it is made. Everything the host
+  ones they were made for) and then the back half, every object handed to the host as it is made. TeX's refusal of the
+  paper's own source (it does not run through, or runs through with another page count than arXiv's) names the other
+  served tree not yet tried, `handover` on the failed end (`handoverOf`, PDF-READER §19.6); nothing else does. Everything the host
   owns enters as `host`: the compile, PDF.js and its options, zlib, pdf-lib, the TeX engines and trees it runs, where each
   object goes. The front half's own reading of an element's class (`classesOf`) is the package's, never the host's.
   The front half runs in a frame of its own, so that the source's files and what it makes beside the instrument are let

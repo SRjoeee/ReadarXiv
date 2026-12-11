@@ -25,7 +25,7 @@ import { classesOf, instrumentOf } from '../src/instrument/instrument.ts'
 import { madeBibliography, markedOfPaper } from '../src/compile/paper.ts'
 import { openPaper } from '../src/compile/live.ts'
 import { type Instrument, ownersOf, ROLE } from '../src/instrument.ts'
-import type { OriginalFacts, StoredInstrument } from '../src/plan.ts'
+import { type OriginalFacts, PrepareRefusal, type StoredInstrument } from '../src/plan.ts'
 import { type PrepareHost, prepare } from '../src/prepare.ts'
 import { readPdf } from '../src/read.ts'
 import type { Doc } from '../src/doc.ts'
@@ -475,6 +475,112 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     )
     expect(corrupt).toMatchObject({ ok: false, why: 'corrupt' })
   })
+  /** a prepare of PAPER (one page, the default tree's) with the package's own front half, the marked compile answering `marked` */
+  const refusedWith = async (marked: Awaited<ReturnType<typeof markedOfPaper>>, o: Partial<PrepareHost> = {}) => {
+    vi.mocked(markedOfPaper).mockResolvedValueOnce(marked)
+    const A = await pdfOf(1, null)
+    return prepare(() => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null }), host(o))
+  }
+  const FAILED = { ran: false, short: false, limit: null, tree: '2025' }
+  const TEXS = "the paper's own source (article) does not run through on TeX Live 2025: ! Undefined control sequence."
+  test("TeX's refusal of the paper's own source names the other served tree (`handover`), the verdict not in the end", async () => {
+    expect(await refusedWith({ refused: 'compile', why: TEXS, own: FAILED, ms: {} })).toEqual({
+      ok: false,
+      why: 'cannot-typeset',
+      detail: `the marked compile: compile: ${TEXS}`,
+      handover: '2023',
+    })
+    // (it ran through with another page count than arXiv's: fewer, or more where the base page is asked)
+    for (const own of [
+      { ...FAILED, ran: true, short: true },
+      { ...FAILED, ran: true, long: true as const },
+    ])
+      expect(await refusedWith({ refused: 'compile', why: 'pages', own, ms: {} })).toMatchObject({ handover: '2023' })
+    // (the front half's own refusal says the verdict, which the prepare reads and does not hand on)
+    vi.mocked(markedOfPaper).mockResolvedValueOnce({ refused: 'compile', why: TEXS, own: FAILED, ms: {} })
+    const front = await prepareFront({
+      files: files({ 'main.tex': PAPER }),
+      tree: '2025',
+      original: { pages: 1, day: DAY, banner: null },
+      stored: null,
+      compile: async () => ({ ok: false }),
+      units: async () => {},
+      stage: () => {},
+      note: () => {},
+      engines: ['pdflatex'],
+      pdfjs,
+      documentOptions: {},
+    })
+    expect(front).toEqual({
+      ok: false,
+      why: 'cannot-typeset',
+      detail: `the marked compile: compile: ${TEXS}`,
+      own: FAILED,
+    })
+  })
+  test("a run whose `tried` holds the tree the paper is decided on compiles on the host's tree: no wrong-tree, `tried` noted and handed to the front half", async () => {
+    const A = await pdfOf(1, null)
+    const take = () => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null })
+    const notes: [string, unknown][] = []
+    const seen: unknown[] = []
+    const front: FrontHalf = async (input) => {
+      seen.push([input.tree, input.tried])
+      return { ok: false, why: 'cannot-typeset', detail: 'measured' }
+    }
+    const handed = host({
+      tree: { year: '2023', served: ['2023', '2025'], fallback: '2025', tried: ['2025'] },
+      note: (n, d) => notes.push([n, d]),
+    })
+    expect(await prepare(take, handed, front)).toEqual({ ok: false, why: 'cannot-typeset', detail: 'measured' })
+    expect(seen).toEqual([['2023', ['2025']]])
+    expect(notes).toEqual([['tree', { tree: '2025', why: 'default', declared: null, tried: ['2025'] }]])
+    // (a `tried` that does not hold it, or none: answered with the paper's tree, as before)
+    for (const tried of [[], ['2024']]) {
+      const other = host({ tree: { year: '2023', served: ['2023', '2025'], fallback: '2025', tried } })
+      expect(await prepare(take, other, never)).toEqual({ wrongTree: '2025' })
+    }
+  })
+  test("the hand-over's run names none: no served tree is left that TeX has not refused", async () => {
+    const end = await refusedWith(
+      { refused: 'compile', why: TEXS, own: { ...FAILED, tree: '2023' }, ms: {} },
+      { tree: { year: '2023', served: ['2023', '2025'], fallback: '2025', tried: ['2025'] } },
+    )
+    expect(end).toEqual({ ok: false, why: 'cannot-typeset', detail: `the marked compile: compile: ${TEXS}` })
+  })
+  test('none for ours (`marks`), a limit, a refusal thrown in the prepare, a failed allocation, a refusal with no verdict, one served tree', async () => {
+    const none = (end: unknown) => expect(end).not.toHaveProperty('handover')
+    // (ours: the paper's own source made arXiv's pages here)
+    none(await refusedWith({ refused: 'marks', why: 'ours', own: { ...FAILED, ran: true }, ms: {} }))
+    // (a host's limit, said by the refusal or by its verdict)
+    none(
+      await refusedWith({ refused: 'compile', why: 'limit', limit: 'time', own: { ...FAILED, limit: 'time' }, ms: {} }),
+    )
+    none(await refusedWith({ refused: 'compile', why: 'budget', limit: 'budget', own: FAILED, ms: {} }))
+    // (the unmarked original not compiled: no verdict)
+    none(await refusedWith({ refused: 'compile', why: 'untold', ms: {} }))
+    // (the host serves this tree alone)
+    none(
+      await refusedWith(
+        { refused: 'compile', why: TEXS, own: FAILED, ms: {} },
+        { tree: { year: '2025', served: ['2025'], fallback: '2025' } },
+      ),
+    )
+    // (a refusal thrown past the front half's end, as the back half's `no-source` is, and a failed allocation)
+    const A = await pdfOf(1, null)
+    const take = () => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null })
+    const thrown: FrontHalf = async () => {
+      throw new PrepareRefusal('no-source', 'no unit of the source is placed on any page')
+    }
+    expect(await prepare(take, host(), thrown)).toEqual({
+      ok: false,
+      why: 'no-source',
+      detail: 'no unit of the source is placed on any page',
+    })
+    const memory: FrontHalf = async () => {
+      throw new RangeError('Array buffer allocation failed')
+    }
+    expect(await prepare(take, host(), memory)).toEqual({ ok: false, why: 'too-large', detail: expect.any(String) })
+  })
   test('a paper whose original is past the page bound is refused `too-large` as soon as its page count is read: no tree, no compile; one at the bound goes on', async () => {
     // (the bound a reader is promised: a paper of up to 10,000 pages is prepared, one past it is too large)
     const PAGES_MAX = 10_000
@@ -834,6 +940,8 @@ describe('a paper none of whose pages holds a placed source unit is refused `no-
   test('our compile a template, arXiv’s PDF the paper: no unit of the source placed on any page, refused, nothing handed out', async () => {
     const { end, objects } = await prepared(TEMPLATE, PAPER_LINES)
     expect(end).toMatchObject({ ok: false, why: 'no-source' })
+    // (the paper's own source is not TeX's failure here: no other tree is named)
+    expect(end).not.toHaveProperty('handover')
     expect(objects).toEqual([])
   }, 60_000)
   test('our compile the paper arXiv’s PDF shows: its units placed, the bundle made as before', async () => {

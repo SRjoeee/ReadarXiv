@@ -58,9 +58,10 @@ export type FinalPass = { pdf: Uint8Array; log: string } | { refused: 'final'; w
 
 /** the unmarked original's verdict, which a refusal after its compile names (`own`): whether it ran through (live.mjs
  *  ranThrough, with a PDF); whether it did with fewer pages than arXiv's (`pages` given, a paper of one toplevel source);
- *  the host's limit it met ('time', 'memory': the web's `limit`), else null; the TeX Live year its engine's banner names
- *  ('2025'), null where TeX never ran or the compile threw. What handoverOf reads */
-export interface OwnVerdict { ran: boolean; short: boolean; limit: string | null; tree: string | null }
+ *  `long`, present only where true: with more pages than arXiv's, the base page asked (`final`); the host's limit it met
+ *  ('time', 'memory': the web's `limit`), else null; the TeX Live year its engine's banner names ('2025'), null where TeX
+ *  never ran or the compile threw. What handoverOf reads */
+export interface OwnVerdict { ran: boolean; short: boolean; long?: true; limit: string | null; tree: string | null }
 
 /** the layout guard's record (layout/guard.mjs, markedOfPaper), where it did anything: the compiles it asked past the marked
  *  original's (`extra`, GUARD_EXTRA at most, the unmarked original's among them), the units left the paper's own, whether
@@ -109,8 +110,9 @@ export declare function madeBibliography(paper: Paper, o: { compile(req: Compile
 /**
  * The host's handover to another TeX Live tree, over a refusal's `own` (the TL2023 plan §2.3): the year of the tree to
  * compile the paper on next, or null. Where TeX failed on the paper's own source (it did not run through, or ran through
- * with fewer pages than arXiv's: `pages` must be given for that) and no host's limit stopped it: another of `served` (the
- * paper's `declared` year where it is one of them, else the first in `served`'s order), unless this tree is the host's
+ * with another page count than arXiv's: fewer, or more where the base page is asked; `pages` must be given for that) and no
+ * host's limit stopped it: another of `served` (the paper's `declared` year where it is one of them, else the first in
+ * `served`'s order), unless this tree is the host's
  * `last`. Never on no verdict (the unmarked original not compiled: a refusal before it, or ours with nothing told), ours
  * (it made the pages here), a host's limit, or a verdict with no year (TeX never ran, the compile threw: the host's own
  * failure, retried on the same tree)
