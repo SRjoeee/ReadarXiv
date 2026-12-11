@@ -89,6 +89,19 @@ describe('analyze: the toplevel sources by AutoTeX\'s rule, a package that decla
     expect(meta([['paper.tex', marked('The paper.')], ['paper.pdf', '%PDF-1.5']])).toMatchObject({ main: 'paper.tex', toplevels: 1 })
     expect(meta([['b.tex', marked('B.')], ['a.tex', marked('A.')]])).toMatchObject({ main: 'a.tex', toplevels: 2 })
   })
+  it('the one document the mark leaves of several is the main, over a figure or a stub of a preferred name and a longer body', () => {
+    const draft = lines('%auto-ignore', doc('A complete draft. '.repeat(40)))
+    const fig = `\\documentclass{standalone}\n\\begin{document}\n${'A figure. '.repeat(80)}\n\\end{document}\n`
+    const stub = `\\documentclass{article}\n% ${'a stub. '.repeat(80)}\n`
+    for (const [name, other] of [['fig/main.tex', fig], ['main.tex', stub]] as [string, string][]) {
+      expect(meta([['a.tex', doc('The paper.')], ['b.tex', draft], [name, other]]), name).toMatchObject({ main: 'a.tex', toplevels: 1 })
+    }
+  })
+  it('what a file set aside by the mark names is no part: the file it names stays a source', () => {
+    const scratch = lines('%auto-ignore', doc('Notes.\n\\input{z-supp}'))
+    const m = meta([['main.tex', doc('The paper.')], ['z-supp.tex', doc('A supplement.')], ['scratch.tex', scratch]])
+    expect(m).toMatchObject({ main: 'main.tex', toplevels: 2 })
+  })
   it('one root source is the main over a subdirectory document of a preferred name and a longer body', () => {
     const m = meta([['zz.tex', doc('Short.')], ['a/main.tex', doc('A much longer body. '.repeat(40))]])
     expect(m).toMatchObject({ main: 'zz.tex', toplevels: 1 })
