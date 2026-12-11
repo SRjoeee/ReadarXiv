@@ -4132,7 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'140'`: a unit whose only difference from the original lies wholly inside one
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'141'`: the document compiled for a package that declares nothing and holds a
+document in its root and others below it is the root's, and a file marked `%auto-ignore` none, §19.6; 140 a unit whose only
+difference from the original lies wholly inside one
 element drawn from the original's ink is located, the difference that element's rendering, §18.14; 139 a paper macro's call a
 pair round its one prose argument only where
 the engine's tables tell its body sets nothing else a reader sees (no ink beside the prose, no break inside the unit), else
@@ -4607,6 +4609,15 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 141: lane fb7-toplevel (on rebuild/v2 at 9d3663cf0), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no unit's cut of a given document moves). The
+  toplevel sources of a package that names no main file (§19.6): where the root holds a document no file includes, a
+  subdirectory's documents are no source and no main; a file marked `%auto-ignore` in its first ten lines is none, unless
+  every such file is. Over the lab's 842 sources six readings move; one paper's units are another document's: 1801.04381v4,
+  compiled from a conference kit's sample paper in a subdirectory before (2 of 91 source units located), now from the root's
+  paper (253 of 254). 1608.06993v5 and 1705.07874v2 compile the root's copy of the same paper (the same units),
+  2211.17192v2 the root's template (still refused `no-source`); 2501.14787v1 and 1804.02767v1 count fewer toplevel sources
+  (their outcomes unchanged).
 - 140: lane fb6-element (on rebuild/v2 at debda0dde), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays (no unit's cut, text or pieces moves, no marked TeX moves). Locate
   (§18.14): a unit whose only difference from the original lies wholly inside one element of a class drawn from the
@@ -13215,18 +13226,51 @@ own), each part carrying its pages' cell rules (`rules`).
   pipeline the first alone, so its marked original's pages are compared with arXiv's first (2610.20030: 8 of 12, the carry
   judging them; 18's rule refused it outright, 39 rows), `stats.toplevels` { files, pages }. The count is 00README's
   where the package has one (00README.json's toplevel sources, a legacy 00README's `toplevelfile` lines, standing even
-  where its main file is missing from the package); with none it is guessed (`source/paper-meta.mjs`, PIPELINE 25): every
-  `\documentclass` or `\documentstyle` file no other file includes that begins a document and whose class is not
-  `standalone` (a figure's own file) or `subfiles` (a part); a letter counts. arXiv's AutoTeX compiles each and joins
-  them, in the order of their paths as observed on one paper (1008.0072v1); the order is not otherwise established.
+  where its main file is missing from the package); with none it is guessed (`packages/engine/src/source/paper-meta.ts`
+  `analyze`, PIPELINE 25): every `\documentclass` or `\documentstyle` file no other file includes that begins a document
+  and whose class is not `standalone` (a figure's own file) or `subfiles` (a part); a letter counts. arXiv's AutoTeX
+  compiles each and joins them, in the order of their paths as observed on one paper (1008.0072v1), which is the order its
+  code gives files of one priority (their names in byte order). Of AutoTeX's rule, what its public code makes certain is
+  read (round fb7, 2026-12-12; the distribution `TeX-AutoTeX` v0.906.0 on CPAN, the module `TeX::AutoTeX::Process`, its
+  subs `file_list` and `process_files`; the distribution `arXiv-1.01`, the module `arXiv::FileGuess`, its sub
+  `guess_file_type`; behaviour described, no code taken): AutoTeX takes its candidates from the files of the package's
+  root alone and never searches a subdirectory, so where the root holds such a document a subdirectory's documents are no
+  toplevel source and no candidate for the main file (where the root holds none, the subdirectories' are read as before);
+  and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files, and what it names is no
+  part, as AutoTeX never reads it (where every such file is marked, the package is read as before). Where these leave one
+  source of several documents, counted before either sets one aside, it is the main, a preferred name or a longer body
+  among the files left out (a figure's own file, a stub of a class alone) notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
+  1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
+  which the guess took, its path first: 4 pages of the kit's text where arXiv's PDF has the paper's 14, 2 of its 91 source
+  units located (a heading both share, "Introduction", among them), the paper prepared with nothing of its own translated; now 14 pages, 253 of
+  254 source units located), 1608.06993v5 and 1705.07874v2 (a subdirectory's copy of the root's paper the main before; the
+  same units now from the root's file), 2501.14787v1 (problem sets in a subdirectory counted, 5 toplevel sources, now 1) and
+  1804.02767v1 (copies under a subdirectory counted, 8, now the root's 4), whose outcomes stay as they were (our pages
+  arXiv's), and 2211.17192v2 (below). What is not mirrored, by ruling: AutoTeX's priority before the name (every source read
+  here has its top priority among the files a 00README does not name: a `.tex` name, `\documentclass`, `\begin{document}`);
+  a file dropped because its compile failed; which file arXiv publishes where both a PDF and PostScript are made (its
+  private wrapper's); and the newer service's scan (its packages carry a `00README.json`, read first). Nor which of several
+  documents in the root arXiv joined: AutoTeX joins only the PDFs pdflatex made, a file it types LaTeX2e going to `latex`
+  and DVI apart, but a file's type by its own static test (an `\includegraphics` with a written `.pdf`, `.png`, `.gif` or
+  `.jpg`, or `\pdfoutput=1` after `\documentclass`) does not say whether its PDF is joined, as AutoTeX falls back to
+  pdflatex where `latex` fails (a file whose figures are a PDF or a bitmap named without an extension): over the lab's
+  packages that declare nothing and hold one document, 33 of the 53 mains the test types LaTeX2e have a PDF pdfTeX made
+  (18 of 26 among the papers before 2023-05). So a root holding several documents is still read as before, every one a
+  source, joined in path order, and the two papers whose root holds a conference's template beside the paper stay refused
+  `no-source` (§19.12): 2211.17192v2 (the ICML template `example_paper.tex` beside `main.tex`, its main now the root's
+  template rather than its subdirectory copy, 4 toplevel sources now 2) and 2312.14285v1 (the CPAL template
+  `cpal_2024.tex` beside `main.tex`, unchanged). Which of a root's documents arXiv's PDF shows is left to evidence read
+  from arXiv's PDF itself, work not done here. A reading this rule gets wrong is still judged by the page pass and the
+  whole-paper check (§19.12), as before.
   The count is conservative: a file whose path or basename is that of any included name is a part
   (`\subfile{child}` inside chapters/ names child.tex, the file chapters/child.tex), since a count too high lifts the
   page rule from a paper of one source. With several, the main file is the first path in code-unit order, taken for the
   file whose pages come first in arXiv's PDF, which the carry compares, a preferred name (main, ms, paper, manuscript,
   arxiv) notwithstanding: the carry is the safety net, a wrong pick ending in its refusal, no worse than the page rule's (1008.0072v1: no 00README,
   Femtoscope_resubmission_Final_1.tex's 5 pages and Supplementary_Final_1.tex's 3, refused for 5 pages of 8 before; of
-  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With one, or none
-  uncited (each file included by another), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
+  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With one left of
+  several documents by the root's rule or the mark above, that one. With one document, or none uncited (each file included by another,
+  or marked `%auto-ignore`), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
   read at all (their pages left the original's, with no unit): their own compiles and units, the pages offset, are later
   work.
 - **Why a part has no layout** (BUNDLE 6, R1 item 4). A part with none carries the reason in place of its layout,
@@ -15256,8 +15300,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   page of B is TeX's (`setsTextOfItsOwn`), the prepare ends `no-source`, the reader's lasting `unavailable` state and its words
   (R.status.noPdf, "This paper can't be read as a bilingual PDF yet"; §8's "Cannot be had"). And where no page of arXiv's PDF
   holds a unit of the source placed on it (PIPELINE 135, `prepare.ts` prepareBack, decided once located, before any object of the
-  bundle is made): the compiled document is not the one arXiv's PDF shows (a package of two documents no file includes, our
-  compile the one whose path comes first, a conference's template, arXiv's PDF the other's), every unit of it a content
+  bundle is made): the compiled document is not the one arXiv's PDF shows (a package of two documents no file includes in its root, our
+  compile the one whose path comes first, a conference's template, arXiv's PDF the other's: 2211.17192v2, 2312.14285v1,
+  §19.6; a kit's template in a subdirectory beside a root's paper is no source since round fb7, 1801.04381v4), every unit of it a content
   difference, every page's text what the ink makers would read with no TeX behind it; the same end, `no-source`, the same state
   and words. The front half's test stays the early exit for a source with no unit at all.
   Measured (2026-11-29, the chain over the lab's 245 papers and the 599's 547 with a source, from the stored compiles, against
@@ -15274,7 +15319,8 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   author block whole, contents lines) with the kept blocks and heads there, and the author block's `named` form where one stood
   there (1,278 heads and kept blocks, none drawn); pages of an included PDF, 3 papers, 40 pages: one paper's running head on its
   38 included pages (drawn, the heads toggle on by default) and its 38 kept page numbers, a note of two units, one kept head. The paper compiled from a template while
-  arXiv's PDF is the paper beside it (no 00README, two documents no file includes) is refused `no-source`, nothing written.
+  arXiv's PDF is the paper beside it (no 00README, two documents no file includes, both in the root: §19.6) is refused
+  `no-source`, nothing written.
   Beside them: every part's `paper` (its faces count no glyph of the units that left) and the ties and links of the papers'
   other pages, the same units under ords moved by those that left. Not reached by the rule, unchanged: the 329 pages our compile
   makes that hold no placed source unit (bibliographies the ink makers read, tables of contents, TeX's text no source unit

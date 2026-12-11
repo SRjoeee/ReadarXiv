@@ -64,3 +64,51 @@ describe('analyze: the toplevel sources', () => {
     expect(m).toMatchObject({ main: 'a.tex', mainGuessed: true, toplevels: 1 })
   })
 })
+
+// AutoTeX's rule where it is certain (TeX::AutoTeX v0.906.0, arXiv::FileGuess of arXiv-1.01; PDF-READER §19.6): its
+// candidates are the root's files alone, and a file marked `%auto-ignore` in its first ten lines is none of its files;
+// several documents in the root are all sources, as before (a file's type does not say which of them arXiv joined)
+const lines = (...ls: string[]) => `${ls.join('\n')}\n`
+
+describe('analyze: the toplevel sources by AutoTeX\'s rule, a package that declares none', () => {
+  it('a root document makes a subdirectory\'s documents no toplevel source and no main', () => {
+    const m = meta([['main.tex', doc('The paper.')], ['kit/example.tex', doc('A template.')], ['kit/review.tex', doc('A review copy.')]])
+    expect(m).toMatchObject({ main: 'main.tex', mainGuessed: true, toplevels: 1 })
+  })
+  it('documents in subdirectories alone: read as before, every one a source, the first path the main', () => {
+    const m = meta([['b/y.tex', doc('Y.')], ['a/x.tex', doc('X.')], ['b/z.tex', doc('Z.')]])
+    expect(m).toMatchObject({ main: 'a/x.tex', toplevels: 3 })
+  })
+  it('a document with %auto-ignore in its first ten lines is no source; on the eleventh it is one', () => {
+    const marked = (at: number) => lines(...Array.from({ length: at - 1 }, (_, i) => `% line ${i + 1}`), '%auto-ignore', doc('An aside.'))
+    for (const at of [1, 10]) expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(at)]]), `line ${at}`).toMatchObject({ main: 'main.tex', toplevels: 1 })
+    expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(11)]])).toMatchObject({ main: 'aside.tex', toplevels: 2 })
+  })
+  it('where every class-bearing file is marked %auto-ignore, the package is read as before: no file is set aside', () => {
+    const marked = (body: string) => lines('%auto-ignore', doc(body))
+    expect(meta([['paper.tex', marked('The paper.')], ['paper.pdf', '%PDF-1.5']])).toMatchObject({ main: 'paper.tex', toplevels: 1 })
+    expect(meta([['b.tex', marked('B.')], ['a.tex', marked('A.')]])).toMatchObject({ main: 'a.tex', toplevels: 2 })
+  })
+  it('the one document the mark leaves of several is the main, over a figure or a stub of a preferred name and a longer body', () => {
+    const draft = lines('%auto-ignore', doc('A complete draft. '.repeat(40)))
+    const fig = `\\documentclass{standalone}\n\\begin{document}\n${'A figure. '.repeat(80)}\n\\end{document}\n`
+    const stub = `\\documentclass{article}\n% ${'a stub. '.repeat(80)}\n`
+    for (const [name, other] of [['fig/main.tex', fig], ['main.tex', stub]] as [string, string][]) {
+      expect(meta([['a.tex', doc('The paper.')], ['b.tex', draft], [name, other]]), name).toMatchObject({ main: 'a.tex', toplevels: 1 })
+    }
+  })
+  it('what a file set aside by the mark names is no part: the file it names stays a source', () => {
+    const scratch = lines('%auto-ignore', doc('Notes.\n\\input{z-supp}'))
+    const m = meta([['main.tex', doc('The paper.')], ['z-supp.tex', doc('A supplement.')], ['scratch.tex', scratch]])
+    expect(m).toMatchObject({ main: 'main.tex', toplevels: 2 })
+  })
+  it('one root source is the main over a subdirectory document of a preferred name and a longer body', () => {
+    const m = meta([['zz.tex', doc('Short.')], ['a/main.tex', doc('A much longer body. '.repeat(40))]])
+    expect(m).toMatchObject({ main: 'zz.tex', toplevels: 1 })
+  })
+  it('a 00README of either form naming a subdirectory\'s file: read as before', () => {
+    const readme = JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'src/p.tex' }], process: { compiler: 'pdflatex' } })
+    expect(meta([['00README.json', readme], ['main.tex', doc('Root.')], ['src/p.tex', doc('P.')]])).toMatchObject({ readme: 'json', main: 'src/p.tex', toplevels: 1 })
+    expect(meta([['00README.XXX', 'src/p.tex toplevelfile\n'], ['main.tex', doc('Root.')], ['src/p.tex', doc('P.')]])).toMatchObject({ readme: 'legacy', main: 'src/p.tex', toplevels: 1 })
+  })
+})

@@ -10,6 +10,7 @@ This project is released under GPL-3.0 (the maintainer's to change: lane L10's n
 | Read Frog | https://github.com/mengxi-ream/read-frog | `9b44f82` (2026-09-02) |
 | FluentRead | https://github.com/Bistutu/FluentRead | `536a819` (2026-09-03) |
 | LaTeXML | https://github.com/brucemiller/LaTeXML | `0db6f47` (2026-09-20) — public domain (a US-government work, its authors waiving copyright elsewhere: "equivalent to Creative Commons 0"); its prototypes read into a table (below), no code ported |
+| arXiv's AutoTeX (`TeX::AutoTeX`) and `arXiv::FileGuess` | https://metacpan.org/dist/TeX-AutoTeX and https://metacpan.org/dist/arXiv | `TeX-AutoTeX` v0.906.0 (2011-09-28), `arXiv-1.01` (2010-12-25) — behaviour only: which files of a source package AutoTeX takes as toplevel candidates (the root's alone; a file marked `%auto-ignore` in its first ten lines none), read from `TeX::AutoTeX::Process` (`file_list`, `process_files`) and `arXiv::FileGuess` (`guess_file_type`), described in PDF-READER §19.6 and written anew in `packages/engine/src/source/paper-meta.ts`; no code ported |
 | ImageTrans Chrome extension | https://github.com/xulihang/ImageTrans_chrome_extension | `ef11ca7` (2026-09-07) — ideas only: background sampling was considered and not built; no file was ported and nothing is attributed (compared function by function on 2026-09-12, DESIGN §15.1 note) |
 
 ## Ported files

@@ -5,7 +5,9 @@
 // 1 and 0 and a type checker refuses), is `Number(preferred(b)) - Number(preferred(a))`, the same numbers. Held on file systems
 // written here: each way a main file is found (arXiv's 00README.json, read or unreadable, its legacy 00README, a guess among
 // files of a class: preferred names, lengths, parts included, documents, subfiles and standalone pictures), and seeded packages
-// of every such file.
+// of every such file. A seeded package with a document both in its root and below it is the toplevel rule's (AutoTeX's root
+// alone, PDF-READER §19.6), a reading changed on purpose after T6, held by packages/engine/tests/front/paper-meta.test.ts:
+// it is not compared here (no seeded text is marked %auto-ignore, the rule's other part).
 import { describe, expect, it } from 'vitest'
 import { analyze } from '../../packages/engine/src/source/paper-meta.ts'
 import { analyze as analyzeBefore } from './helpers/paper-meta-before.mjs'
@@ -64,10 +66,16 @@ describe('analyze', () => {
     const NAMES = ['main.tex', 'ms.tex', 'paper.tex', 'manuscript.tex', 'arxiv.tex', 'intro.tex', 'sec/a.tex', 'chapters/child.tex', 'supp.tex', 'fig.tex', 'x.ltx', 'y.latex', 'a.cls', 'b.sty', 'refs.bib', 'main.bbl', 'paper.bbl', 'fig.eps', 'fig.pdf', 'img.png']
     const TEXTS = [DOC(), DOC('\\input{intro}'), DOC('\\include{supp}\\import{sec}{a}'), DOC('\\subfile{chapters/child}'), CLASS_ONLY, `${CLASS_ONLY}${'longer '.repeat(20)}`, '\\documentclass[../main]{subfiles}\\begin{document}x\\end{document}', '\\documentclass{standalone}\\begin{document}x\\end{document}', '% \\documentclass{article}', 'Just text.', DOC('\\usepackage{fontspec}'), DOC('\\usepackage[backend=biber]{biblatex}'), '\\documentstyle{article}\\begin{document}x\\end{document}']
     const READMES: Record<string, string>[] = [{}, {}, {}, { '00README.json': JSON.stringify({ sources: [{ filename: 'main.tex', usage: 'toplevel' }, { filename: 'supp.tex', usage: 'toplevel' }] }) }, { '00README.json': '[' }, { '00README': 'paper.tex toplevelfile\nsupp.tex toplevelfile\n' }, { '00README.XXX': 'nothing here' }]
+    const documentAt = (files: Record<string, string>, below: boolean) =>
+      Object.entries(files).some(([f, t]) => f.includes('/') === below && /\\begin\{document\}/.test(t))
+    let compared = 0
     for (let n = 0; n < 2000; n++) {
       const files: Record<string, string> = { ...r.pick(READMES) }
       for (let k = 1 + r.int(6); k > 0; k--) files[r.pick(NAMES)] = r.pick(TEXTS)
+      if (documentAt(files, false) && documentAt(files, true)) continue
       same(files, `seeded ${n}: ${Object.keys(files).join(' ')}`)
+      compared++
     }
+    expect(compared).toBeGreaterThan(1500)
   })
 })
