@@ -205,7 +205,7 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
         const closed = rest[at] === '{' && j < rest.length
         if (k === pieces.length - 1 && src.startsWith('\\mysec{') && closed) {
           pieces.pop()
-          ;(u as { end: number }).end -= src.length
+          u.end = (u.end as number) - src.length
         }
       }
     }
