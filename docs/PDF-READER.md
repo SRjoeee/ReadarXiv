@@ -13236,10 +13236,10 @@ own), each part carrying its pages' cell rules (`rules`).
   `guess_file_type`; behaviour described, no code taken): AutoTeX takes its candidates from the files of the package's
   root alone and never searches a subdirectory, so where the root holds such a document a subdirectory's documents are no
   toplevel source and no candidate for the main file (where the root holds none, the subdirectories' are read as before);
-  and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files (where every such file is
-  marked, the package is read as before). Where these leave one
-  source of several documents, it is the main, a preferred name or a longer body among the documents left out
-  notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
+  and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files, and what it names is no
+  part, as AutoTeX never reads it (where every such file is marked, the package is read as before). Where these leave one
+  source of several documents, counted before either sets one aside, it is the main, a preferred name or a longer body
+  among the files left out (a figure's own file, a stub of a class alone) notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
   1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
   which the guess took, its path first: 4 pages of the kit's text where arXiv's PDF has the paper's 14, 2 of its 91 source
   units located (a heading both share, "Introduction", among them), the paper prepared with nothing of its own translated; now 14 pages, 253 of
@@ -13269,7 +13269,7 @@ own), each part carrying its pages' cell rules (`rules`).
   arxiv) notwithstanding: the carry is the safety net, a wrong pick ending in its refusal, no worse than the page rule's (1008.0072v1: no 00README,
   Femtoscope_resubmission_Final_1.tex's 5 pages and Supplementary_Final_1.tex's 3, refused for 5 pages of 8 before; of
   283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With one left of
-  several documents by the root's rule above, that one. With one document, or none uncited (each file included by another,
+  several documents by the root's rule or the mark above, that one. With one document, or none uncited (each file included by another,
   or marked `%auto-ignore`), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
   read at all (their pages left the original's, with no unit): their own compiles and units, the pages offset, are later
   work.

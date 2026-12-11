@@ -94,10 +94,20 @@ export function analyze(fsys: Fsys): PaperMeta {
   const withClass = tex.filter((f) => /\\document(class|style)\b/.test(bodies[f]!))
   if (!meta.main || !files.includes(meta.main)) {
     meta.mainGuessed = true
+    // (a file marked `%auto-ignore` in one of its first ten lines, as written, is none of AutoTeX's files: no source, no
+    // candidate, and what it names no part, as AutoTeX never reads it, arXiv::FileGuess, distribution arXiv-1.01, sub
+    // guess_file_type; set aside only where another file of a class stands, a package whose every such file is marked
+    // read as before)
+    const ignored = (f: string) => {
+      const head = texText(fsys.read(f) ?? new Uint8Array()).split('\n', 10)
+      return head.some((l) => l.includes('%auto-ignore'))
+    }
+    const marked = withClass.filter(ignored)
+    const aside = new Set(marked.length < withClass.length ? marked : [])
     const included = new Set<string>()
     // a part is no main: each file named by \input, \include or \subfile, or import.sty's {dir}{file}, by the name the
     // package holds it under (\subfile{./chapters/ch1}: chapters/ch1.tex, a subfile's own \documentclass and all)
-    for (const f of tex)
+    for (const f of tex.filter((f) => !aside.has(f)))
       for (const m of bodies[f]!.matchAll(
         // (latex.ltx's \input and \include, subfiles.sty's \subfile; import.sty's \import, \subimport, \inputfrom, \includefrom,
         // \subinputfrom and \subincludefrom)
@@ -112,16 +122,9 @@ export function analyze(fsys: Fsys): PaperMeta {
         included.add(n)
         included.add(`${n}.tex`)
       }
-    // (a file marked `%auto-ignore` in one of its first ten lines, as written, is none of AutoTeX's files: no source, no
-    // candidate, arXiv::FileGuess, distribution arXiv-1.01, sub guess_file_type; set aside only where another file of a
-    // class stands, a package whose every such file is marked read as before)
-    const ignored = (f: string) => {
-      const head = texText(fsys.read(f) ?? new Uint8Array()).split('\n', 10)
-      return head.some((l) => l.includes('%auto-ignore'))
-    }
-    const unmarked = withClass.filter((f) => !ignored(f))
-    const classed = unmarked.length ? unmarked : withClass
-    const uncited = classed.filter((f) => !included.has(f) && !included.has(f.replace(/\.tex$/, '')))
+    const classed = withClass.filter((f) => !aside.has(f))
+    const cited = (f: string) => included.has(f) || included.has(f.replace(/\.tex$/, ''))
+    const uncited = classed.filter((f) => !cited(f))
     // Each uncited document is a toplevel source: arXiv's AutoTeX compiles every one and joins their PDFs in the order of
     // their paths (1008.0072v1: Femtoscope_resubmission_Final_1.tex's 5 pages, then Supplementary_Final_1.tex's 3); where
     // the root holds one, the root's alone, as AutoTeX takes its candidates from the root's files and never a
@@ -137,18 +140,24 @@ export function analyze(fsys: Fsys): PaperMeta {
     const documentOf = (f: string) =>
       /\\begin\s*\{document\}/.test(bodies[f]!) &&
       !/\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*(standalone|subfiles)\s*\}/.test(bodies[f]!)
-    const documents = uncited.filter(
-      (f) => !names.has(f) && !names.has(basename(f)) && !names.has(basename(f).replace(/\.tex$/, '')) && documentOf(f),
-    )
+    const isDocument = (f: string) =>
+      !cited(f) &&
+      !names.has(f) &&
+      !names.has(basename(f)) &&
+      !names.has(basename(f).replace(/\.tex$/, '')) &&
+      documentOf(f)
+    // (the documents before the mark's and the root's narrowing: where either sets one aside, the one left is the main)
+    const eligible = withClass.filter(isDocument)
+    const documents = classed.filter(isDocument)
     const root = documents.filter((f) => !f.includes('/'))
     const sources = root.length ? root : documents
     const preferred = (f: string) => /^(main|ms|paper|manuscript|arxiv)\.tex$/i.test(basename(f))
     // The main file: with several sources the first path in code-unit order, taken for the one whose pages come first in
     // arXiv's PDF, which the page pass compares with arXiv's first pages (a wrong pick is the carry's to refuse); the one
-    // source the rule above leaves of several documents; else a file of the preferred name, else the longer body as TeX
-    // reads it, among the uncited (each file included by another: all)
+    // source the mark or the root leaves of several documents; else a file of the preferred name, else the longer body as
+    // TeX reads it, among the uncited (each file included by another: all)
     const cands =
-      sources.length >= 2 || (sources.length === 1 && documents.length > 1)
+      sources.length >= 2 || (sources.length === 1 && eligible.length > 1)
         ? sources.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
         : (uncited.length ? uncited : classed).sort(
             (a, b) => Number(preferred(b)) - Number(preferred(a)) || bodies[b]!.length - bodies[a]!.length,
