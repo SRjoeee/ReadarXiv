@@ -222,9 +222,9 @@ export const SPACE_SYMBOLS = Object.freeze(['~', '\\ ', '\\,', '\\:', '\\;', '\\
 export const SPACE_WORDS = Object.freeze(['enspace', 'quad', 'qquad', 'thinspace', 'nobreakspace'])
 /** control words whose argument is the space's length: LaTeX's \hspace{…}, starred or not */
 export const SPACE_LENGTHS = Object.freeze(['hspace'])
-/** the spaces above narrower than a word's: `\,` and \thinspace (a kern of a sixth of an em), `\:` and `\;` (math's medium and
- *  thick spaces, set in text too): a kern, never a word's edge, as a length a body gives (SPACE_LENGTHS) is none either
- *  (latex-front.ts besideProse: no space of a unit's text) */
+/** the spaces above that are a kern in text, narrower than a word's: latex.ltx's \tmspace, a `\kern` of .16667em for `\,` (and
+ *  \thinspace, \let to it), .2222em for `\:`, .2777em for `\;`: a kern is never a word's edge, as a length a body gives
+ *  (SPACE_LENGTHS) is none either (latex-front.ts besideProse: no space of a unit's text) */
 export const THIN_SPACES = Object.freeze(['\\,', '\\:', '\\;', 'thinspace'])
 /** vertical space and nothing else, glue between lines, no ink: latex.ltx's \smallskip, \medskip and \bigskip (each
  *  `\vspace\…skipamount`), and those whose argument is the space's length, \vspace{…} (a \vskip, in a paragraph a \vadjust of one
