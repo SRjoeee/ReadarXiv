@@ -5402,17 +5402,20 @@ next page's running head where the unit crosses a page, a float's caption. Taken
 the element's place and erased from their own. So A's unpaired glyphs between two partners are the element's ink only where
 the two partners and every glyph between them stand on one page and on one row (`ON_ROW`, the engine's row test), each glyph
 after the first partner and before the second along the row (`inlineGap`). The element's ink then lies on the stretch of one
-line between two glyphs the unit is paired to. A foreign partner cannot pass: to pass it would have to stand on the unit's own
-row between two of the unit's glyphs, with every glyph between on that stretch, and a glyph there is inline by what the page
-shows. Partners on two rows prove nothing, because a partner may itself be foreign (an A-only caption's letters paired with
-the element's): such a gap is a content difference, as before the round. The boundary this leaves: a word arXiv's page sets
-beside the element and our compile does not ("see also Appendix D.1" against our "see Section D.1") is carried in the
-element's ink, at its place and untranslated, missing and never wrong. A rule that took only gaps whose two partners are both
-the element's would refuse the round's own case, whose first gap is bounded by the text before the reference and the
-element's first paired letter. What stays missing: a reference whose differing name starts a line or is broken across rows,
-and an element whose own glyphs stand off the row. On 2201.11903v6 15 of the 17 units are located, all read right; two go
-back, their reference starting a line ("described in / Appendix E.2", "given in / Appendix G"). 2312.12802v1's display goes
-back too: its strikes stand off the row. Over the 790 papers nothing else moves, the rule only refusing more.
+line between two glyphs the unit is paired to. The rule shows where a gap's glyphs stand, not whose the partners are: pairing
+is the alignment's, letter by letter, and a glyph of another setting that it pairs with a letter the element holds on B
+alone, standing on the element's row beyond it, is taken with the element as any mis-paired glyph is. That takes the very
+letter the original's element lacks, set by something else at that place of A's stream and on that row; none stands among the
+units the 790 papers moved. Partners on two rows prove nothing, because a partner may itself be foreign (an A-only caption's
+letters paired with the element's): such a gap is a content difference, as before the round. The boundary this leaves: a word
+arXiv's page sets beside the element and our compile does not ("see also Appendix D.1" against our "see Section D.1") is
+carried in the element's ink, at its place and untranslated, missing and never wrong. A rule that took only gaps whose two
+partners are both the element's would refuse the round's own case, whose first gap is bounded by the text before the
+reference and the element's first paired letter. What stays missing: a reference whose differing name starts a line or is
+broken across rows, and an element whose own glyphs stand off the row. On 2201.11903v6 15 of the 17 units are located, all
+read right; two go back, their reference starting a line ("described in / Appendix E.2", "given in / Appendix G").
+2312.12802v1's display goes back too: its strikes stand off the row. Over the 790 papers nothing else moves, the rule only
+refusing more.
 
 ### 18.15 A paragraph's pitch is TeX's `\baselineskip` (2026-11-09)
 
