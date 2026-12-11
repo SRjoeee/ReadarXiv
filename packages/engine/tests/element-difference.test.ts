@@ -2,7 +2,7 @@ import { unitId } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
 import type { Doc } from '../src/doc.ts'
-import { type Instrument, type InstrumentUnit, ownersOf, ROLE, type TexFrame } from '../src/instrument.ts'
+import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../src/instrument.ts'
 import { docOf } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
 
@@ -16,7 +16,7 @@ const E = ROLE.element
 type Own = [unit: number, role: number, piece: number]
 
 /** an instrument over B whose segments (docOf's lines, one `n` each) give their glyphs one owner each */
-function ownedBy(B: Doc, units: InstrumentUnit[], segs: Own[], frames?: TexFrame[]): Instrument {
+function ownedBy(B: Doc, units: InstrumentUnit[], segs: Own[]): Instrument {
   return {
     ink: B,
     units,
@@ -31,7 +31,7 @@ function ownedBy(B: Doc, units: InstrumentUnit[], segs: Own[], frames?: TexFrame
       return O
     }),
     boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
-    tex: frames ? { frames } : {},
+    tex: {},
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
 }
@@ -269,63 +269,44 @@ describe('locate: a difference wholly inside one element is the element’s rend
       })
   })
 
-  // (A's glyphs of a gap are the element's ink only where A sets them inline between the gap's two partners: on their one page,
-  // on their one row strictly between them, or on two rows after the first on its row and before the second on its row, inside
-  // the one column of TeX's frame that holds both. A glyph A's stream holds between them that the page sets elsewhere (a line
-  // number, a footnote, a float, a running head) would be drawn at the element's place and erased from its own)
+  // (A's glyphs of a gap are the element's ink only where A sets them inline between the gap's two partners: the two and every
+  // glyph of the gap on one page and one row, each glyph after the first and before the second. A glyph A's stream holds
+  // between them that the page sets elsewhere (a line number, a footnote, a float's caption, a running head) would be drawn
+  // at the element's place and erased from its own; a partner may itself be foreign (an A-only caption's letters paired with
+  // the element's), so a gap whose partners stand on two rows proves nothing and is refused)
   describe('a gap’s glyphs set elsewhere than inline between its partners', () => {
-    const one = (
-      A2: Doc,
-      frames?: TexFrame[],
-      B = docOf([{ lines: lineOf('see ', 'Section D.1', ' for it') }]),
-      segs: Own[] = [
+    const one = (A2: Doc, B = docOf([{ lines: lineOf('see ', 'Section D.1', ' for it') }])) => {
+      const unit = paraOf([text('see '), ref('1'), text(' for it')], [['1', { cls: 'num' }]])
+      const segs: Own[] = [
         [0, T, -1],
         [0, E, 1],
         [0, T, -1],
-      ],
-    ) => {
-      const unit = paraOf([text('see '), ref('1'), text(' for it')], [['1', { cls: 'num' }]])
-      return locate(ownedBy(B, [unit], segs, frames), A2, align(B, A2)).members[0]!
+      ]
+      return locate(ownedBy(B, [unit], segs), A2, align(B, A2)).members[0]!
     }
     const glyphsOf = (A2: Doc) => A2.pages.flatMap((p) => p.glyphs.map((g) => g.u))
-    const refused = (A2: Doc, foreign: string, frames?: TexFrame[], B?: Doc, segs?: Own[]) => {
-      const mem = one(A2, frames, B, segs)
+    const refused = (A2: Doc, foreign: string, B?: Doc) => {
+      const mem = one(A2, B)
       expect(mem).toMatchObject({ located: false, cause: expect.stringMatching(/^content difference: /) })
       const all = glyphsOf(A2)
       expect((mem.els.get('1') ?? []).map((a) => all[a]).join('')).not.toContain(foreign)
     }
-    const frame: TexFrame[] = [{ block: [72, 400], columns: [[72, 400]] }]
-    const twoColumns: TexFrame[] = [
-      {
-        block: [72, 478],
-        columns: [
-          [72, 250],
-          [300, 478],
-        ],
-      },
-    ]
 
     it('refuses a line number in the margin at the start of the second partner’s row', () => {
-      refused(
-        docOf([{ lines: ['see ', { text: '7', x: 40, y: 688 }, { text: 'Appendix D.1 for it', y: 688 }] }]),
-        '7',
-        frame,
-      )
+      refused(docOf([{ lines: ['see ', { text: '7', x: 40, y: 688 }, { text: 'Appendix D.1 for it', y: 688 }] }]), '7')
     })
     it('refuses a footnote’s text where the unit crosses to the next page', () => {
       refused(
         docOf([{ lines: ['see ', { text: '1 A note.', y: 80, size: 8 }] }, { lines: ['Appendix D.1 for it'] }]),
         'note',
-        frame,
       )
     })
-    it('refuses a float’s caption the page sets between the partners’ rows', () => {
+    it('refuses a float’s caption the page sets between the partners’ rows, its letters paired with the element’s', () => {
       refused(
         docOf([
           { lines: ['see ', { text: 'Figure 2: A plot.', x: 100, y: 400 }, { text: 'Appendix D.1 for it', y: 688 }] },
         ]),
         'plot',
-        frame,
       )
     })
     it('refuses a page’s foot and the next page’s running head', () => {
@@ -335,60 +316,23 @@ describe('locate: a difference wholly inside one element is the element’s rend
           { lines: [{ text: 'RUNNING HEAD', x: 200, y: 760 }, 'Appendix D.1 for it'] },
         ]),
         'HEAD',
-        frame,
       )
     })
     it('refuses a glyph in the right margin on the partners’ own row, after the second partner', () => {
       refused(
         docOf([{ lines: ['see ', { text: '*', x: 500, y: 700 }, { text: 'Appendix D.1 for it', x: 96, y: 700 }] }]),
         '*',
-        frame,
       )
     })
-    // (two rows: our compile sets the reference on the next row, arXiv's page too)
-    const B2 = docOf([{ lines: ['see ', { text: 'Section D.1', y: 688 }, { text: ' for it', x: 138, y: 688 }] }])
-    const segs2: Own[] = [
-      [0, T, -1],
-      [0, E, 1],
-      [0, T, -1],
-    ]
-    it('refuses a free glyph of the other column on the first partner’s row', () => {
-      refused(
-        docOf([{ lines: ['see ', { text: 'Q', x: 310, y: 700 }, { text: 'Appendix D.1 for it', y: 688 }] }]),
-        'Q',
-        twoColumns,
-        B2,
-        segs2,
-      )
+    it('refuses a gap whose partners stand on two rows', () => {
+      // (our compile and arXiv's page both set the reference on the next row: the gap's first partner, the text's space, ends
+      // one row and its second, the element's "e", stands on the next)
+      const B2 = docOf([{ lines: ['see ', { text: 'Section D.1', y: 688 }, { text: ' for it', x: 138, y: 688 }] }])
+      refused(docOf([{ lines: ['see ', { text: 'Appendix D.1 for it', y: 688 }] }]), 'App', B2)
     })
-    it('refuses a line number in the gutter on the second partner’s row', () => {
-      refused(
-        docOf([{ lines: ['see ', { text: '7', x: 270, y: 688 }, { text: 'Appendix D.1 for it', y: 688 }] }]),
-        '7',
-        twoColumns,
-        B2,
-        segs2,
-      )
-    })
-    it('refuses a gap over two rows on a page whose frame is not known', () => {
-      refused(docOf([{ lines: ['see ', { text: 'Appendix D.1 for it', y: 688 }] }]), 'App', undefined, B2, segs2)
-    })
-    it('locates a reference A breaks at a line end inside its differing name, its ink whole', () => {
-      const lA = ['see Appen', 'dix D.1 for it']
-      const A2 = docOf([{ lines: lA }])
-      const mem = one(A2, twoColumns)
-      expect(mem).toMatchObject({ located: true })
-      const all = glyphsOf(A2)
-      expect(
-        sorted(mem.els.get('1') ?? [])
-          .map((a) => all[a])
-          .join(''),
-      ).toBe('Appendix D.1')
-      expect(
-        sorted(mem.text)
-          .map((a) => all[a])
-          .join(''),
-      ).toBe('see  for it')
+    it('refuses a reference A breaks at a line end inside its differing name: the accepted cost, missing', () => {
+      const A2 = docOf([{ lines: ['see Appen', 'dix D.1 for it'] }])
+      expect(one(A2)).toMatchObject({ located: false, cause: expect.stringMatching(/^content difference: /) })
     })
   })
 })
