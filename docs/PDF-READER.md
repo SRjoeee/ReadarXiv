@@ -4132,7 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'138'`: a parameter a paper's macro hands to another paper macro's prose
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'139'`: a paper macro's call a pair round its one prose argument only where
+the engine's tables tell its body sets nothing else a reader sees (no ink beside the prose, no break inside the unit), else
+one placeholder, §18.129; 138 a parameter a paper's macro hands to another paper macro's prose
 argument read as prose and one TeX sets only in math (between `\left` and its `\right`, a script's base or operand) as none,
 a face named in the PDF's comma style form one family with its plain face, a group's edge compared as TeX's text fonts set
 its typed marks, a box one member's group claimed held for the next member's groups on its page, a group's box read round its
@@ -4603,6 +4605,15 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 139: lane fb4-direct (on rebuild/v2 at 7fb88fd2a, production's tree), no field added (FORMAT 1); TRANSLATE_VERSION stays 11
+  (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the lead's ruling (today's layout maker reads the
+  source reader's cut, which moves, and LAYOUT's rule raises it with any change to what the maker writes; none of the gate
+  pack's seven papers moves). Units (§18.129): a direct call of a paper's macro of one prose parameter is a pair round its
+  argument only where the engine's tables tell its body sets nothing else a reader sees, no ink beside the prose and no break
+  inside the unit; else one placeholder. A word space at the prose's edge is a space of the unit's text, a kern none. Over the
+  lab's source lists (800 papers) the units of 50 papers move (198,176 to 197,505: 984 read otherwise, 499 that lost a visible
+  mark, 480 that lost none, 5 spaced), the marked TeX of 49, the marking's probe of 34, the unmarked files of none; the
+  unit-cut case par-defs one unit fewer (`\kick`, whose body ends in another of the paper's macros).
 - 138: lanes fb3-ink, fb3-reader and kd-debts (on rebuild/v2 at c9e88b97c, integrated as rebuild/fb3-round), no field added
   (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 (today's layout maker
   reads the source reader's cut, which moves in four papers; the gate pack made again under it). Units (§18.73): a parameter a
@@ -12592,18 +12603,19 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
 - **Measured** (the source reader over the same 800 papers, 799 with a source, none failed, 7fb88fd2a and the rule in one
   process, each paper opened as the prepare opens one): 4,394 direct calls refused; 984 units read otherwise in 50 papers
   (198,176 units to 197,505: 671 calls were their unit's only letters, and that text stays the original's). 499 units that lost
-  a mark a reader sees are now the original's where the call stands (32 papers: run-in headings' full stops, a funding note's label,
-  brackets and parentheses, bullets, citations over a column's name, a note's mark, rows and lines ended inside the unit, a
-  caption's label); 480 that lost nothing are now the original's too, the ruling's price (21 papers: 299 of them
+  a mark a reader sees are now the original's where the call stands (32 papers: run-in headings' full stops, a funding
+  note's label, brackets and parentheses, bullets, citations over a column's name, a note's mark, rows and lines ended inside
+  the unit, a caption's label); 480 that lost nothing are now the original's too, the ruling's price (21 papers: 299 of them
   `\trajectoryRole`'s; fills and colours of a cell or a row, `\hbox` round an author's names, `\fontfamily`, `\xspace` after
   a revision's paragraph, a parameter a title's body sets twice); 5 that joined a heading to its text across `\enspace` are
   now spaced. No unit read right turns wrong. The marked TeX moves in 49 papers, the marking's probe in 34, the unmarked files
   in none; none of the gate pack's seven papers moves. A first run read a kern as a word space and wrote a space before what
-  follows in 11 units of 2 papers (a 0.6 pt `\hspace` round a swatch, a 0.05 em one before an affiliation's number): read since as above.
-  Against the estimate made before the rule, unit by unit: each of its 801 units moves as it said (484 wrong, 312 right, 5
-  spaced); 183 more move, 168 right ones whose command no table tells and 15 wrong ones whose row ends inside the unit.
-- **Versions.** PIPELINE moves (what a unit is: its cut, its text, its pieces); TRANSLATE stays (no unit is serialised or a
-  reply read otherwise); LAYOUT stays 53 by the lead's ruling, though today's layout maker reads the source reader's cut, which
+  follows in 11 units of 2 papers (a 0.6 pt `\hspace` round a swatch, a 0.05 em one before an affiliation's number): read
+  since as above. Against the estimate made before the rule, unit by unit: each of its 801 units moves as it said (484 wrong,
+  312 right, 5 spaced); 183 more move, 168 right ones whose command no table tells and 15 wrong ones whose row ends inside
+  the unit.
+- **Versions.** PIPELINE moves to 139 (what a unit is: its cut, its text, its pieces); TRANSLATE stays (no unit is serialised
+  or a reply read otherwise); LAYOUT stays 53 by the lead's ruling, though today's layout maker reads the source reader's cut, which
   moves here, and LAYOUT's own rule (`layout/file.mjs`) raises it with any change to what the maker writes: none of the gate
   pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
   above, and the key of each unit that moved (its hash): asked of the translator again.
