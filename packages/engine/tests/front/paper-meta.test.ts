@@ -84,6 +84,11 @@ describe('analyze: the toplevel sources by AutoTeX\'s rule, a package that decla
     for (const at of [1, 10]) expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(at)]]), `line ${at}`).toMatchObject({ main: 'main.tex', toplevels: 1 })
     expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(11)]])).toMatchObject({ main: 'aside.tex', toplevels: 2 })
   })
+  it('where every class-bearing file is marked %auto-ignore, the package is read as before: no file is set aside', () => {
+    const marked = (body: string) => lines('%auto-ignore', doc(body))
+    expect(meta([['paper.tex', marked('The paper.')], ['paper.pdf', '%PDF-1.5']])).toMatchObject({ main: 'paper.tex', toplevels: 1 })
+    expect(meta([['b.tex', marked('B.')], ['a.tex', marked('A.')]])).toMatchObject({ main: 'a.tex', toplevels: 2 })
+  })
   it('one root source is the main over a subdirectory document of a preferred name and a longer body', () => {
     const m = meta([['zz.tex', doc('Short.')], ['a/main.tex', doc('A much longer body. '.repeat(40))]])
     expect(m).toMatchObject({ main: 'zz.tex', toplevels: 1 })
