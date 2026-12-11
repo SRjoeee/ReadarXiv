@@ -113,12 +113,15 @@ export function analyze(fsys: Fsys): PaperMeta {
         included.add(`${n}.tex`)
       }
     // (a file marked `%auto-ignore` in one of its first ten lines, as written, is none of AutoTeX's files: no source, no
-    // candidate; arXiv::FileGuess, distribution arXiv-1.01, sub guess_file_type)
+    // candidate, arXiv::FileGuess, distribution arXiv-1.01, sub guess_file_type; set aside only where another file of a
+    // class stands, a package whose every such file is marked read as before)
     const ignored = (f: string) => {
       const head = texText(fsys.read(f) ?? new Uint8Array()).split('\n', 10)
       return head.some((l) => l.includes('%auto-ignore'))
     }
-    const uncited = withClass.filter((f) => !included.has(f) && !included.has(f.replace(/\.tex$/, '')) && !ignored(f))
+    const unmarked = withClass.filter((f) => !ignored(f))
+    const classed = unmarked.length ? unmarked : withClass
+    const uncited = classed.filter((f) => !included.has(f) && !included.has(f.replace(/\.tex$/, '')))
     // Each uncited document is a toplevel source: arXiv's AutoTeX compiles every one and joins their PDFs in the order of
     // their paths (1008.0072v1: Femtoscope_resubmission_Final_1.tex's 5 pages, then Supplementary_Final_1.tex's 3); where
     // the root holds one, the root's alone, as AutoTeX takes its candidates from the root's files and never a
@@ -147,7 +150,7 @@ export function analyze(fsys: Fsys): PaperMeta {
     const cands =
       sources.length >= 2 || (sources.length === 1 && documents.length > 1)
         ? sources.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-        : (uncited.length ? uncited : withClass.filter((f) => !ignored(f))).sort(
+        : (uncited.length ? uncited : classed).sort(
             (a, b) => Number(preferred(b)) - Number(preferred(a)) || bodies[b]!.length - bodies[a]!.length,
           )
     meta.main = cands[0] ?? null

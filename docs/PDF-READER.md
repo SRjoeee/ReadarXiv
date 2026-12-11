@@ -13225,7 +13225,8 @@ own), each part carrying its pages' cell rules (`rules`).
   `guess_file_type`; behaviour described, no code taken): AutoTeX takes its candidates from the files of the package's
   root alone and never searches a subdirectory, so where the root holds such a document a subdirectory's documents are no
   toplevel source and no candidate for the main file (where the root holds none, the subdirectories' are read as before);
-  and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files. Where these leave one
+  and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files (where every such file is
+  marked, the package is read as before). Where these leave one
   source of several documents, it is the main, a preferred name or a longer body among the documents left out
   notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
   1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
