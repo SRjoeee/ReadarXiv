@@ -12,6 +12,7 @@ import { type BundleObject, bundle } from './bundle/bundle.ts'
 import type { Doc } from './doc.ts'
 import type { PreparePdfJs } from './compiled.ts'
 import { type FrontHalf, originalFactsOf, type PrepareStage, prepareFront, type Refusal, treeOf } from './front.ts'
+import { handoverOf } from './compile/paper.ts'
 import type { Compiled, CompileRequest } from './compile/live.ts'
 import { classesOf } from './instrument/instrument.ts'
 import type { Instrument } from './instrument.ts'
@@ -249,8 +250,10 @@ export interface PrepareInputs {
 /** what the host gives a prepare: the paper, the TeX tree it runs and the ones it serves, the prepare's identity, the TeX
  *  engines it runs, PDF.js with the options every document is opened with, zlib and pdf-lib; and where what is made goes */
 export interface PrepareHost extends Pick<PrepareDeps, 'PL' | 'deflate' | 'inflate' | 'paper' | 'made' | 'keep'> {
-  /** the TeX tree this host compiles on (its year), the ones a host serves, and the one a paper that names none is compiled on */
-  tree: { year: string; served: readonly string[]; fallback: string }
+  /** the TeX tree this host compiles on (its year), the ones a host serves, and the one a paper that names none is compiled on;
+   *  `tried`, the served trees TeX refused this paper's own source on earlier in this prepare, in order (the host's hand-over):
+   *  a paper decided on one of them is compiled on this host's tree, and TeX's refusal here names them before it */
+  tree: { year: string; served: readonly string[]; fallback: string; tried?: readonly string[] }
   /** the TeX engines the host runs, as a paper names them (openPaper's meta.compiler) */
   engines: readonly string[]
   /** the host's bound on the files one compile is given back to carry ({ count, bytes }: its one answer's), which the marked
@@ -275,11 +278,12 @@ export interface PrepareHost extends Pick<PrepareDeps, 'PL' | 'deflate' | 'infla
   now(): number
 }
 
-/** a prepare's end: the instrument and the back half's tally where the bundle was made; else why not; else the tree the paper
- *  is compiled on where it is not the host's (nothing compiled) */
+/** a prepare's end: the instrument and the back half's tally where the bundle was made; else why not, with the served tree to
+ *  hand the paper to where TeX failed on its own source here (`handover`, paper.ts handoverOf over the served trees not yet
+ *  tried); else the tree the paper is compiled on where it is not the host's (nothing compiled) */
 export type PrepareEnd =
   | { ok: true; instrument: Instrument; tally: Tally }
-  | ({ ok: false } & Refusal)
+  | ({ ok: false; handover?: string } & Refusal)
   | { wrongTree: string }
 
 /** what the front half hands the back half: the instrument and A, the only two things the back half reads */
@@ -349,8 +353,10 @@ async function frontOf(
   lap('original')
   // ---- the tree, once: the paper's own declaration, else arXiv's banner, else the default
   const tree = treeOf({ files, banner: facts.banner, served: host.tree.served, fallback: host.tree.fallback })
-  host.note('tree', tree)
-  if (tree.tree !== host.tree.year) return { wrongTree: tree.tree }
+  // (a paper decided on a tree TeX refused its own source on, earlier in this prepare: the host's hand-over, compiled here)
+  const tried = host.tree.tried ?? []
+  host.note('tree', { ...tree, ...(tried.length ? { tried } : {}) })
+  if (tree.tree !== host.tree.year && !tried.includes(tree.tree)) return { wrongTree: tree.tree }
 
   // ---- the front half: the units first, the instrument when TeX ran (the files handed to the host at the first compile)
   let handed = false
@@ -380,8 +386,17 @@ async function frontOf(
     pdfjs: host.pdfjs,
     documentOptions: host.documentOptions,
     filesBound: host.filesBound ?? null,
+    ...(tried.length ? { tried } : {}),
   })
-  if (!r.ok) return r
+  if (!r.ok) {
+    // (TeX's failure on the paper's own source here: the served tree it is handed to next, of those not yet tried; the
+    // verdict itself stays here. On the hand-over's run this tree is the one left: none)
+    const to = handoverOf(r.own, {
+      declared: tree.declared,
+      served: host.tree.served.filter((y) => !tried.includes(y)),
+    })
+    return { ok: false, why: r.why, detail: r.detail, ...(to ? { handover: to } : {}) }
+  }
   if (!sentUnits) throw new Error('the front half sent no units')
   lap('front')
   // (the instrument's five objects where TeX ran, in a run that was given none. A host that gives a prepare stored ones keeps

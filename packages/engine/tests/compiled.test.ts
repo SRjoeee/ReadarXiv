@@ -160,4 +160,41 @@ describe('the stored half', () => {
       marked.answer = null
     }
   })
+  test("a refusal after the unmarked original carries its verdict as `own`; none where the refusal met a host's limit; none on the final pass's refusal", async () => {
+    const own = { ran: true, short: false, long: true as const, limit: null, tree: '2025' }
+    try {
+      marked.answer = { refused: 'compile', why: "the paper's own source has 5 pages, arXiv's PDF 4", own, ms: {} }
+      expect((await run(null)).end).toEqual({
+        ok: false,
+        why: 'cannot-typeset',
+        detail: "the marked compile: compile: the paper's own source has 5 pages, arXiv's PDF 4",
+        own,
+      })
+      // (a host's limit met, whatever the verdict says: nothing of the paper's own to hand over)
+      marked.answer = { refused: 'compile', why: 'no compile left', limit: 'budget', own, ms: {} }
+      expect((await run(null)).end).not.toHaveProperty('own')
+      // (a marked original that stood, its final pass refused: ours or the host's, never the own source's)
+      marked.answer = {
+        pdf: new Uint8Array([1]),
+        log: 'the marked log',
+        options: structuredClone(OPTIONS),
+        ms: { probe: 0, compile: 0 },
+        base: { refused: 'final', why: 'the pass did not run through' },
+        probeLog: 'the probe log',
+      }
+      expect((await run(null)).end).toEqual({
+        ok: false,
+        why: 'cannot-typeset',
+        detail: 'the final pass: refused: the pass did not run through',
+      })
+    } finally {
+      marked.answer = null
+    }
+  })
+  test("the host's `tried` reaches the marked compile, whose refusal of TeX's names every tree tried (paper.ts texs); none given, none", async () => {
+    await run(null, FACTS, { tried: ['2025'] })
+    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ tried: ['2025'] })
+    await run(null)
+    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ tried: null })
+  })
 })

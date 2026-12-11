@@ -187,7 +187,7 @@ describe('the guard, the base page asked: no marked original of more pages than 
   it('the paper\'s own source of more pages too: TeX\'s, the page counts named, and no final pass asked', async () => {
     const c = compiler(answers(5))
     const made = await markedOfPaper(paper(), { compile: c.compile, pages: 4 })
-    expect(made).toMatchObject({ refused: 'compile', why: 'the paper\'s own source (article) has 5 pages, arXiv\'s PDF 4 on TeX Live 2025', own: { ran: true, short: false, limit: null, tree: '2025' }, guard: { extra: 2, failed: ['pages'] } })
+    expect(made).toMatchObject({ refused: 'compile', why: 'the paper\'s own source (article) has 5 pages, arXiv\'s PDF 4 on TeX Live 2025', own: { ran: true, short: false, long: true, limit: null, tree: '2025' }, guard: { extra: 2, failed: ['pages'] } })
     expect(made).not.toHaveProperty('base')
     expect(c.asked).toHaveLength(4)
   })

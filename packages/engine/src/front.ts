@@ -11,6 +11,7 @@
 // of the key. The orchestration of the two halves is prepare.ts's.
 import { BOUNDS, type PrepareStage as FormatStage, type Unit, unitId, write } from '@readarxiv/format'
 import { compiledOf, type PreparePdfJs } from './compiled.ts'
+import type { OwnVerdict } from './compile/paper.ts'
 import { analyze } from './source/paper-meta.ts'
 import { bundleUnitsOf } from './instrument/units.ts'
 import type { Compiled, CompileRequest, Paper } from './compile/live.ts'
@@ -48,11 +49,14 @@ export interface FrontInput {
   documentOptions: Record<string, unknown>
   /** the host's bound on the files one compile is given back to carry (compiled.ts CompiledInput `filesBound`) */
   filesBound?: { count: number; bytes: number } | null
+  /** the served trees TeX refused the paper's own source on earlier in this prepare (compiled.ts CompiledInput `tried`) */
+  tried?: readonly string[]
 }
-/** the front half's end: the instrument, with its five objects where TeX made them; or why there is none */
+/** the front half's end: the instrument, with its five objects where TeX made them; or why there is none, with the unmarked
+ *  original's verdict where the marked compile's refusal names one (compiled.ts CompiledResult `own`) */
 export type FrontResult =
   | { ok: true; instrument: Instrument; made: StoredInstrument | null }
-  | ({ ok: false } & Refusal)
+  | ({ ok: false; own?: OwnVerdict } & Refusal)
 export type FrontHalf = (input: FrontInput) => Promise<FrontResult>
 
 /** what arXiv's PDF says (its page count, its day, its banner's year), read once from one document of the host's options */
@@ -180,6 +184,7 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     note: (n, d) => input.note(n, d),
     units: (paper) => input.units(unitsObjects(sourceUnitsOf(paper))),
     filesBound: input.filesBound ?? null,
+    tried: input.tried ?? null,
   })
   if (!c.ok) return c
   const { paper, finalPdf, log, options, made, reduced, probeLog } = c
