@@ -101,10 +101,12 @@ export interface GuardRecord {
   /** a marked request died and every marked request from it on was reduced (`reduce`, DESIGN §16's Q2) */
   reduced?: true
 }
-/** the unmarked original's verdict (ownVerdict): what a host's handover to another TeX Live tree is decided by */
+/** the unmarked original's verdict (ownVerdict): what a host's handover to another TeX Live tree is decided by. `long`, present
+ *  only where true: it ran through with more pages than arXiv's, the base page asked */
 export interface OwnVerdict {
   ran: boolean
   short: boolean
+  long?: true
   limit: string | null
   tree: string | null
 }
@@ -988,7 +990,7 @@ export async function markedOfPaper(
         own: c ? ownErrors(c.log) : new Set<string>(),
       }
       if (u.ran && !u.short) own = u
-      verdict = ownVerdict(u)
+      verdict = ownVerdict(u, wantFinal)
       return u
     }
     /** the attempt taken: its units and names the guard's record */
@@ -1196,11 +1198,13 @@ const treesOf = (tried: readonly unknown[] | null | undefined, ours: unknown): s
 ]
 /** the unmarked original's verdict (paper.d.mts OwnVerdict), as a host's handover reads it (handoverOf): whether it ran
  *  through (live.ts ranThrough, with a PDF), whether it did with fewer pages than arXiv's (`pages` given, one toplevel
- *  source), the host's limit it met (limitOf), and the TeX Live year its engine's banner names (null where TeX never ran or
- *  the compile threw) */
-const ownVerdict = (u: OwnCompile): OwnVerdict => ({
+ *  source), whether with more where the base page is asked (`final`: `long`, present only then, so that the verdict says TeX
+ *  failed exactly where the guard refuses as TeX's), the host's limit it met (limitOf), and the TeX Live year its engine's
+ *  banner names (null where TeX never ran or the compile threw) */
+const ownVerdict = (u: OwnCompile, final: boolean): OwnVerdict => ({
   ran: u.ran,
   short: u.short,
+  ...(final && u.long ? { long: true as const } : {}),
   limit: (u.c ? limitOf(u.c) : null) ?? null,
   tree: u.c && texRan(u.c.log) ? texLiveOf(u.c.log) : null,
 })
@@ -1208,11 +1212,12 @@ const ownVerdict = (u: OwnCompile): OwnVerdict => ({
 /**
  * The host's handover to another TeX Live tree (PDF-READER §19.6), over a refusal's `own` (markedOfPaper): the year of
  * the tree to compile the paper on next, or null. Where TeX failed on the paper's own source here (it did not run through,
- * or ran through with fewer pages than arXiv's) and no host's limit stopped it: another of the `served` trees (the paper's
- * `declared` year where it is one of them, else the first), unless this tree is the host's `last`. Never on no verdict (the
- * unmarked original not compiled), ours (it made the pages here), a host's limit, or a verdict with no year (TeX that never
- * ran, a compile that threw: the host's own failure, tried again on the same tree). The tree that makes a paper's layout is
- * then a function of the source and the served trees alone (TeX on a frozen tree is deterministic; no limit enters)
+ * or ran through with another page count than arXiv's: fewer, or more where the base page is asked) and no host's limit
+ * stopped it: another of the `served` trees (the paper's `declared` year where it is one of them, else the first), unless
+ * this tree is the host's `last`. Never on no verdict (the unmarked original not compiled), ours (it made the pages here,
+ * `long` unsaid where no base page is asked), a host's limit, or a verdict with no year (TeX that never ran, a compile
+ * that threw: the host's own failure, tried again on the same tree). The tree that makes a paper's layout is then a function
+ * of the source and the served trees alone (TeX on a frozen tree is deterministic; no limit enters)
  */
 export function handoverOf(
   own: OwnVerdict | null | undefined,
@@ -1222,7 +1227,7 @@ export function handoverOf(
     last = false,
   }: { declared?: unknown; served?: readonly unknown[]; last?: boolean } = {},
 ): string | null {
-  if (!own || last || own.limit || (own.ran && !own.short)) return null
+  if (!own || last || own.limit || (own.ran && !own.short && !own.long)) return null
   const here = yearOf(own.tree)
   if (here === null) return null
   const others = treesOf(served, null).filter((y) => y !== here),

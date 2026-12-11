@@ -5,7 +5,7 @@
 // the marked compile with its final pass, and what is stored of it (plan.ts storedInstrumentOf). A module of its own, so that a
 // host that keys the stored instrument by the code its compile side runs names it there, with plan.ts, and every value that
 // decides a stored byte is either this code's or one the host gives it (CompiledInput).
-import { bibliographyKept, madeBibliography, markedOfPaper } from './compile/paper.ts'
+import { bibliographyKept, madeBibliography, markedOfPaper, type OwnVerdict } from './compile/paper.ts'
 import type { Compiled, CompileRequest, Paper } from './compile/live.ts'
 import { type PdfLike, textOfPdf } from './compile/base.ts'
 import { isMemoryError } from './memory.ts'
@@ -49,12 +49,16 @@ export interface CompiledInput {
   /** the host's bound on the files one compile is given back to carry ({ count, bytes }: the box's one answer's), which the
    *  marked compile's pass loop holds the files it carries to (paper.ts convergeThenMark `files-bound`); none: no bound */
   filesBound?: { count: number; bytes: number } | null
+  /** the served trees TeX refused this paper's own source on earlier in this prepare, in order (prepare.ts PrepareHost
+   *  `tree.tried`): the marked compile's TeX refusal names them before this tree (paper.ts markedOfPaper `tried`); none: none */
+  tried?: readonly string[] | null
 }
 /** the stored half's end: the paper as opened, B, its log and the marked compile's options (or the stored ones read back), and
  *  the five objects to store where TeX made them and their plan reads back, with the mark probe's raw log where the probe ran
- *  (`probeLog`, null where the stored objects were read back); or why the paper cannot be typeset */
+ *  (`probeLog`, null where the stored objects were read back); or why the paper cannot be typeset, with the unmarked
+ *  original's verdict (`own`, paper.ts OwnVerdict) where the marked compile's refusal names one and met no host's limit */
 export type CompiledResult =
-  | { ok: false; why: PrepareWhy; detail: string }
+  | { ok: false; why: PrepareWhy; detail: string; own?: OwnVerdict }
   | {
       ok: true
       paper: Paper
@@ -151,6 +155,7 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
       filesBound: input.filesBound ?? null,
       compileBudgetMs: null,
       engines: input.engines,
+      tried: input.tried ?? null,
       pages: async () => f.pages,
       ...(day ? { sourceDate: day } : {}),
       textOf: (pdf) => pagesTextOf(pdf, input.pdfjs, input.documentOptions),
@@ -160,8 +165,11 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
         ok: false,
         why: 'cannot-typeset',
         detail: `the marked compile: ${m.refused}${m.why ? `: ${m.why}` : ''}`.slice(0, 500),
+        // (the verdict a host's handover reads, prepare.ts; none where a host's limit stopped the compile, whatever it says)
+        ...(m.own && !m.limit ? { own: m.own } : {}),
       }
     const base = m.base
+    // (the final pass's refusal: ours or the host's, never the paper's own source's, so it names no verdict)
     if (!base || !('pdf' in base) || !(base.pdf instanceof Uint8Array))
       return {
         ok: false,
