@@ -903,6 +903,21 @@ const INLINE_TEXT = new Set([
   'textnormal',
   'uline',
 ])
+/** of them, the face commands latex.ltx makes by \\DeclareTextFontCommand (`\\hmode@bgroup … #2\\check@icl ##1\\check@icr
+ *  \\egroup`): a group in the line round the text, after which \\maybe@ic's \\sw@slant puts the italic correction before the glue
+ *  the text ends in, so that glue stays last; not \\underline (latex.ltx: `$\\@@underline{\\hbox{#1}}$`, a box) nor ulem's \\uline */
+const TEXT_FONT: ReadonlySet<string> = new Set([
+  'textbf',
+  'textit',
+  'emph',
+  'textsl',
+  'textsc',
+  'textup',
+  'textrm',
+  'textsf',
+  'textmd',
+  'textnormal',
+])
 // commands whose last required argument is typeset as it stands — a scaled table, a boxed or coloured phrase, a TikZ
 // picture fitted to the column — by how many required arguments they take, that one included. The others (a width,
 // an angle, a colour) stay as they are
@@ -3382,17 +3397,34 @@ function setsOnlyProse(
  * - a space: white space, a tie, the kernel's word spaces (SPACE_SYMBOLS but a negative or a thin one, SPACE_WORDS but a thin
  *   one), before the prose or after it (`space`): a space of the unit's text, where its text has none there (the walk's, as
  *   besideParams' at the edge of several); a kern (a thin space, THIN_SPACES; a length the body gives, SPACE_LENGTHS) sets no
- *   ink and is no word's edge: no space of the text (`\\colorbox{#1}{\\hspace{0.6pt}#2\\hspace{0.6pt}}` before a full stop);
+ *   ink and is no word's edge: no space of the text (`\\colorbox{#1}{\\hspace{0.6pt}#2\\hspace{0.6pt}}` before a full stop).
+ *   White space is one only where the text argument it stands in is set in the line: the body's own level, a face command's,
+ *   a colour's, a horizontal box's, a callee's a parameter is handed through. In a paragraph box (\\parbox), a cell's box
+ *   (CELL_BOXES) or a table's environment it is none: everything beside the prose there sets no ink, so a blank there stands
+ *   at the paragraph's or the cell's edge, where TeX sets none. latex.ltx's \\@iiiparbox sets the text in a \\vbox
+ *   (`\\@parboxrestore#5\\@@par`: blanks before it in vertical mode, none; the last glue taken off by the paragraph's end); a
+ *   table's cell (latex.ltx's \\@mkpream for tabular and \\multicolumn, `\\ignorespaces\\@sharp\\unskip`; array.sty's
+ *   \\insert@column, `\\ignorespaces \\@sharp \\textonly@unskip`), makecell.sty's \\makecell (a tabular of its own,
+ *   `\\hbox\\bgroup\\cellset\\mcell@start[#1]{@{}#2@{}}`) and latex.ltx's \\shortstack (`\\ialign{\\mb@l {##}\\unskip\\mb@r\\cr …}`,
+ *   an alignment's entry, whose leading blanks TeX skips) skip the leading blanks and take the last glue off; multirow.sty
+ *   sets its text between two struts (`\\hbox{\\strut#6\\strut}`, or `\\strut#6\\strut\\par` in a \\vtop of the width given),
+ *   where a blank's glue stays in the box at its edge, beside a strut, and still no space between two words of the text;
+ * - \\unskip, which takes off the glue set right before it (`list`, each box's content a list of its own): after the prose
+ *   with nothing but braces between, the argument's own glue, nothing to the pair; after the body's own word space, that
+ *   space is no space of the text (one set earlier on that side by something else stays); after nothing the body set (the
+ *   text before the call's) or anything else (a penalty, a box's end, a colour's reset at its group's end): null;
  * - what sets no ink: a declaration (DECLARATION_WORDS) and \\protect (PREFIX_WORDS), as setsOnlyProse reads them; the
  *   kernel's control sequences of nothing (INK_FREE_SYMBOLS, INK_FREE_WORDS, BREAK_HINTS), a vertical space (VSPACE_WORDS,
  *   VSPACE_LENGTHS), an auxiliary file's key (AUX_WORDS); color.sty's \\color, whose \\ignorespaces makes the white space after
  *   it none; a command the role table proves sets no letters (arg-roles.ts textless: a size, a length's setting, a penalty),
- *   but \\rule, whose bar TeX alone tells from a strut (marks/marks.ts RULE);
+ *   but \\rule, whose bar TeX alone tells from a strut (marks/marks.ts RULE); \\ignorespaces but as the body's last token
+ *   (nothing but braces after it), where it skips the blanks after the call, which the pair cannot show: null;
  * - a paragraph's end at the body's own level (`par`: before the prose, after it): PAR_COMMANDS, a blank line, a vertical
  *   command the role table proves sets no letters (\\vskip); the walk keeps the pair only where its unit ends there
  *   (callEndsParagraph);
  * - a style or a box round the prose, its text arguments read by this rule and its others no text (a colour's name, a width,
- *   a column's specification): the kernel's face commands (INLINE_TEXT), NOTHING_BESIDE's, CONTENT_BOX's but a line box (a line
+ *   a column's specification): the kernel's face commands (INLINE_TEXT; TEXT_FONT's a group of the list round the call, the
+ *   others a box), NOTHING_BESIDE's, CONTENT_BOX's but a line box (a line
  *   of its own where TeX is between paragraphs, LINE_BOXES), a cell's (CELL_BOXES), as the role table reads their arguments;
  *   a table's environment (TABLE_ENVS, not the paper's own), its arguments as tableArgsEnd reads them; a call of a macro the
  *   paper hands a parameter through (`through`, handProse), its prose arguments read by this rule, as setsOnlyProse reads one.
@@ -3413,6 +3445,16 @@ function besideProse(
   if (t.match(new RegExp(`#${p}(?!\\d)`, 'g'))?.length !== 1) return null
   const out: Beside = { space: [false, false], par: [false, false] }
   let seen = 0
+  // (the body's own word spaces on each side of the prose, less those an \\unskip takes off)
+  const spaces: [number, number] = [0, 0]
+  // (what the body sets, in order, in the horizontal list it is setting (a box's content a list of its own): the prose, its own
+  // word space on a side (0 before the prose, 1 after it), a blank TeX sets no space of the text for, anything else; and for each
+  // group open (a bare one, a face command's), whether a colour was set in it, whose reset TeX sets after the group's end)
+  let list: ('prose' | 0 | 1 | 'blank' | 'other')[] = []
+  const groups: boolean[] = []
+  const closeGroup = () => {
+    if (groups.pop() && list.at(-1) !== 'prose') list.push('other')
+  }
   // (TeX skips the white space after a control word: to its line's end and the next line's leading blanks)
   const past = (e: number) => e + (/^[ \t]*\n?[ \t]*/.exec(t.slice(e))?.[0].length ?? 0)
   // (an argument that is no text, a length or a colour's name, its group from `i`: its end; an optional one not given, `i`; -1
@@ -3422,14 +3464,41 @@ function besideProse(
     if (t[j] !== open) return open === '[' ? i : -1
     return matchGroup(t, j, open, open === '[' ? ']' : '}')
   }
-  // (the tokens from `i` to `to`, `top` at the body's own level or in a bare group of it, else in an argument)
-  const read = (i: number, to: number, top: boolean): boolean => {
+  // (an argument read as a group of the list it stands in: a face command's)
+  const inGroup = (a: number, e: number, line: boolean) => {
+    groups.push(false)
+    const ok = read(a, e, false, line)
+    closeGroup()
+    return ok
+  }
+  // (an argument set in a list of its own, a box's content: an \\unskip there takes nothing off outside it, and the box is what
+  // the list it stands in sets last, but where the prose and braces end it, where an \\unskip after it takes off nothing either)
+  const inBox = (a: number, e: number, line: boolean) => {
+    const outer = list
+    list = []
+    const ok = read(a, e, false, line)
+    const last = list.at(-1)
+    list = outer
+    list.push(last === 'prose' ? 'prose' : 'other')
+    return ok
+  }
+  // (the tokens from `i` to `to`, `top` at the body's own level or in a bare group of it, else in an argument; `line` where a
+  // blank there is set in the line, a space of the text, not at a paragraph's or a cell's edge)
+  const read = (i: number, to: number, top: boolean, line: boolean): boolean => {
     const space = () => {
-      out.space[seen ? 1 : 0] = true
+      const side = seen ? 1 : 0
+      spaces[side]++
+      list.push(side)
     }
     while (i < to) {
       const c = t[i]!
-      if (c === '{' || c === '}') {
+      if (c === '{') {
+        groups.push(false)
+        i++
+        continue
+      }
+      if (c === '}') {
+        closeGroup()
         i++
         continue
       }
@@ -3439,13 +3508,16 @@ function besideProse(
         if ((t.slice(i, j).match(/\n/g)?.length ?? 0) > 1) {
           if (!top) return false
           out.par[seen ? 1 : 0] = true
-        } else space()
+          list.push('other')
+        } else if (line) space()
+        else list.push('blank')
         i = j
         continue
       }
       if (c === '#') {
         if (t[i + 1] !== String(p)) return false
         seen++
+        list.push('prose')
         i += 2
         continue
       }
@@ -3459,15 +3531,29 @@ function besideProse(
       if (!isLetter(name[0] ?? '')) {
         const sym = `\\${/\s/.test(name) ? ' ' : name}`
         // (a kern, a thin space, is no word's edge: no space of the text)
-        if (SPACE_SYMBOLS.includes(sym) && !NEGATIVE_SPACES.includes(sym)) {
-          if (!THIN_SPACES.includes(sym)) space()
-        } else if (!INK_FREE_SYMBOLS.includes(sym)) return false
+        const glue = SPACE_SYMBOLS.includes(sym) && !NEGATIVE_SPACES.includes(sym)
+        if (glue && !THIN_SPACES.includes(sym)) space()
+        else if (glue || INK_FREE_SYMBOLS.includes(sym)) list.push('other')
+        else return false
         i = end
         continue
       }
       // (a forced break: a line's or a row's end inside the unit)
       if (FRONT_ROW.test(name) || FORCED_BREAK.test(`\\${name}`)) return false
+      // (\\unskip takes off the glue set right before it: the argument's own, nothing to the pair; the body's own word space,
+      // a space of the text no more; anything else, what the text before the call set or what the tables cannot tell. And
+      // \\ignorespaces as the body's last token skips the blanks after the call, which the pair cannot show)
+      if (name === 'unskip') {
+        const last = list.at(-1)
+        if (last === 0 || last === 1) spaces[last]--
+        if (last === 0 || last === 1 || last === 'blank') list.pop()
+        else if (last !== 'prose') return false
+        i = past(end)
+        continue
+      }
+      if (name === 'ignorespaces' && /^[\s{}]*$/.test(t.slice(end))) return false
       if (DECLARATION_WORDS.includes(name) || PREFIX_WORDS.includes(name)) {
+        list.push('other')
         i = past(end)
         continue
       }
@@ -3476,7 +3562,7 @@ function besideProse(
         const call = macroArgs(t, end, callee, to)
         if (!call) return false
         for (const [j, r] of call.reqs.entries())
-          if (callee.slots.includes(j + 1 + (callee.opt ? 1 : 0)) && !(r.group && read(r.start + 1, r.end - 1, false)))
+          if (callee.slots.includes(j + 1 + (callee.opt ? 1 : 0)) && !(r.group && inBox(r.start + 1, r.end - 1, line)))
             return false
         i = call.end
         continue
@@ -3486,6 +3572,7 @@ function besideProse(
         const e = VERTICAL_COMMANDS.has(name) ? end + (ASSIGNMENT.exec(t.slice(end))?.[0].length ?? 0) : end
         if (!top || (VERTICAL_COMMANDS.has(name) && !textless(t.slice(i, e), paper))) return false
         out.par[seen ? 1 : 0] = true
+        list.push('other')
         i = e === end ? past(end) : e
         continue
       }
@@ -3493,6 +3580,8 @@ function besideProse(
         const model = group(end, '['),
           e = model < 0 ? -1 : group(model, '{')
         if (e < 0 || e > to) return false
+        list.push('other')
+        if (groups.length) groups[groups.length - 1] = true
         i = past(e)
         continue
       }
@@ -3502,7 +3591,8 @@ function besideProse(
         const at = i + env[0].length,
           [bodyEnd, after] = endOfEnv(t, at, env[1]!.trim())
         if (bodyEnd === after || after > to) return false
-        if (!read(tableArgsEnd(t, at, bodyEnd, env[1]!.trim(), { ownEnvs: envs }), bodyEnd, false)) return false
+        // (its cells' text, a blank at a cell's edge none)
+        if (!inBox(tableArgsEnd(t, at, bodyEnd, env[1]!.trim(), { ownEnvs: envs }), bodyEnd, false)) return false
         i = after
         continue
       }
@@ -3514,26 +3604,34 @@ function besideProse(
       ) {
         const call = commandArgs(t, end, name, to)
         if (!call.known) return false
-        for (const a of call.args)
-          if (
-            (a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req')) &&
-            !(a.kind !== 'inner' && t[a.start] === '{' && read(a.start + 1, a.end - 1, false))
-          )
-            return false
+        for (const a of call.args) {
+          if (!(a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req'))) continue
+          if (a.kind === 'inner' || t[a.start] !== '{') return false
+          const [from, until] = [a.start + 1, a.end - 1]
+          // (the argument set in a group in the line round the call (a face command), in a colour's group, in a horizontal box
+          // of its own, or in a paragraph's or a cell's box, a blank at its edges none)
+          const ok = TEXT_FONT.has(name)
+            ? inGroup(from, until, line)
+            : name === 'textcolor'
+              ? inBox(from, until, line)
+              : inBox(from, until, name !== 'parbox' && !CELL_BOXES.has(name))
+          if (!ok) return false
+        }
+        if (!call.args.some((a) => a.role === 't' || a.role === 'c' || (INLINE_TEXT.has(name) && a.kind === 'req')))
+          list.push('other')
         i = call.end
         continue
       }
       let e = end
-      if (SPACE_WORDS.includes(name) || SPACE_LENGTHS.includes(name)) {
-        // (a length the body gives, or a thin space, is a kern: no word's edge, no space of the text)
-        if (SPACE_LENGTHS.includes(name)) e = group(end, '{')
-        else if (!THIN_SPACES.includes(name)) space()
-      } else if (VSPACE_LENGTHS.includes(name)) e = group(end, '{')
+      // (a length the body gives, or a thin space, is a kern: no word's edge, no space of the text)
+      if (SPACE_WORDS.includes(name) && !SPACE_LENGTHS.includes(name) && !THIN_SPACES.includes(name)) space()
+      else list.push('other')
+      if (SPACE_LENGTHS.includes(name) || VSPACE_LENGTHS.includes(name)) e = group(end, '{')
       else if (BREAK_HINTS.includes(name)) e = group(end, '[')
       else if (AUX_WORDS.includes(name)) {
         const call = commandArgs(t, end, name, to)
         e = call.known ? call.end : -1
-      } else if (!INK_FREE_WORDS.includes(name) && !VSPACE_WORDS.includes(name)) {
+      } else if (!SPACE_WORDS.includes(name) && !INK_FREE_WORDS.includes(name) && !VSPACE_WORDS.includes(name)) {
         // (a command the role table proves sets no letters, its arguments all there: TeX's own syntax after a register)
         const params = name === 'rule' ? null : paperParams(name, paper)
         if (!params) return false
@@ -3547,7 +3645,9 @@ function besideProse(
     }
     return true
   }
-  return read(0, t.length, true) && seen === 1 ? out : null
+  if (!read(0, t.length, true, true) || seen !== 1) return null
+  out.space = [spaces[0] > 0, spaces[1] > 0]
+  return out
 }
 /** what the reading of a definition's paragraph ends knows of the paper (parEndsOf): its \\newif conditionals and the values
  *  TeX reads them at wherever it reads them (texCommands' `ifs`, `ifValues`) */

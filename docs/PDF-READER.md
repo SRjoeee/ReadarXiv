@@ -4610,9 +4610,10 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   source reader's cut, which moves, and LAYOUT's rule raises it with any change to what the maker writes; none of the gate
   pack's seven papers moves). Units (§18.129): a direct call of a paper's macro of one prose parameter is a pair round its
   argument only where the engine's tables tell its body sets nothing else a reader sees, no ink beside the prose and no break
-  inside the unit; else one placeholder. A word space at the prose's edge is a space of the unit's text, a kern none. Over the
-  lab's source lists (800 papers) the units of 50 papers move (198,176 to 197,505: 984 read otherwise, 499 that lost a visible
-  mark, 480 that lost none, 5 spaced), the marked TeX of 49, the marking's probe of 34, the unmarked files of none; the
+  inside the unit; else one placeholder. A word space at the prose's edge is a space of the unit's text, a kern none, a blank
+  at a paragraph's or a cell's edge none, one an `\unskip` takes off none; a body that ends in `\ignorespaces` refused. Over the
+  lab's source lists (800 papers) the units of 50 papers move (198,176 to 197,505: 989 read otherwise, 499 that lost a visible
+  mark, 485 that lost none, 5 spaced), the marked TeX of 49, the marking's probe of 34, the unmarked files of none; the
   unit-cut case par-defs one unit fewer (`\kick`, whose body ends in another of the paper's macros).
 - 138: lanes fb3-ink, fb3-reader and kd-debts (on rebuild/v2 at c9e88b97c, integrated as rebuild/fb3-round), no field added
   (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 (today's layout maker
@@ -12592,7 +12593,22 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   tie, `\ `, `\enspace`, `\quad`) is a space of the unit's text where the text has none there (`edgeSpaceBefore`,
   `edgeSpaceAfter`, shared with the reading of several prose arguments), none beside a paragraph's end. A kern is never a
   word's edge: a thin space (`tex-kernel.ts` `THIN_SPACES`: `\,`, `\:`, `\;`, `\thinspace`) or a length the body gives
-  (`\hspace{0.6pt}` round a swatch, before a full stop) sets no ink and writes no space. A body that ends the paragraph before
+  (`\hspace{0.6pt}` round a swatch, before a full stop) sets no ink and writes no space. White space is a space of the text
+  only where the argument it stands in is set in the line (the body's own level, a face command, a colour, a horizontal box, a
+  callee a parameter is handed through); in a paragraph box (`\parbox`), a cell's box (`\multicolumn`, `\multirow`,
+  `\makecell`, `\shortstack`) or a table's environment it is none: everything beside the prose there sets no ink, so a blank
+  stands at the paragraph's or the cell's edge, where TeX sets none (the paragraph box's text begins in vertical mode and
+  its paragraph's end takes the last glue off; a column's template is `\ignorespaces … \unskip`, an alignment's entry skips
+  its leading blanks; multirow sets the text between two struts, where the blank's glue stays in the box at its edge, still
+  no space between two words of the text): `\parbox{2cm}{#1 }` called as `(\boxedterm{alpha})` is set "(alpha)", and the same
+  blank in `\textbf{#1 }` or `\mbox{#1 }` stays a space. `\unskip` takes off the glue set right before it, in the list it
+  stands in (a box's content a list of its own): after the prose with nothing but braces between, the argument's own glue,
+  nothing to the pair; after the body's own word space, that space is no space of the text (`\textbf{#1} \unskip` called as
+  `\tagged{multi}modal` is set "multimodal"; a space set earlier on that side by something else stays); after nothing the
+  body set (it would take off the text's own space before the call) or anything else (a penalty, a box's end, a colour's
+  reset at its group's end, which the tables do not tell apart), the call is refused. `\ignorespaces` as the body's last
+  token (nothing but braces after it) skips the blanks after the call, which the pair cannot show: refused, as `\xspace` is;
+  elsewhere it is nothing. A body that ends the paragraph before
   or after its prose keeps the pair only where the walk ends the unit there (`callEndsParagraph`); else the end would stand
   inside the unit, and the call is refused. A refused call whose body ends in a command that takes what follows (`then`) hands
   its source to that command's placeholder as before, and the unit does not end after that command's argument.
@@ -12601,19 +12617,20 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   per paper, a threshold. The comment after a `\\` (`\\%`, which the reader's expressions take for an escaped percent sign):
   over the 800 papers no unit holds such a comment's text, at 7fb88fd2a or with TeX's reading of it; left as it is.
 - **Measured** (the source reader over the same 800 papers, 799 with a source, none failed, 7fb88fd2a and the rule in one
-  process, each paper opened as the prepare opens one): 4,394 direct calls refused; 984 units read otherwise in 50 papers
+  process, each paper opened as the prepare opens one): 4,401 direct calls refused; 989 units read otherwise in 50 papers
   (198,176 units to 197,505: 671 calls were their unit's only letters, and that text stays the original's). 499 units that lost
   a mark a reader sees are now the original's where the call stands (32 papers: run-in headings' full stops, a funding
   note's label, brackets and parentheses, bullets, citations over a column's name, a note's mark, rows and lines ended inside
-  the unit, a caption's label); 480 that lost nothing are now the original's too, the ruling's price (21 papers: 299 of them
+  the unit, a caption's label); 485 that lost nothing are now the original's too, the ruling's price (22 papers: 299 of them
   `\trajectoryRole`'s; fills and colours of a cell or a row, `\hbox` round an author's names, `\fontfamily`, `\xspace` after
-  a revision's paragraph, a parameter a title's body sets twice); 5 that joined a heading to its text across `\enspace` are
+  a revision's paragraph, a parameter a title's body sets twice, a revision's mark `#1\ignorespaces` in 5 units); 5 that joined a heading to its text across `\enspace` are
   now spaced. No unit read right turns wrong. The marked TeX moves in 49 papers, the marking's probe in 34, the unmarked files
   in none; none of the gate pack's seven papers moves. A first run read a kern as a word space and wrote a space before what
   follows in 11 units of 2 papers (a 0.6 pt `\hspace` round a swatch, a 0.05 em one before an affiliation's number): read
   since as above. Against the estimate made before the rule, unit by unit: each of its 801 units moves as it said (484 wrong,
-  312 right, 5 spaced); 183 more move, 168 right ones whose command no table tells and 15 wrong ones whose row ends inside
-  the unit.
+  312 right, 5 spaced); 188 more move, 173 right ones whose command no table tells and 15 wrong ones whose row ends inside
+  the unit. The blanks at a box's edge and `\unskip` (a review's two findings) move no unit over the 800: the 88 calls whose
+  body sets a space at the prose's edge read as before; the trailing `\ignorespaces` refuses 7 calls of one paper more.
 - **Versions.** PIPELINE moves to 139 (what a unit is: its cut, its text, its pieces); TRANSLATE stays (no unit is serialised
   or a reply read otherwise); LAYOUT stays 53 by the lead's ruling, though today's layout maker reads the source reader's cut, which
   moves here, and LAYOUT's own rule (`layout/file.mjs`) raises it with any change to what the maker writes: none of the gate
