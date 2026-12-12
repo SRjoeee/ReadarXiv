@@ -1566,8 +1566,9 @@ const spelled = (t: string | undefined): string => (t ?? '').normalize('NFKC').t
  *  TeX set more than once; each page's regions (own/stream.ts regionsOf); the last glyph the ownership gave each unit's element (by
  *  `${unit}|${piece}`); what TeX states a piece sets (`setting`: a text symbol's character, the unit's text; the probe's text of a
  *  paper's macro, a literal piece's characters, the element's), a place to read from (`placeAt`: its page, its glyph, the first
- *  point index past it, its region) and the glyph a reading from it stops at (`stopOf`: the stream's next point but a body's or a
- *  float's bracket and the unit's own end point) */
+ *  point index past it, its region), the stream's next point after it on its page (`nextOf`: its index, any but a body's or a
+ *  float's bracket, a point read alone and the unit's own end point; -1 where the page holds none, the stream running on to the
+ *  next page) and the glyph a reading from it stops at (`stopOf`: that point's, else the page's end) */
 function pieceReading(
   pages: readonly InkPage[],
   { glyphs = [], classes = [] }: { glyphs?: readonly Owners[]; classes?: ClassesBy } = {},
@@ -1615,16 +1616,20 @@ function pieceReading(
     return spelled(t) ? { want: spelled(t), role: ROLE.element } : null
   }
   const placeAt = ([p, q]: At): ReadAt => ({ p, g: pages[p]!.points[q]!.glyph, q: q + 1, r: regionOf(p).at[q] })
-  const stopOf = (u: number, from: ReadAt): number => {
+  const nextOf = (u: number, from: ReadAt): number => {
     const pts = pages[from.p]!.points ?? []
     for (let x = from.q; x < pts.length; x++) {
       const name = pts[x]!.name,
         e = END_POINT.exec(name)
-      if (!BRACKET_POINT.test(name) && !READ_ALONE.test(name) && !(e && Number(e[1]) === u)) return pts[x]!.glyph
+      if (!BRACKET_POINT.test(name) && !READ_ALONE.test(name) && !(e && Number(e[1]) === u)) return x
     }
-    return pages[from.p]!.glyphs.length
+    return -1
   }
-  return { at, twice, regionOf, lastOwned, setting, placeAt, stopOf }
+  const stopOf = (u: number, from: ReadAt): number => {
+    const x = nextOf(u, from)
+    return x < 0 ? pages[from.p]!.glyphs.length : pages[from.p]!.points[x]!.glyph
+  }
+  return { at, twice, regionOf, lastOwned, setting, placeAt, nextOf, stopOf }
 }
 /** the glyphs of `pages` from `from` (pieceReading's place) up to `stop` in its region that spell `want` from the first, character
  *  for character (spelled, a blank glyph passed over), each one `mine` allows; null where they do not */
@@ -1761,7 +1766,11 @@ export function tailInkOf(
  * - each no unit's, or its unit's element role naming no piece: its ink (`ink`);
  * - each its unit's own text or label, or, no run there being so, its unit's own text spelling it elsewhere on that page (a
  *   title's macro whose opening point TeX set past its text): as it is, its glyphs the unit's text;
- * - another's, or nothing there spelling it: no text of its (`unstated`), the text stated being one TeX did not set there.
+ * - another's, or nothing there spelling it: no text of its (`unstated`), the text stated being one TeX did not set there. Not
+ *   where the page holds no next point and the ownership gave its unit glyphs on a later page: the stream runs on there, what
+ *   TeX set for the piece may stand on that page, and nothing is concluded (it stays as it is).
+ * The pieces of one unit set before its start point are read from the last back, each before the run found for the one after it:
+ * TeX set them in the source's order, so an earlier one's glyphs are never those of a later one's that begin with its text.
  * A piece with no mark to read from stays as it is, and so does every piece of a unit whose points TeX set more than once:
  * which of its places a point names is not stated, so no reading of it is one place. `pages` the adapter's, `units` the source
  * units, `glyphs` the owners by page, `classes` each unit's classesOf by piece id, `outside` the pieces TeX set before their
@@ -1776,7 +1785,7 @@ export function statedInkOf(
     outside = [],
   }: { glyphs?: readonly Owners[]; classes?: ClassesBy; outside?: readonly PieceRef[] } = {},
 ): { ink: InkClaim[]; unstated: PieceRef[] } {
-  const { at, twice, regionOf, lastOwned, placeAt, stopOf } = pieceReading(pages, { glyphs, classes })
+  const { at, twice, regionOf, lastOwned, placeAt, nextOf, stopOf } = pieceReading(pages, { glyphs, classes })
   const before = new Set(outside.map((x) => `${x.unit}|${x.piece}`))
   const real = (q: SrcPiece | undefined) => q?.t === 'text' && /\S/.test(typeof q.s === 'string' ? q.s : '')
   /** the glyphs this reading gave a piece, `${page}|${glyph}` to [unit, piece] */
@@ -1832,8 +1841,9 @@ export function statedInkOf(
       }
       return null
     }
-    /** where TeX set piece k's glyphs: [from, stop), and whether the last run there is its (before the start point) */
-    const windowOf = (k: number): { from: ReadAt; stop: number; last: boolean } | null => {
+    /** where TeX set piece k's glyphs: [from, stop); whether the last run there is its (before the start point); and whether
+     *  no point of the page ends it (`open`: the stream runs on to the next page) */
+    const windowOf = (k: number): { from: ReadAt; stop: number; last: boolean; open: boolean } | null => {
       // (its own closing point, or its point after its group (\axttg): its own points bound its ink, which the ownership read
       // between them, and with none found TeX set nothing there)
       if (own(k, 'b') || own(k, 'g')) return null
@@ -1856,7 +1866,7 @@ export function statedInkOf(
                 null)
       if (X) {
         const from = placeAt(X)
-        return { from, stop: stopOf(u, from), last: false }
+        return { from, stop: stopOf(u, from), last: false, open: nextOf(u, from) < 0 }
       }
       // (set before its unit's start point (outsidePieces: the marking passes over a unit's head, and the ownership gives the
       // unit's text nothing before that point): TeX set it after the stream's point before the start point (else the page's
@@ -1867,28 +1877,45 @@ export function statedInkOf(
         from: { p, g: q > 0 ? pages[p]!.points[q - 1]!.glyph : 0, q, r: regionOf(p).at[q] },
         stop: pages[p]!.points[q]!.glyph,
         last: true,
+        open: false,
       }
     }
+    const reads: { k: number; want: string; w: NonNullable<ReturnType<typeof windowOf>> }[] = []
     P.forEach((_, k) => {
       const c = classes[u]?.get(String(k))
       if (c?.cls !== 'macro' && c?.cls !== 'umacro') return
       const want = spelled(typeof c.text === 'string' ? c.text : c.told)
       if (!want || lastOwned.has(`${u}|${k}`)) return
       const w = windowOf(k)
-      if (!w) return
+      if (w) reads.push({ k, want, w })
+    })
+    // (the pieces set before the start point, from the last back: TeX set them in the source's order, so each lies before the run
+    // found for the one after it (`bound`), and an earlier one's text that a later one's begins with is not read off the later's
+    // glyphs; then the others, in the source's order)
+    let bound = Number.POSITIVE_INFINITY
+    for (const { k, want, w } of [...reads.filter((x) => x.w.last).reverse(), ...reads.filter((x) => !x.w.last)]) {
       const p = w.from.p
-      const runs = runsOf(p, w.from.g, w.stop, want, w.from.r)
+      const runs = runsOf(p, w.from.g, w.last ? Math.min(w.stop, bound) : w.stop, want, w.from.r)
       if (w.last) runs.reverse()
       const run = runs.find((r) => !r.every((j) => whose(u, p, j) === 'el'))
       const who = new Set(run?.map((j) => whose(u, p, j)))
       if (run && [...who].every((x) => x === 'free')) {
         for (const j of run) taken.set(`${p}|${j}`, [u, k])
         ink.push({ unit: u, piece: String(k), page: p, glyphs: run, role: ROLE.element })
-      } else if (run && [...who].every((x) => x === 'text' || x === 'label')) return
-      else if (!runsOf(p, 0, pages[p]!.glyphs.length, want).some((r) => r.every((j) => whose(u, p, j) === 'text')))
+        if (w.last) bound = run[0]!
+      } else if (run && [...who].every((x) => x === 'text' || x === 'label')) {
+        if (w.last) bound = run[0]!
+      } else if (
+        !runsOf(p, 0, pages[p]!.glyphs.length, want).some((r) => r.every((j) => whose(u, p, j) === 'text')) &&
+        // (no point of the page ends its reading and its unit's ink runs on to a later page: what TeX set for it may stand there)
+        !(w.open && glyphs.some((O, q) => q > p && O?.unit.includes(u)))
+      )
         unstated.push({ unit: u, piece: String(k) })
-    })
+    }
   })
+  // (the claims in the units' order and each unit's in the source's)
+  ink.sort((x, y) => x.unit - y.unit || Number(x.piece) - Number(y.piece))
+  unstated.sort((x, y) => x.unit - y.unit || Number(x.piece) - Number(y.piece))
   return { ink, unstated }
 }
 

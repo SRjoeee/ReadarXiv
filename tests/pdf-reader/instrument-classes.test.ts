@@ -874,6 +874,41 @@ describe('a paper’s macro whose text TeX states and whose ink no reading found
       unstated: [],
     })
   })
+  it('reads the macros before one start point from the last back, each before the run of the one after it (two row heads, one’s text the other’s beginning)', () => {
+    // (TeX set them in the source's order: the earlier one's glyphs are the first "Tool", not the "Tool" its neighbour's begin with)
+    const cell = {
+      kind: 'cell',
+      pieces: [ph('\\method'), ph('\\methodplus'), text(' (ours)')],
+      classes: [
+        ['0', { cls: 'umacro', unknown: true, text: 'Tool' }],
+        ['1', { cls: 'umacro', unknown: true, text: 'ToolPlus' }],
+      ],
+    } satisfies Case
+    const page = { glyphs: glyphs('NameToolToolPlus(ours)'), points: [pt('t11s', 0), pt('t11e', 4), pt('t12s', 16), pt('t12e', 22)] }
+    const outside = [{ unit: 12, piece: '0' }, { unit: 12, piece: '1' }]
+    expect(run(page, [...fill(4, 'u11'), ...fill(12, null), ...fill(6, 'u12')], { 12: cell }, outside)).toEqual({
+      ink: [
+        { unit: 12, piece: '0', page: 0, glyphs: [4, 5, 6, 7], role: 2 },
+        { unit: 12, piece: '1', page: 0, glyphs: [8, 9, 10, 11, 12, 13, 14, 15], role: 2 },
+      ],
+      unstated: [],
+    })
+  })
+  it('concludes nothing where no point of the page ends its reading and its unit’s ink runs on to a later page', () => {
+    // (a paragraph over two pages, its text macro set on the second as the unit's text: the first page spells it nowhere, and the
+    // stream runs on)
+    const para = { kind: 'para', pieces: [text('We use '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Name' }]] } satisfies Case
+    const units: unknown[] = [],
+      by: unknown[] = []
+    units[5] = { kind: para.kind, pieces: para.pieces }
+    by[5] = new Map(para.classes)
+    const first = { boxes: [], glyphs: glyphs('Weuse'), points: [pt('5s', 0)] }
+    const second = { boxes: [], glyphs: glyphs('Namehere.Next'), points: [pt('5e', 9), pt('6s', 9)] }
+    const two = [owners(fill(5, 'u5')), owners([...fill(9, 'u5'), ...fill(4, 'u6')])]
+    expect(statedInkOf([first, second] as never, units as never, { glyphs: two, classes: by } as never)).toEqual(none)
+    // (its unit's ink on no later page: TeX set that text nowhere)
+    expect(run({ glyphs: first.glyphs, points: first.points }, fill(5, 'u5'), { 5: para })).toEqual({ ink: [], unstated: [{ unit: 5, piece: '1' }] })
+  })
   it('gives it the glyphs its unit’s element role holds with no piece (a caption’s leading macro)', () => {
     const caption = { kind: 'caption', pieces: [ph('\\frameword'), text(' of the input.')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Frame' }]] } satisfies Case
     const page = { glyphs: glyphs('Table1:Frameoftheinput.'), points: [pt('3s', 12), pt('3e', 23)] }
