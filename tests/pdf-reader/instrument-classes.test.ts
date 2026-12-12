@@ -15,6 +15,7 @@ import {
   placesOf,
   spansOf,
   splitInkOf,
+  statedInkOf,
   tailInkOf,
   textsOf,
 } from '../../packages/engine/src/instrument/instrument.ts'
@@ -812,6 +813,196 @@ describe('the ink TeX set past a unit’s end point for its tail pieces that no 
     const page = { glyphs: glyphs('at[1]%Next'), points: [pt('5s', 0), pt('5e', 2), pt('p5.1a', 2), pt('p5.1b', 5), pt('6s', 6)] }
     const row = [...fill(2, 'u5'), ...fill(3, null), null, ...fill(4, 'u6')]
     expect(run(page, row, units, [5, [['1', { cls: 'cite' }], ['2', { cls: 'symbol', copy: '%', sym: ['%'] }]]])).toEqual([{ unit: 5, piece: '2', page: 0, glyphs: [5], role: 1 }])
+  })
+})
+
+describe('a paper’s macro whose text TeX states and whose ink no reading found, read by that text (statedInkOf)', () => {
+  // (stated a text with no ink, the element was drawn as that text while what TeX set for it stayed painted beside the
+  // translation, or was another unit's ink and showed twice. It is read where TeX set it: from its own opening point, else its
+  // unit's mark before it on its side, to the stream's next point; the first glyphs there that spell its text decide)
+  type G = { u: string }
+  const glyphs = (s: string): G[] => [...s].map((u) => ({ u }))
+  const pt = (name: string, glyph: number) => ({ name, glyph, box: 0 })
+  // (an owner as `u<unit>` its text, `u<unit>.l` its label, `u<unit>.e` its element role naming no piece, `u<unit>.<piece>` that
+  // piece's element; null no unit's)
+  const owners = (row: (string | null)[]) => {
+    const O = { unit: new Int32Array(row.length).fill(-1), role: new Uint8Array(row.length), piece: new Int32Array(row.length).fill(-1) }
+    row.forEach((g, j) => {
+      const m = /^u(\d+)(?:\.(l|e|\d+))?$/.exec(g ?? '')
+      if (!m) return
+      O.unit[j] = Number(m[1])
+      O.role[j] = m[2] === undefined ? 1 : m[2] === 'l' ? 4 : 2
+      if (m[2] !== undefined && /^\d+$/.test(m[2])) O.piece[j] = Number(m[2])
+    })
+    return O
+  }
+  const fill = (n: number, g: string | null) => Array(n).fill(g)
+  const text = (s: string) => ({ t: 'text', s })
+  type Case = { kind: string; pieces: unknown[]; classes: [string, unknown][] }
+  const run = (page: { glyphs: G[]; points: unknown[] }, row: (string | null)[], cases: Record<number, Case>, outside: { unit: number; piece: string }[] = []) => {
+    const units: unknown[] = [],
+      by: unknown[] = []
+    for (const [u, c] of Object.entries(cases)) {
+      units[Number(u)] = { kind: c.kind, pieces: c.pieces }
+      by[Number(u)] = new Map(c.classes)
+    }
+    return statedInkOf([{ boxes: [], ...page }] as never, units as never, { glyphs: [owners(row)], classes: by, outside } as never)
+  }
+  const none = { ink: [], unstated: [] }
+  it('gives a macro of no ink the glyphs after its own point that spell the text TeX states, no unit’s', () => {
+    // (a caption's last macro past the end point, its opening point alone, the ask's text; and one of no point of its own past
+    // the end point, read from that point)
+    const caption = { kind: 'caption', pieces: [text('A plot. '), ph('\\seecolour')], classes: [['1', { cls: 'umacro', unknown: true, told: 'Seenincolour.' }]] } satisfies Case
+    const page = { glyphs: glyphs('Aplot.Seenincolour.Next'), points: [pt('4s', 0), pt('4e', 6), pt('p4.1a', 6), pt('5s', 19)] }
+    expect(run(page, [...fill(6, 'u4'), ...fill(13, null), ...fill(4, 'u5')], { 4: caption })).toEqual({
+      ink: [{ unit: 4, piece: '1', page: 0, glyphs: Array.from({ length: 13 }, (_, j) => 6 + j), role: 2 }],
+      unstated: [],
+    })
+    const para = { kind: 'para', pieces: [text('Done'), ph('\\qedword')], classes: [['1', { cls: 'umacro', unknown: true, told: 'QED' }]] } satisfies Case
+    const after = { glyphs: glyphs('DoneQEDNext'), points: [pt('6s', 0), pt('6e', 4), pt('7s', 7)] }
+    expect(run(after, [...fill(4, 'u6'), ...fill(3, null), ...fill(4, 'u7')], { 6: para })).toEqual({
+      ink: [{ unit: 6, piece: '1', page: 0, glyphs: [4, 5, 6], role: 2 }],
+      unstated: [],
+    })
+  })
+  it('gives a macro before its unit’s start point the last run before that point that spells its text (a table’s row head)', () => {
+    // (the marking passes over a cell's head: its macro is set before the cell's start point, after the stream's point before)
+    const cell = { kind: 'cell', pieces: [ph('\\method'), text(' (ours)')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Tool' }]] } satisfies Case
+    const page = { glyphs: glyphs('NameTool/Tool(ours)'), points: [pt('t11s', 0), pt('t11e', 4), pt('t12s', 13), pt('t12e', 19)] }
+    expect(run(page, [...fill(4, 'u11'), ...fill(9, null), ...fill(6, 'u12')], { 12: cell }, [{ unit: 12, piece: '0' }])).toEqual({
+      ink: [{ unit: 12, piece: '0', page: 0, glyphs: [9, 10, 11, 12], role: 2 }],
+      unstated: [],
+    })
+  })
+  it('reads the macros before one start point from the last back, each before the run of the one after it (two row heads, one’s text the other’s beginning)', () => {
+    // (TeX set them in the source's order: the earlier one's glyphs are the first "Tool", not the "Tool" its neighbour's begin with)
+    const cell = {
+      kind: 'cell',
+      pieces: [ph('\\method'), ph('\\methodplus'), text(' (ours)')],
+      classes: [
+        ['0', { cls: 'umacro', unknown: true, text: 'Tool' }],
+        ['1', { cls: 'umacro', unknown: true, text: 'ToolPlus' }],
+      ],
+    } satisfies Case
+    const page = { glyphs: glyphs('NameToolToolPlus(ours)'), points: [pt('t11s', 0), pt('t11e', 4), pt('t12s', 16), pt('t12e', 22)] }
+    const outside = [{ unit: 12, piece: '0' }, { unit: 12, piece: '1' }]
+    expect(run(page, [...fill(4, 'u11'), ...fill(12, null), ...fill(6, 'u12')], { 12: cell }, outside)).toEqual({
+      ink: [
+        { unit: 12, piece: '0', page: 0, glyphs: [4, 5, 6, 7], role: 2 },
+        { unit: 12, piece: '1', page: 0, glyphs: [8, 9, 10, 11, 12, 13, 14, 15], role: 2 },
+      ],
+      unstated: [],
+    })
+    // (a text that overlaps itself: the last run is read from the start point back, "AAA" the last three of "AAAA")
+    const twin = {
+      kind: 'cell',
+      pieces: [ph('\\one'), ph('\\three'), text(' (ours)')],
+      classes: [
+        ['0', { cls: 'umacro', unknown: true, text: 'A' }],
+        ['1', { cls: 'umacro', unknown: true, text: 'AAA' }],
+      ],
+    } satisfies Case
+    const same = { glyphs: glyphs('NameAAAA(ours)'), points: [pt('t11s', 0), pt('t11e', 4), pt('t12s', 8), pt('t12e', 14)] }
+    expect(run(same, [...fill(4, 'u11'), ...fill(4, null), ...fill(6, 'u12')], { 12: twin }, outside)).toEqual({
+      ink: [
+        { unit: 12, piece: '0', page: 0, glyphs: [4], role: 2 },
+        { unit: 12, piece: '1', page: 0, glyphs: [5, 6, 7], role: 2 },
+      ],
+      unstated: [],
+    })
+  })
+  it('leaves it as it is where its unit’s own text spells it on another page, or with the hyphen of a word TeX broke', () => {
+    // (a paragraph over two pages, its text macro set on the second as the unit's text: the first page spells it nowhere)
+    const para = { kind: 'para', pieces: [text('We use '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Name' }]] } satisfies Case
+    const units: unknown[] = [],
+      by: unknown[] = []
+    units[5] = { kind: para.kind, pieces: para.pieces }
+    by[5] = new Map(para.classes)
+    const first = { boxes: [], glyphs: glyphs('Weuse'), points: [pt('5s', 0)] }
+    const second = { boxes: [], glyphs: glyphs('Namehere.Next'), points: [pt('5e', 9), pt('6s', 9)] }
+    const two = [owners(fill(5, 'u5')), owners([...fill(9, 'u5'), ...fill(4, 'u6')])]
+    expect(statedInkOf([first, second] as never, units as never, { glyphs: two, classes: by } as never)).toEqual(none)
+    // (the same under a footnote of the first page, whose points end the reading there)
+    const noted = { boxes: [], glyphs: glyphs('WeuseNote'), points: [pt('5s', 0), pt('7s', 5), pt('7e', 9)] }
+    const under = [owners([...fill(5, 'u5'), ...fill(4, 'u7')]), two[1]!]
+    expect(statedInkOf([noted, second] as never, units as never, { glyphs: under, classes: by } as never)).toEqual(none)
+    // (its unit's text spells it nowhere: TeX set that text nowhere)
+    expect(run({ glyphs: first.glyphs, points: first.points }, fill(5, 'u5'), { 5: para })).toEqual({ ink: [], unstated: [{ unit: 5, piece: '1' }] })
+    // (a word TeX broke at a line's end: its hyphen is no character of the text stated)
+    const long = { kind: 'para', pieces: [text('We use '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Representation' }]] } satisfies Case
+    expect(run({ glyphs: glyphs('WeuseRepre-sentationhere.'), points: [pt('5s', 0), pt('5e', 25)] }, fill(25, 'u5'), { 5: long })).toEqual(none)
+  })
+  it('gives it the glyphs its unit’s element role holds with no piece (a caption’s leading macro)', () => {
+    const caption = { kind: 'caption', pieces: [ph('\\frameword'), text(' of the input.')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Frame' }]] } satisfies Case
+    const page = { glyphs: glyphs('Table1:Frameoftheinput.'), points: [pt('3s', 12), pt('3e', 23)] }
+    expect(run(page, [...fill(7, 'u3.l'), ...fill(5, 'u3.e'), ...fill(11, 'u3')], { 3: caption }, [{ unit: 3, piece: '0' }])).toEqual({
+      ink: [{ unit: 3, piece: '0', page: 0, glyphs: [7, 8, 9, 10, 11], role: 2 }],
+      unstated: [],
+    })
+  })
+  it('leaves it as it is where the glyphs that spell it are its unit’s own text or label, in its reading or on its page (a title’s macro)', () => {
+    // (its unit's text, read from the start point: a text macro's glyphs, the unit's text)
+    const para = { kind: 'para', pieces: [text('We call it '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Name' }]] } satisfies Case
+    expect(run({ glyphs: glyphs('WecallitNamehere.'), points: [pt('5s', 0), pt('5e', 17)] }, fill(17, 'u5'), { 5: para })).toEqual(none)
+    // (its unit's label before the start point: a proof's name)
+    const proof = { kind: 'para', pieces: [ph('\\proofname'), text(' Trivial.')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Proof.' }]] } satisfies Case
+    const page = { glyphs: glyphs('Proof.Trivial.'), points: [pt('6s', 6), pt('6e', 14)] }
+    expect(run(page, [...fill(6, 'u6.l'), ...fill(8, 'u6')], { 6: proof }, [{ unit: 6, piece: '0' }])).toEqual(none)
+    // (a title's macro whose opening point TeX set after its text: nothing in its reading spells it, its unit's text does on the page)
+    const title = { kind: 'heading', pieces: [ph('\\sys'), text(': a system')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Sys' }]] } satisfies Case
+    const top = { glyphs: glyphs('Sys:asystemAnn'), points: [pt('h0s', 0), pt('p0.0a', 11), pt('h0e', 11), pt('1s', 11)] }
+    expect(run(top, [...fill(11, 'u0'), ...fill(3, 'u1')], { 0: title })).toEqual(none)
+  })
+  it('reads past a run already another element’s ink of its unit (a second `\\sep`)', () => {
+    const words = {
+      kind: 'para',
+      pieces: [text('alpha'), ph('\\sep'), text(' beta'), ph('\\sep'), text(' gamma')],
+      classes: [
+        ['1', { cls: 'umacro', unknown: true, told: ',' }],
+        ['3', { cls: 'umacro', unknown: true, told: ',' }],
+      ],
+    } satisfies Case
+    const page = { glyphs: glyphs('alpha,beta,gamma'), points: [pt('9s', 0), pt('9e', 16)] }
+    expect(run(page, [...fill(5, 'u9'), 'u9.1', ...fill(4, 'u9'), null, ...fill(5, 'u9')], { 9: words })).toEqual({
+      ink: [{ unit: 9, piece: '3', page: 0, glyphs: [10], role: 2 }],
+      unstated: [],
+    })
+  })
+  it('states no text for it, the probe’s nor the ask’s, where the glyphs that spell it are another unit’s (a run-in label)', () => {
+    // (a run-in heading's last macro, past its end point: the glyphs after its opening point that spell it are the next
+    // paragraph's label; the ask's text and the probe's alike)
+    const page = { glyphs: glyphs('AgainstSAGE:Text'), points: [pt('h7s', 0), pt('h7e', 7), pt('p7.1a', 7), pt('8s', 12)] }
+    const row = [...fill(7, 'u7'), ...fill(5, 'u8.l'), ...fill(4, 'u8')]
+    for (const stated of [{ told: 'SAGE' }, { text: 'SAGE' }]) {
+      const heading = { kind: 'heading', pieces: [text('Against '), ph('\\sage')], classes: [['1', { cls: 'umacro', unknown: true, ...stated }]] } satisfies Case
+      expect(run(page, row, { 7: heading })).toEqual({ ink: [], unstated: [{ unit: 7, piece: '1' }] })
+    }
+  })
+  it('states no text for it where nothing between its mark and the stream’s next point spells it (the probe’s date, a counter’s value)', () => {
+    // (the probe's date, set where the document's own date stands)
+    const dated = { kind: 'para', pieces: [ph('\\today'), text(' Draft.')], classes: [['0', { cls: 'umacro', unknown: true, text: 'May1,2026' }]] } satisfies Case
+    const page = { glyphs: glyphs('June3,2026Draft.'), points: [pt('2s', 10), pt('2e', 16)] }
+    expect(run(page, [...fill(10, null), ...fill(6, 'u2')], { 2: dated }, [{ unit: 2, piece: '0' }])).toEqual({ ink: [], unstated: [{ unit: 2, piece: '0' }] })
+    // (the probe's value of a counter, where another unit's name holds what TeX set)
+    const caption = { kind: 'caption', pieces: [ph('\\thetable'), text(': results')], classes: [['0', { cls: 'umacro', unknown: true, text: '0' }]] } satisfies Case
+    const named = { glyphs: glyphs('S1:results'), points: [pt('4s', 2)] }
+    expect(run(named, [...fill(2, 'u9'), ...fill(8, 'u4')], { 4: caption }, [{ unit: 4, piece: '0' }])).toEqual({ ink: [], unstated: [{ unit: 4, piece: '0' }] })
+  })
+  it('leaves a piece with no mark of its unit to read from as it is', () => {
+    const para = { kind: 'para', pieces: [text('a '), ph('\\x'), text(' b')], classes: [['1', { cls: 'umacro', unknown: true, text: 'X' }]] } satisfies Case
+    expect(run({ glyphs: glyphs('aXb'), points: [] }, fill(3, null), { 3: para })).toEqual(none)
+    // (before startOf's piece and not set before the start point (the unit's text begins before it): no mark on its side)
+    const head = { kind: 'para', pieces: [ph('\\x'), text(' word')], classes: [['0', { cls: 'umacro', unknown: true, text: 'X' }]] } satisfies Case
+    expect(run({ glyphs: glyphs('1.Xword'), points: [pt('3s', 3), pt('3e', 7)] }, [...fill(2, 'u3'), null, ...fill(4, 'u3')], { 3: head })).toEqual(none)
+  })
+  it('leaves a piece its own closing point or its point after its group bounds as it is, and every piece of a unit whose points TeX set twice', () => {
+    // (its own points state its ink, the ownership's reading between them: TeX set nothing there)
+    const para = { kind: 'para', pieces: [text('see '), ph('\\name'), text(' now')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Name' }]] } satisfies Case
+    const row = [...fill(3, 'u5'), ...fill(4, null), ...fill(3, 'u5')]
+    expect(run({ glyphs: glyphs('seeNamenow'), points: [pt('5s', 0), pt('p5.1a', 3), pt('p5.1b', 3), pt('5e', 10)] }, row, { 5: para })).toEqual(none)
+    expect(run({ glyphs: glyphs('seeNamenow'), points: [pt('5s', 0), pt('5e', 3), pt('p5.1g', 3)] }, row, { 5: para })).toEqual(none)
+    // (a unit TeX set twice: which of its places a point names is not stated)
+    expect(run({ glyphs: glyphs('seeNamenow'), points: [pt('5s', 0), pt('p5.1a', 3), pt('5e', 10), pt('5s', 10)] }, row, { 5: para })).toEqual(none)
   })
 })
 

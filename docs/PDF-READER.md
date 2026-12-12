@@ -4132,8 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'142'`: a box an element is handed is its ink only where it brings no
-other ink in from outside the element's glyphs, §19.9; 141 the document compiled for a package that declares nothing and holds a
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'143'`: a paper's macro whose text TeX states and whose ink no reading found is
+read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
+only where it brings no other ink in from outside the element's glyphs, §19.9; 141 the document compiled for a package that declares nothing and holds a
 document in its root and others below it is the root's, and a file marked `%auto-ignore` none, §19.6; 140 a unit whose only
 difference from the original lies wholly inside one
 element drawn from the original's ink is located, the difference that element's rendering, §18.14; 139 a paper macro's call a
@@ -4610,6 +4611,14 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 143: lane fb9-stated (on rebuild/v2 at 63a0dac42), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves: `instrument/instrument.ts` is outside the marks'
+  digest; no unit's cut moves). The instrument (§18.80, "A stated text read where TeX set it"): a paper's macro whose text TeX
+  states and whose ink no reading found is read by that text from its mark to the stream's next point; the glyphs there that
+  spell it are its ink where they are no unit's or its unit's element role naming no piece, and its text is stated by none
+  where they are another's or nothing there spells it. Over the lab's 764 prepared papers 19 pieces of 9 papers are given
+  their ink and 14 pieces of 8 papers state no text; the parts move in 15 papers; 7 members go from unfit to laid, 2 lay worse
+  (each wrong before); 9 cells are asked again.
 - 142: lane fb8-joined (on rebuild/v2 at de3c34364), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no unit's cut moves). Locate (§19.9): a box the
   ownership hands an element with glyphs, not a display's rows nor an own-rows group, is no ink of its where, joined to the
@@ -9649,8 +9658,9 @@ today's request.
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
   (a text font's ASCII letters, digits and punctuation, OT1, T1, LY1 or TU, nodes of no ink between: glue, kerns, penalties,
-  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is stated by it
-  (El.text, its ink none, its glyphs the unit's text's as a text macro's are); a ligature's slot, a formula, a rule, leaders, a
+  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is read by it where
+  TeX set it (the next bullet): stated by it (El.text, its ink none) where the glyphs that spell it there are its unit's
+  text, as a text macro's are; a ligature's slot, a formula, a rule, leaders, a
   character of another font or slot, or an error states nothing, and the element stays not found. One whose places bound its ink
   keeps the page's reading (its crop, or its glyphs' text between its two points). The lay draws it as it draws a text macro of
   no ink (`packages/typeset/src/lay/read.ts:279` `textOnly`: a macro class, no ink, its text not empty, drawn as that text in the
@@ -9660,7 +9670,58 @@ today's request.
   base's compiles, against the same readers without it): 7 element placements in 3 members, nothing else: elsarticle's `\sep`
   "," in 2610.38269v1 ord 7 (els 1 and 7, glued) and 2610.20848v1 ord 38 (el 5, after the end point), and 2608.06701v1 ord
   127's `\sage` "SAGE" (`\newcommand{\sage}{SAGE\xspace}`); two members leave `unproven` by it (2610.38269v1 ord 7,
-  2608.06701v1 ord 127), 2610.20848v1 ord 38 not (its `\src` stays not found).
+  2608.06701v1 ord 127), 2610.20848v1 ord 38 not (its `\src` stays not found). (Since round fb9, `\sage` states none: the
+  glyphs that spell it are the next paragraph's label, next bullet.)
+- **A stated text read where TeX set it** (`instrument/instrument.ts` statedInkOf, after the tail pass; round fb9,
+  2026-12-12): a paper's macro whose text TeX states, the probe's (PieceClass.text) or the ask's (PieceClass.told), and to
+  which neither the ownership nor a reading after it (the split at an opening point alone, the unmarked pieces, the tail past
+  the end point) gave a glyph, was drawn as that text while what TeX set for it stayed where it was: painted beside the
+  translation (a table's row head set before its cell's start point, 2608.00985v1 p5 and p6; a caption's leading macro whose
+  glyphs the ownership left its unit's element role naming no piece, 2608.08880v1 p7), or another unit's ink said twice
+  (2608.06701v1 p6, `Comparison Against \sage`, its "SAGE" the next paragraph's run-in label). It is read by that text, from
+  its own opening point (with none, from its unit's mark before it on its side: past its unit's last text, the nearest point
+  of a piece between, else the end point; from the piece the start point stands before on, the nearest point of a piece
+  between, else the start point; set before the start point, which the marking passes over a unit's head for, the stream's
+  point before it) to the stream's next point (a body's or a float's bracket, a point one reader reads alone and the unit's
+  own end point passed over). The first glyphs there that spell it (spelled: NFKC, case aside, white space out, a blank glyph
+  passed over; in that mark's region; before the start point, the last, nearest the unit's text), a run another element of
+  its unit already holds passed over. The pieces of one unit set before its start point are read from the last back, each
+  before the run found for the one after it: TeX set them in the source's order, so a row head whose text its neighbour's
+  begins with (`\method` beside `\methodplus`) is not read off the neighbour's glyphs. Then:
+  - no unit's, or its unit's element role naming no piece: they are its ink, erased with the unit and drawn as the
+    translation sets the element;
+  - its unit's own text or label, or, none such there, its unit's own text spelling it anywhere, on any page the unit has
+    ink on and a hyphen aside (a title's macro whose opening point TeX set past its text; a paragraph over two pages, its
+    macro set on the second; a word TeX broke at a line's end, whose hyphen is no character of the text stated): it stays
+    as it is, its text stated, its glyphs the unit's text's;
+  - another unit's, or nothing there spelling it: no text is stated for it, neither the probe's nor the ask's (the probe's
+    date where the document sets its own, 2608.07918v1 p1; a counter's value the probe gave where the glyphs are another
+    unit's name, 2608.10011v1 p27; a glyph the probe read as U+FFFC where TeX set U+20DD, 1609.02907v4 p8), and the element is
+    one whose ink was not found.
+
+  A piece its own closing point or its point after its group bounds (the ownership read what stands between), a piece with no
+  mark of its unit on its side (before the piece the start point stands before, its unit's text beginning before that point),
+  and every piece of a unit whose points TeX set more than once (which of its places a point names is not stated) stay as they
+  are. The ground: TeX sets a unit's pieces in the source's order and our marks are points in that order, so what it set for a
+  piece lies after the mark before it and before the next one; the text TeX states for the piece is spelled there, or TeX did
+  not set that text there. Wrong never, missing acceptable: a text TeX did not set where the element stands is not drawn, and
+  ink TeX set for the element is not left painted beside its translation. Not reached: a stated text whose glyphs are its
+  unit's own label (a proof's "Proof." stated by its macro, drawn beside the label kept, 2608.02496v1 p4); a piece with no mark
+  of its unit to read from (two cells of 2608.03928v2 p18); the ask's text without its spaces (its listing writes none for a
+  glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
+  ending with a macro the body defines stay the original's.
+
+  Measured over the lab's 764 prepared papers from their stored compiles (the same compile requests with and without the
+  reading; PIPELINE 142's engine against it): 19 pieces of 9 papers are given their ink, and 14 pieces of 8 papers state no
+  text; no element loses ink, and the bundle objects move in 15 papers, byte for byte the same in the other 749. The 19 are 18
+  elements of the parts (1608.06993v5's three `\methodnameshort` cells, 2103.09136v2's `\csqAbrr`, 2608.00985v1's two cells,
+  2608.04183v1's "TEST", 2608.08880v1's two `\FRAME`, 2608.16745v1's cell, six cells of 2609.19644v1, 2609.26457v1's two
+  `\aidehuman`) and one of a member located neither way (2608.03876v2's `\augur`); 7 members go from unfit to laid (with the
+  typesetter's stand-in metrics). The 14: the six `\equalcontrib` notes of three author blocks and 2608.00985v1's `\corresponding` (their notes set
+  elsewhere), 2610.38516v1's `\arxivbuild`, and the four above (`\sage`, `\today`, `\thetable`, `\registered` three times).
+  Two members lay worse, each wrong before: 2608.06701v1 ord 127 is `unproven` (its `\sage` stated the next paragraph's
+  label), and 1609.02907v4 ord 108, a footnote whose `\registered` stated U+FFFC, is not drawn. Nine cells are asked again.
+  The prepare's time stays: the median paper's locate and instrument times, with the reading over without it, 1.004 and 1.003.
 
 Held by the TeX gate's cases (`lab/pdf/spikes/ask-cases.mjs`, both years, the four engines, on the loop's first pass: the
 `.bbl`, the `.aux` and the `.toc` byte for byte without the asks, as many errors outside the asks, each answer as the use sets
