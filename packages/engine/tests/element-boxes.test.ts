@@ -225,4 +225,52 @@ describe('a box is an element’s ink only where it brings no other ink into its
       expect(r.groups).toEqual(boxes.map((_, x) => (x === own ? '0.1.e' : null)))
     }
   })
+
+  it('keeps a box set round its glyphs with a margin that takes in the next glyph’s centre: its centre stands among them', () => {
+    // (a figure's boxed citation at a tiny scale: the full stop after it, its centre 237, inside the box's margin to 238)
+    const r = located(
+      {
+        lines: [
+          { text: 'Overall Procedure of ', x: 72, y: 700 },
+          { text: 'Model', x: 204, y: 700 },
+          { text: '.', x: 234, y: 700 },
+        ],
+        boxes: [[99, 0, 203, 696, 238, 709]],
+      },
+      [text('Overall Procedure of '), el('1', '\\fbox{Model}'), text('.')],
+      [
+        [0, T, -1],
+        [0, E, 1],
+        [0, T, -1],
+      ],
+    )
+    expect(r.ink).toEqual([[1, 203, 696, 238, 709, 700]])
+    expect(r.boxes).toEqual([[1, 0]])
+    expect(r.groups).toEqual(['0.1.e'])
+  })
+
+  it('keeps a highlight over its line that also covers the glyphs of a piece nested between its own', () => {
+    // (the nested piece's glyphs set lower than the element's, their centres under its glyphs' box: soul's \hl over a \cite)
+    const r = located(
+      {
+        lines: [
+          { text: 'Overall ', x: 72, y: 700 },
+          { text: 'ab', x: 204, y: 700 },
+          { text: 'XY', x: 222, y: 694 },
+          { text: 'cd', x: 240, y: 700 },
+        ],
+        boxes: [[99, 0, 203, 693, 253, 709]],
+      },
+      [text('Overall '), el('1', '\\hl{ab cd}'), el('2', '\\cite{x}')],
+      [
+        [0, T, -1],
+        [0, E, 1],
+        [0, E, 2],
+        [0, E, 1],
+      ],
+    )
+    expect(r.boxes).toEqual([[1, 0]])
+    expect(r.groups).toEqual(['0.1.e'])
+    expect(r.ink.map((s) => s.slice(1, 5))).toEqual([[203, 693, 253, 709]])
+  })
 })
