@@ -79,8 +79,10 @@ export interface Regions {
 export type Take = (name: string, e: Owned, pages: readonly StreamPage[]) => void
 
 /** how a piece's ink was found, or why none was: the first OWNED are owned (its glyphs and rules, maybe none), the rest
- *  are not, and own.ts leaves the piece's unit the original's — but 'in the display before it' (OWNED), a later display of
- *  a display group, whose ink is the group's first display's */
+ *  are not — but 'in the display before it' (OWNED), a later display of a display group, whose ink is the group's first
+ *  display's. A piece not owned here keeps no ink of the stream's: of a trailing piece whose text TeX states, the instrument
+ *  (instrument.ts tailInkOf) finds the glyphs that spell that text, never a box; a piece whose text is not stated has no ink,
+ *  and its unit's lay is unproven */
 export const OWNED_HOW = Object.freeze([
   'closed',
   'open, to the text after it',

@@ -4132,7 +4132,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'141'`: the document compiled for a package that declares nothing and holds a
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'142'`: a box an element is handed is its ink only where it brings no
+other ink in from outside the element's glyphs, §19.9; 141 the document compiled for a package that declares nothing and holds a
 document in its root and others below it is the root's, and a file marked `%auto-ignore` none, §19.6; 140 a unit whose only
 difference from the original lies wholly inside one
 element drawn from the original's ink is located, the difference that element's rendering, §18.14; 139 a paper macro's call a
@@ -4609,6 +4610,13 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 142: lane fb8-joined (on rebuild/v2 at de3c34364), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no unit's cut moves). Locate (§19.9): a box the
+  ownership hands an element with glyphs, not a display's rows nor an own-rows group, is no ink of its where, joined to the
+  rectangle of the element's own glyphs on its line, it brings in another glyph's centre and its own centre stands outside
+  that rectangle. Over the lab's 832 papers (764 prepared) 30 boxes of 23 elements in 13 papers leave their element; the
+  parts move in 12 papers; one unit's element gains the text TeX set for it (2608.14632v1's `\ours`), and that unit is asked
+  again.
 - 141: lane fb7-toplevel (on rebuild/v2 at 9d3663cf0), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no unit's cut of a given document moves). The
   toplevel sources of a package that names no main file (§19.6): where the root holds a document no file includes, a
@@ -14616,6 +14624,50 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   (`own.ts` `boxesFrom`; `packages/engine/tests/own-head-box-budget.test.ts`). A released label's boxes are given back in one
   pass over the pages' boxes after the label check, and one included graphic's owner is read in two passes over each page's
   boxes (`oneInk`): each linear in the paper's boxes, once.
+- **A box an element is handed is its ink only where it brings no other ink in from outside the element's glyphs** (the
+  coordinator's ruling of 2026-12-12, round fb8; `packages/engine` `locate/geometry.ts` `lineGeometry`, the join of an
+  element's boxes to its segments, and `locate/ownership.ts` `dropElBoxes`). The ownership hands an element the boxes TeX
+  painted in its range, and the lines' phase joins each to the segment its neighbour in B's stream stands on. For an element
+  with glyphs that are ink, not a display's rows nor a group's own rows, a box is no ink of its where both hold: joined to the
+  rectangle of the element's own glyphs on the line it would join (that segment as its glyphs alone make it), it brings in the
+  centre of a glyph that is ink and shown, on that page and none of the element's, which the glyphs alone did not hold (the census's
+  test: the centre strictly inside); and the box's own centre stands outside that rectangle (outside where the box joins no
+  rectangle of the element's glyphs). Such a box is no ink of the element's at all: no part of its segments, out of its lists
+  on both sides (`elBoxes`, `elBoxesB`) and so of every group, claimed by no one, painted where TeX set it on both panes. Each
+  box is tested alone against the glyphs, so no answer hangs on another box or on their order. No constant, no distance, no
+  list of commands.
+  - The ground: TeX sets boxes side by side. A frame round a line, a float's, a table's or a note's rule reaches the other
+    glyphs from outside the element's. A box set on the element's glyphs stays its own whatever it reaches: an underline, a
+    fraction's bar, a frame round its own text, a box round it with a margin that takes in the full stop after it, a highlight
+    over a piece nested in its argument. The centre condition is for those last two: 2609.19644v1's figure on p3 and p11
+    boxes each citation it shows, and at the figure's scale the centre of the `,` `)` or `[` after it lies in the box's margin
+    (51 boxes, kept); a highlight over a nested piece whose glyphs are not the element's (a test of its own). An element of
+    no glyph (a proof's `\qed` box, an icon, an image) keeps its boxes as its ink, a display and an own-rows group theirs.
+  - The wrong pages it mends, each an element whose crop was a picture of a region of the page: 2608.14632v1 p10 (a
+    caption's trailing `\ours` took the ruled algorithm's two rules, 238.9 pt each, and the crop drew the caption's line and
+    the algorithm; the unit was unfit, it is laid); 2312.07425v2 p3 (an inline formula closed between its two points across a
+    column break inside a breakable box took the frame of the box's part in the next column, which vanished there and was
+    drawn shrunken into the formula's line); 2608.29181v2 p5 (an `\eqref` first on a page a framed theorem continues on took
+    the theorem's frame, and the whole theorem was drawn again over itself); 2509.02920v1 p4 (a paragraph's trailing `\hl`
+    took the highlight of the next paragraph's first word, "Vidunath", whose glyphs are held: the word was printed twice
+    over itself). And 2509.02843v2 p16 (a formula over a column break took the footnote rule: a stray line repeating the
+    paragraph's last formulas), 2608.04563v3 p1 and 2608.11955v2 p1 (an e-mail before a full-width rule: the crop as wide as
+    the rule; 2608.04563v3's affiliation unfit before, laid now), 1512.02325v5 p13 (two figure labels took the boxes drawn
+    round objects in a photo; unfit before, laid now).
+  - Measured over the lab's 832 papers from the stored compiles (764 prepared): 30 boxes of 23 elements in 13 papers leave
+    their element, 8 of those papers' readers see it, the rest are figure texts of members not drawn. Displays, elements of
+    no glyph and own-rows groups: 0. One unit's text moves: 2608.14632v1's `\ours` gains the text TeX set for it on its line
+    (its glyphs now stand as drawn, without the rules), and that unit is asked again. The census of crops that cover ink not
+    theirs, at the 66 papers that had a row: 220 rows to 198, the 22 gone those of 22 of the 23 elements (2608.26528v1's
+    label still covers the other label with the strokes it keeps), the 198 left unchanged, no row appears.
+  - What it does not decide well: a drawing's strokes the ownership gave a figure label are split by where their centres
+    fall (2608.26528v1 p16, seven kept and two out; 1506.01497v3 p13): the fault is the ownership of a flattened figure's
+    strokes, upstream. What it does not fix: a closed piece whose stated ink is its whole line, with no box (2608.00368v1 p4,
+    2509.05775v2 p2, 2312.07425v2 p6); a lone piece past its end mark that owns another unit's glyphs (2509.02850v3's `\be`
+    twice, two footnotes); displays that own a frame or others' glyphs (kept in place: what a reader sees is not yet looked
+    at); the one-glyph slivers (a full stop inside a formula's crop); 2509.01828v1 p20, whose formula's glyphs, not a box,
+    cover two glyphs of its unit; 2608.03734v1 p7, whose 162 pt rule under its own second line brings no glyph in (kept,
+    the crop that much taller).
 - **The spell check** (what makes "a unit that cannot be delimited shows the original" exact): a unit's `u` glyphs must spell
   its source text, letters and digits alone (`stream.mjs spellOf`: NFKD, marks, TeX's spacing accents U+02C6, U+02C7, U+02D8
   to U+02DD and case dropped, a dotless `ı` and `ȷ` as their letters, and a letter Unicode does not decompose as its base

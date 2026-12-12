@@ -33,7 +33,7 @@ import { groupEdgesOf, groupRulesOf, type RuleBox } from './group-rules.ts'
 import { groupLettersOf, groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
 import { groupStyleOf as commandStyleOf } from './ink.ts'
 import { type CutLine, cutLines, isInk, lineSize, r2 } from './lines.ts'
-import type { Claims, Owned } from './ownership.ts'
+import type { Claims } from './ownership.ts'
 import { type RowBox, rowsOf } from './rows.ts'
 import { regionsOf } from '../own/stream.ts'
 import { gapsOf } from './gaps.ts'
@@ -64,7 +64,7 @@ export const LABEL_KIND: Record<string, Label['kind']> = {
 /** how far apart two baselines are told (PDF units): a line's is stated to a hundredth, its glyphs' on A as the PDF wrote them */
 export const ON_BASE = 0.05
 
-export function lineGeometry(w: Work, owned: Owned): void {
+export function lineGeometry(w: Work, owned: Claims): void {
   const { ins, B, inkA, m, pageA, pageB, placeSpan, unitB, roleB, emptyPiece, outsidePiece, gA, atA } = w.ix
   const { members, units, jointPiece } = w
   const trailSep = field(w, 'trailSep')
@@ -414,6 +414,45 @@ export function lineGeometry(w: Work, owned: Owned): void {
         ;(onB.get(pb) ?? onB.set(pb, []).get(pb)!).push([b, a])
       }
       for (const l of onB.values()) l.sort((x, y) => x[0] - y[0])
+      // (a box is the element's ink only where it brings no other ink into the element's picture from outside its glyphs
+      // (PDF-READER §19.9): of an element with glyphs of its own, not a display's rows nor a group's own rows, a box is no ink
+      // of its where both hold: joined to the segment it would join as that segment's glyphs alone make it (none where the box
+      // would make a segment, or join one a box made), it brings into it the centre of a glyph that is ink and shown and none of the
+      // element's, which the glyphs alone did not hold; and its own centre stands outside that rectangle of the glyphs (outside
+      // where there is none). A frame round a line, a float's, a table's or a note's rule reaches the other glyphs from outside
+      // the element's; a box set on the element's glyphs (an underline, a fraction's bar, a frame round its own text, a box
+      // round it with a margin that takes in the full stop after it, a highlight over a piece nested in its argument) has its
+      // centre among them and stays its own, whatever it reaches. Such a box is no ink of the element's at all: no part of its
+      // segments, out of its lists (ownership.ts dropElBoxes) and so of every group, painted where TeX set it. Each box against
+      // the glyphs alone, so no box's answer hangs on another's or on their order. 2608.14632v1 p10's caption, whose \ours
+      // took the float's rule under its line and drew the whole line as its crop; 2312.07425v2 p3's, 2608.29181v2 p5's)
+      const tested = !rowsKept(id) && shown.length > 0
+      const glyphInk = tested ? ink.map((r) => [...r] as Ink) : []
+      const own = tested ? new Set(gl) : undefined
+      /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink and
+       *  shown on page `ap` and none of the element's */
+      const bringsIn = (ap: number, base: Ink | undefined, x0: number, y0: number, x1: number, y1: number): boolean => {
+        const bx0 = (x0 + x1) / 2
+        const by0 = (y0 + y1) / 2
+        if (base && bx0 > base[1] && bx0 < base[3] && by0 > base[2] && by0 < base[4]) return false
+        const gx0 = base ? Math.min(base[1], x0) : x0
+        const gy0 = base ? Math.min(base[2], y0) : y0
+        const gx1 = base ? Math.max(base[3], x1) : x1
+        const gy1 = base ? Math.max(base[4], y1) : y1
+        const pg = inkA.pages[ap - 1]!
+        const o = m.offA[ap - 1] as number
+        for (let j = 0; j < pg.glyphs.length; j++) {
+          const g = pg.glyphs[j]!
+          const cx = (g.x0 + g.x1) / 2
+          const cy = (g.top + g.bottom) / 2
+          if (cx <= gx0 || cx >= gx1 || cy <= gy0 || cy >= gy1) continue
+          if (base && cx > base[1] && cx < base[3] && cy > base[2] && cy < base[4]) continue
+          if (own!.has(o + j) || !isInk(g) || g.unseen) continue
+          return true
+        }
+        return false
+      }
+      const out = new Set<number>()
       bx.forEach(([ap, ai], q) => {
         const pg = inkA.pages[ap - 1]!
         const [x0, y0, x1, y1] = [
@@ -456,11 +495,19 @@ export function lineGeometry(w: Work, owned: Owned): void {
             const j = standsOn(mem.lines, ap, y0, y1, y0)
             if (j >= 0 && byLine.has(j)) k = byLine.get(j) as number
             else if (j >= 0) {
+              if (tested && bringsIn(ap, undefined, x0, y0, x1, y1)) {
+                out.add(q)
+                return
+              }
               byLine.set(j, ink.length)
               ink.push([ap, r2(x0), r2(y0), r2(x1), r2(y1), (mem.lines[j] as Line)[4]])
               return
             }
           }
+        }
+        if (tested && bringsIn(ap, k >= 0 ? glyphInk[k] : undefined, x0, y0, x1, y1)) {
+          out.add(q)
+          return
         }
         const hit = k >= 0 ? ink[k] : undefined
         if (hit) {
@@ -470,6 +517,7 @@ export function lineGeometry(w: Work, owned: Owned): void {
           hit[4] = r2(Math.max(hit[4], y1))
         } else ink.push([ap, r2(x0), r2(y0), r2(x1), r2(y1), r2(y0)])
       })
+      if (out.size) owned.dropElBoxes(mem, id, out)
       const el: El = { kind: p.kind, ink }
       // (TeX sets it as its unit's end mark: a fill pushed it to its line's end, its own box's or the source's (PDF-READER §18.78))
       if (classOf.get(id)?.end) el.end = 1
@@ -525,7 +573,7 @@ export function lineGeometry(w: Work, owned: Owned): void {
       )
       const stands = standsAsDrawn(groups, ink, false, gA)
       // (and, drawn as the page's text, no rule or image among its ink)
-      const level = !textClass || (!bx.length && oneBase && (!!classOf.get(id)?.mark || stands))
+      const level = !textClass || (bx.length === out.size && oneBase && (!!classOf.get(id)?.mark || stands))
       // (the same reading of its glyphs for every class, its boxes aside (soul's highlight behind `\hl{guitar}` sets none of its
       // text): the bundle states by it the text TeX set for the element on its line, format's el `text`, where every placement of
       // its unit agrees; no part carries it)

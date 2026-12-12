@@ -71,6 +71,9 @@ export interface Claims extends Owned {
   /** ink the member already has changes role: its text glyphs `text` and its elements `nested` become its one element `id`
    *  (artefacts.ts), its elements' boxes with them. Returns that element's glyphs, ascending. No owner changes */
   asElement(mem: Member, id: string, text: readonly number[], nested: readonly string[]): readonly number[]
+  /** the element's boxes at these places of its list (`elBoxes`) are no ink of its (geometry.ts lineGeometry): out of its
+   *  `elBoxes` and `elBoxesB` together, the two lists in one order still, and listed by no one; a box is never owned */
+  dropElBoxes(mem: Member, id: string, out: ReadonlySet<number>): void
   /** A FAULT CARRIED as it is, so that no byte moves; it goes with the fault's fix. As `take`, but the glyphs the member owns
    *  are `claimed`, which the maker states apart from the lists (ink.ts: a figure text made of a printed line lists its
    *  elements' glyphs in `els` and claims none of them, its `ph` empty). Every glyph on one side alone is counted by `check`,
@@ -80,7 +83,7 @@ export interface Claims extends Owned {
 
 /** what `locate` holds */
 interface Ownership extends Claims {
-  /** no write after this: `take`, `takeAsStated`, `hold`, `release` and `asElement` throw. Returns the read-only face */
+  /** no write after this: `take`, `takeAsStated`, `hold`, `release`, `asElement` and `dropElBoxes` throw. Returns the read-only face */
   freeze(): Owned
 }
 
@@ -206,6 +209,19 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     }
     return own
   }
+  const dropElBoxes = (mem: Member, id: string, out: ReadonlySet<number>): void => {
+    open()
+    const to = listsOf(mem)
+    const kept = (to.elBoxes.get(id) ?? []).filter((_, q) => !out.has(q))
+    const keptB = (to.elBoxesB.get(id) ?? []).filter((_, q) => !out.has(q))
+    if (kept.length) {
+      to.elBoxes.set(id, kept)
+      to.elBoxesB.set(id, keptB)
+    } else {
+      to.elBoxes.delete(id)
+      to.elBoxesB.delete(id)
+    }
+  }
 
   // ---- the check (Located.disagreements): every glyph a member owns is in exactly one of that member's `text`, `label` and
   // `els` lists, once; every glyph a member lists has that member as owner; no glyph a fixed member owns or lists has a group.
@@ -273,6 +289,7 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     hold,
     release,
     asElement,
+    dropElBoxes,
     freeze: () => {
       frozen = true
       return owned
