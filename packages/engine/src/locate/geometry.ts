@@ -414,21 +414,27 @@ export function lineGeometry(w: Work, owned: Claims): void {
         ;(onB.get(pb) ?? onB.set(pb, []).get(pb)!).push([b, a])
       }
       for (const l of onB.values()) l.sort((x, y) => x[0] - y[0])
-      // (a box is the element's ink only where it brings no other ink into the element's picture (PDF-READER §19.9): of an
-      // element with glyphs of its own, not a display's rows nor a group's own rows, a box that, joined to the segment it would
-      // join as that segment's glyphs alone make it (none where the box would make a segment, or join one a box made), brings
-      // into it the centre of a glyph that is ink and none of the element's, which the glyphs alone did not hold. TeX sets
-      // boxes side by side: an element's own rule (an underline, a fraction's bar, a frame round its own text) lies inside
-      // its own box, where no other glyph stands, and one that takes in another's glyph was painted round more than the
-      // element (a frame round its line, a float's or a table's rule). Such a box is no ink of the element's at all: no part
-      // of its segments, out of its lists (ownership.ts dropElBoxes) and so of every group, painted where TeX set it. Each box
-      // against the glyphs alone, so no box's answer hangs on another's or on their order. 2608.14632v1 p10's caption, whose
-      // \ours took the float's rule under its line and drew the whole line as its crop; 2312.07425v2 p3's, 2608.29181v2 p5's)
+      // (a box is the element's ink only where it brings no other ink into the element's picture from outside its glyphs
+      // (PDF-READER §19.9): of an element with glyphs of its own, not a display's rows nor a group's own rows, a box is no ink
+      // of its where both hold: joined to the segment it would join as that segment's glyphs alone make it (none where the box
+      // would make a segment, or join one a box made), it brings into it the centre of a glyph that is ink and none of the
+      // element's, which the glyphs alone did not hold; and its own centre stands outside that rectangle of the glyphs (outside
+      // where there is none). A frame round a line, a float's, a table's or a note's rule reaches the other glyphs from outside
+      // the element's; a box set on the element's glyphs (an underline, a fraction's bar, a frame round its own text, a box
+      // round it with a margin that takes in the full stop after it, a highlight over a piece nested in its argument) has its
+      // centre among them and stays its own, whatever it reaches. Such a box is no ink of the element's at all: no part of its
+      // segments, out of its lists (ownership.ts dropElBoxes) and so of every group, painted where TeX set it. Each box against
+      // the glyphs alone, so no box's answer hangs on another's or on their order. 2608.14632v1 p10's caption, whose \ours
+      // took the float's rule under its line and drew the whole line as its crop; 2312.07425v2 p3's, 2608.29181v2 p5's)
       const tested = !rowsKept(id) && shown.length > 0
       const glyphInk = tested ? ink.map((r) => [...r] as Ink) : []
       const own = tested ? new Set(gl) : undefined
-      /** a glyph that is ink on page `ap`, none of the element's, whose centre the box brings inside the rectangle */
+      /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink on page
+       *  `ap` and none of the element's */
       const bringsIn = (ap: number, base: Ink | undefined, x0: number, y0: number, x1: number, y1: number): boolean => {
+        const bx0 = (x0 + x1) / 2
+        const by0 = (y0 + y1) / 2
+        if (base && bx0 > base[1] && bx0 < base[3] && by0 > base[2] && by0 < base[4]) return false
         const gx0 = base ? Math.min(base[1], x0) : x0
         const gy0 = base ? Math.min(base[2], y0) : y0
         const gx1 = base ? Math.max(base[3], x1) : x1
