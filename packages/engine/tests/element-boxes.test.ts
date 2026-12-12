@@ -55,11 +55,19 @@ const paraOf = (content: Piece[]): InstrumentUnit => ({
   content,
   classes: [['1', { cls: 'other' }]],
 })
-/** the element `1` of unit 0 as located: its ink's segments, its boxes ([page, index]), and each box's group on page 1 */
-function located(page: PageSpec, content: Piece[], lines: [number, number, number][]) {
+/** the element `1` of unit 0 as located: its ink's segments, its boxes ([page, index]), and each box's group on page 1;
+ *  `more` the units after it, `unseen` the lines whose glyphs are painted where no one sees them (doc.ts DocGlyph.unseen) */
+function located(
+  page: PageSpec,
+  content: Piece[],
+  lines: [number, number, number][],
+  more: InstrumentUnit[] = [],
+  unseen: number[] = [],
+) {
   const B = docOf([page])
+  for (const g of B.pages[0]!.glyphs) if (unseen.includes(g.n)) g.unseen = true
   const boxes = (page.boxes ?? []).map((): [number, number, number] => [0, E, 1])
-  const L = locate(ownedBy(B, [paraOf(content)], lines, boxes), B, align(B, B))
+  const L = locate(ownedBy(B, [paraOf(content), ...more], lines, boxes), B, align(B, B))
   const mem = L.members.find((x) => x.unit === 0)!
   return {
     ink: new Map(mem.elements).get('1')!.ink,
@@ -272,5 +280,31 @@ describe('a box is an element’s ink only where it brings no other ink into its
     expect(r.boxes).toEqual([[1, 0]])
     expect(r.groups).toEqual(['0.1.e'])
     expect(r.ink.map((s) => s.slice(1, 5))).toEqual([[203, 693, 253, 709]])
+  })
+
+  it('a glyph no one sees brings no ink in: kept where the glyph another unit set under it is unseen, left out where shown', () => {
+    // (a rule under the element's line whose rectangle, grown to hold it, takes in the centres of a later unit's "zz")
+    for (const hidden of [true, false]) {
+      const r = located(
+        {
+          lines: [
+            { text: 'Overall ', x: 72, y: 700 },
+            { text: 'Model', x: 204, y: 700 },
+            { text: 'zz', x: 210, y: 690 },
+          ],
+          boxes: [rule(204, 234, 688)],
+        },
+        [text('Overall '), el('1', '\\uline{Model}')],
+        [
+          [0, T, -1],
+          [0, E, 1],
+          [1, T, -1],
+        ],
+        [paraOf([text('zz')])],
+        hidden ? [2] : [],
+      )
+      expect(r.boxes).toEqual(hidden ? [[1, 0]] : [])
+      expect(r.ink).toEqual(hidden ? [[1, 204, 688, 234, 707, 700]] : [[1, 204, 698, 234, 707, 700]])
+    }
   })
 })
