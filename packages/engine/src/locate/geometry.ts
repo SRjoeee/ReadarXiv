@@ -417,7 +417,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // (a box is the element's ink only where it brings no other ink into the element's picture from outside its glyphs
       // (PDF-READER §19.9): of an element with glyphs of its own, not a display's rows nor a group's own rows, a box is no ink
       // of its where both hold: joined to the segment it would join as that segment's glyphs alone make it (none where the box
-      // would make a segment, or join one a box made), it brings into it the centre of a glyph that is ink and none of the
+      // would make a segment, or join one a box made), it brings into it the centre of a glyph that is ink and shown and none of the
       // element's, which the glyphs alone did not hold; and its own centre stands outside that rectangle of the glyphs (outside
       // where there is none). A frame round a line, a float's, a table's or a note's rule reaches the other glyphs from outside
       // the element's; a box set on the element's glyphs (an underline, a fraction's bar, a frame round its own text, a box
@@ -429,8 +429,8 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const tested = !rowsKept(id) && shown.length > 0
       const glyphInk = tested ? ink.map((r) => [...r] as Ink) : []
       const own = tested ? new Set(gl) : undefined
-      /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink on page
-       *  `ap` and none of the element's */
+      /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink and
+       *  shown on page `ap` and none of the element's */
       const bringsIn = (ap: number, base: Ink | undefined, x0: number, y0: number, x1: number, y1: number): boolean => {
         const bx0 = (x0 + x1) / 2
         const by0 = (y0 + y1) / 2
@@ -447,7 +447,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
           const cy = (g.top + g.bottom) / 2
           if (cx <= gx0 || cx >= gx1 || cy <= gy0 || cy >= gy1) continue
           if (base && cx > base[1] && cx < base[3] && cy > base[2] && cy < base[4]) continue
-          if (own!.has(o + j) || !isInk(g)) continue
+          if (own!.has(o + j) || !isInk(g) || g.unseen) continue
           return true
         }
         return false

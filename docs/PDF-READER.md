@@ -14630,7 +14630,7 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   painted in its range, and the lines' phase joins each to the segment its neighbour in B's stream stands on. For an element
   with glyphs that are ink, not a display's rows nor a group's own rows, a box is no ink of its where both hold: joined to the
   rectangle of the element's own glyphs on the line it would join (that segment as its glyphs alone make it), it brings in the
-  centre of a glyph that is ink, on that page and none of the element's, which the glyphs alone did not hold (the census's
+  centre of a glyph that is ink and shown, on that page and none of the element's, which the glyphs alone did not hold (the census's
   test: the centre strictly inside); and the box's own centre stands outside that rectangle (outside where the box joins no
   rectangle of the element's glyphs). Such a box is no ink of the element's at all: no part of its segments, out of its lists
   on both sides (`elBoxes`, `elBoxesB`) and so of every group, claimed by no one, painted where TeX set it on both panes. Each
