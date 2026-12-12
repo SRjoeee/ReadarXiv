@@ -911,9 +911,8 @@ describe('a paper’s macro whose text TeX states and whose ink no reading found
       unstated: [],
     })
   })
-  it('concludes nothing where no point of the page ends its reading and its unit’s ink runs on to a later page', () => {
-    // (a paragraph over two pages, its text macro set on the second as the unit's text: the first page spells it nowhere, and the
-    // stream runs on)
+  it('leaves it as it is where its unit’s own text spells it on another page, or with the hyphen of a word TeX broke', () => {
+    // (a paragraph over two pages, its text macro set on the second as the unit's text: the first page spells it nowhere)
     const para = { kind: 'para', pieces: [text('We use '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Name' }]] } satisfies Case
     const units: unknown[] = [],
       by: unknown[] = []
@@ -923,8 +922,15 @@ describe('a paper’s macro whose text TeX states and whose ink no reading found
     const second = { boxes: [], glyphs: glyphs('Namehere.Next'), points: [pt('5e', 9), pt('6s', 9)] }
     const two = [owners(fill(5, 'u5')), owners([...fill(9, 'u5'), ...fill(4, 'u6')])]
     expect(statedInkOf([first, second] as never, units as never, { glyphs: two, classes: by } as never)).toEqual(none)
-    // (its unit's ink on no later page: TeX set that text nowhere)
+    // (the same under a footnote of the first page, whose points end the reading there)
+    const noted = { boxes: [], glyphs: glyphs('WeuseNote'), points: [pt('5s', 0), pt('7s', 5), pt('7e', 9)] }
+    const under = [owners([...fill(5, 'u5'), ...fill(4, 'u7')]), two[1]!]
+    expect(statedInkOf([noted, second] as never, units as never, { glyphs: under, classes: by } as never)).toEqual(none)
+    // (its unit's text spells it nowhere: TeX set that text nowhere)
     expect(run({ glyphs: first.glyphs, points: first.points }, fill(5, 'u5'), { 5: para })).toEqual({ ink: [], unstated: [{ unit: 5, piece: '1' }] })
+    // (a word TeX broke at a line's end: its hyphen is no character of the text stated)
+    const long = { kind: 'para', pieces: [text('We use '), ph('\\name'), text(' here.')], classes: [['1', { cls: 'umacro', unknown: true, text: 'Representation' }]] } satisfies Case
+    expect(run({ glyphs: glyphs('WeuseRepre-sentationhere.'), points: [pt('5s', 0), pt('5e', 25)] }, fill(25, 'u5'), { 5: long })).toEqual(none)
   })
   it('gives it the glyphs its unit’s element role holds with no piece (a caption’s leading macro)', () => {
     const caption = { kind: 'caption', pieces: [ph('\\frameword'), text(' of the input.')], classes: [['0', { cls: 'umacro', unknown: true, text: 'Frame' }]] } satisfies Case

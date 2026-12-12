@@ -9690,14 +9690,14 @@ today's request.
   begins with (`\method` beside `\methodplus`) is not read off the neighbour's glyphs. Then:
   - no unit's, or its unit's element role naming no piece: they are its ink, erased with the unit and drawn as the
     translation sets the element;
-  - its unit's own text or label, or, none such there, its unit's own text spelling it elsewhere on that page (a title's
-    macro whose opening point TeX set past its text): it stays as it is, its text stated, its glyphs the unit's text's;
+  - its unit's own text or label, or, none such there, its unit's own text spelling it anywhere, on any page the unit has
+    ink on and a hyphen aside (a title's macro whose opening point TeX set past its text; a paragraph over two pages, its
+    macro set on the second; a word TeX broke at a line's end, whose hyphen is no character of the text stated): it stays
+    as it is, its text stated, its glyphs the unit's text's;
   - another unit's, or nothing there spelling it: no text is stated for it, neither the probe's nor the ask's (the probe's
     date where the document sets its own, 2608.07918v1 p1; a counter's value the probe gave where the glyphs are another
     unit's name, 2608.10011v1 p27; a glyph the probe read as U+FFFC where TeX set U+20DD, 1609.02907v4 p8), and the element is
-    one whose ink was not found. Not where no point of the page ends the reading and the ownership gave the unit glyphs on a
-    later page: the stream runs on there (a paragraph over two pages, its text macro set on the second), what TeX set for
-    the piece may stand on that page, and nothing is concluded: it stays as it is.
+    one whose ink was not found.
 
   A piece its own closing point or its point after its group bounds (the ownership read what stands between), a piece with no
   mark of its unit on its side (before the piece the start point stands before, its unit's text beginning before that point),
