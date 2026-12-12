@@ -9698,6 +9698,18 @@ today's request.
   glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
   ending with a macro the body defines stay the original's.
 
+  Measured over the lab's 764 prepared papers from their stored compiles (the same compile requests with and without the
+  reading; PIPELINE 142's engine against it): 19 pieces of 9 papers are given their ink, and 14 pieces of 8 papers state no
+  text; no element loses ink, and the bundle objects move in 15 papers, byte for byte the same in the other 749. The 19 are 18
+  elements of the parts (1608.06993v5's three `\methodnameshort` cells, 2103.09136v2's `\csqAbrr`, 2608.00985v1's two cells,
+  2608.04183v1's "TEST", 2608.08880v1's two `\FRAME`, 2608.16745v1's cell, six cells of 2609.19644v1, 2609.26457v1's two
+  `\aidehuman`) and one of a member located neither way (2608.03876v2's `\augur`); 7 members go from unfit to laid (with the
+  typesetter's stand-in metrics). The 14: the six `\equalcontrib` notes of three author blocks and 2608.00985v1's `\corresponding` (their notes set
+  elsewhere), 2610.38516v1's `\arxivbuild`, and the four above (`\sage`, `\today`, `\thetable`, `\registered` three times).
+  Two members lay worse, each wrong before: 2608.06701v1 ord 127 is `unproven` (its `\sage` stated the next paragraph's
+  label), and 1609.02907v4 ord 108, a footnote whose `\registered` stated U+FFFC, is not drawn. Nine cells are asked again.
+  The prepare's time stays: the median paper's locate and instrument times, with the reading over without it, 1.004 and 1.003.
+
 Held by the TeX gate's cases (`lab/pdf/spikes/ask-cases.mjs`, both years, the four engines, on the loop's first pass: the
 `.bbl`, the `.aux` and the `.toc` byte for byte without the asks, as many errors outside the asks, each answer as the use sets
 it; since lane cm-fix, `\par`, `\\`, `\newline`, a keywords environment's `\unskip\par` and `\medbreak` inkless where a
