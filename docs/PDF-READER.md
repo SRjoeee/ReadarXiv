@@ -9649,8 +9649,9 @@ today's request.
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
   (a text font's ASCII letters, digits and punctuation, OT1, T1, LY1 or TU, nodes of no ink between: glue, kerns, penalties,
-  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is stated by it
-  (El.text, its ink none, its glyphs the unit's text's as a text macro's are); a ligature's slot, a formula, a rule, leaders, a
+  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is read by it where
+  TeX set it (the next bullet): stated by it (El.text, its ink none) where the glyphs that spell it there are its unit's
+  text, as a text macro's are; a ligature's slot, a formula, a rule, leaders, a
   character of another font or slot, or an error states nothing, and the element stays not found. One whose places bound its ink
   keeps the page's reading (its crop, or its glyphs' text between its two points). The lay draws it as it draws a text macro of
   no ink (`packages/typeset/src/lay/read.ts:279` `textOnly`: a macro class, no ink, its text not empty, drawn as that text in the
@@ -9660,7 +9661,42 @@ today's request.
   base's compiles, against the same readers without it): 7 element placements in 3 members, nothing else: elsarticle's `\sep`
   "," in 2610.38269v1 ord 7 (els 1 and 7, glued) and 2610.20848v1 ord 38 (el 5, after the end point), and 2608.06701v1 ord
   127's `\sage` "SAGE" (`\newcommand{\sage}{SAGE\xspace}`); two members leave `unproven` by it (2610.38269v1 ord 7,
-  2608.06701v1 ord 127), 2610.20848v1 ord 38 not (its `\src` stays not found).
+  2608.06701v1 ord 127), 2610.20848v1 ord 38 not (its `\src` stays not found). (Since round fb9, `\sage` states none: the
+  glyphs that spell it are the next paragraph's label, next bullet.)
+- **A stated text read where TeX set it** (`instrument/instrument.ts` statedInkOf, after the tail pass; round fb9,
+  2026-12-12): a paper's macro whose text TeX states, the probe's (PieceClass.text) or the ask's (PieceClass.told), and to
+  which neither the ownership nor a reading after it (the split at an opening point alone, the unmarked pieces, the tail past
+  the end point) gave a glyph, was drawn as that text while what TeX set for it stayed where it was: painted beside the
+  translation (a table's row head set before its cell's start point, 2608.00985v1 p5 and p6; a caption's leading macro whose
+  glyphs the ownership left its unit's element role naming no piece, 2608.08880v1 p7), or another unit's ink said twice
+  (2608.06701v1 p6, `Comparison Against \sage`, its "SAGE" the next paragraph's run-in label). It is read by that text, from
+  its own opening point (with none, from its unit's mark before it on its side: past its unit's last text, the nearest point
+  of a piece between, else the end point; from the piece the start point stands before on, the nearest point of a piece
+  between, else the start point; set before the start point, which the marking passes over a unit's head for, the stream's
+  point before it) to the stream's next point (a body's or a float's bracket, a point one reader reads alone and the unit's
+  own end point passed over). The first glyphs there that spell it (spelled: NFKC, case aside, white space out, a blank glyph
+  passed over; in that mark's region; before the start point, the last, nearest the unit's text), a run another element of
+  its unit already holds passed over:
+  - no unit's, or its unit's element role naming no piece: they are its ink, erased with the unit and drawn as the
+    translation sets the element;
+  - its unit's own text or label, or, none such there, its unit's own text spelling it elsewhere on that page (a title's
+    macro whose opening point TeX set past its text): it stays as it is, its text stated, its glyphs the unit's text's;
+  - another unit's, or nothing there spelling it: no text is stated for it, neither the probe's nor the ask's (the probe's
+    date where the document sets its own, 2608.07918v1 p1; a counter's value the probe gave where the glyphs are another
+    unit's name, 2608.10011v1 p27; a glyph the probe read as U+FFFC where TeX set U+20DD, 1609.02907v4 p8), and the element is
+    one whose ink was not found.
+
+  A piece its own closing point or its point after its group bounds (the ownership read what stands between), a piece with no
+  mark of its unit on its side (before the piece the start point stands before, its unit's text beginning before that point),
+  and every piece of a unit whose points TeX set more than once (which of its places a point names is not stated) stay as they
+  are. The ground: TeX sets a unit's pieces in the source's order and our marks are points in that order, so what it set for a
+  piece lies after the mark before it and before the next one; the text TeX states for the piece is spelled there, or TeX did
+  not set that text there. Wrong never, missing acceptable: a text TeX did not set where the element stands is not drawn, and
+  ink TeX set for the element is not left painted beside its translation. Not reached: a stated text whose glyphs are its
+  unit's own label (a proof's "Proof." stated by its macro, drawn beside the label kept, 2608.02496v1 p4); a piece with no mark
+  of its unit to read from (two cells of 2608.03928v2 p18); the ask's text without its spaces (its listing writes none for a
+  glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
+  ending with a macro the body defines stay the original's.
 
 Held by the TeX gate's cases (`lab/pdf/spikes/ask-cases.mjs`, both years, the four engines, on the loop's first pass: the
 `.bbl`, the `.aux` and the `.toc` byte for byte without the asks, as many errors outside the asks, each answer as the use sets
