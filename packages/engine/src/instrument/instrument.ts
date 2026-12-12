@@ -1802,13 +1802,21 @@ export function statedInkOf(
     if (role === ROLE.element) return (t ? t[1] : O!.piece[j]!) < 0 ? 'free' : 'el'
     return role === ROLE.text ? 'text' : role === ROLE.label ? 'label' : 'other'
   }
-  /** the runs of inked glyphs of page p from g0 up to g1 that each spell `want` from its first character (spelledRun), in the
-   *  stream's order, none overlapping: in region r, or each in the region of its first glyph */
-  const runsOf = (p: number, g0: number, g1: number, want: string, r?: number): number[][] => {
+  /** the runs of inked glyphs of page p from g0 up to g1 that each spell `want` from its first character (spelledRun), none
+   *  overlapping: in region r, or each in the region of its first glyph. In the stream's order, the first found first; or
+   *  (`back`) from g1 back, the last run that ends before g1 first, then the last that ends before that one */
+  const runsOf = (p: number, g0: number, g1: number, want: string, r?: number, back = false): number[][] => {
     const pg = pages[p]!,
       R = regionOf(p),
       out: number[][] = []
-    for (let j = g0; j < g1; j++) {
+    for (let j = g1 - 1, end = g1; back && j >= g0; j--) {
+      if ((r !== undefined && R.glyph[j] !== r) || !inked(pg.glyphs[j])) continue
+      const run = spelledRun(pages, regionOf, { p, g: j, q: 0, r: r ?? R.glyph[j] }, end, want, () => true)
+      if (!run) continue
+      out.push(run)
+      end = j
+    }
+    for (let j = g0; !back && j < g1; j++) {
       if ((r !== undefined && R.glyph[j] !== r) || !inked(pg.glyphs[j])) continue
       const run = spelledRun(pages, regionOf, { p, g: j, q: 0, r: r ?? R.glyph[j] }, g1, want, () => true)
       if (!run) continue
@@ -1895,8 +1903,7 @@ export function statedInkOf(
     let bound = Number.POSITIVE_INFINITY
     for (const { k, want, w } of [...reads.filter((x) => x.w.last).reverse(), ...reads.filter((x) => !x.w.last)]) {
       const p = w.from.p
-      const runs = runsOf(p, w.from.g, w.last ? Math.min(w.stop, bound) : w.stop, want, w.from.r)
-      if (w.last) runs.reverse()
+      const runs = runsOf(p, w.from.g, w.last ? Math.min(w.stop, bound) : w.stop, want, w.from.r, w.last)
       const run = runs.find((r) => !r.every((j) => whose(u, p, j) === 'el'))
       const who = new Set(run?.map((j) => whose(u, p, j)))
       if (run && [...who].every((x) => x === 'free')) {

@@ -893,6 +893,23 @@ describe('a paper’s macro whose text TeX states and whose ink no reading found
       ],
       unstated: [],
     })
+    // (a text that overlaps itself: the last run is read from the start point back, "AAA" the last three of "AAAA")
+    const twin = {
+      kind: 'cell',
+      pieces: [ph('\\one'), ph('\\three'), text(' (ours)')],
+      classes: [
+        ['0', { cls: 'umacro', unknown: true, text: 'A' }],
+        ['1', { cls: 'umacro', unknown: true, text: 'AAA' }],
+      ],
+    } satisfies Case
+    const same = { glyphs: glyphs('NameAAAA(ours)'), points: [pt('t11s', 0), pt('t11e', 4), pt('t12s', 8), pt('t12e', 14)] }
+    expect(run(same, [...fill(4, 'u11'), ...fill(4, null), ...fill(6, 'u12')], { 12: twin }, outside)).toEqual({
+      ink: [
+        { unit: 12, piece: '0', page: 0, glyphs: [4], role: 2 },
+        { unit: 12, piece: '1', page: 0, glyphs: [5, 6, 7], role: 2 },
+      ],
+      unstated: [],
+    })
   })
   it('concludes nothing where no point of the page ends its reading and its unit’s ink runs on to a later page', () => {
     // (a paragraph over two pages, its text macro set on the second as the unit's text: the first page spells it nowhere, and the
