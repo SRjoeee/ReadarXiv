@@ -18,7 +18,12 @@ const E = ROLE.element
 const text = (s: string) => ({ t: 'text' as const, s })
 const el = (id: string, src: string, kind = 'math') => ({ t: 'el' as const, id, kind, src })
 /** an instrument whose B lines each give their glyphs one owner, `lines[line]` its [unit, role, piece], and each box one */
-const ownedBy = (B: Doc, units: InstrumentUnit[], lines: [number, number, number][], boxes: [number, number, number][]): Instrument => ({
+const ownedBy = (
+  B: Doc,
+  units: InstrumentUnit[],
+  lines: [number, number, number][],
+  boxes: [number, number, number][],
+): Instrument => ({
   ink: B,
   units,
   glyphs: B.pages.map((pg) => {
@@ -67,7 +72,14 @@ const captionLine = (el: string) => [
   { text: 'Overall Procedure of ', x: 72, y: 700 },
   { text: el, x: 204, y: 700 },
 ]
-const rule = (x0: number, x1: number, y: number): [number, number, number, number, number, number] => [99, 0, x0, y, x1, y + 0.4]
+const rule = (x0: number, x1: number, y: number): [number, number, number, number, number, number] => [
+  99,
+  0,
+  x0,
+  y,
+  x1,
+  y + 0.4,
+]
 
 describe('a box is an element’s ink only where it brings no other ink into its picture', () => {
   it('leaves out a rule as wide as the column under its line: the element’s ink is its glyphs alone, the rule in no group', () => {
