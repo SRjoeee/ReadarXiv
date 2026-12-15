@@ -12536,8 +12536,9 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   before its characters, from the syllable's start to its end and a quarter point past each (`\setuloverlap`), and a space's
   as leaders as wide as the space, filled rules of 0.43 pt at 3.01 pt under the baseline (`\ul`) or 2.15 pt over it (`\st`)
   at ten points, each piece meeting the next, the run from the first glyph to the last; a soul call another's text abuts is
-  an element (§18.51), so a run never meets another's. Their `\setul` of a thicker rule is no thin rule of the line's: it is
-  read as `\hl`'s ground is (§18.128). A table cell's group: none (a rule under its
+  an element (§18.51), so a run never meets another's. A `\setul` that makes the rule thicker than a rule of the line's
+  (`RULE_EM`) is no line of this statement: it is read as `\hl`'s ground is where it crosses the line's ink, and not read
+  where it lies wholly under it (§18.128). A table cell's group: none (a rule under its
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
@@ -12693,7 +12694,34 @@ set it, over other translated words.
   `cropOfBox`) wider than TeX's.
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
-  page's background are never claimed).
+  page's background are never claimed). soul's ground is the one exception, below: there what is seen and not stated is
+  erased, never left under translated words.
+- **soul's ground** (round fb10, 2026-12-15; `locate/group-boxes.ts` `groupGroundsOf`, `SOUL_GROUNDS`, from `geometry.ts`
+  `groupBoxes` after `groupBoxesOf`, for a group of soul's `\hl`, `\ul`, `\st` whose box that reading did not state). A soul
+  call soul sets itself is a group of its unit (§18.51), and soul paints its ground a syllable at a time (soul-ori.sty v3.1,
+  `\SOUL@ulunderline`: before each syllable, leaders of a rule from `\SOUL@uldp` under the baseline to `\SOUL@ulht` over it,
+  as wide as the syllable and `\setuloverlap` past either end, the syllable boxed after it; `\SOUL@uleveryspace`: under each
+  space between its words, one as wide as the space; a hyphen where it breaks a word, its own; `\hl`'s, `\setul{}{2.5ex}`:
+  0.75 ex under the baseline to 1.75 ex over it). No glyph holds a space's piece and the unit's text claims none (each thicker
+  than a rule, `lineRulesOf`), so before, the ground of a group would have stood where TeX set it, under other translated
+  words. Its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its
+  last there, filled in a known colour (opaque), no member's, thicker than a rule of the line's (a thin one is the group's line,
+  §18.126, and the text's: soul's `\ul` and `\st`), across the line's extent and its ink's band, holding no glyph of the page
+  outside the group (the next group's ground, `\hl{a} \hl{b}`, is its own), not the page's background. **Stated** as a fill of
+  the group's box (`SpanAt.box`: `left` and `right` 0, no frame, `up` and `down` from the baseline, `pad` its room over and
+  under the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last,
+  of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece
+  holding a glyph is a seen frame, `frames.ts`); and the group is no part of a word (§18.126's reading). The typesetter draws
+  it as any group's fill (`boxRuns`: one box a laid line, white space at either end aside, under the text), so a group over
+  several lines has its ground on each, as TeX set it. **Claimed** with the unit's text wherever some piece holding a glyph
+  is seen, stated or not: a seen ground the reading cannot state (a run broken or of two colours, a band that moves between
+  lines, a group a letter abuts) is erased with the words it stood under, its decoration not drawn; missing, never wrong. A
+  ground no reader sees (2509.02920v1's white `\hl` on the white page) states nothing and is claimed by nobody: the page
+  showed nothing there. Not reached (the call one element, §18.51, its ground its element's ink as before, §18.51's first
+  part): a call in a table's cell, a call glued to a word's character or another call. Not read: a group of a member TeX set
+  turned or of a figure text (`groupBoxes` reads none there); a piece painted translucent (no colour, `paintsOf`); a
+  `\setul` rule thick enough to be no rule of the line's and lying wholly under the line's ink, which holds no glyph and so
+  cannot be told seen (none of the lab's 66 papers that load soul calls `\setul`).
 - **Its room**: a claimed box is the member's own ink (`facts-pass.ts` `readRoom`: `mine`), so its own side room is read past
   it as past its glyphs (2608.12333v1 pages 1, 2, 6 and 7: its members' side runs at the boxed lines are gone); to another
   member it is still foreign ink, as every member's ink is; it is no longer ink that stays on a translated page (`staysOn`
