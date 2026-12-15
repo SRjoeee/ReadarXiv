@@ -12325,6 +12325,26 @@ Rules of the marked compile, each read off TeX's own definition or TeX's own ans
 - **A piece first in a box of its own** (`\mbox{\texttt{…}}`, `\mbox{\cite[…]{…}}`) has its opening point: `\axtpma` sets
   nothing on an empty list only outside a box (`\ifinner`), where the list is the paragraph TeX resumes after a display, as
   `\axthpk` already read it (LAYOUT_TEX `\axt@pmb`).
+- **No mark of ours stands bare in a soul group's argument** (round fb10, 2026-12-15; `marks/marks.ts` `layoutMarking`,
+  `source/latex-front.ts` `patch`, `soulGroups`; the group §18.51's, stated on its open piece, `soulOpen`). soul expands its
+  argument and then scans it token by token (soul-ori.sty v3.1, `\SOUL@expand`, `\SOUL@scan`): a command its table does not
+  hold is put into the word apart from its argument, so a mark there (`\axtpmm{p1.3a}`) is taken apart from its name and the
+  compile breaks, no PDF. But soul never scans a box: it sets a formula `$…$` as `\hbox{$…$}` (`\SOUL@addmath`) and an
+  `\mbox{…}` as the same box (`\SOUL@addprotect`). So a piece standing in the argument outside every `\mbox` and `\hbox` of it
+  (a face command of soul's table as bare as the call, its argument scanned too) has its two marks inside an `\mbox` written
+  round it, `\hl{alpha \mbox{\axtpmm{p1.3a}$x$\axtpm{p1.3b}} words}`: the box round the formula is the one soul makes of it, so
+  TeX sets what it set before. A piece inside an `\mbox` or `\hbox` of the argument keeps its marks as anywhere, inside the
+  box. The unit's own marks stand outside the call: a start that falls inside a soul group goes before its outermost group's
+  open, `\leavevmode` with it, and an end after its close (`\axtlines{1}\leavevmode\axtmark{1s}\hl{A whole paragraph.}
+  \axtend{1e}`); the line probe goes where the unit begins, past leading white space alone, never inside a group. No carrier
+  (`\axtpmd`) stands in it: the call sets its ground or line before its first syllable, so nothing after it is first in the
+  paragraph TeX resumes after a display. A closing mark the probe would move past the punctuation after its piece stays in
+  the box with it: moved, it would stand bare after the box. That nothing else of ours can stand bare there holds by
+  construction (the source reader admits only text, ties, formulas, boxes and the faces of soul's table there, each a piece
+  read by the walk itself), and a test walks every soul call of the marked files for a mark outside every box of its argument
+  (`tests/marks/soul-marks.test.ts`). No mark's TeX moved: LAYOUT_TEX and MARK_DEF are as they were. The form holds under
+  pdfLaTeX, XeLaTeX, LuaLaTeX and latex, with hyperref and without, in both pinned years (`lab/pdf/spikes/layout-marks-cases.mjs`'s
+  soul documents: every text item stays where the unmarked compile set it).
 - **A pended opening mark begins the paragraph its piece begins.** In vertical mode `\axtpma` and `\axtpmm` look at the token after
   them (`\futurelet`): a letter, another character or a math shift, which TeX answers by beginning a paragraph, begins it first
   (`\leavevmode`) and the point is set before the piece's first glyph (a formula first on a centred line after its `\\`, both

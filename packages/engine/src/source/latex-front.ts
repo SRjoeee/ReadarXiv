@@ -10610,6 +10610,27 @@ export function startOf(pieces: readonly SourcePiece<WalkFile>[], cell = false):
   return box >= 0 ? [box, -1] : [at, cut]
 }
 
+/** the outermost soul groups of a unit's pieces (soulOpen), each [its open's index, its close's]: the ranges no mark of the
+ *  unit's own may stand inside (patch) */
+function soulGroups(pieces: readonly SourcePiece<WalkFile>[]): [number, number][] {
+  const out: [number, number][] = [],
+    open: number[] = []
+  let outer = -1
+  for (let k = 0; k < pieces.length; k++) {
+    const p = pieces[k]!
+    if (p.t === 'open') {
+      if (outer < 0 && soulOpen(p)) outer = open.length
+      open.push(k)
+    } else if (p.t === 'close') {
+      const o = open.pop()
+      if (o !== undefined && open.length === outer) {
+        out.push([o, k])
+        outer = -1
+      }
+    }
+  }
+  return out
+}
 /** a \\multicolumn's open piece: its content is the entry's own (its \\omit replaced the template), no group of a box */
 const MULTICOLUMN = /^\\multicolumn(?![A-Za-z@])/
 /** the open piece a cell's start mark goes before, by index, where the head's start (`at`) stands inside the box that holds the
@@ -10834,6 +10855,16 @@ export function patch(
       startCut = pieces[startAt]?.t === 'text' ? /^[ \t\r\n]*/.exec(pieces[startAt]!.s!)![0].length : -1
       endAt = pieces.findLastIndex(inside)
       endAfter = endAt >= 0 && pieces[endAt]!.t !== 'text'
+    }
+    // (no mark of the unit's own in a soul group's argument (soulOpen), which soul scans token by token: a start that falls
+    // inside one goes before its outermost group's open, \\leavevmode with it, and an end after its close)
+    if (m) {
+      const souls = soulGroups(pieces)
+      const around = (k: number) => souls.find(([o, c]) => o < k && k < c)
+      const head = startAt >= 0 ? around(startAt) : undefined
+      if (head) [startAt, startCut] = [head[0], -1]
+      const tail = endAt >= 0 ? around(endAt) : undefined
+      if (tail) [endAt, endAfter] = [tail[1], true]
     }
     // what acts on the unit's paragraph as a whole — its leading, its line probe — goes where the unit begins, outside
     // every group: inside a run-in label's (\\textbf{Label.}, a paper's \\nosection{…}), where the mark goes, an

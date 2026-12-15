@@ -26,7 +26,8 @@
 //                                                                  superscript or a box glued to a word, a
 //                                                                  display group and a display at a page's foot; ONLY=runin:
 //                                                                  the run-in leads' stream case, F; ONLY=dvi: the DVI
-//                                                                  cases alone, every document under latex)
+//                                                                  cases alone, every document under latex; ONLY=soul:
+//                                                                  soul's groups alone, marked by the rebuilt engine)
 // NATIVE_TEX=1 compiles with this machine's TeX Live in place of Docker's (lab/pdf/spikes/native-tex/: its NATIVE_TEX_BIN,
 // NATIVE_TEXMFLOCAL and NATIVE_TEXMFVAR), the jobs one after another as in the container; a compile so is not the image's
 // package versions byte for byte
@@ -43,7 +44,8 @@ import { OWNED, OWNED_HOW } from '../../../src/pdf-reader/engine/layout/stream.m
 import { boxDiff, pageBoxes } from './layout-marks-compare.mjs'
 import { openPaper, originalFiles, probeFiles } from '../../../src/pdf-reader/engine/pipeline/live.mjs'
 import { checkCompileImage, COMPILE_IMAGE, PLATFORM } from './compile-image.mjs'
-import { carrySamples, readDisplayProbe } from '../../../packages/engine/src/marks/marks.ts'
+import { carrySamples, completeCalled, MARK_CLASSES as REBUILT_CLASSES, probeSamples as rebuiltSamples, readDisplayProbe, readInkAnswers, readMarkProbe as rebuiltSwitches } from '../../../packages/engine/src/marks/marks.ts'
+import { openPaper as openRebuilt, originalFiles as rebuiltFiles, probeFiles as rebuiltProbe } from '../../../packages/engine/src/compile/live.ts'
 
 // (the image of the pin or COMPILE_IMAGE, here as the compile cache keys name it)
 await checkCompileImage()
@@ -64,6 +66,8 @@ const WRAPPERS_ONLY = process.env.ONLY === 'wrappers'
 const LOST_ONLY = process.env.ONLY === 'lost'
 /** the DVI cases alone: every document under latex */
 const DVI_ONLY = process.env.ONLY === 'dvi'
+/** soul's groups alone (SOUL) */
+const SOUL_ONLY = process.env.ONLY === 'soul'
 /** this machine's TeX Live in place of Docker's */
 const NATIVE = process.env.NATIVE_TEX === '1'
 const dir = mkdtempSync(join(tmpdir(), 'layout-marks-cases-'))
@@ -222,6 +226,43 @@ const STAY = {
 \makeatother`, `\\twocolumn[\\icmltitle{The Title of a Paper in a Style of Its Own}]\n${Array.from({ length: 8 }, () => prose(30, () => '')).join('\n\n')}`),
 }
 
+/**
+ * soul's groups (docs/PDF-READER.md §18.51, §18.123): a call of \\hl, \\ul or \\st whose argument soul sets itself is a text group
+ * of its unit, and the rebuilt engine (packages/engine) marks it: a formula's two marks inside an \\mbox written round it, a
+ * piece inside an \\mbox or \\hbox of the argument marked inside the box, the unit's own marks outside the call. Each document
+ * under pdfLaTeX, XeLaTeX and LuaLaTeX (latex added), with hyperref and without; three compiles each: the paper as it stands,
+ * v0 (its unit marks) and v1 (every mark): no error in any, every text item of v1 where the paper's own compile and v0 set it,
+ * no mark of ours bare in a soul argument, every boxed formula's two points set. ONLY=soul: these alone
+ */
+const SOUL_PRE = '\\usepackage{xcolor}\\usepackage{soul}'
+/** the formulas a soul call's prose holds at every place of a line, glued to its words and not */
+const soulProse = (n, put) => prose(n, i => [` $x_{${i}}$`, ' $y$ and', ` ($z_{${i}}$)`, ` $k$th`, ' -$q$ then', ''][i % 6] + put(i))
+const SOUL = {
+  'soul: a ground, an underline and a stroke over lines, formulas at every place': doc(SOUL_PRE, [
+    `${prose(6, () => '')} \\hl{${soulProse(40, () => '')}} ${prose(6, () => '')}`,
+    `${prose(4, () => '')} \\ul{${soulProse(24, () => '')}} and \\st{${soulProse(18, () => '')}}.`,
+    `\\hl{${prose(20, () => '')} a call that is the paragraph's whole text.}`,
+    `\\hl{$x$ opens the call} and ${prose(10, () => '')} \\hl{the call ends with $y$}`,
+  ].join('\n\n')),
+  'soul: boxed citations and references, faces, accents, ties': doc(SOUL_PRE, [
+    `\\section{Method}\\label{s}\n${prose(4, () => '')} \\hl{${prose(30, i => [' \\mbox{\\cite{a}}', '~\\mbox{\\cite{b}}.', ' see \\mbox{\\ref{s}} and', ' \\mbox{\\cite{a,b}},'][i % 4])}} ${prose(4, () => '')}`,
+    `${prose(4, () => '')} \\hl{${prose(10, () => '')} \\textbf{bold ${prose(6, () => '')} $w$ words} and \\emph{one $v$ two ${prose(4, () => '')}} caf\\'e na\\"ive 50\\% R\\&D ${prose(6, () => '')}} ${prose(4, () => '')}`,
+    `${prose(4, () => '')}~\\hl{${prose(8, () => '')}}, (\\ul{${prose(6, () => '')}}) and \\st{\\hbox{$a+b$} ${prose(6, () => '')}}.`,
+    BIB,
+  ].join('\n\n')),
+  // (no call here holds what soul cannot set itself, a bare \cite, nor stands in a heading's title that hyperref makes a
+  // bookmark of, which cannot take soul's: the paper's own compile stops there, so no paper on arXiv holds one; the heading's
+  // short title is the bookmark's and the contents')
+  'soul: calls that stay one element, and calls in a note, a caption, a list and a heading': doc(SOUL_PRE, [
+    `\\section[A heading with words]{A heading \\hl{with $k$ words}}\n${prose(4, () => '')} \\hl{guitar}s and \\hl{high}\\hl{lighted} words, \\hl{$k$} alone, \\hl{alpha {grouped} words}, \\hl{alpha \\\\ broken words}, \\so{spaced} ${prose(6, () => '')}.`,
+    `${prose(6, () => '')}\\footnote{A note \\hl{with $n$ words} in it.} ${prose(6, () => '')}`,
+    `\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{A caption \\hl{with $c$ words} in it.}\\end{figure}`,
+    `\\begin{itemize}\n\\item \\hl{An item of $i$ words.}\n\\item ${prose(4, () => '')} \\ul{under $u$ words} ${prose(4, () => '')}\n\\end{itemize}`,
+    `${prose(5, () => '')} gives\n\\[ a = b \\]\n\\hl{$x$ first after a display} holds ${prose(5, () => '')}`,
+    BIB,
+  ].join('\n\n')),
+}
+
 // ---------------------------------------------------------------- compiling
 /** each job in its own directory, all in one container: `passes` runs of `engine`, the terminal kept. XeLaTeX's own run
  *  calls xdvipdfmx quiet (-q), which then says nothing of a destination set twice: the two steps here, as the TeX page
@@ -242,23 +283,39 @@ function compileAll(jobs) {
   try { execFileSync('docker', ['run', ...PLATFORM, '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', COMPILE_IMAGE, 'sh', 'run.sh'], { stdio: 'ignore', timeout: 1_800_000 }) } catch {}
 }
 const jobs = [], queued = []
-/** the source as v0 and v1 of a job, queued: written once the mark probes have answered (prepare) */
-function queue(name, src, { engine = 'pdflatex', passes = 2, variants = ['v0', 'v1'], own = true, trace = false, files = {} } = {}) {
+/** the source as v0 and v1 of a job, queued: written once the mark probes have answered (prepare). `rebuilt`: read, probed and
+ *  marked by the rebuilt engine (packages/engine), not today's; `plain` among its variants, the paper's own files alone */
+function queue(name, src, { engine = 'pdflatex', passes = 2, variants = ['v0', 'v1'], own = true, trace = false, files = {}, rebuilt = false } = {}) {
   // (a latex paper says so in its 00README, as arXiv writes it: the marks are then the DVI marks)
   if (engine === 'latex') files = { ...files, '00README.json': JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'main.tex' }], process: { compiler: 'latex' } }) }
   const all = new Map([['main.tex', new TextEncoder().encode(src)], ...Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)])])
-  const paper = openPaper(all)
-  if ((STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
-  queued.push({ name, paper, engine, passes, variants, own, trace, files: all })
+  const paper = rebuilt ? openRebuilt(all) : openPaper(all)
+  if ((SOUL_ONLY && !name.startsWith('soul-')) || (STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
+  queued.push({ name, paper, engine, passes, variants, own, trace, files: all, rebuilt })
   return paper
 }
 /** v1 with the paper's own switch as the run gets it: the mark probe compiled first, one pass in the paper's engine (the
  *  font probe's compile, `marks`), its answers read; then every job's files written */
 function prepare() {
   const probes = queued.filter(q => q.own && q.variants.includes('v1'))
-  for (const q of probes) { const d = join(dir, `${q.name}-probe`); mkdirSync(d, { recursive: true }); for (const [path, bytes] of q.files) writeFileSync(join(d, path), bytes); for (const [path, bytes] of probeFiles(q.paper, { marks: true })) writeFileSync(join(d, path), bytes) }
+  for (const q of probes) { const d = join(dir, `${q.name}-probe`); mkdirSync(d, { recursive: true }); for (const [path, bytes] of q.files) writeFileSync(join(d, path), bytes); for (const [path, bytes] of (q.rebuilt ? rebuiltProbe : probeFiles)(q.paper, { marks: true })) writeFileSync(join(d, path), bytes) }
   compileAll(probes.map(q => ({ name: `${q.name}-probe`, engine: q.engine === 'xelatex' ? 'xelatex -no-pdf' : q.engine, passes: 1, probe: true })))
   for (const q of queued) {
+    if (q.rebuilt) {
+      // (the rebuilt engine's probe read as its prepare reads it, compile/paper.ts: the switches, the macros of no ink and those
+      // whose box begins apart, the pieces a carrier stands before, the macros that read nothing past their arguments)
+      const log = lastTexLog(read(`${q.name}-probe`, 'log', 'latin1') ?? '')
+      const { inkless, apart } = readInkAnswers(log, q.paper.units)
+      const marked = { lines: true, layout: REBUILT_CLASSES, switches: rebuiltSwitches(log, rebuiltSamples(q.paper.units, q.paper.project.complete)), inkless, complete: completeCalled(q.paper.units, q.paper.project.complete), apart, quiet: readDisplayProbe(log, carrySamples(q.paper.units)) }
+      for (const v of q.variants) {
+        const d = join(dir, `${q.name}-${v}`)
+        mkdirSync(d, { recursive: true })
+        for (const [path, bytes] of q.files) writeFileSync(join(d, path), bytes)
+        if (v !== 'plain') for (const [path, bytes] of rebuiltFiles(q.paper, v === 'v0' ? { lines: true, transcode: false } : marked)) writeFileSync(join(d, path), bytes)
+        jobs.push({ name: `${q.name}-${v}`, engine: q.engine, passes: q.passes, trace: q.trace })
+      }
+      continue
+    }
     const switches = q.own ? readMarkProbe(read(`${q.name}-probe`, 'log', 'latin1') ?? '', probeSamples(q.paper.units)) : null
     q.switches = switches
     // (the display probe's answers, as the run reads them: the pieces a carrier may stand before, marks.ts carrySamples)
@@ -365,6 +422,11 @@ for (const [name, src, engine] of stays) {
   queue(stayKey(name, engine), src, { engine })
   queue(`${stayKey(name, engine)}-hyperref`, src.replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}'), { engine })
 }
+/** each document of SOUL under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
+const souls = Object.keys(SOUL).flatMap(name => [...ENGINES3, 'latex'].flatMap(engine => [false, true].map(hyper => [name, engine, hyper])))
+const soulKey = (name, engine, hyper) => `soul-${Object.keys(SOUL).indexOf(name)}-${engine}${hyper ? '-hyperref' : ''}`
+for (const [name, engine, hyper] of souls)
+  queue(soulKey(name, engine, hyper), hyper ? SOUL[name].replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}') : SOUL[name], { engine, variants: ['plain', 'v0', 'v1'], rebuilt: true })
 // a caption in the list of figures: the list alone on its page, the figure on the next
 const lofPaper = queue('lof', doc('', `\\listoffigures\n\\clearpage\n${prose(10, () => '')}\n\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{\\textit{Zebra} caption text.}\\end{figure}\n${prose(10, () => '')}`), { passes: 3 })
 // headings in the contents and in the running heads, the contents alone on the first page
@@ -778,6 +840,66 @@ for (const [name, src] of Object.entries(TRACED)) queue(traceKey(name), `${TRACE
 prepare()
 console.log(`compiling ${jobs.length} documents in ${dir}, after ${queued.filter(q => q.own && q.variants.includes('v1')).length} mark probes`)
 compileAll(jobs)
+
+// ---------------------------------------------------------------- soul's groups (SOUL)
+/** the end of a brace group that opens at `i` (its `{`), -1 where it does not close; a control symbol's character is no brace */
+const groupEnd = (s, i) => {
+  let depth = 0
+  for (let k = i; k < s.length; k++) {
+    if (s[k] === '\\') { k++; continue }
+    if (s[k] === '%') { while (k < s.length && s[k] !== '\n') k++; continue }
+    if (s[k] === '{') depth++
+    else if (s[k] === '}' && --depth === 0) return k
+  }
+  return -1
+}
+/** every soul call of a marked file holding a mark of ours (a control word beginning `\\axt`) outside every \\mbox{…} and
+ *  \\hbox{…} of its argument, which soul never scans: each call's source */
+const bareSoulMarks = text => {
+  const out = []
+  for (const m of text.matchAll(/\\(?:text)?(?:hl|ul|st)(?![A-Za-z@])\s*\{/g)) {
+    const open = m.index + m[0].length - 1, end = groupEnd(text, open)
+    if (end < 0) continue
+    const arg = text.slice(open + 1, end)
+    let bare = false
+    for (let k = 0; k < arg.length; k++) {
+      const box = /^\\[mh]box\s*\{/.exec(arg.slice(k))
+      if (box) { const e = groupEnd(arg, k + box[0].length - 1); if (e > 0) { k = e; continue } }
+      if (arg[k] === '\\') { const name = /^\\([A-Za-z@]+|.)/.exec(arg.slice(k))[1]; if (name.startsWith('axt')) bare = true; k += name.length }
+    }
+    if (bare) out.push(text.slice(m.index, end + 1))
+  }
+  return out
+}
+for (const [name, engine, hyper] of SOUL_ONLY || !(STREAM_ONLY || NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY || LOST_ONLY || DVI_ONLY) ? souls : []) {
+  const key = soulKey(name, engine, hyper), label = `${name} (${engine}${hyper ? ', with hyperref' : ''})`
+  const [p, a, b] = [await pdfOf(`${key}-plain`), await pdfOf(`${key}-v0`), await pdfOf(`${key}-v1`)]
+  if (!p || !a || !b) { check(`${label}: a PDF of the paper, v0 and v1`, false, JSON.stringify({ plain: !!p, v0: !!a, v1: !!b })); continue }
+  const errors = ['plain', 'v0', 'v1'].flatMap(v => errorsOf(`${key}-${v}`).map(e => `${v}: ${e}`))
+  check(`${label}: no error in the paper's compile, v0 or v1`, !errors.length, JSON.stringify(errors.slice(0, 4)))
+  if (engine === 'latex') {
+    // (under latex what TeX set is its DVI, every character and rule to the sp)
+    const dp = dviMoved(dviOf(`${key}-plain`), dviOf(`${key}-v1`)), d0 = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`))
+    check(`${label}: TeX's DVI of v1 the paper's and v0's`, !dp.length && !d0.length, JSON.stringify({ paper: dp.slice(0, 4), v0: d0.slice(0, 4) }))
+  } else {
+    const mp = moved(p, b), m0 = moved(a, b)
+    check(`${label}: every text item of v1 where the paper and v0 set it`, !mp.length && !m0.length, JSON.stringify({ paper: mp.slice(0, 4), v0: m0.slice(0, 4) }))
+  }
+  const logA = readLog(`${key}-v0`), logB = readLog(`${key}-v1`)
+  check(`${label}: the log the run reads and LaTeX's warnings unchanged`, JSON.stringify(logA) === JSON.stringify(logB), JSON.stringify(logB.filter(l => !logA.includes(l)).slice(0, 4)))
+  // (the marking engaged: formulas of soul's arguments boxed with their marks; each mark written there set as a point)
+  const tex = read(`${key}-v1`, 'tex', 'latin1') ?? '', bare = bareSoulMarks(tex)
+  const boxed = new Set([...tex.matchAll(/\\mbox\{\\axtpmm\{(p\d+\.\d+)a\}/g)].map(x => x[1]))
+  const written = [...tex.matchAll(/\\axtpmm?\{(p\d+\.\d+)([ab])\}/g)].filter(x => boxed.has(x[1])).map(x => x[1] + x[2])
+  const unset = written.filter(n => !b.dests.has(n))
+  check(`${label}: no mark of ours bare in a soul argument; every boxed formula's points set`, !bare.length && boxed.size > 0 && !unset.length, JSON.stringify({ bare: bare.slice(0, 2), boxed: boxed.size, written: written.length, unset: unset.slice(0, 6) }))
+  console.log(`note ${label}: ${boxed.size} boxed formulas, ${written.length} of their points written, ${written.length - unset.length} set; ${[...b.dests.keys()].length} points in all`)
+}
+if (SOUL_ONLY) {
+  if (!process.env.KEEP) rmSync(dir, { recursive: true, force: true })
+  console.log(failed ? `${failed} failed` : 'all ok')
+  process.exit(failed ? 1 : 0)
+}
 
 // ---------------------------------------------------------------- the checks
 if (!STREAM_ONLY && !NAMES_ONLY && !UNMARK_ONLY && !LOST_ONLY && !DVI_ONLY) {
