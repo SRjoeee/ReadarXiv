@@ -47,7 +47,7 @@ describe('a call of soul’s whose argument soul sets as text or as a box: a gro
   it('each of the six commands, round words of the paragraph', () => {
     for (const cmd of ['hl', 'ul', 'st', 'texthl', 'textul', 'textst']) {
       const u = group(`We read \\${cmd}{alpha words} here.`, 'alpha words', `\\${cmd}{`)
-      expect(plain(u)).toBe('We read alpha words here.\n')
+      expect(plain(u)).toBe('We read alpha words here.')
     }
   })
   it('a call that is its paragraph’s whole text: a unit of its own, its text the argument’s', () => {

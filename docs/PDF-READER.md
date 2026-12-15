@@ -7555,6 +7555,29 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   stand right before `\ctk{…}`, which sets `[#1]` (its brackets no source text writes) while the front end reads it as a group
   of its argument alone; own.mjs read the bracket into the highlight before it, and this reading, spelling the text after it,
   meets the bracket first and claims nothing.
+- **A call soul sets itself is a group of its unit** (the lead's rulings of round fb10, 2026-12-15; `source/latex-front.ts`
+  `SOUL_TEXT`, `soulSets`, `soulRead`). As one element, a call of soul's stayed English inside a translated paragraph whatever
+  it held: 2509.02920v1 marks its revision with 93 `\hl` calls, 2201.11903v6 has 89, about 2,000 words. A call of `\hl`, `\ul`
+  or `\st` (or `\texthl`, `\textul`, `\textst`, of which soul.sty makes the three copies) is now a text group of its unit, as
+  ulem's `\uline` is, where all of these hold. The paper loads soul (`soul`, `soulutf8`, which loads it, or a binding that
+  requires it) and does not define the name itself. The argument holds only what soul's scan sets itself, as text or as a box
+  (soul-ori.sty v3.1 of 2023-06-14, `\SOUL@scan` and its table `\SOUL@cmds`, the same bytes in both pinned years): characters,
+  spaces, ties and a line's end that ends no paragraph; a formula `$…$` (`\SOUL@addmath`, set as an `\hbox`); an `\mbox{…}` or
+  `\hbox{…}`, anything inside it (`\SOUL@addprotect`, the same box); a face command of the table that the reader reads as a
+  group anywhere (`TEXT_FONT`: `\textbf`, `\emph` and the rest; not `\texttt`, nor `\MakeUppercase`, which the reader reads as
+  elements), round an argument of the same; an accent of the table with its letter; `\%`, `\&`, `\#`, the characters latex.ltx
+  gives those control symbols. Each is read as the reader reads it anywhere: a dry run of the walk over the argument makes
+  nothing else (an accent whose letter it keeps a placeholder refuses the group). No name in it is one the paper registers with
+  soul (`\soulregister`, `\soulaccent`, `\soulfont`: soul then sets it otherwise than its table says) or defines itself. The
+  call stands in no table cell, and no word's character (a letter, a digit, a character of more than one byte) or other call
+  is glued to it on either side: there the group's ground or line could not be read as the group's (§18.126, §18.128).
+  Anything else keeps the call one element, as before: a brace group (`\SOUL@addgroup` sets it whole), `\\`, a declaration,
+  `\footnote`, any other command, a soul call inside another; `\so` and `\caps`, which space the letters out; a paper's macro
+  round a soul call (`\hlyellow` above). That macro's call is a pair only through §18.129's `besideProse`, which refuses `\hl`
+  as a command the tables do not know; reading it as a pair would take a reading of its own (its colour declaration read as
+  setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
+  the macro's argument), which this round does not make. Measured over the lab's 764 source papers: 63 load soul; 17 macros
+  of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English.
 
 ### 18.52 A unit's end mark belongs to the end of its translation (2026-11-12)
 
@@ -12485,10 +12508,16 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
   part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
   translated characters stand for that part no reading tells); a member TeX set
-  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
-  soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
-  kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
-  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's group: none (a rule under its
+  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline` and the kernel's `\underbar`
+  are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element, kept the original's with its
+  ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a paper's macro, a rule over
+  the baseline, would be stated as a stroke through). soul.sty's `\ul` and `\st` are groups where soul sets their argument
+  itself (§18.51, round fb10), and their lines are read by this same statement: soul paints a syllable's piece of the rule
+  before its characters, from the syllable's start to its end and a quarter point past each (`\setuloverlap`), and a space's
+  as leaders as wide as the space, filled rules of 0.43 pt at 3.01 pt under the baseline (`\ul`) or 2.15 pt over it (`\st`)
+  at ten points, each piece meeting the next, the run from the first glyph to the last; a soul call another's text abuts is
+  an element (§18.51), so a run never meets another's. Their `\setul` of a thicker rule is no thin rule of the line's: it is
+  read as `\hl`'s ground is (§18.128). A table cell's group: none (a rule under its
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
