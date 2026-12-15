@@ -210,6 +210,20 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
       }
     }
   }
+  // (and a third: a call of soul's whose argument soul sets as it stands is a text group of its unit, PDF-READER §18.51, where
+  // the module before read one placeholder; this module's group is read back as that placeholder, its source the group's. The
+  // repository's fixtures hold one, highlights.tex's `\hl{lantern}`)
+  if ('value' in a) {
+    for (const u of a.value.units) {
+      const pieces = u.pieces as { t?: string; id?: number; src?: string; s?: string }[]
+      for (let k = 0; k < pieces.length; k++) {
+        if (!NOW.soulOpen(pieces[k])) continue
+        const end = pieces.findIndex((p, j) => j > k && p.t === 'close' && p.id === pieces[k]!.id)
+        if (end < 0) continue
+        pieces.splice(k, end - k + 1, { t: 'ph', src: pieces.slice(k, end + 1).map((p) => p.src ?? p.s ?? '').join('') })
+      }
+    }
+  }
   expect(a, label).toEqual(b)
   if (!('value' in a) || !('value' in b)) return
   const ua = a.value.units, ub = b.value.units

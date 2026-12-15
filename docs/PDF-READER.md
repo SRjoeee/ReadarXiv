@@ -7555,6 +7555,46 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   stand right before `\ctk{…}`, which sets `[#1]` (its brackets no source text writes) while the front end reads it as a group
   of its argument alone; own.mjs read the bracket into the highlight before it, and this reading, spelling the text after it,
   meets the bracket first and claims nothing.
+- **A call soul sets itself is a group of its unit** (the lead's rulings of round fb10, 2026-12-15; `source/latex-front.ts`
+  `SOUL_TEXT`, `soulSets`, `soulRead`). As one element, a call of soul's stayed English inside a translated paragraph whatever
+  it held: 2509.02920v1 marks its revision with 93 `\hl` calls. A call of `\hl`, `\ul`
+  or `\st` (or `\texthl`, `\textul`, `\textst`, of which soul.sty makes the three copies) is now a text group of its unit, as
+  ulem's `\uline` is, where all of these hold. The paper loads soul (`soul`, `soulutf8`, which loads it, or a binding that
+  requires it) and does not define the name itself. The argument holds only what soul's scan sets itself, as text or as a box
+  (soul-ori.sty v3.1 of 2023-06-14, `\SOUL@scan` and its table `\SOUL@cmds`, the same bytes in both pinned years): characters,
+  spaces, ties and a line's end that ends no paragraph; a formula `$…$` (`\SOUL@addmath`, set as an `\hbox`); an `\mbox{…}` or
+  `\hbox{…}`, anything inside it (`\SOUL@addprotect`, the same box); a face command of the table that the reader reads as a
+  group anywhere (`TEXT_FONT`: `\textbf`, `\emph` and the rest; not `\texttt`, nor `\MakeUppercase`, which the reader reads as
+  elements), round an argument of the same; an accent of the table with its letter; `\%`, `\&`, `\#`, the characters latex.ltx
+  gives those control symbols. Each is read as the reader reads it anywhere: a dry run of the walk over the argument makes
+  nothing else (an accent whose letter it keeps a placeholder refuses the group). No face or accent in it is one the paper
+  registers with soul (`\soulregister`, `\soulaccent`, `\soulfont`: soul then sets it otherwise than its table says) or
+  defines itself. An `\mbox` is soul's whatever the paper's files define or register for it: `\SOUL@eval` meets the tokens
+  `\mbox` and `\hbox` by `\ifx` before its last branch looks a token up in the table (a registration of either is never read),
+  and `\SOUL@addprotect` drops the token and sets `\hbox{…}` with soul's own `\hbox`, so the paper's `\mbox` never runs there
+  (IEEEtran.cls `\let`s it to `\relax` in hyperref's hook for bookmark strings, which the reader counts as the paper's own
+  definition, `paperOf`; elsewhere such an `\mbox` is read as before). An `\hbox` the paper defines keeps the call one element:
+  its meaning is the one soul's own `\hbox` runs. The call stands in no table cell, and no word's character (a letter, a
+  digit, a character of more than one byte) or other call is glued to it on either side: there the group's ground or line
+  could not be read as the group's (§18.126, §18.128). In a cell that is not all: a cell whose ground the reading did not
+  state would be translated with the ground erased, which §18.61 forbids, and its hold (instrument.ts `decoratedCellsOf`) is
+  decided before A's ink is read, where no ground is stated yet, while the ground is read after the cell's ink is claimed
+  (geometry.ts `groupBoxes`), where nothing makes a unit the original's again: a cell's call waits for a hold read after its
+  ground.
+  Anything else keeps the call one element, as before: a brace group (`\SOUL@addgroup` sets it whole), `\\`, a declaration,
+  `\footnote`, any other command, a soul call inside another; `\so` and `\caps`, which space the letters out; a paper's macro
+  round a soul call (`\hlyellow` above). That macro's call is a pair only through §18.129's `besideProse`, which refuses `\hl`
+  as a command the tables do not know; reading it as a pair would take a reading of its own (its colour declaration read as
+  setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
+  the macro's argument), which this round does not make. Measured over the lab's 764 source papers: 63 load soul; 17 macros
+  of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
+  soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 55 are groups
+  (2509.02920v1's 54, 1,202 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), and 62
+  are glued to a word or to another call (59 of them 2608.29903v1's). Before soul's `\mbox` was read whatever the paper
+  defines, 36 of 2509.02920v1's calls stayed elements for its IEEEtran.cls. Of the 773 papers (the 764 and the display
+  gate's nine), 29 define `\mbox`, every one by `\let\mbox\relax` in that hook, and none `\hbox`. The fixture
+  `tests/fixtures/pdf/highlights/` holds one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round,
+  its fixture made again with it (§18.128 for its ground).
 
 ### 18.52 A unit's end mark belongs to the end of its translation (2026-11-12)
 
@@ -12302,6 +12342,26 @@ Rules of the marked compile, each read off TeX's own definition or TeX's own ans
 - **A piece first in a box of its own** (`\mbox{\texttt{…}}`, `\mbox{\cite[…]{…}}`) has its opening point: `\axtpma` sets
   nothing on an empty list only outside a box (`\ifinner`), where the list is the paragraph TeX resumes after a display, as
   `\axthpk` already read it (LAYOUT_TEX `\axt@pmb`).
+- **No mark of ours stands bare in a soul group's argument** (round fb10, 2026-12-15; `marks/marks.ts` `layoutMarking`,
+  `source/latex-front.ts` `patch`, `soulGroups`; the group §18.51's, stated on its open piece, `soulOpen`). soul expands its
+  argument and then scans it token by token (soul-ori.sty v3.1, `\SOUL@expand`, `\SOUL@scan`): a command its table does not
+  hold is put into the word apart from its argument, so a mark there (`\axtpmm{p1.3a}`) is taken apart from its name and the
+  compile breaks, no PDF. But soul never scans a box: it sets a formula `$…$` as `\hbox{$…$}` (`\SOUL@addmath`) and an
+  `\mbox{…}` as the same box (`\SOUL@addprotect`). So a piece standing in the argument outside every `\mbox` and `\hbox` of it
+  (a face command of soul's table as bare as the call, its argument scanned too) has its two marks inside an `\mbox` written
+  round it, `\hl{alpha \mbox{\axtpmm{p1.3a}$x$\axtpm{p1.3b}} words}`: the box round the formula is the one soul makes of it, so
+  TeX sets what it set before. A piece inside an `\mbox` or `\hbox` of the argument keeps its marks as anywhere, inside the
+  box. The unit's own marks stand outside the call: a start that falls inside a soul group goes before its outermost group's
+  open, `\leavevmode` with it, and an end after its close (`\axtlines{1}\leavevmode\axtmark{1s}\hl{A whole paragraph.}
+  \axtend{1e}`); the line probe goes where the unit begins, past leading white space alone, never inside a group. No carrier
+  (`\axtpmd`) stands in it: the call sets its ground or line before its first syllable, so nothing after it is first in the
+  paragraph TeX resumes after a display. A closing mark the probe would move past the punctuation after its piece stays in
+  the box with it: moved, it would stand bare after the box. That nothing else of ours can stand bare there holds by
+  construction (the source reader admits only text, ties, formulas, boxes and the faces of soul's table there, each a piece
+  read by the walk itself), and a test walks every soul call of the marked files for a mark outside every box of its argument
+  (`packages/engine/tests/marks/soul-marks.test.ts`). No mark's TeX moved: LAYOUT_TEX and MARK_DEF are as they were. The
+  form holds under pdfLaTeX, XeLaTeX, LuaLaTeX and latex, with hyperref and without, in both pinned years
+  (`lab/pdf/spikes/layout-marks-cases.mjs`'s soul documents: every text item stays where the unmarked compile set it).
 - **A pended opening mark begins the paragraph its piece begins.** In vertical mode `\axtpma` and `\axtpmm` look at the token after
   them (`\futurelet`): a letter, another character or a math shift, which TeX answers by beginning a paragraph, begins it first
   (`\leavevmode`) and the point is set before the piece's first glyph (a formula first on a centred line after its `\\`, both
@@ -12485,10 +12545,17 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
   part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
   translated characters stand for that part no reading tells); a member TeX set
-  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
-  soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
-  kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
-  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's group: none (a rule under its
+  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline` and the kernel's `\underbar`
+  are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element, kept the original's with its
+  ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a paper's macro, a rule over
+  the baseline, would be stated as a stroke through). soul.sty's `\ul` and `\st` are groups where soul sets their argument
+  itself (§18.51, round fb10), and their lines are read by this same statement: soul paints a syllable's piece of the rule
+  before its characters, from the syllable's start to its end and a quarter point past each (`\setuloverlap`), and a space's
+  as leaders as wide as the space, filled rules of 0.43 pt at 3.01 pt under the baseline (`\ul`) or 2.15 pt over it (`\st`)
+  at ten points, each piece meeting the next, the run from the first glyph to the last; a soul call another's text abuts is
+  an element (§18.51), so a run never meets another's. A `\setul` that makes the rule thicker than a rule of the line's
+  (`RULE_EM`) is no line of this statement: it is read as `\hl`'s ground is where it crosses the line's ink, and not read
+  where it lies wholly under it (§18.128). A table cell's group: none (a rule under its
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
@@ -12644,7 +12711,37 @@ set it, over other translated words.
   `cropOfBox`) wider than TeX's.
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
-  page's background are never claimed).
+  page's background are never claimed). soul's ground is the one exception, below: there what is seen and not stated is
+  erased, never left under translated words.
+- **soul's ground** (round fb10, 2026-12-15; `locate/group-boxes.ts` `groupGroundsOf`, `SOUL_GROUNDS`, from `geometry.ts`
+  `groupBoxes` after `groupBoxesOf`, for a group of soul's `\hl`, `\ul`, `\st` whose box that reading did not state). A soul
+  call soul sets itself is a group of its unit (§18.51), and soul paints its ground a syllable at a time (soul-ori.sty v3.1,
+  `\SOUL@ulunderline`: before each syllable, leaders of a rule from `\SOUL@uldp` under the baseline to `\SOUL@ulht` over it,
+  as wide as the syllable and `\setuloverlap` past either end, the syllable boxed after it; `\SOUL@uleveryspace`: under each
+  space between its words, one as wide as the space; a hyphen where it breaks a word, its own; `\hl`'s, `\setul{}{2.5ex}`:
+  0.75 ex under the baseline to 1.75 ex over it). No glyph holds a space's piece and the unit's text claims none (each thicker
+  than a rule, `lineRulesOf`), so before, the ground of a group would have stood where TeX set it, under other translated
+  words. Its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its
+  last there, filled in a known colour (opaque), no member's, thicker than a rule of the line's (a thin one is the group's line,
+  §18.126, and the text's: soul's `\ul` and `\st`), across the line's extent and its ink's band, holding no glyph of the page
+  outside the group (the next group's ground, `\hl{a} \hl{b}`, is its own), not the page's background. **Stated** as a fill of
+  the group's box (`SpanAt.box`: `left` and `right` 0, no frame, `up` and `down` from the baseline, `pad` its room over and
+  under the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last,
+  of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece
+  holding a glyph is a seen frame, `frames.ts`); and the group is no part of a word (§18.126's reading). The typesetter draws
+  it as any group's fill (`boxRuns`: one box a laid line, white space at either end aside, under the text), so a group over
+  several lines has its ground on each, as TeX set it. A ground that is one fill round the group's glyphs on its one line is
+  the group's box already, which `groupBoxesOf` states first as it states a `\colorbox`'s: the fixture's `\hl{lantern}`
+  (`tests/fixtures/pdf/highlights/`, our compile in the pinned image) states a fill, `left` and `right` 0.25, `up` 7.51,
+  `down` 3.22, and its unit's text claims the ground. **Claimed** with the unit's text wherever some piece holding a glyph
+  is seen, stated or not: a seen ground the reading cannot state (a run broken or of two colours, a band that moves between
+  lines, a group a letter abuts) is erased with the words it stood under, its decoration not drawn; missing, never wrong. A
+  ground no reader sees (2509.02920v1's white `\hl` on the white page) states nothing and is claimed by nobody: the page
+  showed nothing there. Not reached (the call one element, §18.51, its ground its element's ink as before, §18.51's first
+  part): a call in a table's cell, a call glued to a word's character or another call. Not read: a group of a member TeX set
+  turned or of a figure text (`groupBoxes` reads none there); a piece painted translucent (no colour, `paintsOf`); a
+  `\setul` rule thick enough to be no rule of the line's and lying wholly under the line's ink, which holds no glyph and so
+  cannot be told seen (none of the lab's 66 papers that load soul calls `\setul`).
 - **Its room**: a claimed box is the member's own ink (`facts-pass.ts` `readRoom`: `mine`), so its own side room is read past
   it as past its glyphs (2608.12333v1 pages 1, 2, 6 and 7: its members' side runs at the boxed lines are gone); to another
   member it is still foreign ink, as every member's ink is; it is no longer ink that stays on a translated page (`staysOn`

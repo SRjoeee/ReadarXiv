@@ -152,9 +152,14 @@ export const tailPiece = (p: { t?: string } | null | undefined): boolean =>
 /** whether a piece is a forced break of its unit's text, as the reader stated it where it made the piece (phPiece) */
 export const forcedBreak = (p: { t?: string } | null | undefined): boolean =>
   p?.t === 'ph' && (p as { brk?: unknown }).brk === true
+/** whether a piece opens a soul group, as the reader stated it where it made the piece (soulCall): soul scans the group's
+ *  argument token by token, and no mark of ours may stand bare in it (marks/marks.ts layoutMarking, patch) */
+export const soulOpen = (p: { t?: string } | null | undefined): boolean =>
+  p?.t === 'open' && (p as { soul?: unknown }).soul === true
 /** a copy of a piece (an object spread takes no property that is not enumerable), stating what the piece states */
 function restated<P extends object>(copy: P, of: { t?: string }): P {
   if (forcedBreak(of)) Object.defineProperty(copy, 'brk', { value: true })
+  if (soulOpen(of)) Object.defineProperty(copy, 'soul', { value: true })
   const own = ownReading(of)
   if (own) OWN.set(copy, own)
   return copy
@@ -918,6 +923,34 @@ const TEXT_FONT: ReadonlySet<string> = new Set([
   'textmd',
   'textnormal',
 ])
+/** soul's commands that draw a ground under their argument or a line under or through it, the argument set a syllable at a
+ *  time (soul-ori.sty v3.1 2023-06-14, which soul.sty v3.1 loads: `\DeclareRobustCommand*\texthl`, `\textul`, `\textst`, and
+ *  `\let\hl\texthl`, `\let\ul\textul`, `\let\st\textst`): a text group of their unit where soul sets their argument itself
+ *  (soulSets, soulCall); not `\so` nor `\caps`, which space the letters out */
+const SOUL_TEXT: ReadonlySet<string> = new Set(['hl', 'ul', 'st', 'texthl', 'textul', 'textst'])
+/** soul's own table of the commands it scans its argument for (soul-ori.sty v3.1 2023-06-14, `\SOUL@cmds`): of its
+ *  one-argument face commands (type 1, set as `\textbf{\SOUL@do{…}}`, the argument scanned in turn), those the reader reads as a
+ *  group of the text anywhere (TEXT_FONT; `\texttt`, `\MakeUppercase` and the rest an element of the reader's, whose marks would
+ *  stand bare in soul's scan); and its accents (type 9, put into the word with their letter as one group), the reader's letters
+ *  where it makes one of them */
+const SOUL_FACES: ReadonlySet<string> = TEXT_FONT,
+  SOUL_ACCENTS: ReadonlySet<string> = new Set([
+    '`',
+    "'",
+    '^',
+    '"',
+    '~',
+    '=',
+    '.',
+    'u',
+    'v',
+    'H',
+    't',
+    'c',
+    'd',
+    'b',
+    'r',
+  ])
 // commands whose last required argument is typeset as it stands — a scaled table, a boxed or coloured phrase, a TikZ
 // picture fitted to the column — by how many required arguments they take, that one included. The others (a width,
 // an angle, a colour) stay as they are
@@ -2268,6 +2301,99 @@ function citationArgs(s: string, i: number, name: string): { args: GroupArg[]; e
  *  whose arguments the table cannot know (melba.cls's \\def\\firstname{…}, which LaTeXML's moderncv gives one). Set for
  *  the time a project is read — loadProject is synchronous —, else null: the kernel's forms and those written out */
 let paper: ArgPaper | null = null
+/** soul as the paper read loads it (soulOf): the commands the paper registers with it, which soul then sets otherwise than its
+ *  own table says; null where the paper loads no soul. For the time a project is read, as `paper` */
+let soul: { registered: ReadonlySet<string> } | null = null
+/** whether a paper (paperOf over its files' texts) loads soul — by name (`soul`, or `soulutf8`, which loads it), or through a
+ *  binding that requires it — and the commands its files register with soul (`\soulregister`, `\soulaccent`, `\soulfont`) */
+function soulOf(texts: readonly string[], p: ArgPaper): { registered: ReadonlySet<string> } | null {
+  if (!p.packages.has('soul') && !p.packages.has('soulutf8') && !loads(p, 'soul.sty')) return null
+  const registered = new Set<string>()
+  for (const t of texts.map(uncommented))
+    for (const m of t.matchAll(/\\soul(?:register|accent|font)\s*\{?\s*\\([A-Za-z@]+|[^A-Za-z@\s])/g))
+      registered.add(m[1]!)
+  return { registered }
+}
+/** a name soul's table holds as the kernel's or soul's (SOUL_FACES, SOUL_ACCENTS), where it means that here: the paper neither
+ *  defines it (`paper.own`) nor registers it with soul (soulOf) */
+const soulsOwn = (name: string) => !paper?.own.has(name) && !soul?.registered.has(name)
+/**
+ * Whether soul sets s[from…to), a call's argument, itself, token by token (soul-ori.sty v3.1 2023-06-14, `\SOUL@scan` after
+ * `\SOUL@expand`): characters, spaces and ties (`~`, its no-break space), a line's end that ends no paragraph; a formula `$…$`
+ * (`\SOUL@addmath`, set as an `\hbox`); an `\mbox{…}` or `\hbox{…}`, whatever it holds (`\SOUL@addprotect`, set as an `\hbox`);
+ * a face command of its table (SOUL_FACES) round an argument soul sets so in turn; an accent of its table with its letter
+ * (SOUL_ACCENTS: accentBase's, a letter, `\i` or `\j`, bare or alone in braces); a character latex.ltx gives a control symbol
+ * by `\chardef` (`\%`, `\&`, `\#`), set as that character. Not a brace group (`\SOUL@addgroup` sets it whole), a forced break,
+ * a comment, a declaration, a footnote, nor any other command; nor a face or an accent the paper defines itself or registers
+ * with soul (soulsOwn): there soul's table says another thing than the reader reads. `\SOUL@eval` meets the token `\mbox` or
+ * `\hbox` by `\ifx` before its last branch looks a token up in the table (`\SOUL@dotoken`), so a registration of either is
+ * never read; and `\SOUL@addprotect` drops the token and sets `\hbox{…}` of what it holds: an `\mbox` is soul's whatever the
+ * paper defines for the name, no definition of the paper's runs there (a class's `\let\mbox\relax` in hyperref's bookmark
+ * hook, IEEEtran's, put the name in `paper.own`); not an `\hbox` the paper defines, whose meaning soul's own `\hbox` runs
+ */
+function soulSets(s: string, from: number, to: number): boolean {
+  for (let k = from; k < to; ) {
+    const c = s[k]!
+    if (c === '\n') {
+      let n = k + 1
+      while (n < to && (s[n] === ' ' || s[n] === '\t')) n++
+      if (s[n] === '\n') return false
+      k = n
+      continue
+    }
+    if (c === '$') {
+      const e = s[k + 1] === '$' ? -1 : mathEnd(s, k)
+      if (e < 0 || e > to) return false
+      k = e
+      continue
+    }
+    if ('{}%#&^_'.includes(c)) return false
+    if (c !== '\\') {
+      k++
+      continue
+    }
+    const { name, end } = commandAt(s, k)
+    if (isLetter(name[0] ?? '') && s[end - 1] === '*') return false
+    if (name === '%' || name === '&' || name === '#') {
+      k = end
+      continue
+    }
+    const box = name === 'mbox' || name === 'hbox'
+    if (box ? name === 'hbox' && paper?.own.has(name) : !soulsOwn(name)) return false
+    if (SOUL_ACCENTS.has(name)) {
+      const base = accentBase(s, end, to)
+      if (!base) return false
+      k = base.end
+      continue
+    }
+    const at = skipSpaces(s, end),
+      e = s[at] === '{' ? matchGroup(s, at) : -1
+    if (e < 0 || e > to) return false
+    if (SOUL_FACES.has(name) ? !soulSets(s, at + 1, e - 1) : !box) return false
+    k = e
+  }
+  return true
+}
+/** whether what follows a call's source at s[e] sets a glyph against its last: a letter, a digit or a character of more than
+ *  one byte (a UTF-8 letter), a command (not `\\`, the line's end), a group or a formula, read past the closing braces of the
+ *  groups the call ends and past a comment, as TeX reads them; not a space, a line's end, a tie or a punctuation mark */
+function gluedAfter(s: string, e: number): boolean {
+  let k = e
+  for (;;) {
+    while (s[k] === '}') k++
+    if (s[k] !== '%') break
+    k = skipComment(s, k) + 1
+    while (s[k] === ' ' || s[k] === '\t') k++
+    if (s[k] === '\n') return false
+  }
+  const c = s[k]
+  if (c === undefined) return false
+  if (c === '\\') return s[k + 1] !== '\\'
+  return c === '{' || c === '$' || wordCharacter(c)
+}
+/** a character of a word as group-rules.ts reads one beside a group (a letter or a digit), in the source's view (its bytes read
+ *  latin1): an ASCII letter or digit, or a byte of a character of more than one */
+const wordCharacter = (c: string | undefined) => !!c && (/[A-Za-z0-9]/.test(c) || c.charCodeAt(0) >= 0x80)
 /** a definition of the paper's as takesNone reads it: its parameters and body (a \\newcommand's or a \\def's of undelimited
  *  parameters, a document command's of none), the command a \\let gives it the meaning of, or null for any other form (an
  *  optional argument, a delimited parameter text, \\futurelet, a register, a math operator, a conditional of \\newif's) */
@@ -6865,6 +6991,56 @@ function pairsOf(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
   sb.flush()
   return sb.pairId
 }
+/**
+ * Whether the walk reads s[from, to), the argument of a soul call soul sets itself (soulSets), as pieces of the unit it stands in
+ * and nothing else, each one soul's scan takes as it stands or as a box: its text; a tie; a formula `$…$`; an `\mbox{…}` or
+ * `\hbox{…}`, whatever the walk reads inside it; a face command's pair of SOUL_FACES round pieces so. Read by the walk itself in
+ * a dry run, as probeBranch reads a branch (its builder, inside the unit, in a shadow of the context that keeps nothing it
+ * counts, numbers or reads): anything else the walk makes there — the accent it keeps a placeholder (an unsettable letter), a
+ * paper's macro, a unit's end — and the call is one placeholder, as before
+ */
+function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): boolean {
+  const sb = new Builder(b.file, [], b.src, b.macros, new Set())
+  const outer: SourceUnit<WalkFile> = { file: b.file, kind: b.kind ?? 'para', start: from, end: from, pieces: [] }
+  sb.kind = b.kind
+  sb.cellMode = b.cellMode
+  sb.cells = b.cells
+  sb.cur = outer
+  const shadow: Ctx = {
+    ...ctx,
+    dry: { b: sb, words: false, struct: false },
+    called: null,
+    fits: [],
+    bibliography: [],
+    floats: sb.floats!,
+    visit: () => {},
+    visitFront: () => {},
+    ends: new Map(ctx.ends),
+    skipped: { ...ctx.skipped },
+    dirs: [...ctx.dirs],
+  }
+  walk(s, from, to, sb, shadow)
+  if (sb.cur !== outer || sb.units.length) return false
+  // (each open's kind, a box's or a face's, while it stands open; the box's pieces soul sets in its `\hbox`, whatever they are)
+  const open: boolean[] = []
+  let boxes = 0
+  for (const p of outer.pieces) {
+    if (p.t === 'open') {
+      const box = /^\\[mh]box\s*\{$/.test(p.src)
+      if (!boxes && !box && !SOUL_FACES.has(/^\\([A-Za-z]+)\s*\{$/.exec(p.src)?.[1] ?? '')) return false
+      open.push(box)
+      if (box) boxes++
+    } else if (p.t === 'close') {
+      if (open.pop()) boxes--
+    } else if (
+      !boxes &&
+      p.t !== 'text' &&
+      !(p.t === 'ph' && (p.src === '~' || /^\$(?!\$)[\s\S]*\$$/.test(p.src) || /^\\[mh]box\s*\{[\s\S]*\}$/.test(p.src)))
+    )
+      return false
+  }
+  return true
+}
 /** the ranges of the units PIPELINE 29 cut the text of an author block between two notes into (its walk whole, of kind
  *  author), walked in a shadow of the walk's context and builder, so that nothing it counts, numbers or reads (a call of the
  *  paper's macro, a table's number, a file) is counted twice */
@@ -7326,6 +7502,20 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   const endUnit = () => {
     endText()
     b.flush()
+  }
+  // (whether what the unit sets right before s[i] sets a glyph against what s[i] sets: its text's last character a word's
+  // (wordCharacter), or a placeholder but a tie and a forced break, or a nested unit; read past the groups' opens and closes;
+  // nothing before it in the unit, none)
+  const gluedBefore = () => {
+    if (textStart >= 0 && textStart < i) return wordCharacter(s[i - 1])
+    const ps = b.cur?.pieces ?? []
+    for (let k = ps.length - 1; k >= 0; k--) {
+      const p = ps[k]!
+      if (p.t === 'open' || p.t === 'close') continue
+      if (p.t === 'text') return wordCharacter(p.s.at(-1))
+      return !(p.t === 'ph' && (p.src === '~' || forcedBreak(p)))
+    }
+    return false
   }
   // the command a paper macro's call ends in (its `then`, tailOf), walked next as that command where an argument follows
   // the call: { name, end } with `end` the call's, and s[i…end) the call's source still to place (none where its own
@@ -8077,6 +8267,32 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         b.close(id, '}', content.end)
         if (alone) b.flush()
         i = content.end
+        continue
+      }
+    }
+    // a call of soul's \\hl, \\ul, \\st (SOUL_TEXT) whose argument soul sets itself (soulSets) as the walk reads it (soulRead): a
+    // group of its unit, stated so on its open (`soul`, not enumerable: soulOpen), for no mark of ours to stand bare in soul's
+    // scan (marks.ts layoutMarking, patch). Not where the reading cannot tell its ground or line the group's (group-boxes.ts
+    // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
+    // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
+    // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before
+    if (SOUL_TEXT.has(name) && soul && !paper?.own.has(name) && !b.cellMode && s[end - 1] !== '*') {
+      const arg = argsAfter(s, end, 1).args[0]
+      if (
+        arg?.kind === 'req' &&
+        arg.start === skipSpaces(s, end) &&
+        arg.end <= to &&
+        !gluedBefore() &&
+        !gluedAfter(s, arg.end) &&
+        soulSets(s, arg.start + 1, arg.end - 1) &&
+        soulRead(s, arg.start + 1, arg.end - 1, b, ctx)
+      ) {
+        endText()
+        const id = b.open(s.slice(i, arg.start + 1), i)
+        Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
+        walk(s, arg.start + 1, arg.end - 1, b, ctx)
+        b.close(id, '}', arg.end)
+        i = arg.end
         continue
       }
     }
@@ -9788,8 +10004,13 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     outerWalking = walking,
     outerDefinitions = ownDefinitions,
     outerJudged = ownJudged,
-    outerScripts = scripts
+    outerScripts = scripts,
+    outerSoul = soul
   paper = paperOf(own.map((x) => x.text))
+  soul = soulOf(
+    own.map((x) => x.text),
+    paper,
+  )
   ownDefinitions = ownDefinitionsOf(own.map((x) => x.text))
   ownJudged = new Map()
   scripts = scriptsOf(
@@ -9810,6 +10031,7 @@ export function loadProject(fsys: Fsys, main: string, { tables = false } = {}) {
     ownDefinitions = outerDefinitions
     ownJudged = outerJudged
     scripts = outerScripts
+    soul = outerSoul
   }
 }
 /** each of the package's files that is not UTF-8, by its normalized name, with its decoding (INPUT_ENCODINGS): the one the
@@ -10393,6 +10615,27 @@ export function startOf(pieces: readonly SourcePiece<WalkFile>[], cell = false):
   return box >= 0 ? [box, -1] : [at, cut]
 }
 
+/** the outermost soul groups of a unit's pieces (soulOpen), each [its open's index, its close's]: the ranges no mark of the
+ *  unit's own may stand inside (patch) */
+function soulGroups(pieces: readonly SourcePiece<WalkFile>[]): [number, number][] {
+  const out: [number, number][] = [],
+    open: number[] = []
+  let outer = -1
+  for (let k = 0; k < pieces.length; k++) {
+    const p = pieces[k]!
+    if (p.t === 'open') {
+      if (outer < 0 && soulOpen(p)) outer = open.length
+      open.push(k)
+    } else if (p.t === 'close') {
+      const o = open.pop()
+      if (o !== undefined && open.length === outer) {
+        out.push([o, k])
+        outer = -1
+      }
+    }
+  }
+  return out
+}
 /** a \\multicolumn's open piece: its content is the entry's own (its \\omit replaced the template), no group of a box */
 const MULTICOLUMN = /^\\multicolumn(?![A-Za-z@])/
 /** the open piece a cell's start mark goes before, by index, where the head's start (`at`) stands inside the box that holds the
@@ -10617,6 +10860,16 @@ export function patch(
       startCut = pieces[startAt]?.t === 'text' ? /^[ \t\r\n]*/.exec(pieces[startAt]!.s!)![0].length : -1
       endAt = pieces.findLastIndex(inside)
       endAfter = endAt >= 0 && pieces[endAt]!.t !== 'text'
+    }
+    // (no mark of the unit's own in a soul group's argument (soulOpen), which soul scans token by token: a start that falls
+    // inside one goes before its outermost group's open, \\leavevmode with it, and an end after its close)
+    if (m) {
+      const souls = soulGroups(pieces)
+      const around = (k: number) => souls.find(([o, c]) => o < k && k < c)
+      const head = startAt >= 0 ? around(startAt) : undefined
+      if (head) [startAt, startCut] = [head[0], -1]
+      const tail = endAt >= 0 ? around(endAt) : undefined
+      if (tail) [endAt, endAfter] = [tail[1], true]
     }
     // what acts on the unit's paragraph as a whole — its leading, its line probe — goes where the unit begins, outside
     // every group: inside a run-in label's (\\textbf{Label.}, a paper's \\nosection{…}), where the mark goes, an

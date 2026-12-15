@@ -26,6 +26,7 @@ import {
   NO_ARG_COMMANDS,
   opensIf,
   ownReading,
+  soulOpen,
   START_LEAD,
   tailPiece,
   writtenSource,
@@ -3732,6 +3733,25 @@ export function layoutMarking(
         return [open, piece]
       return [open, piece, { t: 'ph', src: `${lead}\\axtpm{${name}b}` }]
     })
+    // (a piece standing bare in a soul group's argument (soulOpen) — inside the call, outside every `\\mbox` and `\\hbox` of it, a
+    // face command's group of soul's table as bare as the call —: its marks inside an `\\mbox` written round it with them. soul
+    // scans its argument token by token and takes a command it does not know apart from its argument, so a mark of ours there
+    // breaks the compile; a formula it sets as `\\hbox{$…$}` (soul-ori.sty's \\SOUL@addmath) and an `\\mbox{…}` as the same box
+    // (\\SOUL@addprotect), whose content it never scans: the box round the formula is the one soul makes of it. By construction
+    // the source reader admits no other piece there that a mark could reach (latex-front.ts soulRead). A closing mark moved past
+    // the punctuation after its piece (`movedAt`) would stand bare after the box: the opening one alone)
+    {
+      const scope: ('soul' | 'box' | '')[] = []
+      for (let k = 0; k < u.pieces.length; k++) {
+        const p = u.pieces[k]!
+        if (p.t === 'open') scope.push(soulOpen(p) ? 'soul' : /^\\[mh]box\s*\{$/.test(p.src ?? '') ? 'box' : '')
+        else if (p.t === 'close') scope.pop()
+        else if (scope.findLast((x) => x !== '') === 'soul' && out[k]!.length > 1) {
+          movedAt.delete(k)
+          out[k] = [{ t: 'ph', src: '\\mbox{' }, ...out[k]!, { t: 'ph', src: '}' }]
+        }
+      }
+    }
     // (a placeholder the marking passes over after a forced break (passedOver) has its opening point before the break, before the
     // first of a run of breaks: nothing may stand between a break and what follows it — a table's row begins with its own first
     // token (\noalign, \omit), the break looks ahead for `*` and `[`, and TeX discards the glue, kerns and penalties at the new
@@ -3852,6 +3872,12 @@ export function layoutMarking(
         }
         if (displayPiece(q)) {
           open = true
+          continue
+        }
+        // (a soul group sets its ground or its line where its call begins, before its first syllable: something set, so no
+        // piece after it is first, and no carrier stands in its argument, bare or in an `\\mbox` written round a formula)
+        if (soulOpen(q)) {
+          open = false
           continue
         }
         if (!open || carried.has(q) || (q.t !== 'ph' && q.t !== 'nested') || !known.has(carrySource(q))) continue

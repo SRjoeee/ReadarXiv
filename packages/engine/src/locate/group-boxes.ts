@@ -43,10 +43,11 @@
 // line at either end of each laid piece of its run and draws the box there, its height never less than the run's ink with that
 // room over and under it. Missing acceptable, wrong never: a box not so read states nothing, is claimed by nobody and
 // stays as before. Pure arithmetic over a page; an original module (no port statement).
+import { isLetterOrDigit } from '@readarxiv/text'
 import type { DocPage } from '../doc.ts'
 import { RULE_EM } from '../own/own.ts'
 import type { PaintedFrame } from './frames.ts'
-import { distinctGroups, type GroupEdges } from './group-rules.ts'
+import { distinctGroups, type GroupEdges, WORD_GAP_EM } from './group-rules.ts'
 import type { BoxPaint, GroupBox } from './work.ts'
 
 /** a glyph of the member's text as the reading takes it: its character, page, page-local index, advance box along its baseline,
@@ -319,6 +320,175 @@ export function groupBoxesOf(
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100
+
+/** soul's commands that paint under or through their argument (soul-ori.sty v3.1: `\texthl`, `\textul`, `\textst`, and soul.sty's
+ *  copies `\hl`, `\ul`, `\st`), by the name a group's class states (SpanClass.cmd): the groups groupGroundsOf reads */
+export const SOUL_GROUNDS: ReadonlySet<string> = new Set(['hl', 'ul', 'st', 'texthl', 'textul', 'textst'])
+
+/** a line of a group's glyphs: its page, baseline, size, extent along it, ink up and down, its first and last glyph (positions in
+ *  `glyphs`) and its glyphs' least and greatest page-local index */
+type GroundLine = {
+  page: number
+  y: number
+  size: number
+  x0: number
+  x1: number
+  top: number
+  bottom: number
+  first: number
+  last: number
+  jF: number
+  jL: number
+}
+
+/**
+ * soul's ground under each of a member's soul groups (docs/PDF-READER.md §18.128): `\hl` sets its argument a syllable at a time,
+ * and before each syllable paints a filled rectangle of the ground's colour as wide as the syllable and its overlap past either
+ * end (soul-ori.sty v3.1, \SOUL@ulunderline: leaders of a rule from \SOUL@uldp under the baseline to \SOUL@ulht over it, the
+ * syllable boxed after it), and under each space between its words one as wide as the space (\SOUL@uleveryspace); a hyphen
+ * where it breaks a word, its own. No glyph holds a space's piece, and the unit's text claims none of them (each thicker than a
+ * rule of the text's lines, own.ts lineRulesOf). By the group's open piece id (`groups`, each soul group's letters; `glyphs`,
+ * `edges`, `pageOf`, `els` as groupBoxesOf's), each with its statement and the boxes claimed with it ([page, index]):
+ * - its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its last
+ *   there, filled in a known colour (locate.ts paintsOf: opaque), no member's, thicker than a rule of the line's (RULE_EM: a thin
+ *   one is a line of the group's, group-rules.ts, and the text's), across the line's extent and its ink's band, holding no glyph
+ *   of the page outside the group (the next group's own ground, `\hl{a}~\hl{b}`, stays its own), not the page's background;
+ * - stated as a fill of the group's box (GroupBox: no side, no frame; up and down from the baseline, its room over and under
+ *   the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last, of one
+ *   colour, at one offset from the baseline on every line, the band holding the baseline; a reader sees it (some piece holding
+ *   a glyph is a seen frame, frames.ts); and the group is no part of a word (no letter or digit against its first or last glyph
+ *   on a line, group-rules.ts's reading);
+ * - claimed with the unit's text, erased with it, wherever some piece holding a glyph is seen: its statement made or not. A
+ *   ground no reader sees (white on the white page) is claimed by nobody and states nothing, as the page showed nothing there.
+ *   Missing acceptable, wrong never: a seen ground not stated is erased with the words it stood under, never left under
+ *   translated words; its decoration is not drawn.
+ */
+export function groupGroundsOf(
+  groups: ReadonlyMap<string, readonly number[]>,
+  glyphs: readonly BoxGlyph[],
+  edges: ReadonlyMap<string, GroupEdges>,
+  pageOf: (page: number) => BoxPage | null,
+  els: ReadonlyMap<string, readonly number[]> = new Map(),
+): [id: string, box: GroupBox | null, claims: [page: number, b: number][]][] {
+  const out: [string, GroupBox | null, [number, number][]][] = []
+  const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
+  for (const [id, all] of distinctGroups(groups, glyphs, edges, els)) {
+    const own = [...all].filter(shown).sort((a, b) => a - b)
+    if (!own.length) continue
+    // ---- its lines, as group-rules.ts reads them: its glyphs on one baseline of a page
+    const lines: GroundLine[] = []
+    for (const q of own) {
+      const g = glyphs[q]!
+      const l = lines.find((l) => l.page === g.page && Math.abs(l.y - g.y) < 0.5 * Math.max(l.size, g.size))
+      if (!l) {
+        lines.push({ ...g, first: q, last: q, jF: g.j, jL: g.j })
+        continue
+      }
+      if (g.x0 < l.x0) [l.x0, l.first] = [g.x0, q]
+      if (g.x1 > l.x1) [l.x1, l.last] = [g.x1, q]
+      l.size = Math.max(l.size, g.size)
+      l.top = Math.max(l.top, g.top)
+      l.bottom = Math.min(l.bottom, g.bottom)
+      l.jF = Math.min(l.jF, g.j)
+      l.jL = Math.max(l.jL, g.j)
+    }
+    // ---- each line's pieces
+    const per: { l: GroundLine; P: BoxPage; pieces: { b: number; r: Rect; colour: number }[] }[] = []
+    let readable = true
+    for (const l of lines) {
+      const P = pageOf(l.page)
+      if (!P) {
+        readable = false
+        break
+      }
+      const pg = P.page
+      const local = new Set(own.filter((q) => glyphs[q]!.page === l.page).map((q) => glyphs[q]!.j))
+      const W = pg.view[2] - pg.view[0],
+        H = pg.view[3] - pg.view[1]
+      const pieces: { b: number; r: Rect; colour: number }[] = []
+      const from = l.jF > 0 ? pg.boxAt[l.jF - 1]! : 0,
+        to = pg.boxAt[l.jL]!
+      for (let b = from; b < to; b++) {
+        const paint = P.paints?.get(b)
+        if ((pg.kinds[b] as number) < 0 || !paint || paint.stroked || P.taken(b)) continue
+        const r: Rect = [pg.boxes[4 * b]!, pg.boxes[4 * b + 1]!, pg.boxes[4 * b + 2]!, pg.boxes[4 * b + 3]!]
+        const w = r[2] - r[0],
+          h = r[3] - r[1]
+        if (h <= RULE_EM * l.size && w >= 2 * h) continue
+        if (r[2] <= l.x0 || r[0] >= l.x1 || r[3] <= l.bottom || r[1] >= l.top) continue
+        if (w >= 0.9 * W && h >= 0.75 * H) continue
+        const other = pg.glyphs.some((g, j) => {
+          if (local.has(j) || g.blank || g.unseen) return false
+          const mx = (g.ix0 + g.ix1) / 2,
+            my = (g.top + g.bottom) / 2
+          return mx > r[0] && mx < r[2] && my > r[1] && my < r[3]
+        })
+        if (!other) pieces.push({ b, r, colour: paint.colour })
+      }
+      per.push({ l, P, pieces })
+    }
+    if (!readable) continue
+    // ---- seen: some piece holding a glyph is a frame a reader sees; none, and nothing is claimed
+    const seen = per.some(({ P, pieces }) => pieces.some((x) => P.held.some((f) => f.b === x.b && f.seen)))
+    if (!seen) continue
+    const claims = per.flatMap(({ l, pieces }) => pieces.map((x): [number, number] => [l.page, x.b]))
+    // ---- the statement
+    const colours = new Set(per.flatMap(({ pieces }) => pieces.map((x) => x.colour)))
+    let band: [up: number, down: number] | null = null,
+      stated = colours.size === 1
+    for (const { l, pieces } of per) {
+      if (!stated) break
+      const sorted = [...pieces].sort((a, b) => a.r[0] - b.r[0])
+      let x1 = Number.NEGATIVE_INFINITY,
+        runs = 0
+      for (const x of sorted) {
+        if (x.r[0] > x1 + SAME) runs++
+        x1 = Math.max(x1, x.r[2])
+      }
+      const up = Math.max(...pieces.map((x) => x.r[3])) - l.y,
+        down = l.y - Math.min(...pieces.map((x) => x.r[1]))
+      stated =
+        runs === 1 &&
+        sorted[0]!.r[0] <= l.x0 + SAME &&
+        x1 >= l.x1 - SAME &&
+        pieces.every((x) => Math.abs(x.r[3] - l.y - up) < SAME && Math.abs(l.y - x.r[1] - down) < SAME) &&
+        up > 0 &&
+        down > 0 &&
+        (band === null || (Math.abs(band[0] - up) < SAME && Math.abs(band[1] - down) < SAME))
+      band ??= [up, down]
+    }
+    // (part of a word: a letter or a digit against its first or last glyph on a line, outside the group)
+    const abuts = (q: number, side: -1 | 1) => {
+      const g = glyphs[q]!
+      for (let k = q + side; k >= 0 && k < glyphs.length; k += side) {
+        if (!shown(k)) continue
+        const n = glyphs[k]!
+        if (all.has(k) || n.page !== g.page || Math.abs(n.y - g.y) >= 0.5 * Math.max(n.size, g.size)) return false
+        const gap = side > 0 ? n.x0 - g.x1 : g.x0 - n.x1
+        return gap < WORD_GAP_EM * Math.max(n.size, g.size) && [...n.u].some(isLetterOrDigit)
+      }
+      return false
+    }
+    if (stated && band && !lines.some((l) => abuts(l.first, -1) || abuts(l.last, 1))) {
+      const inkUp = Math.max(...lines.map((l) => l.top - l.y)),
+        inkDown = Math.max(...lines.map((l) => l.y - l.bottom))
+      const [colour] = colours
+      out.push([
+        id,
+        {
+          left: 0,
+          right: 0,
+          up: r2(band[0]),
+          down: r2(band[1]),
+          pad: [Math.max(0, r2(band[0] - inkUp)), Math.max(0, r2(band[1] - inkDown))],
+          fill: colour!,
+        },
+        claims,
+      ])
+    } else out.push([id, null, claims])
+  }
+  return out
+}
 
 /** whether a closed path (frames.ts PaintedFrame: its segments, x0, y0, x1, y1 each, and its box) is its box: every segment
  *  level or upright along one of the box's four edges, within the PDF's rounding (SAME), and each of the four drawn. The
