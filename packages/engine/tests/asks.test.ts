@@ -2,7 +2,7 @@
 // of our own (no TeX runs; lab/pdf/spikes/ask-cases.mjs holds the TeX): the asks' answers read from a pass's log in the ink
 // section's form (marks.ts readInkProbe, readInkAnswered, useAnswersOf), a sample used in a paragraph listed in a vertical box
 // and never inkless where it parts that paragraph; merged into the marking's inkless (mergeUses); where the asks stand (live.ts
-// askPlan: each sample right before its first use in running text, none in a heading, a caption, an algorithm's body or a
+// askPlan: each sample right before its first use in running text or a caption, none in a heading, an algorithm's body or a
 // sample whose groups do not close) and the marked files that carry them (originalFiles `asks`: each before its piece's marks,
 // ASK_TEX in the head, no line moved). The loop's pass 1 that carries them: marked-loop.test.ts.
 import { describe, expect, it } from 'vitest'
@@ -479,10 +479,10 @@ const files = (paper: ReturnType<typeof paperOf>, asks: ReturnType<typeof askPla
   originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, statements: true, asks })
 
 describe('where the asks stand (askPlan), and the marked files that carry them (originalFiles `asks`)', () => {
-  it('asks each sample right before its first use in running text, none in a heading’s title or a caption, nor a group’s own edge', () => {
+  it('asks each sample right before its first use in running text or a caption, none in a heading’s title, nor a group’s own edge', () => {
     const paper = paperOf()
     const plan = askPlan(paper.project, inkSamples(paper.units))
-    expect(plan.asked).toEqual(['\\kw{}', '\\nada{}', '\\capt{}'])
+    expect(plan.asked).toEqual(['\\kw{}', '\\nada{}', '\\capt{}', '\\capt'])
     const f = files(paper, plan)
     const main = dec(f.get('main.tex')),
       more = dec(f.get('more.tex'))
@@ -490,11 +490,14 @@ describe('where the asks stand (askPlan), and the marked files that carry them (
     expect(main).toMatch(/Words \\axtask\{0\}\{\\kw\{\}\}\\axtpma\{p\d+\.\d+a\}\\kw\{\}/)
     expect(main).toMatch(/\\axtask\{1\}\{\\nada\{\}\}\\axtpma\{p\d+\.\d+a\}\\nada\{\}/)
     expect(main.split('\n').find((l) => l.startsWith('\\section'))).not.toContain('axtask')
-    expect(main.split('\n').find((l) => l.startsWith('\\begin{figure}'))).not.toContain('axtask')
+    // (a caption's: asked in it, LaTeX's copies of it in the .lof and nameref's title held under TeX, ask-cases.mjs)
+    expect(main.split('\n').find((l) => l.startsWith('\\begin{figure}'))).toMatch(
+      /\\axtask\{3\}\{\\capt\}\\axtpma\{p\d+\.\d+a\}\\capt/,
+    )
     expect(main).not.toMatch(/axtask\{\d+\}\{\\(?:begingroup|endgroup)/)
     // (a sample's first use in another file asked there; its later uses not)
     expect(more).toMatch(/\\axtask\{2\}\{\\capt\{\}\}\\axtpma\{p\d+\.\d+a\}\\capt\{\}/)
-    expect(main.match(/\\axtask\{\d/g)).toHaveLength(2)
+    expect(main.match(/\\axtask\{\d/g)).toHaveLength(3)
   })
   it('writes ASK_TEX in the head, before the paper’s first byte: every line of the paper where it was, the bytes as without where none is asked', () => {
     const paper = paperOf()
@@ -510,7 +513,7 @@ describe('where the asks stand (askPlan), and the marked files that carry them (
       t
         .split(ASK_TEX)
         .join('')
-        .replace(/\\axtask\{\d+\}\{\\(?:kw|nada|capt)\{\}\}/g, '')
+        .replace(/\\axtask\{\d+\}\{\\(?:kw|nada|capt)(?:\{\})?\}/g, '')
     for (const [path, b] of plain) expect(strip(dec(asked.get(path))), path).toBe(dec(b))
     for (const asks of [null, { at: new Map(), asked: [] }])
       expect([...files(paper, asks)].map(([p, b]) => [p, dec(b)])).toEqual([...plain].map(([p, b]) => [p, dec(b)]))
