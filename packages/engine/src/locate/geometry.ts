@@ -28,7 +28,7 @@ import {
   urlCopyOf,
 } from './facts.ts'
 import { frameOf, frameUnder, type PaintedFrame } from './frames.ts'
-import { groupBoxesOf, groupGroundsOf, SOUL_GROUNDS } from './group-boxes.ts'
+import { groupBoxesOf, groupGroundsOf } from './group-boxes.ts'
 import { groupEdgesOf, groupRulesOf, type RuleBox } from './group-rules.ts'
 import { groupLettersOf, groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
 import { groupStyleOf as commandStyleOf } from './ink.ts'
@@ -36,6 +36,7 @@ import { type CutLine, cutLines, isInk, lineSize, r2 } from './lines.ts'
 import type { Claims } from './ownership.ts'
 import { type RowBox, rowsOf } from './rows.ts'
 import { regionsOf } from '../own/stream.ts'
+import { SOUL_TEXT } from '../source/latex-front.ts'
 import { gapsOf } from './gaps.ts'
 import {
   field,
@@ -1354,7 +1355,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
     // reader sees it)
     const boxed = new Set(boxes.map(([id]) => id))
     const souls = new Set(
-      (unit.spans ?? []).filter(([id, c]) => SOUL_GROUNDS.has(c.cmd ?? '') && !boxed.has(id)).map(([id]) => id),
+      (unit.spans ?? []).filter(([id, c]) => SOUL_TEXT.has(c.cmd ?? '') && !boxed.has(id)).map(([id]) => id),
     )
     const grounds = souls.size
       ? groupGroundsOf(

@@ -321,10 +321,6 @@ export function groupBoxesOf(
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
-/** soul's commands that paint under or through their argument (soul-ori.sty v3.1: `\texthl`, `\textul`, `\textst`, and soul.sty's
- *  copies `\hl`, `\ul`, `\st`), by the name a group's class states (SpanClass.cmd): the groups groupGroundsOf reads */
-export const SOUL_GROUNDS: ReadonlySet<string> = new Set(['hl', 'ul', 'st', 'texthl', 'textul', 'textst'])
-
 /** a line of a group's glyphs: its page, baseline, size, extent along it, ink up and down, its first and last glyph (positions in
  *  `glyphs`) and its glyphs' least and greatest page-local index */
 type GroundLine = {

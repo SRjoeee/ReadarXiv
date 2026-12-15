@@ -924,11 +924,11 @@ const TEXT_FONT: ReadonlySet<string> = new Set([
   'textnormal',
 ])
 /** soul's commands that draw a ground under their argument or a line under or through it, the argument set a syllable at a
- *  time (soul-ori.sty v3.1 2023-06-14, which soul.sty v3.1 loads: `\DeclareRobustCommand*\texthl`, `\textul`, `\textst`, and
+ *  time (soul-ori.sty v3.1, which soul.sty v3.1 loads: `\DeclareRobustCommand*\texthl`, `\textul`, `\textst`, and
  *  `\let\hl\texthl`, `\let\ul\textul`, `\let\st\textst`): a text group of their unit where soul sets their argument itself
  *  (soulSets, soulCall); not `\so` nor `\caps`, which space the letters out */
-const SOUL_TEXT: ReadonlySet<string> = new Set(['hl', 'ul', 'st', 'texthl', 'textul', 'textst'])
-/** soul's own table of the commands it scans its argument for (soul-ori.sty v3.1 2023-06-14, `\SOUL@cmds`): of its
+export const SOUL_TEXT: ReadonlySet<string> = new Set(['hl', 'ul', 'st', 'texthl', 'textul', 'textst'])
+/** soul's own table of the commands it scans its argument for (soul-ori.sty v3.1, `\SOUL@cmds`): of its
  *  one-argument face commands (type 1, set as `\textbf{\SOUL@do{…}}`, the argument scanned in turn), those the reader reads as a
  *  group of the text anywhere (TEXT_FONT; `\texttt`, `\MakeUppercase` and the rest an element of the reader's, whose marks would
  *  stand bare in soul's scan); and its accents (type 9, put into the word with their letter as one group), the reader's letters
@@ -2318,7 +2318,7 @@ function soulOf(texts: readonly string[], p: ArgPaper): { registered: ReadonlySe
  *  defines it (`paper.own`) nor registers it with soul (soulOf) */
 const soulsOwn = (name: string) => !paper?.own.has(name) && !soul?.registered.has(name)
 /**
- * Whether soul sets s[from…to), a call's argument, itself, token by token (soul-ori.sty v3.1 2023-06-14, `\SOUL@scan` after
+ * Whether soul sets s[from…to), a call's argument, itself, token by token (soul-ori.sty v3.1, `\SOUL@scan` after
  * `\SOUL@expand`): characters, spaces and ties (`~`, its no-break space), a line's end that ends no paragraph; a formula `$…$`
  * (`\SOUL@addmath`, set as an `\hbox`); an `\mbox{…}` or `\hbox{…}`, whatever it holds (`\SOUL@addprotect`, set as an `\hbox`);
  * a face command of its table (SOUL_FACES) round an argument soul sets so in turn; an accent of its table with its letter
@@ -7486,6 +7486,29 @@ function bibliographyCall(s: string, end: number, b: Builder, ctx: Ctx, endUnit:
   if (ctx.bbl) ctx.visit(ctx.bbl, [], b.inFloat)
   return e
 }
+/** The argument of a call of soul's `name` (SOUL_TEXT), its command ending at `end`, where the walk reads the call as a text
+ *  group: soul is loaded and the name is not the paper's, no star, outside a table's cell, the argument braced right after
+ *  the command and within `to`, nothing glued after it (gluedAfter; before it is the walk's to read), set by soul itself
+ *  (soulSets) and read so by the walk (soulRead). Null where the call stays one placeholder */
+function soulArgOf(
+  s: string,
+  name: string,
+  end: number,
+  to: number,
+  b: Builder,
+  ctx: Ctx,
+): { start: number; end: number } | null {
+  if (!soul || paper?.own.has(name) || b.cellMode || s[end - 1] === '*') return null
+  const arg = argsAfter(s, end, 1).args[0]
+  return arg?.kind === 'req' &&
+    arg.start === skipSpaces(s, end) &&
+    arg.end <= to &&
+    !gluedAfter(s, arg.end) &&
+    soulSets(s, arg.start + 1, arg.end - 1) &&
+    soulRead(s, arg.start + 1, arg.end - 1, b, ctx)
+    ? arg
+    : null
+}
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
     textStart = -1
@@ -8276,25 +8299,15 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
     // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
     // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before
-    if (SOUL_TEXT.has(name) && soul && !paper?.own.has(name) && !b.cellMode && s[end - 1] !== '*') {
-      const arg = argsAfter(s, end, 1).args[0]
-      if (
-        arg?.kind === 'req' &&
-        arg.start === skipSpaces(s, end) &&
-        arg.end <= to &&
-        !gluedBefore() &&
-        !gluedAfter(s, arg.end) &&
-        soulSets(s, arg.start + 1, arg.end - 1) &&
-        soulRead(s, arg.start + 1, arg.end - 1, b, ctx)
-      ) {
-        endText()
-        const id = b.open(s.slice(i, arg.start + 1), i)
-        Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
-        walk(s, arg.start + 1, arg.end - 1, b, ctx)
-        b.close(id, '}', arg.end)
-        i = arg.end
-        continue
-      }
+    const arg = SOUL_TEXT.has(name) && !gluedBefore() ? soulArgOf(s, name, end, to, b, ctx) : null
+    if (arg) {
+      endText()
+      const id = b.open(s.slice(i, arg.start + 1), i)
+      Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
+      walk(s, arg.start + 1, arg.end - 1, b, ctx)
+      b.close(id, '}', arg.end)
+      i = arg.end
+      continue
     }
     if (INLINE_TEXT.has(name)) {
       const { args, end: e } = argsAfter(s, end, 1)

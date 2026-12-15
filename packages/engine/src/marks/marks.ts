@@ -1470,7 +1470,9 @@ function inkTextsOf(
       const g = GLUE_NODE.exec(line)
       if (g) {
         if (text && horizontal[level] && (g[2] === undefined || WORD_SKIP.has(g[2])) && Number(g[3]) > 0) space = true
-        if (text && g[2] === '\\rightskip' && level >= 2) ended.add(box[level - 2]!)
+        // (the glue stands in its line's box, and that box in the list two levels up, where there is one: the list the line ends in)
+        const up = box[level - 2]
+        if (text && g[2] === '\\rightskip' && up !== undefined) ended.add(up)
         continue
       }
     }
