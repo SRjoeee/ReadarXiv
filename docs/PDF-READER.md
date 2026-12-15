@@ -9658,7 +9658,22 @@ today's request.
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
   (a text font's ASCII letters, digits and punctuation, OT1, T1, LY1 or TU, nodes of no ink between: glue, kerns, penalties,
-  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is read by it where
+  boxes) its text is carried in the plan, by source where every answered ask agrees, with the word spaces TeX set (round fb10;
+  before it the listing's glue wrote none, and 1608.06993v5's `\methodname{}` was stated "denseconvolutionalnetwork"): a glue
+  of a horizontal list between two characters where TeX spaced words is one space, the font's interword glue or an `\hskip`
+  (listed with no name) or `\spaceskip`'s or `\xspaceskip`'s, of a natural width more than zero, several in a row one, a tie's
+  `\penalty 10000` before it none (tex.web §1041 to §1044); not a space: a kern (the font's, `\thinspace`'s, `\enspace`'s), at
+  which TeX breaks no line, glue of no natural width (`\hfil`'s) or a negative one, glue another parameter gave (a line's
+  `\rightskip`, `\parfillskip`, a vertical list's skips), glue before the first character or after the last; leaders state no
+  text, as before. A text TeX set over two lines of a paragraph is none: the listing does not keep what TeX broke the line at
+  (the glue it breaks at becomes the line's `\rightskip`, tex.web §881, and what it discards at the next line's start is not
+  listed), so a word space there is not told from none; a line of a paragraph is a box of a vertical list that ends with its
+  `\rightskip` (tex.web §886), and a box of a vertical list that does not (`\LaTeX`'s raised A, an `\ooalign`'s rows, a
+  `\parbox` of one line beside the text) is read as before. INK_TEXT_MAX's 64 counts the characters set, not the spaces read
+  between them, so that no text stated before is lost by its spaces (2312.14549v3's four `\APACrefatitle`, 2509.02268v2's
+  `\papertitle` would be). Over the 764 papers' first-pass listings at round fb9's requests: 455 stated texts of 82 papers
+  gain their spaces, none changes otherwise, none is lost; 100 asks set over two lines stated no text before either. `spelled`
+  drops white space (instrument/instrument.ts), so the glyphs a stated text claims are the same. Such an element is read by it where
   TeX set it (the next bullet): stated by it (El.text, its ink none) where the glyphs that spell it there are its unit's
   text, as a text macro's are; a ligature's slot, a formula, a rule, leaders, a
   character of another font or slot, or an error states nothing, and the element stays not found. One whose places bound its ink
@@ -9707,9 +9722,8 @@ today's request.
   not set that text there. Wrong never, missing acceptable: a text TeX did not set where the element stands is not drawn, and
   ink TeX set for the element is not left painted beside its translation. Not reached: a stated text whose glyphs are its
   unit's own label (a proof's "Proof." stated by its macro, drawn beside the label kept, 2608.02496v1 p4); a piece with no mark
-  of its unit to read from (two cells of 2608.03928v2 p18); the ask's text without its spaces (its listing writes none for a
-  glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
-  ending with a macro the body defines stay the original's.
+  of its unit to read from (two cells of 2608.03928v2 p18); the asks in a caption (`compile/live.ts` askPlan, an input of the
+  marks' digest), so that 1801.04381v4's four captions ending with a macro the body defines stay the original's.
 
   Measured over the lab's 764 prepared papers from their stored compiles (the same compile requests with and without the
   reading; PIPELINE 142's engine against it): 19 pieces of 9 papers are given their ink, and 14 pieces of 8 papers state no

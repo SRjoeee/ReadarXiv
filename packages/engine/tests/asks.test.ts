@@ -120,7 +120,12 @@ describe('the asks’ answers, read from the pass’s log', () => {
         ch('c', '.'),
       ]),
       // (a tie, `~`: LaTeX's \nobreakspace, a penalty that forbids the break and the interword glue of `\ `)
-      listing(2, '\\hbox(6.9+0.0)x20.0', [ch('a', '.'), '.\\penalty 10000', '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b', '.')]),
+      listing(2, '\\hbox(6.9+0.0)x20.0', [
+        ch('a', '.'),
+        '.\\penalty 10000',
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('b', '.'),
+      ]),
       listing(3, '\\hbox(6.9+0.0)x30.0', [
         ch('a', '.'),
         '.\\glue 3.33333 plus 1.66666 minus 1.11111',
@@ -129,7 +134,11 @@ describe('the asks’ answers, read from the pass’s log', () => {
         ch('b', '...'),
       ]),
       // (XeTeX's words, a node each, its interword glue between them)
-      listing(4, '\\hbox(6.9+0.0)x40.0', ['.\\TU/lmr(0)/m/n/10 Best', '.\\glue 3.33333 plus 1.66666 minus 1.11111', '.\\TU/lmr(0)/m/n/10 viewed']),
+      listing(4, '\\hbox(6.9+0.0)x40.0', [
+        '.\\TU/lmr(0)/m/n/10 Best',
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '.\\TU/lmr(0)/m/n/10 viewed',
+      ]),
     ].join('\n')
     expect(readAskTexts(log, ['\\beveco', '\\skips{}', '\\tie{}', '\\twice{}', '\\xe{}'])).toEqual([
       ['\\beveco', 'Best viewed in color.'],
@@ -147,7 +156,11 @@ describe('the asks’ answers, read from the pass’s log', () => {
       // (glue of no natural width, \hfil's, and of a negative one: no space)
       listing(1, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 0.0 plus 1.0fil', ch('b'), '.\\glue -2.0', ch('c')]),
       // (glue before the first character and after the last, an \xspace's: no space at either end)
-      listing(2, '\\hbox(6.9+0.0)x20.0', ['.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111']),
+      listing(2, '\\hbox(6.9+0.0)x20.0', [
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('a'),
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+      ]),
       // (leaders between two characters: no text, as before)
       listing(3, '\\hbox(6.9+0.0)x40.0', [ch('a'), '.\\leaders 10.0 plus 1.0fil', '..\\rule(0.4+0.0)x*', ch('b')]),
     ].join('\n')
@@ -157,9 +170,101 @@ describe('the asks’ answers, read from the pass’s log', () => {
       ['\\xsp{}', 'a'],
     ])
     // (the probe's reading as before: no space at all)
-    expect(readInkTexts(listing(0, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b')]), ['\\ab{}'])).toEqual([
-      ['\\ab{}', 'ab'],
+    expect(
+      readInkTexts(
+        listing(0, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b')]),
+        ['\\ab{}'],
+      ),
+    ).toEqual([['\\ab{}', 'ab']])
+  })
+  it('states no text TeX set over two lines of its paragraph: what it broke the line at is not listed; one line after a line of none, and boxes of a vertical list that are no lines of it, are read', () => {
+    const ch = (c: string, dots = '..') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const ENDS = ['..\\penalty 10000', '..\\glue(\\parfillskip) 0.0 plus 1.0fil', '..\\glue(\\rightskip) 0.0']
+    const log = [
+      // ("Best viewed" and "in color." on two lines: the glue TeX broke at is the first line's \rightskip)
+      listing(0, '\\vbox(18.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...[...'Best'].map((c) => ch(c)),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ...[...'viewed'].map((c) => ch(c)),
+        '..\\glue(\\rightskip) 0.0',
+        '.\\penalty 300',
+        '.\\glue(\\baselineskip) 3.1',
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        ...[...'in'].map((c) => ch(c)),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ...[...'color.'].map((c) => ch(c)),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+      // (a line of no character, then the paragraph the document goes on with and its text: read)
+      listing(1, '\\vbox(18.9+1.9)x40.0', [
+        '.\\hbox(0.0+0.0)x40.0',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+        '.\\glue(\\baselineskip) 12.0',
+        '.\\hbox(6.9+1.9)x40.0',
+        ch('a'),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('b'),
+        ...ENDS,
+      ]),
+      // (\LaTeX: its A raised in a box of a vertical box, its E lowered; no line of a paragraph between them: read)
+      listing(2, '\\vbox(6.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ch('L'),
+        '..\\kern -3.6',
+        '..\\vbox(6.83331+0.0)x5.0',
+        '...\\hbox(4.78334+0.0)x5.0',
+        '....\\T1/cmr/m/n/7 A',
+        '...\\glue 0.0 plus 1.0fil minus 1.0fil',
+        '..\\kern -1.5',
+        ch('T'),
+        '..\\kern -1.66702',
+        '..\\hbox(6.83331+0.0)x6.80557, shifted 2.15277',
+        ch('E', '...'),
+        '..\\kern -1.25',
+        ch('X'),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+      // (a \parbox of one line between two words: the line that ends is its own paragraph's, the text goes on beside it: read)
+      listing(3, '\\vbox(6.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ch('a'),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '..\\vbox(6.9+0.0)x10.0',
+        '...\\hbox(6.9+0.0)x10.0, glue set 5.0fil',
+        ch('b', '....'),
+        '....\\penalty 10000',
+        '....\\glue(\\parfillskip) 0.0 plus 1.0fil',
+        '....\\glue(\\rightskip) 0.0',
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('c'),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\beveco', '\\after{}', '\\LaTeX', '\\boxed{}'])).toEqual([
+      ['\\after{}', 'a b'],
+      ['\\LaTeX', 'LATEX'],
+      ['\\boxed{}', 'a b c'],
     ])
+  })
+  it('counts the characters TeX set against INK_TEXT_MAX, not the spaces read between them: a text the base stated stays stated', () => {
+    const ch = (c: string) => `.\\T1/cmr/m/n/10 ${c}`
+    const words = (ws: string[]) =>
+      ws.flatMap((w, k) => [...(k ? ['.\\glue 3.33333 plus 1.66666 minus 1.11111'] : []), ...[...w].map(ch)])
+    // (eight words of 64 characters, 71 code units with their spaces; and one character more)
+    const eight = ['abcdefgh', 'ijklmnop', 'qrstuvwx', 'yzabcdef', 'ghijklmn', 'opqrstuv', 'wxyzabcd', 'efghijkl']
+    const log = [
+      listing(0, '\\hbox(6.9+0.0)x300.0', words(eight)),
+      listing(1, '\\hbox(6.9+0.0)x300.0', words([...eight, 'm'])),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\long{}', '\\longer{}'])).toEqual([['\\long{}', eight.join(' ')]])
   })
   it('reads a sample set in a paragraph from its vertical box: inkless where no node at any depth sets ink, whatever lines it holds', () => {
     const LINE = '.\\hbox(6.9+1.9)x345.0, glue set 300.0fil'
