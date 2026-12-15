@@ -89,6 +89,78 @@ describe('the asks’ answers, read from the pass’s log', () => {
     // (the probe's reading as before: a paragraph's box is no answer of its)
     expect(readInkTexts(log, asked).map(([x]) => x)).not.toContain('\\esep')
   })
+  it('reads a space where TeX spaced words between two characters: interword glue, a tie’s penalty and glue', () => {
+    // (TeX's interword glue as its listing prints it: `\glue` of a natural width and no name, the font's space or an \hskip;
+    // `\glue(\spaceskip)` and `\glue(\xspaceskip)` where a document sets those; several in a row, or one before a box the next
+    // character stands in, one space)
+    const WORD = '..\\glue 3.33333 plus 1.66666 minus 1.11111'
+    const ch = (c: string, dots = '..') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const log = [
+      // (1801.04381v4's `\newcommand{\beveco}{Best viewed in color.}` as an ask in a paragraph lists it, in text of our own)
+      listing(0, '\\vbox(6.9+1.9)x345.0', [
+        '.\\hbox(6.9+1.9)x345.0, glue set 250.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...[...'Best'].map((c) => ch(c)),
+        WORD,
+        ...[...'viewed'].map((c) => ch(c)),
+        WORD,
+        ...[...'in'].map((c) => ch(c)),
+        WORD,
+        ...[...'color.'].map((c) => ch(c)),
+        '..\\hbox(0.0+0.0)x0.0',
+        '..\\penalty 10000',
+        '..\\glue(\\parfillskip) 0.0 plus 1.0fil',
+        '..\\glue(\\rightskip) 0.0',
+      ]),
+      listing(1, '\\hbox(6.9+0.0)x30.0', [
+        ch('a', '.'),
+        '.\\glue(\\spaceskip) 3.5 plus 2.0 minus 1.0',
+        ch('b', '.'),
+        '.\\glue(\\xspaceskip) 4.5 plus 3.0',
+        ch('c', '.'),
+      ]),
+      // (a tie, `~`: LaTeX's \nobreakspace, a penalty that forbids the break and the interword glue of `\ `)
+      listing(2, '\\hbox(6.9+0.0)x20.0', [ch('a', '.'), '.\\penalty 10000', '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b', '.')]),
+      listing(3, '\\hbox(6.9+0.0)x30.0', [
+        ch('a', '.'),
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '.\\glue 10.0',
+        '.\\hbox(6.9+0.0)x5.0',
+        ch('b', '...'),
+      ]),
+      // (XeTeX's words, a node each, its interword glue between them)
+      listing(4, '\\hbox(6.9+0.0)x40.0', ['.\\TU/lmr(0)/m/n/10 Best', '.\\glue 3.33333 plus 1.66666 minus 1.11111', '.\\TU/lmr(0)/m/n/10 viewed']),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\beveco', '\\skips{}', '\\tie{}', '\\twice{}', '\\xe{}'])).toEqual([
+      ['\\beveco', 'Best viewed in color.'],
+      ['\\skips{}', 'a b c'],
+      ['\\tie{}', 'a b'],
+      ['\\twice{}', 'a b'],
+      ['\\xe{}', 'Best viewed'],
+    ])
+  })
+  it('reads no space for a kern, glue of no natural width, glue before the first character or after the last; leaders state no text', () => {
+    const ch = (c: string, dots = '.') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const log = [
+      // (a font's kern and an explicit one, \enspace's or \thinspace's: no breakpoint, no space)
+      listing(0, '\\hbox(6.9+0.0)x20.0', [ch('B'), '.\\kern0.27779', ch('E'), '.\\kern 5.0', ch('R')]),
+      // (glue of no natural width, \hfil's, and of a negative one: no space)
+      listing(1, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 0.0 plus 1.0fil', ch('b'), '.\\glue -2.0', ch('c')]),
+      // (glue before the first character and after the last, an \xspace's: no space at either end)
+      listing(2, '\\hbox(6.9+0.0)x20.0', ['.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111']),
+      // (leaders between two characters: no text, as before)
+      listing(3, '\\hbox(6.9+0.0)x40.0', [ch('a'), '.\\leaders 10.0 plus 1.0fil', '..\\rule(0.4+0.0)x*', ch('b')]),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\ber{}', '\\fil{}', '\\xsp{}', '\\dots{}'])).toEqual([
+      ['\\ber{}', 'BER'],
+      ['\\fil{}', 'abc'],
+      ['\\xsp{}', 'a'],
+    ])
+    // (the probe's reading as before: no space at all)
+    expect(readInkTexts(listing(0, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b')]), ['\\ab{}'])).toEqual([
+      ['\\ab{}', 'ab'],
+    ])
+  })
   it('reads a sample set in a paragraph from its vertical box: inkless where no node at any depth sets ink, whatever lines it holds', () => {
     const LINE = '.\\hbox(6.9+1.9)x345.0, glue set 300.0fil'
     const EMPTY = '..\\hbox(0.0+0.0)x0.0'
