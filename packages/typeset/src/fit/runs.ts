@@ -123,7 +123,7 @@ export function layoutRuns(
     // whose lines alone widen (lay/adapt.ts `wide`), so its one step is the size's on below the floor)
     const got = fitFurther(
       {
-        rules: { further: RP.further as readonly string[] | undefined, floor: RP.floor, floorMin: RP.floorMin as number },
+        rules: RP as FitParams & { further?: readonly string[]; floorMin: number },
         tokens: r.tokens,
         blocks: r.blocks,
         s,
