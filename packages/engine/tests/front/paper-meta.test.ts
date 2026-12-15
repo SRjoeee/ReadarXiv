@@ -84,10 +84,28 @@ describe('analyze: the toplevel sources by AutoTeX\'s rule, a package that decla
     for (const at of [1, 10]) expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(at)]]), `line ${at}`).toMatchObject({ main: 'main.tex', toplevels: 1 })
     expect(meta([['main.tex', doc('The paper.')], ['aside.tex', marked(11)]])).toMatchObject({ main: 'aside.tex', toplevels: 2 })
   })
-  it('where every class-bearing file is marked %auto-ignore, the package is read as before: no file is set aside', () => {
+  it('where every document is marked %auto-ignore, the package is read as before: no file is set aside', () => {
     const marked = (body: string) => lines('%auto-ignore', doc(body))
     expect(meta([['paper.tex', marked('The paper.')], ['paper.pdf', '%PDF-1.5']])).toMatchObject({ main: 'paper.tex', toplevels: 1 })
     expect(meta([['b.tex', marked('B.')], ['a.tex', marked('A.')]])).toMatchObject({ main: 'a.tex', toplevels: 2 })
+  })
+  it('a marked document beside a standalone figure or a class-only stub is read as before: the figure or the stub is no main', () => {
+    // (the mark sets a file aside only where a document stands unmarked: a figure's own file or a stub of a class alone
+    // begins no document arXiv would show, so the marked paper is still the one read)
+    const paper = lines('%auto-ignore', doc('The paper.'))
+    const fig = `\\documentclass{standalone}\n\\begin{document}\n${'A figure. '.repeat(80)}\n\\end{document}\n`
+    const stub = `\\documentclass{article}\n% ${'a stub. '.repeat(80)}\n`
+    for (const [name, other] of [['fig/a.tex', fig], ['a.tex', fig], ['a-stub.tex', stub]] as [string, string][]) {
+      expect(meta([['paper.tex', paper], [name, other]]), name).toMatchObject({ main: 'paper.tex', toplevels: 1 })
+    }
+  })
+  it('one root document is the main over a standalone figure or a class-only stub of a preferred name and a longer body', () => {
+    // (AutoTeX's candidates are the root's files: where the root holds one document, the main is among the root's documents)
+    const fig = `\\documentclass{standalone}\n\\begin{document}\n${'A figure. '.repeat(80)}\n\\end{document}\n`
+    const stub = `\\documentclass{article}\n% ${'a stub. '.repeat(80)}\n`
+    for (const [name, other] of [['fig/main.tex', fig], ['main.tex', stub]] as [string, string][]) {
+      expect(meta([['ms2.tex', doc('The paper.')], [name, other]]), name).toMatchObject({ main: 'ms2.tex', toplevels: 1 })
+    }
   })
   it('the one document the mark leaves of several is the main, over a figure or a stub of a preferred name and a longer body', () => {
     const draft = lines('%auto-ignore', doc('A complete draft. '.repeat(40)))

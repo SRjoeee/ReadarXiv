@@ -9634,8 +9634,9 @@ today's request.
 - **Where**: each ink sample of the paper is asked once, right before its first use in running text (`compile/live.ts`
   askPlan, `\axtask{<i>}{<its source>}`), written by originalFiles `asks` into the marked units before the piece and the
   points that open it, ASK_TEX in the head (no line of the paper moves): at the token, since a paragraph's start lies before
-  `\begin{keyword}`, where `\sep` is still empty. Not in a heading's title or a caption (LaTeX copies their argument as written
-  into the `.aux`, the `.toc` and hyperref's nameref title), nor in an algorithm float's body (the front end's `pseudocode`),
+  `\begin{keyword}`, where `\sep` is still empty. Not in a heading's title (LaTeX copies its argument as written into the
+  `.aux`, the `.toc`, which every paper that has a contents list sets, the running heads set again on the pages after it, and
+  hyperref's bookmarks and nameref title), nor in an algorithm float's body (the front end's `pseudocode`),
   nor a sample whose own groups or conditionals do not close (`marks.ts` askable: a paragraph's `\begingroup` piece; a paper's
   `\fi`, which copied into a branch TeX skips would end its conditional early, 2610.21312v1), nor a sample whose source spans
   lines (its copy in the ask would move every line after it, and `\inputlineno` with them, which the marks write to the
@@ -9649,7 +9650,10 @@ today's request.
   on with each such wrapper taken out: what the source had in its place, nothing (the ask stands before its piece). Taken by
   its own grammar alone: `\axtask`, the one space `\write` prints after a control word or none, the index of an ask of that
   pass in braces, then one group whose TeX tokens are that ask's sample's; anything else is handed on as it stands (lane
-  cm-tidy).
+  cm-tidy). Since round fb10 a caption's macro is asked in its caption, and hyperref's nameref writes the caption's title to
+  the `.aux` as written, each ask in it with it (`\newlabel{f1}{{1}{1}{Short. \axtask {0}{\beveco }\beveco }{figure.1}{}}`): taken
+  out the same way, the `.aux` pass 2 reads is the asks-off one byte for byte. The `.lof`'s and the `.lot`'s entries hold none
+  (LaTeX writes them as a moving argument, where `\axtask` expands to nothing).
 - **In the mode of its use** (`marks.ts` ASK_TEX): a sample used in a paragraph is set as a paragraph, in a vertical box at the
   measure in force, between two empty boxes (`\noindent\hbox{}<sample>\hbox{}\par`); between paragraphs, in a vertical box as
   it stands; in a horizontal box (a table's cell), in a horizontal box; in a formula, in math in a horizontal box. Where the
@@ -9698,7 +9702,24 @@ today's request.
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
   (a text font's ASCII letters, digits and punctuation, OT1, T1, LY1 or TU, nodes of no ink between: glue, kerns, penalties,
-  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is read by it where
+  boxes) its text is carried in the plan, by source where every answered ask agrees, with the word spaces TeX set (round fb10;
+  before it the listing's glue wrote none, and 1608.06993v5's `\methodname{}` was stated "denseconvolutionalnetwork"): a glue
+  of a horizontal list between two characters where TeX spaced words is one space, the font's interword glue or an `\hskip`
+  (listed with no name) or `\spaceskip`'s or `\xspaceskip`'s, of a natural width more than zero, several in a row one, a tie's
+  `\penalty 10000` before it none (tex.web §1041 to §1044); not a space: a kern (the font's, `\thinspace`'s, `\enspace`'s), at
+  which TeX breaks no line, glue of no natural width (`\hfil`'s) or a negative one, glue another parameter gave (a line's
+  `\rightskip`, `\parfillskip`, a vertical list's skips), glue before the first character or after the last; leaders state no
+  text, as before. A text TeX set over two lines of a paragraph is none: the listing does not keep what TeX broke the line at
+  (the glue it breaks at becomes the line's `\rightskip`, tex.web §881, and what it discards at the next line's start is not
+  listed), so a word space there is not told from none; a line of a paragraph is a box of a vertical list that ends with its
+  `\rightskip` (tex.web §886), and a box of a vertical list that does not (`\LaTeX`'s raised A, an `\ooalign`'s rows, a
+  `\parbox` of one line beside the text) is read as before. INK_TEXT_MAX's 64 counts the characters set, not the spaces read
+  between them, so that no text stated before is lost by its spaces (2312.14549v3's four `\APACrefatitle`, 2509.02268v2's
+  `\papertitle` would be). Over the 764 papers' first-pass listings at round fb9's requests: 455 stated texts of 82 papers
+  gain their spaces, none changes otherwise, none is lost; 100 asks set over two lines stated no text before either. `spelled`
+  drops white space (instrument/instrument.ts), so the glyphs a stated text claims are the same: prepared both ways from the
+  stored compiles, the stated texts of 258 pieces gain their spaces and no bundle object moves by it (each such element has
+  its ink found, or keeps the probe's text). Such an element is read by it where
   TeX set it (the next bullet): stated by it (El.text, its ink none) where the glyphs that spell it there are its unit's
   text, as a text macro's are; a ligature's slot, a formula, a rule, leaders, a
   character of another font or slot, or an error states nothing, and the element stays not found. One whose places bound its ink
@@ -9747,9 +9768,7 @@ today's request.
   not set that text there. Wrong never, missing acceptable: a text TeX did not set where the element stands is not drawn, and
   ink TeX set for the element is not left painted beside its translation. Not reached: a stated text whose glyphs are its
   unit's own label (a proof's "Proof." stated by its macro, drawn beside the label kept, 2608.02496v1 p4); a piece with no mark
-  of its unit to read from (two cells of 2608.03928v2 p18); the ask's text without its spaces (its listing writes none for a
-  glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
-  ending with a macro the body defines stay the original's.
+  of its unit to read from (two cells of 2608.03928v2 p18).
 
   Measured over the lab's 764 prepared papers from their stored compiles (the same compile requests with and without the
   reading; PIPELINE 142's engine against it): 19 pieces of 9 papers are given their ink, and 14 pieces of 8 papers state no
@@ -9767,7 +9786,25 @@ Held by the TeX gate's cases (`lab/pdf/spikes/ask-cases.mjs`, both years, the fo
 `.bbl`, the `.aux` and the `.toc` byte for byte without the asks, as many errors outside the asks, each answer as the use sets
 it; since lane cm-fix, `\par`, `\\`, `\newline`, a keywords environment's `\unskip\par` and `\medbreak` inkless where a
 paragraph uses them, a paragraph's end with a rule after it inked, and an `\item` a paper's macro makes inked, asked between
-paragraphs and in a paragraph). LuaTeX lists a paragraph's line with a node of its own first
+paragraphs and in a paragraph). Since round fb10, a caption's macro asked in its caption (`compile/live.ts` COPIED, headings
+alone), held by two papers of captions in both years under the four engines, each through the loop's first pass and the
+second as the host makes them (the marked files without the asks, the files pass 1 wrote with the wrappers taken out): LaTeX's
+caption shorter than its line, which `\@makecaption` measures in a box and sets from it, and longer, which it measures and sets
+again as a paragraph, each asked once (the answer read in the measuring box); a short entry for the list; a table's caption;
+a `figure*`; a float page; the caption package's `\caption` and `\captionof`, subcaption's `subfigure`, `\subcaption`,
+`\subcaptionbox` and a `\subref` in a caption; a label and a reference inside a caption; the contents and the lists of figures
+and tables set; hyperref's nameref of every caption named in the text. The `.aux`, `.toc`, `.lof`, `.lot` and `.out` pass 1
+writes are the asks-off ones byte for byte, nameref's wrappers taken out, and after pass 2 the same; every text item of pass
+1's PDF and of pass 2's where it stands without the asks; each answer right, and each text stated the macro's, its spaces kept
+(under pdfTeX, XeTeX and LuaTeX a macro whose text is a unit of ours states none: its marks stand in the ask's box; under LuaTeX
+neither does a word it lists a discretionary in). Over the lab's 764 papers prepared both ways (round fb9's engine against
+round fb10's, the 92 papers whose pass 1 asks otherwise compiled in their pinned images): every paper prepares both ways;
+pass 1's request moves in those 92 alone, an ask moved into a caption or a caption's macro newly asked, and the bundle
+objects move in two. 1801.04381v4's four captions ending with `\beveco`, a macro the body defines, claim its glyphs ("Best
+viewed in color.") and are laid (`unproven` before, the original's caption shown), their units asked again, their gap to
+the text now stated; 2608.10088v1's `\label` inside a table's caption, of unknown ink before, is stated to set nothing (its
+member drawn as before). The other 762 papers' objects are byte for byte the same; 2608.28941v1 pays one pass more (an
+answer moved its marking, the loop settles a pass later). LuaTeX lists a paragraph's line with a node of its own first
 (`\localpar` and the values below it), read as no ink in an ask's vertical box alone: the probe's boxes read as before.
 Measured again after lane cm-fix's changes (the continuation, the state given back, the one reading; 2026-11-16, at
 cb66b86c8) on 69 papers (cm-b's 56, the papers of the class the change moved, 2608.00812v1, 2611.03953v2, 2608.04322v1,
@@ -13403,9 +13440,13 @@ own), each part carrying its pages' cell rules (`rules`).
   root alone and never searches a subdirectory, so where the root holds such a document a subdirectory's documents are no
   toplevel source and no candidate for the main file (where the root holds none, the subdirectories' are read as before);
   and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files, and what it names is no
-  part, as AutoTeX never reads it (where every such file is marked, the package is read as before). Where these leave one
-  source of several documents, counted before either sets one aside, it is the main, a preferred name or a longer body
-  among the files left out (a figure's own file, a stub of a class alone) notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
+  part, as AutoTeX never reads it (set aside only where a document stands unmarked: where every document is marked, the
+  package is read as before, and a figure's own file or a stub of a class alone beside a marked paper is no main). Where
+  the root holds one document, it is the main, as the root's files are AutoTeX's candidates; where the mark leaves one
+  source of several documents, that one; either way a preferred name or a longer body among the files left out (a
+  figure's own file, a stub of a class alone, in the root or below it) notwithstanding (round fb10: before it, a root's
+  one document beside a standalone figure named `fig/main.tex` or a stub `main.tex` of a class alone gave the figure or
+  the stub, and a marked paper beside either was set aside for it; over the lab's 842 sources no reading moves). Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
   1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
   which the guess took, its path first: 4 pages of the kit's text where arXiv's PDF has the paper's 14, 2 of its 91 source
   units located (a heading both share, "Introduction", among them), the paper prepared with nothing of its own translated; now 14 pages, 253 of
@@ -13434,9 +13475,9 @@ own), each part carrying its pages' cell rules (`rules`).
   file whose pages come first in arXiv's PDF, which the carry compares, a preferred name (main, ms, paper, manuscript,
   arxiv) notwithstanding: the carry is the safety net, a wrong pick ending in its refusal, no worse than the page rule's (1008.0072v1: no 00README,
   Femtoscope_resubmission_Final_1.tex's 5 pages and Supplementary_Final_1.tex's 3, refused for 5 pages of 8 before; of
-  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With one left of
-  several documents by the root's rule or the mark above, that one. With one document, or none uncited (each file included by another,
-  or marked `%auto-ignore`), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
+  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With the root's one
+  document, or one left of several documents by the mark above, that one. With one document below the root alone, or none
+  uncited (each file included by another), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
   read at all (their pages left the original's, with no unit): their own compiles and units, the pages offset, are later
   work.
 - **Why a part has no layout** (BUNDLE 6, R1 item 4). A part with none carries the reason in place of its layout,
