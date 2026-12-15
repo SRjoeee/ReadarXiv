@@ -44,9 +44,15 @@ const member: Placed = {
   ],
   room: { below: 14, next: 20 },
 }
-const part = { format: 1, page: 1, paper: { faces: { fonts: [['NimbusRomNo9L-Regu', 100]] } }, flows: [[member]] } as Part
-const HAN = '文',
-  STOP = '。'
+const part = {
+  format: 1,
+  page: 1,
+  paper: { faces: { fonts: [['NimbusRomNo9L-Regu', 100]] } },
+  flows: [[member]],
+} as Part
+// (a Han character and the ideographic full stop, written as escapes)
+const HAN = '\u6587',
+  STOP = '\u3002'
 /** the reply: 200 characters before display 1 and between displays 1 and 3 (five lines of 45 at the original's size), and
  *  `last` characters between displays 3 and 5 with `after` more after display 5, where the paragraph has no line */
 const row = (last: number, after = 0): Row => ({
@@ -185,6 +191,8 @@ describe('layoutRuns: a run that fits at no state takes the further steps alone'
 
   it('lays the runs as before where each fits at a state of the walk', () => {
     const roomy = [...words(8), region(0), ...words(6)]
-    expect(layoutRuns(roomy, blocks, S, P, null, { scale: P.floorMin as number })).toEqual(layoutRuns(roomy, blocks, S, P))
+    expect(layoutRuns(roomy, blocks, S, P, null, { scale: P.floorMin as number })).toEqual(
+      layoutRuns(roomy, blocks, S, P),
+    )
   })
 })
