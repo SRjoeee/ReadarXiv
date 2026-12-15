@@ -231,12 +231,24 @@ const STAY = {
  * of its unit, and the rebuilt engine (packages/engine) marks it: a formula's two marks inside an \\mbox written round it, a
  * piece inside an \\mbox or \\hbox of the argument marked inside the box, the unit's own marks outside the call. Each document
  * under pdfLaTeX, XeLaTeX and LuaLaTeX (latex added), with hyperref and without; three compiles each: the paper as it stands,
- * v0 (its unit marks) and v1 (every mark): no error in any, every text item of v1 where the paper's own compile and v0 set it,
- * no mark of ours bare in a soul argument, every boxed formula's two points set. ONLY=soul: these alone
+ * v0 (its unit marks) and v1 (every mark): no error in any, every text item and every painted path of v1 where the paper's own
+ * compile and v0 set it (latex: its DVI's characters and rules), no mark of ours bare in a soul argument, every boxed formula's
+ * two points set. An \\mbox the paper's files define is soul's in the argument (soul meets the token and sets \\hbox{…} of
+ * what it holds): a class that lets \\mbox be \\relax in hyperref's bookmark hook (as IEEEtran.cls does), and a preamble that
+ * defines \\mbox again as a frame, which would show where the paper's meaning ran. ONLY=soul: these alone
  */
 const SOUL_PRE = '\\usepackage{xcolor}\\usepackage{soul}'
 /** the formulas a soul call's prose holds at every place of a line, glued to its words and not */
 const soulProse = (n, put) => prose(n, i => [` $x_{${i}}$`, ' $y$ and', ` ($z_{${i}}$)`, ` $k$th`, ' -$q$ then', ''][i % 6] + put(i))
+/** a class of the paper's own that lets \\mbox be \\relax while hyperref makes a bookmark */
+const HOOKED_CLS = '\\NeedsTeXFormat{LaTeX2e}\n\\ProvidesClass{hooked}\n\\LoadClass{article}\n\\@ifundefined{pdfstringdefPreHook}{\\let\\pdfstringdefPreHook\\@empty}{}%\n\\g@addto@macro\\pdfstringdefPreHook{\\let\\mbox\\relax}\n'
+/** soul calls holding \\mbox{…} of citations, references and formulas, and \\mbox{…} outside every call */
+const MBOX_BODY = [
+  `\\section{Method}\\label{s}\n${prose(4, () => '')} \\hl{${prose(25, i => [' \\mbox{\\cite{a}}', ` \\mbox{$x_{${i}}$}`, '~\\mbox{\\cite{b}}.', ' see \\mbox{\\ref{s}} and', ' \\mbox{$y$ and \\cite{a,b}},'][i % 5])}} ${prose(4, () => '')}`,
+  `${prose(6, () => '')} \\mbox{boxed words} and \\mbox{$z$} outside every call ${prose(6, () => '')}.`,
+  `${prose(4, () => '')} \\ul{${prose(9, i => (i % 3 ? '' : ' \\mbox{$u$}'))}} and \\st{${prose(6, () => '')} \\mbox{\\cite{a}}} ${prose(4, () => '')}.`,
+  BIB,
+].join('\n\n')
 const SOUL = {
   'soul: a ground, an underline and a stroke over lines, formulas at every place': doc(SOUL_PRE, [
     `${prose(6, () => '')} \\hl{${soulProse(40, () => '')}} ${prose(6, () => '')}`,
@@ -261,6 +273,8 @@ const SOUL = {
     `${prose(5, () => '')} gives\n\\[ a = b \\]\n\\hl{$x$ first after a display} holds ${prose(5, () => '')}`,
     BIB,
   ].join('\n\n')),
+  'soul: an \\mbox a class of the paper\'s own lets be \\relax in a hook': { src: doc(SOUL_PRE, MBOX_BODY, '\\documentclass{hooked}'), files: { 'hooked.cls': HOOKED_CLS } },
+  'soul: an \\mbox the preamble defines again, a frame': doc(`${SOUL_PRE}\n\\renewcommand{\\mbox}[1]{\\leavevmode\\hbox{\\vrule\\,#1\\,\\vrule}}`, MBOX_BODY),
 }
 
 // ---------------------------------------------------------------- compiling
@@ -425,8 +439,10 @@ for (const [name, src, engine] of stays) {
 /** each document of SOUL under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
 const souls = Object.keys(SOUL).flatMap(name => [...ENGINES3, 'latex'].flatMap(engine => [false, true].map(hyper => [name, engine, hyper])))
 const soulKey = (name, engine, hyper) => `soul-${Object.keys(SOUL).indexOf(name)}-${engine}${hyper ? '-hyperref' : ''}`
-for (const [name, engine, hyper] of souls)
-  queue(soulKey(name, engine, hyper), hyper ? SOUL[name].replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}') : SOUL[name], { engine, variants: ['plain', 'v0', 'v1'], rebuilt: true })
+for (const [name, engine, hyper] of souls) {
+  const v = SOUL[name], src = typeof v === 'string' ? v : v.src
+  queue(soulKey(name, engine, hyper), hyper ? src.replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}') : src, { engine, variants: ['plain', 'v0', 'v1'], rebuilt: true, files: typeof v === 'string' ? {} : v.files })
+}
 // a caption in the list of figures: the list alone on its page, the figure on the next
 const lofPaper = queue('lof', doc('', `\\listoffigures\n\\clearpage\n${prose(10, () => '')}\n\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{\\textit{Zebra} caption text.}\\end{figure}\n${prose(10, () => '')}`), { passes: 3 })
 // headings in the contents and in the running heads, the contents alone on the first page
@@ -884,6 +900,12 @@ for (const [name, engine, hyper] of SOUL_ONLY || !(STREAM_ONLY || NAMES_ONLY || 
   } else {
     const mp = moved(p, b), m0 = moved(a, b)
     check(`${label}: every text item of v1 where the paper and v0 set it`, !mp.length && !m0.length, JSON.stringify({ paper: mp.slice(0, 4), v0: m0.slice(0, 4) }))
+    // (the painted paths: soul's grounds, lines and strokes, a frame where a paper's \mbox ran, every rule)
+    const [ip, i0, i1] = [await inkOf(`${key}-plain`), await inkOf(`${key}-v0`), await inkOf(`${key}-v1`)]
+    const pp = paintedMoved(ip, i1), p0 = paintedMoved(i0, i1)
+    check(`${label}: every painted path of v1 where the paper and v0 paint it`, !pp.length && !p0.length, JSON.stringify({ paper: pp.slice(0, 4), v0: p0.slice(0, 4) }))
+    console.log(`note ${label}: ${i1 ? i1.pages.reduce((n, x) => n + x.boxes.length / 4, 0) : 0} painted boxes in v1`)
+    for (const x of [ip, i0, i1]) await x?.task.destroy()
   }
   const logA = readLog(`${key}-v0`), logB = readLog(`${key}-v1`)
   check(`${label}: the log the run reads and LaTeX's warnings unchanged`, JSON.stringify(logA) === JSON.stringify(logB), JSON.stringify(logB.filter(l => !logA.includes(l)).slice(0, 4)))
@@ -1119,6 +1141,21 @@ async function inkOf(name) {
   for (const [full, d] of await pdf.getDestinations()) if (full.startsWith('axt-')) dests.push([full, (await pdf.getPageIndex(d[0])) + 1, d[2], d[3]])
   dests.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))
   return { pdf, task, pages, dests }
+}
+/** two compiles' painted boxes (pageInk's: each path's and image's x0, y0, x1, y1, in stream order) that differ, page by page,
+ *  to 0.01 pt as the text items are compared; or why they cannot be compared */
+function paintedMoved(a, b) {
+  if (!a || !b) return [`no PDF (${a ? 'the second' : 'the first'})`]
+  if (a.pages.length !== b.pages.length) return [`${a.pages.length} pages → ${b.pages.length}`]
+  const out = []
+  a.pages.forEach((pa, p) => {
+    const pb = b.pages[p], A = pa.boxes, B = pb.boxes, why = unreadOf(pa) || unreadOf(pb)
+    if (why) return out.push(`page ${p + 1} not read whole (${why})`)
+    if (A.length !== B.length) return out.push(`page ${p + 1}: ${A.length / 4} boxes → ${B.length / 4}`)
+    for (let i = 0; i < A.length; i += 4)
+      if ([0, 1, 2, 3].some(k => Math.abs(A[i + k] - B[i + k]) > 0.01)) out.push(`page ${p + 1} box ${i / 4}: ${[...A.slice(i, i + 4)].map(v => v.toFixed(2))} → ${[...B.slice(i, i + 4)].map(v => v.toFixed(2))}`)
+  })
+  return out
 }
 /** two compiles' glyphs and boxes by index: the largest difference of a glyph's x0, x1, baseline or size and of a box's
  *  edge, how many past 0.001 pt; or why they cannot be compared */

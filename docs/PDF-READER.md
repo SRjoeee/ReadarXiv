@@ -7567,10 +7567,20 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   group anywhere (`TEXT_FONT`: `\textbf`, `\emph` and the rest; not `\texttt`, nor `\MakeUppercase`, which the reader reads as
   elements), round an argument of the same; an accent of the table with its letter; `\%`, `\&`, `\#`, the characters latex.ltx
   gives those control symbols. Each is read as the reader reads it anywhere: a dry run of the walk over the argument makes
-  nothing else (an accent whose letter it keeps a placeholder refuses the group). No name in it is one the paper registers with
-  soul (`\soulregister`, `\soulaccent`, `\soulfont`: soul then sets it otherwise than its table says) or defines itself. The
-  call stands in no table cell, and no word's character (a letter, a digit, a character of more than one byte) or other call
-  is glued to it on either side: there the group's ground or line could not be read as the group's (§18.126, §18.128).
+  nothing else (an accent whose letter it keeps a placeholder refuses the group). No face or accent in it is one the paper
+  registers with soul (`\soulregister`, `\soulaccent`, `\soulfont`: soul then sets it otherwise than its table says) or
+  defines itself. An `\mbox` is soul's whatever the paper's files define or register for it: `\SOUL@eval` meets the tokens
+  `\mbox` and `\hbox` by `\ifx` before its last branch looks a token up in the table (a registration of either is never read),
+  and `\SOUL@addprotect` drops the token and sets `\hbox{…}` with soul's own `\hbox`, so the paper's `\mbox` never runs there
+  (IEEEtran.cls `\let`s it to `\relax` in hyperref's hook for bookmark strings, which the reader counts as the paper's own
+  definition, `paperOf`; elsewhere such an `\mbox` is read as before). An `\hbox` the paper defines keeps the call one element:
+  its meaning is the one soul's own `\hbox` runs. The call stands in no table cell, and no word's character (a letter, a
+  digit, a character of more than one byte) or other call is glued to it on either side: there the group's ground or line
+  could not be read as the group's (§18.126, §18.128). In a cell that is not all: a cell whose ground the reading did not
+  state would be translated with the ground erased, which §18.61 forbids, and its hold (instrument.ts `decoratedCellsOf`) is
+  decided before A's ink is read, where no ground is stated yet, while the ground is read after the cell's ink is claimed
+  (geometry.ts `groupBoxes`), where nothing makes a unit the original's again: a cell's call waits for a hold read after its
+  ground.
   Anything else keeps the call one element, as before: a brace group (`\SOUL@addgroup` sets it whole), `\\`, a declaration,
   `\footnote`, any other command, a soul call inside another; `\so` and `\caps`, which space the letters out; a paper's macro
   round a soul call (`\hlyellow` above). That macro's call is a pair only through §18.129's `besideProse`, which refuses `\hl`
@@ -7578,13 +7588,13 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
   the macro's argument), which this round does not make. Measured over the lab's 764 source papers: 63 load soul; 17 macros
   of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
-  soul among those and the display gate's: of the 309 calls their files write, 183 stand in a unit's text; 11 are groups
-  (2509.02920v1's 10, 154 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), 62 are
-  glued to a word or to another call (59 of them 2608.29903v1's), and 36 hold an `\mbox` the paper's class `\let`s
-  (IEEEtran.cls, in hyperref's hook for bookmark strings): the reader counts that name as the paper's own (`paperOf`), so
-  soul's table is not taken for it there, and the call stays one element. The fixture `tests/fixtures/pdf/highlights/` holds
-  one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round, its fixture made again with it (§18.128
-  for its ground).
+  soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 55 are groups
+  (2509.02920v1's 54, 1,202 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), and 62
+  are glued to a word or to another call (59 of them 2608.29903v1's). Before soul's `\mbox` was read whatever the paper
+  defines, 36 of 2509.02920v1's calls stayed elements for its IEEEtran.cls. Of the 773 papers (the 764 and the display
+  gate's nine), 29 define `\mbox`, every one by `\let\mbox\relax` in that hook, and none `\hbox`. The fixture
+  `tests/fixtures/pdf/highlights/` holds one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round,
+  its fixture made again with it (§18.128 for its ground).
 
 ### 18.52 A unit's end mark belongs to the end of its translation (2026-11-12)
 

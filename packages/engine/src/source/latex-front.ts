@@ -2314,8 +2314,8 @@ function soulOf(texts: readonly string[], p: ArgPaper): { registered: ReadonlySe
       registered.add(m[1]!)
   return { registered }
 }
-/** a name soul's table holds as the kernel's or soul's (SOUL_FACES, SOUL_ACCENTS, `\mbox`, `\hbox`), where it means that here:
- *  the paper neither defines it (`paper.own`) nor registers it with soul (soulOf) */
+/** a name soul's table holds as the kernel's or soul's (SOUL_FACES, SOUL_ACCENTS), where it means that here: the paper neither
+ *  defines it (`paper.own`) nor registers it with soul (soulOf) */
 const soulsOwn = (name: string) => !paper?.own.has(name) && !soul?.registered.has(name)
 /**
  * Whether soul sets s[from…to), a call's argument, itself, token by token (soul-ori.sty v3.1 2023-06-14, `\SOUL@scan` after
@@ -2324,8 +2324,12 @@ const soulsOwn = (name: string) => !paper?.own.has(name) && !soul?.registered.ha
  * a face command of its table (SOUL_FACES) round an argument soul sets so in turn; an accent of its table with its letter
  * (SOUL_ACCENTS: accentBase's, a letter, `\i` or `\j`, bare or alone in braces); a character latex.ltx gives a control symbol
  * by `\chardef` (`\%`, `\&`, `\#`), set as that character. Not a brace group (`\SOUL@addgroup` sets it whole), a forced break,
- * a comment, a declaration, a footnote, nor any other command; nor a name of those the paper defines itself or registers with
- * soul (soulsOwn): there soul's table says another thing than the reader reads
+ * a comment, a declaration, a footnote, nor any other command; nor a face or an accent the paper defines itself or registers
+ * with soul (soulsOwn): there soul's table says another thing than the reader reads. `\SOUL@eval` meets the token `\mbox` or
+ * `\hbox` by `\ifx` before its last branch looks a token up in the table (`\SOUL@dotoken`), so a registration of either is
+ * never read; and `\SOUL@addprotect` drops the token and sets `\hbox{…}` of what it holds: an `\mbox` is soul's whatever the
+ * paper defines for the name, no definition of the paper's runs there (a class's `\let\mbox\relax` in hyperref's bookmark
+ * hook, IEEEtran's, put the name in `paper.own`); not an `\hbox` the paper defines, whose meaning soul's own `\hbox` runs
  */
 function soulSets(s: string, from: number, to: number): boolean {
   for (let k = from; k < to; ) {
@@ -2354,7 +2358,8 @@ function soulSets(s: string, from: number, to: number): boolean {
       k = end
       continue
     }
-    if (!soulsOwn(name)) return false
+    const box = name === 'mbox' || name === 'hbox'
+    if (box ? name === 'hbox' && paper?.own.has(name) : !soulsOwn(name)) return false
     if (SOUL_ACCENTS.has(name)) {
       const base = accentBase(s, end, to)
       if (!base) return false
@@ -2364,7 +2369,7 @@ function soulSets(s: string, from: number, to: number): boolean {
     const at = skipSpaces(s, end),
       e = s[at] === '{' ? matchGroup(s, at) : -1
     if (e < 0 || e > to) return false
-    if (SOUL_FACES.has(name) ? !soulSets(s, at + 1, e - 1) : name !== 'mbox' && name !== 'hbox') return false
+    if (SOUL_FACES.has(name) ? !soulSets(s, at + 1, e - 1) : !box) return false
     k = e
   }
   return true

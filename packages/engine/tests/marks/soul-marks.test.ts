@@ -11,11 +11,18 @@ import { MARK_CLASSES } from '../../src/marks/marks.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const PRE = '\\usepackage{xcolor}\n\\usepackage{soul}'
-const doc = (body: string) =>
-  `\\documentclass{article}\n${PRE}\n\\begin{document}\nThe running text of the paper.\n\n${body}\n\n\\begin{thebibliography}{9}\\bibitem{a} A. Author. A title of a paper. 2020.\\end{thebibliography}\n\\end{document}\n`
-/** the body of the marked main file (after \begin{document}): the marking as the prepare's marked compile writes it */
-const marked = (body: string, quiet: readonly string[] | null = null): string => {
-  const paper = openPaper(new Map([['main.tex', enc(doc(body))]]))
+const doc = (body: string, pre = PRE, cls = 'article') =>
+  `\\documentclass{${cls}}\n${pre}\n\\begin{document}\nThe running text of the paper.\n\n${body}\n\n\\begin{thebibliography}{9}\\bibitem{a} A. Author. A title of a paper. 2020.\\end{thebibliography}\n\\end{document}\n`
+/** the body of the marked main file (after \begin{document}): the marking as the prepare's marked compile writes it; of a paper
+ *  whose preamble is `pre`, or whose class is a file of its own (`cls`: its name and its text) */
+const marked = (
+  body: string,
+  quiet: readonly string[] | null = null,
+  { pre = PRE, cls }: { pre?: string; cls?: readonly [string, string] } = {},
+): string => {
+  const files = new Map([['main.tex', enc(doc(body, pre, cls?.[0]))]])
+  if (cls) files.set(`${cls[0]}.cls`, enc(cls[1]))
+  const paper = openPaper(files)
   const bytes = originalFiles(paper, { lines: true, layout: MARK_CLASSES, quiet }).get('main.tex')!
   const text = new TextDecoder('latin1').decode(bytes)
   return text.slice(text.indexOf('\\begin{document}'))
@@ -98,6 +105,19 @@ describe('a piece inside an \\mbox or \\hbox of the call: its marks as anywhere,
     const t = marked('We read \\hl{alpha \\mbox{\\cite{a}} words} here.')
     expect(t).toMatch(/\\hl\{alpha \\mbox\{\\axtpma\{p\d+\.\d+a\}\\cite\{a\}(?:\\axtpm\{p\d+\.\d+b\})?\} words\}/)
     expect(bareMarks(t)).toEqual([])
+  })
+  it('an \\mbox the paper defines, which soul sets by its token: the same marks inside it, no box of ours round it', () => {
+    const hooked = [
+      'hooked',
+      '\\NeedsTeXFormat{LaTeX2e}\n\\ProvidesClass{hooked}\n\\LoadClass{article}\n\\@ifundefined{pdfstringdefPreHook}{\\let\\pdfstringdefPreHook\\@empty}{}\n\\g@addto@macro\\pdfstringdefPreHook{\\let\\mbox\\relax}',
+    ] as const
+    const a = marked('We read \\hl{alpha \\mbox{\\cite{a}} words} here.', null, { cls: hooked })
+    expect(a).toMatch(/\\hl\{alpha \\mbox\{\\axtpma\{p\d+\.\d+a\}\\cite\{a\}(?:\\axtpm\{p\d+\.\d+b\})?\} words\}/)
+    const framed = `${PRE}\n\\renewcommand{\\mbox}[1]{\\leavevmode\\hbox{\\vrule\\,#1\\,\\vrule}}`
+    const b = marked('We read \\hl{alpha \\mbox{$x$} words} here.', null, { pre: framed })
+    expect(b).toMatch(/\\hl\{alpha \\mbox\{\\axtpmm\{p\d+\.\d+a\}\$x\$\\axtpm\{p\d+\.\d+b\}\} words\}/)
+    expect(b).toMatch(/\\leavevmode\\axtmark\{(\d+)s\}We read \\hl\{/)
+    expect([...bareMarks(a), ...bareMarks(b)]).toEqual([])
   })
 })
 

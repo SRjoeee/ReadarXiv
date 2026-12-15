@@ -2,7 +2,8 @@
 // soul's `\hl`, `\ul` and `\st` (`\texthl`, `\textul`, `\textst`, of which they are copies) read as a text group of their unit, as
 // ulem's `\uline` is, where soul sets the call's argument itself as text or as a box: characters, spaces and ties; the face
 // commands and accents of soul's own table (soul-ori.sty's `\SOUL@cmds`), read as the reader reads them anywhere; a formula
-// `$…$`; an `\mbox{…}` or `\hbox{…}`, whatever it holds. Any other call stays one placeholder, as before: a brace group, a forced
+// `$…$`; an `\mbox{…}` or `\hbox{…}`, whatever it holds and whatever the paper defines or registers for the name (soul meets
+// the token itself and sets an `\hbox` of TeX's). Any other call stays one placeholder, as before: a brace group, a forced
 // break, a declaration, a footnote, any other command, a command the paper registers with soul; `\so` and `\caps` (they space the
 // letters); a call the paper defines itself, or one of a paper that does not load soul; a call glued to a letter, or in a table's
 // cell (where soul's ground or line cannot be read as the group's); a paper's macro around a soul call (docs/PDF-READER.md §18.51).
@@ -18,6 +19,18 @@ const doc = (preamble: string, body: string) =>
   `\\documentclass{article}\n${preamble}\n\\begin{document}\nThe running text of the paper.\n\n${body}\n\n\\begin{thebibliography}{9}\\bibitem{a} A. Author. A title of a paper. 2020.\\end{thebibliography}\n\\end{document}\n`
 const unitsOf = (preamble: string, body: string): Unit[] =>
   loadProject(inMemory(new Map([['main.tex', enc(doc(preamble, body))]])), 'main.tex', { tables: true }).units
+/** the units of a paper whose class is a file of its own, `cls.cls` beside main.tex */
+const unitsWith = (cls: string, text: string, preamble: string, body: string): Unit[] =>
+  loadProject(
+    inMemory(
+      new Map([
+        ['main.tex', enc(doc(preamble, body).replace('{article}', `{${cls}}`))],
+        [`${cls}.cls`, enc(text)],
+      ]),
+    ),
+    'main.tex',
+    { tables: true },
+  ).units
 /** a unit's text pieces as they stand, nothing between them */
 const plain = (u: Unit) =>
   u.pieces
@@ -78,6 +91,53 @@ describe('a call of soul’s whose argument soul sets as text or as a box: a gro
     group('We read (\\hl{alpha words}) here.', 'alpha', '\\hl{')
     group('We read \\hl{alpha words}, and more.', 'alpha', '\\hl{')
     group('We read~\\hl{alpha words} here.', 'alpha', '\\hl{')
+  })
+})
+
+describe('an \\mbox the paper defines: soul sets it by its token, never by the paper’s meaning', () => {
+  // soul-ori.sty's \SOUL@eval meets the token `\mbox` (or `\hbox`) by `\ifx`, before it looks a token up in its table, and
+  // \SOUL@addprotect drops it and sets `\hbox{…}` of what it holds: a definition of the paper's `\mbox` never runs there; one
+  // of its `\hbox` does, soul's own `\hbox` being the paper's then
+  /** a class of the paper's own that lets `\mbox` and `\hbox` be `\relax` while hyperref makes a bookmark (a hook's argument) */
+  const HOOKED = [
+    '\\NeedsTeXFormat{LaTeX2e}',
+    '\\ProvidesClass{hooked}',
+    '\\LoadClass{article}',
+    '\\@ifundefined{pdfstringdefPreHook}{\\let\\pdfstringdefPreHook\\@empty}{}',
+    '\\g@addto@macro\\pdfstringdefPreHook{\\let\\mbox\\relax\\let\\hbox\\relax}',
+  ].join('\n')
+  /** a preamble that defines `\mbox` again, a frame round what it holds */
+  const FRAMED = `${SOUL}\n\\renewcommand{\\mbox}[1]{\\leavevmode\\hbox{\\vrule\\,#1\\,\\vrule}}`
+  const cite = (u: Unit | undefined) => u?.pieces.some((p) => p.t === 'ph' && p.src === '\\cite{a}')
+  const strip = (u: Unit | undefined) => u?.pieces.map((p) => [p.t, p.s ?? p.src ?? ''])
+  it('a class that lets `\\mbox` be `\\relax` in a hook’s argument: the call a group, read as where it defines none', () => {
+    const body = 'We read \\hl{alpha \\mbox{\\cite{a}} words} here.'
+    const [u] = holding(unitsWith('hooked', HOOKED, SOUL, body), 'alpha')
+    const [v] = holding(unitsOf(SOUL, body), 'alpha')
+    expect([u && opens(u), cite(u), strip(u)]).toEqual([['\\hl{', '\\mbox{'], true, strip(v)])
+  })
+  it('an `\\hbox` the paper defines: one placeholder still (soul’s own `\\hbox{…}` runs the paper’s meaning)', () => {
+    const us = unitsWith('hooked', HOOKED, SOUL, 'We read \\hl{alpha \\hbox{\\cite{a}} words} here.')
+    expect(holding(us, 'alpha')).toEqual([])
+    const [u] = holding(us, 'We read')
+    expect(u?.pieces.some((p) => p.t === 'ph' && p.src === '\\hl{alpha \\hbox{\\cite{a}} words}')).toBe(true)
+  })
+  it('a preamble that defines `\\mbox` again: the call a group, its \\mbox a box of it, a formula in it its piece', () => {
+    const [u] = holding(unitsOf(FRAMED, 'We read \\hl{alpha \\mbox{\\cite{a}} words} here.'), 'alpha')
+    expect([u && opens(u), cite(u)]).toEqual([['\\hl{', '\\mbox{'], true])
+    const [f] = holding(unitsOf(FRAMED, 'We read \\hl{alpha \\mbox{$x$} words} here.'), 'alpha')
+    expect([f && opens(f), f?.pieces.some((p) => p.t === 'ph' && p.src === '$x$')]).toEqual([['\\hl{', '\\mbox{'], true])
+  })
+  it('outside a soul call, an \\mbox the paper defines reads as it did', () => {
+    const body = 'We read alpha \\mbox{boxed $x$} and \\mbox{\\cite{a}} words here.'
+    const all = (us: Unit[]) => us.map(strip)
+    const plainly = all(unitsOf(SOUL, body))
+    expect(all(unitsWith('hooked', HOOKED, SOUL, body))).toEqual(plainly)
+    expect(all(unitsOf(FRAMED, body))).toEqual(plainly)
+  })
+  it('a paper that registers `\\mbox` or `\\hbox` with soul: a group still (soul meets them before it reads its table)', () => {
+    for (const box of ['mbox', 'hbox'])
+      group(`We read \\hl{alpha \\${box}{boxed} words} here.`, 'alpha', '\\hl{', `${SOUL}\n\\soulregister{\\${box}}{0}`)
   })
 })
 
