@@ -7557,7 +7557,7 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   meets the bracket first and claims nothing.
 - **A call soul sets itself is a group of its unit** (the lead's rulings of round fb10, 2026-12-15; `source/latex-front.ts`
   `SOUL_TEXT`, `soulSets`, `soulRead`). As one element, a call of soul's stayed English inside a translated paragraph whatever
-  it held: 2509.02920v1 marks its revision with 93 `\hl` calls, 2201.11903v6 has 89, about 2,000 words. A call of `\hl`, `\ul`
+  it held: 2509.02920v1 marks its revision with 93 `\hl` calls. A call of `\hl`, `\ul`
   or `\st` (or `\texthl`, `\textul`, `\textst`, of which soul.sty makes the three copies) is now a text group of its unit, as
   ulem's `\uline` is, where all of these hold. The paper loads soul (`soul`, `soulutf8`, which loads it, or a binding that
   requires it) and does not define the name itself. The argument holds only what soul's scan sets itself, as text or as a box
@@ -7577,7 +7577,14 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   as a command the tables do not know; reading it as a pair would take a reading of its own (its colour declaration read as
   setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
   the macro's argument), which this round does not make. Measured over the lab's 764 source papers: 63 load soul; 17 macros
-  of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English.
+  of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
+  soul among those and the display gate's: of the 309 calls their files write, 183 stand in a unit's text; 11 are groups
+  (2509.02920v1's 10, 154 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), 62 are
+  glued to a word or to another call (59 of them 2608.29903v1's), and 36 hold an `\mbox` the paper's class `\let`s
+  (IEEEtran.cls, in hyperref's hook for bookmark strings): the reader counts that name as the paper's own (`paperOf`), so
+  soul's table is not taken for it there, and the call stays one element. The fixture `tests/fixtures/pdf/highlights/` holds
+  one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round, its fixture made again with it (§18.128
+  for its ground).
 
 ### 18.52 A unit's end mark belongs to the end of its translation (2026-11-12)
 
@@ -12342,9 +12349,9 @@ Rules of the marked compile, each read off TeX's own definition or TeX's own ans
   the box with it: moved, it would stand bare after the box. That nothing else of ours can stand bare there holds by
   construction (the source reader admits only text, ties, formulas, boxes and the faces of soul's table there, each a piece
   read by the walk itself), and a test walks every soul call of the marked files for a mark outside every box of its argument
-  (`tests/marks/soul-marks.test.ts`). No mark's TeX moved: LAYOUT_TEX and MARK_DEF are as they were. The form holds under
-  pdfLaTeX, XeLaTeX, LuaLaTeX and latex, with hyperref and without, in both pinned years (`lab/pdf/spikes/layout-marks-cases.mjs`'s
-  soul documents: every text item stays where the unmarked compile set it).
+  (`packages/engine/tests/marks/soul-marks.test.ts`). No mark's TeX moved: LAYOUT_TEX and MARK_DEF are as they were. The
+  form holds under pdfLaTeX, XeLaTeX, LuaLaTeX and latex, with hyperref and without, in both pinned years
+  (`lab/pdf/spikes/layout-marks-cases.mjs`'s soul documents: every text item stays where the unmarked compile set it).
 - **A pended opening mark begins the paragraph its piece begins.** In vertical mode `\axtpma` and `\axtpmm` look at the token after
   them (`\futurelet`): a letter, another character or a math shift, which TeX answers by beginning a paragraph, begins it first
   (`\leavevmode`) and the point is set before the piece's first glyph (a formula first on a centred line after its `\\`, both
@@ -12713,7 +12720,10 @@ set it, over other translated words.
   of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece
   holding a glyph is a seen frame, `frames.ts`); and the group is no part of a word (§18.126's reading). The typesetter draws
   it as any group's fill (`boxRuns`: one box a laid line, white space at either end aside, under the text), so a group over
-  several lines has its ground on each, as TeX set it. **Claimed** with the unit's text wherever some piece holding a glyph
+  several lines has its ground on each, as TeX set it. A ground that is one fill round the group's glyphs on its one line is
+  the group's box already, which `groupBoxesOf` states first as it states a `\colorbox`'s: the fixture's `\hl{lantern}`
+  (`tests/fixtures/pdf/highlights/`, our compile in the pinned image) states a fill, `left` and `right` 0.25, `up` 7.51,
+  `down` 3.22, and its unit's text claims the ground. **Claimed** with the unit's text wherever some piece holding a glyph
   is seen, stated or not: a seen ground the reading cannot state (a run broken or of two colours, a band that moves between
   lines, a group a letter abuts) is erased with the words it stood under, its decoration not drawn; missing, never wrong. A
   ground no reader sees (2509.02920v1's white `\hl` on the white page) states nothing and is claimed by nobody: the page
