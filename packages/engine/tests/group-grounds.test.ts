@@ -117,7 +117,7 @@ const hl = (before: string, words: string, after: string, open = '\\hl{'): Piece
   { t: 'span', id: '0', style: 'other', open, close: '}', content: [text(words)] },
   text(after),
 ]
-const claimed = (mem: { textBoxes: [number, number][] }, n: number) =>
+const claimed = (mem: { readonly textBoxes: readonly [number, number][] }, n: number) =>
   Array.from({ length: n }, (_, b) => mem.textBoxes.some(([p, x]) => p === 1 && x === b))
 
 // (line "We read alpha words here": "alpha" glyphs 8..12, x 120..150, its syllables "al" and "pha"; the space glyph 13, x 150..156;
