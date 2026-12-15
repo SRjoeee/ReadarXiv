@@ -3,6 +3,7 @@
 // replays on the corpus.
 import { textless } from '../breaker/cuts.ts'
 import type { Token } from '../breaker/tokens.ts'
+import { fitFurther } from './further.ts'
 import type { FitBlock, FitParams, FitState, LaidLine, Layout } from './types.ts'
 import { layoutUnit2 } from './walk.ts'
 
@@ -92,8 +93,15 @@ const runParams = (P: FitParams, run: Run, last: boolean): FitParams => ({
  * a paragraph: the walk tightens a run's tracking (and its CJK punctuation's compression) before it shrinks it, so a cramped
  * run is set tighter than a roomy one, and a paragraph's parts would read at two letter spacings, its roomy part's last line
  * looser than its own paragraph's tightest lines (the sweep's (j)); each run is laid again from the tightest tracking any of
- * them needs (P.runTrack), its own size and leading still its own. Null where the unit is one run or a run does not fit
- * alone; else { layout: joinRuns', runs: each with its blocks, tokens, `bi0`, `P` and `layout` }
+ * them needs (P.runTrack), its own size and leading still its own.
+ * `further`: the unit's own fit set it at none of its states, and the fit's further steps (X.further) set it as one at scale
+ * `further.scale`: a run whose own text fits its own slots at no state of the walk takes those steps alone (fitFurther on its
+ * own tokens and blocks: below the floor), the other runs keeping their own states, so that what one run cannot fit is that
+ * run's matter, never the unit's (§18.7: a last stretch of one line, given a line and a half of text, set its whole paragraph
+ * below the floor, its two roomy stretches with it). A run is never set smaller than the unit as one was
+ * (`further.scale`): where the unit as one ran its text on past a display, a run alone may need more than the unit did.
+ * Null where the unit is one run, or a run fits alone at no state and no further step it may take (none asked, none found, or
+ * one smaller than the unit's); else { layout: joinRuns', runs: each with its blocks, tokens, `bi0`, `P` and `layout` }
  */
 export function layoutRuns(
   tokens: readonly Token[],
@@ -101,13 +109,38 @@ export function layoutRuns(
   s: number,
   P: FitParams,
   fit: readonly LaidLine[] | null = null,
+  further: { scale: number } | null = null,
 ): { layout: Layout; runs: (Run & { layout: Layout })[] } | null {
   const runs = runsOf(tokens, blocks)
   if (!runs) return null
+  /** a run laid at the first state its walk sets every token at under `RP`, else by the further steps alone where asked; null
+   *  where neither sets it */
+  const lay = (r: Run, RP: FitParams): Layout | null => {
+    const walked = layoutUnit2(r.tokens, r.blocks, s, RP)!
+    if (!walked.clipped) return walked
+    if (!further) return null
+    // (the unit's own further steps and floors, its rules' as X.further reads them (lay/member.ts); a run is no table cell,
+    // whose lines alone widen (lay/adapt.ts `wide`), so its one step is the size's on below the floor)
+    const got = fitFurther(
+      {
+        rules: RP as FitParams & { further?: readonly string[]; floorMin: number },
+        tokens: r.tokens,
+        blocks: r.blocks,
+        s,
+        P: RP,
+        walked: true,
+        wide: null,
+        clearOf: () => null,
+      },
+      layoutUnit2,
+    )
+    return got && got.layout.scale >= further.scale - 1e-9 ? got.layout : null
+  }
   for (const [i, r] of runs.entries()) {
     r.P = runParams(P, r, i === runs.length - 1)
-    r.layout = layoutUnit2(r.tokens, r.blocks, s, r.P)!
-    if (r.layout.clipped) return null
+    const l = lay(r, r.P)
+    if (!l) return null
+    r.layout = l
   }
   const trackOf = (st: Pick<FitState, 'track' | 'trackLatin'>) => (P.cjk ? st.track : st.trackLatin)
   const tight = runs.reduce((a, r) =>
@@ -121,8 +154,9 @@ export function layoutRuns(
     const st = r.layout!.state
     if (Math.abs(trackOf(st) - trackOf(R)) < 1e-9 && st.compress === R.compress) continue
     r.P = { ...r.P!, runTrack: R }
-    r.layout = layoutUnit2(r.tokens, r.blocks, s, r.P)!
-    if (r.layout.clipped) return null
+    const l = lay(r, r.P)
+    if (!l) return null
+    r.layout = l
   }
   // (no run sets a token on a later page than the unit's fit did (`fit`, its lines; keepsPages): a run set larger holds
   // fewer lines on a page's frame, and the page cuts keep text only from the page before. Where one would, the unit is laid

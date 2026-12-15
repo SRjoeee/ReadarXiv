@@ -1,8 +1,9 @@
 // One member's lay from its setting and tokens (layFlow's F2-F8, the round's `out`, L9): its fit's walk over
 // its frame breaks (X.cut with X.walk inside), laid again on its lead's row where it fell lower (S.onLeadRetry), a numbered
 // heading on its last lines (X.numbered), a run-in head over its follower's first row (S.overFollower), its further steps
-// where clipped (X.further) else its runs (X.runs), a CJK cell settled into its bands (S.settle), the row it leaves its
-// follower (S.share); then its fill leadings (S.fill.leads). Held step by step against the tap on every round of the corpus
+// where clipped (X.further), its runs (X.runs) where not, or where those steps set it below its floor, a CJK cell settled
+// into its bands (S.settle), the row it leaves its follower (S.share); then its fill leadings (S.fill.leads). Held step by
+// step against the tap on every round of the corpus
 // (tests/replay/round.ts); each step's answer is written to the trace in the tap's slot.
 import { layoutCut } from '../fit/cut.ts'
 import { fitFurther } from '../fit/further.ts'
@@ -149,7 +150,7 @@ function layOnce(p: Prepared, R: RuleParams, trace: Trace | null): MemberLay {
       tokens = over.tokens
     }
   }
-  // F6 X.further where clipped, else X.runs
+  // F6 X.further where clipped (then X.runs, where it set the unit below its floor), else X.runs
   let runs: ReturnType<typeof layoutRuns> = null
   let whole: Layout | null = null
   if (layout.clipped) {
@@ -173,7 +174,16 @@ function layOnce(p: Prepared, R: RuleParams, trace: Trace | null): MemberLay {
       furtherLayoutLines: linesOf(got?.layout ?? null),
     })
     if (!got) return { state: 'unfit' }
-    layout = got.layout
+    // (a unit split by its displays that its further steps set as one, below its floor: its runs laid each at its own state,
+    // a run that fits at none taking the further steps alone (layoutRuns' `further`), so that one cramped stretch is no other
+    // stretch's matter; its runs, laid, are written in X.runs' slot as the unit's runs are. Widened lines are a cell's alone)
+    if (!got.P && p.kind !== 'cell')
+      runs = layoutRuns(tokens0, got.blocks, p.s, unitP, got.layout.lines, { scale: got.layout.scale })
+    if (runs) {
+      put('F6', 'X.runs', { laidRuns: laidRunsOf(runs) })
+      whole = got.layout
+      layout = runs.layout
+    } else layout = got.layout
     blocks = got.blocks
     if (got.P) {
       unitP = got.P
@@ -181,20 +191,7 @@ function layOnce(p: Prepared, R: RuleParams, trace: Trace | null): MemberLay {
     }
   } else if (p.kind !== 'cell') {
     runs = layoutRuns(tokens, blocks, p.s, unitP, layout.lines)
-    put('F6', 'X.runs', {
-      laidRuns: runs
-        ? {
-            layout: layoutOf(runs.layout),
-            lines: linesOf(runs.layout),
-            runs: runs.runs.map((r) => ({
-              bi0: r.bi0 ?? null,
-              tokens: r.tokens?.length ?? 0,
-              blocks: r.blocks?.length ?? 0,
-              layout: layoutOf(r.layout),
-            })),
-          }
-        : null,
-    })
+    put('F6', 'X.runs', { laidRuns: runs ? laidRunsOf(runs) : null })
     if (runs) {
       whole = layout
       layout = runs.layout
@@ -269,3 +266,14 @@ function layOnce(p: Prepared, R: RuleParams, trace: Trace | null): MemberLay {
   }
   return { state: 'laid', lay: unit, over: overTaken }
 }
+/** X.runs' slot: the runs as joined, and each run's first block, tokens, blocks and layout */
+const laidRunsOf = (runs: NonNullable<ReturnType<typeof layoutRuns>>): Json => ({
+  layout: layoutOf(runs.layout),
+  lines: linesOf(runs.layout),
+  runs: runs.runs.map((r) => ({
+    bi0: r.bi0 ?? null,
+    tokens: r.tokens?.length ?? 0,
+    blocks: r.blocks?.length ?? 0,
+    layout: layoutOf(r.layout),
+  })),
+})
