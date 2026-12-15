@@ -86,9 +86,16 @@ export interface CompileRequest {
 /** the paper opened (openPaper): its files, what arXiv would compile, the project read, its units and the facts beside them,
  *  its structural names and its theorem names */
 export type Paper = ReturnType<typeof openPaper>
-/** the units whose source LaTeX copies as written (the source reader's kinds): a heading's argument and a caption's, which the
- *  .aux, the .toc and the .lof hold as text and hyperref's nameref keeps as a label's title (askPlan asks nothing there) */
-const COPIED: ReadonlySet<string> = new Set(['heading', 'caption'])
+/** the units whose source LaTeX copies as written and sets again elsewhere (the source reader's kinds), where askPlan asks
+ *  nothing: a heading's argument, which the .toc holds and every paper that has a contents list sets there, which the running
+ *  heads set again on the pages after it (\markboth, \markright) and hyperref's .out makes a bookmark of. An ask writes nothing
+ *  into those copies (in a moving argument it expands to nothing), but what was held under TeX is a caption's copies alone. A
+ *  caption's argument is asked (round fb10): its copies, the .lof's or the .lot's entry and the title nameref keeps for its
+ *  label, are set again only where a paper sets a list of figures or tables or names the caption, and those were held under
+ *  every engine and both pinned years (lab/pdf/spikes/ask-cases.mjs: a caption shorter than its line and longer, which LaTeX
+ *  measures and sets again, asked once; a short entry; a table's; a figure*; a float page; the caption and subcaption
+ *  packages; hyperref with nameref; the lists set): the files the same bytes, the text where it stood, the answer right */
+const COPIED: ReadonlySet<string> = new Set(['heading'])
 /** where the ink probe's asks stand in a paper's units (askPlan): by unit index, each ask's piece (its index among the unit's
  *  pieces, its source and which of the unit's placeholders of that source it is) and the ask's TeX; and the samples asked, by
  *  their ask's index */
@@ -100,7 +107,7 @@ export type AskPlan = {
  * Where the ink probe asks each of `samples` where the document uses it (F15, PDF-READER §18.80; the loop's
  * first pass, compile/paper.ts markedOfPaper `asks`): right before its first use in a unit of the paper's own, in the order the
  * units stand, that is safe to ask at. Not in a unit nested in another (it is written inside its outer one, whose use is asked),
- * a heading's or a caption's argument (COPIED), an algorithm float's body (the front end's `pseudocode`); not a sample whose own
+ * a heading's argument (COPIED), an algorithm float's body (the front end's `pseudocode`); not a sample whose own
  * groups or conditionals do not close in it (marks.ts askable), nor one whose source spans lines (its copy would move every line
  * after it); not right after a piece that may read it as its argument, past white space (marks.ts looksAhead:
  * `\\urldef\\tempurl`), a later use asked then
