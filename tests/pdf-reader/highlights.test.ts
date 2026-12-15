@@ -9,6 +9,8 @@
 // two highlights in one word after a closed one (a paragraph) and after one of its opening point alone (a caption), one at a
 // word's start, its middle and its end, one run across a line's end, \hl itself, under two colours. The back half runs here over
 // the compiles the front half made of it: the instrument over our final pass, prepareBack over the stand-in for arXiv's PDF.
+// \hl itself, its argument one soul sets as it stands, is a text group of its unit since round fb10 (PDF-READER §18.51), no
+// element: its ground the group's box, claimed with the unit's text (§18.128); the fixture made again with that marking.
 import * as PL from '@cantoo/pdf-lib'
 import { readFileSync } from 'node:fs'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -17,7 +19,7 @@ import { type Located, type PdfJs, prepareBack, type Tally } from '@readarxiv/en
 import { readInkDecorated, readInkTexts } from '../../packages/engine/src/marks/marks.ts'
 import { classesOf, decoratedCellsOf, instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { openPaper } from '../../packages/engine/src/compile/live.ts'
-import type { SourceUnit } from '../../packages/engine/src/source/latex-front.ts'
+import { type SourceUnit, soulOpen } from '../../packages/engine/src/source/latex-front.ts'
 import { deflate, DOCUMENT_OPTIONS, inflate } from './helpers/ocg-pdfs'
 
 const DIR = new URL('../fixtures/pdf/highlights/', import.meta.url)
@@ -49,6 +51,16 @@ const memberOf = (u: number) => located.members.find((m) => m.unit === u && m.na
 const highlightsOf = (u: number) => units[u]!.pieces.flatMap((p, k) => (p.t === 'ph' && HIGHLIGHT.test(p.src ?? '') ? [[String(k), p.src!] as const] : []))
 /** the argument a highlight's source sets */
 const argumentOf = (src: string) => /\{([^{}]*)\}$/.exec(src)![1]!.replace(/\s/g, '')
+/** the text groups of soul's in a unit (soulOpen), by the group's id: the text they hold, white space aside */
+const soulGroupsOf = (u: number) => {
+  const ps = units[u]!.pieces as { t: string; s?: string; id?: number }[]
+  return ps.flatMap((p, k) => {
+    if (!soulOpen(p)) return []
+    const end = ps.findIndex((q, j) => j > k && q.t === 'close' && q.id === p.id)
+    const text = ps.slice(k + 1, end).map((q) => (q.t === 'text' ? q.s! : '')).join('')
+    return [[String(p.id), text.replace(/\s/g, '')] as const]
+  })
+}
 /** A's ground boxes: a painted path a line high (soul's ground, the height of its font's line), not the figure's frame */
 const grounds = () =>
   A.kinds.flatMap((kind, x) => {
@@ -57,12 +69,11 @@ const grounds = () =>
     return kind >= 0 && x1 - x0 > 1 && h > 5 && h < 20 ? [{ x, x0, y0: Math.min(y0, y1), x1, y1: Math.max(y0, y1) }] : []
   })
 
-describe('a highlighted word is its unit\'s element, its ground with it', () => {
+describe('a highlighted word: its unit\'s element through a paper\'s macro, a text group by \\hl itself; its ground with it', () => {
   const cases: [string, number][] = [
     ['two highlights in one word, the second right after a closed one (a paragraph)', 0],
     ['a highlight at a word\'s start, in its middle and at its end', 1],
     ['a highlight run across a line\'s end', 2],
-    ['soul\'s \\hl itself', 3],
     ['two highlights in one word, the first of its opening point alone (a caption)', 4],
   ]
   for (const [name, u] of cases)
@@ -79,15 +90,38 @@ describe('a highlighted word is its unit\'s element, its ground with it', () => 
       }
     })
 
-  it('every ground on the page is a located element\'s ink, inside its crop, the letters on it the element\'s and no text\'s', () => {
+  it('soul\'s \\hl itself, which soul sets as it stands: a text group of its unit, its ground the group\'s box, claimed with its text', () => {
+    expect(units[3]!.kind).toBe('para')
+    expect(highlightsOf(3)).toEqual([])
+    expect(soulGroupsOf(3).map(([, text]) => text)).toEqual(['lantern'])
+    const mem = memberOf(3)
+    expect({ located: mem.located, cause: mem.cause ?? null }).toEqual({ located: true, cause: null })
+    // (the group's box, stated: a fill round its words, as TeX painted it)
+    const id = soulGroupsOf(3)[0]![0]
+    expect((mem.spanBoxes ?? []).map(([sid, box]) => [sid, typeof box.fill === 'number' && box.up > 0 && box.down > 0])).toEqual([[id, true]])
+    // (its ground: the one ground no element holds, claimed with the unit's text, the letters on it the group's)
+    const els = new Set(located.members.flatMap((m) => [...m.elBoxes.values()].flatMap((l) => l.map(([, ai]) => ai))))
+    const gs = grounds().filter((g) => !els.has(g.x))
+    expect(gs.length).toBe(1)
+    const g = gs[0]!
+    expect(mem.textBoxes.some(([, ai]) => ai === g.x)).toBe(true)
+    const on = A.glyphs.flatMap((gl, a) => ((gl.x0 + gl.x1) / 2 > g.x0 && (gl.x0 + gl.x1) / 2 < g.x1 && gl.y > g.y0 && gl.y < g.y1 ? [a] : []))
+    expect({ letters: on.map((a) => A.glyphs[a]!.u).join(''), text: on.every((a) => mem.text.includes(a)) }).toEqual({ letters: 'lantern', text: true })
+  })
+
+  it('every ground on the page is a located element\'s ink, inside its crop, the letters on it the element\'s and no text\'s; or a soul group\'s, its unit\'s text\'s', () => {
     const owner = new Map<number, [number, string]>()
     for (const mem of located.members) for (const [id, l] of mem.elBoxes) for (const [, ai] of l) owner.set(ai, [mem.ord, id])
+    // (a soul group's ground: claimed with its unit's text, the unit a soul group's)
+    const texts = new Map<number, number>()
+    for (const mem of located.members) if (mem.name === undefined && soulGroupsOf(mem.unit).length) for (const [, ai] of mem.textBoxes) texts.set(ai, mem.ord)
     const gs = grounds()
     // (each word a highlight sets is painted on a ground of its own: 41 words in the fixture's nine highlights)
     expect(gs.length).toBeGreaterThan(40)
     const unowned: number[] = []
     for (const g of gs) {
       const o = owner.get(g.x)
+      if (!o && texts.has(g.x)) continue
       if (!o) { unowned.push(g.x); continue }
       const mem = located.members[o[0]]!
       expect(mem.located).toBe(true)
@@ -102,8 +136,8 @@ describe('a highlighted word is its unit\'s element, its ground with it', () => 
       expect({ ground: g.x, notTheElement: on.filter((a) => !els.has(a)), text: on.filter((a) => mem.text.includes(a)) }).toEqual({ ground: g.x, notTheElement: [], text: [] })
     }
     expect(unowned).toEqual([])
-    // (and the letters: every highlight's, on the grounds)
-    expect(gs.reduce((n, g) => n + A.glyphs.filter((gl) => (gl.x0 + gl.x1) / 2 > g.x0 && (gl.x0 + gl.x1) / 2 < g.x1 && gl.y > g.y0 && gl.y < g.y1).length, 0)).toBe(units.flatMap((_, u) => highlightsOf(u).map(([, src]) => argumentOf(src).length)).reduce((n, k) => n + k, 0))
+    // (and the letters: every highlight's and every soul group's, on the grounds)
+    expect(gs.reduce((n, g) => n + A.glyphs.filter((gl) => (gl.x0 + gl.x1) / 2 > g.x0 && (gl.x0 + gl.x1) / 2 < g.x1 && gl.y > g.y0 && gl.y < g.y1).length, 0)).toBe(units.flatMap((_, u) => [...highlightsOf(u).map(([, src]) => argumentOf(src).length), ...soulGroupsOf(u).map(([, text]) => text.length)]).reduce((n, k) => n + k, 0))
   })
 })
 
