@@ -2,7 +2,7 @@
 // of our own (no TeX runs; lab/pdf/spikes/ask-cases.mjs holds the TeX): the asks' answers read from a pass's log in the ink
 // section's form (marks.ts readInkProbe, readInkAnswered, useAnswersOf), a sample used in a paragraph listed in a vertical box
 // and never inkless where it parts that paragraph; merged into the marking's inkless (mergeUses); where the asks stand (live.ts
-// askPlan: each sample right before its first use in running text, none in a heading, a caption, an algorithm's body or a
+// askPlan: each sample right before its first use in running text or a caption, none in a heading, an algorithm's body or a
 // sample whose groups do not close) and the marked files that carry them (originalFiles `asks`: each before its piece's marks,
 // ASK_TEX in the head, no line moved). The loop's pass 1 that carries them: marked-loop.test.ts.
 import { describe, expect, it } from 'vitest'
@@ -88,6 +88,183 @@ describe('the asks’ answers, read from the pass’s log', () => {
     ])
     // (the probe's reading as before: a paragraph's box is no answer of its)
     expect(readInkTexts(log, asked).map(([x]) => x)).not.toContain('\\esep')
+  })
+  it('reads a space where TeX spaced words between two characters: interword glue, a tie’s penalty and glue', () => {
+    // (TeX's interword glue as its listing prints it: `\glue` of a natural width and no name, the font's space or an \hskip;
+    // `\glue(\spaceskip)` and `\glue(\xspaceskip)` where a document sets those; several in a row, or one before a box the next
+    // character stands in, one space)
+    const WORD = '..\\glue 3.33333 plus 1.66666 minus 1.11111'
+    const ch = (c: string, dots = '..') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const log = [
+      // (1801.04381v4's `\newcommand{\beveco}{Best viewed in color.}` as an ask in a paragraph lists it, in text of our own)
+      listing(0, '\\vbox(6.9+1.9)x345.0', [
+        '.\\hbox(6.9+1.9)x345.0, glue set 250.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...[...'Best'].map((c) => ch(c)),
+        WORD,
+        ...[...'viewed'].map((c) => ch(c)),
+        WORD,
+        ...[...'in'].map((c) => ch(c)),
+        WORD,
+        ...[...'color.'].map((c) => ch(c)),
+        '..\\hbox(0.0+0.0)x0.0',
+        '..\\penalty 10000',
+        '..\\glue(\\parfillskip) 0.0 plus 1.0fil',
+        '..\\glue(\\rightskip) 0.0',
+      ]),
+      listing(1, '\\hbox(6.9+0.0)x30.0', [
+        ch('a', '.'),
+        '.\\glue(\\spaceskip) 3.5 plus 2.0 minus 1.0',
+        ch('b', '.'),
+        '.\\glue(\\xspaceskip) 4.5 plus 3.0',
+        ch('c', '.'),
+      ]),
+      // (a tie, `~`: LaTeX's \nobreakspace, a penalty that forbids the break and the interword glue of `\ `)
+      listing(2, '\\hbox(6.9+0.0)x20.0', [
+        ch('a', '.'),
+        '.\\penalty 10000',
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('b', '.'),
+      ]),
+      listing(3, '\\hbox(6.9+0.0)x30.0', [
+        ch('a', '.'),
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '.\\glue 10.0',
+        '.\\hbox(6.9+0.0)x5.0',
+        ch('b', '...'),
+      ]),
+      // (XeTeX's words, a node each, its interword glue between them)
+      listing(4, '\\hbox(6.9+0.0)x40.0', [
+        '.\\TU/lmr(0)/m/n/10 Best',
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '.\\TU/lmr(0)/m/n/10 viewed',
+      ]),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\beveco', '\\skips{}', '\\tie{}', '\\twice{}', '\\xe{}'])).toEqual([
+      ['\\beveco', 'Best viewed in color.'],
+      ['\\skips{}', 'a b c'],
+      ['\\tie{}', 'a b'],
+      ['\\twice{}', 'a b'],
+      ['\\xe{}', 'Best viewed'],
+    ])
+  })
+  it('reads no space for a kern, glue of no natural width, glue before the first character or after the last; leaders state no text', () => {
+    const ch = (c: string, dots = '.') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const log = [
+      // (a font's kern and an explicit one, \enspace's or \thinspace's: no breakpoint, no space)
+      listing(0, '\\hbox(6.9+0.0)x20.0', [ch('B'), '.\\kern0.27779', ch('E'), '.\\kern 5.0', ch('R')]),
+      // (glue of no natural width, \hfil's, and of a negative one: no space)
+      listing(1, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 0.0 plus 1.0fil', ch('b'), '.\\glue -2.0', ch('c')]),
+      // (glue before the first character and after the last, an \xspace's: no space at either end)
+      listing(2, '\\hbox(6.9+0.0)x20.0', [
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('a'),
+        '.\\glue 3.33333 plus 1.66666 minus 1.11111',
+      ]),
+      // (leaders between two characters: no text, as before)
+      listing(3, '\\hbox(6.9+0.0)x40.0', [ch('a'), '.\\leaders 10.0 plus 1.0fil', '..\\rule(0.4+0.0)x*', ch('b')]),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\ber{}', '\\fil{}', '\\xsp{}', '\\dots{}'])).toEqual([
+      ['\\ber{}', 'BER'],
+      ['\\fil{}', 'abc'],
+      ['\\xsp{}', 'a'],
+    ])
+    // (the probe's reading as before: no space at all)
+    expect(
+      readInkTexts(
+        listing(0, '\\hbox(6.9+0.0)x20.0', [ch('a'), '.\\glue 3.33333 plus 1.66666 minus 1.11111', ch('b')]),
+        ['\\ab{}'],
+      ),
+    ).toEqual([['\\ab{}', 'ab']])
+  })
+  it('states no text TeX set over two lines of its paragraph: what it broke the line at is not listed; one line after a line of none, and boxes of a vertical list that are no lines of it, are read', () => {
+    const ch = (c: string, dots = '..') => `${dots}\\T1/cmr/m/n/10 ${c}`
+    const ENDS = ['..\\penalty 10000', '..\\glue(\\parfillskip) 0.0 plus 1.0fil', '..\\glue(\\rightskip) 0.0']
+    const log = [
+      // ("Best viewed" and "in color." on two lines: the glue TeX broke at is the first line's \rightskip)
+      listing(0, '\\vbox(18.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...[...'Best'].map((c) => ch(c)),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ...[...'viewed'].map((c) => ch(c)),
+        '..\\glue(\\rightskip) 0.0',
+        '.\\penalty 300',
+        '.\\glue(\\baselineskip) 3.1',
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        ...[...'in'].map((c) => ch(c)),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ...[...'color.'].map((c) => ch(c)),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+      // (a line of no character, then the paragraph the document goes on with and its text: read)
+      listing(1, '\\vbox(18.9+1.9)x40.0', [
+        '.\\hbox(0.0+0.0)x40.0',
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+        '.\\glue(\\baselineskip) 12.0',
+        '.\\hbox(6.9+1.9)x40.0',
+        ch('a'),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('b'),
+        ...ENDS,
+      ]),
+      // (\LaTeX: its A raised in a box of a vertical box, its E lowered; no line of a paragraph between them: read)
+      listing(2, '\\vbox(6.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ch('L'),
+        '..\\kern -3.6',
+        '..\\vbox(6.83331+0.0)x5.0',
+        '...\\hbox(4.78334+0.0)x5.0',
+        '....\\T1/cmr/m/n/7 A',
+        '...\\glue 0.0 plus 1.0fil minus 1.0fil',
+        '..\\kern -1.5',
+        ch('T'),
+        '..\\kern -1.66702',
+        '..\\hbox(6.83331+0.0)x6.80557, shifted 2.15277',
+        ch('E', '...'),
+        '..\\kern -1.25',
+        ch('X'),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+      // (a \parbox of one line between two words: the line that ends is its own paragraph's, the text goes on beside it: read)
+      listing(3, '\\vbox(6.9+1.9)x40.0', [
+        '.\\hbox(6.9+1.9)x40.0, glue set 10.0fil',
+        '..\\hbox(0.0+0.0)x0.0',
+        ch('a'),
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        '..\\vbox(6.9+0.0)x10.0',
+        '...\\hbox(6.9+0.0)x10.0, glue set 5.0fil',
+        ch('b', '....'),
+        '....\\penalty 10000',
+        '....\\glue(\\parfillskip) 0.0 plus 1.0fil',
+        '....\\glue(\\rightskip) 0.0',
+        '..\\glue 3.33333 plus 1.66666 minus 1.11111',
+        ch('c'),
+        '..\\hbox(0.0+0.0)x0.0',
+        ...ENDS,
+      ]),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\beveco', '\\after{}', '\\LaTeX', '\\boxed{}'])).toEqual([
+      ['\\after{}', 'a b'],
+      ['\\LaTeX', 'LATEX'],
+      ['\\boxed{}', 'a b c'],
+    ])
+  })
+  it('counts the characters TeX set against INK_TEXT_MAX, not the spaces read between them: a text the base stated stays stated', () => {
+    const ch = (c: string) => `.\\T1/cmr/m/n/10 ${c}`
+    const words = (ws: string[]) =>
+      ws.flatMap((w, k) => [...(k ? ['.\\glue 3.33333 plus 1.66666 minus 1.11111'] : []), ...[...w].map(ch)])
+    // (eight words of 64 characters, 71 code units with their spaces; and one character more)
+    const eight = ['abcdefgh', 'ijklmnop', 'qrstuvwx', 'yzabcdef', 'ghijklmn', 'opqrstuv', 'wxyzabcd', 'efghijkl']
+    const log = [
+      listing(0, '\\hbox(6.9+0.0)x300.0', words(eight)),
+      listing(1, '\\hbox(6.9+0.0)x300.0', words([...eight, 'm'])),
+    ].join('\n')
+    expect(readAskTexts(log, ['\\long{}', '\\longer{}'])).toEqual([['\\long{}', eight.join(' ')]])
   })
   it('reads a sample set in a paragraph from its vertical box: inkless where no node at any depth sets ink, whatever lines it holds', () => {
     const LINE = '.\\hbox(6.9+1.9)x345.0, glue set 300.0fil'
@@ -302,10 +479,10 @@ const files = (paper: ReturnType<typeof paperOf>, asks: ReturnType<typeof askPla
   originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, statements: true, asks })
 
 describe('where the asks stand (askPlan), and the marked files that carry them (originalFiles `asks`)', () => {
-  it('asks each sample right before its first use in running text, none in a heading’s title or a caption, nor a group’s own edge', () => {
+  it('asks each sample right before its first use in running text or a caption, none in a heading’s title, nor a group’s own edge', () => {
     const paper = paperOf()
     const plan = askPlan(paper.project, inkSamples(paper.units))
-    expect(plan.asked).toEqual(['\\kw{}', '\\nada{}', '\\capt{}'])
+    expect(plan.asked).toEqual(['\\kw{}', '\\nada{}', '\\capt{}', '\\capt'])
     const f = files(paper, plan)
     const main = dec(f.get('main.tex')),
       more = dec(f.get('more.tex'))
@@ -313,11 +490,14 @@ describe('where the asks stand (askPlan), and the marked files that carry them (
     expect(main).toMatch(/Words \\axtask\{0\}\{\\kw\{\}\}\\axtpma\{p\d+\.\d+a\}\\kw\{\}/)
     expect(main).toMatch(/\\axtask\{1\}\{\\nada\{\}\}\\axtpma\{p\d+\.\d+a\}\\nada\{\}/)
     expect(main.split('\n').find((l) => l.startsWith('\\section'))).not.toContain('axtask')
-    expect(main.split('\n').find((l) => l.startsWith('\\begin{figure}'))).not.toContain('axtask')
+    // (a caption's: asked in it, LaTeX's copies of it in the .lof and nameref's title held under TeX, ask-cases.mjs)
+    expect(main.split('\n').find((l) => l.startsWith('\\begin{figure}'))).toMatch(
+      /\\axtask\{3\}\{\\capt\}\\axtpma\{p\d+\.\d+a\}\\capt/,
+    )
     expect(main).not.toMatch(/axtask\{\d+\}\{\\(?:begingroup|endgroup)/)
     // (a sample's first use in another file asked there; its later uses not)
     expect(more).toMatch(/\\axtask\{2\}\{\\capt\{\}\}\\axtpma\{p\d+\.\d+a\}\\capt\{\}/)
-    expect(main.match(/\\axtask\{\d/g)).toHaveLength(2)
+    expect(main.match(/\\axtask\{\d/g)).toHaveLength(3)
   })
   it('writes ASK_TEX in the head, before the paper’s first byte: every line of the paper where it was, the bytes as without where none is asked', () => {
     const paper = paperOf()
@@ -333,7 +513,7 @@ describe('where the asks stand (askPlan), and the marked files that carry them (
       t
         .split(ASK_TEX)
         .join('')
-        .replace(/\\axtask\{\d+\}\{\\(?:kw|nada|capt)\{\}\}/g, '')
+        .replace(/\\axtask\{\d+\}\{\\(?:kw|nada|capt)(?:\{\})?\}/g, '')
     for (const [path, b] of plain) expect(strip(dec(asked.get(path))), path).toBe(dec(b))
     for (const asks of [null, { at: new Map(), asked: [] }])
       expect([...files(paper, asks)].map(([p, b]) => [p, dec(b)])).toEqual([...plain].map(([p, b]) => [p, dec(b)]))

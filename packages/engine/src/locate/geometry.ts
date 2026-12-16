@@ -28,7 +28,7 @@ import {
   urlCopyOf,
 } from './facts.ts'
 import { frameOf, frameUnder, type PaintedFrame } from './frames.ts'
-import { groupBoxesOf } from './group-boxes.ts'
+import { groupBoxesOf, groupGroundsOf } from './group-boxes.ts'
 import { groupEdgesOf, groupRulesOf, type RuleBox } from './group-rules.ts'
 import { groupLettersOf, groupStyleOf, hasScopes, namesFace, SIZE_DECLARATION } from './group-style.ts'
 import { groupStyleOf as commandStyleOf } from './ink.ts'
@@ -36,8 +36,19 @@ import { type CutLine, cutLines, isInk, lineSize, r2 } from './lines.ts'
 import type { Claims } from './ownership.ts'
 import { type RowBox, rowsOf } from './rows.ts'
 import { regionsOf } from '../own/stream.ts'
+import { SOUL_TEXT } from '../source/latex-front.ts'
 import { gapsOf } from './gaps.ts'
-import { field, INKED_CLASSES, type Member, ON_ROW, piecesOf, standsOn, travellingInk, type Work } from './work.ts'
+import {
+  field,
+  type GroupBox,
+  INKED_CLASSES,
+  type Member,
+  ON_ROW,
+  piecesOf,
+  standsOn,
+  travellingInk,
+  type Work,
+} from './work.ts'
 
 /** an element kind whose glyphs are a reading of it: its text is stated */
 const TEXT_KINDS = new Set<string>([
@@ -1330,23 +1341,65 @@ export function groupBoxes(w: Work, claims: Claims): void {
       const paint = list.filter((e) => anchored.has(e)).flatMap((e) => mem.elBoxes.get(e) ?? [])
       if (paint.length) elPaint.set(id, paint)
     }
-    const boxes = groupBoxesOf(
-      letters,
-      both,
-      groupEdgesOf(unit.content, textOf, (el) => anchored.has(el.id)),
-      (p) => {
-        const page = inkA.pages[p - 1]
-        if (!page) return null
-        return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b) => heldOf(p).has(b) }
-      },
-      els,
-      elPaint,
-    )
-    if (!boxes.length) continue
-    mem.spanBoxes = boxes.map(([id, box]) => [id, box])
+    const edges = groupEdgesOf(unit.content, textOf, (el) => anchored.has(el.id))
+    const pageOf = (p: number) => {
+      const page = inkA.pages[p - 1]
+      if (!page) return null
+      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => heldOf(p).has(b) }
+    }
+    const soulIds = new Set((unit.spans ?? []).filter(([, c]) => SOUL_TEXT.has(c.cmd ?? '')).map(([id]) => id))
+    const boxes = groupBoxesOf(letters, both, edges, pageOf, els, elPaint, soulIds)
     const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))
-    claims.take(mem, { textBoxes: taken })
     for (const [p, b] of taken) heldOf(p).add(b)
+    // (soul's groups whose box that reading did not state: their ground, painted a syllable and a space at a time (group-boxes.ts
+    // groupGroundsOf), stated with the group where it is the group's beyond doubt, and claimed with the unit's text wherever a
+    // reader sees it)
+    const boxed = new Set(boxes.map(([id]) => id))
+    const souls = new Set([...soulIds].filter((id) => !boxed.has(id)))
+    const grounds = souls.size
+      ? groupGroundsOf(
+          new Map([...letters].filter(([id]) => souls.has(id))),
+          both,
+          edges,
+          pageOf,
+          new Map([...els].filter(([id]) => souls.has(id))),
+        )
+      : []
+    for (const [, , claimed] of grounds)
+      for (const [p, b] of claimed) {
+        taken.push([p, b])
+        heldOf(p).add(b)
+      }
+    // (a box round a soul group of one piece, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{x}}`: that piece holds the box's whole text as the
+    // box's own fill does, so the reading above counted it among the box's fills and stated no box. The groups it stated none
+    // for are read again now that the piece is its group's, taken; soul's groups stay among them as the grounds inside a box,
+    // and state none themselves)
+    if (grounds.some(([, , claimed]) => claimed.length)) {
+      const open = new Map([...letters].filter(([id]) => !boxed.has(id) || soulIds.has(id)))
+      for (const again of groupBoxesOf(open, both, edges, pageOf, els, elPaint, soulIds)) {
+        const [id, , p, bs] = again
+        if (soulIds.has(id)) continue
+        boxes.push(again)
+        for (const b of bs) {
+          taken.push([p, b])
+          heldOf(p).add(b)
+        }
+      }
+    }
+    // (a soul group's ground inside a box the reading stated, which that group's reading did not claim: the box's content,
+    // erased with it)
+    for (const [, , p, , inside] of boxes)
+      for (const b of inside)
+        if (!heldOf(p).has(b)) {
+          taken.push([p, b])
+          heldOf(p).add(b)
+        }
+    const spanBoxes = [
+      ...boxes.map(([id, box]): [string, GroupBox] => [id, box]),
+      ...grounds.flatMap(([id, box]): [string, GroupBox][] => (box ? [[id, box]] : [])),
+    ]
+    if (spanBoxes.length) mem.spanBoxes = spanBoxes
+    if (taken.length) claims.take(mem, { textBoxes: taken })
   }
 }
 

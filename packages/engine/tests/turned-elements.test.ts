@@ -205,3 +205,25 @@ describe('an element inside a unit TeX set turned', () => {
     expect(part!.frames![0]!.flows.flat()[0]!.label).toMatchObject({ kind: 'float', float: 'figure', line: 0 })
   })
 })
+
+describe('a soul group inside a unit TeX set turned', () => {
+  // (soul's ground is read on the level page's lines alone (geometry.ts groupBoxes reads no turned member): claimed by nothing,
+  // it would stay where the original painted it, under the unit's translated words)
+  const content: Piece[] = [
+    text('A caption with '),
+    { t: 'span', id: '0', style: 'other', open: '\\hl{', close: '}', content: [text('some words')] },
+    text(' inside'),
+  ]
+  const lines = [[{ s: 'A caption with some words inside' }]]
+  it('the unit stays the original’s: `turned: a soul group`', () => {
+    for (const cmd of ['hl', 'ul', 'st', 'texthl']) {
+      const { mem } = runOf(content, lines, { spans: [['0', { cmd }]] }, {}, 'caption')
+      expect([cmd, mem.located, mem.cause]).toEqual([cmd, false, 'turned: a soul group'])
+    }
+  })
+  it('any other group in it: framed as before', () => {
+    const { mem } = runOf(content, lines, { spans: [['0', { cmd: 'textbf' }]] }, {}, 'caption')
+    expect(mem).toMatchObject({ located: true, frame: [0, 1] })
+    expect(mem.cause).toBeUndefined()
+  })
+})

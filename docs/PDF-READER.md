@@ -4132,7 +4132,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'143'`: a paper's macro whose text TeX states and whose ink no reading found is
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'144'`: a call of soul's highlight, underline or strike whose argument soul sets
+itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
+asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
 read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
 only where it brings no other ink in from outside the element's glyphs, §19.9; 141 the document compiled for a package that declares nothing and holds a
 document in its root and others below it is the root's, and a file marked `%auto-ignore` none, §19.6; 140 a unit whose only
@@ -4292,7 +4294,7 @@ Decisions made by the maintainer by looking at crops, and what they changed. The
 
 **The fill's top is relative to the original's pitch for Chinese (`fillLeadRel`).** The fill spreads a unit's lines up to a top; the em top (`fillLead`, 2 em of the size drawn) equals the original's own pitch on a double-spaced original and is below what the frame allows, so the paragraph ended early (2610.11256 page 12, unit 75: 7 lines of 9). The top is now the looser of the em top and `fillLeadRel` = 1.3 times the original's pitch, scaled by the fit's size; 1.3 is the engine's own Chinese `leadBase`, so Chinese reads at the same density as its original. Chosen by the owner by eye on crops, 2026-10-23, over 1.5 and over replacing the em top outright (which tightened 3,035 single-spaced units). Simplified and Traditional Chinese only; Japanese and Korean stay off until measured. Measured on the 53 papers (Chinese): 168 units whose leading shows change by a median of 0.20 pitch (0.36 em), none tighter, none past its frame, no new collision, and a page of single-spaced originals is unchanged. It acts only where the em cap binds: a single-spaced original keeps its top, and the band, tracking, size and the leftover below the paragraph are unchanged. For the same two scripts the halving that finds the loosest leading now tries the top itself (it was left untried when the fraction of a step was under a half, so the unit took neither tracking nor the page's size). With that step more pages grow, and a unit of one line keeps its own size in these scripts: it has no frame to spread over, and a larger size only carries its ink past the original's line (a note under a table's rule, 2610.21924 page 18, whose formulas touched the rule at x1.1).
 
-**A unit split by its displays is laid a run at a time (2026-10-24).** The text between two displays is set on the slots between them alone, so each run of a unit is a text block of its own (the rubric below), and each takes its own state: the first of the fit's states at which its own text fits its own slots (`layer2.mjs` `runsOf`, `layoutRuns`), its size and leading its own, and the page fill fills each run as a unit of the page the unit begins on, the page's target reading the unit once, as one, at its fit as one, so that its neighbours keep the rhythm they had (`run.mjs` `fillUnitsOf`, `fillPass`; voting a run at a time moved 55 of 158 such pages' targets and 64 single-run neighbours); its runs grow with the page's size together, read by the unit's line count (`fillPage`; a run of one line had stayed at 1.0 beside its unit's others at 1.1); filling each run on its own first page was measured and declined ( on 7 Chinese papers, link colours lost 2 to 9 and paragraph ends letter-spaced 4 to 14). A run opens at a display alone: a forced break that opens another frame (tokensOf2's `brk`) keeps its frames in the run, as the unit's own walk sets them. Where a run set larger would carry a token to a later page than the unit's fit set it, the unit is laid as one. The owner's ruling of 2026-10-09 (sizes per unit where some must shrink) is carried to its natural unit: only a cramped run shrinks. Every run fits at the state the unit's fit found, so each comes out there or more naturally. One tracking a paragraph: the walk tightens a run's tracking (and its CJK punctuation's compression) before it shrinks it, so a cramped run came out tighter than a roomy one, and the page fill tracked a roomy run further still; the paragraph read at two letter spacings, its roomy part's last line looser than its own tightest lines (the sweep's (j), paragraph end letter-spaced: 967 rows over 53 papers in Chinese where `next` has 12). Each run is laid again from the tightest tracking any of them needs (`P.runTrack`, the walk's first state), and the page fill gives a unit's runs the least fill tracking any of them takes (`fillPage`); size and leading stay each run's own. The page fill keeps a unit's text on the pages its fit set it (`layer2.mjs` `keepsPages`, read for a unit's runs; read for every unit, it moves 34 more pages of 19 Chinese papers, a change of its own left for later): a looser leading holds fewer lines on a page's frame, and the page cuts (`pageCutsOf`) keep text only from the page before; 2610.21884v1's unit 10 in Chinese, a paragraph over pages 1 and 2, had its last run filled to a leading of 1.61 and a sentence of page 1 drawn at the top of page 2 (the sweep's (i), sentence drawn on another page). 2602.23285v2's unit 35 in Japanese (seven lines, then two after each of two displays) was set at 0.85 throughout because the two lines after eq. 5 held their text from 0.85 alone, its first run five tight lines over two empty ones; it is now 1.0, 1.0 and 0.85, its first run six lines at a leading of 1.1. A unit of one run (no display, or a paragraph over a page break, one run), a table's cell, a unit the fit's further steps set (widened, run past its display, below the floor) and one whose runs do not each fit alone are laid as before, byte for byte, and filled as before: measured over the Chinese sweep set (19 papers traced, 2026-10-24), every page with no line of a unit laid in runs is drawn byte for byte as `next` draws it; the 3 that differ each hold the lines of such a unit begun on the page before (2610.21201v1 page 23, 2610.21026v1 pages 18 and 33). Running the text on past the display was rejected as the way to lay a unit's runs: it moves text across the display, breaking where the paragraph meets its equation. It stays the walk's last resort, and only that (`fit/walk.ts` layoutUnit2 with the breaker's `strict` off, the unit's layout `spilled`: the approved prototype's iteration 3 of 2026-10-06, laid at its most natural state since 2026-10-17, 2608.16117's German page 10): where in order nothing fits at any state, a run whose text fits its own slots at no state, the floor and the further steps included, the text runs on past the display. The cause is capacity: the display's place on the page is TeX's, and the reply's text between two displays may be longer than the original's, most of all where the translator moves a display's placeholder or merges the words around it (2610.21106v1's Remark 1.3 in Chinese: Google and Microsoft alike dropped "where" and set the second display after "under conditions …", so that the one line TeX left for "where", ended 2 em before the display it set with its short skip, was asked to hold a clause). What it costs: the display stands inside the run's text, not where the reply put it. **The line before a run's boundary is a last line (2026-11-13, the coordinator's ruling on that remark).** Where a display begins TeX breaks the paragraph so far as a paragraph (tex.web §1145, ⟨Go into display math mode⟩: `line_break(display_widow_penalty)`, which appends `\parfillskip`, §816), so the line before a display ends where its text ends, ragged, and never in a discretionary hyphen. One rule on both paths: on the in-order walk the region's break ends that line (the breaker's `blockTo`, a run's forced break in `runsOf`); on the run past, the line before a kept region the next slot lies after (a slot's `after`: whatever TeX set between the partial paragraphs, by the run boundary, no list of kinds) ends at a legal break that is no hyphenation point and is set ragged (`break.mjs` beforeBoundary, advance). The remark with Google's text had "Hes-" (after two Chinese characters) on the line before its second display and "sian" after it; the line now ends after the two characters, and "Hessian" stands whole after the display. A CJK phrase the run past cuts between two of its characters (Microsoft's text of the same remark: its word for "Hessian quotient equation" cut after its third character) is a legal break, drawn as production draws it (LATER). Measured over the 90 pairs (round B14's bundles, the reader gate's entry, both stores): a unit runs past a boundary in 4 units on the door's rows (Microsoft) and 8 on Google's; the line before the boundary ended inside a word in 1 and 4 of them before the rule, in none after. What moves: 3 units on the door's rows and 5 on Google's, each its line before the boundary (ragged, or its word whole after the boundary), and one of them its size: 2608.16117v1-de's unit 28, a paragraph of nine displays that fitted at 0.875 of its size (Google's text: 0.85) only by cutting "Periodizitätsbeziehung" with display (33), is laid one state smaller (0.85; 0.825), where the text before that display lies on its own lines and the display stands after the colon, as the reply sets it. One state of the fit on one paragraph of the 90 pairs is the law's price (the coordinator's ruling of 2026-11-13: the cut word is the fault, and a size step a reader does not see is none, the owner's words of 2026-11-12 on the page's fill, §18.57). The tap's replay against today's restates today's line before a boundary as a last line (`packages/typeset/tests/replay/tap.ts` lastBeforeRegion, lastLineIn); over the tap's 123 ledgers the walk replays 32,396 of 32,589 rounds as today did (32,401 before): the five are the rule's, four lines' mode and that paragraph's state. A run's lines carry its size, scale and state (`seg`), which the drawing, the word table, the links and the checker read a line by; the even pass, which sets a page's units at one size, lays a unit as one again. The lab's reader dump states a unit's size as its layout's, its first run's, as the baseline's harness does; where a later run is drawn at another size it states each line's too (`DumpUnit.sizes`, `packages/typeset/tests/replay/display.ts`), and the check that each page's lay lays a unit alike (I6: `gate.ts`, `gate-l1.ts`, `selfDiffer`) compares them, so that every run is checked at the size it is drawn at (2026-11-12: a theorem of 2610.40645v1 in Japanese, its line before a display at 10.64 pt and its lines after it at 10.91 on the next page, read as 10.64 on both).
+**A unit split by its displays is laid a run at a time (2026-10-24).** The text between two displays is set on the slots between them alone, so each run of a unit is a text block of its own (the rubric below), and each takes its own state: the first of the fit's states at which its own text fits its own slots (`layer2.mjs` `runsOf`, `layoutRuns`), its size and leading its own, and the page fill fills each run as a unit of the page the unit begins on, the page's target reading the unit once, as one, at its fit as one, so that its neighbours keep the rhythm they had (`run.mjs` `fillUnitsOf`, `fillPass`; voting a run at a time moved 55 of 158 such pages' targets and 64 single-run neighbours); its runs grow with the page's size together, read by the unit's line count (`fillPage`; a run of one line had stayed at 1.0 beside its unit's others at 1.1); filling each run on its own first page was measured and declined ( on 7 Chinese papers, link colours lost 2 to 9 and paragraph ends letter-spaced 4 to 14). A run opens at a display alone: a forced break that opens another frame (tokensOf2's `brk`) keeps its frames in the run, as the unit's own walk sets them. Where a run set larger would carry a token to a later page than the unit's fit set it, the unit is laid as one. The owner's ruling of 2026-10-09 (sizes per unit where some must shrink) is carried to its natural unit: only a cramped run shrinks. Every run fits at the state the unit's fit found, so each comes out there or more naturally. One tracking a paragraph: the walk tightens a run's tracking (and its CJK punctuation's compression) before it shrinks it, so a cramped run came out tighter than a roomy one, and the page fill tracked a roomy run further still; the paragraph read at two letter spacings, its roomy part's last line looser than its own tightest lines (the sweep's (j), paragraph end letter-spaced: 967 rows over 53 papers in Chinese where `next` has 12). Each run is laid again from the tightest tracking any of them needs (`P.runTrack`, the walk's first state), and the page fill gives a unit's runs the least fill tracking any of them takes (`fillPage`); size and leading stay each run's own. The page fill keeps a unit's text on the pages its fit set it (`layer2.mjs` `keepsPages`, read for a unit's runs; read for every unit, it moves 34 more pages of 19 Chinese papers, a change of its own left for later): a looser leading holds fewer lines on a page's frame, and the page cuts (`pageCutsOf`) keep text only from the page before; 2610.21884v1's unit 10 in Chinese, a paragraph over pages 1 and 2, had its last run filled to a leading of 1.61 and a sentence of page 1 drawn at the top of page 2 (the sweep's (i), sentence drawn on another page). 2602.23285v2's unit 35 in Japanese (seven lines, then two after each of two displays) was set at 0.85 throughout because the two lines after eq. 5 held their text from 0.85 alone, its first run five tight lines over two empty ones; it is now 1.0, 1.0 and 0.85, its first run six lines at a leading of 1.1. A unit of one run (no display, or a paragraph over a page break, one run), a table's cell, a unit the fit's further steps widen, one whose text runs on past its display, and one whose runs do not each fit alone (nor by the further steps a run may take alone, below) are laid as before, byte for byte, and filled as before: measured over the Chinese sweep set (19 papers traced, 2026-10-24), every page with no line of a unit laid in runs is drawn byte for byte as `next` draws it; the 3 that differ each hold the lines of such a unit begun on the page before (2610.21201v1 page 23, 2610.21026v1 pages 18 and 33). **What one run cannot fit is that run's matter (2026-12-16, the owner's report).** A unit whose fit as one sets it at none of its states, so that the further steps set it as one below the floor, is laid a run at a time too: each run at the first of the fit's states at which its own text fits its own slots, and a run that fits at none takes the further steps alone (`fit/runs.ts` layoutRuns' `further`, `lay/member.ts` F6: below the floor, on its own text and slots), never smaller than the unit as one was set; where a run alone would come out smaller than that, or would set a token on a later page than the unit's fit (`keepsPages`), the unit is laid as one, as before. 2603.02851v1's page 4 in Japanese: a paragraph split by displays (13), (14a–c) and (15), its last stretch the one line TeX set before (15), was given a line and a half of the reply's text (its "is given by" set round the display's place, the paragraph ending at the display); as one, the unit fitted at no state down to its floor (0.8), and the further step set all of it at 0.75, four small lines in the room of six, twice. It is now 1.0, 1.0 and 0.75, each roomy run five lines of its six; the words the reply sets after (15) stay on the last stretch's line, as before: a display a unit ends with is no region of its text, so the words after it are its last run's. Measured: over the tap's 123 ledgers (the chain and the page fill replayed; Chinese 90 pairs, Japanese 8, German 6, Spanish 6, French 4, Korean 4, Russian 4, Polish 1), 2,060 units are split by their displays (Chinese 1,955, Japanese 79, German 26; none in the other targets) and none of them is set as one by the further steps: nothing moves. Over the 90 pairs of the stored rows and the two added pairs (the reader gate's runner and its entry, both stores), one unit moves, on Google's rows: 2501.14787v1's unit 370 in Chinese (page 49), whose last stretch, one line, was given the rest of a sentence the translation carried past the display, from 0.725 in every stretch to 1.0, 1.0 and 0.725; no other unit moves, and the gate's counts (ink over ink, every element once, a line past its slot or under its floor, the sentence cover, the paint, each page laid twice alike) are the base's. A run with text and no slot of its own (`runsOf` none) is still laid as one: over the tap two such units, each at its full size as one. Where the unit as one fits only by running on past a display, a run alone set below the floor would come out smaller than the unit as one, so that unit stays as it was. The cramped stretch itself is not made larger (room borrowed from the stretches above it, or a display moved: a design of its own). Running the text on past the display was rejected as the way to lay a unit's runs: it moves text across the display, breaking where the paragraph meets its equation. It stays the walk's last resort, and only that (`fit/walk.ts` layoutUnit2 with the breaker's `strict` off, the unit's layout `spilled`: the approved prototype's iteration 3 of 2026-10-06, laid at its most natural state since 2026-10-17, 2608.16117's German page 10): where in order nothing fits at any state, a run whose text fits its own slots at no state, the floor and the further steps included, the text runs on past the display. The cause is capacity: the display's place on the page is TeX's, and the reply's text between two displays may be longer than the original's, most of all where the translator moves a display's placeholder or merges the words around it (2610.21106v1's Remark 1.3 in Chinese: Google and Microsoft alike dropped "where" and set the second display after "under conditions …", so that the one line TeX left for "where", ended 2 em before the display it set with its short skip, was asked to hold a clause). What it costs: the display stands inside the run's text, not where the reply put it. **The line before a run's boundary is a last line (2026-11-13, the coordinator's ruling on that remark).** Where a display begins TeX breaks the paragraph so far as a paragraph (tex.web §1145, ⟨Go into display math mode⟩: `line_break(display_widow_penalty)`, which appends `\parfillskip`, §816), so the line before a display ends where its text ends, ragged, and never in a discretionary hyphen. One rule on both paths: on the in-order walk the region's break ends that line (the breaker's `blockTo`, a run's forced break in `runsOf`); on the run past, the line before a kept region the next slot lies after (a slot's `after`: whatever TeX set between the partial paragraphs, by the run boundary, no list of kinds) ends at a legal break that is no hyphenation point and is set ragged (`break.mjs` beforeBoundary, advance). The remark with Google's text had "Hes-" (after two Chinese characters) on the line before its second display and "sian" after it; the line now ends after the two characters, and "Hessian" stands whole after the display. A CJK phrase the run past cuts between two of its characters (Microsoft's text of the same remark: its word for "Hessian quotient equation" cut after its third character) is a legal break, drawn as production draws it (LATER). Measured over the 90 pairs (round B14's bundles, the reader gate's entry, both stores): a unit runs past a boundary in 4 units on the door's rows (Microsoft) and 8 on Google's; the line before the boundary ended inside a word in 1 and 4 of them before the rule, in none after. What moves: 3 units on the door's rows and 5 on Google's, each its line before the boundary (ragged, or its word whole after the boundary), and one of them its size: 2608.16117v1-de's unit 28, a paragraph of nine displays that fitted at 0.875 of its size (Google's text: 0.85) only by cutting "Periodizitätsbeziehung" with display (33), is laid one state smaller (0.85; 0.825), where the text before that display lies on its own lines and the display stands after the colon, as the reply sets it. One state of the fit on one paragraph of the 90 pairs is the law's price (the coordinator's ruling of 2026-11-13: the cut word is the fault, and a size step a reader does not see is none, the owner's words of 2026-11-12 on the page's fill, §18.57). The tap's replay against today's restates today's line before a boundary as a last line (`packages/typeset/tests/replay/tap.ts` lastBeforeRegion, lastLineIn); over the tap's 123 ledgers the walk replays 32,396 of 32,589 rounds as today did (32,401 before): the five are the rule's, four lines' mode and that paragraph's state. A run's lines carry its size, scale and state (`seg`), which the drawing, the word table, the links and the checker read a line by; the even pass, which sets a page's units at one size, lays a unit as one again. The lab's reader dump states a unit's size as its layout's, its first run's, as the baseline's harness does; where a later run is drawn at another size it states each line's too (`DumpUnit.sizes`, `packages/typeset/tests/replay/display.ts`), and the check that each page's lay lays a unit alike (I6: `gate.ts`, `gate-l1.ts`, `selfDiffer`) compares them, so that every run is checked at the size it is drawn at (2026-11-12: a theorem of 2610.40645v1 in Japanese, its line before a display at 10.64 pt and its lines after it at 10.91 on the next page, read as 10.64 on both).
 
 **Judging a block (the rubric for samples and rulings).** The owner, 2026-10-23: judge per block, not per line. A block is better, the same or worse than its base on three questions. (i) Uniformity inside the block: no line stretched or squeezed out of step with the others. (ii) The block lands in place: each sentence at the right place in its paragraph, paragraph boundaries where the original has them. (iii) Rhythm against its neighbours: leading and density consistent with the page's other blocks. A shift under one pitch counts as the same. Line-level shifts and per-line offsets are normal and are not a verdict.
 
@@ -4611,6 +4613,21 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 144: lanes fb10-soul, fb10-asks and fb10-tail (on rebuild/v2 at e8f431a95, integrated as rebuild/fb10-round), no field added
+  (FORMAT 1: a group's `box` and `rules` were there); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
+  otherwise); LAYOUT 53 stays by the lead's ruling, as at 139 (today's layout maker reads the source reader's cut, which moves in
+  two papers; none of the gate pack's seven papers moves). The marked TeX moves, so the marks' digest does, and every paper
+  compiles once more at its next prepare. Units (§18.51): a call of soul's `\hl`, `\ul` or `\st` whose argument holds only what
+  soul sets itself (words, ties, formulas, its faces and accents, an `\mbox` or `\hbox`) is a text group of its unit, its
+  formulas' marks inside a box of their own, its ground or line read off the original's ink and stated on the group; any other
+  call, one in a table's cell and one glued to a word stay one element. The asks (§18.80): a text TeX states keeps the word
+  spaces of its line, a text set over two lines is none, and a caption's macro is asked as a paragraph's is. The main file
+  (§19.6): among the files of a package that marks some of its documents as not the paper's, the marked ones stand aside.
+  Over the lab's 764 prepared papers the units of two move (2509.02920v1: 37 calls, 1,202 words read as text; one word of
+  2608.29903v1), four captions of 1801.04381v4 go from unproven to laid, 455 stated texts of 82 papers gain their spaces, and
+  the first compile's requests of 92 papers move. With it, and with no version of its own (the drawing reads every field as
+  before, §18.3): a unit split by its displays that fits only below its floor is laid a run at a time, the cramped run alone
+  below the floor (§18.7).
 - 143: lane fb9-stated (on rebuild/v2 at 63a0dac42), no field added (FORMAT 1); TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves: `instrument/instrument.ts` is outside the marks'
   digest; no unit's cut moves). The instrument (§18.80, "A stated text read where TeX set it"): a paper's macro whose text TeX
@@ -7555,6 +7572,63 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   stand right before `\ctk{…}`, which sets `[#1]` (its brackets no source text writes) while the front end reads it as a group
   of its argument alone; own.mjs read the bracket into the highlight before it, and this reading, spelling the text after it,
   meets the bracket first and claims nothing.
+- **A call soul sets itself is a group of its unit** (the lead's rulings of round fb10, 2026-12-15; `source/latex-front.ts`
+  `SOUL_TEXT`, `soulSets`, `soulRead`). As one element, a call of soul's stayed English inside a translated paragraph whatever
+  it held: 2509.02920v1 marks its revision with 93 `\hl` calls. A call of `\hl`, `\ul`
+  or `\st` (or `\texthl`, `\textul`, `\textst`, of which soul.sty makes the three copies) is now a text group of its unit, as
+  ulem's `\uline` is, where all of these hold. The paper loads soul (`soul`, `soulutf8`, which loads it, or a binding that
+  requires it) and does not define the name itself. The argument holds only what soul's scan sets itself, as text or as a box
+  (soul-ori.sty v3.1 of 2023-06-14, `\SOUL@scan` and its table `\SOUL@cmds`, the same bytes in both pinned years): characters,
+  spaces, ties and a line's end that ends no paragraph; a formula `$…$` (`\SOUL@addmath`, set as an `\hbox`); an `\mbox{…}` or
+  `\hbox{…}`, anything inside it (`\SOUL@addprotect`, the same box); a face command of the table that the reader reads as a
+  group anywhere (`TEXT_FONT`: `\textbf`, `\emph` and the rest; not `\texttt`, nor `\MakeUppercase`, which the reader reads as
+  elements), round an argument of the same; an accent of the table with its letter; `\%`, `\&`, `\#`, the characters latex.ltx
+  gives those control symbols. Each is read as the reader reads it anywhere: a dry run of the walk over the argument makes
+  nothing else (an accent whose letter it keeps a placeholder refuses the group). No face or accent in it is one the paper
+  registers with soul (`\soulregister`, `\soulaccent`, `\soulfont`: soul then sets it otherwise than its table says) or
+  defines itself. An `\mbox` is soul's whatever the paper's files define or register for it: `\SOUL@eval` meets the tokens
+  `\mbox` and `\hbox` by `\ifx` before its last branch looks a token up in the table (a registration of either is never read),
+  and `\SOUL@addprotect` drops the token and sets `\hbox{…}` with soul's own `\hbox`, so the paper's `\mbox` never runs there
+  (IEEEtran.cls `\let`s it to `\relax` in hyperref's hook for bookmark strings, which the reader counts as the paper's own
+  definition, `paperOf`; elsewhere such an `\mbox` is read as before). An `\hbox` the paper defines keeps the call one element:
+  its meaning is the one soul's own `\hbox` runs. The call stands in no table cell, and no word's character (a letter, a
+  digit, a character of more than one byte) or other call is glued to it on either side: there the group's ground or line
+  could not be read as the group's (§18.126, §18.128). In a cell that is not all: a cell whose ground the reading did not
+  state would be translated with the ground erased, which §18.61 forbids, and its hold (instrument.ts `decoratedCellsOf`) is
+  decided before A's ink is read, where no ground is stated yet, while the ground is read after the cell's ink is claimed
+  (geometry.ts `groupBoxes`), where nothing makes a unit the original's again: a cell's call waits for a hold read after its
+  ground.
+  Anything else keeps the call one element, as before: a brace group (`\SOUL@addgroup` sets it whole), `\\`, a declaration,
+  `\footnote`, any other command, a soul call inside another; `\so` and `\caps`, which space the letters out; a paper's macro
+  round a soul call (`\hlyellow` above). That macro's call is a pair only through §18.129's `besideProse`, which refuses `\hl`
+  as a command the tables do not know; reading it as a pair would take a reading of its own (its colour declaration read as
+  setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
+  the macro's argument), which this round does not make. And text the unit's own reading makes a placeholder once its walk
+  ends (`keepAddresses`: an e-mail or a web address, an ORCID; an entry's number), read off the dry reading's pieces as that
+  pass reads them: such a placeholder is boxed with its marks in soul's argument, a box soul's lines never break where the
+  paper's compile broke the address at its hyphens (a review's finding; inside an `\mbox` of the call the box is the paper's
+  and the call a group). A call that holds another call of soul's stays one element where the inner one stands in an `\mbox`
+  of it too, however deep in boxes and faces, glued to what stands before it or not (a review's finding, checked on a paper
+  of our own in both pinned years): soul cannot set it ("Reconstruction failed"), prints a black square where the box stood
+  and never sets the inner call's text, so a group of the outer call would hold words, or an element, the page does not
+  show. The dry reading of the outer call's argument says whether it met one, and no call is judged inside another (judged
+  at every meeting, a call at depth d was judged 2^(d-1) times). And a call whose text holds no letter or digit, in a box or
+  a face of it too, stays one element (a review's
+  finding): marks alone (`\hl{??}`), a formula alone, a citation in an `\mbox` alone. The located ink finds a group's glyphs
+  by its letters and digits (`groupLettersOf`), and a soul group's ground by its glyphs (§18.128): a group found nowhere
+  states and claims nothing, and its ground would stay under the unit's translated words. An element in it is no promise of
+  an anchor: it is one only where the lines' phase states it drawn anew on one line, which the source's reading cannot know.
+  And a unit TeX set turned that holds a soul group stays the original's (§18.113): no turned member's ground is read.
+  Measured over the lab's 764 source papers: 63 load soul; 17 macros
+  of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
+  soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 38 are groups
+  (2509.02920v1's 37, 1,202 words, its ground white; 2608.29903v1's one). 17 more of 2509.02920v1's hold a citation in an
+  `\mbox` and no letter (`\hl{\mbox{\cite{…}}}`): elements, as before the round. 74 stand in table cells (2201.11903v6's),
+  and 62 are glued to a word or to another call (59 of them 2608.29903v1's). Before soul's `\mbox` was read whatever the paper
+  defines, 36 of 2509.02920v1's calls stayed elements for its IEEEtran.cls. Of the 773 papers (the 764 and the display
+  gate's nine), 29 define `\mbox`, every one by `\let\mbox\relax` in that hook, and none `\hbox`. The fixture
+  `tests/fixtures/pdf/highlights/` holds one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round,
+  its fixture made again with it (§18.128 for its ground).
 
 ### 18.52 A unit's end mark belongs to the end of its translation (2026-11-12)
 
@@ -9594,8 +9668,9 @@ today's request.
 - **Where**: each ink sample of the paper is asked once, right before its first use in running text (`compile/live.ts`
   askPlan, `\axtask{<i>}{<its source>}`), written by originalFiles `asks` into the marked units before the piece and the
   points that open it, ASK_TEX in the head (no line of the paper moves): at the token, since a paragraph's start lies before
-  `\begin{keyword}`, where `\sep` is still empty. Not in a heading's title or a caption (LaTeX copies their argument as written
-  into the `.aux`, the `.toc` and hyperref's nameref title), nor in an algorithm float's body (the front end's `pseudocode`),
+  `\begin{keyword}`, where `\sep` is still empty. Not in a heading's title (LaTeX copies its argument as written into the
+  `.aux`, the `.toc`, which every paper that has a contents list sets, the running heads set again on the pages after it, and
+  hyperref's bookmarks and nameref title), nor in an algorithm float's body (the front end's `pseudocode`),
   nor a sample whose own groups or conditionals do not close (`marks.ts` askable: a paragraph's `\begingroup` piece; a paper's
   `\fi`, which copied into a branch TeX skips would end its conditional early, 2610.21312v1), nor a sample whose source spans
   lines (its copy in the ask would move every line after it, and `\inputlineno` with them, which the marks write to the
@@ -9609,7 +9684,10 @@ today's request.
   on with each such wrapper taken out: what the source had in its place, nothing (the ask stands before its piece). Taken by
   its own grammar alone: `\axtask`, the one space `\write` prints after a control word or none, the index of an ask of that
   pass in braces, then one group whose TeX tokens are that ask's sample's; anything else is handed on as it stands (lane
-  cm-tidy).
+  cm-tidy). Since round fb10 a caption's macro is asked in its caption, and hyperref's nameref writes the caption's title to
+  the `.aux` as written, each ask in it with it (`\newlabel{f1}{{1}{1}{Short. \axtask {0}{\beveco }\beveco }{figure.1}{}}`): taken
+  out the same way, the `.aux` pass 2 reads is the asks-off one byte for byte. The `.lof`'s and the `.lot`'s entries hold none
+  (LaTeX writes them as a moving argument, where `\axtask` expands to nothing).
 - **In the mode of its use** (`marks.ts` ASK_TEX): a sample used in a paragraph is set as a paragraph, in a vertical box at the
   measure in force, between two empty boxes (`\noindent\hbox{}<sample>\hbox{}\par`); between paragraphs, in a vertical box as
   it stands; in a horizontal box (a table's cell), in a horizontal box; in a formula, in math in a horizontal box. Where the
@@ -9658,7 +9736,24 @@ today's request.
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
   (a text font's ASCII letters, digits and punctuation, OT1, T1, LY1 or TU, nodes of no ink between: glue, kerns, penalties,
-  boxes) its text is carried in the plan, by source where every answered ask agrees, and such an element is read by it where
+  boxes) its text is carried in the plan, by source where every answered ask agrees, with the word spaces TeX set (round fb10;
+  before it the listing's glue wrote none, and 1608.06993v5's `\methodname{}` was stated "denseconvolutionalnetwork"): a glue
+  of a horizontal list between two characters where TeX spaced words is one space, the font's interword glue or an `\hskip`
+  (listed with no name) or `\spaceskip`'s or `\xspaceskip`'s, of a natural width more than zero, several in a row one, a tie's
+  `\penalty 10000` before it none (tex.web §1041 to §1044); not a space: a kern (the font's, `\thinspace`'s, `\enspace`'s), at
+  which TeX breaks no line, glue of no natural width (`\hfil`'s) or a negative one, glue another parameter gave (a line's
+  `\rightskip`, `\parfillskip`, a vertical list's skips), glue before the first character or after the last; leaders state no
+  text, as before. A text TeX set over two lines of a paragraph is none: the listing does not keep what TeX broke the line at
+  (the glue it breaks at becomes the line's `\rightskip`, tex.web §881, and what it discards at the next line's start is not
+  listed), so a word space there is not told from none; a line of a paragraph is a box of a vertical list that ends with its
+  `\rightskip` (tex.web §886), and a box of a vertical list that does not (`\LaTeX`'s raised A, an `\ooalign`'s rows, a
+  `\parbox` of one line beside the text) is read as before. INK_TEXT_MAX's 64 counts the characters set, not the spaces read
+  between them, so that no text stated before is lost by its spaces (2312.14549v3's four `\APACrefatitle`, 2509.02268v2's
+  `\papertitle` would be). Over the 764 papers' first-pass listings at round fb9's requests: 455 stated texts of 82 papers
+  gain their spaces, none changes otherwise, none is lost; 100 asks set over two lines stated no text before either. `spelled`
+  drops white space (instrument/instrument.ts), so the glyphs a stated text claims are the same: prepared both ways from the
+  stored compiles, the stated texts of 258 pieces gain their spaces and no bundle object moves by it (each such element has
+  its ink found, or keeps the probe's text). Such an element is read by it where
   TeX set it (the next bullet): stated by it (El.text, its ink none) where the glyphs that spell it there are its unit's
   text, as a text macro's are; a ligature's slot, a formula, a rule, leaders, a
   character of another font or slot, or an error states nothing, and the element stays not found. One whose places bound its ink
@@ -9707,9 +9802,7 @@ today's request.
   not set that text there. Wrong never, missing acceptable: a text TeX did not set where the element stands is not drawn, and
   ink TeX set for the element is not left painted beside its translation. Not reached: a stated text whose glyphs are its
   unit's own label (a proof's "Proof." stated by its macro, drawn beside the label kept, 2608.02496v1 p4); a piece with no mark
-  of its unit to read from (two cells of 2608.03928v2 p18); the ask's text without its spaces (its listing writes none for a
-  glue); the asks in a caption (`compile/live.ts` askPlan, an input of the marks' digest), so that 1801.04381v4's four captions
-  ending with a macro the body defines stay the original's.
+  of its unit to read from (two cells of 2608.03928v2 p18).
 
   Measured over the lab's 764 prepared papers from their stored compiles (the same compile requests with and without the
   reading; PIPELINE 142's engine against it): 19 pieces of 9 papers are given their ink, and 14 pieces of 8 papers state no
@@ -9727,7 +9820,25 @@ Held by the TeX gate's cases (`lab/pdf/spikes/ask-cases.mjs`, both years, the fo
 `.bbl`, the `.aux` and the `.toc` byte for byte without the asks, as many errors outside the asks, each answer as the use sets
 it; since lane cm-fix, `\par`, `\\`, `\newline`, a keywords environment's `\unskip\par` and `\medbreak` inkless where a
 paragraph uses them, a paragraph's end with a rule after it inked, and an `\item` a paper's macro makes inked, asked between
-paragraphs and in a paragraph). LuaTeX lists a paragraph's line with a node of its own first
+paragraphs and in a paragraph). Since round fb10, a caption's macro asked in its caption (`compile/live.ts` COPIED, headings
+alone), held by two papers of captions in both years under the four engines, each through the loop's first pass and the
+second as the host makes them (the marked files without the asks, the files pass 1 wrote with the wrappers taken out): LaTeX's
+caption shorter than its line, which `\@makecaption` measures in a box and sets from it, and longer, which it measures and sets
+again as a paragraph, each asked once (the answer read in the measuring box); a short entry for the list; a table's caption;
+a `figure*`; a float page; the caption package's `\caption` and `\captionof`, subcaption's `subfigure`, `\subcaption`,
+`\subcaptionbox` and a `\subref` in a caption; a label and a reference inside a caption; the contents and the lists of figures
+and tables set; hyperref's nameref of every caption named in the text. The `.aux`, `.toc`, `.lof`, `.lot` and `.out` pass 1
+writes are the asks-off ones byte for byte, nameref's wrappers taken out, and after pass 2 the same; every text item of pass
+1's PDF and of pass 2's where it stands without the asks; each answer right, and each text stated the macro's, its spaces kept
+(under pdfTeX, XeTeX and LuaTeX a macro whose text is a unit of ours states none: its marks stand in the ask's box; under LuaTeX
+neither does a word it lists a discretionary in). Over the lab's 764 papers prepared both ways (round fb9's engine against
+round fb10's, the 92 papers whose pass 1 asks otherwise compiled in their pinned images): every paper prepares both ways;
+pass 1's request moves in those 92 alone, an ask moved into a caption or a caption's macro newly asked, and the bundle
+objects move in two. 1801.04381v4's four captions ending with `\beveco`, a macro the body defines, claim its glyphs ("Best
+viewed in color.") and are laid (`unproven` before, the original's caption shown), their units asked again, their gap to
+the text now stated; 2608.10088v1's `\label` inside a table's caption, of unknown ink before, is stated to set nothing (its
+member drawn as before). The other 762 papers' objects are byte for byte the same; 2608.28941v1 pays one pass more (an
+answer moved its marking, the loop settles a pass later). LuaTeX lists a paragraph's line with a node of its own first
 (`\localpar` and the values below it), read as no ink in an ask's vertical box alone: the probe's boxes read as before.
 Measured again after lane cm-fix's changes (the continuation, the state given back, the one reading; 2026-11-16, at
 cb66b86c8) on 69 papers (cm-b's 56, the papers of the class the change moved, 2608.00812v1, 2611.03953v2, 2608.04322v1,
@@ -11641,7 +11752,10 @@ mechanism for a turned header cell, a turned caption of several lines and a side
   (Instrument `empty`: its points, between which a turned glyph is a painted box, or its probe), it stands outside the unit's
   text (`outside`), or neither, and the typesetter leaves the unit the original's; B's level stream between its points
   proves nothing here, a turned unit setting nothing there. A turned element's glyph of no piece leaves its unit the
-  original's (`turned: an element of no piece`). The label (a caption's, from TeX's label point) is read as a level caption's
+  original's (`turned: an element of no piece`). So does a soul group in it (`turned: a soul group`, round fb10, a review's
+  finding; `place.ts`): soul's ground is read on the level page's lines alone (§18.128, `groupBoxes` reads no turned member),
+  and a ground claimed by nothing would stay where the original painted it, under the unit's translated words; no lab
+  paper sets one. The label (a caption's, from TeX's label point) is read as a level caption's
   (`turned-frames.ts` frameLabel: its line, its style, the line of its own it stands on, its name, number and punctuation by
   `labelParts`), its glyphs in its `.l` group: the structural-names rule (§19.11) draws it anew in the target's word for its
   float's type, as a level caption's, on the frame's line, through the turn; nothing of a second rule.
@@ -12302,6 +12416,26 @@ Rules of the marked compile, each read off TeX's own definition or TeX's own ans
 - **A piece first in a box of its own** (`\mbox{\texttt{…}}`, `\mbox{\cite[…]{…}}`) has its opening point: `\axtpma` sets
   nothing on an empty list only outside a box (`\ifinner`), where the list is the paragraph TeX resumes after a display, as
   `\axthpk` already read it (LAYOUT_TEX `\axt@pmb`).
+- **No mark of ours stands bare in a soul group's argument** (round fb10, 2026-12-15; `marks/marks.ts` `layoutMarking`,
+  `source/latex-front.ts` `patch`, `soulGroups`; the group §18.51's, stated on its open piece, `soulOpen`). soul expands its
+  argument and then scans it token by token (soul-ori.sty v3.1, `\SOUL@expand`, `\SOUL@scan`): a command its table does not
+  hold is put into the word apart from its argument, so a mark there (`\axtpmm{p1.3a}`) is taken apart from its name and the
+  compile breaks, no PDF. But soul never scans a box: it sets a formula `$…$` as `\hbox{$…$}` (`\SOUL@addmath`) and an
+  `\mbox{…}` as the same box (`\SOUL@addprotect`). So a piece standing in the argument outside every `\mbox` and `\hbox` of it
+  (a face command of soul's table as bare as the call, its argument scanned too) has its two marks inside an `\mbox` written
+  round it, `\hl{alpha \mbox{\axtpmm{p1.3a}$x$\axtpm{p1.3b}} words}`: the box round the formula is the one soul makes of it, so
+  TeX sets what it set before. A piece inside an `\mbox` or `\hbox` of the argument keeps its marks as anywhere, inside the
+  box. The unit's own marks stand outside the call: a start that falls inside a soul group goes before its outermost group's
+  open, `\leavevmode` with it, and an end after its close (`\axtlines{1}\leavevmode\axtmark{1s}\hl{A whole paragraph.}
+  \axtend{1e}`); the line probe goes where the unit begins, past leading white space alone, never inside a group. No carrier
+  (`\axtpmd`) stands in it: the call sets its ground or line before its first syllable, so nothing after it is first in the
+  paragraph TeX resumes after a display. A closing mark the probe would move past the punctuation after its piece stays in
+  the box with it: moved, it would stand bare after the box. That nothing else of ours can stand bare there holds by
+  construction (the source reader admits only text, ties, formulas, boxes and the faces of soul's table there, each a piece
+  read by the walk itself), and a test walks every soul call of the marked files for a mark outside every box of its argument
+  (`packages/engine/tests/marks/soul-marks.test.ts`). No mark's TeX moved: LAYOUT_TEX and MARK_DEF are as they were. The
+  form holds under pdfLaTeX, XeLaTeX, LuaLaTeX and latex, with hyperref and without, in both pinned years
+  (`lab/pdf/spikes/layout-marks-cases.mjs`'s soul documents: every text item stays where the unmarked compile set it).
 - **A pended opening mark begins the paragraph its piece begins.** In vertical mode `\axtpma` and `\axtpmm` look at the token after
   them (`\futurelet`): a letter, another character or a math shift, which TeX answers by beginning a paragraph, begins it first
   (`\leavevmode`) and the point is set before the piece's first glyph (a formula first on a centred line after its `\\`, both
@@ -12485,10 +12619,17 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   rule under a row; a group inside an underlined one); a run short of it (a group holding an underlined one); a group that is
   part of a word (a letter abuts its first or last glyph within half TeX's narrowest interword space: `\uline{under}lined`, which
   translated characters stand for that part no reading tells); a member TeX set
-  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline`, the kernel's `\underbar` and
-  soul.sty's `\ul`, `\st`, `\hl` are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element,
-  kept the original's with its ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a
-  paper's macro, a rule over the baseline, would be stated as a stroke through). A table cell's group: none (a rule under its
+  turned, a figure text. ulem's `\uuline`, `\uwave`, `\sout`, `\xout`, `\dashuline`, `\dotuline` and the kernel's `\underbar`
+  are no group of the source reader's (`source/latex-front.ts` INLINE_TEXT): each is an element, kept the original's with its
+  ink, English, as before; `\sout` so falls on the side of a line not stated (a group's `\sout` of a paper's macro, a rule over
+  the baseline, would be stated as a stroke through). soul.sty's `\ul` and `\st` are groups where soul sets their argument
+  itself (§18.51, round fb10), and their lines are read by this same statement: soul paints a syllable's piece of the rule
+  before its characters, from the syllable's start to its end and a quarter point past each (`\setuloverlap`), and a space's
+  as leaders as wide as the space, filled rules of 0.43 pt at 3.01 pt under the baseline (`\ul`) or 2.15 pt over it (`\st`)
+  at ten points, each piece meeting the next, the run from the first glyph to the last; a soul call another's text abuts is
+  an element (§18.51), so a run never meets another's. A `\setul` that makes the rule thicker than a rule of the line's
+  (`RULE_EM`) is no line of this statement: it is read as `\hl`'s ground is where it crosses the line's ink, and not read
+  where it lies wholly under it (§18.128). A table cell's group: none (a rule under its
   text may be the table's, as wide as that text where it sets its column's width: 2511.08198v1 p17's `\Xhline` between a header
   cell's lines, read as its last line's group's own by the chain over the 599), its line as before. A fraction's bar is its
   formula's ink.
@@ -12644,7 +12785,52 @@ set it, over other translated words.
   `cropOfBox`) wider than TeX's.
 - **The claim**: exactly the boxes stated go into the member's `textBoxes`: erased with its text (`<ord>.<page>.t`), drawn again
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
-  page's background are never claimed).
+  page's background are never claimed). soul's ground is the one exception, below: there what is seen and not stated is
+  erased, never left under translated words.
+- **soul's ground** (round fb10, 2026-12-15; `locate/group-boxes.ts` `groupGroundsOf`, for the groups of `SOUL_TEXT`, from `geometry.ts`
+  `groupBoxes` after `groupBoxesOf`, for a group of soul's `\hl`, `\ul`, `\st` whose box that reading did not state). A soul
+  call soul sets itself is a group of its unit (§18.51), and soul paints its ground a syllable at a time (soul-ori.sty v3.1,
+  `\SOUL@ulunderline`: before each syllable, leaders of a rule from `\SOUL@uldp` under the baseline to `\SOUL@ulht` over it,
+  as wide as the syllable and `\setuloverlap` past either end, the syllable boxed after it; `\SOUL@uleveryspace`: under each
+  space between its words, one as wide as the space; a hyphen where it breaks a word, its own; `\hl`'s, `\setul{}{2.5ex}`:
+  0.75 ex under the baseline to 1.75 ex over it). No glyph holds a space's piece and the unit's text claims none (each thicker
+  than a rule, `lineRulesOf`), so before, the ground of a group would have stood where TeX set it, under other translated
+  words. Its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its
+  last there, filled in a known colour (opaque), no member's, thicker than a rule of the line's (a thin one is the group's line,
+  §18.126, and the text's: soul's `\ul` and `\st`), across the line's extent and its ink's band, holding no glyph of the page
+  outside the group (the next group's ground, `\hl{a} \hl{b}`, is its own), not the page's background, and holding no other
+  such box of the line inside it: soul paints its rectangles side by side, never one over another, so a fill holding another
+  is a panel round the ground (a review's finding: `\colorbox{…}{\hl{…}}`'s panel was read as a piece, two colours, the panel
+  erased with the text and no decoration drawn). That panel is the box's: `groupBoxesOf` reads the ground of a soul group
+  inside a group's box (its fills between the glyph before that group's first and its last, holding no glyph outside it) as
+  the box's content, as it reads an element's paint there, so the box is stated and claimed as it was while the call was one
+  element, and the ground inside it is the soul group's to state; a ground that group's reading does not claim (one no reader
+  sees on the box's own colour) is claimed with the box, erased with the panel it stood on. Our compiles of `\colorbox`,
+  `\fcolorbox` and `\fbox` round an `\hl`, both pinned years: the box stated (the `\fcolorbox` and the `\fbox` newly: no
+  reading stated them while the call was one element) and the ground inside it stated. A soul group of ONE piece (one
+  syllable, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{word}}`) is the case the box's first reading cannot see: its one piece holds the
+  box's whole text as the box's own fill does, so it counts among the box's fills (two that are no `\fcolorbox`'s, three, or
+  one that is not against its frame) and no box is stated, the panel or the frame left where the original painted it (a
+  review's finding, our compile in both years: claimed by nobody, where the call as one element had owned them). So the
+  groups the first reading stated no box for are read once more after the grounds are claimed, the piece then its group's
+  and no fill of the box's: the box stated and claimed, the ground the soul group's. **Stated** as a fill of
+  the group's box (`SpanAt.box`: `left` and `right` 0, no frame, `up` and `down` from the baseline, `pad` its room over and
+  under the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last,
+  of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece
+  holding a glyph is a seen frame, `frames.ts`); and the group is no part of a word (§18.126's reading). The typesetter draws
+  it as any group's fill (`boxRuns`: one box a laid line, white space at either end aside, under the text), so a group over
+  several lines has its ground on each, as TeX set it. A ground that is one fill round the group's glyphs on its one line is
+  the group's box already, which `groupBoxesOf` states first as it states a `\colorbox`'s: the fixture's `\hl{lantern}`
+  (`tests/fixtures/pdf/highlights/`, our compile in the pinned image) states a fill, `left` and `right` 0.25, `up` 7.51,
+  `down` 3.22, and its unit's text claims the ground. **Claimed** with the unit's text wherever some piece holding a glyph
+  is seen, stated or not: a seen ground the reading cannot state (a run broken or of two colours, a band that moves between
+  lines, a group a letter abuts) is erased with the words it stood under, its decoration not drawn; missing, never wrong. A
+  ground no reader sees (2509.02920v1's white `\hl` on the white page) states nothing and is claimed by nobody: the page
+  showed nothing there. Not reached (the call one element, §18.51, its ground its element's ink as before, §18.51's first
+  part): a call in a table's cell, a call glued to a word's character or another call. Not read: a group of a member TeX set
+  turned or of a figure text (`groupBoxes` reads none there); a piece painted translucent (no colour, `paintsOf`); a
+  `\setul` rule thick enough to be no rule of the line's and lying wholly under the line's ink, which holds no glyph and so
+  cannot be told seen (none of the lab's 66 papers that load soul calls `\setul`).
 - **Its room**: a claimed box is the member's own ink (`facts-pass.ts` `readRoom`: `mine`), so its own side room is read past
   it as past its glyphs (2608.12333v1 pages 1, 2, 6 and 7: its members' side runs at the boxed lines are gone); to another
   member it is still foreign ink, as every member's ink is; it is no longer ink that stays on a translated page (`staysOn`
@@ -13296,8 +13482,10 @@ own), each part carrying its pages' cell rules (`rules`).
   judging them; 18's rule refused it outright, 39 rows), `stats.toplevels` { files, pages }. The count is 00README's
   where the package has one (00README.json's toplevel sources, a legacy 00README's `toplevelfile` lines, standing even
   where its main file is missing from the package); with none it is guessed (`packages/engine/src/source/paper-meta.ts`
-  `analyze`, PIPELINE 25): every `\documentclass` or `\documentstyle` file no other file includes that begins a document
-  and whose class is not `standalone` (a figure's own file) or `subfiles` (a part); a letter counts. arXiv's AutoTeX
+  `analyze`, PIPELINE 25): every `\documentclass` or `\documentstyle` file no other file includes whose class is not
+  `standalone` (a figure's own file) or `subfiles` (a part) and whose document begins in it or in a file it reads (by the
+  names that make a file a part, `\input`, `\include`, `\subfile` and import.sty's, followed file to file within the package,
+  each file once, a figure's own file or a part beginning none of it); a letter counts. arXiv's AutoTeX
   compiles each and joins them, in the order of their paths as observed on one paper (1008.0072v1), which is the order its
   code gives files of one priority (their names in byte order). Of AutoTeX's rule, what its public code makes certain is
   read (round fb7, 2026-12-12; the distribution `TeX-AutoTeX` v0.906.0 on CPAN, the module `TeX::AutoTeX::Process`, its
@@ -13306,9 +13494,17 @@ own), each part carrying its pages' cell rules (`rules`).
   root alone and never searches a subdirectory, so where the root holds such a document a subdirectory's documents are no
   toplevel source and no candidate for the main file (where the root holds none, the subdirectories' are read as before);
   and a file with `%auto-ignore` in one of its first ten lines, as written, is none of its files, and what it names is no
-  part, as AutoTeX never reads it (where every such file is marked, the package is read as before). Where these leave one
-  source of several documents, counted before either sets one aside, it is the main, a preferred name or a longer body
-  among the files left out (a figure's own file, a stub of a class alone) notwithstanding. Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
+  part, as AutoTeX never reads it (set aside only where a document stands unmarked: where every document is marked, the
+  package is read as before, and a figure's own file or a stub of a class alone beside a marked paper is no main). Where
+  the root holds one document, it is the main, as the root's files are AutoTeX's candidates; where the mark leaves one
+  source of several documents, that one; either way a preferred name or a longer body among the files left out (a
+  figure's own file, a stub of a class alone, in the root or below it) notwithstanding (round fb10: before it, a root's
+  one document beside a standalone figure named `fig/main.tex` or a stub `main.tex` of a class alone gave the figure or
+  the stub, and a marked paper beside either was set aside for it; over the lab's 842 sources no reading moves; its fix
+  round, a review's finding: a document read in the candidate's own file alone made a `main.tex` that names the class and
+  `\input`s the file that begins the document no document, so a self-contained supplement in the root, or a complete draft
+  marked `%auto-ignore`, took its place; the document is now followed into the files a candidate reads, and over the same
+  842 sources no reading moves against the round's head or the one before it). Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
   1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
   which the guess took, its path first: 4 pages of the kit's text where arXiv's PDF has the paper's 14, 2 of its 91 source
   units located (a heading both share, "Introduction", among them), the paper prepared with nothing of its own translated; now 14 pages, 253 of
@@ -13337,9 +13533,9 @@ own), each part carrying its pages' cell rules (`rules`).
   file whose pages come first in arXiv's PDF, which the carry compares, a preferred name (main, ms, paper, manuscript,
   arxiv) notwithstanding: the carry is the safety net, a wrong pick ending in its refusal, no worse than the page rule's (1008.0072v1: no 00README,
   Femtoscope_resubmission_Final_1.tex's 5 pages and Supplementary_Final_1.tex's 3, refused for 5 pages of 8 before; of
-  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With one left of
-  several documents by the root's rule or the mark above, that one. With one document, or none uncited (each file included by another,
-  or marked `%auto-ignore`), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
+  283 packages scanned it is the one with two such files and no 00README, its page 1 the first path's). With the root's one
+  document, or one left of several documents by the mark above, that one. With one document below the root alone, or none
+  uncited (each file included by another), the main is chosen as before: a preferred name, else the longer body. The further files' units are not
   read at all (their pages left the original's, with no unit): their own compiles and units, the pages offset, are later
   work.
 - **Why a part has no layout** (BUNDLE 6, R1 item 4). A part with none carries the reason in place of its layout,

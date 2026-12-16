@@ -582,9 +582,10 @@ const SPECS: readonly RuleSpec[] = [
     reads: [],
     file: 'fit/runs.ts',
     state: {
-      is: 'ported',
+      is: 'changed',
+      why: "a unit split by its displays whose fit as one sets it at none of its states, so that the further steps set it as one below the floor (X.further), is laid a run at a time too: a run that fits at no state takes the further steps alone, never smaller than the unit as one (layoutRuns' `further`, lay/member.ts F6), so that one cramped run is no other run's matter (the owner's report of 2026-12-16, docs/PDF-READER.md §18.7). Today's laid such a unit as one below the floor, its roomy runs with it. No unit of the tap's is one (none of its 2,060 units split by their displays is set by the further steps): the replays are today's, held by tests/unit/cramped-run.test.ts",
       replay:
-        'chained from F2 on every laid round of the sampled units and of the corpus (tests/replay/round.ts, lab/typeset/replay-fit.mjs): its slot (25,617 ran)',
+        'chained from F2 on every laid round of the sampled units and of the corpus (tests/replay/round.ts, lab/typeset/replay-fit.mjs): its slot (25,617 ran; 25,459 at 2026-12-16, the base and the change alike)',
       cases: 25617,
     },
   },

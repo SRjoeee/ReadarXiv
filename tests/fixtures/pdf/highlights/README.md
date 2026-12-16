@@ -4,7 +4,8 @@ One page of our own whose words carry soul's highlights, made as the box's prepa
 (`docs/PDF-READER.md` §18.51): two highlights of two colours glued inside one word, the second right after a closed one (a
 paragraph) and right after one of its opening point alone (a caption); one at a word's start, in its middle and at its end; one
 run across a line's end; `\hl` itself. The paper's own macros (`\hlsun`, `\hlsky`) are `\hl` under a colour, as arXiv papers write
-them.
+them. `\hl` itself, whose argument soul sets as it stands, is a text group of its unit since round fb10 (§18.51), its ground the
+group's (§18.128); the files below were made again then.
 
 **Licence: CC0 1.0.** The source and everything made from it are ours, dedicated to the public domain
 ([CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)). No text of any arXiv paper is in them.

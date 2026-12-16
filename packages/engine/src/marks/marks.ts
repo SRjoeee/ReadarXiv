@@ -26,6 +26,7 @@ import {
   NO_ARG_COMMANDS,
   opensIf,
   ownReading,
+  soulOpen,
   START_LEAD,
   tailPiece,
   writtenSource,
@@ -1240,8 +1241,8 @@ export function readInkAnswered(log: string | null | undefined, samples: readonl
   return out
 }
 
-/** a macro's text as the ink section shows it set, at most, UTF-16 code units: a sample past it is not stated (PDF-READER
- *  §18.51); unmeasured */
+/** a macro's text as the ink section shows it set, at most, UTF-16 code units of the characters TeX set (the word spaces the
+ *  ask's reading writes between them not counted): a sample past it is not stated (PDF-READER §18.51); unmeasured */
 export const INK_TEXT_MAX = 64
 /** what a lead's text holds for a glyph of a formula's whose character it does not spell (readInkTexts): one glyph, whatever its
  *  text — U+FFFC, the object replacement character, which no glyph of TeX's text is */
@@ -1264,6 +1265,13 @@ const PUNCT_WIDE = `${PUNCT_ALL}"$<>\\^_{|}~`
 /** a node between a macro's characters that sets no ink: glue, a kern, a penalty, a math switch, a box's head, as TeX's
  *  \showbox lists them (\glue, \kern, \penalty, \mathon, \mathoff, \hbox(, \vbox() */
 const TEXT_PASS = /^\.+\\(?:glue|kern|penalty|mathon|mathoff|[hv]box\()/
+/** a glue node as TeX's \showbox lists it (tex.web §189): its depth (its dots), the parameter it came from where it came from one
+ *  (`\glue(\spaceskip)`), and its natural width, the first number of its specification */
+const GLUE_NODE = /^(\.+)\\glue(?:\((\\[A-Za-z]+)\))? (-?\d+(?:\.\d+)?)/
+/** the parameters TeX takes a word space from where a document sets them, in place of the font's (tex.web §1041 to §1044) */
+const WORD_SKIP: ReadonlySet<string> = new Set(['\\spaceskip', '\\xspaceskip'])
+/** a box's head as TeX's \showbox lists it, at its depth: whether it is an \hbox, whose list is horizontal */
+const BOX_HEAD = /^(\.*)\\([hv])box\(/
 /**
  * The text each sample sets, from the probe's log (inkSection): each sample whose box TeX listed in full with no error
  * between its rows, of characters with nothing else but nodes that set no ink between them (glue, kerns, penalties, a
@@ -1368,6 +1376,25 @@ function inkTextsOf(
     drawn = false,
     prev = '',
     disc = -1
+  // (`strict`, the ask's reading: `space`, a word space TeX set since the last character, written before the next one;
+  // `horizontal`, by depth, whether the list at that depth is an \hbox's; `box`, by depth, the box whose head TeX listed there
+  // last, a number each in the listing's order; `ended`, the vertical lists in which a line of a paragraph ended after the
+  // text began; `level`, the depth of the line read)
+  let space = false,
+    boxes = 0,
+    level = 0
+  const horizontal: boolean[] = []
+  const box: number[] = []
+  const ended = new Set<number>()
+  const put = (s: string) => {
+    // (a text TeX set over two lines of a paragraph is none: the listing does not keep what TeX broke the line at (the glue it
+    // broke at becomes the line's \rightskip, tex.web §881, and what it discarded at the next line's start is not listed), so a
+    // word space there is not told from none. A character in a box of a vertical list that is no line of a paragraph (\LaTeX's
+    // raised A, an \ooalign's rows, a \parbox of one line beside the text) is read as before)
+    if (ended.size > 0 && box.slice(0, level).some((b) => ended.has(b))) bad = true
+    text += space ? ` ${s}` : s
+    space = false
+  }
   for (const line of (log ?? '').split('\n')) {
     const [r] = /^LAYOUT-PROBE /.test(line) ? readProbe(line) : []
     if (r && (r.tag === 'ink-at' || r.tag === 'ink-end') && r.fields.length === 1) {
@@ -1382,14 +1409,20 @@ function inkTextsOf(
         drawn = false
         prev = ''
         disc = -1
+        space = false
+        boxes = 0
+        horizontal.length = 0
+        box.length = 0
+        ended.clear()
         continue
       }
+      // (the cap counts the characters TeX set, not the word spaces the ask's reading writes between them)
       if (
         at === i &&
         done &&
         !bad &&
         text &&
-        text.length <= INK_TEXT_MAX &&
+        text.replaceAll(' ', '').length <= INK_TEXT_MAX &&
         text.replaceAll(INK_ANY, '') !== '' &&
         (!decorated || drawn) &&
         samples[i] !== undefined
@@ -1413,9 +1446,36 @@ function inkTextsOf(
       continue
     }
     if (text === null) continue
+    // (the ask's reading: each box's list horizontal or vertical, by the depth of its nodes, and the boxes the line read is in)
+    if (strict) {
+      level = /^\.*/.exec(line)![0].length
+      const head = BOX_HEAD.exec(line)
+      if (head) {
+        horizontal[level + 1] = head[2] === 'h'
+        box[level] = ++boxes
+        box.length = level + 1
+      }
+    }
     if (/^\\hbox\(/.test(line) && !text) continue
     // (an ask's box, the paragraph's (ASK_TEX: the sample set in a paragraph of its own in a vertical box), its lines boxes below)
     if (strict && /^\\vbox\(/.test(line) && !text) continue
+    // (the ask's reading, a word space: glue between two characters of a horizontal list where TeX spaced words, the font's
+    // interword glue or an \hskip, which TeX lists with no name, or \spaceskip's or \xspaceskip's, of a natural width more than
+    // zero (tex.web §1041 to §1044); several in a row one space, a tie's \penalty 10000 before it none. Not a space: a kern (the
+    // font's, or \thinspace's and \enspace's), which TeX breaks no line at; glue of no natural width (\hfil's) or a negative
+    // one; glue another parameter gave (a line's \rightskip, \parfillskip, a vertical list's skips); glue before the first
+    // character or after the last. Leaders are no text at all, as before. A line's \rightskip, the last node TeX puts in each
+    // line of a paragraph (tex.web §886), ends the line in its vertical list: a character after it there is on the next line)
+    if (strict) {
+      const g = GLUE_NODE.exec(line)
+      if (g) {
+        if (text && horizontal[level] && (g[2] === undefined || WORD_SKIP.has(g[2])) && Number(g[3]) > 0) space = true
+        // (the glue stands in its line's box, and that box in the list two levels up, where there is one: the list the line ends in)
+        const up = box[level - 2]
+        if (text && g[2] === '\\rightskip' && up !== undefined) ended.add(up)
+        continue
+      }
+    }
     if (decorated) {
       const depth = /^\.*/.exec(line)![0].length
       // (TeX breaks a log line at max_print_line, PRINT_LINE: a node's line that long goes on on the next line, which holds no
@@ -1471,16 +1531,16 @@ function inkTextsOf(
       // (a quotation mark of a text font, read as its glyph where asked)
       const q = quotes && TEXT_ENCODING.has(enc) && enc !== 'TU' ? (lig ? QUOTE_LIG[lig] : QUOTE[ch!]) : undefined
       if (q) {
-        text += q
+        put(q)
         continue
       }
       if (
         TEXT_ENCODING.has(enc) &&
         (lig ? /^[A-Za-z0-9]+$/.test(lig) : /^[A-Za-z0-9]$/.test(ch!) || (ch!.length === 1 && punct.includes(ch!)))
       )
-        text += lig ?? ch
-      else if (math > 0 && !lig && enc === 'OML' && /^[A-Za-z0-9]$/.test(ch!)) text += ch
-      else if (math > 0) text += INK_ANY
+        put(lig ?? ch!)
+      else if (math > 0 && !lig && enc === 'OML' && /^[A-Za-z0-9]$/.test(ch!)) put(ch!)
+      else if (math > 0) put(INK_ANY)
       else bad = true
       continue
     }
@@ -1491,7 +1551,7 @@ function inkTextsOf(
         ? w[1]!.replace(TU_QUOTE, (_, b: string) => String.fromCharCode(0x1f80 + b.charCodeAt(0)))
         : w[1]!
       if ([...word].every((ch) => /^[A-Za-z0-9]$/.test(ch) || PUNCT_WIDE.includes(ch) || (quotes && /[‘’“”]/.test(ch))))
-        text += word
+        put(word)
       else bad = true
       continue
     }
@@ -3732,6 +3792,25 @@ export function layoutMarking(
         return [open, piece]
       return [open, piece, { t: 'ph', src: `${lead}\\axtpm{${name}b}` }]
     })
+    // (a piece standing bare in a soul group's argument (soulOpen) — inside the call, outside every `\\mbox` and `\\hbox` of it, a
+    // face command's group of soul's table as bare as the call —: its marks inside an `\\mbox` written round it with them. soul
+    // scans its argument token by token and takes a command it does not know apart from its argument, so a mark of ours there
+    // breaks the compile; a formula it sets as `\\hbox{$…$}` (soul-ori.sty's \\SOUL@addmath) and an `\\mbox{…}` as the same box
+    // (\\SOUL@addprotect), whose content it never scans: the box round the formula is the one soul makes of it. By construction
+    // the source reader admits no other piece there that a mark could reach (latex-front.ts soulRead). A closing mark moved past
+    // the punctuation after its piece (`movedAt`) would stand bare after the box: the opening one alone)
+    {
+      const scope: ('soul' | 'box' | '')[] = []
+      for (let k = 0; k < u.pieces.length; k++) {
+        const p = u.pieces[k]!
+        if (p.t === 'open') scope.push(soulOpen(p) ? 'soul' : /^\\[mh]box\s*\{$/.test(p.src ?? '') ? 'box' : '')
+        else if (p.t === 'close') scope.pop()
+        else if (scope.findLast((x) => x !== '') === 'soul' && out[k]!.length > 1) {
+          movedAt.delete(k)
+          out[k] = [{ t: 'ph', src: '\\mbox{' }, ...out[k]!, { t: 'ph', src: '}' }]
+        }
+      }
+    }
     // (a placeholder the marking passes over after a forced break (passedOver) has its opening point before the break, before the
     // first of a run of breaks: nothing may stand between a break and what follows it — a table's row begins with its own first
     // token (\noalign, \omit), the break looks ahead for `*` and `[`, and TeX discards the glue, kerns and penalties at the new
@@ -3852,6 +3931,12 @@ export function layoutMarking(
         }
         if (displayPiece(q)) {
           open = true
+          continue
+        }
+        // (a soul group sets its ground or its line where its call begins, before its first syllable: something set, so no
+        // piece after it is first, and no carrier stands in its argument, bare or in an `\\mbox` written round a formula)
+        if (soulOpen(q)) {
+          open = false
           continue
         }
         if (!open || carried.has(q) || (q.t !== 'ph' && q.t !== 'nested') || !known.has(carrySource(q))) continue

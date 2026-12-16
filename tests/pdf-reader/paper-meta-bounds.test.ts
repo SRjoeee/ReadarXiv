@@ -7,9 +7,13 @@
 // files of a class: preferred names, lengths, parts included, documents, subfiles and standalone pictures), and seeded packages
 // of every such file. A seeded package with a document both in its root and below it is the toplevel rule's (AutoTeX's root
 // alone, PDF-READER §19.6), a reading changed on purpose after T6, held by packages/engine/tests/front/paper-meta.test.ts:
-// it is not compared here (no seeded text is marked %auto-ignore, the rule's other part).
+// it is not compared here (no seeded text is marked %auto-ignore, the rule's other part). The rule of round fb10, a guessed
+// main among the root's documents where the root holds one (PDF-READER §19.6), changes a reading on purpose too: where the two
+// modules' mains differ, each was guessed, the main is a document of the root, the one before was no document (a stub of a
+// class alone, a picture's own file, a part's), and what is read from the main (its class, the class's own file, its .bbl)
+// follows it; every other value is the same.
 import { describe, expect, it } from 'vitest'
-import { analyze } from '../../packages/engine/src/source/paper-meta.ts'
+import { analyze, type PaperMeta } from '../../packages/engine/src/source/paper-meta.ts'
 import { analyze as analyzeBefore } from './helpers/paper-meta-before.mjs'
 
 /** a seeded generator (mulberry32) */
@@ -36,8 +40,23 @@ const outcome = (f: () => unknown) => {
     return { error: String((e as { message?: unknown })?.message ?? e) }
   }
 }
-const same = (files: Record<string, string>, label: string) =>
-  expect(outcome(() => analyze(fsOf(files))), label).toEqual(outcome(() => analyzeBefore(fsOf(files))))
+/** a document, as the module reads one where a file reads none that begins it (no seeded text does: the module's following
+ *  of a file's reads is held by packages/engine/tests/front/paper-meta.test.ts): a file that begins one, whose class is no
+ *  part's (subfiles) or picture's (standalone) */
+const documentOf = (text = '') =>
+  /\\begin\s*\{document\}/.test(text) && !/\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*(standalone|subfiles)\s*\}/.test(text)
+const same = (files: Record<string, string>, label: string) => {
+  const now = outcome(() => analyze(fsOf(files)))
+  const before = outcome(() => analyzeBefore(fsOf(files)))
+  const [n, b] = [now.value as PaperMeta | undefined, before.value as PaperMeta | undefined]
+  if (n?.main && b?.main && n.main !== b.main) {
+    const rootDocument = !n.main.includes('/') && documentOf(files[n.main])
+    expect([n.mainGuessed, b.mainGuessed, rootDocument, documentOf(files[b.main])], label).toEqual([true, true, true, false])
+    expect({ ...n, main: b.main, documentclass: b.documentclass, classLocal: b.classLocal, bbl: b.bbl }, label).toEqual(b)
+    return
+  }
+  expect(now, label).toEqual(before)
+}
 
 const DOC = (body = 'Words of the paper.') => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`
 const CLASS_ONLY = '\\documentclass{article}\n\\newcommand\\x{y}\n'

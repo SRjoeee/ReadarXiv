@@ -79,7 +79,7 @@ export function groupEdgesOf(
 
 /** two glyphs of a word stand closer than this share of their size: half TeX's narrowest interword space (cmr10's 3.33 pt
  *  less its 1.11 pt shrink, 0.22 em), above any kern TeX sets between two letters of a word */
-const WORD_GAP_EM = 0.11
+export const WORD_GAP_EM = 0.11
 /** two offsets or two thicknesses are one where they differ by less than this (PDF units): the PDF's rounding of numbers */
 const SAME = 0.05
 
