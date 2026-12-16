@@ -2293,7 +2293,9 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   another page's slices, and none is measured or drawn with a fallback face. A slice that comes in for an ask whose page went
   meanwhile is added all the same, ready for the next ask.
   The page in the middle of the view asks its own the moment its lay finds them missing, and no other page is laid while they
-  come (`HOLD_MS` at most, as a commit holds the next lay); once they are in it is laid before any other page's hold. The
+  come (`HOLD_MS` at most from its first lay that found them missing, laid again meanwhile or not, as a commit holds the next
+  lay; a jump that makes another page the middle one lets the lay go); once they are in within that wait it is laid before
+  any other page's hold (past it, the other hold stays: a slice failing for now ends the wait without its faces). The
   round's wave was asked only once every near page was laid and no commit held, so a near page laid after the middle one
   committed, held the lay until drawn and was drawn first, and a jump's page waited for its neighbours before its faces were
   even asked: on about half the cold jumps, laid at a median 191 ms against 31 ms on the others (1x CPU, five papers, 716

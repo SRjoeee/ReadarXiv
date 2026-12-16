@@ -1174,7 +1174,7 @@ describe('the faces, in one wave', () => {
     await settle()
     expect(w.composer.laid(3)).not.toBeNull()
   })
-  it("the middle page's wait for its faces holds the next lay HOLD_MS at most; its faces in, it is laid before another page's hold", async () => {
+  it("the middle page's wait for its faces holds the next lay HOLD_MS at most; its faces in past it, it is laid next once the page laid meanwhile is in place", async () => {
     const loaded = new Set<string>()
     const pages = new Map([
       [1, partOf(1, [member(10, 1, 0)])],
@@ -1194,11 +1194,59 @@ describe('the faces, in one wave', () => {
     await settle()
     expect(w.composer.laid(3)).not.toBeNull()
     expect(w.composer.laid(1)).toBeNull()
-    // (the middle page's faces in: laid at once, page 3 not yet in place)
+    // (the middle page's faces in past its wait: page 3's hold kept until it is in place, then page 2 laid before page 1)
     faces.load('a')
+    await settle()
+    expect(w.composer.laid(2)).toBeNull()
+    w.stack.put(3)
     await settle()
     expect(w.composer.laid(2)).not.toBeNull()
     expect(w.composer.laid(1)).toBeNull()
+  })
+  it("the middle page's wait for its faces holds HOLD_MS from its first lay, laid again meanwhile or not", async () => {
+    const loaded = new Set<string>()
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [2, partOf(2, [member(20, 2, 0, 'face:a')])],
+      [3, partOf(3, [member(30, 3, 0)])],
+    ])
+    const faces = heldFaces(loaded)
+    const w = world({ pages, lay: waitingLay(loaded), faces })
+    w.stack.setNear([1, 2, 3])
+    const rows = rowsOf('de', ['u20', 'u30'])
+    open(w, rows)
+    await settle()
+    expect(faces.asked).toEqual([['a']])
+    // (a row in asks the near pages not laid again, the middle page among them: its hold keeps the deadline of its first lay)
+    w.clock.advance(HOLD_MS / 2)
+    rows.give(['u10'])
+    await settle()
+    w.clock.advance(HOLD_MS / 2)
+    await settle()
+    expect(w.composer.laid(1) ?? w.composer.laid(3)).not.toBeNull()
+    expect(w.composer.laid(2)).toBeNull()
+  })
+  it("the middle page's wait for its faces holds for it only while it is the middle page: a jump away lays the new page at once", async () => {
+    const loaded = new Set<string>()
+    const pages = new Map([
+      [1, partOf(1, [member(10, 1, 0)])],
+      [2, partOf(2, [member(20, 2, 0, 'face:a')])],
+      [3, partOf(3, [member(30, 3, 0)])],
+      [6, partOf(6, [member(60, 6, 0)])],
+      [7, partOf(7, [member(70, 7, 0)])],
+      [8, partOf(8, [member(80, 8, 0)])],
+    ])
+    const faces = heldFaces(loaded)
+    const w = world({ pages, lay: waitingLay(loaded), faces })
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(faces.asked).toEqual([['a']])
+    expect(w.composer.laid(3)).toBeNull()
+    // (page 2's faces still out: the jump's middle page laid now, not HOLD_MS later)
+    w.stack.setNear([6, 7, 8])
+    await settle()
+    expect(w.composer.laid(7)).not.toBeNull()
   })
   it("a page's faces are asked while the page is wanted: gone from the view, or in a generation before, its loads not begun are let go", async () => {
     const loaded = new Set<string>()

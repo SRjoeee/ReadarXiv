@@ -458,10 +458,10 @@ const h = {
     if (o.typeset)
       h.served ??= createServed({
         fetch: (u, i) => {
-          const at = performance.now()
+          // (counted when asked, in the order asked: a read still on its way when the row is read is one)
+          const read = { at: performance.now(), url: String(u), bytes: 0 }
+          h.faceReads.push(read)
           return fetch(u, i).then((r) => {
-            const read = { at, url: String(u), bytes: 0 }
-            h.faceReads.push(read)
             if (!r.body) return r
             const count = new TransformStream<Uint8Array, Uint8Array>({
               transform(c, k) {

@@ -655,6 +655,8 @@ export function createComposer(o: ComposerOptions): Composer {
   /** the commit holding the next lay (until its drawing is in place, HOLD_MS at most), or the page in the middle of the view
    *  waiting for its faces (`faces`: until they are in, HOLD_MS at most) */
   let holding: { n: number; key: string; timer: number; faces?: true } | null = null
+  /** when the middle page's wait for its faces stops holding: from its first lay waiting in its generation, laid again or not */
+  let facesBy: { n: number; gen: number; at: number } | null = null
   /** the faces the pages laid this round wait for, asked in one wave once the round is laid */
   const wave = new Map<number, readonly (readonly [string, string])[]>()
   function partFor(n: number): Promise<Part | null> {
@@ -772,7 +774,9 @@ export function createComposer(o: ComposerOptions): Composer {
       // p50 at 1x CPU, 31 ms on the others))
       if (n === (stack.centre() || 1)) {
         flushWave()
-        holding ??= { n, key: '', timer: clock.later(() => letHoldGo(), HOLD_MS), faces: true }
+        if (facesBy?.n !== n || facesBy.gen !== gen) facesBy = { n, gen, at: clock.now() + HOLD_MS }
+        const left = facesBy.at - clock.now()
+        if (left > 0) holding ??= { n, key: '', timer: clock.later(() => letHoldGo(), left), faces: true }
       }
       return
     }
@@ -850,8 +854,10 @@ export function createComposer(o: ComposerOptions): Composer {
       void faces.ready(wave.get(n) ?? [], wanted).then(() => {
         if (wanted()) askLay(n)
         // (its own wait over; and the page in the middle of the view laid before another near page's hold, which is for the page
-        // the reader waits on)
-        if (holding && mine === gen && (holding.n === n ? holding.faces : n === stack.centre())) letHoldGo()
+        // the reader waits on, while its own wait would still hold: past it the other hold stays, as a slice failing for now ends
+        // the wait without its faces)
+        const by = facesBy?.n === n && facesBy.gen === mine && clock.now() < facesBy.at
+        if (holding && mine === gen && (holding.n === n ? holding.faces : by && n === stack.centre())) letHoldGo()
       })
     }
     wave.clear()
@@ -1179,6 +1185,8 @@ export function createComposer(o: ComposerOptions): Composer {
         queue.delete(n)
         marks.unmark(n)
       }
+      // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
+      if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo()
       markSoon()
       nearMoved()
     }),
