@@ -7603,7 +7603,13 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   round a soul call (`\hlyellow` above). That macro's call is a pair only through §18.129's `besideProse`, which refuses `\hl`
   as a command the tables do not know; reading it as a pair would take a reading of its own (its colour declaration read as
   setting nothing, the soul call in its body judged as a direct call is, its argument's marks kept out of soul's scan inside
-  the macro's argument), which this round does not make. Measured over the lab's 764 source papers: 63 load soul; 17 macros
+  the macro's argument), which this round does not make. And text the unit's own reading makes a placeholder once its walk
+  ends (`keepAddresses`: an e-mail or a web address, an ORCID; an entry's number), read off the dry reading's pieces as that
+  pass reads them: such a placeholder is boxed with its marks in soul's argument, a box soul's lines never break where the
+  paper's compile broke the address at its hyphens (a review's finding; inside an `\mbox` of the call the box is the paper's
+  and the call a group). A call inside another's `\mbox` is judged once however deep it stands, its verdict kept while the
+  outermost call's judgement and walk last (a review's finding: judged at every meeting, a call at depth d was judged
+  2^(d-1) times). Measured over the lab's 764 source papers: 63 load soul; 17 macros
   of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
   soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 55 are groups
   (2509.02920v1's 54, 1,202 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), and 62

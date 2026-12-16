@@ -173,6 +173,23 @@ describe('what soul does not set as text or a box: the call one placeholder, as 
   })
 })
 
+describe('an address in the call’s text, which the unit’s reading makes a placeholder: the call one placeholder, as before', () => {
+  // (the unit's pieces are read once its walk ends (keepAddresses): an address there is a placeholder the marking boxes with its
+  // marks, a box soul's lines never break where the paper's compile broke the address at its hyphens and slashes)
+  it('a web address, one of www., an e-mail', () => {
+    for (const [call, words] of [
+      ['\\hl{the code at https://example.org/some-group/a-long-path/to-the-code-base here}', 'the code at'],
+      ['\\ul{the site www.example-site.org/a-path/b-path here}', 'the site'],
+      ['\\st{write to someone-x@example-host.org now}', 'write to'],
+    ])
+      element(`We read ${call} and more.`, call, words)
+  })
+  it('inside an \\mbox of the call, which soul never scans: a group, the address its placeholder in the box', () => {
+    const u = group('We read \\hl{the code at \\mbox{https://example.org/a-b/c-d} here} and more.', 'the code at', '\\hl{')
+    expect(u.pieces.some((p) => p.t === 'ph' && p.src === 'https://example.org/a-b/c-d')).toBe(true)
+  })
+})
+
 describe('where the call is no package’s or its decoration no group’s: one placeholder, as before', () => {
   it('a paper’s own `\\st` (“such that”), `\\hl`: read as the paper’s macro, the same with soul loaded or not', () => {
     for (const [def, body] of [

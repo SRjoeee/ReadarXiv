@@ -7006,7 +7006,10 @@ function pairsOf(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
  * `\hbox{…}`, whatever the walk reads inside it; a face command's pair of SOUL_FACES round pieces so. Read by the walk itself in
  * a dry run, as probeBranch reads a branch (its builder, inside the unit, in a shadow of the context that keeps nothing it
  * counts, numbers or reads): anything else the walk makes there — the accent it keeps a placeholder (an unsettable letter), a
- * paper's macro, a unit's end — and the call is one placeholder, as before
+ * paper's macro, a unit's end — and the call is one placeholder, as before. Its pieces read as the unit's own are once its walk
+ * ends (Builder.flush: keepAddresses, an entry's keepNumbers): text those passes make a placeholder (an e-mail or a web address,
+ * an ORCID, an entry's number) is no text of soul's scan but a piece the marking boxes with its marks, a box soul's lines never
+ * break where the paper's compile broke the address: the call one placeholder, as before
  */
 function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): boolean {
   soulReads++
@@ -7031,10 +7034,11 @@ function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): bo
   }
   walk(s, from, to, sb, shadow)
   if (sb.cur !== outer || sb.units.length) return false
+  const read = keepAddresses(outer.pieces)
   // (each open's kind, a box's or a face's, while it stands open; the box's pieces soul sets in its `\hbox`, whatever they are)
   const open: boolean[] = []
   let boxes = 0
-  for (const p of outer.pieces) {
+  for (const p of BIB_KINDS.has(outer.kind) ? keepNumbers(read) : read) {
     if (p.t === 'open') {
       const box = /^\\[mh]box\s*\{$/.test(p.src)
       if (!boxes && !box && !SOUL_FACES.has(/^\\([A-Za-z]+)\s*\{$/.exec(p.src)?.[1] ?? '')) return false

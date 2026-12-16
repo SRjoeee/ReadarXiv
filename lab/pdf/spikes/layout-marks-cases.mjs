@@ -275,6 +275,14 @@ const SOUL = {
   ].join('\n\n')),
   'soul: an \\mbox a class of the paper\'s own lets be \\relax in a hook': { src: doc(SOUL_PRE, MBOX_BODY, '\\documentclass{hooked}'), files: { 'hooked.cls': HOOKED_CLS } },
   'soul: an \\mbox the preamble defines again, a frame': doc(`${SOUL_PRE}\n\\renewcommand{\\mbox}[1]{\\leavevmode\\hbox{\\vrule\\,#1\\,\\vrule}}`, MBOX_BODY),
+  // (an address in a call's text, which the unit's reading makes a placeholder: the call one placeholder, so that the address
+  // breaks at the line's end where the paper's compile breaks it; one in an \mbox of the call stays the paper's box, beside a
+  // formula the marking boxes)
+  'soul: addresses in a call, broken at the line\'s end': doc(SOUL_PRE, [
+    `${prose(5, () => '')} \\hl{the code at https://example.org/a-group-of-words/with-a-long-path-name/and-another-long-part/to-the-code-base-of-the-paper and the data} ${prose(4, () => '')}`,
+    `${prose(6, () => '')} \\ul{write to someone-with-a-long-name@an-example-host-of-the-group.example.org or the site www.example-site.org/a-long-path/b-long-path/c-long-path} ${prose(4, () => '')}`,
+    `${prose(4, () => '')} \\hl{the code at \\mbox{https://example.org/a-b/c-d} and $x$ ${prose(8, () => '')}} ${prose(4, () => '')}`,
+  ].join('\n\n')),
 }
 
 // ---------------------------------------------------------------- compiling

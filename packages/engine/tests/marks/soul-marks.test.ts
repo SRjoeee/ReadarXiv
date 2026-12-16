@@ -143,6 +143,20 @@ describe('the unit’s own marks outside the call', () => {
   })
 })
 
+describe('an address in a soul call’s text: the call one placeholder, marked before it, no box of ours in it', () => {
+  // (boxed with its marks, the address was a box soul's lines never break: the marked compile set other lines than the paper's)
+  it('a web address with hyphens and slashes, an e-mail', () => {
+    for (const call of [
+      '\\hl{the code at https://example.org/some-group/a-long-path/to-the-code-base here}',
+      '\\hl{write to someone-x@example-host.org now}',
+    ]) {
+      const t = marked(`We read ${call} and more.`)
+      expect([call, t.includes(`\\axtpma{`) && t.includes(`}${call} and more.`)]).toEqual([call, true])
+      expect([call, bareMarks(t)]).toEqual([call, []])
+    }
+  })
+})
+
 describe('no mark bare in a soul argument', () => {
   it('over calls of every shape the reading admits, and calls that stay one placeholder', () => {
     const bodies = [
