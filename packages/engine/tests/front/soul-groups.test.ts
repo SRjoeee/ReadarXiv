@@ -9,7 +9,7 @@
 // cell (where soul's ground or line cannot be read as the group's); a paper's macro around a soul call (docs/PDF-READER.md §18.51).
 // Sources of our own, read through the source reader's public reading (loadProject).
 import { describe, expect, it } from 'vitest'
-import { inMemory, loadProject } from '../../src/source/latex-front.ts'
+import { inMemory, loadProject, soulReadCount, walkStepCount } from '../../src/source/latex-front.ts'
 
 type Piece = { t: string; s?: string; src?: string }
 type Unit = { kind: string; pieces: Piece[] }
@@ -215,5 +215,29 @@ describe('where the call is no package’s or its decoration no group’s: one p
       'We read',
       `${SOUL}\n\\newcommand{\\redsout}[1]{\\st{#1}}`,
     )
+  })
+})
+
+describe('a soul call inside an \\mbox of another’s argument: each call’s argument judged once, however deep it stands', () => {
+  // each judgement walks its argument dry, and meets the calls inside it there, and the walk that reads the argument meets them
+  // again: judged at every meeting, a call at depth d was judged 2^(d-1) times (the reading's work doubling with each level)
+  const nest = (d: number): string => (d === 0 ? 'core words' : `\\hl{a \\mbox{${nest(d - 1)}} b}`)
+  it('a count of the judgements at depths 1, 5, 10 and 20: one a call; the groups each depth makes, as before', () => {
+    for (const d of [1, 5, 10, 20]) {
+      const before = soulReadCount()
+      const u = group(`We read ${nest(d)} here.`, 'core words', '\\hl{')
+      expect([d, soulReadCount() - before]).toEqual([d, d])
+      expect(opens(u)).toEqual(Array.from({ length: d }, () => ['\\hl{', '\\mbox{']).flat())
+    }
+  })
+  it('the walk’s steps: each level’s text walked once by each judgement above it, at most d² times the first level’s', () => {
+    const steps = (d: number) => {
+      const before = walkStepCount()
+      unitsOf(SOUL, `We read ${nest(d)} here.`)
+      return walkStepCount() - before
+    }
+    const none = steps(0),
+      one = steps(1) - none
+    for (const d of [5, 10, 20]) expect([d, steps(d) - none <= d * d * one]).toEqual([d, true])
   })
 })

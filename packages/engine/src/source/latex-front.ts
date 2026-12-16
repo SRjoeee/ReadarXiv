@@ -2304,6 +2304,15 @@ let paper: ArgPaper | null = null
 /** soul as the paper read loads it (soulOf): the commands the paper registers with it, which soul then sets otherwise than its
  *  own table says; null where the paper loads no soul. For the time a project is read, as `paper` */
 let soul: { registered: ReadonlySet<string> } | null = null
+/** each soul call's verdict (soulArgOf) by its source and its place in it, while the outermost call's judgement and the walk
+ *  of its argument last (the walk's soul branch): a call inside an \\mbox of another's argument is met by each judgement above
+ *  it (each walks its argument dry) and by the walk of the unit; judged at each meeting, a call at depth d was judged 2^(d-1)
+ *  times; judged once, the judgements are one a call and each level's text is walked once by each judgement above it. Null
+ *  outside such a walk */
+let soulVerdicts: Map<string, Map<string, { start: number; end: number } | null>> | null = null
+/** the judgements of soul calls' arguments (soulRead) made while this module is loaded: a test holds them to one a call */
+let soulReads = 0
+export const soulReadCount = () => soulReads
 /** whether a paper (paperOf over its files' texts) loads soul — by name (`soul`, or `soulutf8`, which loads it), or through a
  *  binding that requires it — and the commands its files register with soul (`\soulregister`, `\soulaccent`, `\soulfont`) */
 function soulOf(texts: readonly string[], p: ArgPaper): { registered: ReadonlySet<string> } | null {
@@ -7000,6 +7009,7 @@ function pairsOf(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
  * paper's macro, a unit's end — and the call is one placeholder, as before
  */
 function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): boolean {
+  soulReads++
   const sb = new Builder(b.file, [], b.src, b.macros, new Set())
   const outer: SourceUnit<WalkFile> = { file: b.file, kind: b.kind ?? 'para', start: from, end: from, pieces: [] }
   sb.kind = b.kind
@@ -7499,15 +7509,21 @@ function soulArgOf(
   ctx: Ctx,
 ): { start: number; end: number } | null {
   if (!soul || paper?.own.has(name) || b.cellMode || s[end - 1] === '*') return null
+  const key = `${end}|${to}|${b.kind ?? ''}`
+  if (soulVerdicts?.get(s)?.has(key)) return soulVerdicts.get(s)!.get(key)!
   const arg = argsAfter(s, end, 1).args[0]
-  return arg?.kind === 'req' &&
+  const got =
+    arg?.kind === 'req' &&
     arg.start === skipSpaces(s, end) &&
     arg.end <= to &&
     !gluedAfter(s, arg.end) &&
     soulSets(s, arg.start + 1, arg.end - 1) &&
     soulRead(s, arg.start + 1, arg.end - 1, b, ctx)
-    ? arg
-    : null
+      ? arg
+      : null
+  // (the map of the source read again: the argument's own judgement may have begun it)
+  if (soulVerdicts) (soulVerdicts.get(s) ?? soulVerdicts.set(s, new Map()).get(s)!).set(key, got)
+  return got
 }
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
@@ -8299,15 +8315,24 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
     // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
     // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before
-    const arg = SOUL_TEXT.has(name) && !gluedBefore() ? soulArgOf(s, name, end, to, b, ctx) : null
-    if (arg) {
-      endText()
-      const id = b.open(s.slice(i, arg.start + 1), i)
-      Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
-      walk(s, arg.start + 1, arg.end - 1, b, ctx)
-      b.close(id, '}', arg.end)
-      i = arg.end
-      continue
+    if (SOUL_TEXT.has(name) && !gluedBefore()) {
+      // (the outermost call's verdicts kept until its argument is walked: soulVerdicts)
+      const top = !soulVerdicts
+      if (top) soulVerdicts = new Map()
+      try {
+        const arg = soulArgOf(s, name, end, to, b, ctx)
+        if (arg) {
+          endText()
+          const id = b.open(s.slice(i, arg.start + 1), i)
+          Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
+          walk(s, arg.start + 1, arg.end - 1, b, ctx)
+          b.close(id, '}', arg.end)
+          i = arg.end
+          continue
+        }
+      } finally {
+        if (top) soulVerdicts = null
+      }
     }
     if (INLINE_TEXT.has(name)) {
       const { args, end: e } = argsAfter(s, end, 1)
