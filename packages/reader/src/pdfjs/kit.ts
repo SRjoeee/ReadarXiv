@@ -11,7 +11,7 @@
 // The fix the page views need: `forgetCancelledText` (a TextLayerBuilder cancelled keeps no hold on its spans: 6,729 detached
 // spans on the thesis, measured on the website), a per-document class patch, idempotent. `quietRoot`, `eagerPages` and `aheadHeld`
 // were PDFViewer's and go with it: the page stack sizes its own slots and has one scheduler. `globalThis.pdfjsLib` is set, since
-// PDF.js's viewer module reads it as it is evaluated.
+// PDF.js's viewer module reads it as it is evaluated (modern-lib.ts).
 import type * as Lib from 'pdfjs-dist'
 import type * as Viewer from 'pdfjs-dist/web/pdf_viewer.mjs'
 
@@ -73,14 +73,10 @@ export interface Kit {
 }
 
 let modules: Promise<PdfModules> | null = null
-/** the modern build and its viewer, once a page; a load that fails is forgotten, so that the next asks again */
+/** the modern build and its viewer, once a page, fetched together (a library awaited before its viewer was asked cost a round
+ *  trip); a load that fails is forgotten, so that the next asks again */
 function loadModern(): Promise<PdfModules> {
-  modules ??= (async () => {
-    const lib = await import('pdfjs-dist')
-    ;(globalThis as { pdfjsLib?: unknown }).pdfjsLib = lib
-    const viewer = await import('pdfjs-dist/web/pdf_viewer.mjs')
-    return { lib, viewer }
-  })().catch((e: unknown) => {
+  modules ??= import('./modern.ts').catch((e: unknown) => {
     modules = null
     throw e
   })
