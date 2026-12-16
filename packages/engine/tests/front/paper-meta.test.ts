@@ -124,6 +124,39 @@ describe('analyze: the toplevel sources by AutoTeX\'s rule, a package that decla
     const m = meta([['zz.tex', doc('Short.')], ['a/main.tex', doc('A much longer body. '.repeat(40))]])
     expect(m).toMatchObject({ main: 'zz.tex', toplevels: 1 })
   })
+  // A document may begin in a file its main reads: the class named in main.tex, \begin{document} in the file it \inputs
+  const reader = (name: string) => `\\documentclass{article}\n\\usepackage{amsmath}\n\\input{${name}}\n`
+  const body = (words: string) => `\\begin{document}\n${words}\n\\end{document}\n`
+  it('a main whose document begins in a file it reads is a document: a self-contained supplement beside it does not take its place', () => {
+    const m = meta([['main.tex', reader('body')], ['body.tex', body('The paper.')], ['supplement.tex', doc('A supplement. '.repeat(40))]])
+    expect(m).toMatchObject({ main: 'main.tex', mainGuessed: true, toplevels: 2 })
+  })
+  it('a main whose document begins in a file it reads stands unmarked: a complete draft marked %auto-ignore is set aside', () => {
+    const draft = lines('%auto-ignore', doc('A complete draft. '.repeat(40)))
+    const m = meta([['main.tex', reader('body')], ['body.tex', body('The paper.')], ['draft.tex', draft]])
+    expect(m).toMatchObject({ main: 'main.tex', mainGuessed: true, toplevels: 1 })
+  })
+  it('the document may begin two files down: main reads a file that reads the file that begins it', () => {
+    const m = meta([
+      ['main.tex', reader('sec/front')],
+      ['sec/front.tex', '\\newcommand\\x{y}\n\\input{sec/body}\n'],
+      ['sec/body.tex', body('The paper.')],
+      ['supplement.tex', doc('A supplement. '.repeat(40))],
+    ])
+    expect(m).toMatchObject({ main: 'main.tex', toplevels: 2 })
+  })
+  it('a cycle of inputs ends, and names no document where none of its files begins one', () => {
+    const m = meta([['main.tex', reader('a')], ['a.tex', '\\input{b}\n'], ['b.tex', '\\input{a}\n'], ['z.tex', doc('The paper.')]])
+    expect(m).toMatchObject({ main: 'z.tex', toplevels: 1 })
+  })
+  it('a file that reads only a figure\'s own file or a part is no document: the figure\'s or the part\'s \\begin{document} is not its', () => {
+    const fig = '\\documentclass{standalone}\n\\begin{document}\nA figure.\n\\end{document}\n'
+    const part = '\\documentclass[../x.tex]{subfiles}\n\\begin{document}\nA part.\n\\end{document}\n'
+    for (const other of [fig, part]) {
+      const m = meta([['main.tex', reader('fig')], ['fig.tex', other], ['supplement.tex', doc('A supplement.')]])
+      expect(m).toMatchObject({ main: 'supplement.tex', toplevels: 1 })
+    }
+  })
   it('a 00README of either form naming a subdirectory\'s file: read as before', () => {
     const readme = JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'src/p.tex' }], process: { compiler: 'pdflatex' } })
     expect(meta([['00README.json', readme], ['main.tex', doc('Root.')], ['src/p.tex', doc('P.')]])).toMatchObject({ readme: 'json', main: 'src/p.tex', toplevels: 1 })
