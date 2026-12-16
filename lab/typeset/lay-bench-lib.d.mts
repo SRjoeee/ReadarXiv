@@ -26,6 +26,7 @@ export interface CpuProfile {
   samples: number[]
   timeDeltas: number[]
 }
+export declare function mergeProfiles(profiles: readonly CpuProfile[]): CpuProfile & { startTime: number; endTime: number }
 export declare function topOfProfile(
   profile: CpuProfile,
   n?: number,
