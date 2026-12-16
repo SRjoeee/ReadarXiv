@@ -35,10 +35,10 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { median } from '../release-check/perf.mjs'
-import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, pairedChange, roundOf, sharesOfProfile, shortOf, topOfProfile } from './lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, digestOf, firstDiff, mergeProfiles, pageBytes, pairedChange, roundOf, sharesOfProfile, shortOf, topOfProfile } from './lay-bench-lib.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 /**
@@ -201,6 +201,12 @@ if (!BUNDLES || !ROWS) {
   console.error('lab/typeset/lay-bench.mjs --bundles=<dir> --rows=<dir> [--base=<ref>] [--counts] [--profile=<file>] [--save=<file>] [--against=<file>] [--rounds=8] [--warm=2] [--time=0] [<pair>…]')
   process.exit(2)
 }
+// (one file for both would write the reference over itself after a run that failed against it, so that the same run again
+// passes: the failure could not be reproduced)
+if (SAVE && AGAINST && resolve(SAVE) === resolve(AGAINST)) {
+  console.error(`lay-bench: --save and --against name one file (${AGAINST}): the reference would be written over`)
+  process.exit(2)
+}
 const { hasServed, servedMetrics } = await import('./served-metrics.mjs')
 const HYPH = process.env.AXT_HYPH ?? null
 if (!hasServed || !HYPH || !existsSync(HYPH)) {
@@ -361,6 +367,8 @@ const rulesOf = (arm, tag) => {
   return arm.rulesFor(tag, { leave: leftKinds(null) }, hyph)
 }
 const inputs = []
+/** the pairs asked and not read: the run fails at its end (its pages and times are not those of the pairs asked) */
+const unread = []
 for (const pair of pairs) {
   const paper = pair.replace(/-[a-z]{2,3}(-[A-Z]{2})?$/, '')
   const code = pair.slice(paper.length + 1)
@@ -369,10 +377,22 @@ for (const pair of pairs) {
     rfile = join(ROWS, `${pair}.json`)
   if (!tag || !existsSync(join(bdir, 'head.json')) || !existsSync(rfile)) {
     console.log(`lay-bench: ${pair} not read (${!tag ? 'no rule set' : !existsSync(rfile) ? 'no rows' : 'no bundle'})`)
+    unread.push(pair)
     continue
   }
   const b = bundleOf(bdir)
   const byId = new Map(read(rfile).results.map((r) => [r.id, r]))
+  // (the rows must answer every unit the parts ask a translator for, a refusal a row too, as the reader's harness requires: a
+  // member without its row is left untranslated, the work timed is not the page's, and both arms agree on it)
+  const asked = new Set()
+  for (const part of b.parts.values())
+    for (const flow of part.flows) for (const m of flow) if (typeof m.text === 'string' && !m.why && !b.kept.has(m.text)) asked.add(m.text)
+  const missing = [...asked].filter((id) => !byId.has(id)).length
+  if (missing) {
+    console.log(`lay-bench: ${pair} not read (${missing} of the ${asked.size} units its parts ask have no row)`)
+    unread.push(pair)
+    continue
+  }
   const rows = { get: (id) => byId.get(id), done: true, kept: (id) => b.kept.has(id) }
   for (const [n, part] of b.parts) inputs.push({ pair, n, tag, part, rows })
 }
@@ -395,7 +415,7 @@ const calls = Object.fromEntries(Object.entries(arms).map(([k, arm]) => [k, call
 const layAll = (arm, args) => args.map((a) => arm.layPage(...a))
 
 // The comparisons: each page's bytes by every arm (and the counting copy), and the head's against a saved run
-let failed = false
+let failed = unread.length > 0
 const digestsOf = (arm, args) => {
   const out = new Map()
   const pages = layAll(arm, args)
@@ -506,6 +526,9 @@ if (counted) {
 // The timing
 const roundOfArm = (k) => {
   globalThis.gc?.()
+  return laysOfArm(k)
+}
+const laysOfArm = (k) => {
   const lay = arms[k].layPage
   const times = []
   for (const a of calls[k]) {
@@ -527,20 +550,32 @@ if (TIME || PROFILE) {
     session.connect()
     await session.post('Profiler.enable')
     await session.post('Profiler.setSamplingInterval', { interval: 100 })
+  }
+  // (under the profiler each round is a profile of its own, started after the round's forced collection and stopped after its
+  // last lay, the rounds' profiles merged: the whole-heap collection before each round, sampled, read as the lay's own time
+  // (2602.23285v2-ja: 13 % of the profile the collector's; 93 % of a two-page one), and with no collection between the rounds
+  // the ones it spares fall in the lays (26 %); outside the profile, 6 %)
+  const profiles = []
+  const timedRound = async (k) => {
+    if (!session) return roundOfArm(k)
+    globalThis.gc?.()
     await session.post('Profiler.start')
+    const times = laysOfArm(k)
+    profiles.push((await session.post('Profiler.stop')).profile)
+    return times
   }
   const rounds = Object.fromEntries(names.map((k) => [k, []]))
   const pagesAll = Object.fromEntries(names.map((k) => [k, []]))
   const totals = []
   for (const a of order.timed) {
-    const times = roundOfArm(a)
+    const times = await timedRound(a)
     const r = roundOf(times)
     rounds[a].push(r)
     pagesAll[a].push(times)
     totals.push(r.total)
   }
   if (session) {
-    const { profile } = await session.post('Profiler.stop')
+    const profile = mergeProfiles(profiles)
     session.disconnect()
     writeFileSync(PROFILE, JSON.stringify(profile))
     const top = topOfProfile(profile, 20, ROOT, locate)
@@ -552,7 +587,7 @@ if (TIME || PROFILE) {
     console.log(`  each function's total, the samples with it on their stack under layPage, against layPage's ${f(lay, 0)} ms:`)
     for (const [name, ms] of shares) if (name !== 'layPage') console.log(`    ${name}: ${f(ms, 0)} ms, ${f((100 * ms) / lay)} % of layPage`)
   }
-  console.log(`timing: ${WARM} warm-up rounds an arm, ${ROUNDS} rounds an arm (${order.timed.map((a) => (a === 'base' ? 'A' : 'B')).join('')}${names.length === 2 ? ': A base, B head' : ''}), ${inputs.length} pages a round${globalThis.gc ? ', a GC before each round' : ' (no --expose-gc: no GC between rounds)'}`)
+  console.log(`timing: ${WARM} warm-up rounds an arm, ${ROUNDS} rounds an arm (${order.timed.map((a) => (a === 'base' ? 'A' : 'B')).join('')}${names.length === 2 ? ': A base, B head' : ''}), ${inputs.length} pages a round${globalThis.gc ? `, a GC before each round${PROFILE ? ', outside the profile' : ''}` : ' (no --expose-gc: no GC between rounds)'}`)
   const summaries = {}
   for (const a of names) {
     const s = (summaries[a] = armSummary(rounds[a]))
@@ -576,4 +611,5 @@ if (TIME || PROFILE) {
 const after = Object.fromEntries(Object.entries(arms).map(([k, arm]) => [k, digestsOf(arm, calls[k])]))
 for (const k of Object.keys(arms)) compare(`${k} before -> after the timing`, before[k], after[k])
 // (the exit code set, not exited with: a report piped to a slow reader is written whole before the process ends)
+if (unread.length) console.log(`lay-bench: ${unread.length} of the pairs asked not read (${unread.join(', ')}): the run fails`)
 process.exitCode = failed ? 1 : 0

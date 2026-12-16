@@ -21,7 +21,8 @@ export function pageBytes(page) {
 export const digestOf = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 /**
- * The first place two parsed Pages differ, as a path and the two values there (null where they are equal). A member is named
+ * The first place two parsed Pages differ, as a path and the two values there (null where they are equal), an object's keys in
+ * another order a difference too (its bytes are others). A member is named
  * by its index and, where it states them, its ord and id, so that the report says which member moved
  */
 export function firstDiff(a, b, path = '') {
@@ -43,6 +44,10 @@ export function firstDiff(a, b, path = '') {
     const d = firstDiff(a[k], b[k], `${path}.${k}`)
     if (d) return d
   }
+  // (the same values in another order of keys serialise to other bytes: the digests differ and the report must say where)
+  const ka = Object.keys(a),
+    kb = Object.keys(b)
+  if (ka.some((k, i) => k !== kb[i])) return { path: `${path || '(root)'} (key order)`, a: ka, b: kb }
   return null
 }
 const memberTag = (x) =>
@@ -116,6 +121,28 @@ export function pairedChange(order, totals, first, second) {
     changes.push(b / a - 1)
   }
   return { median: median(changes), min: Math.min(...changes), max: Math.max(...changes), pairs: changes.length }
+}
+
+/**
+ * Several CPU profiles (V8's, as the inspector's Profiler.stop gives them) as one: each one's nodes renumbered past the ones
+ * before, their samples and time deltas one after the other. The first delta of each later profile, the time from the one
+ * before's end (what ran between them, outside the profiles), is read as none: a sample's time is the delta to the next
+ */
+export function mergeProfiles(profiles) {
+  const nodes = [],
+    samples = [],
+    timeDeltas = []
+  let base = 0
+  for (const [i, p] of profiles.entries()) {
+    const off = base
+    for (const x of p.nodes) {
+      nodes.push({ ...x, id: x.id + off, ...(x.children ? { children: x.children.map((c) => c + off) } : {}) })
+      base = Math.max(base, x.id + off)
+    }
+    for (const s of p.samples) samples.push(s + off)
+    p.timeDeltas.forEach((d, j) => timeDeltas.push(i > 0 && j === 0 ? 0 : d))
+  }
+  return { nodes, startTime: profiles[0]?.startTime ?? 0, endTime: profiles.at(-1)?.endTime ?? 0, samples, timeDeltas }
 }
 
 /**
