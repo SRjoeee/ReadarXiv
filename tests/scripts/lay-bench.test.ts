@@ -115,9 +115,17 @@ describe('mergeProfiles', () => {
     // (the second profile's first delta, 9 s: a collection between the two rounds, outside both)
     const b = { ...one('lay'), timeDeltas: [9_000_000, 1000, 1000] }
     const merged = mergeProfiles([one('lay'), b])
-    expect(merged.nodes.map((x) => x.id)).toEqual([1, 2, 3, 4])
-    expect(merged.nodes[2]?.children).toEqual([4])
-    expect(merged.samples).toEqual([2, 2, 1, 4, 4, 3])
+    // (one root, the first's, every round's tree under it: DevTools reads a profile's tree from nodes[0])
+    expect(merged.nodes.map((x) => x.id)).toEqual([1, 2, 4])
+    expect(merged.nodes[0]?.children).toEqual([2, 4])
+    expect(merged.samples).toEqual([2, 2, 1, 4, 4, 1])
+    const reach = new Set<number>()
+    const walk = (id: number) => {
+      reach.add(id)
+      for (const c of merged.nodes.find((x) => x.id === id)?.children ?? []) walk(c)
+    }
+    walk(1)
+    expect(merged.samples.every((id) => reach.has(id))).toBe(true)
     const top = topOfProfile(merged, 5, '/r')
     expect(top.all).toBe(4)
     expect(top.rows.find((r) => r.key === 'lay x.js:1')).toMatchObject({ self: 4, total: 4 })
