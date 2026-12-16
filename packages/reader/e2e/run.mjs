@@ -5669,7 +5669,9 @@ await check(
   async () => {
     const { page, context, errors } = await standInLaid((k) => (k === 1 ? 'drop' : 'file'))
     try {
-      await waitFor(page, () => window.__drawn.length > 0 && window.__faces.includes('lost'), null, 30_000)
+      // (both pages drawn: the page after the middle one is laid once the middle one is in place, which waits here for its
+      // failing slice to be told lost (two asks, RETRY_MS apart); its own lays, a failing slice's, come after)
+      await waitFor(page, () => window.__drawn.length > 1 && window.__faces.includes('lost'), null, 30_000)
       await page.waitForTimeout(1000)
       const lays = await page.evaluate(() => window.__h.readers[0].reader.probe().lays)
       const first = Math.min(
