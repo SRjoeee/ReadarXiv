@@ -56,6 +56,9 @@ const IN_LAYER = ['find', 'select', 'reader']
 /** whether row `r`'s time of moment `w` was held to the browser on the layer it was read in (a redrawn page's was not: its
  *  acts met a later drawing's layer; counted apart as `redrawn`) */
 const verified = (r, w) => !(IN_LAYER.includes(w) && r.acts?.same === false)
+/** a row whose page met an error (its own, or the browser's in that paper's run: a run that would fail the gate): failed in every
+ *  moment, its times in no percentile and no pair */
+const errored = (r) => !!r.error || (r.errors?.length ?? 0) > 0
 const groupKey = (r) => `${r.rate}x ${r.cache} ${r.kind}`
 
 /** each moment by group: median, p95, failure rate, the share in view */
@@ -75,18 +78,21 @@ function sum(rows) {
     out[k] = { pages: rs.length, redrawn: rs.filter((r) => r.acts?.same === false).length }
     for (const w of [...WHAT, ...STAGES]) {
       const asked = rs.filter((r) => asks(r, w))
-      const ms = asked.filter((r) => r.got?.[w] && !failed(r, w) && verified(r, w)).map((r) => r.got[w].ms)
+      const ms = asked
+        .filter((r) => r.got?.[w] && !failed(r, w) && verified(r, w) && !errored(r))
+        .map((r) => r.got[w].ms)
       const inView = asked.filter((r) => r.got?.[w]).map((r) => r.got[w].inView)
       out[k][w] = {
         n: asked.length,
         p50: r1(q(ms, 0.5)),
         p95: r1(q(ms, 0.95)),
-        fail: asked.length ? r1((100 * asked.filter((r) => failed(r, w) || r.error).length) / asked.length) : null,
+        fail: asked.length ? r1((100 * asked.filter((r) => failed(r, w) || errored(r)).length) / asked.length) : null,
         inView: inView.length ? r1((100 * inView.filter(Boolean).length) / inView.length) : null,
       }
-      // (the wait past the frame: how long after the drawing this moment came)
+      // (the wait past the frame: how long after the drawing this moment came; a stage is a duration, no moment: none)
+      if (STAGES.includes(w)) continue
       const past = asked
-        .filter((r) => r.got?.[w] && r.got.paint && !failed(r, w))
+        .filter((r) => r.got?.[w] && r.got.paint && !failed(r, w) && verified(r, w) && !errored(r))
         .map((r) => r.got[w].ms - r.got.paint.ms)
       out[k][w].pastPaintP50 = r1(q(past, 0.5))
       out[k][w].pastPaintP95 = r1(q(past, 0.95))
@@ -110,31 +116,39 @@ function printSum(s) {
     console.log([k, ...STAGES.map((w) => `${g[w].p50 ?? '-'}/${g[w].p95 ?? '-'}`)].join(' | '))
 }
 
-/** the paired differences B - A of each moment: the n-th run of A beside the n-th of B, page by page */
+/** the paired differences B - A of each moment: run a-<i> beside b-<i> (by the files' number, never their place: a file
+ *  missing shifts no other), page by page. Its interval resamples whole rounds (`ab` writes two runs a side a round, A B B A:
+ *  round floor(i / 2)), never pages alone: a run's pages share its machine's moment, so pages resampled one by one would make
+ *  an interval narrower than the rounds repeated show */
 function pair(aRuns, bRuns) {
   const key = (r) => `${r.name}|${r.rate}|${r.cache}|${r.kind}|${r.n}`
   const diffs = {}
-  const runs = Math.min(aRuns.length, bRuns.length)
-  for (let i = 0; i < runs; i++) {
-    const b = new Map(bRuns[i].map((r) => [key(r), r]))
-    for (const a of aRuns[i]) {
+  for (const [i, aRun] of aRuns) {
+    const bRun = bRuns.get(i)
+    if (!bRun) continue
+    const b = new Map(bRun.map((r) => [key(r), r]))
+    for (const a of aRun) {
       const o = b.get(key(a))
       if (!o) continue
       for (const w of [...WHAT, ...STAGES]) {
         if (!asks(a, w) || !a.got?.[w] || !o.got?.[w] || failed(a, w) || failed(o, w)) continue
-        if (!verified(a, w) || !verified(o, w)) continue
+        if (!verified(a, w) || !verified(o, w) || errored(a) || errored(o)) continue
         const g = `${a.rate}x ${a.cache}`
         diffs[g] ??= {}
-        diffs[g][w] ??= []
-        diffs[g][w].push(o.got[w].ms - a.got[w].ms)
+        diffs[g][w] ??= new Map()
+        const round = Math.floor(i / 2)
+        if (!diffs[g][w].has(round)) diffs[g][w].set(round, [])
+        diffs[g][w].get(round).push(o.got[w].ms - a.got[w].ms)
       }
     }
   }
   const out = {}
   for (const [g, ws] of Object.entries(diffs)) {
     out[g] = {}
-    for (const [w, d] of Object.entries(ws)) {
-      // (a bootstrap of the median's 95% interval, a seeded generator: the same lines read the same)
+    for (const [w, byRound] of Object.entries(ws)) {
+      const rounds = [...byRound.keys()].sort((x, y) => x - y).map((k) => byRound.get(k))
+      const d = rounds.flat()
+      // (a bootstrap of the median's 95% interval over whole rounds, a seeded generator: the same lines read the same)
       let seed = 1
       const rand = () => {
         // (exact in 32 bits: the product's low bits, then mod 2^31; a float product past 2^53 drops them)
@@ -145,7 +159,7 @@ function pair(aRuns, bRuns) {
       for (let k = 0; k < 2000; k++)
         meds.push(
           q(
-            Array.from(d, () => d[Math.floor(rand() * d.length)]),
+            rounds.flatMap(() => rounds[Math.floor(rand() * rounds.length)]),
             0.5,
           ),
         )
@@ -153,6 +167,8 @@ function pair(aRuns, bRuns) {
         pairs: d.length,
         median: r1(q(d, 0.5)),
         mean: r1(d.reduce((x, y) => x + y, 0) / d.length),
+        rounds: rounds.length,
+        roundMedians: rounds.map((x) => r1(q(x, 0.5))),
         ci95: [r1(q(meds, 0.025)), r1(q(meds, 0.975))],
         bFaster: d.filter((x) => x < 0).length,
         bSlower: d.filter((x) => x > 0).length,
@@ -165,21 +181,30 @@ function readAb(dir) {
   const files = readdirSync(dir)
     .filter((f) => /^[ab]-\d+\.jsonl$/.test(f))
     .sort((x, y) => Number(x.slice(2, -6)) - Number(y.slice(2, -6)))
-  const runs = { a: [], b: [] }
-  for (const f of files) runs[f[0]].push(linesOf(join(dir, f)))
-  console.log(`A: ${runs.a.length} runs; B: ${runs.b.length} runs (${dir})`)
+  const runs = { a: new Map(), b: new Map() }
+  for (const f of files) runs[f[0]].set(Number(f.slice(2, -6)), linesOf(join(dir, f)))
+  const alone = [...runs.a.keys()].filter((i) => !runs.b.has(i)).map((i) => `a-${i}`)
+  alone.push(...[...runs.b.keys()].filter((i) => !runs.a.has(i)).map((i) => `b-${i}`))
+  console.log(
+    `A: ${runs.a.size} runs; B: ${runs.b.size} runs (${dir})${alone.length ? `; unpaired: ${alone.join(', ')}` : ''}`,
+  )
   console.log('\nA')
-  const sa = sum(runs.a.flat())
+  const sa = sum([...runs.a.values()].flat())
   printSum(sa)
   console.log('\nB')
-  const sb = sum(runs.b.flat())
+  const sb = sum([...runs.b.values()].flat())
   printSum(sb)
   const d = pair(runs.a, runs.b)
-  console.log('\nB - A, paired (ms): median [95% bootstrap] (pairs; B faster / slower)')
+  console.log(
+    "\nB - A, paired (ms): median [95% bootstrap over rounds] (pairs in rounds: each round's median; B faster / slower)",
+  )
   for (const [g, ws] of Object.entries(d))
     console.log(
       `${g}: ${Object.entries(ws)
-        .map(([w, x]) => `${w} ${x.median} [${x.ci95.join(', ')}] (${x.pairs}; ${x.bFaster}/${x.bSlower})`)
+        .map(
+          ([w, x]) =>
+            `${w} ${x.median} [${x.ci95.join(', ')}] (${x.pairs} in ${x.rounds} rounds: ${x.roundMedians.join(' ')}; ${x.bFaster}/${x.bSlower})`,
+        )
         .join(' | ')}`,
     )
   writeFileSync(join(dir, 'summary.json'), `${JSON.stringify({ a: sa, b: sb, paired: d }, null, 1)}\n`)
@@ -196,6 +221,10 @@ else if (mode === 'ab') {
   const rounds = Number(argOf('rounds') ?? 2)
   const out = resolve(argOf('out') ?? `ready-ab-${Date.now()}`)
   mkdirSync(out, { recursive: true })
+  // (a fresh directory: the runs append, so another comparison's files there would be read as this one's)
+  const held = readdirSync(out).filter((f) => /^[ab]-\d+\.jsonl$/.test(f))
+  if (held.length)
+    throw new Error(`ab: ${out} already holds runs (${held.slice(0, 3).join(', ')}…): give a fresh --out`)
   const count = { a: 0, b: 0 }
   for (let i = 0; i < rounds; i++)
     for (const side of ['a', 'b', 'b', 'a']) {

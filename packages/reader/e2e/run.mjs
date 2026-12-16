@@ -8195,7 +8195,8 @@ if (process.env.AXT_TIMINGS_OUT)
 // view at that moment. A moment that never came within READY_MS, or whose act then failed, is a failure.
 // Without AXT_READY_OUT the check is the gate: on our own fixtures, at 1x, every moment comes and every act succeeds. With it
 // (a file, JSON lines appended), the measurement: AXT_LAB_FIXTURES' papers (else our own) at 1x and 4x CPU, a fresh page cold
-// (the first lay of the context) and warm (the layer laid again in it: the faces, the HTTP cache and PDF.js's pages held), the
+// (the first lay of the context) and warm (the layer laid again in it: the faces and PDF.js's pages held; not the HTTP cache,
+// which the context's routing turns off (newPage), so every byte is fetched again from the harness's server), the
 // opening page and up to READY_JUMPS pages jumped to, each READY_GAP pages past the last (none laid ahead of the ask); `node
 // packages/reader/e2e/ready.mjs` sums the lines up and runs two checkouts against each other
 const READY_OUT = process.env.AXT_READY_OUT ?? null
@@ -8223,6 +8224,8 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
       if (left !== null) break
       await page.waitForTimeout(50)
     }
+  // (read once more: the wait may have ended before its first read; a drawing past the deadline is dropped below)
+  if (state && !state.leftBefore && left === null) left = await page.evaluate(() => window.__h.readyLeft())
   const acts = await page.evaluate(() => window.__h.readyCheck())
   state = await page.evaluate(() => window.__h.readyState())
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
@@ -8316,7 +8319,8 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
   const full = state?.links > 0 ? counts.find(([, k]) => k === state.links) : null
   const got = { ...(state?.got ?? {}) }
   if (state?.links > 0) got.links = full ? { ms: full[0], inView: full[2] } : null
-  if (state && !state.leftBefore && got.left == null && left !== null) got.left = { ms: left, inView: null }
+  // (the left's moment the time of its drawing (its mark), not of the frame that first saw it)
+  if (state && !state.leftBefore && left !== null) got.left = { ms: left, inView: got.left?.inView ?? null }
   // (a moment past the deadline did not come: the watch runs on until readyCheck, after the wait has ended)
   for (const [w, m] of Object.entries(got)) if (m && m.ms > READY_MS[rate]) got[w] = null
   // (the overlay's own stages of the page's last drawing, the timing check's: the translation's drawing, the crops, the text)
@@ -8364,7 +8368,15 @@ async function readyPaper(name, rate, caches) {
         },
         [name, how],
       ).catch((e) => ({ n: 1, error: String(e) }))
-      const failed = await page.evaluate(() => window.__h.readyLayer)
+      // (the layer's promise waited for no longer than a moment is: a layer that never opens is this row's error, not a hang)
+      const failed = await page.evaluate(
+        (ms) =>
+          Promise.race([
+            window.__h.readyLayer,
+            new Promise((ok) => setTimeout(() => ok(`the layer did not open within ${ms} ms`), ms)),
+          ]),
+        READY_MS[rate],
+      )
       rows.push({ name, rate, cache, kind: 'open', ...opened, ...(failed ? { error: failed } : {}) })
       jumps ??= await page.evaluate(
         ([gap, k]) => {
@@ -8435,17 +8447,23 @@ if (!READY_OUT)
         }))
       },
     )
+// (a rate other than 1x only where CDP sets it: another browser's rows would be 1x under a 4x name)
 else
   for (const name of labFixtures.length ? labFixtures : checkedNames)
-    for (const rate of [1, 4])
+    for (const rate of browserName === 'chromium' ? [1, 4] : [1])
       await check(`ready: the readiness of laid pages at ${rate}x CPU, cold and warm (${name})`, async () => {
         const { rows, errors } = await readyPaper(name, rate, ['cold', 'warm'])
         const at = new Date().toISOString()
+        // (the browser's errors of the paper's run beside each row: ready.mjs counts such a row failed and pairs none of it)
         for (const r of rows)
           writeFileSync(READY_OUT, `${JSON.stringify({ at, ...r, failures: readyFailures(r), errors })}\n`, {
             flag: 'a',
           })
-        return { pages: rows.length, failures: rows.reduce((a, r) => a + readyFailures(r).length, 0) }
+        return {
+          pages: rows.length,
+          failures: rows.reduce((a, r) => a + readyFailures(r).length, 0),
+          errors: errors.length,
+        }
       })
 
 // ---------------------------------------------------------------- the memory and paint of the two ways out of the residue
