@@ -140,6 +140,20 @@ function fillCounts() {
       if (this.current) this.current.laidOutMs += ms
       return out
     },
+    boxes: new Map(),
+    /** a box's call: the calls whose result `hit` counts (a run, a line, a floor), and the pages and papers they fell on */
+    box(kind, r, hit) {
+      const k = this.boxes.get(kind) ?? { calls: 0, hits: 0, pages: new Set(), pairs: new Set() }
+      this.boxes.set(kind, k)
+      const n = Number(hit(r))
+      k.calls++
+      if (n) {
+        k.hits += n
+        k.pages.add(`${this.pair}\t${this.page}`)
+        k.pairs.add(this.pair)
+      }
+      return r
+    },
     member(p) {
       const k = `${this.pair}\t${p.ord}`
       this.members.set(k, (this.members.get(k) ?? 0) + 1)
@@ -243,6 +257,12 @@ if (flag('counts')) {
   wrapFunction(src('breaker/place.ts'), 'laidOut', (g) => `globalThis.__layBench.laidOut(() => ${g}(...a))`)
   wrapFunction(src('lay/member.ts'), 'layMember', (g) => `(globalThis.__layBench.member(a[0]), ${g}(...a))`)
   wrapFunction(src('shared/fill-pass.ts'), 'fillPass', (g) => `(globalThis.__layBench.passes++, ${g}(...a))`)
+  // (the three boxes: a group's box on a laid line, SpanAt.box (boxRuns); a table cell's box, FitBlock.box (boxLines); the page
+  // fill's box state moving a unit's floor, FitState.box (footFloorAt, paraFloorAt: a floor stated))
+  wrapFunction(src('breaker/break.ts'), 'boxRuns', (g) => `globalThis.__layBench.box('groups', ${g}(...a), (r) => r.length)`)
+  wrapFunction(src('breaker/place.ts'), 'boxLines', (g) => `(globalThis.__layBench.box('cells', null, () => a[0].filter((l) => a[1][l.block]?.box && l.items.length).length), ${g}(...a))`)
+  wrapFunction(src('breaker/slots.ts'), 'footFloorAt', (g) => `globalThis.__layBench.box('floors', ${g}(...a), (r) => r !== null)`)
+  wrapFunction(src('breaker/slots.ts'), 'paraFloorAt', (g) => `globalThis.__layBench.box('floors', ${g}(...a), (r) => r !== null)`)
   counted = await armOf(d, 'counts')
   globalThis.__layBench = COUNT
 }
@@ -402,11 +422,13 @@ if (counted) {
   COUNT.laidOutMs = 0
   COUNT.by.clear()
   COUNT.members.clear()
+  COUNT.boxes.clear()
   // (one lay of every page, each timed, its pair told to the count of members)
   const pages = []
   let layMs = 0
   for (const [i, x] of inputs.entries()) {
     COUNT.pair = x.pair
+    COUNT.page = x.n
     const t0 = performance.now()
     pages.push(counted.layPage(...args[i]))
     layMs += performance.now() - t0
@@ -426,6 +448,8 @@ if (counted) {
     if (c.first)
       console.log(`  ${name}: its unit's first lay ${c.first} times, ${c.firstMs.toFixed(0)} ms (${pct(c.firstMs)}); at the fit's state but its box ${c.firstState}; placed as the fit left it (baselines, slots, items and their places) ${c.firstSame}, ${c.firstSameMs.toFixed(0)} ms (${pct(c.firstSameMs)})`)
   }
+  for (const [kind, k] of COUNT.boxes)
+    console.log(`boxes, ${kind}: ${k.calls} calls, ${k.hits} found (runs, lines or floors) on ${k.pages.size} of ${inputs.length} pages, ${k.pairs.size} pairs${k.pairs.size ? `: ${[...k.pairs].slice(0, 12).join(' ')}` : ''}`)
   const fits = [...COUNT.members.values()].reduce((x, y) => x + y, 0)
   console.log(`members: ${fits} layMember calls for ${COUNT.members.size} members (pair, ord) over ${inputs.length} pages, ${(fits / COUNT.members.size).toFixed(2)} a member; fillPass ${COUNT.passes} calls, ${(COUNT.passes / inputs.length).toFixed(2)} a page`)
 }
