@@ -13,7 +13,8 @@
 //   at an equal distance); from a page's commit until it is in place no other page is laid, HOLD_MS at most, so that the page
 //   the reader waits on is shown first. A page commits when nothing it waits for is missing: its rows,
 //   or its faces (asked in one wave for the near pages, the middle page first, each page laid again once its own are in; a page
-//   still waiting for rows asks meanwhile those of the rows it has). A page laid remembers every row its lay read and what it
+//   still waiting for rows asks meanwhile those of the rows it has). The page in the middle of the view waiting for its faces
+//   asks them at once and holds the next lay as its commit would, and is laid once they are in, before another page's hold. A page laid remembers every row its lay read and what it
 //   saw of it (a translation, a refusal, none in yet), and is laid again, alone, when a row lands that stands otherwise than
 //   it saw (one come, one failed, one stated again otherwise), its drawing kept until the new one commits: so every page laid
 //   is a lay over the rows as they stand and the toggles as they are (a translation a refusing service failed, brought
@@ -651,8 +652,9 @@ export function createComposer(o: ComposerOptions): Composer {
   const queue = new Set<number>()
   let pumping = false,
     pumpQueued = false
-  /** the commit holding the next lay (until its drawing is in place, HOLD_MS at most) */
-  let holding: { n: number; key: string; timer: number } | null = null
+  /** the commit holding the next lay (until its drawing is in place, HOLD_MS at most), or the page in the middle of the view
+   *  waiting for its faces (`faces`: until they are in, HOLD_MS at most) */
+  let holding: { n: number; key: string; timer: number; faces?: true } | null = null
   /** the faces the pages laid this round wait for, asked in one wave once the round is laid */
   const wave = new Map<number, readonly (readonly [string, string])[]>()
   function partFor(n: number): Promise<Part | null> {
@@ -764,6 +766,14 @@ export function createComposer(o: ComposerOptions): Composer {
     healFor(n, lost)
     if (page.wait.faces.length) {
       wave.set(n, page.wait.faces)
+      // (the page in the middle of the view asks its faces now, first in any wave's order, and no other page is laid while they
+      // come: the wave was asked once the round was laid, and a near page laid meanwhile committed and held it until drawn, its
+      // drawing before the waiting page's (measured 2026-12-17: a jump's page waited for that on about half the jumps, 191 ms at
+      // p50 at 1x CPU, 31 ms on the others))
+      if (n === (stack.centre() || 1)) {
+        flushWave()
+        holding ??= { n, key: '', timer: clock.later(() => letHoldGo(), HOLD_MS), faces: true }
+      }
       return
     }
     if (!committed(page)) {
@@ -839,6 +849,9 @@ export function createComposer(o: ComposerOptions): Composer {
       const wanted = () => !disposed && mine === gen && stack.near(n)
       void faces.ready(wave.get(n) ?? [], wanted).then(() => {
         if (wanted()) askLay(n)
+        // (its own wait over; and the page in the middle of the view laid before another near page's hold, which is for the page
+        // the reader waits on)
+        if (holding && mine === gen && (holding.n === n ? holding.faces : n === stack.centre())) letHoldGo()
       })
     }
     wave.clear()
