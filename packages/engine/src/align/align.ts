@@ -658,6 +658,11 @@ export function align(inkB: Doc, inkA: Doc, o: AlignOptions = {}): Mapping {
     boxIndex.push(bi)
     const n = b.glyphs.length
     let k = 0
+    // (a slot's kinds are judged once, for its first box that reaches the test: every box of the slot is between the same
+    // glyphs k-1 and k, so everything up to the verdict is the same for each; judged per box, a figure of a few hundred thousand
+    // paths between two glyphs cost the square of that)
+    let judged = -1
+    let same = false
     for (let x = 0; x < b.kinds.length; x++) {
       const kind = b.kinds[x] as number
       if (!isPath(kind) && !isImage(kind)) continue
@@ -678,13 +683,16 @@ export function align(inkB: Doc, inkA: Doc, o: AlignOptions = {}): Mapping {
       const SB0 = k === 0 ? 0 : (b.boxAt[k - 1] as number)
       const SB1 = k >= n ? b.kinds.length : (b.boxAt[k] as number)
       if (SA1 - SA0 !== SB1 - SB0) continue
-      let same = true
-      for (let q = 0; q < SB1 - SB0 && same; q++) {
-        const kb = b.kinds[SB0 + q] as number
-        const ka = pa.kinds[SA0 + q] as number
-        const ok =
-          (isPath(kb) && isPath(ka)) || (isImage(kb) && isImage(ka)) || (isPath(kb) && isImage(ka)) || kb === ka
-        if (!ok) same = false
+      if (judged !== k) {
+        judged = k
+        same = true
+        for (let q = 0; q < SB1 - SB0 && same; q++) {
+          const kb = b.kinds[SB0 + q] as number
+          const ka = pa.kinds[SA0 + q] as number
+          const ok =
+            (isPath(kb) && isPath(ka)) || (isImage(kb) && isImage(ka)) || (isPath(kb) && isImage(ka)) || kb === ka
+          if (!ok) same = false
+        }
       }
       if (!same) continue
       const y = SA0 + (x - SB0)
