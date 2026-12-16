@@ -24,7 +24,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { composedSource } from './bytes/composed.ts'
 import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
 import { openRanged } from './bytes/ranged.ts'
-import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource } from './bytes/source.ts'
+import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource, readsCounted } from './bytes/source.ts'
 import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
@@ -292,6 +292,8 @@ function originalSourceOf(
   host: Host,
   ref: string,
   o: {
+    /** the host's fetch, the documents' reads counted through it (readsCounted) */
+    fetch: Fetch
     pin: boolean
     head: Head | null
     paper: PaperRef
@@ -307,7 +309,7 @@ function originalSourceOf(
   const d = head ? { ref: `${paper.id}v${paper.version ?? head.paper.version}`, sha256: head.original.sha256 } : null
   const listed = (d ? host.origins?.(d.ref, d.sha256) : host.origins?.(ref)) ?? null
   const common = {
-    fetch: host.fetch,
+    fetch: o.fetch,
     store: o.store,
     signal: o.signal,
     keepReading: o.keepReading,
@@ -484,6 +486,16 @@ export function openReader(
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
+  /** the faces' waves (the served ones, or a host engine's table's): widened once the original's reads are all in */
+  let waves: import('./compose/faces.ts').Faces | null = null
+  /** the documents' reads in flight (the original's, and the add-on's the composed document makes), each from its ask until its
+   *  body is read, cancelled or failed: while one is, a wave of faces reads WAVE_SLOTS at a time, so that none of them waits
+   *  behind a face (compose/faces.ts `narrow`) */
+  let documentReads = 0
+  const documentFetch = readsCounted(host.fetch, (d) => {
+    documentReads += d
+    if (documentReads === 0) waves?.widen?.()
+  })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
   const ready = kitReady.then((k) => {
@@ -908,6 +920,7 @@ export function openReader(
               },
         )
       const { source, url, proven } = originalSourceOf(host, ref, {
+        fetch: documentFetch,
         pin: spec.pin,
         head: layerHead(),
         paper,
@@ -1034,16 +1047,18 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
+          const narrow = () => documentReads > 0
           const lost = () => {
             if (facesLost) return
             facesLost = true
             tellSoon()
           }
           if (S) {
-            served = S.createServed({ fetch: host.fetch, root, lost })
+            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
             faces = served.faces
             warmSoon(rt.state)
-          } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost })
+          } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
+          waves = faces
           // (the lay itself is made once the head is read: the composed document's open, whose own it is)
           const lay: Lay = (part, rs) => (composed?.lay ?? none)(part, rs)
           composer = C.createComposer({
@@ -1132,7 +1147,7 @@ export function openReader(
         if (!signal.aborted) emit({ i: 'composed.failed', t })
       }
       const addOn = rangeSource({
-        fetch: host.fetch,
+        fetch: documentFetch,
         url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`,
         own: true,
         bound: { total: h.addOn.bytes, etag: null },

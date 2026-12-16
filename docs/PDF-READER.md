@@ -2282,7 +2282,14 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   `WAVE_SLOTS` (4) at a time: the edge answers a connection's streams side by side whatever their priority (staging,
   2026-10-24: a High fetch beside 28 slices loaded as fonts, VeryHigh, ended in 175 to 470 ms, as beside 28 asked Low or
   High), so a wave of 28 slices in flight held each read of the original the composed document makes, one after another,
-  to a share of the line in 29. v0's checks are unchanged: they find the slices loaded or loading, and a run the wave did
+  to a share of the line in 29. The reader package (`packages/reader` faces.ts, served.ts) keeps that width only while the
+  documents have reads in flight (the original's and the add-on's, each counted from its ask until its body is read:
+  bytes/source.ts `readsCounted`) and reads `WIDE_SLOTS` (16) at a time while they have none: a first page's slices are asked
+  once its composed document is open, after its original is drawn, so four at a time held the 30 to 45 slices of a CJK page
+  to ten round trips with nothing else on the line. Replayed on this machine (the website's build, production's answers of
+  three papers in Chinese, a 9 Mbps, 170 ms link, cold caches; 2026-12-17), the first translated page came 0.83 s sooner,
+  the original's first page unchanged; 64 at a time came 0.73 s sooner, its slices for pages past the first taking the
+  line. v0's checks are unchanged: they find the slices loaded or loading, and a run the wave did
   not foresee (a bold word in a paragraph, a character only the original's text holds) asks its own as before. A slice is
   asked once. The reader package's served faces (`packages/reader` served.ts `addIn`) add the slices one ask needs to the
   document together, in one stretch once every one of them is in, and a slice counts as loaded for the typesetter's measure

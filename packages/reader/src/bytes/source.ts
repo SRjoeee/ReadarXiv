@@ -104,6 +104,52 @@ export const browserOnline: Online = {
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
+/** `fetch` with its reads counted: `d` told +1 at each ask, and -1 once its answer's body is read to its end, cancelled or
+ *  failed, or the ask fails (each answer's body handed on as a stream of its own, its status and headers the answer's) */
+export function readsCounted(fetch: Fetch, d: (by: 1 | -1) => void): Fetch {
+  return async (url, init) => {
+    d(1)
+    let open = true
+    const end = () => {
+      if (!open) return
+      open = false
+      d(-1)
+    }
+    let r: Response
+    try {
+      r = await fetch(url, init)
+    } catch (e) {
+      end()
+      throw e
+    }
+    // (an answer with no body, or one no Response can be made of again (status 0, an opaque one): counted in as it is)
+    if (!r.body || r.status < 200) {
+      end()
+      return r
+    }
+    const from = r.body.getReader()
+    const body = new ReadableStream<Uint8Array>({
+      async pull(c) {
+        try {
+          const { value, done } = await from.read()
+          if (done) {
+            end()
+            c.close()
+          } else c.enqueue(value)
+        } catch (e) {
+          end()
+          c.error(e)
+        }
+      },
+      cancel(why) {
+        end()
+        return from.cancel(why)
+      },
+    })
+    return new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers })
+  }
+}
+
 interface SourceOptions {
   /** the host's fetch: the reader's only network */
   fetch: Fetch

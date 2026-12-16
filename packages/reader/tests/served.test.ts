@@ -10,7 +10,7 @@ import type { Part, Row } from '@readarxiv/format'
 import * as T from '@readarxiv/typeset'
 import { describe, expect, it, vi } from 'vitest'
 import type { Timers } from '../src/bytes/source.ts'
-import { WAVE_SLOTS } from '../src/compose/faces.ts'
+import { WAVE_SLOTS, WIDE_SLOTS } from '../src/compose/faces.ts'
 import {
   BUSY_MAX_MS,
   createServed,
@@ -623,6 +623,55 @@ describe('the reader closed, and the bounds of what is read', () => {
     await ready
     await new Promise((go) => setTimeout(go, 0))
     expect(asked).toHaveLength(before)
+  })
+  it('reads WAVE_SLOTS at a time while the documents have reads in flight, WIDE_SLOTS once they have none (widen)', async () => {
+    const SLICES = Array.from({ length: 20 }, (_, k) => [0x41 + k, 0x41 + k])
+    const tables: Record<string, unknown> = {
+      '/static-fonts/index.json': {
+        schema: 1,
+        fonts: '6',
+        faces: { 'nimbus-roman-regular': { group: 'nimbus-roman' } },
+      },
+      '/static-fonts/nimbus-roman.json?fonts=6': {
+        schema: 1,
+        group: 'nimbus-roman',
+        slices: SLICES,
+        faces: {
+          'nimbus-roman-regular': SLICES.map((_, k) => ({ path: `static-fonts/${String(k).padStart(16, '0')}.woff2` })),
+        },
+      },
+    }
+    const open: (() => void)[] = []
+    const fetch = async (url: string) => {
+      if (url in tables) return new Response(JSON.stringify(tables[url]), { status: 200 })
+      await new Promise<void>((go) => open.push(go))
+      return new Response(new Uint8Array([1]), { status: 200 })
+    }
+    let reading = true
+    const s = createServed({ fetch, root: document.body, platform: platformOf(), narrow: () => reading })
+    const ready = s.faces.ready([[FONT, 'ABCDEFGHIJKLMNOPQRST']])
+    await vi.waitFor(() => expect(open).toHaveLength(WAVE_SLOTS))
+    // (told while the original still reads: nothing more)
+    s.faces.widen()
+    await new Promise((go) => setTimeout(go, 0))
+    expect(open).toHaveLength(WAVE_SLOTS)
+    reading = false
+    s.faces.widen()
+    await vi.waitFor(() => expect(open).toHaveLength(WIDE_SLOTS))
+    expect(s.faces.most).toBe(WIDE_SLOTS)
+    // (the original reads again: a slice that comes frees its slot to none until the wave is below WAVE_SLOTS)
+    reading = true
+    for (const go of open.splice(0, WIDE_SLOTS - WAVE_SLOTS + 1)) go()
+    await new Promise((go) => setTimeout(go, 0))
+    expect(open).toHaveLength(WAVE_SLOTS)
+    reading = false
+    while (open.length) {
+      open.shift()?.()
+      await new Promise((go) => setTimeout(go, 0))
+    }
+    await ready
+    expect(s.faces.asked).toBe(20)
+    expect(s.faces.most).toBe(WIDE_SLOTS)
   })
   it('a slice queued behind the wave whose demand is gone (its page scrolled away, another generation) asks nothing; a demand later asks it again', async () => {
     const SLICES = Array.from({ length: 6 }, (_, k) => [0x41 + k, 0x41 + k])

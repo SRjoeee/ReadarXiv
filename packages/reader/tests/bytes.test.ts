@@ -2,7 +2,7 @@ import { chunkDigests } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { composedSource } from '../src/bytes/composed.ts'
 import { type RangedLib, openRanged } from '../src/bytes/ranged.ts'
-import { RangeRefusal, rangeSource, STALL_MS } from '../src/bytes/source.ts'
+import { RangeRefusal, rangeSource, readsCounted, STALL_MS } from '../src/bytes/source.ts'
 import { CHUNK, CHUNKS_IN_FLIGHT, chunkStore } from '../src/bytes/store.ts'
 import { bytesOf, expectBytes, flush, manualTimers, rangedServer, type ServedObject } from './helpers/ranged-server.ts'
 
@@ -500,5 +500,57 @@ describe('a ranged open', () => {
     await Promise.allSettled(reads2)
     await flush()
     expect(quiet).toEqual([])
+  })
+})
+
+describe('readsCounted', () => {
+  const counted = (answer: () => Promise<Response>) => {
+    const told: number[] = []
+    let n = 0
+    const f = readsCounted(answer as never, (d) => {
+      n += d
+      told.push(n)
+    })
+    return { f, told, now: () => n }
+  }
+  it('counts a read from its ask until its body is read to its end, its status and headers the answer’s', async () => {
+    const c = counted(async () => new Response(new Uint8Array([1, 2, 3]), { status: 206, headers: { 'content-range': 'bytes 0-2/9' } }))
+    const r = await c.f('/x')
+    expect(c.now()).toBe(1)
+    expect(r.status).toBe(206)
+    expect(r.headers.get('content-range')).toBe('bytes 0-2/9')
+    expect([...new Uint8Array(await r.arrayBuffer())]).toEqual([1, 2, 3])
+    expect(c.now()).toBe(0)
+    expect(c.told).toEqual([1, 0])
+  })
+  it('until its body is cancelled, or the ask fails; an answer with no body at once', async () => {
+    const a = counted(async () => new Response(new Uint8Array(8), { status: 200 }))
+    const r = await a.f('/x')
+    await r.body?.cancel()
+    expect(a.told).toEqual([1, 0])
+    const b = counted(async () => {
+      throw new TypeError('the network')
+    })
+    await expect(b.f('/x')).rejects.toThrow('the network')
+    expect(b.told).toEqual([1, 0])
+    const c = counted(async () => new Response(null, { status: 204 }))
+    await c.f('/x')
+    expect(c.told).toEqual([1, 0])
+  })
+  it('until its body fails', async () => {
+    const c = counted(
+      async () =>
+        new Response(
+          new ReadableStream({
+            pull(ctl) {
+              ctl.error(new Error('cut'))
+            },
+          }),
+          { status: 200 },
+        ),
+    )
+    const r = await c.f('/x')
+    await expect(r.arrayBuffer()).rejects.toThrow()
+    expect(c.told).toEqual([1, 0])
   })
 })
