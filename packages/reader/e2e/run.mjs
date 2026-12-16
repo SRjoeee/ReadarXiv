@@ -8186,6 +8186,221 @@ for (const name of checkedNames) {
 if (process.env.AXT_TIMINGS_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_TIMINGS_OUT, `${JSON.stringify(timings, null, 1)}\n`)
 
+// ---------------------------------------------------------------- readiness: when a laid page can be read and worked with
+// The first frame alone is not the reader's wait: a page drawn before it can be found, selected, followed or read aloud has only
+// moved the wait. For the right's laid page, the first moment of each, from the page's ask (main.ts readyWatch): its drawing in
+// place, the browser's find reaching its first sentence, a drag beginning on it, the sentence highlight each way, its links in
+// the Tab order, its text exposed to assistive technology; each then held to what the browser does (readyCheck: the find, the
+// highlight's bands, a link's focus; here: a real drag and its copy, the accessibility tree), with whether the page met the
+// view at that moment. A moment that never came within READY_MS, or whose act then failed, is a failure.
+// Without AXT_READY_OUT the check is the gate: on our own fixtures, at 1x, every moment comes and every act succeeds. With it
+// (a file, JSON lines appended), the measurement: AXT_LAB_FIXTURES' papers (else our own) at 1x and 4x CPU, a fresh page cold
+// (the first lay of the context) and warm (the layer laid again in it: the faces, the HTTP cache and PDF.js's pages held), the
+// opening page and up to READY_JUMPS pages jumped to, each READY_GAP pages past the last (none laid ahead of the ask); `node
+// packages/reader/e2e/ready.mjs` sums the lines up and runs two checkouts against each other
+const READY_OUT = process.env.AXT_READY_OUT ?? null
+const READY_MS = { 1: 10_000, 4: 30_000 }
+const READY_JUMPS = 3
+const READY_GAP = 6
+const READY_WHAT = ['paint', 'find', 'select', 'highlight', 'links', 'reader']
+/** page n's readiness: the watch begun with the ask (`ask`, run in the page in the watch's task), its moments waited for,
+ *  then each act held to the browser at 1x (the CPU set back to `rate` after) */
+async function readyOf(page, cdp, n, rate, ask, arg = null) {
+  await page.evaluate(ask, [n, arg])
+  const until = Date.now() + READY_MS[rate]
+  let state = null
+  while (Date.now() < until) {
+    state = await page.evaluate(() => window.__h.readyState())
+    if (state?.all) break
+    await page.waitForTimeout(50)
+  }
+  const acts = await page.evaluate(() => window.__h.readyCheck())
+  state = await page.evaluate(() => window.__h.readyState())
+  if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  // (a drag across the opening's span and its copy, as a reader's mouse and Ctrl+C make them)
+  acts.drag = null
+  const span = await page.evaluate(() => window.__h.readySpan())
+  if (span) acts.drag = false
+  if (span?.from != null && span.to > span.from) {
+    await page.mouse.move(span.from, span.y)
+    await page.mouse.down()
+    await page.mouse.move(span.to, span.y, { steps: 4 })
+    await page.mouse.up()
+    // (the copy the keyboard's own, and what it puts on the clipboard: PDF.js's text layer writes its own text there and stops
+    // the event (TextLayerBuilder's copy), so the event is met first, on the window, and its writing read; where nothing
+    // writes, the browser copies the selection)
+    await page.evaluate(() => {
+      window.__h.readyCopied = null
+      addEventListener(
+        'copy',
+        (e) => {
+          window.__h.readyCopied = String(document.getSelection())
+          const d = e.clipboardData,
+            set = d?.setData.bind(d)
+          if (d && set)
+            d.setData = (type, text) => {
+              if (type === 'text/plain') window.__h.readyCopied = text
+              set(type, text)
+            }
+        },
+        { capture: true, once: true },
+      )
+    })
+    // (the browser's copy command with the key: a headless browser's key alone runs no editing command)
+    const key = { key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, modifiers: process.platform === 'darwin' ? 4 : 2 }
+    if (cdp) {
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, commands: ['copy'] })
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+    } else await page.keyboard.press('ControlOrMeta+c')
+    const copied = await page.evaluate(() => {
+      document.getSelection()?.removeAllRanges()
+      return window.__h.readyCopied
+    })
+    const own = span.text.replace(/\s+/g, ''),
+      c = (copied ?? '').replace(/\s+/g, '')
+    // (the copy holds the span's text: a stretch of two of its characters, wherever the drag began in it)
+    acts.drag = [...own].some((_, k) => k + 2 <= own.length && c.includes(own.slice(k, k + 2)))
+  }
+  // (the accessibility tree under the page's text layer: its static texts read in order hold the opening)
+  acts.ax = null
+  if (cdp && state?.target) {
+    await page.evaluate((n) => {
+      const tl = window.__h.panes.right.page(n)?.querySelector('.axt-over > .textLayer')
+      if (tl) tl.dataset.axtReadyProbe = String(n)
+    }, n)
+    await cdp.send('Accessibility.enable')
+    const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: `[data-axt-ready-probe="${n}"]`,
+    })
+    if (nodeId) {
+      const { nodes } = await cdp.send('Accessibility.queryAXTree', { nodeId, role: 'StaticText' })
+      const text = nodes
+        .filter((x) => !x.ignored)
+        .map((x) => x.name?.value ?? '')
+        .join('')
+        .replace(/\s+/g, '')
+      acts.ax = text.includes(state.target.opening)
+    } else acts.ax = false
+    await cdp.send('Accessibility.disable')
+  }
+  if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+  // (the links' moment: every anchor the page came to hold in the Tab order, the last count the watch saw)
+  const counts = state?.linkCounts ?? []
+  const last = counts.at(-1)?.[1] ?? 0
+  const full = last > 0 ? counts.find(([, k]) => k === last) : null
+  const got = { ...(state?.got ?? {}) }
+  if (state?.links > 0) got.links = full ? { ms: full[0], inView: full[2] } : null
+  // (the overlay's own stages of the page's last drawing, the timing check's: the translation's drawing, the crops, the text)
+  const stages = await page.evaluate((n) => window.__h.composer?.timings().findLast((t) => t.n === n) ?? null, n)
+  return { n, got, acts, links: state?.links ?? 0, anchors: last, opening: state?.target?.opening ?? null, stages }
+}
+/** a paper's rounds: cold, then warm (the layer laid again in the same page), each the opening page and the jumps */
+async function readyPaper(name, rate, caches) {
+  const lab = !!fixtures[name].face
+  const { page, context, errors } = await newPage()
+  const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null
+  const rows = []
+  try {
+    await page.evaluate((u) => window.__h.open(u), indexOf[name].original)
+    await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+    let jumps = null
+    for (const cache of caches) {
+      if (cache === 'warm') {
+        await page.evaluate(() => window.__h.panes.goToPage('right', 1))
+        await page.waitForTimeout(500)
+      }
+      if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+      // (the opening page: asked by the layer's arrival over it; the layer's promise kept, its failure read once it is waited)
+      const how = lab ? { target: 'zh', typeset: true, end: true } : { target: 'de' }
+      const opened = await readyOf(
+        page,
+        cdp,
+        1,
+        rate,
+        ([n, [name, how]]) => {
+          window.__h.readyWatch(n)
+          window.__h.readyLayer = window.__h.layer(name, how).then(
+            () => null,
+            (e) => String(e),
+          )
+        },
+        [name, how],
+      ).catch((e) => ({ n: 1, error: String(e) }))
+      const failed = await page.evaluate(() => window.__h.readyLayer)
+      rows.push({ name, rate, cache, kind: 'open', ...opened, ...(failed ? { error: failed } : {}) })
+      jumps ??= await page.evaluate(
+        ([gap, k]) => {
+          const ns = [...window.__h.parts.keys()].sort((a, b) => a - b)
+          const out = []
+          let last = 1
+          for (const n of ns)
+            if (n >= last + gap && out.length < k) {
+              out.push(n)
+              last = n
+            }
+          return out
+        },
+        [READY_GAP, READY_JUMPS],
+      )
+      for (const n of jumps) {
+        await page.waitForTimeout(800)
+        const r = await readyOf(page, cdp, n, rate, ([n]) => {
+          window.__h.readyWatch(n)
+          window.__h.panes.goToPage('right', n)
+        }).catch((e) => ({ n, error: String(e) }))
+        rows.push({ name, rate, cache, kind: 'jump', ...r })
+      }
+      if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    }
+  } finally {
+    await context.close()
+  }
+  return { rows, errors }
+}
+/** a row's failures: each moment that never came, or whose act failed (`links` a page with none: not asked) */
+function readyFailures(r) {
+  if (r.error) return [`error ${r.error}`]
+  const acts = {
+    find: r.acts.find,
+    select: r.acts.drag,
+    highlight: r.acts.highlight,
+    links: r.acts.focus,
+    reader: r.acts.ax,
+  }
+  return READY_WHAT.filter((w) => !(w === 'links' && !r.links)).flatMap((w) =>
+    !r.got[w] ? [`${w} never`] : acts[w] === false ? [`${w} failed`] : [],
+  )
+}
+if (!READY_OUT)
+  for (const name of ['s1-columns', 's5-links'].filter((n) => checkedNames.includes(n)))
+    await check(
+      `ready: a laid page drawn, found, selected, lit, its links reached and read aloud, at 1x (${name})`,
+      async () => {
+        const { rows, errors } = await readyPaper(name, 1, ['cold'])
+        assert(!errors.length, errors.join('; '))
+        const bad = rows.flatMap((r) => readyFailures(r).map((f) => `page ${r.n}: ${f}`))
+        assert(!bad.length, bad.join('; '))
+        return rows.map((r) => ({
+          n: r.n,
+          ...Object.fromEntries(READY_WHAT.map((w) => [w, r.got[w] ? Math.round(r.got[w].ms) : null])),
+        }))
+      },
+    )
+else
+  for (const name of labFixtures.length ? labFixtures : checkedNames)
+    for (const rate of [1, 4])
+      await check(`ready: the readiness of laid pages at ${rate}x CPU, cold and warm (${name})`, async () => {
+        const { rows, errors } = await readyPaper(name, rate, ['cold', 'warm'])
+        const at = new Date().toISOString()
+        for (const r of rows)
+          writeFileSync(READY_OUT, `${JSON.stringify({ at, ...r, failures: readyFailures(r), errors })}\n`, {
+            flag: 'a',
+          })
+        return { pages: rows.length, failures: rows.reduce((a, r) => a + readyFailures(r).length, 0) }
+      })
+
 // ---------------------------------------------------------------- the memory and paint of the two ways out of the residue
 const ways = {}
 for (const name of checkedNames.filter((n) => fixtures[n].face)) {
