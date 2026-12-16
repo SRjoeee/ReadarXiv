@@ -1347,16 +1347,15 @@ export function groupBoxes(w: Work, claims: Claims): void {
       if (!page) return null
       return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => heldOf(p).has(b) }
     }
-    const boxes = groupBoxesOf(letters, both, edges, pageOf, els, elPaint)
+    const soulIds = new Set((unit.spans ?? []).filter(([, c]) => SOUL_TEXT.has(c.cmd ?? '')).map(([id]) => id))
+    const boxes = groupBoxesOf(letters, both, edges, pageOf, els, elPaint, soulIds)
     const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))
     for (const [p, b] of taken) heldOf(p).add(b)
     // (soul's groups whose box that reading did not state: their ground, painted a syllable and a space at a time (group-boxes.ts
     // groupGroundsOf), stated with the group where it is the group's beyond doubt, and claimed with the unit's text wherever a
     // reader sees it)
     const boxed = new Set(boxes.map(([id]) => id))
-    const souls = new Set(
-      (unit.spans ?? []).filter(([id, c]) => SOUL_TEXT.has(c.cmd ?? '') && !boxed.has(id)).map(([id]) => id),
-    )
+    const souls = new Set([...soulIds].filter((id) => !boxed.has(id)))
     const grounds = souls.size
       ? groupGroundsOf(
           new Map([...letters].filter(([id]) => souls.has(id))),
@@ -1371,6 +1370,14 @@ export function groupBoxes(w: Work, claims: Claims): void {
         taken.push([p, b])
         heldOf(p).add(b)
       }
+    // (a soul group's ground inside a box the reading stated, which that group's reading did not claim: the box's content,
+    // erased with it)
+    for (const [, , p, , inside] of boxes)
+      for (const b of inside)
+        if (!heldOf(p).has(b)) {
+          taken.push([p, b])
+          heldOf(p).add(b)
+        }
     const spanBoxes = [
       ...boxes.map(([id, box]): [string, GroupBox] => [id, box]),
       ...grounds.flatMap(([id, box]): [string, GroupBox][] => (box ? [[id, box]] : [])),

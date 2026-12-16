@@ -275,6 +275,12 @@ const SOUL = {
   ].join('\n\n')),
   'soul: an \\mbox a class of the paper\'s own lets be \\relax in a hook': { src: doc(SOUL_PRE, MBOX_BODY, '\\documentclass{hooked}'), files: { 'hooked.cls': HOOKED_CLS } },
   'soul: an \\mbox the preamble defines again, a frame': doc(`${SOUL_PRE}\n\\renewcommand{\\mbox}[1]{\\leavevmode\\hbox{\\vrule\\,#1\\,\\vrule}}`, MBOX_BODY),
+  // (a call inside a box of color.sty's or the kernel's: the box's fill or frame round the call, soul's ground inside it)
+  'soul: a call in a \\colorbox, an \\fcolorbox and an \\fbox': doc(SOUL_PRE, [
+    `${prose(5, () => '')} \\colorbox{cyan!30}{\\hl{alpha $x$ words here}} ${prose(4, () => '')}`,
+    `${prose(5, () => '')} \\fcolorbox{black}{cyan!30}{\\hl{alpha words here}} and \\fbox{\\hl{beta words}} ${prose(4, () => '')}`,
+    `${prose(5, () => '')} \\colorbox{yellow}{\\hl{a ground of the panel's colour}} ${prose(4, () => '')}`,
+  ].join('\n\n')),
   // (an address in a call's text, which the unit's reading makes a placeholder: the call one placeholder, so that the address
   // breaks at the line's end where the paper's compile breaks it; one in an \mbox of the call stays the paper's box, beside a
   // formula the marking boxes)

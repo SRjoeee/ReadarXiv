@@ -67,7 +67,7 @@ const located = (
   content: Piece[],
   boxes: Box[],
   fills: Map<number, number>,
-  o: { held?: number[]; seen?: boolean; cmd?: string } = {},
+  o: { held?: number[]; seen?: boolean; unseen?: number[]; cmd?: string; spans?: [string, { cmd: string }][] } = {},
 ) => {
   const paints = new Map([...fills].map(([b, c]): [number, BoxPaint] => [b, { colour: c }]))
   const page = (): Doc => docOf([{ lines, boxes }])
@@ -77,7 +77,7 @@ const located = (
     id: unitId('para', content),
     kind: 'para',
     content,
-    spans: [['0', { cmd: o.cmd ?? 'hl' }]],
+    spans: o.spans ?? [['0', { cmd: o.cmd ?? 'hl' }]],
   } as InstrumentUnit
   const ins: Instrument = {
     ink: B,
@@ -105,8 +105,8 @@ const located = (
       segs: segs(x0, y0, x1, y1),
       stroke: false,
       hw: 0,
-      seen: o.seen ?? true,
-      ...(o.seen === false ? { why: 'as under' as const } : {}),
+      seen: (o.seen ?? true) && !o.unseen?.includes(b),
+      ...(o.seen === false || o.unseen?.includes(b) ? { why: 'as under' as const } : {}),
     }
   })
   const L = locate(ins, A, align(B, A), { frames: [frames], paints: [paints] })
@@ -216,6 +216,84 @@ describe('soul’s ground under a group’s text', () => {
     })
     expect(mem.spanBoxes).toBeUndefined()
     expect(claimed(mem, 4)).toEqual([false, false, false, false])
+  })
+})
+
+describe('a panel round soul’s ground: \\colorbox{…}{\\hl{…}}, \\fcolorbox{…}{…}{\\hl{…}}', () => {
+  // soul paints one rectangle a syllable and one a space, side by side, never one over another (\SOUL@ulunderline,
+  // \SOUL@uleveryspace): a fill that holds another fill of the same line inside it is no piece of soul's. The box round the call
+  // reads the ground of the soul group inside it as its content, as it reads an element's paint: the box stated and claimed
+  // as before soul's calls were groups, and the ground inside it the soul group's. (The panel: \fboxsep, 3 pt, round "alpha
+  // words", painted before the group's first glyph, before soul's first piece, holding the group's glyphs and no other)
+  const CYAN = 0x00ffff,
+    BLACK = 0x000000
+  const PANEL: Box = [8, 0, 117, 695, 189, 710]
+  const GROUND = { left: 0, right: 0, up: 7.5, down: 3.2, pad: [0.5, 1.2], fill: YELLOW }
+  /** the line with the call inside a box group of `cmd` (span 0), the call span 1 */
+  const boxed = (cmd: string): Piece[] => [
+    text('We read '),
+    {
+      t: 'span',
+      id: '0',
+      style: 'other',
+      open: `\\${cmd}{…}{`,
+      close: '}',
+      content: [{ t: 'span', id: '1', style: 'other', open: '\\hl{', close: '}', content: [text('alpha words')] }],
+    },
+    text(' here'),
+  ]
+  it('\\colorbox: the panel the box’s, stated and claimed; the ground inside it the soul group’s, stated and claimed', () => {
+    const boxes: Box[] = [PANEL, ...ONE_GROUND]
+    const fills = new Map(boxes.map((_, b): [number, number] => [b, b === 0 ? CYAN : YELLOW]))
+    const mem = located([ONE], boxed('colorbox'), boxes, fills, {
+      held: [0, 1, 2, 3],
+      spans: [
+        ['0', { cmd: 'colorbox' }],
+        ['1', { cmd: 'hl' }],
+      ],
+    })
+    expect(mem.spanBoxes).toEqual([
+      ['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: CYAN }],
+      ['1', GROUND],
+    ])
+    expect(claimed(mem, 5)).toEqual([true, true, true, true, true])
+  })
+  it('\\colorbox of the ground’s colour, the ground on it seen by no reader: the box stated, the ground claimed with it', () => {
+    const boxes: Box[] = [PANEL, ...ONE_GROUND]
+    const fills = new Map(boxes.map((_, b): [number, number] => [b, YELLOW]))
+    const mem = located([ONE], boxed('colorbox'), boxes, fills, {
+      held: [0, 1, 2, 3],
+      unseen: [1, 2, 3],
+      spans: [
+        ['0', { cmd: 'colorbox' }],
+        ['1', { cmd: 'hl' }],
+      ],
+    })
+    expect(mem.spanBoxes).toEqual([['0', { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: YELLOW }]])
+    expect(claimed(mem, 5)).toEqual([true, true, true, true, true])
+  })
+  it('\\fcolorbox: its two fills the box’s, the ground inside them the soul group’s', () => {
+    const boxes: Box[] = [[8, 0, 116.6, 694.6, 189.4, 710.4], PANEL, ...ONE_GROUND]
+    const fills = new Map(boxes.map((_, b): [number, number] => [b, b === 0 ? BLACK : b === 1 ? CYAN : YELLOW]))
+    const mem = located([ONE], boxed('fcolorbox'), boxes, fills, {
+      held: [0, 1, 2, 3, 4],
+      spans: [
+        ['0', { cmd: 'fcolorbox' }],
+        ['1', { cmd: 'hl' }],
+      ],
+    })
+    expect(mem.spanBoxes).toEqual([
+      ['0', { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], fill: CYAN, rule: [0.4, BLACK] }],
+      ['1', GROUND],
+    ])
+    expect(claimed(mem, 6)).toEqual([true, true, true, true, true, true])
+  })
+  it('a panel no box reading states (the call in no box group): no piece of the ground, left as it is', () => {
+    const boxes: Box[] = [PANEL, ...ONE_GROUND]
+    const fills = new Map(boxes.map((_, b): [number, number] => [b, b === 0 ? CYAN : YELLOW]))
+    const mem = located([ONE], hl('We read ', 'alpha words', ' here'), boxes, fills, { held: [0, 1, 2, 3] })
+    expect(mem.spanBoxes).toEqual([['0', GROUND]])
+    expect(claimed(mem, 5)).toEqual([false, true, true, true, true])
   })
 })
 

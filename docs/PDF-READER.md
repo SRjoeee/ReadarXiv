@@ -12773,7 +12773,7 @@ set it, over other translated words.
   round its translation. Claimed iff stated: no box is erased that is not drawn again (a cell's colour, a tcolorbox's ground, a
   page's background are never claimed). soul's ground is the one exception, below: there what is seen and not stated is
   erased, never left under translated words.
-- **soul's ground** (round fb10, 2026-12-15; `locate/group-boxes.ts` `groupGroundsOf`, `SOUL_GROUNDS`, from `geometry.ts`
+- **soul's ground** (round fb10, 2026-12-15; `locate/group-boxes.ts` `groupGroundsOf`, for the groups of `SOUL_TEXT`, from `geometry.ts`
   `groupBoxes` after `groupBoxesOf`, for a group of soul's `\hl`, `\ul`, `\st` whose box that reading did not state). A soul
   call soul sets itself is a group of its unit (§18.51), and soul paints its ground a syllable at a time (soul-ori.sty v3.1,
   `\SOUL@ulunderline`: before each syllable, leaders of a rule from `\SOUL@uldp` under the baseline to `\SOUL@ulht` over it,
@@ -12784,7 +12784,16 @@ set it, over other translated words.
   words. Its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its
   last there, filled in a known colour (opaque), no member's, thicker than a rule of the line's (a thin one is the group's line,
   §18.126, and the text's: soul's `\ul` and `\st`), across the line's extent and its ink's band, holding no glyph of the page
-  outside the group (the next group's ground, `\hl{a} \hl{b}`, is its own), not the page's background. **Stated** as a fill of
+  outside the group (the next group's ground, `\hl{a} \hl{b}`, is its own), not the page's background, and holding no other
+  such box of the line inside it: soul paints its rectangles side by side, never one over another, so a fill holding another
+  is a panel round the ground (a review's finding: `\colorbox{…}{\hl{…}}`'s panel was read as a piece, two colours, the panel
+  erased with the text and no decoration drawn). That panel is the box's: `groupBoxesOf` reads the ground of a soul group
+  inside a group's box (its fills between the glyph before that group's first and its last, holding no glyph outside it) as
+  the box's content, as it reads an element's paint there, so the box is stated and claimed as it was while the call was one
+  element, and the ground inside it is the soul group's to state; a ground that group's reading does not claim (one no reader
+  sees on the box's own colour) is claimed with the box, erased with the panel it stood on. Our compiles of `\colorbox`,
+  `\fcolorbox` and `\fbox` round an `\hl`, both pinned years: the box stated (the `\fcolorbox` and the `\fbox` newly: no
+  reading stated them while the call was one element) and the ground inside it stated. **Stated** as a fill of
   the group's box (`SpanAt.box`: `left` and `right` 0, no frame, `up` and `down` from the baseline, `pad` its room over and
   under the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last,
   of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece

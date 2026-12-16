@@ -86,7 +86,13 @@ type Rule = { b: number; r: Rect; level: boolean; t: number; colour: number }
  * its line's baseline) in stream order; `groups`, each group's letters (positions in `glyphs`: group-style.ts groupLettersOf);
  * `els`, each group's elements' glyphs (positions in `glyphs`), any depth inside it; `edges`, each group's characters at
  * either end its anchors are not (group-rules.ts groupEdgesOf); `pageOf`, what the reading reads of an A page (1-based);
- * `elPaint`, the boxes those elements own ([page, index]: an overbar, a fraction's bar), the group's as its elements are
+ * `elPaint`, the boxes those elements own ([page, index]: an overbar, a fraction's bar), the group's as its elements are;
+ * `souls`, the ids of the unit's soul groups (SOUL_TEXT), whose ground inside a group's box is the box's content as an element's
+ * paint is: the fills painted between the glyph before such a group's first and its last, holding no glyph outside it (the
+ * pieces groupGroundsOf reads: `\colorbox{…}{\hl{…}}`, whose `\hl` the reading took for an element before soul's calls were
+ * groups, its rectangles its paint), returned with the box (`inside`): the soul group's reading states and claims them where it
+ * reads its ground, and they are claimed with the box where it does not (a ground no reader sees on the box's own colour),
+ * erased with the box they stood on, never left where the box is drawn no more
  */
 export function groupBoxesOf(
   groups: ReadonlyMap<string, readonly number[]>,
@@ -95,8 +101,9 @@ export function groupBoxesOf(
   pageOf: (page: number) => BoxPage | null,
   els: ReadonlyMap<string, readonly number[]> = new Map(),
   elPaint: ReadonlyMap<string, readonly (readonly [number, number])[]> = new Map(),
-): [id: string, box: GroupBox, page: number, boxes: number[]][] {
-  const out: [string, GroupBox, number, number[]][] = []
+  souls: ReadonlySet<string> = new Set(),
+): [id: string, box: GroupBox, page: number, boxes: number[], inside: number[]][] {
+  const out: [string, GroupBox, number, number[], number[]][] = []
   const shown = (q: number) => /\S/.test(glyphs[q]?.u ?? '')
   // (a group whose glyphs are those of a group before it, read once: group-rules.ts distinctGroups)
   for (const [id, all] of distinctGroups(groups, glyphs, edges, els)) {
@@ -307,14 +314,48 @@ export function groupBoxesOf(
       Math.max(outer[0] - r[0], outer[1] - r[1], r[2] - outer[2], r[3] - outer[3]) > thin
     // (what an element of the group paints is the group's: drawn again with its element, no veto)
     const inner = new Set((elPaint.get(id) ?? []).filter(([p]) => p === g0.page).map(([, b]) => b))
+    // (and so is the ground of a soul group inside it: its fills between the glyph before its first and its last, holding no
+    // glyph outside that group)
+    const inside = new Set<number>()
+    for (const sid of souls) {
+      if (sid === id) continue
+      const [got] = distinctGroups(
+        new Map([[sid, groups.get(sid) ?? []]]),
+        glyphs,
+        edges,
+        new Map([[sid, els.get(sid) ?? []]]),
+      )
+      const sq = got ? [...got[1]].filter(shown) : []
+      if (!sq.length || !sq.every((q) => all.has(q) && glyphs[q]!.page === g0.page)) continue
+      const sj = new Set(sq.map((q) => glyphs[q]!.j))
+      const sF = Math.min(...sj),
+        sL = Math.max(...sj)
+      for (let b = sF > 0 ? pg.boxAt[sF - 1]! : 0; b < pg.boxAt[sL]!; b++) {
+        if (fillOf(b) === undefined) continue
+        const r = boxOf(b)
+        const other = pg.glyphs.some((g, j) => {
+          if (sj.has(j) || g.blank || g.unseen) return false
+          const mx = (g.ix0 + g.ix1) / 2,
+            my = (g.top + g.bottom) / 2
+          return mx > r[0] && mx < r[2] && my > r[1] && my < r[3]
+        })
+        if (!other) inside.add(b)
+      }
+    }
     let alone = true
     for (let b = round[0]; b < round[1] && alone; b++) {
-      if ((pg.kinds[b] as number) === -1 || claimed.includes(b) || inner.has(b)) continue
+      if ((pg.kinds[b] as number) === -1 || claimed.includes(b) || inner.has(b) || inside.has(b)) continue
       const r = boxOf(b)
       if (near2(r) && !ground(b, r) && !holdsOther(r)) alone = false
     }
     if (!alone) continue
-    out.push([id, box, g0.page, claimed.sort((a, b) => a - b)])
+    out.push([
+      id,
+      box,
+      g0.page,
+      claimed.sort((a, b) => a - b),
+      [...inside].filter((b) => !claimed.includes(b)).sort((a, b) => a - b),
+    ])
   }
   return out
 }
@@ -348,7 +389,10 @@ type GroundLine = {
  * - its pieces: on each line of the group's glyphs, the boxes painted between the glyph before its first there and its last
  *   there, filled in a known colour (locate.ts paintsOf: opaque), no member's, thicker than a rule of the line's (RULE_EM: a thin
  *   one is a line of the group's, group-rules.ts, and the text's), across the line's extent and its ink's band, holding no glyph
- *   of the page outside the group (the next group's own ground, `\hl{a}~\hl{b}`, stays its own), not the page's background;
+ *   of the page outside the group (the next group's own ground, `\hl{a}~\hl{b}`, stays its own), not the page's background,
+ *   and holding no other such box of the line inside it: soul paints its rectangles side by side, never one over another, so
+ *   such a box is a panel round the ground (`\colorbox{…}{\hl{…}}`, `\fcolorbox`'s), the box's (groupBoxesOf, which reads
+ *   the ground inside it as its content), neither claimed here nor read for the ground's colour or run;
  * - stated as a fill of the group's box (GroupBox: no side, no frame; up and down from the baseline, its room over and under
  *   the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last, of one
  *   colour, at one offset from the baseline on every line, the band holding the baseline; a reader sees it (some piece holding
@@ -421,7 +465,10 @@ export function groupGroundsOf(
         })
         if (!other) pieces.push({ b, r, colour: paint.colour })
       }
-      per.push({ l, P, pieces })
+      // (a box holding another of the line's inside it, within the PDF's rounding: no piece of soul's)
+      const inside = (o: Rect, i: Rect) =>
+        o[0] <= i[0] + SAME && o[1] <= i[1] + SAME && o[2] >= i[2] - SAME && o[3] >= i[3] - SAME
+      per.push({ l, P, pieces: pieces.filter((x) => !pieces.some((y) => y !== x && inside(x.r, y.r))) })
     }
     if (!readable) continue
     // ---- seen: some piece holding a glyph is a frame a reader sees; none, and nothing is claimed
