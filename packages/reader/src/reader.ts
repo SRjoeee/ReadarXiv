@@ -490,7 +490,7 @@ export function openReader(
   let firstPart: { catalog: string; part: Part } | null = null
   /** the first page's early tries (warmFirst): of a target and a catalog, done once the page is laid (its lay asks what it
    *  draws) */
-  let early = { target: '', catalog: '', done: false }
+  let early = { target: '', catalog: '', rows: 0, done: false }
   /** the faces' waves (the served ones, or a host engine's table's): widened once the original's reads are all in */
   let waves: import('./compose/faces.ts').Faces | null = null
   /** the documents' reads in flight (the original's, and the add-on's the composed document makes), each from its ask until its
@@ -1421,10 +1421,11 @@ export function openReader(
    * and the rows in as if they had ended, as the composer's own lay of a page waiting for rows reads them (endedView), and the
    * faces each try waits for loaded before the next, until one waits for none. The composer lays the page only once the
    * composed document has opened (its add-on's reads before it, a second at 4G), and asked its slices then: 30 to 40 slices of
-   * the CJK face on the samples, page 1's last wait. Once a target, a catalog and a part; never once the page is laid. Not
-   * before the reader's first sight (the session's gate: the first page drawn in a pane shown), whose reads it would share the
-   * line with: asked before it, 1706.03762's original first page came 0.11 s later at 4G. Its slices share the line as every
-   * wave does: WAVE_SLOTS at a time while a document reads
+   * the CJK face on the samples, page 1's last wait. Once a target, a catalog, a part and the rows in, tried anew as more rows
+   * come (a translation's stream; a prepared paper's rows are one object), the tries before let go; never once the page is
+   * laid. Not before the reader's first sight (the session's gate: the first page drawn in a pane shown), whose reads it would
+   * share the line with: asked before it, 1706.03762's original first page came 0.11 s later at 4G. Its slices share the line
+   * as every wave does: WAVE_SLOTS at a time while a document reads
    */
   function warmFirst() {
     const sv = served,
@@ -1433,8 +1434,8 @@ export function openReader(
     if (!sv || !typesetCode || !fp || closed || !s.panes.drawn || !translationShown(s)) return
     const target = targetOf(s)
     if (rowsTarget !== target || catalogOf()?.sha256 !== fp.catalog) return
-    if (early.target === target && early.catalog === fp.catalog) return
-    const e = { target, catalog: fp.catalog, done: false }
+    if (early.target === target && early.catalog === fp.catalog && (early.done || early.rows === rows.size)) return
+    const e = { target, catalog: fp.catalog, rows: rows.size, done: false }
     early = e
     const wanted = () => !closed && !e.done && early === e && served === sv
     const view: Rows = { get: (id) => rows.get(id), done: true, kept: (id) => keptIds.has(id) }
