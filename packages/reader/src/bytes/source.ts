@@ -346,8 +346,9 @@ export function rangeSource(o: SourceOptions): OriginalSource {
     heard()
     if (r.status >= 500 || r.status === 408 || r.status === 429) {
       void r.body?.cancel().catch(() => {})
-      // (busy for a time it names: our server's gateway, its visitor's file requests spent for the window, 503 with the wait)
-      const after = waitOf(r)
+      // (busy for a time it names: our server's gateway, its visitor's file requests spent for the window, 503 with the wait; a
+      // 503, 429 or 408 alone, another 5xx a failure whatever it names)
+      const after = r.status === 503 || r.status < 500 ? waitOf(r) : null
       if (after !== null) throw new Busy(r.status, after)
       throw new Error(`the server answered ${r.status}`)
     }

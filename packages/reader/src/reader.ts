@@ -1437,7 +1437,7 @@ export function openReader(
     if (early.target === target && early.catalog === fp.catalog && (early.done || early.rows === rows.size)) return
     const e = { target, catalog: fp.catalog, rows: rows.size, done: false }
     early = e
-    const wanted = () => !closed && !e.done && early === e && served === sv
+    const wanted = () => !closed && !e.done && early === e && served === sv && catalogOf()?.sha256 === e.catalog
     const view: Rows = { get: (id) => rows.get(id), done: true, kept: (id) => keptIds.has(id) }
     void typesetOf()
       .then((lay) => layAhead(lay, fp.part, view, (fs, w) => sv.faces.ready(fs, w), wanted))

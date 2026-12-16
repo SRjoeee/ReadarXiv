@@ -241,8 +241,14 @@ describe('the byte store and the ranged source', () => {
     expect(gone.map((e) => e.kind)).toEqual(['network'])
     // (busy for no time, for good: a Retry-After of 0 or a date gone waits for nothing, so it is no busy, and the range is
     // refused after RANGE_TRIES as on any other failure, never asked again without end)
-    for (const after of ['0', new Date(Date.now() - 60_000).toUTCString()]) {
-      const now = rangedServer(objects(), () => ({ kind: 'status', status: 503, after }))
+    // (and a 500 or 502 is a failure whatever it names: busy is a 503's, a 429's or a 408's)
+    for (const [status, after] of [
+      [503, '0'],
+      [503, new Date(Date.now() - 60_000).toUTCString()],
+      [500, '7'],
+      [502, '7'],
+    ] as const) {
+      const now = rangedServer(objects(), () => ({ kind: 'status', status, after }))
       const read4 = expect(own(now.fetch, { timers }).read(0, CHUNK)).rejects.toMatchObject({ kind: 'network' })
       for (let k = 0; k < 4; k++) {
         await flush()
