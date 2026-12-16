@@ -2304,12 +2304,12 @@ let paper: ArgPaper | null = null
 /** soul as the paper read loads it (soulOf): the commands the paper registers with it, which soul then sets otherwise than its
  *  own table says; null where the paper loads no soul. For the time a project is read, as `paper` */
 let soul: { registered: ReadonlySet<string> } | null = null
-/** each soul call's verdict (soulArgOf) by its source and its place in it, while the outermost call's judgement and the walk
- *  of its argument last (the walk's soul branch): a call inside an \\mbox of another's argument is met by each judgement above
- *  it (each walks its argument dry) and by the walk of the unit; judged at each meeting, a call at depth d was judged 2^(d-1)
- *  times; judged once, the judgements are one a call and each level's text is walked once by each judgement above it. Null
- *  outside such a walk */
-let soulVerdicts: Map<string, Map<string, { start: number; end: number } | null>> | null = null
+/** the judgement of a soul call's argument under way (soulArgOf's dry run of it, soulRead), and whether that run met a call
+ *  of soul's inside it, in an \\mbox of the argument too; null outside a judgement. soul cannot set a call inside another
+ *  (soul-ori.sty v3.1, compiled in both pinned years: "Reconstruction failed", a black square where the box stood, the inner
+ *  call's text never set), so the outer call stays one placeholder, and no call is judged inside another (judged at each
+ *  meeting, a call at depth d was judged 2^(d-1) times) */
+let soulJudged: { nested: boolean } | null = null
 /** the judgements of soul calls' arguments (soulRead) made while this module is loaded: a test holds them to one a call */
 let soulReads = 0
 export const soulReadCount = () => soulReads
@@ -7506,10 +7506,18 @@ function bibliographyCall(s: string, end: number, b: Builder, ctx: Ctx, endUnit:
   if (ctx.bbl) ctx.visit(ctx.bbl, [], b.inFloat)
   return e
 }
+/** whether a call of soul's `name` (SOUL_TEXT; not the paper's own) stands inside the argument a judgement is reading, noted
+ *  for that judgement (soulJudged): glued to what stands before it or not, starred or not */
+function soulInside(name: string): boolean {
+  if (!soulJudged || !soul || paper?.own.has(name)) return false
+  soulJudged.nested = true
+  return true
+}
 /** The argument of a call of soul's `name` (SOUL_TEXT), its command ending at `end`, where the walk reads the call as a text
  *  group: soul is loaded and the name is not the paper's, no star, outside a table's cell, the argument braced right after
  *  the command and within `to`, nothing glued after it (gluedAfter; before it is the walk's to read), set by soul itself
- *  (soulSets) and read so by the walk (soulRead). Null where the call stays one placeholder */
+ *  (soulSets) and read so by the walk (soulRead), which met no call of soul's inside it (soulJudged). Null where the call
+ *  stays one placeholder */
 function soulArgOf(
   s: string,
   name: string,
@@ -7519,25 +7527,25 @@ function soulArgOf(
   ctx: Ctx,
 ): { start: number; end: number } | null {
   if (!soul || paper?.own.has(name) || b.cellMode || s[end - 1] === '*') return null
-  const key = `${end}|${to}|${b.kind ?? ''}`
-  if (soulVerdicts?.get(s)?.has(key)) return soulVerdicts.get(s)!.get(key)!
   const arg = argsAfter(s, end, 1).args[0]
-  const got =
-    arg?.kind === 'req' &&
-    arg.start === skipSpaces(s, end) &&
-    arg.end <= to &&
-    !gluedAfter(s, arg.end) &&
-    soulSets(s, arg.start + 1, arg.end - 1) &&
-    soulRead(s, arg.start + 1, arg.end - 1, b, ctx)
+  const judged = { nested: false }
+  soulJudged = judged
+  try {
+    return arg?.kind === 'req' &&
+      arg.start === skipSpaces(s, end) &&
+      arg.end <= to &&
+      !gluedAfter(s, arg.end) &&
+      soulSets(s, arg.start + 1, arg.end - 1) &&
+      soulRead(s, arg.start + 1, arg.end - 1, b, ctx) &&
+      !judged.nested
       ? arg
       : null
-  // (the map of the source read again: the argument's own judgement may have begun it)
-  if (soulVerdicts) (soulVerdicts.get(s) ?? soulVerdicts.set(s, new Map()).get(s)!).set(key, got)
-  return got
+  } finally {
+    soulJudged = null
+  }
 }
 /** a soul call at `i` (its name `name` ending at `end`) read as a group of its unit where soulArgOf judges it one: its open
- *  stated soul's (`soul`, not enumerable: soulOpen), its argument walked, the end of the call returned; -1 where it is none.
- *  The outermost call's verdicts are kept until its argument is walked (soulVerdicts) */
+ *  stated soul's (`soul`, not enumerable: soulOpen), its argument walked, the end of the call returned; -1 where it is none */
 function soulCall(
   s: string,
   i: number,
@@ -7548,20 +7556,14 @@ function soulCall(
   ctx: Ctx,
   endText: () => void,
 ) {
-  const top = !soulVerdicts
-  if (top) soulVerdicts = new Map()
-  try {
-    const arg = soulArgOf(s, name, end, to, b, ctx)
-    if (!arg) return -1
-    endText()
-    const id = b.open(s.slice(i, arg.start + 1), i)
-    Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
-    walk(s, arg.start + 1, arg.end - 1, b, ctx)
-    b.close(id, '}', arg.end)
-    return arg.end
-  } finally {
-    if (top) soulVerdicts = null
-  }
+  const arg = soulArgOf(s, name, end, to, b, ctx)
+  if (!arg) return -1
+  endText()
+  const id = b.open(s.slice(i, arg.start + 1), i)
+  Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
+  walk(s, arg.start + 1, arg.end - 1, b, ctx)
+  b.close(id, '}', arg.end)
+  return arg.end
 }
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
@@ -8352,8 +8354,10 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // scan (marks.ts layoutMarking, patch). Not where the reading cannot tell its ground or line the group's (group-boxes.ts
     // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
     // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
-    // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before
-    const soulEnd = SOUL_TEXT.has(name) && !gluedBefore() ? soulCall(s, i, name, end, to, b, ctx, endText) : -1
+    // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before; and a call met
+    // inside the argument a judgement is reading (soulInside) is a placeholder that keeps the outer call one too
+    const soulEnd =
+      SOUL_TEXT.has(name) && !soulInside(name) && !gluedBefore() ? soulCall(s, i, name, end, to, b, ctx, endText) : -1
     if (soulEnd >= 0) {
       i = soulEnd
       continue

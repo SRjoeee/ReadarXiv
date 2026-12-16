@@ -7607,9 +7607,13 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   ends (`keepAddresses`: an e-mail or a web address, an ORCID; an entry's number), read off the dry reading's pieces as that
   pass reads them: such a placeholder is boxed with its marks in soul's argument, a box soul's lines never break where the
   paper's compile broke the address at its hyphens (a review's finding; inside an `\mbox` of the call the box is the paper's
-  and the call a group). A call inside another's `\mbox` is judged once however deep it stands, its verdict kept while the
-  outermost call's judgement and walk last (a review's finding: judged at every meeting, a call at depth d was judged
-  2^(d-1) times). And a call whose text holds no letter or digit, in a box or a face of it too, stays one element (a review's
+  and the call a group). A call that holds another call of soul's stays one element where the inner one stands in an `\mbox`
+  of it too, however deep in boxes and faces, glued to what stands before it or not (a review's finding, checked on a paper
+  of our own in both pinned years): soul cannot set it ("Reconstruction failed"), prints a black square where the box stood
+  and never sets the inner call's text, so a group of the outer call would hold words, or an element, the page does not
+  show. The dry reading of the outer call's argument says whether it met one, and no call is judged inside another (judged
+  at every meeting, a call at depth d was judged 2^(d-1) times). And a call whose text holds no letter or digit, in a box or
+  a face of it too, stays one element (a review's
   finding): marks alone (`\hl{??}`), a formula alone, a citation in an `\mbox` alone. The located ink finds a group's glyphs
   by its letters and digits (`groupLettersOf`), and a soul group's ground by its glyphs (§18.128): a group found nowhere
   states and claims nothing, and its ground would stay under the unit's translated words. An element in it is no promise of

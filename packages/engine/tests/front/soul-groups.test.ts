@@ -264,19 +264,43 @@ describe('where the call is no package’s or its decoration no group’s: one p
   })
 })
 
-describe('a soul call inside an \\mbox of another’s argument: each call’s argument judged once, however deep it stands', () => {
-  // each judgement walks its argument dry, and meets the calls inside it there, and the walk that reads the argument meets them
-  // again: judged at every meeting, a call at depth d was judged 2^(d-1) times (the reading's work doubling with each level)
+describe('a soul call inside another’s argument, in an \\mbox of it too: the outer call one placeholder, as before', () => {
+  // soul cannot set it (soul-ori.sty v3.1 in both pinned years, a paper of our own compiled): "Reconstruction failed", a black
+  // square where the box stood, the inner call's text never set. A group of the outer call would hold words, or an element,
+  // the page does not show. And a call judged at each meeting was judged 2^(d-1) times at depth d: none is judged inside another
   const nest = (d: number): string => (d === 0 ? 'core words' : `\\hl{a \\mbox{${nest(d - 1)}} b}`)
-  it('a count of the judgements at depths 1, 5, 10 and 20: one a call; the groups each depth makes, as before', () => {
-    for (const d of [1, 5, 10, 20]) {
-      const before = soulReadCount()
-      const u = group(`We read ${nest(d)} here.`, 'core words', '\\hl{')
-      expect([d, soulReadCount() - before]).toEqual([d, d])
-      expect(opens(u)).toEqual(Array.from({ length: d }, () => ['\\hl{', '\\mbox{']).flat())
+  it('whatever soul command the inner call is, however deep in boxes and faces it stands, glued or starred', () => {
+    for (const inner of [
+      '\\hl{beta words}',
+      '\\ul{beta words}',
+      '\\st{beta words}',
+      '\\textbf{\\hl{beta words}}',
+      '\\mbox{\\ul{beta words}}',
+      '\\sethlcolor{cyan}\\hl{beta words}',
+      'x\\hl{beta words}',
+      '\\hl*{beta words}',
+    ]) {
+      const call = `\\hl{alpha \\mbox{${inner}} here}`
+      element(`We read ${call} and more.`, call, 'alpha')
+      element(`We read ${call} and more.`, call, 'beta words')
     }
   })
-  it('the walk’s steps: each level’s text walked once by each judgement above it, at most d² times the first level’s', () => {
+  it('an inner call that is not soul’s (the paper defines the name): the outer call a group, the inner one the paper’s pair in its box', () => {
+    const body = 'We read \\hl{alpha \\mbox{\\ul{beta words}} here} and more.'
+    const u = group(body, 'alpha', '\\hl{', `${SOUL}\n\\renewcommand{\\ul}[1]{\\emph{#1}}`)
+    expect(opens(u)).toEqual(['\\hl{', '\\mbox{', '\\ul{'])
+  })
+  it('a count of the judgements at depths 1, 5, 10 and 20: the outermost call’s alone', () => {
+    for (const d of [2, 5, 10, 20]) {
+      const before = soulReadCount()
+      element(`We read ${nest(d)} here.`, nest(d), 'core words')
+      expect([d, soulReadCount() - before]).toEqual([d, 1])
+    }
+    const before = soulReadCount()
+    group(`We read ${nest(1)} here.`, 'a ', '\\hl{')
+    expect(soulReadCount() - before).toBe(1)
+  })
+  it('the walk’s steps: the argument walked by its one judgement and by the unit’s walk, whatever the depth', () => {
     const steps = (d: number) => {
       const before = walkStepCount()
       unitsOf(SOUL, `We read ${nest(d)} here.`)
@@ -284,6 +308,6 @@ describe('a soul call inside an \\mbox of another’s argument: each call’s ar
     }
     const none = steps(0),
       one = steps(1) - none
-    for (const d of [5, 10, 20]) expect([d, steps(d) - none <= d * d * one]).toEqual([d, true])
+    for (const d of [5, 10, 20]) expect([d, steps(d) - none <= d * one]).toEqual([d, true])
   })
 })
