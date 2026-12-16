@@ -79,12 +79,13 @@ class Busy extends Error {
  *  two of the windows our site's Worker caps a visitor's relay starts in (4 in any 33.6 s, readarxiv-web #307), a wait a reader
  *  is held to by time, never by a count of answers */
 export const BUSY_MAX_MS = 60_000
-/** the wait an answer's Retry-After names (seconds, or a date), BUSY_MAX_MS at most; null where it names none */
+/** the wait an answer's Retry-After names (seconds, or a date), BUSY_MAX_MS at most; null where it names none, or none to come
+ *  (0, a date gone): an answer that waits for nothing is no busy, it is a failure of the range's as any other */
 function waitOf(r: Response): number | null {
   const v = r.headers.get('retry-after')?.trim() ?? ''
   if (!v) return null
   const ms = /^\d+$/.test(v) ? Number(v) * 1000 : Date.parse(v) - Date.now()
-  return Number.isFinite(ms) ? Math.min(BUSY_MAX_MS, Math.max(0, ms)) : null
+  return Number.isFinite(ms) && ms > 0 ? Math.min(BUSY_MAX_MS, ms) : null
 }
 
 /** what every answer of a source is of: the object's length and its entity-tag (null: not known yet, or none answered) */

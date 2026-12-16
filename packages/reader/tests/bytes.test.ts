@@ -2,7 +2,15 @@ import { chunkDigests } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { composedSource } from '../src/bytes/composed.ts'
 import { type RangedLib, openRanged } from '../src/bytes/ranged.ts'
-import { BUSY_MAX_MS, RangeRefusal, rangeSource, readsCounted, STALL_MS } from '../src/bytes/source.ts'
+import {
+  BUSY_MAX_MS,
+  RANGE_TRIES,
+  RangeRefusal,
+  RETRY_MAX_MS,
+  rangeSource,
+  readsCounted,
+  STALL_MS,
+} from '../src/bytes/source.ts'
 import { CHUNK, CHUNKS_IN_FLIGHT, chunkStore } from '../src/bytes/store.ts'
 import { bytesOf, expectBytes, flush, manualTimers, rangedServer, type ServedObject } from './helpers/ranged-server.ts'
 
@@ -231,6 +239,18 @@ describe('the byte store and the ranged source', () => {
     await read3
     expect(always.asks.length).toBe(5)
     expect(gone.map((e) => e.kind)).toEqual(['network'])
+    // (busy for no time, for good: a Retry-After of 0 or a date gone waits for nothing, so it is no busy, and the range is
+    // refused after RANGE_TRIES as on any other failure, never asked again without end)
+    for (const after of ['0', new Date(Date.now() - 60_000).toUTCString()]) {
+      const now = rangedServer(objects(), () => ({ kind: 'status', status: 503, after }))
+      const read4 = expect(own(now.fetch, { timers }).read(0, CHUNK)).rejects.toMatchObject({ kind: 'network' })
+      for (let k = 0; k < 4; k++) {
+        await flush()
+        timers.advance(RETRY_MAX_MS)
+      }
+      await read4
+      expect(now.asks.length).toBe(RANGE_TRIES)
+    }
   })
   it("reads a first page's 8 chunks one after another through our relay's share (#307: 4 starts a visitor in any 33.6 s), no range failing", async () => {
     const timers = manualTimers()
