@@ -7009,7 +7009,8 @@ function pairsOf(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
  * paper's macro, a unit's end — and the call is one placeholder, as before. Its pieces read as the unit's own are once its walk
  * ends (Builder.flush: keepAddresses, an entry's keepNumbers): text those passes make a placeholder (an e-mail or a web address,
  * an ORCID, an entry's number) is no text of soul's scan but a piece the marking boxes with its marks, a box soul's lines never
- * break where the paper's compile broke the address: the call one placeholder, as before
+ * break where the paper's compile broke the address: the call one placeholder, as before. And its text holds a letter or digit,
+ * which its glyphs are found by
  */
 function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): boolean {
   soulReads++
@@ -7038,7 +7039,12 @@ function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): bo
   // (each open's kind, a box's or a face's, while it stands open; the box's pieces soul sets in its `\hbox`, whatever they are)
   const open: boolean[] = []
   let boxes = 0
+  // (whether its text holds a letter or digit, in a box or a face too: what the located ink finds a group's glyphs by
+  // (locate/group-style.ts groupLettersOf), and a soul group's ground by them. A call of marks alone, or of a formula alone,
+  // is found nowhere, and its ground would stay under the unit's translated words: one placeholder, as before)
+  let anchored = false
   for (const p of BIB_KINDS.has(outer.kind) ? keepNumbers(read) : read) {
+    if (p.t === 'text') anchored ||= /[\p{L}\p{N}]/u.test(UTF8_LAX.decode(latin1Bytes(p.s)))
     if (p.t === 'open') {
       const box = /^\\[mh]box\s*\{$/.test(p.src)
       if (!boxes && !box && !SOUL_FACES.has(/^\\([A-Za-z]+)\s*\{$/.exec(p.src)?.[1] ?? '')) return false
@@ -7053,7 +7059,7 @@ function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): bo
     )
       return false
   }
-  return true
+  return anchored
 }
 /** the ranges of the units PIPELINE 29 cut the text of an author block between two notes into (its walk whole, of kind
  *  author), walked in a shadow of the walk's context and builder, so that nothing it counts, numbers or reads (a call of the

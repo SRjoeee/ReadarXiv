@@ -190,6 +190,35 @@ describe('an address in the call’s text, which the unit’s reading makes a pl
   })
 })
 
+describe('a call whose text holds no letter or digit, which the located ink finds a group by: one placeholder, as before', () => {
+  // (a group's glyphs are found by its letters and digits (locate/group-style.ts groupLettersOf), and a soul group's ground by
+  // its glyphs: a group of marks alone is found nowhere, and its ground would stay under the unit's translated words)
+  it('marks alone, a formula alone, a tie alone, in a box or a face too', () => {
+    for (const call of [
+      '\\hl{!!!}',
+      '\\hl{??}',
+      '\\ul{---}',
+      '\\st{( )}',
+      '\\hl{$x+y$}',
+      '\\hl{~}',
+      '\\hl{\\mbox{!!}}',
+      '\\hl{\\textbf{?!}}',
+      '\\hl{[ \\mbox{$x$} ]}',
+    ]) {
+      const us = unitsOf(SOUL, `We read ${call} here.`)
+      const [u] = holding(us, 'We read')
+      expect([call, u?.pieces.some((p) => p.t === 'ph' && p.src === call), u && opens(u)]).toEqual([call, true, []])
+    }
+  })
+  it('one letter or one digit of its own text, in a box or a face too: a group', () => {
+    for (const call of ['\\hl{a!}', '\\hl{(7)}', '\\hl{\\mbox{b?}}', '\\hl{\\textbf{c}:}', '\\hl{$x$ d}', '\\hl{é}']) {
+      const us = unitsOf(SOUL, `We read ${call} here.`)
+      const [u] = holding(us, 'We read')
+      expect([call, u && opens(u).includes('\\hl{')]).toEqual([call, true])
+    }
+  })
+})
+
 describe('where the call is no package’s or its decoration no group’s: one placeholder, as before', () => {
   it('a paper’s own `\\st` (“such that”), `\\hl`: read as the paper’s macro, the same with soul loaded or not', () => {
     for (const [def, body] of [

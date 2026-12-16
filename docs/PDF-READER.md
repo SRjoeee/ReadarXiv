@@ -4623,7 +4623,7 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   call, one in a table's cell and one glued to a word stay one element. The asks (§18.80): a text TeX states keeps the word
   spaces of its line, a text set over two lines is none, and a caption's macro is asked as a paragraph's is. The main file
   (§19.6): among the files of a package that marks some of its documents as not the paper's, the marked ones stand aside.
-  Over the lab's 764 prepared papers the units of two move (2509.02920v1: 54 calls, 1,202 words read as text; one word of
+  Over the lab's 764 prepared papers the units of two move (2509.02920v1: 37 calls, 1,202 words read as text; one word of
   2608.29903v1), four captions of 1801.04381v4 go from unproven to laid, 455 stated texts of 82 papers gain their spaces, and
   the first compile's requests of 92 papers move. With it, and with no version of its own (the drawing reads every field as
   before, §18.3): a unit split by its displays that fits only below its floor is laid a run at a time, the cramped run alone
@@ -7609,11 +7609,17 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   paper's compile broke the address at its hyphens (a review's finding; inside an `\mbox` of the call the box is the paper's
   and the call a group). A call inside another's `\mbox` is judged once however deep it stands, its verdict kept while the
   outermost call's judgement and walk last (a review's finding: judged at every meeting, a call at depth d was judged
-  2^(d-1) times). Measured over the lab's 764 source papers: 63 load soul; 17 macros
+  2^(d-1) times). And a call whose text holds no letter or digit, in a box or a face of it too, stays one element (a review's
+  finding): marks alone (`\hl{??}`), a formula alone, a citation in an `\mbox` alone. The located ink finds a group's glyphs
+  by its letters and digits (`groupLettersOf`), and a soul group's ground by its glyphs (§18.128): a group found nowhere
+  states and claims nothing, and its ground would stay under the unit's translated words. An element in it is no promise of
+  an anchor: it is one only where the lines' phase states it drawn anew on one line, which the source's reading cannot know.
+  Measured over the lab's 764 source papers: 63 load soul; 17 macros
   of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
-  soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 55 are groups
-  (2509.02920v1's 54, 1,202 words, its ground white; 2608.29903v1's one). 74 stand in table cells (2201.11903v6's), and 62
-  are glued to a word or to another call (59 of them 2608.29903v1's). Before soul's `\mbox` was read whatever the paper
+  soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 38 are groups
+  (2509.02920v1's 37, 1,202 words, its ground white; 2608.29903v1's one). 17 more of 2509.02920v1's hold a citation in an
+  `\mbox` and no letter (`\hl{\mbox{\cite{…}}}`): elements, as before the round. 74 stand in table cells (2201.11903v6's),
+  and 62 are glued to a word or to another call (59 of them 2608.29903v1's). Before soul's `\mbox` was read whatever the paper
   defines, 36 of 2509.02920v1's calls stayed elements for its IEEEtran.cls. Of the 773 papers (the 764 and the display
   gate's nine), 29 define `\mbox`, every one by `\let\mbox\relax` in that hook, and none `\hbox`. The fixture
   `tests/fixtures/pdf/highlights/` holds one call of `\hl` itself in a paragraph, `\hl{lantern}`: a group since this round,
