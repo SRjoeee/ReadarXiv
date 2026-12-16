@@ -8226,76 +8226,90 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
   const acts = await page.evaluate(() => window.__h.readyCheck())
   state = await page.evaluate(() => window.__h.readyState())
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-  // (a drag across the opening's span and its copy, as a reader's mouse and Ctrl+C make them)
-  acts.drag = null
-  const span = await page.evaluate(() => window.__h.readySpan())
-  if (span) acts.drag = false
-  if (span?.from != null && span.to > span.from) {
-    await page.mouse.move(span.from, span.y)
-    await page.mouse.down()
-    await page.mouse.move(span.to, span.y, { steps: 4 })
-    await page.mouse.up()
-    // (the copy the keyboard's own, and what it puts on the clipboard: PDF.js's text layer writes its own text there and stops
-    // the event (TextLayerBuilder's copy), so the event is met first, on the window, and its writing read; where nothing
-    // writes, the browser copies the selection)
-    await page.evaluate(() => {
-      window.__h.readyCopied = null
-      addEventListener(
-        'copy',
-        (e) => {
-          window.__h.readyCopied = String(document.getSelection())
-          const d = e.clipboardData,
-            set = d?.setData.bind(d)
-          if (d && set)
-            d.setData = (type, text) => {
-              if (type === 'text/plain') window.__h.readyCopied = text
-              set(type, text)
-            }
-        },
-        { capture: true, once: true },
-      )
-    })
-    // (the browser's copy command with the key: a headless browser's key alone runs no editing command)
-    const key = { key: 'c', code: 'KeyC', windowsVirtualKeyCode: 67, modifiers: process.platform === 'darwin' ? 4 : 2 }
-    if (cdp) {
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, commands: ['copy'] })
-      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
-    } else await page.keyboard.press('ControlOrMeta+c')
-    const copied = await page.evaluate(() => {
-      document.getSelection()?.removeAllRanges()
-      return window.__h.readyCopied
-    })
-    const own = span.text.replace(/\s+/g, ''),
-      c = (copied ?? '').replace(/\s+/g, '')
-    // (the copy holds the span's text: a stretch of two of its characters, wherever the drag began in it)
-    acts.drag = [...own].some((_, k) => k + 2 <= own.length && c.includes(own.slice(k, k + 2)))
+  // (the acts at 1x, the rate set back after them whatever they meet: a check that throws leaves no later jump at 1x)
+  try {
+    // (a drag across the opening's span and its copy, as a reader's mouse and Ctrl+C make them)
+    acts.drag = null
+    const span = await page.evaluate(() => window.__h.readySpan())
+    if (span) acts.drag = false
+    if (span?.from != null && span.to > span.from) {
+      await page.mouse.move(span.from, span.y)
+      await page.mouse.down()
+      await page.mouse.move(span.to, span.y, { steps: 4 })
+      await page.mouse.up()
+      // (the copy the keyboard's own, and what it puts on the clipboard: PDF.js's text layer writes its own text there and stops
+      // the event (TextLayerBuilder's copy), so the event is met first, on the window, and its writing read; where nothing
+      // writes, the browser copies the selection)
+      await page.evaluate(() => {
+        window.__h.readyCopied = null
+        window.__h.readyCopy = null
+        addEventListener(
+          'copy',
+          (e) => {
+            // (the event kept: whether its default, the browser's copy of the selection, was let run is read once it is over)
+            window.__h.readyCopy = { e, selection: String(document.getSelection()) }
+            const d = e.clipboardData,
+              set = d?.setData.bind(d)
+            if (d && set)
+              d.setData = (type, text) => {
+                if (type === 'text/plain') window.__h.readyCopied = text
+                set(type, text)
+              }
+          },
+          { capture: true, once: true },
+        )
+      })
+      // (the browser's copy command with the key: a headless browser's key alone runs no editing command)
+      const key = {
+        key: 'c',
+        code: 'KeyC',
+        windowsVirtualKeyCode: 67,
+        modifiers: process.platform === 'darwin' ? 4 : 2,
+      }
+      if (cdp) {
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, commands: ['copy'] })
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+      } else await page.keyboard.press('ControlOrMeta+c')
+      // (what the copy put on the clipboard: what a handler wrote, else the selection where the browser's own copy ran (the event
+      // not cancelled); a cancelled copy that wrote nothing put nothing there)
+      const copied = await page.evaluate(() => {
+        document.getSelection()?.removeAllRanges()
+        const c = window.__h.readyCopy
+        return window.__h.readyCopied ?? (c && !c.e.defaultPrevented ? c.selection : null)
+      })
+      const own = span.text.replace(/\s+/g, ''),
+        c = (copied ?? '').replace(/\s+/g, '')
+      // (the copy holds the span's text: a stretch of two of its characters, wherever the drag began in it)
+      acts.drag = [...own].some((_, k) => k + 2 <= own.length && c.includes(own.slice(k, k + 2)))
+    }
+    // (the accessibility tree under the page's text layer: its static texts read in order hold the opening; another browser than
+    // Chromium has no CDP to read it with: unsupported, said so)
+    acts.ax = cdp ? null : 'unsupported'
+    if (cdp && state?.target) {
+      await page.evaluate((n) => {
+        const tl = window.__h.panes.right.page(n)?.querySelector('.axt-over > .textLayer')
+        if (tl) tl.dataset.axtReadyProbe = String(n)
+      }, n)
+      await cdp.send('Accessibility.enable')
+      const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
+      const { nodeId } = await cdp.send('DOM.querySelector', {
+        nodeId: root.nodeId,
+        selector: `[data-axt-ready-probe="${n}"]`,
+      })
+      if (nodeId) {
+        const { nodes } = await cdp.send('Accessibility.queryAXTree', { nodeId, role: 'StaticText' })
+        const text = nodes
+          .filter((x) => !x.ignored)
+          .map((x) => x.name?.value ?? '')
+          .join('')
+          .replace(/\s+/g, '')
+        acts.ax = text.includes(state.target.opening)
+      } else acts.ax = false
+      await cdp.send('Accessibility.disable')
+    }
+  } finally {
+    if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
   }
-  // (the accessibility tree under the page's text layer: its static texts read in order hold the opening; another browser than
-  // Chromium has no CDP to read it with: unsupported, said so)
-  acts.ax = cdp ? null : 'unsupported'
-  if (cdp && state?.target) {
-    await page.evaluate((n) => {
-      const tl = window.__h.panes.right.page(n)?.querySelector('.axt-over > .textLayer')
-      if (tl) tl.dataset.axtReadyProbe = String(n)
-    }, n)
-    await cdp.send('Accessibility.enable')
-    const { root } = await cdp.send('DOM.getDocument', { depth: 0 })
-    const { nodeId } = await cdp.send('DOM.querySelector', {
-      nodeId: root.nodeId,
-      selector: `[data-axt-ready-probe="${n}"]`,
-    })
-    if (nodeId) {
-      const { nodes } = await cdp.send('Accessibility.queryAXTree', { nodeId, role: 'StaticText' })
-      const text = nodes
-        .filter((x) => !x.ignored)
-        .map((x) => x.name?.value ?? '')
-        .join('')
-        .replace(/\s+/g, '')
-      acts.ax = text.includes(state.target.opening)
-    } else acts.ax = false
-    await cdp.send('Accessibility.disable')
-  }
-  if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
   // (the links' moment: the first count the watch saw of every anchor the page's link layer is to give)
   const counts = state?.linkCounts ?? []
   const last = counts.at(-1)?.[1] ?? 0

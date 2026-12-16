@@ -51,6 +51,11 @@ const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10)
 const asks = (r, w) =>
   w === 'links' ? !!r.links : w === 'left' ? r.leftBefore === false || (r.leftBefore == null && !!r.got?.left) : true
 const failed = (r, w) => r.failures.some((f) => f.startsWith(`${w} `))
+/** the moments read in the page's text layer: their time stands only where the acts ran on that same layer */
+const IN_LAYER = ['find', 'select', 'reader']
+/** whether row `r`'s time of moment `w` was held to the browser on the layer it was read in (a redrawn page's was not: its
+ *  acts met a later drawing's layer; counted apart as `redrawn`) */
+const verified = (r, w) => !(IN_LAYER.includes(w) && r.acts?.same === false)
 const groupKey = (r) => `${r.rate}x ${r.cache} ${r.kind}`
 
 /** each moment by group: median, p95, failure rate, the share in view */
@@ -70,7 +75,7 @@ function sum(rows) {
     out[k] = { pages: rs.length, redrawn: rs.filter((r) => r.acts?.same === false).length }
     for (const w of [...WHAT, ...STAGES]) {
       const asked = rs.filter((r) => asks(r, w))
-      const ms = asked.filter((r) => r.got?.[w] && !failed(r, w)).map((r) => r.got[w].ms)
+      const ms = asked.filter((r) => r.got?.[w] && !failed(r, w) && verified(r, w)).map((r) => r.got[w].ms)
       const inView = asked.filter((r) => r.got?.[w]).map((r) => r.got[w].inView)
       out[k][w] = {
         n: asked.length,
@@ -117,6 +122,7 @@ function pair(aRuns, bRuns) {
       if (!o) continue
       for (const w of [...WHAT, ...STAGES]) {
         if (!asks(a, w) || !a.got?.[w] || !o.got?.[w] || failed(a, w) || failed(o, w)) continue
+        if (!verified(a, w) || !verified(o, w)) continue
         const g = `${a.rate}x ${a.cache}`
         diffs[g] ??= {}
         diffs[g][w] ??= []
@@ -131,7 +137,8 @@ function pair(aRuns, bRuns) {
       // (a bootstrap of the median's 95% interval, a seeded generator: the same lines read the same)
       let seed = 1
       const rand = () => {
-        seed = (seed * 1103515245 + 12345) % 2 ** 31
+        // (exact in 32 bits: the product's low bits, then mod 2^31; a float product past 2^53 drops them)
+        seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff
         return seed / 2 ** 31
       }
       const meds = []

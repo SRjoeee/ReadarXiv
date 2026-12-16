@@ -483,7 +483,9 @@ const h = {
     h.composer = composer
     h.classes = o.classes ?? null
     composer.on('laid', (e) => h.marks.push({ what: 'laid', at: performance.now() - h.t0, page: e.n, on: !!e.page }))
-    panes.right.on('shown', (e) => {
+    // (one listener a pane: a layer laid again in the same page (the readiness check's warm pass) adds none of its own)
+    h.shownOff?.()
+    h.shownOff = panes.right.on('shown', (e) => {
       // (the commit's style and layout: the swap's own task, its layout forced here, in the same task)
       const t = performance.now()
       const slot = panes.right.page(e.n)
@@ -1822,6 +1824,8 @@ const h = {
   probe: () => h.panes?.probe() ?? null,
   /** the readiness watch of the right's page n, laid (`ready`, `readyCheck`), begun by `readyWatch` */
   watch: null as ReadyWatch | null,
+  /** the right pane's `shown` listener of the last layer laid (h.layer), let go when another is laid */
+  shownOff: null as null | (() => void),
   /**
    * The readiness watch of the right's page n, from now (or from `t0`, a performance.now() of the page's ask): the first
    * moment each of what a reader does with the laid page holds, in ms from the ask, read on every change under the right pane
@@ -1937,7 +1941,12 @@ const h = {
       queued = false,
       stopped = false
     // (the left's page n drawn and held before the ask: no drawing of it is asked, so none is waited for)
-    const leftBefore = ((h.panes as Panes).pageElement('left', n)?.querySelector('canvas')?.width ?? 0) > 0
+    const lv = (h.panes as Panes).leftViewer.getPageView(n - 1) as
+      | { canvas?: HTMLCanvasElement | null; renderingState?: number }
+      | undefined
+    // (its drawing finished, as panes.ts's left.canvas reads it: PDF.js's RenderingStates.FINISHED, 3; a canvas being drawn
+    // is no drawing yet)
+    const leftBefore = lv?.renderingState === 3 && (lv.canvas?.width ?? 0) > 0
     const watch: ReadyWatch = {
       n,
       t0,
