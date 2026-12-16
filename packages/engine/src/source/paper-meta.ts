@@ -94,10 +94,55 @@ export function analyze(fsys: Fsys): PaperMeta {
   const withClass = tex.filter((f) => /\\document(class|style)\b/.test(bodies[f]!))
   if (!meta.main || !files.includes(meta.main)) {
     meta.mainGuessed = true
-    // A document: a file that begins one, whose class is no part's (subfiles) or picture's (standalone: a figure's own file)
-    const documentOf = (f: string) =>
-      /\\begin\s*\{document\}/.test(bodies[f]!) &&
-      !/\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*(standalone|subfiles)\s*\}/.test(bodies[f]!)
+    // the files a file names by \input, \include or \subfile, or import.sty's {dir}{file}, by the name the package holds it
+    // under (\subfile{./chapters/ch1}: chapters/ch1.tex, a subfile's own \documentclass and all)
+    const namesKept = new Map<string, string[]>()
+    const namesOf = (f: string) => {
+      const kept = namesKept.get(f)
+      if (kept) return kept
+      const names = [
+        ...bodies[f]!.matchAll(
+          // (latex.ltx's \input and \include, subfiles.sty's \subfile; import.sty's \import, \subimport, \inputfrom,
+          // \includefrom, \subinputfrom and \subincludefrom)
+          /\\(input|include|subfile|(?:sub)?(?:import|inputfrom|includefrom))\s*\*?\s*\{([^}]+)\}(?:\s*\{([^}]+)\})?/g, // latex.ltx, subfiles.sty, import.sty
+        ),
+      ].map((m) =>
+        // (the three that name the file alone, latex.ltx's and subfiles.sty's; import.sty's name its directory first)
+        normalizePath(
+          /^(input|include|subfile)$/.test(m[1]!) || m[3] === undefined
+            ? m[2]!.trim()
+            : `${m[2]!.trim()}/${m[3].trim()}`,
+        ),
+      )
+      namesKept.set(f, names)
+      return names
+    }
+    // (a class of a part, subfiles, or of a picture, standalone: a figure's own file; their packages drop the file's
+    // preamble and its \begin{document} where a document reads it)
+    const partOrPicture = (f: string) =>
+      /\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*(standalone|subfiles)\s*\}/.test(bodies[f]!)
+    // A document: a file whose class is no part's or picture's, and whose document begins in it or in a file it reads, by
+    // the names above, followed file to file within the package (each file once, so a cycle of inputs ends), a part's or a
+    // picture's file beginning none of it (a stub of a class alone that reads nothing that begins one stays no document)
+    const verdicts = new Map<string, boolean>()
+    const documentOf = (f: string) => {
+      let verdict = verdicts.get(f)
+      if (verdict !== undefined) return verdict
+      verdict = false
+      const seen = new Set([f])
+      const next = partOrPicture(f) ? [] : [f]
+      for (let g = next.pop(); g !== undefined && !verdict; g = next.pop()) {
+        verdict = /\\begin\s*\{document\}/.test(bodies[g]!)
+        for (const n of namesOf(g))
+          for (const h of [n, `${n}.tex`])
+            if (Object.hasOwn(bodies, h) && !seen.has(h) && !partOrPicture(h)) {
+              seen.add(h)
+              next.push(h)
+            }
+      }
+      verdicts.set(f, verdict)
+      return verdict
+    }
     // (a file marked `%auto-ignore` in one of its first ten lines, as written, is none of AutoTeX's files: no source, no
     // candidate, and what it names no part, as AutoTeX never reads it, arXiv::FileGuess, distribution arXiv-1.01, sub
     // guess_file_type; set aside only where a document stands unmarked, so a package whose every document is marked is read
@@ -109,20 +154,9 @@ export function analyze(fsys: Fsys): PaperMeta {
     const marked = new Set(withClass.filter(ignored))
     const aside = withClass.some((f) => documentOf(f) && !marked.has(f)) ? marked : new Set<string>()
     const included = new Set<string>()
-    // a part is no main: each file named by \input, \include or \subfile, or import.sty's {dir}{file}, by the name the
-    // package holds it under (\subfile{./chapters/ch1}: chapters/ch1.tex, a subfile's own \documentclass and all)
+    // a part is no main: each file another names (above)
     for (const f of tex.filter((f) => !aside.has(f)))
-      for (const m of bodies[f]!.matchAll(
-        // (latex.ltx's \input and \include, subfiles.sty's \subfile; import.sty's \import, \subimport, \inputfrom, \includefrom,
-        // \subinputfrom and \subincludefrom)
-        /\\(input|include|subfile|(?:sub)?(?:import|inputfrom|includefrom))\s*\*?\s*\{([^}]+)\}(?:\s*\{([^}]+)\})?/g, // latex.ltx, subfiles.sty, import.sty
-      )) {
-        // (the three that name the file alone, latex.ltx's and subfiles.sty's; import.sty's name its directory first)
-        const n = normalizePath(
-          /^(input|include|subfile)$/.test(m[1]!) || m[3] === undefined
-            ? m[2]!.trim()
-            : `${m[2]!.trim()}/${m[3].trim()}`,
-        )
+      for (const n of namesOf(f)) {
         included.add(n)
         included.add(`${n}.tex`)
       }

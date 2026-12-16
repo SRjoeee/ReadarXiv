@@ -40,7 +40,9 @@ const outcome = (f: () => unknown) => {
     return { error: String((e as { message?: unknown })?.message ?? e) }
   }
 }
-/** a document, as the module reads one: a file that begins one, whose class is no part's (subfiles) or picture's (standalone) */
+/** a document, as the module reads one where a file reads none that begins it (no seeded text does: the module's following
+ *  of a file's reads is held by packages/engine/tests/front/paper-meta.test.ts): a file that begins one, whose class is no
+ *  part's (subfiles) or picture's (standalone) */
 const documentOf = (text = '') =>
   /\\begin\s*\{document\}/.test(text) && !/\\documentclass\s*(?:\[[^\]]*\])?\s*\{\s*(standalone|subfiles)\s*\}/.test(text)
 const same = (files: Record<string, string>, label: string) => {

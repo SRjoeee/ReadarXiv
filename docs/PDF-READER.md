@@ -13447,8 +13447,10 @@ own), each part carrying its pages' cell rules (`rules`).
   judging them; 18's rule refused it outright, 39 rows), `stats.toplevels` { files, pages }. The count is 00README's
   where the package has one (00README.json's toplevel sources, a legacy 00README's `toplevelfile` lines, standing even
   where its main file is missing from the package); with none it is guessed (`packages/engine/src/source/paper-meta.ts`
-  `analyze`, PIPELINE 25): every `\documentclass` or `\documentstyle` file no other file includes that begins a document
-  and whose class is not `standalone` (a figure's own file) or `subfiles` (a part); a letter counts. arXiv's AutoTeX
+  `analyze`, PIPELINE 25): every `\documentclass` or `\documentstyle` file no other file includes whose class is not
+  `standalone` (a figure's own file) or `subfiles` (a part) and whose document begins in it or in a file it reads (by the
+  names that make a file a part, `\input`, `\include`, `\subfile` and import.sty's, followed file to file within the package,
+  each file once, a figure's own file or a part beginning none of it); a letter counts. arXiv's AutoTeX
   compiles each and joins them, in the order of their paths as observed on one paper (1008.0072v1), which is the order its
   code gives files of one priority (their names in byte order). Of AutoTeX's rule, what its public code makes certain is
   read (round fb7, 2026-12-12; the distribution `TeX-AutoTeX` v0.906.0 on CPAN, the module `TeX::AutoTeX::Process`, its
@@ -13463,7 +13465,11 @@ own), each part carrying its pages' cell rules (`rules`).
   source of several documents, that one; either way a preferred name or a longer body among the files left out (a
   figure's own file, a stub of a class alone, in the root or below it) notwithstanding (round fb10: before it, a root's
   one document beside a standalone figure named `fig/main.tex` or a stub `main.tex` of a class alone gave the figure or
-  the stub, and a marked paper beside either was set aside for it; over the lab's 842 sources no reading moves). Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
+  the stub, and a marked paper beside either was set aside for it; over the lab's 842 sources no reading moves; its fix
+  round, a review's finding: a document read in the candidate's own file alone made a `main.tex` that names the class and
+  `\input`s the file that begins the document no document, so a self-contained supplement in the root, or a complete draft
+  marked `%auto-ignore`, took its place; the document is now followed into the files a candidate reads, and over the same
+  842 sources no reading moves against the round's head or the one before it). Over the lab's 842 sources the reading moves on six papers, each nearer arXiv's PDF:
   1801.04381v4 (no 00README; the root's paper `main-stripped.tex` and a conference kit's sample paper in a subdirectory,
   which the guess took, its path first: 4 pages of the kit's text where arXiv's PDF has the paper's 14, 2 of its 91 source
   units located (a heading both share, "Introduction", among them), the paper prepared with nothing of its own translated; now 14 pages, 253 of
