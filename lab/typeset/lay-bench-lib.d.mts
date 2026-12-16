@@ -32,3 +32,4 @@ export declare function topOfProfile(
   root?: string,
   locate?: (url: string, line: number) => string | null,
 ): { all: number; rows: { key: string; self: number; total: number; share: number }[] }
+export declare function sharesOfProfile(profile: CpuProfile, names: readonly string[]): Map<string, number>

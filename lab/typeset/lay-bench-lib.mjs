@@ -160,3 +160,27 @@ export function topOfProfile(profile, n = 20, root = '', locate = () => null) {
     .map(([key, ms]) => ({ key, self: ms, total: total.get(key) ?? ms, share: all ? ms / all : 0 }))
   return { all, rows }
 }
+
+/**
+ * The time of the samples of a V8 CPU profile with a function of each name on their stack (any file, a name on the stack more
+ * than once counted once), in ms: a function's share of the time, its callees in it
+ */
+export function sharesOfProfile(profile, names) {
+  const byId = new Map(profile.nodes.map((x) => [x.id, x]))
+  const parent = new Map()
+  for (const x of profile.nodes) for (const c of x.children ?? []) parent.set(c, x.id)
+  const out = new Map(names.map((n) => [n, 0]))
+  const { samples, timeDeltas } = profile
+  for (let i = 0; i < samples.length; i++) {
+    const dt = (timeDeltas[i + 1] ?? 0) / 1000
+    const seen = new Set()
+    for (let id = samples[i]; id !== undefined; id = parent.get(id)) {
+      const name = byId.get(id).callFrame.functionName
+      if (out.has(name) && !seen.has(name)) {
+        seen.add(name)
+        out.set(name, out.get(name) + dt)
+      }
+    }
+  }
+  return out
+}

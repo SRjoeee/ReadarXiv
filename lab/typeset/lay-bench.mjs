@@ -18,10 +18,14 @@
 // spreads added (the speed check's rule, lab/release-check/perf.mjs); and paired, each ABBA half's head total against its base's,
 // the median and range of those changes (a drift of a busy machine moves both rounds of a pair alike).
 // Options:
-//   --counts             the calls of one lay of every page by the head arm: Metrics.advance, .ink, .holds, .ready, and the
-//                        breaker's breakLines (counted in a temporary copy of the head's sources, one line added to break.ts)
+//   --counts             the calls of one lay of every page by the head arm: Metrics.advance, .ink, .holds, .ready, the
+//                        breaker's breakLines, and layoutAt by the fill context it runs in, with the lays a fill could reuse
+//                        (fillCounts) (counted in a temporary copy of the head's sources: one line added to break.ts, and
+//                        layoutAt, fillLeadsOf and fillPage each called through a function that counts)
 //   --profile=<file>     a V8 CPU profile of the head arm's timed rounds alone (node:inspector, the warm-up and the loading
-//                        outside it), written to <file>, and its 20 functions of the most self time printed
+//                        outside it), written to <file>, its 20 functions of the most self time printed, and the share of
+//                        layPage's time each of --functions=<a,b> (default fillLeadsOf,fillPage) has on its stack;
+//                        --profile-arm=base profiles the base arm instead
 //   --save=<file>        each page's digest written (JSON: pair -> page -> sha256 of its bytes)
 //   --against=<file>     the head arm's digests compared with a saved file's, page by page (another tree's, another day's)
 //   --time=0             no timing: the comparisons and the counts alone
@@ -33,9 +37,61 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, sy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, pairedChange, roundOf, shortOf, topOfProfile } from './lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, pairedChange, roundOf, sharesOfProfile, shortOf, topOfProfile } from './lay-bench-lib.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
+/**
+ * The fill's lays, counted by the counting copy: each layoutAt call by the innermost fill context it runs in (fillLeadsOf,
+ * fillPage, else none), its time, and against the same unit's (tokens') previous lay in that context's call: whether the state
+ * moved only its leading (`lead`, `leads`), whether every line stands on a slot as wide as the previous lay's line of its
+ * index (x0, x1, block, page, centring: walk.ts sameAcross's measure), and whether the lines hold the same items (the
+ * breaks). The three together are the lays fit/walk.ts's floor serves by moving the lines (floorOf, asFloor, moved): the share
+ * a fill could reuse so
+ */
+function fillCounts() {
+  const by = new Map()
+  const ctxOf = (name) => {
+    if (!by.has(name)) by.set(name, { calls: 0, ms: 0, again: 0, onlyLead: 0, sameSlots: 0, reusable: 0, reusableMs: 0 })
+    return by.get(name)
+  }
+  const stripLead = ({ lead: _l, leads: _ls, ...rest }) => JSON.stringify(rest)
+  const slotsOf = (l) => l.lines.map((x) => [x.x0, x.x1, x.block, x.page, x.centred].join(',')).join(';')
+  const breaksOf = (l) =>
+    `${l.clipped ? 'clipped ' : ''}${l.lines.map((x) => x.items.map((it) => `${it.t.s ?? (it.t.crop ? '#crop' : it.t.space ? ' ' : '#')}${it.cut ? '~' : ''}`).join('\u0001')).join('\n')}`
+  return {
+    by,
+    within(name, run) {
+      this.stack.push({ name, last: new Map() })
+      try {
+        return run()
+      } finally {
+        this.stack.pop()
+      }
+    },
+    layoutAt(run, [tokens, , , , st]) {
+      const t0 = performance.now()
+      const l = run()
+      const ms = performance.now() - t0
+      const frame = this.stack.at(-1)
+      const c = ctxOf(frame?.name ?? 'none')
+      c.calls++
+      c.ms += ms
+      if (!frame) return l
+      const prev = frame.last.get(tokens)
+      frame.last.set(tokens, { st, l })
+      if (!prev) return l
+      c.again++
+      if (stripLead(prev.st) !== stripLead(st)) return l
+      c.onlyLead++
+      if (slotsOf(prev.l) !== slotsOf(l) || prev.l.lines.length !== l.lines.length) return l
+      c.sameSlots++
+      if (breaksOf(prev.l) !== breaksOf(l)) return l
+      c.reusable++
+      c.reusableMs += ms
+      return l
+    },
+  }
+}
 const DEFAULT_PAIRS = ['2608.08481v1-zh', '2610.21491v1-zh', '2610.37818v1-zh', '2610.20808v1-zh', '2602.23285v2-ja', '2608.16117v1-de']
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? null
 const flag = (n) => process.argv.includes(`--${n}`)
@@ -99,23 +155,37 @@ if (BASE) {
   linkModules(d)
   arms.base = await armOf(d, 'base')
 }
-// (the counting copy: one line at the head of breakLines' body; a tree where that line cannot be placed says so)
+// (the counting copy: one line at the head of breakLines' body; layoutAt, fillLeadsOf and fillPage each renamed and called
+// through a function of the same name that tells the bench (fill contexts, the lays they ask). A tree where one cannot be
+// placed says so, and that count is not made)
 let counted = null
-const COUNT = { breaks: 0 }
+const COUNT = { breaks: 0, stack: [], ...fillCounts() }
+/** a source's declaration of `name` renamed `<name>__lb`, a function of that name appended that calls it through `wrap` */
+const wrapFunction = (file, name, wrap) => {
+  const src = readFileSync(file, 'utf8')
+  const m = new RegExp(`^(export )?function ${name}\\(`, 'm').exec(src)
+  if (!m) return console.log(`lay-bench: ${name} not found in ${file.split('/src/')[1]}: its count is not made`)
+  const renamed = `${src.slice(0, m.index)}${m[1] ?? ''}function ${name}__lb(${src.slice(m.index + m[0].length)}`
+  writeFileSync(file, `${renamed}\n${m[1] ?? ''}function ${name}(...a) { return ${wrap(`${name}__lb`)} }\n`)
+}
 if (flag('counts')) {
   const d = tempTree('counts')
   cpSync(join(ROOT, 'packages/typeset/src'), join(d, 'packages/typeset/src'), { recursive: true })
   cpSync(join(ROOT, 'packages/typeset/package.json'), join(d, 'packages/typeset/package.json'))
   linkModules(d)
-  const f = join(d, 'packages/typeset/src/breaker/break.ts')
-  const src = readFileSync(f, 'utf8')
-  const at = src.indexOf('function breakLines(')
-  const body = at < 0 ? -1 : src.indexOf('): Broken {\n', at)
+  const src = (f) => join(d, 'packages/typeset/src', f)
+  const f = src('breaker/break.ts')
+  const text = readFileSync(f, 'utf8')
+  const at = text.indexOf('function breakLines(')
+  const body = at < 0 ? -1 : text.indexOf('): Broken {\n', at)
   if (body < 0) console.log('lay-bench: breakLines not found in break.ts: its calls are not counted')
   else {
     const cut = body + '): Broken {\n'.length
-    writeFileSync(f, `${src.slice(0, cut)}  ;(globalThis.__layBench ??= { breaks: 0 }).breaks++\n${src.slice(cut)}`)
+    writeFileSync(f, `${text.slice(0, cut)}  ;globalThis.__layBench.breaks++\n${text.slice(cut)}`)
   }
+  wrapFunction(src('fit/at.ts'), 'layoutAt', (g) => `globalThis.__layBench.layoutAt(() => ${g}(...a), a)`)
+  wrapFunction(src('shared/fill-leads.ts'), 'fillLeadsOf', (g) => `globalThis.__layBench.within('fillLeadsOf', () => ${g}(...a))`)
+  wrapFunction(src('shared/fill-page.ts'), 'fillPage', (g) => `globalThis.__layBench.within('fillPage', () => ${g}(...a))`)
   counted = await armOf(d, 'counts')
   globalThis.__layBench = COUNT
 }
@@ -263,8 +333,13 @@ if (counted) {
       }
   const args = callsOf(counted, counting)
   COUNT.breaks = 0
+  COUNT.by.clear()
   compare('head -> the counting copy', before.head, digestsOf(counted, args))
   console.log(`calls, one lay of every page: advance ${n.advance}, ink ${n.ink}, holds ${n.holds}, ready ${n.ready}, breakLines ${COUNT.breaks}`)
+  console.log('layoutAt by the innermost fill context it runs in, one lay of every page (the counting copy, timed: its times read as shares):')
+  console.log('  context        calls       ms  again  onlyLead  +sameSlots  +sameBreaks (reusable)  reusable ms')
+  for (const [name, c] of COUNT.by)
+    console.log(`  ${name.padEnd(12)} ${String(c.calls).padStart(7)} ${c.ms.toFixed(0).padStart(8)} ${String(c.again).padStart(6)} ${String(c.onlyLead).padStart(9)} ${String(c.sameSlots).padStart(11)} ${String(c.reusable).padStart(12)} (${((100 * c.reusable) / (c.calls || 1)).toFixed(1)} % of its calls) ${c.reusableMs.toFixed(0).padStart(8)}`)
 }
 
 // The timing
@@ -281,7 +356,7 @@ const roundOfArm = (k) => {
 }
 const f = (x, d = 1) => x.toFixed(d)
 if (TIME || PROFILE) {
-  const names = PROFILE || !arms.base ? ['head'] : ['base', 'head']
+  const names = PROFILE ? [arg('profile-arm') ?? 'head'] : !arms.base ? ['head'] : ['base', 'head']
   const order = armOrder(names, ROUNDS, WARM)
   for (const a of order.warm) roundOfArm(a)
   let session = null
@@ -308,9 +383,13 @@ if (TIME || PROFILE) {
     session.disconnect()
     writeFileSync(PROFILE, JSON.stringify(profile))
     const top = topOfProfile(profile, 20, ROOT, locate)
-    console.log(`CPU profile of the head's ${ROUNDS} rounds: ${PROFILE}, ${f(top.all, 0)} ms sampled; the 20 functions of the most self time:`)
+    console.log(`CPU profile of the ${names[0]}'s ${ROUNDS} rounds: ${PROFILE}, ${f(top.all, 0)} ms sampled; the 20 functions of the most self time:`)
     console.log('   self ms   share  total ms  function')
     for (const r of top.rows) console.log(`  ${f(r.self).padStart(8)}  ${f(100 * r.share).padStart(5)}%  ${f(r.total).padStart(8)}  ${r.key}`)
+    const shares = sharesOfProfile(profile, ['layPage', ...(arg('functions')?.split(',') ?? ['fillLeadsOf', 'fillPage'])])
+    const lay = shares.get('layPage') ?? Number.NaN
+    console.log(`  each function's total, the samples with it on their stack, against layPage's ${f(lay, 0)} ms:`)
+    for (const [name, ms] of shares) if (name !== 'layPage') console.log(`    ${name}: ${f(ms, 0)} ms, ${f((100 * ms) / lay)} % of layPage`)
   }
   console.log(`timing: ${WARM} warm-up rounds, ${ROUNDS} rounds an arm (${order.timed.map((a) => (a === 'base' ? 'A' : 'B')).join('')}${names.length === 2 ? ': A base, B head' : ''}), ${inputs.length} pages a round${globalThis.gc ? ', a GC before each round' : ' (no --expose-gc: no GC between rounds)'}`)
   const summaries = {}
@@ -318,17 +397,18 @@ if (TIME || PROFILE) {
     const s = (summaries[a] = armSummary(rounds[a]))
     console.log(`  ${a}: total ${f(s.total)} ms (range ${f(s.min)}-${f(s.max)}), a page p50 ${f(s.p50, 2)}, p95 ${f(s.p95, 2)}, p99 ${f(s.p99, 2)} ms`)
   }
-  if (summaries.base) {
+  if (summaries.base && summaries.head) {
     const c = compareArms(summaries.base, summaries.head)
     console.log(`  head against base: ${c.delta >= 0 ? '+' : ''}${f(c.delta)} ms, ${c.change >= 0 ? '+' : ''}${f(100 * c.change)} %, ${c.beyondNoise ? 'beyond' : 'within'} the two spreads (${f(summaries.base.spread)} + ${f(summaries.head.spread)} ms)`)
     const p = pairedChange(order.timed, totals, 'base', 'head')
     const pc = (x) => `${x >= 0 ? '+' : ''}${f(100 * x)} %`
     console.log(`  paired, each ABBA half's head against its base: median ${pc(p.median)} (range ${pc(p.min)} to ${pc(p.max)}, ${p.pairs} pairs)`)
   }
-  // (the slowest pages of the head, by their median over its rounds: where a page's time goes is read by --profile)
-  const per = inputs.map((x, i) => ({ x, ms: pagesAll.head.map((r) => r[i]).sort((p, q) => p - q)[Math.floor(pagesAll.head.length / 2)] }))
+  // (the slowest pages of the last arm named, by their median over its rounds: where a page's time goes is read by --profile)
+  const last = pagesAll[names.at(-1)]
+  const per = inputs.map((x, i) => ({ x, ms: last.map((r) => r[i]).sort((p, q) => p - q)[Math.floor(last.length / 2)] }))
   per.sort((p, q) => q.ms - p.ms)
-  console.log(`  the head's slowest pages: ${per.slice(0, 5).map((p) => `${p.x.pair} p${p.x.n} ${f(p.ms)} ms`).join(', ')}`)
+  console.log(`  the ${names.at(-1)}'s slowest pages: ${per.slice(0, 5).map((p) => `${p.x.pair} p${p.x.n} ${f(p.ms)} ms`).join(', ')}`)
 }
 
 // The comparisons again, after the timing: a lay that changed its own output across rounds is a failure of its own

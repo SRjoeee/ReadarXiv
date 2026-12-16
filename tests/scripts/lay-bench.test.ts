@@ -3,7 +3,7 @@
 // names the member, two arms run interleaved ABBA after a BAAB warm-up, a round's percentiles are nearest-rank, two arms differ
 // only past their two spreads, and a CPU profile's self and total times are read as V8 states them.
 import { describe, expect, it } from 'vitest'
-import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, pageBytes, pairedChange, rank, roundOf, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, pageBytes, pairedChange, rank, roundOf, sharesOfProfile, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
 
 describe('pageBytes', () => {
   it('tells apart what JSON.stringify folds into one', () => {
@@ -96,5 +96,24 @@ describe('pairedChange', () => {
     expect(p.median).toBeCloseTo(-0.1)
     expect(p.min).toBeCloseTo(-0.1)
     expect(p.max).toBeCloseTo(-0.1)
+  })
+})
+
+describe('sharesOfProfile', () => {
+  it('counts a sample to each named function on its stack, once however deep', () => {
+    const frame = (functionName: string) => ({ functionName, url: 'file:///r/x.js', lineNumber: 0 })
+    const profile: CpuProfile = {
+      nodes: [
+        { id: 1, callFrame: frame('layPage'), children: [2, 4] },
+        { id: 2, callFrame: frame('fillPage'), children: [3] },
+        { id: 3, callFrame: frame('fillPage') },
+        { id: 4, callFrame: frame('other') },
+      ],
+      samples: [3, 2, 4, 1],
+      timeDeltas: [0, 1000, 1000, 1000],
+    }
+    const s = sharesOfProfile(profile, ['layPage', 'fillPage'])
+    expect(s.get('layPage')).toBe(3)
+    expect(s.get('fillPage')).toBe(2)
   })
 })
