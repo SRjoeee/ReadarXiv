@@ -7506,12 +7506,14 @@ function bibliographyCall(s: string, end: number, b: Builder, ctx: Ctx, endUnit:
   if (ctx.bbl) ctx.visit(ctx.bbl, [], b.inFloat)
   return e
 }
-/** whether a call of soul's `name` (SOUL_TEXT; not the paper's own) stands inside the argument a judgement is reading, noted
- *  for that judgement (soulJudged): glued to what stands before it or not, starred or not */
-function soulInside(name: string): boolean {
-  if (!soulJudged || !soul || paper?.own.has(name)) return false
+/** whether `name` is one of soul's text commands (SOUL_TEXT) the walk may judge where it stands: not inside the argument a
+ *  judgement is reading, where a call of soul's (not the paper's own) is noted for that judgement instead (soulJudged), glued
+ *  to what stands before it or not, starred or not */
+function soulFree(name: string): boolean {
+  if (!SOUL_TEXT.has(name)) return false
+  if (!soulJudged || !soul || paper?.own.has(name)) return true
   soulJudged.nested = true
-  return true
+  return false
 }
 /** The argument of a call of soul's `name` (SOUL_TEXT), its command ending at `end`, where the walk reads the call as a text
  *  group: soul is loaded and the name is not the paper's, no star, outside a table's cell, the argument braced right after
@@ -8355,9 +8357,8 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
     // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
     // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before; and a call met
-    // inside the argument a judgement is reading (soulInside) is a placeholder that keeps the outer call one too
-    const soulEnd =
-      SOUL_TEXT.has(name) && !soulInside(name) && !gluedBefore() ? soulCall(s, i, name, end, to, b, ctx, endText) : -1
+    // inside the argument a judgement is reading (soulFree) is a placeholder that keeps the outer call one too
+    const soulEnd = soulFree(name) && !gluedBefore() ? soulCall(s, i, name, end, to, b, ctx, endText) : -1
     if (soulEnd >= 0) {
       i = soulEnd
       continue
