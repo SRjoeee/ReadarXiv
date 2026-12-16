@@ -116,7 +116,7 @@ describe('mergeProfiles', () => {
     const b = { ...one('lay'), timeDeltas: [9_000_000, 1000, 1000] }
     const merged = mergeProfiles([one('lay'), b])
     expect(merged.nodes.map((x) => x.id)).toEqual([1, 2, 3, 4])
-    expect(merged.nodes[2].children).toEqual([4])
+    expect(merged.nodes[2]?.children).toEqual([4])
     expect(merged.samples).toEqual([2, 2, 1, 4, 4, 3])
     const top = topOfProfile(merged, 5, '/r')
     expect(top.all).toBe(4)
