@@ -16,8 +16,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-/** the moments (run.mjs READY_WHAT), and beside them the left pane's drawing of the page (a guard: none where it was drawn
- *  before the ask) and the composer's lay of it (where the wait before the drawing goes) */
+/** the moments (run.mjs READY_WHAT), and beside them the left pane's drawing of the page (a guard: not asked where it was
+ *  drawn and held before the ask, waited for past the right's readiness where it was not) and the composer's lay of it (where the wait before the drawing goes) */
 const WHAT = ['paint', 'find', 'select', 'highlight', 'links', 'reader', 'left', 'laid']
 /** the overlay's own stages of the page's drawing (composer timings: the translation's drawing, the crops, the text layer and
  *  its links, the whole), read beside the moments as each row gives them */
@@ -46,8 +46,10 @@ const q = (xs, p) => {
   return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo)
 }
 const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10)
-/** whether row `r` asks moment `w` (a page with no links is not asked for them) */
-const asks = (r, w) => !(w === 'links' && !r.links)
+/** whether row `r` asks moment `w`: a page with no links is not asked for them, and the left's drawing only of a page the left
+ *  did not hold before the ask (a row before `leftBefore` was read: where it came) */
+const asks = (r, w) =>
+  w === 'links' ? !!r.links : w === 'left' ? r.leftBefore === false || (r.leftBefore == null && !!r.got?.left) : true
 const failed = (r, w) => r.failures.some((f) => f.startsWith(`${w} `))
 const groupKey = (r) => `${r.rate}x ${r.cache} ${r.kind}`
 

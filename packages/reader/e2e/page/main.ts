@@ -16,6 +16,7 @@ import { leftKinds } from '../../src/compose/classes.ts'
 import { ruleTag, typesetLay } from '../../src/compose/typeset.ts'
 import { groupsOf, type Groups } from '../../src/compose/groups.ts'
 import { createHighlight, type Highlight } from '../../src/compose/highlight.ts'
+import { urlAllowed } from '../../src/compose/links.ts'
 import type { Box, Ink, Item, Page } from '../../src/compose/page.ts'
 import type { OptionalContentConfig } from '../../src/stack/stack.ts'
 import { fixtureLay, inked, membersOf, pagesOf, type ReaderDump } from './convert.ts'
@@ -1828,11 +1829,12 @@ const h = {
    * drawing in place (the commit's `shown`); `find`: its text layer holds the opening of its first laid member's text, as the
    * browser's find reads it; `select`: that opening's span laid out and the topmost element at its middle, inside the text layer
    * (where a drag that selects it begins); `highlight`: that member lit by a point of it on either pane (highlight.at, each way);
-   * `links`: every anchor its Page.links gives in its link layer, each in the Tab order (an anchor with an href, no
-   * tabindex below 0, nothing inert over it), null for a page with none; `reader`: its text layer exposed to assistive
+   * `links`: every anchor its link layer is to give (linksWanted: Page.links as linkLayer keeps them) there, each in the Tab
+   * order (`reachable`), null for a page with none; `reader`: its text layer exposed to assistive
    * technology (no aria-hidden, inert or hidden ancestor, the opening's span rendered); `readyCheck` holds each to what the
    * browser does with it once the watch ends. And `left`, the left pane's drawing of page n, asked after the watch began (none
-   * where it was drawn before): what the right's work must not hold back, never waited for; `laid`, the composer's lay of it
+   * where it was drawn and held before: `leftBefore`; read on past the watch's end by `readyLeft`): what the right's work must
+   * not hold back, never waited for by the watch; `laid`, the composer's lay of it
    * (its `laid` event with a Page), where the wait before the drawing is told apart from the drawing's own
    */
   readyWatch(n: number, t0 = performance.now()) {
@@ -1886,13 +1888,11 @@ const h = {
         return !!r && !!l && hl.at('right', r.x, r.y)?.id === ord && hl.at('left', l.x, l.y)?.id === ord
       },
       links: () => {
-        const want = (h.composer?.laid(n)?.links ?? []).length
-        const slot = (h.panes as Panes).right.page(n) as HTMLElement | null
-        const as = [...(slot?.querySelectorAll<HTMLAnchorElement>('.axt-over a.axt-link') ?? [])]
-        const reach = as.filter((a) => !!a.getAttribute('href') && a.tabIndex >= 0 && !a.closest('[inert]'))
+        const want = linksWanted(h.composer?.laid(n) ?? null)
+        const reach = reachable((h.panes as Panes).right.page(n) as HTMLElement | null)
         const last = linkCounts.at(-1)
         if (!last || last[1] !== reach.length) linkCounts.push([performance.now() - t0, reach.length, inView()])
-        return want > 0 && reach.length > 0
+        return want > 0 && reach.length === want
       },
       reader: () => {
         const tl = target && layerOf()
@@ -1936,8 +1936,12 @@ const h = {
     let raf = 0,
       queued = false,
       stopped = false
+    // (the left's page n drawn and held before the ask: no drawing of it is asked, so none is waited for)
+    const leftBefore = ((h.panes as Panes).pageElement('left', n)?.querySelector('canvas')?.width ?? 0) > 0
     const watch: ReadyWatch = {
       n,
+      t0,
+      leftBefore,
       got,
       get target() {
         return target
@@ -1981,15 +1985,23 @@ const h = {
   readyState() {
     const w = h.watch
     if (!w) return null
-    const links = (h.composer?.laid(w.n)?.links ?? []).length
+    const links = linksWanted(h.composer?.laid(w.n) ?? null)
     const all = (Object.keys(w.got) as ReadyWhat[]).every(
       (k) => k === 'left' || k === 'laid' || !!w.got[k] || (k === 'links' && links === 0),
     )
-    return { n: w.n, got: w.got, all, links, target: w.target, linkCounts: w.linkCounts }
+    return { n: w.n, got: w.got, all, links, target: w.target, linkCounts: w.linkCounts, leftBefore: w.leftBefore }
+  },
+  /** the left's first drawing of the watched page since its ask, in ms from the ask (the watch's `left`, read on after the
+   *  watch ended: the left's drawing may outlast the right's readiness), null while none */
+  readyLeft() {
+    const w = h.watch
+    if (!w) return null
+    const m = h.marks.find((m) => m.what === 'drawn' && m.side === 'left' && m.page === w.n && m.at >= w.t0 - h.t0)
+    return m ? m.at - (w.t0 - h.t0) : null
   },
   /**
    * What the browser does with the watched page once its watch has ended (the watch stopped): the browser's find of the
-   * opening lands in the page's text layer; the highlight lights the member on both panes; its first anchor takes the focus.
+   * opening lands in the page's text layer; the highlight lights the member on both panes; every anchor of its link layer takes the focus.
    * The drag and copy and the accessibility tree are the run's (CDP), over `readySpan`
    */
   readyCheck() {
@@ -2026,12 +2038,18 @@ const h = {
       out.highlight = b.left > 0 && b.right > 0
       hl.light(null)
     }
-    const a = slot?.querySelector<HTMLAnchorElement>('.axt-over a.axt-link')
-    if (a) {
-      a.focus({ preventScroll: true })
-      out.focus = document.activeElement === a
-      a.blur()
-    }
+    // (every anchor the page's links give takes the focus, as Tab reaches each)
+    const want = linksWanted(h.composer?.laid(n) ?? null)
+    const as = [...(slot?.querySelectorAll<HTMLAnchorElement>('.axt-over a.axt-link') ?? [])]
+    if (want > 0)
+      out.focus =
+        as.length === want &&
+        as.every((a) => {
+          a.focus({ preventScroll: true })
+          const ok = document.activeElement === a
+          a.blur()
+          return ok
+        })
     return out
   },
   /** the screen box of the watched page's opening span (the drag's), and its text */
@@ -2050,6 +2068,19 @@ const h = {
       text: s.textContent ?? '',
     }
   },
+}
+/** the anchors a laid page's link layer gives (compose/links.ts linkLayer: a link with an area, to an allowed address or a
+ *  destination), 0 for none */
+function linksWanted(page: Page | null): number {
+  return (page?.links ?? []).filter(
+    ([b, to]) => b[2] > b[0] && b[3] > b[1] && ('url' in to ? urlAllowed(to.url) : !!to.dest),
+  ).length
+}
+/** the anchors of page slot `slot`'s link layer in the Tab order: an href, no tabindex below 0, nothing inert over it */
+function reachable(slot: HTMLElement | null): HTMLAnchorElement[] {
+  return [...(slot?.querySelectorAll<HTMLAnchorElement>('.axt-over a.axt-link') ?? [])].filter(
+    (a) => !!a.getAttribute('href') && a.tabIndex >= 0 && !a.closest('[inert]'),
+  )
 }
 /** where a drag over span `s` begins: the first point of it, from its start, where it is the topmost element (another span or a
  *  link laid over part of it passed), or null: none of it can be begun on */
@@ -2080,6 +2111,10 @@ function openingSpan(tl: HTMLElement, opening: string): HTMLElement | null {
 type ReadyWhat = 'paint' | 'find' | 'select' | 'highlight' | 'links' | 'reader' | 'left' | 'laid'
 interface ReadyWatch {
   n: number
+  /** the page's ask, performance.now() */
+  t0: number
+  /** the left's page n was drawn and held when the page was asked (its drawing no moment of the ask's) */
+  leftBefore: boolean
   got: Record<ReadyWhat, { ms: number; inView: boolean } | null>
   readonly target: { ord: number; opening: string; ordLit: number | null } | null
   linkCounts: [number, number, boolean][]

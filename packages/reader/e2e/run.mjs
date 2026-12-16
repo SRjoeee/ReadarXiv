@@ -8214,6 +8214,15 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
     if (state?.all) break
     await page.waitForTimeout(50)
   }
+  // (the left's drawing of the page, asked by the jump, waited for past the right's readiness, to the same deadline: a left
+  // still drawing when the right is ready is late, not absent)
+  let left = null
+  if (state && !state.leftBefore)
+    while (Date.now() < until) {
+      left = await page.evaluate(() => window.__h.readyLeft())
+      if (left !== null) break
+      await page.waitForTimeout(50)
+    }
   const acts = await page.evaluate(() => window.__h.readyCheck())
   state = await page.evaluate(() => window.__h.readyState())
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
@@ -8261,8 +8270,9 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
     // (the copy holds the span's text: a stretch of two of its characters, wherever the drag began in it)
     acts.drag = [...own].some((_, k) => k + 2 <= own.length && c.includes(own.slice(k, k + 2)))
   }
-  // (the accessibility tree under the page's text layer: its static texts read in order hold the opening)
-  acts.ax = null
+  // (the accessibility tree under the page's text layer: its static texts read in order hold the opening; another browser than
+  // Chromium has no CDP to read it with: unsupported, said so)
+  acts.ax = cdp ? null : 'unsupported'
   if (cdp && state?.target) {
     await page.evaluate((n) => {
       const tl = window.__h.panes.right.page(n)?.querySelector('.axt-over > .textLayer')
@@ -8286,15 +8296,27 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
     await cdp.send('Accessibility.disable')
   }
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-  // (the links' moment: every anchor the page came to hold in the Tab order, the last count the watch saw)
+  // (the links' moment: the first count the watch saw of every anchor the page's link layer is to give)
   const counts = state?.linkCounts ?? []
   const last = counts.at(-1)?.[1] ?? 0
-  const full = last > 0 ? counts.find(([, k]) => k === last) : null
+  const full = state?.links > 0 ? counts.find(([, k]) => k === state.links) : null
   const got = { ...(state?.got ?? {}) }
   if (state?.links > 0) got.links = full ? { ms: full[0], inView: full[2] } : null
+  if (state && !state.leftBefore && got.left == null && left !== null) got.left = { ms: left, inView: null }
+  // (a moment past the deadline did not come: the watch runs on until readyCheck, after the wait has ended)
+  for (const [w, m] of Object.entries(got)) if (m && m.ms > READY_MS[rate]) got[w] = null
   // (the overlay's own stages of the page's last drawing, the timing check's: the translation's drawing, the crops, the text)
   const stages = await page.evaluate((n) => window.__h.composer?.timings().findLast((t) => t.n === n) ?? null, n)
-  return { n, got, acts, links: state?.links ?? 0, anchors: last, opening: state?.target?.opening ?? null, stages }
+  return {
+    n,
+    got,
+    acts,
+    links: state?.links ?? 0,
+    anchors: last,
+    leftBefore: state?.leftBefore ?? null,
+    opening: state?.target?.opening ?? null,
+    stages,
+  }
 }
 /** a paper's rounds: cold, then warm (the layer laid again in the same page), each the opening page and the jumps */
 async function readyPaper(name, rate, caches) {
@@ -8359,19 +8381,30 @@ async function readyPaper(name, rate, caches) {
   }
   return { rows, errors }
 }
-/** a row's failures: each moment that never came, or whose act failed (`links` a page with none: not asked) */
+/** a row's failures: each moment that never came (by the deadline), or whose act failed or was never made (`links` a page
+ *  with none: not asked); and the left's drawing of a page it did not hold before the ask, never come */
 function readyFailures(r) {
   if (r.error) return [`error ${r.error}`]
   const acts = {
-    find: r.acts.find,
-    select: r.acts.drag,
-    highlight: r.acts.highlight,
-    links: r.acts.focus,
-    reader: r.acts.ax,
+    paint: true,
+    find: r.acts?.find,
+    select: r.acts?.drag,
+    highlight: r.acts?.highlight,
+    links: r.acts?.focus,
+    reader: r.acts?.ax,
   }
-  return READY_WHAT.filter((w) => !(w === 'links' && !r.links)).flatMap((w) =>
-    !r.got[w] ? [`${w} never`] : acts[w] === false ? [`${w} failed`] : [],
-  )
+  return [
+    ...READY_WHAT.filter((w) => !(w === 'links' && !r.links)).flatMap((w) =>
+      !r.got[w]
+        ? [`${w} never`]
+        : acts[w] === false
+          ? [`${w} failed`]
+          : acts[w] !== true && acts[w] !== 'unsupported'
+            ? [`${w} not checked`]
+            : [],
+    ),
+    ...(r.leftBefore === false && !r.got.left ? ['left never'] : []),
+  ]
 }
 if (!READY_OUT)
   for (const name of ['s1-columns', 's5-links'].filter((n) => checkedNames.includes(n)))
