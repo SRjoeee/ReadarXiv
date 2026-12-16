@@ -303,6 +303,103 @@ describe('a panel round soul’s ground: \\colorbox{…}{\\hl{…}}, \\fcolorbox
   })
 })
 
+describe('a box round a soul call of one piece (one syllable): the ground holds the box’s text as the box’s own fill does', () => {
+  // The box's reading counts the seen fills painted right before its text that hold it: soul's one piece is one of them, so
+  // `\colorbox{…}{\hl{x}}` read as two fills that are no \fcolorbox's, `\fbox{\hl{x}}` as a fill that is not against its frame,
+  // and the panel or the frame stayed where the original painted it, claimed by nobody. The box is read again once the ground
+  // is its group's. ("words", glyphs 14..18, x 156..186, one syllable; \fboxsep 3 pt, \fboxrule 0.4 pt)
+  const CYAN = 0x00ffff,
+    BLACK = 0x000000
+  const PANEL: Box = [14, 0, 153, 695, 189, 710]
+  const PIECE = ground(700, [[14, 156, 186]])
+  const SPANS: [string, { cmd: string }][] = [
+    ['0', { cmd: 'colorbox' }],
+    ['1', { cmd: 'hl' }],
+  ]
+  const boxed = (cmd: string): Piece[] => [
+    text('We read alpha '),
+    {
+      t: 'span',
+      id: '0',
+      style: 'other',
+      open: `\\${cmd}{…}{`,
+      close: '}',
+      content: [{ t: 'span', id: '1', style: 'other', open: '\\hl{', close: '}', content: [text('words')] }],
+    },
+    text(' here'),
+  ]
+  const PANEL_BOX = { left: 3, right: 3, up: 10, down: 5, pad: [3, 3], fill: CYAN }
+  it('\\colorbox: the panel the box’s, the piece the soul group’s, both stated and claimed', () => {
+    const boxes: Box[] = [PANEL, ...PIECE]
+    const fills = new Map<number, number>([
+      [0, CYAN],
+      [1, YELLOW],
+    ])
+    const mem = located([ONE], boxed('colorbox'), boxes, fills, { held: [0, 1], spans: SPANS })
+    expect(mem.spanBoxes?.find(([id]) => id === '0')).toEqual(['0', PANEL_BOX])
+    expect(mem.spanBoxes?.some(([id, box]) => id === '1' && box.fill === YELLOW)).toBe(true)
+    expect(claimed(mem, 2)).toEqual([true, true])
+  })
+  it('\\fcolorbox: its two fills the box’s, the piece the soul group’s', () => {
+    const boxes: Box[] = [[14, 0, 152.6, 694.6, 189.4, 710.4], PANEL, ...PIECE]
+    const fills = new Map<number, number>([
+      [0, BLACK],
+      [1, CYAN],
+      [2, YELLOW],
+    ])
+    const mem = located([ONE], boxed('fcolorbox'), boxes, fills, { held: [0, 1, 2], spans: SPANS })
+    expect(mem.spanBoxes?.find(([id]) => id === '0')).toEqual([
+      '0',
+      { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], fill: CYAN, rule: [0.4, BLACK] },
+    ])
+    expect(claimed(mem, 3)).toEqual([true, true, true])
+  })
+  it('\\fbox: its four rules the box’s, the piece the soul group’s', () => {
+    // (the piece before the text, the frame's rules after it, as TeX paints them here)
+    const boxes: Box[] = [
+      ...PIECE,
+      [19, 0, 152.6, 694.6, 189.4, 695],
+      [19, 0, 152.6, 710, 189.4, 710.4],
+      [19, 0, 152.6, 694.6, 153, 710.4],
+      [19, 0, 189, 694.6, 189.4, 710.4],
+    ]
+    const fills = new Map<number, number>([[0, YELLOW], ...[1, 2, 3, 4].map((b): [number, number] => [b, BLACK])])
+    const mem = located([ONE], boxed('fbox'), boxes, fills, { held: [0], spans: SPANS })
+    expect(mem.spanBoxes?.find(([id]) => id === '0')).toEqual([
+      '0',
+      { left: 3.4, right: 3.4, up: 10.4, down: 5.4, pad: [3.4, 3.4], rule: [0.4, BLACK] },
+    ])
+    expect(claimed(mem, 5)).toEqual([true, true, true, true, true])
+  })
+  it('the same box round two pieces, read at the first reading: as before', () => {
+    const two = ground(700, [
+      [8, 120, 132],
+      [10, 132, 150],
+    ])
+    const boxes: Box[] = [[8, 0, 117, 695, 153, 710], ...two]
+    const fills = new Map<number, number>([
+      [0, CYAN],
+      [1, YELLOW],
+      [2, YELLOW],
+    ])
+    const content: Piece[] = [
+      text('We read '),
+      {
+        t: 'span',
+        id: '0',
+        style: 'other',
+        open: '\\colorbox{…}{',
+        close: '}',
+        content: [{ t: 'span', id: '1', style: 'other', open: '\\hl{', close: '}', content: [text('alpha')] }],
+      },
+      text(' words here'),
+    ]
+    const mem = located([ONE], content, boxes, fills, { held: [0, 1, 2], spans: SPANS })
+    expect(mem.spanBoxes?.find(([id]) => id === '0')).toEqual(['0', PANEL_BOX])
+    expect(claimed(mem, 3)).toEqual([true, true, true])
+  })
+})
+
 describe('soul’s \\ul and \\st lines: the reading of a group’s lines states them as ulem’s', () => {
   // (a line set at 5 a glyph and 3.3 a space; soul's rules filled, 0.1 ex thick (0.43), a syllable's widened by the overlap)
   const CHAR = 5,

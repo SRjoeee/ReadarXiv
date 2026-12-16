@@ -12807,7 +12807,13 @@ set it, over other translated words.
   element, and the ground inside it is the soul group's to state; a ground that group's reading does not claim (one no reader
   sees on the box's own colour) is claimed with the box, erased with the panel it stood on. Our compiles of `\colorbox`,
   `\fcolorbox` and `\fbox` round an `\hl`, both pinned years: the box stated (the `\fcolorbox` and the `\fbox` newly: no
-  reading stated them while the call was one element) and the ground inside it stated. **Stated** as a fill of
+  reading stated them while the call was one element) and the ground inside it stated. A soul group of ONE piece (one
+  syllable, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{word}}`) is the case the box's first reading cannot see: its one piece holds the
+  box's whole text as the box's own fill does, so it counts among the box's fills (two that are no `\fcolorbox`'s, three, or
+  one that is not against its frame) and no box is stated, the panel or the frame left where the original painted it (a
+  review's finding, our compile in both years: claimed by nobody, where the call as one element had owned them). So the
+  groups the first reading stated no box for are read once more after the grounds are claimed, the piece then its group's
+  and no fill of the box's: the box stated and claimed, the ground the soul group's. **Stated** as a fill of
   the group's box (`SpanAt.box`: `left` and `right` 0, no frame, `up` and `down` from the baseline, `pad` its room over and
   under the group's ink) where on EVERY line its pieces are one unbroken run from the group's first glyph there to its last,
   of one colour, at one offset from the baseline on every line, its band holding the baseline; a reader sees it (some piece

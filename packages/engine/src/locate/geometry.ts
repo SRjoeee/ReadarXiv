@@ -1370,6 +1370,22 @@ export function groupBoxes(w: Work, claims: Claims): void {
         taken.push([p, b])
         heldOf(p).add(b)
       }
+    // (a box round a soul group of one piece, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{x}}`: that piece holds the box's whole text as the
+    // box's own fill does, so the reading above counted it among the box's fills and stated no box. The groups it stated none
+    // for are read again now that the piece is its group's, taken; soul's groups stay among them as the grounds inside a box,
+    // and state none themselves)
+    if (grounds.some(([, , claimed]) => claimed.length)) {
+      const open = new Map([...letters].filter(([id]) => !boxed.has(id) || soulIds.has(id)))
+      for (const again of groupBoxesOf(open, both, edges, pageOf, els, elPaint, soulIds)) {
+        const [id, , p, bs] = again
+        if (soulIds.has(id)) continue
+        boxes.push(again)
+        for (const b of bs) {
+          taken.push([p, b])
+          heldOf(p).add(b)
+        }
+      }
+    }
     // (a soul group's ground inside a box the reading stated, which that group's reading did not claim: the box's content,
     // erased with it)
     for (const [, , p, , inside] of boxes)
