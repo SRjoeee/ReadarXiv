@@ -7529,6 +7529,34 @@ function soulArgOf(
   if (soulVerdicts) (soulVerdicts.get(s) ?? soulVerdicts.set(s, new Map()).get(s)!).set(key, got)
   return got
 }
+/** a soul call at `i` (its name `name` ending at `end`) read as a group of its unit where soulArgOf judges it one: its open
+ *  stated soul's (`soul`, not enumerable: soulOpen), its argument walked, the end of the call returned; -1 where it is none.
+ *  The outermost call's verdicts are kept until its argument is walked (soulVerdicts) */
+function soulCall(
+  s: string,
+  i: number,
+  name: string,
+  end: number,
+  to: number,
+  b: Builder,
+  ctx: Ctx,
+  endText: () => void,
+) {
+  const top = !soulVerdicts
+  if (top) soulVerdicts = new Map()
+  try {
+    const arg = soulArgOf(s, name, end, to, b, ctx)
+    if (!arg) return -1
+    endText()
+    const id = b.open(s.slice(i, arg.start + 1), i)
+    Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
+    walk(s, arg.start + 1, arg.end - 1, b, ctx)
+    b.close(id, '}', arg.end)
+    return arg.end
+  } finally {
+    if (top) soulVerdicts = null
+  }
+}
 function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   let i = from,
     textStart = -1
@@ -8319,24 +8347,10 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
     // groundOf, group-rules.ts): in a table's cell, which no group's box or rule reaches, nor glued to a word's character or
     // another call on either side, part of a word to the group's reading, where the ground soul paints is claimed with the
     // text and drawn by nothing. There, and for a paper's own \\hl, the call one placeholder, as before
-    if (SOUL_TEXT.has(name) && !gluedBefore()) {
-      // (the outermost call's verdicts kept until its argument is walked: soulVerdicts)
-      const top = !soulVerdicts
-      if (top) soulVerdicts = new Map()
-      try {
-        const arg = soulArgOf(s, name, end, to, b, ctx)
-        if (arg) {
-          endText()
-          const id = b.open(s.slice(i, arg.start + 1), i)
-          Object.defineProperty(b.cur!.pieces.at(-1)!, 'soul', { value: true })
-          walk(s, arg.start + 1, arg.end - 1, b, ctx)
-          b.close(id, '}', arg.end)
-          i = arg.end
-          continue
-        }
-      } finally {
-        if (top) soulVerdicts = null
-      }
+    const soulEnd = SOUL_TEXT.has(name) && !gluedBefore() ? soulCall(s, i, name, end, to, b, ctx, endText) : -1
+    if (soulEnd >= 0) {
+      i = soulEnd
+      continue
     }
     if (INLINE_TEXT.has(name)) {
       const { args, end: e } = argsAfter(s, end, 1)
