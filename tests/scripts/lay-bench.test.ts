@@ -13,6 +13,10 @@ describe('pageBytes', () => {
     expect(pageBytes({ x: new Set([1]) })).not.toBe(pageBytes({ x: new Set([2]) }))
     expect(pageBytes({ x: new Map([[1, 2]]) })).not.toBe(pageBytes({ x: new Map([[1, 3]]) }))
   })
+  it('tells an undefined entry of a tuple from a null one (a link drawn with no border: lay/links.ts drawnOf)', () => {
+    expect(pageBytes({ link: [1, undefined] })).not.toBe(pageBytes({ link: [1, null] }))
+    expect(digestOf(pageBytes([undefined]))).not.toBe(digestOf(pageBytes([null])))
+  })
   it('gives equal pages equal digests', () => {
     expect(digestOf(pageBytes({ a: [1, 2], b: 'c' }))).toBe(digestOf(pageBytes({ a: [1, 2], b: 'c' })))
   })
@@ -35,10 +39,15 @@ describe('firstDiff', () => {
 
 describe('armOrder', () => {
   it('interleaves two arms ABBA after a BAAB warm-up', () => {
-    const o = armOrder(['A', 'B'], 8, 4)
+    const o = armOrder(['A', 'B'], 8, 2)
     expect(o.warm.join('')).toBe('BAAB')
     expect(o.timed.join('')).toBe('ABBAABBAABBAABBA')
     expect(o.timed.filter((x) => x === 'A')).toHaveLength(8)
+  })
+  it('runs the warm-up rounds asked of each arm, an odd count too', () => {
+    const w = armOrder(['A', 'B'], 8, 3).warm
+    expect(w.filter((x) => x === 'A')).toHaveLength(3)
+    expect(w.filter((x) => x === 'B')).toHaveLength(3)
   })
   it('runs one arm alone', () => {
     expect(armOrder(['A'], 8, 2)).toEqual({ warm: ['A', 'A'], timed: Array(8).fill('A') })
@@ -115,5 +124,21 @@ describe('sharesOfProfile', () => {
     const s = sharesOfProfile(profile, ['layPage', 'fillPage'])
     expect(s.get('layPage')).toBe(3)
     expect(s.get('fillPage')).toBe(2)
+  })
+  it('counts a function under another only where it runs inside it', () => {
+    const frame = (functionName: string) => ({ functionName, url: 'file:///r/x.js', lineNumber: 0 })
+    const profile: CpuProfile = {
+      nodes: [
+        { id: 1, callFrame: frame('round'), children: [2, 4] },
+        { id: 2, callFrame: frame('layPage'), children: [3] },
+        { id: 3, callFrame: frame('rank') },
+        { id: 4, callFrame: frame('rank') },
+      ],
+      samples: [3, 4, 4, 2],
+      timeDeltas: [0, 1000, 1000, 1000],
+    }
+    const s = sharesOfProfile(profile, ['layPage', 'rank', 'round'], 'layPage')
+    // (rank inside layPage once; beside it twice; round, layPage's caller, never inside it)
+    expect([s.get('layPage'), s.get('rank'), s.get('round')]).toEqual([1, 1, 0])
   })
 })
