@@ -8228,6 +8228,7 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
   if (state && !state.leftBefore && left === null) left = await page.evaluate(() => window.__h.readyLeft())
   const acts = await page.evaluate(() => window.__h.readyCheck())
   state = await page.evaluate(() => window.__h.readyState())
+  const more = await page.evaluate(() => window.__h.readyMore())
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   // (the acts at 1x, the rate set back after them whatever they meet: a check that throws leaves no later jump at 1x)
   try {
@@ -8333,6 +8334,10 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
     anchors: last,
     leftBefore: state?.leftBefore ?? null,
     opening: state?.target?.opening ?? null,
+    // (the laid pages put in place before this one since its ask, and the served faces read: all told, and since the ask)
+    shownBefore: more?.shownBefore ?? null,
+    faces: more?.faces ?? null,
+    laidHash: more?.laidHash ?? null,
     stages,
   }
 }
