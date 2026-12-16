@@ -288,6 +288,12 @@ describe('a panel round soul’s ground: \\colorbox{…}{\\hl{…}}, \\fcolorbox
     ])
     expect(claimed(mem, 6)).toEqual([true, true, true, true, true, true])
   })
+  it('a piece painted twice (two fills of one rectangle): each holds the other and neither is a panel, both claimed', () => {
+    const twice: Box[] = [ONE_GROUND[0]!, ...ONE_GROUND]
+    const fills = new Map(twice.map((_, b) => [b, YELLOW]))
+    const mem = located([ONE], hl('We read ', 'alpha words', ' here'), twice, fills, { held: [0, 1, 2, 3] })
+    expect(claimed(mem, 5)).toEqual([true, true, true, true, true])
+  })
   it('a panel no box reading states (the call in no box group): no piece of the ground, left as it is', () => {
     const boxes: Box[] = [PANEL, ...ONE_GROUND]
     const fills = new Map(boxes.map((_, b): [number, number] => [b, b === 0 ? CYAN : YELLOW]))

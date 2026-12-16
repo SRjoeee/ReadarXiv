@@ -465,10 +465,12 @@ export function groupGroundsOf(
         })
         if (!other) pieces.push({ b, r, colour: paint.colour })
       }
-      // (a box holding another of the line's inside it, within the PDF's rounding: no piece of soul's)
+      // (a box holding another of the line's inside it, within the PDF's rounding, and not held by it in turn: no piece of
+      // soul's; two fills of one rectangle hold each other, and neither is a panel round the other)
       const inside = (o: Rect, i: Rect) =>
         o[0] <= i[0] + SAME && o[1] <= i[1] + SAME && o[2] >= i[2] - SAME && o[3] >= i[3] - SAME
-      per.push({ l, P, pieces: pieces.filter((x) => !pieces.some((y) => y !== x && inside(x.r, y.r))) })
+      const panel = (x: { r: Rect }) => pieces.some((y) => y !== x && inside(x.r, y.r) && !inside(y.r, x.r))
+      per.push({ l, P, pieces: pieces.filter((x) => !panel(x)) })
     }
     if (!readable) continue
     // ---- seen: some piece holding a glyph is a frame a reader sees; none, and nothing is claimed
