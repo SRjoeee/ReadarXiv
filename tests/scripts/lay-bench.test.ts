@@ -3,7 +3,7 @@
 // names the member, two arms run interleaved ABBA after a BAAB warm-up, a round's percentiles are nearest-rank, two arms differ
 // only past their two spreads, and a CPU profile's self and total times are read as V8 states them.
 import { describe, expect, it } from 'vitest'
-import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, pageBytes, pairedChange, rank, roundOf, sharesOfProfile, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, mergeProfiles, pageBytes, pairedChange, rank, roundOf, sharesOfProfile, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
 
 describe('pageBytes', () => {
   it('tells apart what JSON.stringify folds into one', () => {
@@ -34,6 +34,11 @@ describe('firstDiff', () => {
   it('says a length or a key one side lacks', () => {
     expect(firstDiff({ a: [1] }, { a: [1, 2] })).toEqual({ path: '.a.length', a: 1, b: 2 })
     expect(firstDiff({ a: 1 }, { a: 1, b: 2 })).toEqual({ path: '.b', a: '(absent)', b: 2 })
+  })
+  it('names an object whose keys come in another order, the values equal', () => {
+    expect(firstDiff({ m: [{ page: 1, wait: 2 }] }, { m: [{ wait: 2, page: 1 }] })).toEqual({ path: '.m[0] (key order)', a: ['page', 'wait'], b: ['wait', 'page'] })
+    expect(firstDiff({ a: 1, b: 2 }, { b: 2, a: 1 })?.path).toBe('(root) (key order)')
+    expect(firstDiff({ a: 1, b: { c: 1 } }, { b: { c: 2 }, a: 1 })?.path).toBe('.b.c')
   })
 })
 
@@ -93,6 +98,29 @@ describe('topOfProfile', () => {
     expect(by['inner x.js:6']).toMatchObject({ self: 2, total: 2 })
     // (outer: itself 2 ms (one sample of node 2, the recursive node 4's none), in the stack of every sample once)
     expect(by['outer x.js:2']).toMatchObject({ self: 2, total: 4 })
+  })
+})
+
+describe('mergeProfiles', () => {
+  it('reads the profiles of the rounds as one, the time between them none of theirs', () => {
+    const frame = (functionName: string) => ({ functionName, url: 'file:///r/x.js', lineNumber: 0 })
+    const one = (name: string): CpuProfile => ({
+      nodes: [
+        { id: 1, callFrame: frame('(root)'), children: [2] },
+        { id: 2, callFrame: frame(name) },
+      ],
+      samples: [2, 2, 1],
+      timeDeltas: [500, 1000, 1000],
+    })
+    // (the second profile's first delta, 9 s: a collection between the two rounds, outside both)
+    const b = { ...one('lay'), timeDeltas: [9_000_000, 1000, 1000] }
+    const merged = mergeProfiles([one('lay'), b])
+    expect(merged.nodes.map((x) => x.id)).toEqual([1, 2, 3, 4])
+    expect(merged.nodes[2].children).toEqual([4])
+    expect(merged.samples).toEqual([2, 2, 1, 4, 4, 3])
+    const top = topOfProfile(merged, 5, '/r')
+    expect(top.all).toBe(4)
+    expect(top.rows.find((r) => r.key === 'lay x.js:1')).toMatchObject({ self: 4, total: 4 })
   })
 })
 
