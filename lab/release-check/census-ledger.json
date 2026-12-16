@@ -21,7 +21,7 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 145857,
+    "productCode": 145872,
     "productModules": 778,
     "contentVersions": 9,
     "budgetsUnmeasured": 274,
@@ -608,7 +608,7 @@
      "pkg:reader": 24667,
      "pkg:text": 803,
      "pkg:translate": 6299,
-     "pkg:typeset": 16594,
+     "pkg:typeset": 16609,
      "pkg:ui": 3237,
      "today-engine": 26438
     },
@@ -5059,6 +5059,24 @@
    "reason": "PR #748's fourth review: a soul call that holds another call of soul's stays one placeholder (soul cannot set it: checked on a paper of our own in both pinned years). productCode 145,855 -> 145,857: the note a judgement takes of a call met inside its argument (soulFree), less the verdicts kept for nested calls, which go.",
    "commit": "9ce382767ea6eb0ad6b56a3f0e3ba4b4400d33be",
    "at": "2026-12-16T17:10:09.124Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 145302,
+   "to": 145312,
+   "reason": "A text token's ink read once a lay, kept with the token by the lay's measure (perf(typeset), breaker/measure.ts fitMeasure tokenInk100): 145 pages laid 3,773 -> 3,224 ms (-14.6 %, lay-bench, beyond the two spreads; paired -14.7 %), Metrics.ink calls 2,868,198 -> 225,903, no page's output changed. productCode 145,302 -> 145,312",
+   "commit": "21a1155e8379332f6a88fc420326575210dc2d76",
+   "at": "2026-12-16T12:39:00.328Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 145312,
+   "to": 145317,
+   "reason": "a fill leading's search places only the lay it keeps: layPage -6.8 % paired (12 of 12 ABBA pairs lower), 0 of 2,595 + 209 pages differ",
+   "commit": "77bdb24af3a08ae5cf05f6a4d9e7e63ca1635a0e",
+   "at": "2026-12-16T15:45:04.672Z"
   }
  ]
 }

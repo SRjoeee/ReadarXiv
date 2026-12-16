@@ -94,7 +94,7 @@ function cropExtent(r: Crop): { up: number; down: number } {
  *  the drawn glyphs' own (a superscript at 0.62 of the size raised 0.36 em, small capitals the layer draws at their share, `sc`,
  *  as svgOfUnit sets them) */
 function textInk(t: Token & { s: string; face: Face }, f: number, m: FitMeasure): { a: number; d: number } {
-  const ink = m.ink100(t.s, t.face),
+  const ink = m.tokenInk100 ? m.tokenInk100(t) : m.ink100(t.s, t.face),
     k = (t.sup ? 0.62 : 1) * (t.sc ?? 1) * relOf(t),
     up = t.sup ? 0.36 * f : 0
   return { a: up + (ink.a * k * f) / 100, d: (ink.d * k * f) / 100 - up }

@@ -2,7 +2,8 @@
 // fitted state still sets it whole as the page fill lays it, else the loosest closer one. The layout found, which the page's
 // fill reuses, is a field of the unit, `fillLaid`.
 import { footFloorOf } from '../breaker/slots.ts'
-import { layoutAt } from '../fit/at.ts'
+import { laidOut } from '../breaker/place.ts'
+import { brokenAt, layoutAt } from '../fit/at.ts'
 import { keepsPages } from '../fit/runs.ts'
 import type { Token } from '../breaker/tokens.ts'
 import type { FitBlock, FitParams, FitState, Layout } from '../fit/types.ts'
@@ -32,6 +33,8 @@ type FillUnit = {
 export type FillShare = { leads: (number | undefined)[]; last: number; needs: (number | null)[]; lo: number }
 /** the target's rules the fill leadings read */
 export type FillRules = { fillLead: number | null; fillLeadRel: number | null; leadFloor?: number }
+/** the lines of a lay the frames' searches start from (frameLeadsOf, frameShareOf): each line's block */
+type Laid = { lines: readonly { block: number }[] }
 /** frameLeadsOf's answer: the leadings of the frames before the last by block, and the last frame's */
 type FrameLeads = { leads: (number | undefined)[]; last: number }
 
@@ -49,9 +52,11 @@ type FrameLeads = { leads: (number | undefined)[]; last: number }
  */
 function fillLeadsOf(p: FillUnit, P: FillRules): void {
   const r3 = (x: number) => Math.round(x * 1000) / 1000
-  const at = (q: FillUnit, st: FitState) => {
-    const l = layoutAt(q.tokens, q.blocks, q.s, q.P, st)
-    return l.clipped || (q.parent && !keepsPages(q.layout.lines, l.lines, q.tokens)) ? null : l
+  // (each state the search tries read off B.break's lines alone, whether it sets every token and keeps the fit's pages, which
+  // the placement moves neither of: only the lay it keeps for the page's fill is placed, fillLaid)
+  const at = (st: FitState) => {
+    const b = brokenAt(p.tokens, p.blocks, p.s, p.P, st)
+    return b.r.rest < b.r.total || (p.parent && !keepsPages(p.layout.lines, b.r.lines, p.tokens)) ? null : b
   }
   if (P.fillLead === null) p.fillTop = 1
   else {
@@ -79,7 +84,7 @@ function fillLeadsOf(p: FillUnit, P: FillRules): void {
     bx = { ...st, box: true }
   delete p.fillLaid
   delete p.fillShare
-  let laid = at(p, bx)
+  let laid = at(bx)
   if (laid) {
     const hi = p.fillTop,
       L = (k: number) => Math.min(hi, r3(lo + k * 0.01))
@@ -91,7 +96,7 @@ function fillLeadsOf(p: FillUnit, P: FillRules): void {
       no = (P.fillLeadRel ? Math.ceil(steps - 1e-9) : Math.round(steps)) + 1
     while (no - ok > 1) {
       const k = (ok + no) >> 1,
-        l = at(p, { ...bx, lead: L(k) })
+        l = at({ ...bx, lead: L(k) })
       if (l) {
         ok = k
         laid = l
@@ -100,18 +105,18 @@ function fillLeadsOf(p: FillUnit, P: FillRules): void {
     p.fillLead = ok ? L(ok) : lo
     // (the layout found there kept for the page's fill, which lays the unit at that very state wherever the band leaves it its
     // fill leading: fillPage `at`)
-    p.fillLaid = { state: st, lead: p.fillLead, l: laid }
+    p.fillLaid = { state: st, lead: p.fillLead, l: laidOut(laid, p.s, p.P, 1, p.blocks) }
     // (and each frame of a unit over a page or column break its own: framesLeadsOf)
-    const own = frameLeadsOf(p, bx, p.fillLead, hi, laid)
+    const own = frameLeadsOf(p, bx, p.fillLead, hi, laid.r)
     if (own) {
       p.fillLeads = own.leads
       p.lastLead = own.last
     }
-    const sh = shareOver(p, own, frameShareOf(p, bx, p.fillLead, hi, laid))
+    const sh = shareOver(p, own, frameShareOf(p, bx, p.fillLead, hi, laid.r))
     if (sh) p.fillShare = sh
     return
   }
-  if (!at(p, st)) {
+  if (!at(st)) {
     p.fillLead = null
     return
   }
@@ -125,7 +130,7 @@ function fillLeadsOf(p: FillUnit, P: FillRules): void {
     K > 0
       ? closerLead(
           K,
-          (k) => at(p, { ...bx, lead: L(k) }),
+          (k) => at({ ...bx, lead: L(k) }),
           guessCloser(p, K, L, (lead) => footFloorOf(p.blocks, { ...bx, lead }, p.P, p.s)),
         )
       : null
@@ -134,12 +139,12 @@ function fillLeadsOf(p: FillUnit, P: FillRules): void {
   // the unit's leading closer is no reason to hold its other frames to it. 1810.04805v2 p6/p7 t119, its fit four lines over p6's
   // five and two on p7, the second in p7's room: the gap under it at the fit's leading kept the original's skip, the closer
   // leading the original's pitch held five lines on p6 and left one of two characters on p7)
-  const own = found ? frameLeadsOf(p, bx, p.fillLead, p.fillTop, found.l) : null
+  const own = found ? frameLeadsOf(p, bx, p.fillLead, p.fillTop, found.l.r) : null
   if (own) {
     p.fillLeads = own.leads
     p.lastLead = own.last
   }
-  const sh = found ? shareOver(p, own, frameShareOf(p, bx, p.fillLead, p.fillTop, found.l)) : null
+  const sh = found ? shareOver(p, own, frameShareOf(p, bx, p.fillLead, p.fillTop, found.l.r)) : null
   if (sh) p.fillShare = sh
 }
 /** the frames' share (frameShareOf's) where it lays anything frameLeadsOf's frames (`own`, null: each at the unit's fill
@@ -205,7 +210,7 @@ function framesOf(blocks: readonly FitBlock[]): number[] {
  * of the frames before the last by block (`leads`, the state's), the last frame's (`last`, the state's `lead`); null where the
  * unit lies in one frame or no frame of it is set looser
  */
-function frameLeadsOf(p: FillUnit, bx: FitState, lo: number, hi: number, laid: Layout): FrameLeads | null {
+function frameLeadsOf(p: FillUnit, bx: FitState, lo: number, hi: number, laid: Laid): FrameLeads | null {
   const of = framesOf(p.blocks),
     n = (of.at(-1) ?? 0) + 1,
     steps = Math.ceil((hi - lo) / 0.01 - 1e-9)
@@ -285,7 +290,7 @@ function frameLeadsOf(p: FillUnit, bx: FitState, lo: number, hi: number, laid: L
  * frame holds its share at or above its page's band floor (fillPage); every other lay is frameLeadsOf's, the cuts marked
  * `share` read by none (the frame share bounded by the band, docs/PDF-READER.md §18.11)
  */
-function frameShareOf(p: FillUnit, bx: FitState, lo: number, hi: number, laid: Layout): FillShare | null {
+function frameShareOf(p: FillUnit, bx: FitState, lo: number, hi: number, laid: Laid): FillShare | null {
   const of = framesOf(p.blocks),
     n = (of.at(-1) ?? 0) + 1,
     steps = Math.max(0, Math.ceil((hi - lo) / 0.01 - 1e-9))
