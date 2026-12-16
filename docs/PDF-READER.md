@@ -2292,6 +2292,17 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   ask is one page's (the composer asks each page's faces apart, the page in the middle first), so a page still never waits for
   another page's slices, and none is measured or drawn with a fallback face. A slice that comes in for an ask whose page went
   meanwhile is added all the same, ready for the next ask.
+  The page in the middle of the view asks its own the moment its lay finds them missing, and no other page is laid while they
+  come (`HOLD_MS` at most, as a commit holds the next lay); once they are in it is laid before any other page's hold. The
+  round's wave was asked only once every near page was laid and no commit held, so a near page laid after the middle one
+  committed, held the lay until drawn and was drawn first, and a jump's page waited for its neighbours before its faces were
+  even asked: on about half the cold jumps, laid at a median 191 ms against 31 ms on the others (1x CPU, five papers, 716
+  asks). The pick of the first page to lay read a middle page still the one before the jump on about half the jumps, the
+  in-view observer told after the near one in the same frame; the near observer now takes the in-view records of its frame
+  first (`takeRecords`). Measured on the readiness rows (`ready.mjs`'s papers, 10 ABBA rounds, 2026-12-17, paired median
+  against the base): the first frame of a cold jump 46 ms sooner at 1x and 172 ms at 4x, of a cold opening 32 and 154 ms,
+  of a warm jump 23 and 80 ms, a warm opening unchanged (−1 and −3 ms); the page asked put in place before any other laid
+  page on every jump, against half before; the laid pages the same, and no more slices read.
   Before any part, the first page's CJK slices are asked early (`firstPageUnits`, `warmEarly`). On a first open the rows come
   while the box runs and its head and parts at the end, so the page's wave began only with part 1 and its slices were the
   page's last wait: on staging (2e627695, 2026-10-30) the door made page 1 ready 40 to 110 ms after its last slice came in all
