@@ -2,7 +2,7 @@ import { chunkDigests } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { composedSource } from '../src/bytes/composed.ts'
 import { type RangedLib, openRanged } from '../src/bytes/ranged.ts'
-import { RangeRefusal, rangeSource, readsCounted, STALL_MS } from '../src/bytes/source.ts'
+import { BUSY_MAX_MS, RangeRefusal, rangeSource, readsCounted, STALL_MS } from '../src/bytes/source.ts'
 import { CHUNK, CHUNKS_IN_FLIGHT, chunkStore } from '../src/bytes/store.ts'
 import { bytesOf, expectBytes, flush, manualTimers, rangedServer, type ServedObject } from './helpers/ranged-server.ts'
 
@@ -190,6 +190,82 @@ describe('the byte store and the ranged source', () => {
     await expect(read).rejects.toMatchObject({ kind: 'network' })
     expect(s.asks.length).toBe(2)
     expect(refused.map((e) => e.kind)).toEqual(['network'])
+  })
+  it('waits out a busy answer for the time it names and asks again, no failure of the range, while its busy waits in a row add up to BUSY_MAX_MS', async () => {
+    const timers = manualTimers()
+    // (three busy answers, more than RANGE_TRIES, before the object: the read is had, never refused)
+    let busy = 3
+    const s = rangedServer(objects(), () => (busy-- > 0 ? { kind: 'status', status: 503, after: '7' } : null))
+    const refused: RangeRefusal[] = []
+    const src = own(s.fetch, { timers, refused: (e: RangeRefusal) => refused.push(e) })
+    const read = src.read(0, CHUNK)
+    for (let k = 1; k <= 3; k++) {
+      await flush()
+      expect(s.asks.length).toBe(k)
+      timers.advance(6999)
+      await flush()
+      expect(s.asks.length).toBe(k)
+      timers.advance(1)
+    }
+    expect(await read).toEqual(A.slice(0, CHUNK))
+    expect([s.asks.length, refused]).toEqual([4, []])
+    // (a wait past BUSY_MAX_MS waited BUSY_MAX_MS; a 429 as a 503)
+    const long = rangedServer(objects(), (a) =>
+      a.range[0] === 0 && long.asks.length === 1 ? { kind: 'status', status: 429, after: '3600' } : null,
+    )
+    const src2 = own(long.fetch, { timers })
+    const read2 = src2.read(0, CHUNK)
+    await flush()
+    timers.advance(BUSY_MAX_MS)
+    expect(await read2).toEqual(A.slice(0, CHUNK))
+    // (busy for good, 20 s each: three waited out (60 s), the fourth would wait past BUSY_MAX_MS and is a failure of the range's,
+    // the fifth after its pause another: refused as the network's, as any other)
+    const always = rangedServer(objects(), () => ({ kind: 'status', status: 503, after: '20' }))
+    const gone: RangeRefusal[] = []
+    const src3 = own(always.fetch, { timers, refused: (e: RangeRefusal) => gone.push(e) })
+    const read3 = expect(src3.read(0, CHUNK)).rejects.toMatchObject({ kind: 'network' })
+    for (let k = 0; k < 6; k++) {
+      await flush()
+      timers.advance(20_000)
+    }
+    await read3
+    expect(always.asks.length).toBe(5)
+    expect(gone.map((e) => e.kind)).toEqual(['network'])
+  })
+  it("reads a first page's 8 chunks one after another through our relay's share (#307: 4 starts a visitor in any 33.6 s), no range failing", async () => {
+    const timers = manualTimers()
+    const WINDOW = 33_600
+    const SHARE = 4
+    const big = bytesOf(8 * CHUNK, 3)
+    const starts: number[] = []
+    const s = rangedServer(new Map([['/api/v2/o/arxiv/x.pdf', { bytes: big, etag: '"c3"' }]]), () => {
+      const now = timers.now
+      const held = starts.filter((t) => t > now - WINDOW)
+      if (held.length < SHARE) {
+        starts.push(now)
+        return null
+      }
+      // (the gateway's wait: until the visitor's oldest start in the window leaves it, in whole seconds)
+      return { kind: 'status', status: 503, after: String(Math.ceil(((held[0] as number) + WINDOW - now) / 1000)) }
+    })
+    const refused: RangeRefusal[] = []
+    const src = own(s.fetch, { timers, refused: (e: RangeRefusal) => refused.push(e) })
+    // (each read asked once the one before it is had, as PDF.js asks a page's objects; time moves only to the next timer due)
+    for (let k = 0; k < 8; k++) {
+      let had: Uint8Array | null = null
+      void src.read(k * CHUNK, (k + 1) * CHUNK).then((b) => {
+        had = b
+      })
+      for (let i = 0; i < 10 && !had; i++) {
+        await flush()
+        if (!had && timers.next !== null) timers.advance(timers.next - timers.now)
+      }
+      expect(had).toEqual(big.slice(k * CHUNK, (k + 1) * CHUNK))
+    }
+    expect(refused).toEqual([])
+    // (the fifth read waited the window out once, 34 s; the eight within about one window and a half)
+    expect(s.asks.filter((a) => a.range[0] === 4 * CHUNK).length).toBe(2)
+    expect(timers.now).toBeLessThan(2 * WINDOW)
   })
   it('keeps reading for an owner that keeps reading, the pause doubling', async () => {
     const timers = manualTimers()
@@ -514,7 +590,9 @@ describe('readsCounted', () => {
     return { f, told, now: () => n }
   }
   it('counts a read from its ask until its body is read to its end, its status and headers the answer’s', async () => {
-    const c = counted(async () => new Response(new Uint8Array([1, 2, 3]), { status: 206, headers: { 'content-range': 'bytes 0-2/9' } }))
+    const c = counted(
+      async () => new Response(new Uint8Array([1, 2, 3]), { status: 206, headers: { 'content-range': 'bytes 0-2/9' } }),
+    )
     const r = await c.f('/x')
     expect(c.now()).toBe(1)
     expect(r.status).toBe(206)
