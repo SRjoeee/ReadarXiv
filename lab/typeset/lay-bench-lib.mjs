@@ -10,7 +10,8 @@ import { median, spread } from '../release-check/perf.mjs'
  * bytes
  */
 export function pageBytes(page) {
-  return JSON.stringify(page, (_k, v) => {
+  return JSON.stringify(page, function (_k, v) {
+    if (v === undefined && Array.isArray(this)) return '#undefined'
     if (typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0))) return `#num:${Object.is(v, -0) ? '-0' : String(v)}`
     if (v instanceof Map) return { '#map': [...v.entries()] }
     if (v instanceof Set) return { '#set': [...v.values()] }
@@ -67,7 +68,7 @@ export function armOrder(arms, rounds, warm) {
     for (let i = 0; out.length < 2 * n; i++) out.push(...(i % 2 === 0 ? [first, second] : [second, first]))
     return out
   }
-  return { warm: cycle(Math.ceil(warm / 2), b, a).slice(0, 2 * Math.ceil(warm / 2)), timed: cycle(rounds, a, b) }
+  return { warm: cycle(warm, b, a), timed: cycle(rounds, a, b) }
 }
 
 /** the nearest-rank q-th percentile (0 to 100) of a list */
@@ -163,9 +164,11 @@ export function topOfProfile(profile, n = 20, root = '', locate = () => null) {
 
 /**
  * The time of the samples of a V8 CPU profile with a function of each name on their stack (any file, a name on the stack more
- * than once counted once), in ms: a function's share of the time, its callees in it
+ * than once counted once), in ms: a function's share of the time, its callees in it. With `under`, a function counts only in
+ * the samples where it stands under a function of that name (`under` itself where it is on the stack): the time it takes inside
+ * that one, not beside it
  */
-export function sharesOfProfile(profile, names) {
+export function sharesOfProfile(profile, names, under = null) {
   const byId = new Map(profile.nodes.map((x) => [x.id, x]))
   const parent = new Map()
   for (const x of profile.nodes) for (const c of x.children ?? []) parent.set(c, x.id)
@@ -173,14 +176,11 @@ export function sharesOfProfile(profile, names) {
   const { samples, timeDeltas } = profile
   for (let i = 0; i < samples.length; i++) {
     const dt = (timeDeltas[i + 1] ?? 0) / 1000
-    const seen = new Set()
-    for (let id = samples[i]; id !== undefined; id = parent.get(id)) {
-      const name = byId.get(id).callFrame.functionName
-      if (out.has(name) && !seen.has(name)) {
-        seen.add(name)
-        out.set(name, out.get(name) + dt)
-      }
-    }
+    // (the names on the stack, leaf first, up to the outermost `under`: those past it are beside it, not in it)
+    const stack = []
+    for (let id = samples[i]; id !== undefined; id = parent.get(id)) stack.push(byId.get(id).callFrame.functionName)
+    const top = under === null ? stack.length : stack.lastIndexOf(under) + 1
+    for (const name of new Set(stack.slice(0, top))) if (out.has(name)) out.set(name, out.get(name) + dt)
   }
   return out
 }

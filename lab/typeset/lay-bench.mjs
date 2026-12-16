@@ -12,8 +12,8 @@
 // page, before the timing and after it: a page whose bytes differ (lay-bench-lib.mjs pageBytes) is named with its first
 // difference, and the run exits 1. This is the comparison of two versions; I6 (purity.test.ts, reader-parts) holds one version
 // to itself, not a change to the one before it.
-// Timing: `--warm` rounds (default 4) then `--rounds` rounds an arm (default 8, never fewer), two arms interleaved ABBA (warm-up
-// BAAB); a round lays every page once, a GC run before it where --expose-gc gives one. Each arm's median total over its rounds,
+// Timing: `--warm` rounds an arm (default 2) then `--rounds` rounds an arm (default 8, never fewer), two arms interleaved ABBA
+// (warm-up BAAB); a round lays every page once, a GC run before it where --expose-gc gives one. Each arm's median total over its rounds,
 // the totals' range, and the medians of the rounds' page p50, p95, p99 (nearest rank); two arms differ only past their two
 // spreads added (the speed check's rule, lab/release-check/perf.mjs); and paired, each ABBA half's head total against its base's,
 // the median and range of those changes (a drift of a busy machine moves both rounds of a pair alike).
@@ -37,6 +37,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, sy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { median } from '../release-check/perf.mjs'
 import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, pairedChange, roundOf, sharesOfProfile, shortOf, topOfProfile } from './lay-bench-lib.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
@@ -102,10 +103,10 @@ const BUNDLES = arg('bundles'),
   AGAINST = arg('against'),
   PROFILE = arg('profile')
 const ROUNDS = Math.max(8, Number(arg('rounds') ?? 8)),
-  WARM = Number(arg('warm') ?? 4),
+  WARM = Number(arg('warm') ?? 2),
   TIME = arg('time') !== '0'
 if (!BUNDLES || !ROWS) {
-  console.error('lab/typeset/lay-bench.mjs --bundles=<dir> --rows=<dir> [--base=<ref>] [--counts] [--profile=<file>] [--save=<file>] [--against=<file>] [--rounds=8] [--warm=4] [--time=0] [<pair>…]')
+  console.error('lab/typeset/lay-bench.mjs --bundles=<dir> --rows=<dir> [--base=<ref>] [--counts] [--profile=<file>] [--save=<file>] [--against=<file>] [--rounds=8] [--warm=2] [--time=0] [<pair>…]')
   process.exit(2)
 }
 const { hasServed, servedMetrics } = await import('./served-metrics.mjs')
@@ -233,10 +234,16 @@ const named = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const pairs = named.length ? named : DEFAULT_PAIRS
 const LANG = { zh: 'zh-Hans', 'zh-TW': 'zh-Hant' }
 const patternFiles = new Map()
+/** a language's patterns file; one a pair's rules name and AXT_HYPH lacks stops the run (exit 2): laid without them, every
+ *  arm would hyphenate nothing alike and compare equal on a lay the reader never makes */
 const patternsOf = (lang) => {
   if (!patternFiles.has(lang)) {
     const f = join(HYPH, `${lang}.json`)
-    patternFiles.set(lang, existsSync(f) ? read(f) : null)
+    if (!existsSync(f)) {
+      console.log(`lay-bench: no patterns for ${lang} (${f}): nothing laid`)
+      process.exit(2)
+    }
+    patternFiles.set(lang, read(f))
   }
   return patternFiles.get(lang)
 }
@@ -245,7 +252,7 @@ const rulesOf = (arm, tag) => {
   const hyph = {}
   for (const l of arm.rulesFor(tag).patterns) {
     const v = patternsOf(l)
-    hyph[l] = v ? arm.hyphenationOf({ patterns: v.patterns ?? [], exceptions: v.exceptions ?? [] }) : null
+    hyph[l] = arm.hyphenationOf({ patterns: v.patterns ?? [], exceptions: v.exceptions ?? [] })
   }
   return arm.rulesFor(tag, { leave: leftKinds(null) }, hyph)
 }
@@ -312,8 +319,10 @@ const before = Object.fromEntries(Object.entries(arms).map(([k, arm]) => [k, dig
 if (arms.base) compare('base -> head', before.base, before.head)
 if (AGAINST) {
   const saved = read(AGAINST)
-  // (the saved pages this run lays: a run of fewer pairs is compared on its own)
-  const other = new Map(Object.entries(saved.pages).flatMap(([k, digest]) => (before.head.has(k) ? [[k, { digest }]] : [])))
+  // (the saved pages of the pairs this run lays: a run of fewer pairs is compared on its own, a page of one of its pairs the
+  // run lacks or adds still counted)
+  const run = new Set(inputs.map((x) => x.pair))
+  const other = new Map(Object.entries(saved.pages).flatMap(([k, digest]) => (run.has(k.split('\t')[0]) ? [[k, { digest }]] : [])))
   compare(`${AGAINST} -> head`, other, before.head)
 }
 if (SAVE) {
@@ -386,12 +395,12 @@ if (TIME || PROFILE) {
     console.log(`CPU profile of the ${names[0]}'s ${ROUNDS} rounds: ${PROFILE}, ${f(top.all, 0)} ms sampled; the 20 functions of the most self time:`)
     console.log('   self ms   share  total ms  function')
     for (const r of top.rows) console.log(`  ${f(r.self).padStart(8)}  ${f(100 * r.share).padStart(5)}%  ${f(r.total).padStart(8)}  ${r.key}`)
-    const shares = sharesOfProfile(profile, ['layPage', ...(arg('functions')?.split(',') ?? ['fillLeadsOf', 'fillPage'])])
+    const shares = sharesOfProfile(profile, ['layPage', ...(arg('functions')?.split(',') ?? ['fillLeadsOf', 'fillPage'])], 'layPage')
     const lay = shares.get('layPage') ?? Number.NaN
-    console.log(`  each function's total, the samples with it on their stack, against layPage's ${f(lay, 0)} ms:`)
+    console.log(`  each function's total, the samples with it on their stack under layPage, against layPage's ${f(lay, 0)} ms:`)
     for (const [name, ms] of shares) if (name !== 'layPage') console.log(`    ${name}: ${f(ms, 0)} ms, ${f((100 * ms) / lay)} % of layPage`)
   }
-  console.log(`timing: ${WARM} warm-up rounds, ${ROUNDS} rounds an arm (${order.timed.map((a) => (a === 'base' ? 'A' : 'B')).join('')}${names.length === 2 ? ': A base, B head' : ''}), ${inputs.length} pages a round${globalThis.gc ? ', a GC before each round' : ' (no --expose-gc: no GC between rounds)'}`)
+  console.log(`timing: ${WARM} warm-up rounds an arm, ${ROUNDS} rounds an arm (${order.timed.map((a) => (a === 'base' ? 'A' : 'B')).join('')}${names.length === 2 ? ': A base, B head' : ''}), ${inputs.length} pages a round${globalThis.gc ? ', a GC before each round' : ' (no --expose-gc: no GC between rounds)'}`)
   const summaries = {}
   for (const a of names) {
     const s = (summaries[a] = armSummary(rounds[a]))
@@ -406,7 +415,7 @@ if (TIME || PROFILE) {
   }
   // (the slowest pages of the last arm named, by their median over its rounds: where a page's time goes is read by --profile)
   const last = pagesAll[names.at(-1)]
-  const per = inputs.map((x, i) => ({ x, ms: last.map((r) => r[i]).sort((p, q) => p - q)[Math.floor(last.length / 2)] }))
+  const per = inputs.map((x, i) => ({ x, ms: median(last.map((r) => r[i])) }))
   per.sort((p, q) => q.ms - p.ms)
   console.log(`  the ${names.at(-1)}'s slowest pages: ${per.slice(0, 5).map((p) => `${p.x.pair} p${p.x.n} ${f(p.ms)} ms`).join(', ')}`)
 }
@@ -414,4 +423,5 @@ if (TIME || PROFILE) {
 // The comparisons again, after the timing: a lay that changed its own output across rounds is a failure of its own
 const after = Object.fromEntries(Object.entries(arms).map(([k, arm]) => [k, digestsOf(arm, calls[k])]))
 for (const k of Object.keys(arms)) compare(`${k} before -> after the timing`, before[k], after[k])
-process.exit(failed ? 1 : 0)
+// (the exit code set, not exited with: a report piped to a slow reader is written whole before the process ends)
+process.exitCode = failed ? 1 : 0
