@@ -103,6 +103,21 @@ export function compareArms(base, head) {
 }
 
 /**
+ * The paired reading of two interleaved arms: the timed order cut in twos (each one round of either arm, ABBA's halves), each
+ * pair's change of the second arm's total against the first's; their median and range. A drift of the machine over the run
+ * moves both rounds of a pair alike, which the spreads of the two arms' totals count twice
+ */
+export function pairedChange(order, totals, first, second) {
+  const changes = []
+  for (let i = 0; i + 1 < order.length; i += 2) {
+    const a = order[i] === first ? totals[i] : totals[i + 1]
+    const b = order[i] === second ? totals[i] : totals[i + 1]
+    changes.push(b / a - 1)
+  }
+  return { median: median(changes), min: Math.min(...changes), max: Math.max(...changes), pairs: changes.length }
+}
+
+/**
  * The self and total time of each function of a V8 CPU profile (node:inspector's Profiler.stop), in ms, keyed by name, file
  * and line (`locate(url, line)`: where a bundled function stands, else null); the `n` with the most self time. A function on
  * a sample's stack more than once counts once in its total

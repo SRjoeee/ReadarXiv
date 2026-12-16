@@ -20,6 +20,7 @@ export interface ArmSummary extends Round {
 }
 export declare function armSummary(rounds: readonly Round[]): ArmSummary
 export declare function compareArms(base: ArmSummary, head: ArmSummary): { delta: number; change: number; beyondNoise: boolean }
+export declare function pairedChange(order: readonly string[], totals: readonly number[], first: string, second: string): { median: number; min: number; max: number; pairs: number }
 export interface CpuProfile {
   nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number }; children?: number[] }[]
   samples: number[]

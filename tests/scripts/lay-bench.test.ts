@@ -3,7 +3,7 @@
 // names the member, two arms run interleaved ABBA after a BAAB warm-up, a round's percentiles are nearest-rank, two arms differ
 // only past their two spreads, and a CPU profile's self and total times are read as V8 states them.
 import { describe, expect, it } from 'vitest'
-import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, pageBytes, rank, roundOf, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, type CpuProfile, digestOf, firstDiff, pageBytes, pairedChange, rank, roundOf, topOfProfile } from '../../lab/typeset/lay-bench-lib.mjs'
 
 describe('pageBytes', () => {
   it('tells apart what JSON.stringify folds into one', () => {
@@ -84,5 +84,17 @@ describe('topOfProfile', () => {
     expect(by['inner x.js:6']).toMatchObject({ self: 2, total: 2 })
     // (outer: itself 2 ms (one sample of node 2, the recursive node 4's none), in the stack of every sample once)
     expect(by['outer x.js:2']).toMatchObject({ self: 2, total: 4 })
+  })
+})
+
+describe('pairedChange', () => {
+  it('reads each ABBA half as one pair, whichever arm ran first in it', () => {
+    const order = ['A', 'B', 'B', 'A']
+    // (the machine twice as slow in the second half: each pair's change is still -10 %)
+    const p = pairedChange(order, [100, 90, 180, 200], 'A', 'B')
+    expect(p.pairs).toBe(2)
+    expect(p.median).toBeCloseTo(-0.1)
+    expect(p.min).toBeCloseTo(-0.1)
+    expect(p.max).toBeCloseTo(-0.1)
   })
 })

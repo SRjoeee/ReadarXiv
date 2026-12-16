@@ -15,7 +15,8 @@
 // Timing: `--warm` rounds (default 4) then `--rounds` rounds an arm (default 8, never fewer), two arms interleaved ABBA (warm-up
 // BAAB); a round lays every page once, a GC run before it where --expose-gc gives one. Each arm's median total over its rounds,
 // the totals' range, and the medians of the rounds' page p50, p95, p99 (nearest rank); two arms differ only past their two
-// spreads added (the speed check's rule, lab/release-check/perf.mjs).
+// spreads added (the speed check's rule, lab/release-check/perf.mjs); and paired, each ABBA half's head total against its base's,
+// the median and range of those changes (a drift of a busy machine moves both rounds of a pair alike).
 // Options:
 //   --counts             the calls of one lay of every page by the head arm: Metrics.advance, .ink, .holds, .ready, and the
 //                        breaker's breakLines (counted in a temporary copy of the head's sources, one line added to break.ts)
@@ -24,6 +25,7 @@
 //   --save=<file>        each page's digest written (JSON: pair -> page -> sha256 of its bytes)
 //   --against=<file>     the head arm's digests compared with a saved file's, page by page (another tree's, another day's)
 //   --time=0             no timing: the comparisons and the counts alone
+//   --meter=served       the lab measurer alone, without the reader's cache in front of it
 // Default pairs: the six of the 2026-12 audit (DEFAULT_PAIRS): zh, ja and de; tables, figures, long and short.
 // Not shipped; the timing wants a quiet machine (no other heavy job beside it).
 import { execFileSync } from 'node:child_process'
@@ -31,7 +33,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, sy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, roundOf, shortOf, topOfProfile } from './lay-bench-lib.mjs'
+import { armOrder, armSummary, compareArms, digestOf, firstDiff, pageBytes, pairedChange, roundOf, shortOf, topOfProfile } from './lay-bench-lib.mjs'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const DEFAULT_PAIRS = ['2608.08481v1-zh', '2610.21491v1-zh', '2610.37818v1-zh', '2610.20808v1-zh', '2602.23285v2-ja', '2608.16117v1-de']
@@ -279,7 +281,7 @@ const roundOfArm = (k) => {
 }
 const f = (x, d = 1) => x.toFixed(d)
 if (TIME || PROFILE) {
-  const names = PROFILE ? ['head'] : Object.keys(arms)
+  const names = PROFILE || !arms.base ? ['head'] : ['base', 'head']
   const order = armOrder(names, ROUNDS, WARM)
   for (const a of order.warm) roundOfArm(a)
   let session = null
@@ -293,10 +295,13 @@ if (TIME || PROFILE) {
   }
   const rounds = Object.fromEntries(names.map((k) => [k, []]))
   const pagesAll = Object.fromEntries(names.map((k) => [k, []]))
+  const totals = []
   for (const a of order.timed) {
     const times = roundOfArm(a)
-    rounds[a].push(roundOf(times))
+    const r = roundOf(times)
+    rounds[a].push(r)
     pagesAll[a].push(times)
+    totals.push(r.total)
   }
   if (session) {
     const { profile } = await session.post('Profiler.stop')
@@ -316,6 +321,9 @@ if (TIME || PROFILE) {
   if (summaries.base) {
     const c = compareArms(summaries.base, summaries.head)
     console.log(`  head against base: ${c.delta >= 0 ? '+' : ''}${f(c.delta)} ms, ${c.change >= 0 ? '+' : ''}${f(100 * c.change)} %, ${c.beyondNoise ? 'beyond' : 'within'} the two spreads (${f(summaries.base.spread)} + ${f(summaries.head.spread)} ms)`)
+    const p = pairedChange(order.timed, totals, 'base', 'head')
+    const pc = (x) => `${x >= 0 ? '+' : ''}${f(100 * x)} %`
+    console.log(`  paired, each ABBA half's head against its base: median ${pc(p.median)} (range ${pc(p.min)} to ${pc(p.max)}, ${p.pairs} pairs)`)
   }
   // (the slowest pages of the head, by their median over its rounds: where a page's time goes is read by --profile)
   const per = inputs.map((x, i) => ({ x, ms: pagesAll.head.map((r) => r[i]).sort((p, q) => p - q)[Math.floor(pagesAll.head.length / 2)] }))
