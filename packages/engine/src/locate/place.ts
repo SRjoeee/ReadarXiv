@@ -7,6 +7,7 @@ import type { Piece } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
 import { isImage, isPath } from '../doc.ts'
 import { type PieceClass, ROLE } from '../instrument.ts'
+import { SOUL_TEXT } from '../source/latex-front.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
@@ -235,6 +236,13 @@ export function place(
   // travel with it, cut as its crop from the original's turned ink and drawn through its turn; its label's are its label, drawn
   // anew or as its crop. An element's glyph of no piece is ink no piece of the unit's states: the unit stays the original's,
   // `turned: an element of no piece` (docs/PDF-READER.md §18.113))
+  // And a soul group in a unit TeX set turned (round fb10): the ground soul paints under its words is read on the level page's
+  // lines alone (geometry.ts groupBoxes reads no turned member), so it would be claimed by nothing and stay where the original
+  // painted it, under the unit's translated words: the unit stays the original's, `turned: a soul group`
+  if (turnedB.length && (unit.spans ?? []).some(([, c]) => SOUL_TEXT.has(c.cmd ?? ''))) {
+    mem.cause = 'turned: a soul group'
+    return mem
+  }
   const turnedElsB = new Map<string, [number, number][]>()
   let turnedLabelB: [number, number][] = []
   if (turnedB.length && !unit.figure && name === undefined) {

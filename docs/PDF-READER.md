@@ -7614,6 +7614,7 @@ read as the caption's text; all three sentences and the label "Figure 1." stayed
   by its letters and digits (`groupLettersOf`), and a soul group's ground by its glyphs (§18.128): a group found nowhere
   states and claims nothing, and its ground would stay under the unit's translated words. An element in it is no promise of
   an anchor: it is one only where the lines' phase states it drawn anew on one line, which the source's reading cannot know.
+  And a unit TeX set turned that holds a soul group stays the original's (§18.113): no turned member's ground is read.
   Measured over the lab's 764 source papers: 63 load soul; 17 macros
   of 9 papers call a soul command, 7 of them called, 43 calls, 98 words, which stay English. And over the 66 papers that load
   soul among those and the display gate's: of the 309 calls their files write, 191 stand in a unit's text; 38 are groups
@@ -11747,7 +11748,10 @@ mechanism for a turned header cell, a turned caption of several lines and a side
   (Instrument `empty`: its points, between which a turned glyph is a painted box, or its probe), it stands outside the unit's
   text (`outside`), or neither, and the typesetter leaves the unit the original's; B's level stream between its points
   proves nothing here, a turned unit setting nothing there. A turned element's glyph of no piece leaves its unit the
-  original's (`turned: an element of no piece`). The label (a caption's, from TeX's label point) is read as a level caption's
+  original's (`turned: an element of no piece`). So does a soul group in it (`turned: a soul group`, round fb10, a review's
+  finding; `place.ts`): soul's ground is read on the level page's lines alone (§18.128, `groupBoxes` reads no turned member),
+  and a ground claimed by nothing would stay where the original painted it, under the unit's translated words; no lab
+  paper sets one. The label (a caption's, from TeX's label point) is read as a level caption's
   (`turned-frames.ts` frameLabel: its line, its style, the line of its own it stands on, its name, number and punctuation by
   `labelParts`), its glyphs in its `.l` group: the structural-names rule (§19.11) draws it anew in the target's word for its
   float's type, as a level caption's, on the frame's line, through the turn; nothing of a second rule.
