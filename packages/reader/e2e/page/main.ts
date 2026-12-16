@@ -16,6 +16,7 @@ import { leftKinds } from '../../src/compose/classes.ts'
 import { ruleTag, typesetLay } from '../../src/compose/typeset.ts'
 import { groupsOf, type Groups } from '../../src/compose/groups.ts'
 import { createHighlight, type Highlight } from '../../src/compose/highlight.ts'
+import { urlAllowed } from '../../src/compose/links.ts'
 import type { Box, Ink, Item, Page } from '../../src/compose/page.ts'
 import type { OptionalContentConfig } from '../../src/stack/stack.ts'
 import { fixtureLay, inked, membersOf, pagesOf, type ReaderDump } from './convert.ts'
@@ -482,7 +483,9 @@ const h = {
     h.composer = composer
     h.classes = o.classes ?? null
     composer.on('laid', (e) => h.marks.push({ what: 'laid', at: performance.now() - h.t0, page: e.n, on: !!e.page }))
-    panes.right.on('shown', (e) => {
+    // (one listener a pane: a layer laid again in the same page (the readiness check's warm pass) adds none of its own)
+    h.shownOff?.()
+    h.shownOff = panes.right.on('shown', (e) => {
       // (the commit's style and layout: the swap's own task, its layout forced here, in the same task)
       const t = performance.now()
       const slot = panes.right.page(e.n)
@@ -1819,5 +1822,313 @@ const h = {
     return out
   },
   probe: () => h.panes?.probe() ?? null,
+  /** the readiness watch of the right's page n, laid (`ready`, `readyCheck`), begun by `readyWatch` */
+  watch: null as ReadyWatch | null,
+  /** the right pane's `shown` listener of the last layer laid (h.layer), let go when another is laid */
+  shownOff: null as null | (() => void),
+  /**
+   * The readiness watch of the right's page n, from now (or from `t0`, a performance.now() of the page's ask): the first
+   * moment each of what a reader does with the laid page holds, in ms from the ask, read on every change under the right pane
+   * (in the task that made it) and every frame, with whether the page met the right pane's view then. `paint`: its laid
+   * drawing in place (the commit's `shown`); `find`: its text layer holds the opening of its first laid member's text, as the
+   * browser's find reads it; `select`: that opening's span laid out and the topmost element at its middle, inside the text layer
+   * (where a drag that selects it begins); `highlight`: that member lit by a point of it on either pane (highlight.at, each way);
+   * `links`: every anchor its link layer is to give (linksWanted: Page.links as linkLayer keeps them) there, each in the Tab
+   * order (`reachable`), null for a page with none; `reader`: its text layer exposed to assistive
+   * technology (no aria-hidden, inert or hidden ancestor, the opening's span rendered); `readyCheck` holds each to what the
+   * browser does with it once the watch ends. And `left`, the left pane's drawing of page n, asked after the watch began (none
+   * where it was drawn and held before: `leftBefore`; read on past the watch's end by `readyLeft`): what the right's work must
+   * not hold back, never waited for by the watch; `laid`, the composer's lay of it
+   * (its `laid` event with a Page), where the wait before the drawing is told apart from the drawing's own
+   */
+  readyWatch(n: number, t0 = performance.now()) {
+    h.watch?.stop()
+    const right = root.querySelector<HTMLElement>('.axt-pane.right') as HTMLElement
+    const got: Record<ReadyWhat, { ms: number; inView: boolean } | null> = {
+      paint: null,
+      find: null,
+      select: null,
+      highlight: null,
+      links: null,
+      reader: null,
+      left: null,
+      laid: null,
+    }
+    const linkCounts: [number, number, boolean][] = []
+    let target: { ord: number; opening: string; ordLit: number | null } | null = null
+    const inView = () => {
+      const el = (h.panes as Panes).pageElement('right', n)
+      if (!el) return false
+      const a = el.getBoundingClientRect(),
+        b = right.getBoundingClientRect()
+      return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right && a.height > 0
+    }
+    const layerOf = () =>
+      ((h.panes as Panes).right.page(n) as HTMLElement | null)?.querySelector<HTMLElement>('.axt-over > .textLayer') ??
+      null
+    const spanOf = openingSpan
+    const hits: Record<ReadyWhat, () => boolean> = {
+      left: () => h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === n && m.at >= t0 - h.t0),
+      laid: () => h.marks.some((m) => m.what === 'laid' && m.page === n && m.on && m.at >= t0 - h.t0),
+      paint: () =>
+        h.marks.some(
+          (m) => m.what === 'shown' && m.page === n && String(m.key).startsWith('laid:') && m.at >= t0 - h.t0,
+        ),
+      find: () => {
+        const tl = target && layerOf()
+        return !!tl && (tl.textContent ?? '').replace(/\s+/g, '').includes((target as { opening: string }).opening)
+      },
+      select: () => {
+        const tl = target && layerOf()
+        const s = tl && spanOf(tl, (target as { opening: string }).opening)
+        return !!s && getComputedStyle(s).userSelect !== 'none' && !!dragFrom(s)
+      },
+      highlight: () => {
+        const hl = h.highlight
+        if (!target || target.ordLit === null || !hl || !h.composer?.laid(n)) return false
+        const ord = target.ordLit
+        const r = h.pointOf(n, ord, 'right'),
+          l = h.pointOf(n, ord, 'left')
+        return !!r && !!l && hl.at('right', r.x, r.y)?.id === ord && hl.at('left', l.x, l.y)?.id === ord
+      },
+      links: () => {
+        const want = linksWanted(h.composer?.laid(n) ?? null)
+        const reach = reachable((h.panes as Panes).right.page(n) as HTMLElement | null)
+        const last = linkCounts.at(-1)
+        if (!last || last[1] !== reach.length) linkCounts.push([performance.now() - t0, reach.length, inView()])
+        return want > 0 && reach.length === want
+      },
+      reader: () => {
+        const tl = target && layerOf()
+        const s = tl && spanOf(tl, (target as { opening: string }).opening)
+        return (
+          !!s &&
+          !(tl as HTMLElement).closest('[aria-hidden="true"], [inert]') &&
+          s.checkVisibility({ visibilityProperty: true }) &&
+          !s.closest('[aria-hidden="true"]')
+        )
+      },
+    }
+    const targetOf = () => {
+      const page = h.composer?.laid(n)
+      if (!page) return null
+      // (the opening: a run's own text, a stretch of it with no space, as one span of the text layer holds it and a find typed
+      // into the browser meets it; never a crop's copy text, which the layer holds as the page's own)
+      const openingOf = (m: Page['members'][number]) => {
+        for (const [, , , items] of m.lines)
+          for (const it of items) {
+            const stretch = 'face' in it ? it.s.split(/\s+/).find((w) => [...w].length >= 4) : undefined
+            if (stretch) return [...stretch].slice(0, 6).join('')
+          }
+        return null
+      }
+      let found: { ord: number; opening: string } | null = null
+      for (const m of page.members) {
+        const opening = m.state === 'laid' && !m.lit.dir ? openingOf(m) : null
+        if (opening) {
+          found = { ord: m.ord, opening }
+          break
+        }
+      }
+      if (!found) return null
+      // (the member lit: one whose first sentence is on this page on both panes, where pointOf points)
+      const lit = page.members.find(
+        (m) => m.state === 'laid' && !m.lit.dir && !!m.lit.left[0]?.length && !!m.lit.right?.[0]?.length,
+      )
+      return { ...found, ordLit: lit?.ord ?? null }
+    }
+    let raf = 0,
+      queued = false,
+      stopped = false
+    // (the left's page n drawn and held before the ask: no drawing of it is asked, so none is waited for)
+    const lv = (h.panes as Panes).leftViewer.getPageView(n - 1) as
+      | { canvas?: HTMLCanvasElement | null; renderingState?: number }
+      | undefined
+    // (its drawing finished, as panes.ts's left.canvas reads it: PDF.js's RenderingStates.FINISHED, 3; a canvas being drawn
+    // is no drawing yet)
+    const leftBefore = lv?.renderingState === 3 && (lv.canvas?.width ?? 0) > 0
+    const watch: ReadyWatch = {
+      n,
+      t0,
+      leftBefore,
+      got,
+      get target() {
+        return target
+      },
+      linkCounts,
+      layer: null,
+      stop() {
+        stopped = true
+        mo.disconnect()
+        cancelAnimationFrame(raf)
+      },
+    }
+    const tick = () => {
+      queued = false
+      if (stopped) return
+      target ??= targetOf()
+      const now = performance.now() - t0
+      // (what a reader does with the page, once it shows: before, the page under the pointer is the original's)
+      for (const what of Object.keys(got) as ReadyWhat[])
+        if (!got[what] && (what === 'paint' || what === 'left' || what === 'laid' || got.paint) && hits[what]()) {
+          got[what] = { ms: now, inView: inView() }
+          if (what === 'find') watch.layer = layerOf()
+        }
+    }
+    const mo = new MutationObserver(() => {
+      if (queued) return
+      queued = true
+      queueMicrotask(tick)
+    })
+    mo.observe(right, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-hidden', 'inert'] })
+    const frame = () => {
+      tick()
+      if (!stopped) raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    tick()
+    h.watch = watch
+    return { n, t0 }
+  },
+  /** the watch's state now: each moment, and whether all have come (`links` waived for a page whose Page.links gives none) */
+  readyState() {
+    const w = h.watch
+    if (!w) return null
+    const links = linksWanted(h.composer?.laid(w.n) ?? null)
+    const all = (Object.keys(w.got) as ReadyWhat[]).every(
+      (k) => k === 'left' || k === 'laid' || !!w.got[k] || (k === 'links' && links === 0),
+    )
+    return { n: w.n, got: w.got, all, links, target: w.target, linkCounts: w.linkCounts, leftBefore: w.leftBefore }
+  },
+  /** the left's first drawing of the watched page since its ask, in ms from the ask (the watch's `left`, read on after the
+   *  watch ended: the left's drawing may outlast the right's readiness), null while none */
+  readyLeft() {
+    const w = h.watch
+    if (!w) return null
+    const m = h.marks.find((m) => m.what === 'drawn' && m.side === 'left' && m.page === w.n && m.at >= w.t0 - h.t0)
+    return m ? m.at - (w.t0 - h.t0) : null
+  },
+  /**
+   * What the browser does with the watched page once its watch has ended (the watch stopped): the browser's find of the
+   * opening lands in the page's text layer; the highlight lights the member on both panes; every anchor of its link layer takes the focus.
+   * The drag and copy and the accessibility tree are the run's (CDP), over `readySpan`
+   */
+  readyCheck() {
+    const w = h.watch
+    if (!w) return null
+    w.stop()
+    const n = w.n
+    const slot = (h.panes as Panes).right.page(n) as HTMLElement | null
+    const tl = slot?.querySelector<HTMLElement>('.axt-over > .textLayer') ?? null
+    const t = w.target
+    // (`same`: the text layer the moments were read in is the one there now; another is a drawing made again since, a later
+    // generation's or the page's own once let go)
+    const out: Record<string, boolean | null> = {
+      find: null,
+      highlight: null,
+      focus: null,
+      same: !!tl && tl === w.layer,
+    }
+    if (t && tl) {
+      const s = document.getSelection() as Selection
+      s.removeAllRanges()
+      // (the browser's own find, as Ctrl+F reads the page, begun where the page's text layer begins: its first match there,
+      // past the left's original and the pages before)
+      s.collapse(tl, 0)
+      const finder = window as unknown as { find(s: string, cs: boolean, back: boolean, wrap: boolean): boolean }
+      const a = finder.find(t.opening, false, false, false) ? s.anchorNode : null
+      out.find = !!a && tl.contains(a)
+      s.removeAllRanges()
+    }
+    const hl = h.highlight
+    if (t && t.ordLit !== null && hl) {
+      hl.light({ id: t.ordLit, s: -1 })
+      const b = hl.bands()
+      out.highlight = b.left > 0 && b.right > 0
+      hl.light(null)
+    }
+    // (every anchor the page's links give takes the focus, as Tab reaches each)
+    const want = linksWanted(h.composer?.laid(n) ?? null)
+    const as = [...(slot?.querySelectorAll<HTMLAnchorElement>('.axt-over a.axt-link') ?? [])]
+    if (want > 0)
+      out.focus =
+        as.length === want &&
+        as.every((a) => {
+          a.focus({ preventScroll: true })
+          const ok = document.activeElement === a
+          a.blur()
+          return ok
+        })
+    return out
+  },
+  /** the screen box of the watched page's opening span (the drag's), and its text */
+  readySpan() {
+    const w = h.watch
+    const tl = ((h.panes as Panes).right.page(w?.n ?? 0) as HTMLElement | null)?.querySelector<HTMLElement>(
+      '.axt-over > .textLayer',
+    )
+    const s = w?.target && tl ? openingSpan(tl, w.target.opening) : null
+    if (!s) return null
+    const from = dragFrom(s)
+    return {
+      from: from?.[0] ?? null,
+      to: s.getBoundingClientRect().right - 0.5,
+      y: from?.[1] ?? 0,
+      text: s.textContent ?? '',
+    }
+  },
+}
+/** the anchors a laid page's link layer gives (compose/links.ts linkLayer: a link with an area, to an allowed address or a
+ *  destination), 0 for none */
+function linksWanted(page: Page | null): number {
+  return (page?.links ?? []).filter(
+    ([b, to]) => b[2] > b[0] && b[3] > b[1] && ('url' in to ? urlAllowed(to.url) : !!to.dest),
+  ).length
+}
+/** the anchors of page slot `slot`'s link layer in the Tab order: an href, no tabindex below 0, nothing inert over it */
+function reachable(slot: HTMLElement | null): HTMLAnchorElement[] {
+  return [...(slot?.querySelectorAll<HTMLAnchorElement>('.axt-over a.axt-link') ?? [])].filter(
+    (a) => !!a.getAttribute('href') && a.tabIndex >= 0 && !a.closest('[inert]'),
+  )
+}
+/** where a drag over span `s` begins: the first point of it, from its start, where it is the topmost element (another span or a
+ *  link laid over part of it passed), or null: none of it can be begun on */
+function dragFrom(s: HTMLElement): [number, number] | null {
+  const r = s.getBoundingClientRect()
+  if (!(r.width > 0 && r.height > 0)) return null
+  for (const f of [0.02, 0.1, 0.25, 0.5])
+    for (const g of [0.5, 0.7, 0.85]) {
+      const x = r.left + f * r.width,
+        y = r.top + g * r.height
+      if (document.elementFromPoint(x, y) === s) return [x, y]
+    }
+  return null
+}
+/** the leaf span of text layer `tl` holding the first character of `opening`, the layer's text read in order, its spaces dropped */
+function openingSpan(tl: HTMLElement, opening: string): HTMLElement | null {
+  let text = ''
+  const starts: [number, HTMLElement][] = []
+  for (const s of tl.querySelectorAll<HTMLElement>('span')) {
+    if (s.querySelector('span')) continue
+    starts.push([text.length, s])
+    text += (s.textContent ?? '').replace(/\s+/g, '')
+    const at = text.indexOf(opening)
+    if (at >= 0) return (starts.findLast(([k]) => k <= at) as [number, HTMLElement])[1]
+  }
+  return null
+}
+type ReadyWhat = 'paint' | 'find' | 'select' | 'highlight' | 'links' | 'reader' | 'left' | 'laid'
+interface ReadyWatch {
+  n: number
+  /** the page's ask, performance.now() */
+  t0: number
+  /** the left's page n was drawn and held when the page was asked (its drawing no moment of the ask's) */
+  leftBefore: boolean
+  got: Record<ReadyWhat, { ms: number; inView: boolean } | null>
+  readonly target: { ord: number; opening: string; ordLit: number | null } | null
+  linkCounts: [number, number, boolean][]
+  /** the text layer the find's moment was read in */
+  layer: HTMLElement | null
+  stop(): void
 }
 ;(globalThis as { __h?: typeof h }).__h = h
