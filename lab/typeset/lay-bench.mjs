@@ -77,13 +77,26 @@ function fillCounts() {
     laidOutMs: 0,
     members: new Map(),
     passes: 0,
+    searches: [],
+    /** a try of the fill leadings' search (brokenAt's, outside a layoutAt that counts its own): its leading, in its frame */
+    broken(st) {
+      if (!this.current) this.stack.at(-1)?.tries.push(st.lead)
+    },
     within(name, run, a) {
-      const frame = { name, last: new Map(), unit: name === 'fillLeadsOf' ? a[0] : null, calls: [] }
+      const frame = { name, last: new Map(), unit: name === 'fillLeadsOf' ? a[0] : null, calls: [], tries: [] }
       this.stack.push(frame)
+      const t0 = performance.now()
       try {
         return run()
       } finally {
         this.stack.pop()
+        // (a fill leadings' search: its unit's kind (a run of one named so), the leadings it tried in order, its fitted
+        // leading and the one it kept)
+        if (name === 'fillLeadsOf') {
+          const u = a[0]
+          const kind = (u.unit?.kind ?? u.parent?.unit?.kind ?? '?') + (u.parent ? ' (run)' : '')
+          this.searches.push({ kind, tries: frame.tries, lo: u.layout.state.lead, kept: u.fillLead, ms: performance.now() - t0 })
+        }
         // (the lays this call made that it did not keep: their laidOut was work for a result thrown away)
         const kept = keptOf(name, a)
         const c = ctxOf(name)
@@ -110,6 +123,7 @@ function fillCounts() {
       c.laidOutMs += rec.laidOutMs
       if (!frame) return l
       frame.calls.push(rec)
+      frame.tries.push(st.lead)
       const prev = frame.last.get(tokens)
       frame.last.set(tokens, { st, l })
       if (!prev) {
@@ -265,6 +279,7 @@ if (flag('counts')) {
     writeFileSync(f, `${text.slice(0, cut)}  ;globalThis.__layBench.breaks++\n${text.slice(cut)}`)
   }
   wrapFunction(src('fit/at.ts'), 'layoutAt', (g) => `globalThis.__layBench.layoutAt(() => ${g}(...a), a)`)
+  wrapFunction(src('fit/at.ts'), 'brokenAt', (g) => `(globalThis.__layBench.broken(a[4]), ${g}(...a))`)
   wrapFunction(src('shared/fill-leads.ts'), 'fillLeadsOf', (g) => `globalThis.__layBench.within('fillLeadsOf', () => ${g}(...a), a)`)
   wrapFunction(src('shared/fill-page.ts'), 'fillPage', (g) => `globalThis.__layBench.within('fillPage', () => ${g}(...a), a)`)
   wrapFunction(src('breaker/place.ts'), 'laidOut', (g) => `globalThis.__layBench.laidOut(() => ${g}(...a))`)
@@ -436,6 +451,7 @@ if (counted) {
   COUNT.by.clear()
   COUNT.members.clear()
   COUNT.boxes.clear()
+  COUNT.searches.length = 0
   // (one lay of every page, each timed, its pair told to the count of members)
   const pages = []
   let layMs = 0
@@ -461,6 +477,26 @@ if (counted) {
     if (c.first)
       console.log(`  ${name}: its unit's first lay ${c.first} times, ${c.firstMs.toFixed(0)} ms (${pct(c.firstMs)}); at the fit's state but its box ${c.firstState}; placed as the fit left it (baselines, slots, items and their places) ${c.firstSame}, ${c.firstSameMs.toFixed(0)} ms (${pct(c.firstSameMs)})`)
   }
+  // (the fill leadings' searches: tries a search, by its unit's kind; the shape of its leadings, each a step on from the last in
+  // one direction or not; the searches whose leading kept is their first try's, or their fitted one)
+  const S = COUNT.searches
+  const q = (xs, p) => (xs.length ? [...xs].sort((x, y) => x - y)[Math.min(xs.length - 1, Math.ceil(p * xs.length) - 1)] : 0)
+  const spread = (xs) => `median ${q(xs, 0.5)}, p90 ${q(xs, 0.9)}, max ${Math.max(0, ...xs)}`
+  const ms = S.reduce((x, y) => x + y.ms, 0)
+  console.log(`fill leadings' searches: ${S.length}, ${ms.toFixed(0)} ms (${((100 * ms) / layMs).toFixed(1)} % of layPage); tries a search: ${spread(S.map((x) => x.tries.length))}`)
+  const kinds = new Map()
+  for (const x of S) kinds.set(x.kind, [...(kinds.get(x.kind) ?? []), x])
+  for (const [kind, xs] of [...kinds].sort((a, b) => b[1].length - a[1].length)) {
+    const kms = xs.reduce((a, b) => a + b.ms, 0)
+    console.log(`  ${kind.padEnd(22)} ${String(xs.length).padStart(6)} searches, ${kms.toFixed(0).padStart(6)} ms; tries: ${spread(xs.map((x) => x.tries.length))}`)
+  }
+  const steps = (t) => t.slice(1).map((v, i) => Math.sign(v - t[i]))
+  const oneWay = S.filter((x) => new Set(steps(x.tries).filter(Boolean)).size <= 1).length
+  const once = S.filter((x) => x.tries.length === 1).length
+  const atFirst = S.filter((x) => x.tries.length && x.kept === x.tries[0]).length
+  const atFit = S.filter((x) => x.kept === x.lo).length
+  const none = S.filter((x) => x.kept === null).length
+  console.log(`  shape: ${oneWay} searches' leadings run one way (or one try), ${S.length - oneWay} go back and forth; ${once} tried once; ${atFirst} keep their first try's leading, ${atFit} their fitted one, ${none} none`)
   for (const [kind, k] of COUNT.boxes)
     console.log(`boxes, ${kind}: ${k.calls} calls, ${k.hits} found (runs, lines or floors) on ${k.pages.size} of ${inputs.length} pages, ${k.pairs.size} pairs${k.pairs.size ? `: ${[...k.pairs].slice(0, 12).join(' ')}` : ''}`)
   const fits = [...COUNT.members.values()].reduce((x, y) => x + y, 0)
