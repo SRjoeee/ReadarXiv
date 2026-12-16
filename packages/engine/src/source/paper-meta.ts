@@ -109,7 +109,7 @@ export function analyze(fsys: Fsys): PaperMeta {
       ].map((m) =>
         normalizePath(
           // (the three that name the file alone, latex.ltx's and subfiles.sty's; import.sty's name its directory first)
-          /^(input|include|subfile)$/.test(m[1]!) || m[3] === undefined
+          /^(input|include|subfile)$/.test(m[1]!) || m[3] === undefined // latex.ltx, subfiles.sty
             ? m[2]!.trim()
             : `${m[2]!.trim()}/${m[3].trim()}`,
         ),
