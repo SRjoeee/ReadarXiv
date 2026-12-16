@@ -181,7 +181,7 @@ describe('an address in the call’s text, which the unit’s reading makes a pl
       ['\\hl{the code at https://example.org/some-group/a-long-path/to-the-code-base here}', 'the code at'],
       ['\\ul{the site www.example-site.org/a-path/b-path here}', 'the site'],
       ['\\st{write to someone-x@example-host.org now}', 'write to'],
-    ])
+    ] as const)
       element(`We read ${call} and more.`, call, words)
   })
   it('inside an \\mbox of the call, which soul never scans: a group, the address its placeholder in the box', () => {
