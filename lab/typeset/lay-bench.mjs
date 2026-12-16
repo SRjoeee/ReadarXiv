@@ -55,35 +55,90 @@ const ROOT = join(import.meta.dirname, '..', '..')
 function fillCounts() {
   const by = new Map()
   const ctxOf = (name) => {
-    if (!by.has(name)) by.set(name, { calls: 0, ms: 0, again: 0, onlyLead: 0, sameSlots: 0, reusable: 0, reusableMs: 0 })
+    if (!by.has(name))
+      by.set(name, { calls: 0, ms: 0, again: 0, onlyLead: 0, sameSlots: 0, reusable: 0, reusableMs: 0, first: 0, firstMs: 0, firstState: 0, firstSame: 0, firstSameMs: 0, laidOutMs: 0, droppedLaidOutMs: 0, dropped: 0 })
     return by.get(name)
   }
   const stripLead = ({ lead: _l, leads: _ls, ...rest }) => JSON.stringify(rest)
+  const stripBox = ({ box: _b, ...rest }) => JSON.stringify(rest)
   const slotsOf = (l) => l.lines.map((x) => [x.x0, x.x1, x.block, x.page, x.centred].join(',')).join(';')
   const breaksOf = (l) =>
     `${l.clipped ? 'clipped ' : ''}${l.lines.map((x) => x.items.map((it) => `${it.t.s ?? (it.t.crop ? '#crop' : it.t.space ? ' ' : '#')}${it.cut ? '~' : ''}`).join('\u0001')).join('\n')}`
+  // (a lay as placed: its lines' baselines, slots and items, and each item's place)
+  const placedOf = (l) =>
+    `${breaksOf(l)}\n${slotsOf(l)}\n${l.lines.map((x) => [x.baseline, ...x.items.map((it) => it.x)].join(',')).join(';')}`
+  /** the layouts a fill context's call kept: its unit's (or units') layout and fill layout, as it ends */
+  const keptOf = (name, a) => {
+    const units = name === 'fillPage' ? [...a[0], ...(a[3]?.continuing ?? [])] : [a[0]]
+    return new Set(units.flatMap((u) => [u.layout, u.fillLaid?.l]).filter(Boolean))
+  }
   return {
     by,
-    within(name, run) {
-      this.stack.push({ name, last: new Map() })
+    laidOutMs: 0,
+    members: new Map(),
+    passes: 0,
+    searches: [],
+    /** a try of the fill leadings' search (brokenAt's, outside a layoutAt that counts its own): its leading, in its frame */
+    broken(st) {
+      if (!this.current) this.stack.at(-1)?.tries.push(st.lead)
+    },
+    within(name, run, a) {
+      const frame = { name, last: new Map(), unit: name === 'fillLeadsOf' ? a[0] : null, calls: [], tries: [] }
+      this.stack.push(frame)
+      const t0 = performance.now()
       try {
         return run()
       } finally {
         this.stack.pop()
+        // (a fill leadings' search: its unit's kind (a run of one named so), the leadings it tried in order, its fitted
+        // leading and the one it kept)
+        if (name === 'fillLeadsOf') {
+          const u = a[0]
+          const kind = (u.unit?.kind ?? u.parent?.unit?.kind ?? '?') + (u.parent ? ' (run)' : '')
+          this.searches.push({ kind, tries: frame.tries, lo: u.layout.state.lead, kept: u.fillLead, ms: performance.now() - t0 })
+        }
+        // (the lays this call made that it did not keep: their laidOut was work for a result thrown away)
+        const kept = keptOf(name, a)
+        const c = ctxOf(name)
+        for (const x of frame.calls)
+          if (!kept.has(x.l)) {
+            c.dropped++
+            c.droppedLaidOutMs += x.laidOutMs
+          }
       }
     },
     layoutAt(run, [tokens, , , , st]) {
+      const rec = { l: null, laidOutMs: 0 }
+      const outer = this.current
+      this.current = rec
       const t0 = performance.now()
       const l = run()
       const ms = performance.now() - t0
+      this.current = outer
+      rec.l = l
       const frame = this.stack.at(-1)
       const c = ctxOf(frame?.name ?? 'none')
       c.calls++
       c.ms += ms
+      c.laidOutMs += rec.laidOutMs
       if (!frame) return l
+      frame.calls.push(rec)
+      frame.tries.push(st.lead)
       const prev = frame.last.get(tokens)
       frame.last.set(tokens, { st, l })
-      if (!prev) return l
+      if (!prev) {
+        // (the first lay of the unit in its fill: is it the walk's own, the unit's layout as the fit left it?)
+        if (frame.unit?.tokens === tokens) {
+          c.first++
+          c.firstMs += ms
+          if (stripBox(frame.unit.layout.state) === stripBox(st)) c.firstState++
+          if (placedOf(frame.unit.layout) === placedOf(l)) {
+            c.firstSame++
+            c.firstSameMs += ms
+          }
+        }
+        return l
+      }
       c.again++
       if (stripLead(prev.st) !== stripLead(st)) return l
       c.onlyLead++
@@ -93,6 +148,32 @@ function fillCounts() {
       c.reusable++
       c.reusableMs += ms
       return l
+    },
+    laidOut(run) {
+      const t0 = performance.now()
+      const out = run()
+      const ms = performance.now() - t0
+      this.laidOutMs += ms
+      if (this.current) this.current.laidOutMs += ms
+      return out
+    },
+    boxes: new Map(),
+    /** a box's call: the calls whose result `hit` counts (a run, a line, a floor), and the pages and papers they fell on */
+    box(kind, r, hit) {
+      const k = this.boxes.get(kind) ?? { calls: 0, hits: 0, pages: new Set(), pairs: new Set() }
+      this.boxes.set(kind, k)
+      const n = Number(hit(r))
+      k.calls++
+      if (n) {
+        k.hits += n
+        k.pages.add(`${this.pair}\t${this.page}`)
+        k.pairs.add(this.pair)
+      }
+      return r
+    },
+    member(p) {
+      const k = `${this.pair}\t${p.ord}`
+      this.members.set(k, (this.members.get(k) ?? 0) + 1)
     },
   }
 }
@@ -204,8 +285,18 @@ if (flag('counts')) {
     writeFileSync(f, `${text.slice(0, cut)}  ;globalThis.__layBench.breaks++\n${text.slice(cut)}`)
   }
   wrapFunction(src('fit/at.ts'), 'layoutAt', (g) => `globalThis.__layBench.layoutAt(() => ${g}(...a), a)`)
-  wrapFunction(src('shared/fill-leads.ts'), 'fillLeadsOf', (g) => `globalThis.__layBench.within('fillLeadsOf', () => ${g}(...a))`)
-  wrapFunction(src('shared/fill-page.ts'), 'fillPage', (g) => `globalThis.__layBench.within('fillPage', () => ${g}(...a))`)
+  wrapFunction(src('fit/at.ts'), 'brokenAt', (g) => `(globalThis.__layBench.broken(a[4]), ${g}(...a))`)
+  wrapFunction(src('shared/fill-leads.ts'), 'fillLeadsOf', (g) => `globalThis.__layBench.within('fillLeadsOf', () => ${g}(...a), a)`)
+  wrapFunction(src('shared/fill-page.ts'), 'fillPage', (g) => `globalThis.__layBench.within('fillPage', () => ${g}(...a), a)`)
+  wrapFunction(src('breaker/place.ts'), 'laidOut', (g) => `globalThis.__layBench.laidOut(() => ${g}(...a))`)
+  wrapFunction(src('lay/member.ts'), 'layMember', (g) => `(globalThis.__layBench.member(a[0]), ${g}(...a))`)
+  wrapFunction(src('shared/fill-pass.ts'), 'fillPass', (g) => `(globalThis.__layBench.passes++, ${g}(...a))`)
+  // (the three boxes: a group's box on a laid line, SpanAt.box (boxRuns); a table cell's box, FitBlock.box (boxLines); the page
+  // fill's box state moving a unit's floor, FitState.box (footFloorAt, paraFloorAt: a floor stated))
+  wrapFunction(src('breaker/break.ts'), 'boxRuns', (g) => `globalThis.__layBench.box('groups', ${g}(...a), (r) => r.length)`)
+  wrapFunction(src('breaker/place.ts'), 'boxLines', (g) => `(globalThis.__layBench.box('cells', null, () => a[0].filter((l) => a[1][l.block]?.box && l.items.length).length), ${g}(...a))`)
+  wrapFunction(src('breaker/slots.ts'), 'footFloorAt', (g) => `globalThis.__layBench.box('floors', ${g}(...a), (r) => r !== null)`)
+  wrapFunction(src('breaker/slots.ts'), 'paraFloorAt', (g) => `globalThis.__layBench.box('floors', ${g}(...a), (r) => r !== null)`)
   counted = await armOf(d, 'counts')
   globalThis.__layBench = COUNT
 }
@@ -375,13 +466,61 @@ if (counted) {
       }
   const args = callsOf(counted, counting)
   COUNT.breaks = 0
+  COUNT.passes = 0
+  COUNT.laidOutMs = 0
   COUNT.by.clear()
-  compare('head -> the counting copy', before.head, digestsOf(counted, args))
+  COUNT.members.clear()
+  COUNT.boxes.clear()
+  COUNT.searches.length = 0
+  // (one lay of every page, each timed, its pair told to the count of members)
+  const pages = []
+  let layMs = 0
+  for (const [i, x] of inputs.entries()) {
+    COUNT.pair = x.pair
+    COUNT.page = x.n
+    const t0 = performance.now()
+    pages.push(counted.layPage(...args[i]))
+    layMs += performance.now() - t0
+  }
+  const same = new Map(inputs.map((x, i) => [`${x.pair}\t${x.n}`, { bytes: pageBytes(pages[i]), digest: digestOf(pageBytes(pages[i])) }]))
+  compare('head -> the counting copy', before.head, same)
   console.log(`calls, one lay of every page: advance ${n.advance}, ink ${n.ink}, holds ${n.holds}, ready ${n.ready}, breakLines ${COUNT.breaks}`)
   console.log('layoutAt by the innermost fill context it runs in, one lay of every page (the counting copy, timed: its times read as shares):')
   console.log('  context        calls       ms  again  onlyLead  +sameSlots  +sameBreaks, none opened (candidates)  their whole lays\' ms')
   for (const [name, c] of COUNT.by)
     console.log(`  ${name.padEnd(12)} ${String(c.calls).padStart(7)} ${c.ms.toFixed(0).padStart(8)} ${String(c.again).padStart(6)} ${String(c.onlyLead).padStart(9)} ${String(c.sameSlots).padStart(11)} ${String(c.reusable).padStart(12)} (${((100 * c.reusable) / (c.calls || 1)).toFixed(1)} % of its calls) ${c.reusableMs.toFixed(0).padStart(8)}`)
+  const pct = (ms) => `${((100 * ms) / layMs).toFixed(1)} % of layPage`
+  console.log(`the counting copy's lay of every page: ${layMs.toFixed(0)} ms; laidOut in all ${COUNT.laidOutMs.toFixed(0)} ms (${pct(COUNT.laidOutMs)})`)
+  for (const [name, c] of COUNT.by) {
+    if (name === 'none') continue
+    console.log(`  ${name}: laidOut in its lays ${c.laidOutMs.toFixed(0)} ms (${pct(c.laidOutMs)}); in the ${c.dropped} lays it did not keep ${c.droppedLaidOutMs.toFixed(0)} ms (${pct(c.droppedLaidOutMs)})`)
+    if (c.first)
+      console.log(`  ${name}: its unit's first lay ${c.first} times, ${c.firstMs.toFixed(0)} ms (${pct(c.firstMs)}); at the fit's state but its box ${c.firstState}; placed as the fit left it (baselines, slots, items and their places) ${c.firstSame}, ${c.firstSameMs.toFixed(0)} ms (${pct(c.firstSameMs)})`)
+  }
+  // (the fill leadings' searches: tries a search, by its unit's kind; the shape of its leadings, each a step on from the last in
+  // one direction or not; the searches whose leading kept is their first try's, or their fitted one)
+  const S = COUNT.searches
+  const q = (xs, p) => (xs.length ? [...xs].sort((x, y) => x - y)[Math.min(xs.length - 1, Math.ceil(p * xs.length) - 1)] : 0)
+  const spread = (xs) => `median ${q(xs, 0.5)}, p90 ${q(xs, 0.9)}, max ${Math.max(0, ...xs)}`
+  const ms = S.reduce((x, y) => x + y.ms, 0)
+  console.log(`fill leadings' searches: ${S.length}, ${ms.toFixed(0)} ms (${((100 * ms) / layMs).toFixed(1)} % of layPage); tries a search: ${spread(S.map((x) => x.tries.length))}`)
+  const kinds = new Map()
+  for (const x of S) kinds.set(x.kind, [...(kinds.get(x.kind) ?? []), x])
+  for (const [kind, xs] of [...kinds].sort((a, b) => b[1].length - a[1].length)) {
+    const kms = xs.reduce((a, b) => a + b.ms, 0)
+    console.log(`  ${kind.padEnd(22)} ${String(xs.length).padStart(6)} searches, ${kms.toFixed(0).padStart(6)} ms; tries: ${spread(xs.map((x) => x.tries.length))}`)
+  }
+  const steps = (t) => t.slice(1).map((v, i) => Math.sign(v - t[i]))
+  const oneWay = S.filter((x) => new Set(steps(x.tries).filter(Boolean)).size <= 1).length
+  const once = S.filter((x) => x.tries.length === 1).length
+  const atFirst = S.filter((x) => x.tries.length && x.kept === x.tries[0]).length
+  const atFit = S.filter((x) => x.kept === x.lo).length
+  const none = S.filter((x) => x.kept === null).length
+  console.log(`  shape: ${oneWay} searches' leadings run one way (or one try), ${S.length - oneWay} go back and forth; ${once} tried once; ${atFirst} keep their first try's leading, ${atFit} their fitted one, ${none} none`)
+  for (const [kind, k] of COUNT.boxes)
+    console.log(`boxes, ${kind}: ${k.calls} calls, ${k.hits} found (runs, lines or floors) on ${k.pages.size} of ${inputs.length} pages, ${k.pairs.size} pairs${k.pairs.size ? `: ${[...k.pairs].slice(0, 12).join(' ')}` : ''}`)
+  const fits = [...COUNT.members.values()].reduce((x, y) => x + y, 0)
+  console.log(`members: ${fits} layMember calls for ${COUNT.members.size} members (pair, ord) over ${inputs.length} pages, ${(fits / COUNT.members.size).toFixed(2)} a member; fillPass ${COUNT.passes} calls, ${(COUNT.passes / inputs.length).toFixed(2)} a page`)
 }
 
 // The timing
