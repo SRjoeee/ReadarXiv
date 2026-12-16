@@ -124,9 +124,10 @@ export function pairedChange(order, totals, first, second) {
 }
 
 /**
- * Several CPU profiles (V8's, as the inspector's Profiler.stop gives them) as one: each one's nodes renumbered past the ones
- * before, their samples and time deltas one after the other. The first delta of each later profile, the time from the one
- * before's end (what ran between them, outside the profiles), is read as none: a sample's time is the delta to the next
+ * Several CPU profiles (V8's, as the inspector's Profiler.stop gives them) as one: each later one's nodes renumbered past the
+ * ones before and its root (`nodes[0]`, where DevTools reads a profile's tree from) made the first's, its root's children the
+ * first root's too, their samples and time deltas one after the other. The first delta of each later profile, the time from
+ * the one before's end (what ran between them, outside the profiles), is read as none: a sample's time is the delta to the next
  */
 export function mergeProfiles(profiles) {
   const nodes = [],
@@ -134,12 +135,16 @@ export function mergeProfiles(profiles) {
     timeDeltas = []
   let base = 0
   for (const [i, p] of profiles.entries()) {
-    const off = base
+    const off = base,
+      root = p.nodes[0]?.id
+    const idOf = (id) => (i > 0 && id === root ? nodes[0].id : id + off)
     for (const x of p.nodes) {
-      nodes.push({ ...x, id: x.id + off, ...(x.children ? { children: x.children.map((c) => c + off) } : {}) })
       base = Math.max(base, x.id + off)
+      const children = x.children?.map(idOf)
+      if (i > 0 && x.id === root) nodes[0] = { ...nodes[0], children: [...(nodes[0].children ?? []), ...(children ?? [])] }
+      else nodes.push({ ...x, id: idOf(x.id), ...(children ? { children } : {}) })
     }
-    for (const s of p.samples) samples.push(s + off)
+    for (const s of p.samples) samples.push(idOf(s))
     p.timeDeltas.forEach((d, j) => timeDeltas.push(i > 0 && j === 0 ? 0 : d))
   }
   return { nodes, startTime: profiles[0]?.startTime ?? 0, endTime: profiles.at(-1)?.endTime ?? 0, samples, timeDeltas }
