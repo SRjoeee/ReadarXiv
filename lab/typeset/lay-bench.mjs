@@ -46,8 +46,11 @@ const ROOT = join(import.meta.dirname, '..', '..')
  * fillPage, else none), its time, and against the same unit's (tokens') previous lay in that context's call: whether the state
  * moved only its leading (`lead`, `leads`), whether every line stands on a slot as wide as the previous lay's line of its
  * index (x0, x1, block, page, centring: walk.ts sameAcross's measure), and whether the lines hold the same items (the
- * breaks). The three together are the lays fit/walk.ts's floor serves by moving the lines (floorOf, asFloor, moved): the share
- * a fill could reuse so
+ * breaks), the previous lay opening no line (TeX's \lineskip rule: walk.ts floorOf takes no lay that opened one for a floor).
+ * Candidates for fit/walk.ts's floor (floorOf, asFloor, moved), not lays it serves: its other checks (the rule at the new
+ * slots' places, the slot after the last line, the slots' order) are not applied, and the time counted is the whole lay's,
+ * the placement and the slots with the breaking (2026-12-16: the lays these counted cost 121 ms of B.break where they
+ * counted 780 ms whole)
  */
 function fillCounts() {
   const by = new Map()
@@ -127,7 +130,7 @@ function fillCounts() {
       c.onlyLead++
       if (slotsOf(prev.l) !== slotsOf(l) || prev.l.lines.length !== l.lines.length) return l
       c.sameSlots++
-      if (breaksOf(prev.l) !== breaksOf(l)) return l
+      if (breaksOf(prev.l) !== breaksOf(l) || prev.l.lines.some((x) => x.opened > 0)) return l
       c.reusable++
       c.reusableMs += ms
       return l
@@ -169,8 +172,16 @@ const BUNDLES = arg('bundles'),
   SAVE = arg('save'),
   AGAINST = arg('against'),
   PROFILE = arg('profile')
-const ROUNDS = Math.max(8, Number(arg('rounds') ?? 8)),
-  WARM = Number(arg('warm') ?? 2),
+/** a count option's value: a whole number from `least` up, else the usage error (`--rounds=eight` timed no round and still said
+ *  the arms were within their spreads) */
+const countOf = (n, def, least) => {
+  const v = Number(arg(n) ?? def)
+  if (Number.isInteger(v) && v >= least) return v
+  console.error(`lay-bench: --${n}=${arg(n)}: a whole number from ${least} up`)
+  process.exit(2)
+}
+const ROUNDS = Math.max(8, countOf('rounds', 8, 1)),
+  WARM = countOf('warm', 2, 0),
   TIME = arg('time') !== '0'
 if (!BUNDLES || !ROWS) {
   console.error('lab/typeset/lay-bench.mjs --bundles=<dir> --rows=<dir> [--base=<ref>] [--counts] [--profile=<file>] [--save=<file>] [--against=<file>] [--rounds=8] [--warm=2] [--time=0] [<pair>…]')
@@ -209,7 +220,9 @@ const armOf = async (tree, label) => {
   const lines = readFileSync(out, 'utf8').split('\n')
   const sections = []
   lines.forEach((l, i) => {
-    const m = /^\/\/ ((?:packages|node_modules)\/\S+)$/.exec(l)
+    // (a path esbuild writes relative to the tree: a dependency outside a base's tree, `../…/packages/text/…`, named from its
+    // `packages/` or `node_modules/` on)
+    const m = /^\/\/ (?:\S*\/)?((?:packages|node_modules)\/\S+)$/.exec(l)
     if (m) sections.push([i, m[1]])
   })
   bundles.set(pathToFileURL(out).href, { lines, sections })
@@ -395,9 +408,9 @@ const before = Object.fromEntries(Object.entries(arms).map(([k, arm]) => [k, dig
 if (arms.base) compare('base -> head', before.base, before.head)
 if (AGAINST) {
   const saved = read(AGAINST)
-  // (the saved pages of the pairs this run lays: a run of fewer pairs is compared on its own, a page of one of its pairs the
-  // run lacks or adds still counted)
-  const run = new Set(inputs.map((x) => x.pair))
+  // (the saved pages of the pairs this run asks: a run of fewer pairs is compared on its own, a page of one of its pairs the
+  // run lacks or adds still counted, a pair asked and not read among them)
+  const run = new Set(pairs)
   const other = new Map(Object.entries(saved.pages).flatMap(([k, digest]) => (run.has(k.split('\t')[0]) ? [[k, { digest }]] : [])))
   compare(`${AGAINST} -> head`, other, before.head)
 }
@@ -437,7 +450,7 @@ if (counted) {
   compare('head -> the counting copy', before.head, same)
   console.log(`calls, one lay of every page: advance ${n.advance}, ink ${n.ink}, holds ${n.holds}, ready ${n.ready}, breakLines ${COUNT.breaks}`)
   console.log('layoutAt by the innermost fill context it runs in, one lay of every page (the counting copy, timed: its times read as shares):')
-  console.log('  context        calls       ms  again  onlyLead  +sameSlots  +sameBreaks (reusable)  reusable ms')
+  console.log('  context        calls       ms  again  onlyLead  +sameSlots  +sameBreaks, none opened (candidates)  their whole lays\' ms')
   for (const [name, c] of COUNT.by)
     console.log(`  ${name.padEnd(12)} ${String(c.calls).padStart(7)} ${c.ms.toFixed(0).padStart(8)} ${String(c.again).padStart(6)} ${String(c.onlyLead).padStart(9)} ${String(c.sameSlots).padStart(11)} ${String(c.reusable).padStart(12)} (${((100 * c.reusable) / (c.calls || 1)).toFixed(1)} % of its calls) ${c.reusableMs.toFixed(0).padStart(8)}`)
   const pct = (ms) => `${((100 * ms) / layMs).toFixed(1)} % of layPage`
