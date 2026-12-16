@@ -2289,7 +2289,15 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   to ten round trips with nothing else on the line. Replayed on this machine (the website's build, production's answers of
   three papers in Chinese, a 9 Mbps, 170 ms link, cold caches; 2026-12-17), the first translated page came 0.83 s sooner,
   the original's first page unchanged; 64 at a time came 0.73 s sooner, its slices for pages past the first taking the
-  line. v0's checks are unchanged: they find the slices loaded or loading, and a run the wave did
+  line. The first page's own faces are asked before that open since (reader.ts `warmFirst`, compose/page.ts `layAhead`):
+  once the reader's first sight is drawn (the session's gate: the first page drawn in a pane shown), and the page's part and
+  rows are in, the reader's own typesetter tries the page over its rows as if they had ended, and loads the faces each try
+  waits for (its CJK slices, the tables of the Latin and math faces its runs fall back to) before the next, until one waits
+  for none, or for none it has not asked (a slice lost for now: the composer's lay meets it). On the three samples in Chinese
+  the first try asked every face the page draws and the second waited for none; the composer lays the page itself once the composed document has opened, a second later at 4G. Asked before the
+  first sight, they shared the line with the original's reads (1706.03762's first page 0.11 s later); asked after it, in
+  the same replay over the wave above, the first translated page came 0.71 s sooner (95% [0.69, 0.74]; 0.40 to 0.99 s by
+  paper), the original's first page unchanged. v0's checks are unchanged: they find the slices loaded or loading, and a run the wave did
   not foresee (a bold word in a paragraph, a character only the original's text holds) asks its own as before. A slice is
   asked once. The reader package's served faces (`packages/reader` served.ts `addIn`) add the slices one ask needs to the
   document together, in one stretch once every one of them is in, and a slice counts as loaded for the typesetter's measure

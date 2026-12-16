@@ -142,3 +142,34 @@ export type Lay = (part: Part, rows: Rows) => Page
 
 /** whether a page commits: nothing it waits for */
 export const committed = (p: Page): boolean => p.wait.rows.length === 0 && p.wait.faces.length === 0
+
+/**
+ * A page's faces asked ahead of its lay by the composer (reader.ts warmFirst): `lay` tried over its part and `rows`, the faces
+ * each try waits for loaded (`ready`) before the next, until a try waits for none, or for none it has not asked already (a face
+ * lost for now, or one its text needs that no slice holds: the composer's own lay meets it), or `wanted` says no more. Each try
+ * asks something new, so the tries end: on the three samples in Chinese, 2 (every face of the page asked by the first, the
+ * second waiting for none; PDF-READER §11.8). A try's page is
+ * let go: the composer lays the page itself, its faces loaded by then. Resolves to the tries made
+ */
+export async function layAhead(
+  lay: Lay,
+  part: Part,
+  rows: Rows,
+  ready: (faces: readonly (readonly [string, string])[], wanted: () => boolean) => Promise<void>,
+  wanted: () => boolean,
+): Promise<number> {
+  const asked = new Set<string>()
+  let tries = 0
+  while (wanted()) {
+    tries++
+    const fresh = lay(part, rows).wait.faces.filter(([f, t]) => {
+      const key = `${f}\u0000${t}`
+      if (asked.has(key)) return false
+      asked.add(key)
+      return true
+    })
+    if (!fresh.length) break
+    await ready(fresh, wanted)
+  }
+  return tries
+}
