@@ -3,7 +3,8 @@
 // facts alone (no Units object: its pieces made from the member's stated El, rowPieces), its text group off, an element
 // drawn on a laid line off with it.
 import type { El, OutPiece, Part, Placed, Row } from '@readarxiv/format'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { layoutAt } from '../../src/fit/at.ts'
 import { PAST_FOOT } from '../../src/fit/walk.ts'
 import { rowLinesOf } from '../../src/lay/adapt.ts'
 import { layPage } from '../../src/lay/entry.ts'
@@ -13,6 +14,11 @@ import { rulesFor } from '../../src/rules-for.ts'
 import type { Item, Metrics, Rows } from '../../src/types.ts'
 import { statedBreaks } from '../../src/unit/breaks.ts'
 import { coverDone, coverOf, newCover } from '../replay/cover.ts'
+// (every lay of a unit at a state, counted where a test asks how many the fill tried: the module's own, passed through)
+vi.mock('../../src/fit/at.ts', async (original) => {
+  const at = await original<typeof import('../../src/fit/at.ts')>()
+  return { ...at, layoutAt: vi.fn(at.layoutAt) }
+})
 
 const metrics = (ready: Metrics['ready'] = () => true): Metrics => ({
   ready,
@@ -1284,12 +1290,14 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     // (the page fill's one size, today's effect (the owner, 2026-11-08: it should look about as today's does), found with the fewest lays:
     // from the original's size up a step (0.025) at a time, the first step a unit no longer holds ending it. A German paragraph
     // of two lines at the original's pitch is short of its frame; with room on its lines it grows (to 1.075), and filling them it
-    // holds no step: tried at the first alone, whatever the cap (each try lays it: its lines' extents read, Metrics.ink, once
-    // each). Today's halving tried 1.05 and then 1.025)
+    // holds no step: tried at the first alone, whatever the cap (each try lays it: a layoutAt, counted. The lines' extents
+    // read, Metrics.ink, no longer count the tries: a token's ink is read once a lay, breaker/measure.ts tokenInk100). Today's
+    // halving tried 1.05 and then 1.025)
     const de = rulesFor('de')
     const grown = (x1: number, cap: number) => {
-      let reads = 0
-      const counted: Metrics = { ...metrics(), ink: () => (reads++, [0.7, 0.2, 0]) }
+      const lays = vi.mocked(layoutAt)
+      lays.mockClear()
+      const counted: Metrics = { ...metrics(), ink: () => [0.7, 0.2, 0] }
       const m = member({
         lines: [
           [1, 0, 72, x1, 700, 707, 698, 72, x1, 0, 10],
@@ -1302,6 +1310,8 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
         set: { ...de.set, adaptiveFill: { ...(de.set.adaptiveFill as object), size: cap } },
       } as unknown as typeof de
       const [laid] = layPage(part(m), rowsOf([row([{ t: 'text', s: 'wort '.repeat(18).trim() }])]), R, counted).members
+      const reads = lays.mock.calls.length
+      lays.mockClear()
       return { size: laid!.fit!.size, reads }
     }
     expect(grown(300, 1.1).size).toBe(10.75)
