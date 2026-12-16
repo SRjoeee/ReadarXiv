@@ -1,0 +1,147 @@
+// lab/typeset/lay-bench-lib.mjs: the pure half of the lay bench (lab/typeset/lay-bench.mjs), held by
+// tests/scripts/lay-bench.test.ts: a Page's bytes and digest, the first place two Pages differ, the order the arms are run in,
+// a round's percentiles and the summary of an arm's rounds. No file is read and no process run here.
+import { createHash } from 'node:crypto'
+import { median, spread } from '../release-check/perf.mjs'
+
+/**
+ * A Page's bytes for comparison: JSON, with what JSON would fold stated apart (NaN, the infinities and -0 as tagged strings,
+ * a Map or a Set as its entries, `undefined` inside an array as a tag), so that a change between two of them is a change of
+ * bytes
+ */
+export function pageBytes(page) {
+  return JSON.stringify(page, (_k, v) => {
+    if (typeof v === 'number' && (!Number.isFinite(v) || Object.is(v, -0))) return `#num:${Object.is(v, -0) ? '-0' : String(v)}`
+    if (v instanceof Map) return { '#map': [...v.entries()] }
+    if (v instanceof Set) return { '#set': [...v.values()] }
+    return v
+  })
+}
+export const digestOf = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+/**
+ * The first place two parsed Pages differ, as a path and the two values there (null where they are equal). A member is named
+ * by its index and, where it states them, its ord and id, so that the report says which member moved
+ */
+export function firstDiff(a, b, path = '') {
+  if (Object.is(a, b)) return null
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b))
+    return { path: path || '(root)', a, b }
+  if (Array.isArray(a)) {
+    const n = Math.max(a.length, b.length)
+    for (let i = 0; i < n; i++) {
+      if (i >= a.length || i >= b.length) return { path: `${path}.length`, a: a.length, b: b.length }
+      const d = firstDiff(a[i], b[i], `${path}[${i}]${memberTag(a[i])}`)
+      if (d) return d
+    }
+    return null
+  }
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  for (const k of keys) {
+    if (!(k in a) || !(k in b)) return { path: `${path}.${k}`, a: k in a ? a[k] : '(absent)', b: k in b ? b[k] : '(absent)' }
+    const d = firstDiff(a[k], b[k], `${path}.${k}`)
+    if (d) return d
+  }
+  return null
+}
+const memberTag = (x) =>
+  x && typeof x === 'object' && !Array.isArray(x) && (x.ord !== undefined || x.id !== undefined)
+    ? `{${[x.ord !== undefined ? `ord ${x.ord}` : '', x.id !== undefined ? `id ${String(x.id).slice(0, 16)}` : ''].filter(Boolean).join(', ')}}`
+    : ''
+/** a value cut short for a report line */
+export const shortOf = (v) => {
+  const s = typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v) ?? String(v)
+  return s.length > 120 ? `${s.slice(0, 117)}...` : s
+}
+
+/**
+ * The order the arms run in: `warm` rounds then `rounds` rounds of each arm. Two arms interleave ABBA (warm-up BAAB), so that
+ * a drift of the machine over the run falls on both alike; one arm runs alone
+ */
+export function armOrder(arms, rounds, warm) {
+  if (arms.length === 1) return { warm: Array(warm).fill(arms[0]), timed: Array(rounds).fill(arms[0]) }
+  if (arms.length !== 2) throw new Error('one or two arms')
+  const [a, b] = arms
+  const cycle = (n, first, second) => {
+    const out = []
+    for (let i = 0; out.length < 2 * n; i++) out.push(...(i % 2 === 0 ? [first, second] : [second, first]))
+    return out
+  }
+  return { warm: cycle(Math.ceil(warm / 2), b, a).slice(0, 2 * Math.ceil(warm / 2)), timed: cycle(rounds, a, b) }
+}
+
+/** the nearest-rank q-th percentile (0 to 100) of a list */
+export function rank(values, q) {
+  const s = [...values].sort((x, y) => x - y)
+  if (!s.length) return Number.NaN
+  return s[Math.max(0, Math.ceil((q / 100) * s.length) - 1)]
+}
+/** one round of an arm: every page's time (ms) summed, and the pages' p50, p95, p99 */
+export const roundOf = (times) => ({ total: times.reduce((x, y) => x + y, 0), p50: rank(times, 50), p95: rank(times, 95), p99: rank(times, 99) })
+/** an arm's rounds: each statistic's median over the rounds, the totals' range */
+export function armSummary(rounds) {
+  const of = (k) => rounds.map((r) => r[k])
+  const totals = of('total')
+  return {
+    rounds: rounds.length,
+    total: median(totals),
+    min: Math.min(...totals),
+    max: Math.max(...totals),
+    spread: spread(totals),
+    p50: median(of('p50')),
+    p95: median(of('p95')),
+    p99: median(of('p99')),
+  }
+}
+/**
+ * Two arms' summaries compared by the speed check's rule (lab/release-check/perf.mjs): their medians differ only past the two
+ * spreads added; `change` the second's median against the first's
+ */
+export function compareArms(base, head) {
+  const delta = head.total - base.total
+  return { delta, change: delta / base.total, beyondNoise: Math.abs(delta) > base.spread + head.spread }
+}
+
+/**
+ * The self and total time of each function of a V8 CPU profile (node:inspector's Profiler.stop), in ms, keyed by name, file
+ * and line (`locate(url, line)`: where a bundled function stands, else null); the `n` with the most self time. A function on
+ * a sample's stack more than once counts once in its total
+ */
+export function topOfProfile(profile, n = 20, root = '', locate = () => null) {
+  const byId = new Map(profile.nodes.map((x) => [x.id, x]))
+  const parent = new Map()
+  for (const x of profile.nodes) for (const c of x.children ?? []) parent.set(c, x.id)
+  const keyOf = (x) => {
+    const f = x.callFrame
+    const at = locate(f.url, f.lineNumber)
+    if (at) return `${f.functionName || '(anonymous)'} ${at}`
+    const url = f.url.startsWith('file://') ? decodeURIComponent(f.url.slice(7)) : f.url
+    return `${f.functionName || '(anonymous)'} ${root && url.startsWith(root) ? url.slice(root.length + 1) : url}:${f.lineNumber + 1}`
+  }
+  const self = new Map(),
+    total = new Map()
+  let all = 0
+  const { samples, timeDeltas } = profile
+  for (let i = 0; i < samples.length; i++) {
+    // (a sample's time is the delta to the next sample: V8's own reading)
+    const dt = (timeDeltas[i + 1] ?? 0) / 1000
+    all += dt
+    let id = samples[i]
+    const leaf = keyOf(byId.get(id))
+    self.set(leaf, (self.get(leaf) ?? 0) + dt)
+    const seen = new Set()
+    while (id !== undefined) {
+      const k = keyOf(byId.get(id))
+      if (!seen.has(k)) {
+        seen.add(k)
+        total.set(k, (total.get(k) ?? 0) + dt)
+      }
+      id = parent.get(id)
+    }
+  }
+  const rows = [...self.entries()]
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, n)
+    .map(([key, ms]) => ({ key, self: ms, total: total.get(key) ?? ms, share: all ? ms / all : 0 }))
+  return { all, rows }
+}
