@@ -125,6 +125,33 @@ describe('align', () => {
     ])
     expect(align(B, A2).boxPage[0]![0]).toBe(0)
   })
+  it('judges a slot of many boxes once, not once per box (a figure of thousands of paths between two glyphs)', () => {
+    // (2509.01672v1's page 7 holds 486,161 paths between two glyphs: judged per box, its align ran for minutes)
+    const S = 3000
+    const boxes = Array.from({ length: S }, (_, i): [number, number, number, number, number, number] => [
+      2,
+      0,
+      72 + (i % 50),
+      600,
+      73 + (i % 50),
+      601,
+    ])
+    const B = docOf([{ lines: ['a over b'], boxes }])
+    const A = docOf([{ lines: ['a over b'], boxes }])
+    // (every read of one of A's kinds by index, counted)
+    let reads = 0
+    const pa = A.pages[0]!
+    pa.kinds = new Proxy(pa.kinds, {
+      get(t, k, r) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) reads++
+        return Reflect.get(t, k, r)
+      },
+    })
+    const m = align(B, A)
+    expect(Array.from(m.boxPage[0]!).every((p) => p === 1)).toBe(true)
+    expect(Array.from(m.boxIndex[0]!)).toEqual(Array.from({ length: S }, (_, i) => i))
+    expect(reads).toBeLessThanOrEqual(2 * S)
+  })
   it('marks a glyph wholly outside its page’s view', () => {
     const B = docOf([{ lines: ['in', { text: 'out', y: 900 }] }])
     const m = align(B, B)
