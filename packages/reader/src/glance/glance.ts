@@ -37,9 +37,8 @@ const GLANCE_PAGES = 3
 /** the slices of the target's CJK text face read while the first ask's answer comes, the first of its table: 64 characters
  *  each, by how often the translations use them, so that the answer's text waits for the slices of its rarer characters
  *  alone. 12: every one of them is drawn by the first page of each of the nine cold papers (of 16, two papers leave one
- *  unused; of 24, a tenth of the bytes). On 4G (9 Mbps) no more gains anything: against none, 8 slices 0.22 s, 12 0.30 s,
- *  16, 24 and 39 the same 0.30 s (the link is full, and past the wave's width a slice is not sent before the answer). On a
- *  line of 30 Mbps each four more are 0.03 s more up to 16 (8 slices 0.04 s, 12 0.08 s, 16 0.11 s) */
+ *  unused; of 24, a tenth of the bytes), and no more gains anything (4G, 9 Mbps, against none: 8 slices 0.22 s, 12 0.30 s,
+ *  16, 24 and 39 the same 0.30 s: the link is full, and past the wave's width a slice is not sent before the answer) */
 const AHEAD = 12
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
