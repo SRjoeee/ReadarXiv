@@ -72,7 +72,10 @@ function pane(pages = 3) {
     },
   } as unknown as Stack
   const over = (n: number) => [...(slots[n - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-axt-glance]')]
-  return { stack, show, over, slot: (n: number) => slots[n - 1] as HTMLElement, view: (n: number) => void (view = n) }
+  const see = (n: number) => {
+    view = n
+  }
+  return { stack, show, over, slot: (n: number) => slots[n - 1] as HTMLElement, view: see }
 }
 
 /** the fades of the test, each ended when the test says */

@@ -69,7 +69,7 @@ describe('a heading that is a name, alone on its line', () => {
     ] as const) {
       const { members } = await read([[said, 72, 600, 12, 'CMBX12'], ...para(PROSE, 580)], 2)
       expect(members[0], said).toMatchObject({ kind: 'name', text: { name: key } })
-      expect((members[0]?.text as { caps?: number }).caps, said).toBe(caps ? 1 : undefined)
+      expect(((members[0] as Placed).text as { caps?: number }).caps, said).toBe(caps ? 1 : undefined)
     }
   })
 

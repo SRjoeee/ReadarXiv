@@ -7,7 +7,8 @@ export function keeper<T>(end: (it: T) => void) {
   return {
     /** the thing held (made by `make` where no one holds it), and this holder's letting go of it (once) */
     hold(make: () => T): { it: T; letGo(): void } {
-      const mine = (now ??= { it: make(), holders: 0 })
+      now ??= { it: make(), holders: 0 }
+      const mine = now
       mine.holders++
       let holding = true
       return {
