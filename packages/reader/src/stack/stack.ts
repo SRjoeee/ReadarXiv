@@ -500,6 +500,10 @@ export function createStack(o: StackOptions): Stack {
         for (const e of entries) nearHeld.set(e.target, e.isIntersecting)
         return
       }
+      // (the view's word of the same frame taken first, where it is not told yet: the page in the middle of the view is the new
+      // one when a jump's pages come near and the composer picks the first to lay; told after, the composer laid first the near
+      // page closest to the page before the jump, which held the lay until drawn (measured 2026-12-17))
+      inViewEntries(inView.takeRecords())
       nearEntries(entries.map((e) => ({ target: e.target, on: e.isIntersecting })))
     },
     { root: scroller, rootMargin: NEAR },
@@ -524,19 +528,18 @@ export function createStack(o: StackOptions): Stack {
       tell('near', { n: s.n, on: s.near })
     }
   }
-  const inView = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        const s = slotOf(e.target)
-        if (!s) continue
-        s.inView = e.isIntersecting
-        if (s.inView && waiting.delete(s))
-          for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
-      }
-      areaSoon()
-    },
-    { root: scroller, rootMargin: '0px' },
-  )
+  function inViewEntries(entries: IntersectionObserverEntry[]) {
+    if (!entries.length) return
+    for (const e of entries) {
+      const s = slotOf(e.target)
+      if (!s) continue
+      s.inView = e.isIntersecting
+      if (s.inView && waiting.delete(s))
+        for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
+    }
+    areaSoon()
+  }
+  const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
 
   // ---------------------------------------------------------------- sizes
   const viewportAt = (n: number): PageViewport | null => {

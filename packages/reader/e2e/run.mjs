@@ -5669,7 +5669,9 @@ await check(
   async () => {
     const { page, context, errors } = await standInLaid((k) => (k === 1 ? 'drop' : 'file'))
     try {
-      await waitFor(page, () => window.__drawn.length > 0 && window.__faces.includes('lost'), null, 30_000)
+      // (both pages drawn: the page after the middle one is laid once the middle one is in place, which waits here for its
+      // failing slice to be told lost (two asks, RETRY_MS apart); its own lays, a failing slice's, come after)
+      await waitFor(page, () => window.__drawn.length > 1 && window.__faces.includes('lost'), null, 30_000)
       await page.waitForTimeout(1000)
       const lays = await page.evaluate(() => window.__h.readers[0].reader.probe().lays)
       const first = Math.min(
@@ -8228,6 +8230,7 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
   if (state && !state.leftBefore && left === null) left = await page.evaluate(() => window.__h.readyLeft())
   const acts = await page.evaluate(() => window.__h.readyCheck())
   state = await page.evaluate(() => window.__h.readyState())
+  const more = await page.evaluate(() => window.__h.readyMore())
   if (cdp && rate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   // (the acts at 1x, the rate set back after them whatever they meet: a check that throws leaves no later jump at 1x)
   try {
@@ -8333,6 +8336,10 @@ async function readyOf(page, cdp, n, rate, ask, arg = null) {
     anchors: last,
     leftBefore: state?.leftBefore ?? null,
     opening: state?.target?.opening ?? null,
+    // (the laid pages put in place before this one since its ask, and the served faces read: all told, and since the ask)
+    shownBefore: more?.shownBefore ?? null,
+    faces: more?.faces ?? null,
+    laidHash: more?.laidHash ?? null,
     stages,
   }
 }

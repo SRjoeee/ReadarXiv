@@ -123,6 +123,10 @@ class Observer {
   disconnect() {
     this.targets.clear()
   }
+  /** nothing queued: a test tells each observer by hand */
+  takeRecords() {
+    return []
+  }
 }
 
 /** a clock run by hand: its timers by `tick`; its frames (the visible area's) never come */
