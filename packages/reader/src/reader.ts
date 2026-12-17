@@ -508,9 +508,16 @@ export function openReader(
     if (documentReads === 0) waves?.widen?.()
   })
   const narrow = () => documentReads > 0
+  const lost = () => {
+    if (facesLost) return
+    facesLost = true
+    tellSoon()
+  }
   /** the glance, begun once a visit: where the host gives one, the first document says the paper's prepare runs (no layer yet)
-   *  and a translation is to be shown. Its chunk, faces of its own (never in the final page's queue: they go with the reader)
-   *  and the typesetter; taken off for good where the target changes before the layer */
+   *  and a translation is to be shown. Its chunk, the served faces (the composer's own, made now: one set of classes, and the
+   *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
+   *  final page never queues behind them; let go with the reader where no layer came) and the typesetter; taken off for good
+   *  where the target changes before the layer */
   let glancing = false
   let glanceTarget: string | null = null
   let glanceFaces: { dispose(): void } | null = null
@@ -536,7 +543,8 @@ export function openReader(
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(async ([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
-        const sv = S.createServed({ fetch: host.fetch, root, narrow })
+        served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
+        const sv = served
         glanceFaces = sv.faces
         const lay = await T.typesetLay({
           served: sv,
@@ -547,6 +555,7 @@ export function openReader(
           served: sv,
           lay,
           lang: () => target,
+          wanted: () => !closed && glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n, w) => {
             mark(`glance${n}`)
@@ -1118,13 +1127,8 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
-          const lost = () => {
-            if (facesLost) return
-            facesLost = true
-            tellSoon()
-          }
           if (S) {
-            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
+            served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
             faces = served.faces
             warmSoon(rt.state)
             warmFirst()

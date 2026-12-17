@@ -319,7 +319,8 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
     if (s) content.push({ t: 'text', s })
     for (const l of b) claimed.add(l.id)
     const kind = heading || ((b[0] as L).size > 11.5 && b.length <= 3) ? 'heading' : 'para'
-    out.push({ unit: { id: await idOf(`r2|${n}|${text}`), kind, content } as Unit, lines: b, els })
+    // (its id of its content, its elements' ids with it: two blocks of the same words share an answer only where it fits both)
+    out.push({ unit: { id: await idOf(`r2|${n}|${JSON.stringify(content)}`), kind, content } as Unit, lines: b, els })
   }
   return { blocks: out, lines }
 }

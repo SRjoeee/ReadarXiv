@@ -27,6 +27,8 @@ export interface GlanceDeps {
   lay: Lay
   ask: GlanceAsk
   lang(): string
+  /** whether the glance is still to be drawn (its faces' demands let go where not: the final page's never wait behind them) */
+  wanted?(): boolean
   /** each page's moments and counts (the probe's) */
   told?(n: number, what: Record<string, number>): void
 }
@@ -86,7 +88,7 @@ async function layPage(d: GlanceDeps, at: SlotAt): Promise<Laid1 | null> {
   for (let i = 0; i < 8; i++) {
     const p = d.lay(part, view)
     if (!p.wait.faces.length) return p.members.some((m) => m.state === 'laid') ? { page: p, blocks } : null
-    await d.served.faces.ready(p.wait.faces)
+    await d.served.faces.ready(p.wait.faces, () => !at.signal.aborted && (d.wanted?.() ?? true))
   }
   return null
 }
@@ -103,7 +105,7 @@ async function draw(el: HTMLElement, l: Laid1, at: SlotAt, d: GlanceDeps): Promi
   for (const m of page.members)
     for (const [, , , items] of m.lines)
       for (const it of items) if ('face' in it) drawn.set(it.face, (drawn.get(it.face) ?? '') + it.s)
-  await d.served.faces.ready([...drawn])
+  await d.served.faces.ready([...drawn], () => !at.signal.aborted && (d.wanted?.() ?? true))
   const svg = svgOf(page, vp, d.served.faces, d.lang())
   const [vx0 = 0, , , vy1 = 0] = vp.viewBox
   const part = new Map(l.blocks.map((b, ord) => [ord, b]))
