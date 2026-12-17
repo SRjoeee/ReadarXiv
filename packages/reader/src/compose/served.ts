@@ -39,6 +39,7 @@ import { SMCP } from '@readarxiv/text'
 import { FACES, hyphenationOf, type Metrics, type Patterns } from '@readarxiv/typeset'
 import { type Fetch, realTimers, type Timers } from '../bytes/source.ts'
 import { bodyWithin, Refused, RETRY_MS, request } from '../session/client.ts'
+import { FACES_INDEX } from './served-index.ts'
 import { backoff } from '../session/machine.ts'
 import { type Faces, slotsOf } from './faces.ts'
 import type { FaceId } from './page.ts'
@@ -353,7 +354,7 @@ export function createServed(o: {
   let index: Promise<{ groups: Record<string, string>; fonts: string | null } | null> | null = null
   const groups = new Map<string, Promise<boolean>>()
   const theIndex = () =>
-    (index ??= tableOf("the faces' index", '/static-fonts/index.json', CAPS.index, (v) => {
+    (index ??= tableOf("the faces' index", FACES_INDEX, CAPS.index, (v) => {
       if (!isObject(v) || v.schema !== 1 || !isObject(v.faces)) throw new Error("the faces' index is of another shape")
       const out: Record<string, string> = {}
       for (const [id, e] of Object.entries(v.faces))
