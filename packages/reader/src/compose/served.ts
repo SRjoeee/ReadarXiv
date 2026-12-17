@@ -241,6 +241,10 @@ export interface Served {
   /** the tables these font strings' faces need read ahead (the faces' index, their groups'), no slice: so that a page's first
    *  slices wait for no table */
   warm(fonts: readonly string[]): Promise<void>
+  /** the first `k` slices of these font strings' faces read ahead of any text, in their tables' order (a CJK table's first
+   *  slices hold the characters the translations use most), while `wanted`: each kept out of the document until an ask whose
+   *  text needs it adds it with its own (`addIn`), one that cannot be had lost quietly, as the probe's */
+  ahead(fonts: readonly string[], k: number, wanted: () => boolean): Promise<void>
   /** the PDF download's (export/): the slice a code point of a font string is drawn in (the first family of the string whose
    *  face holds it, as a page's runs are cut), its key, its file's path and that face's id; null where none holds it or a table
    *  is not read */
@@ -857,6 +861,12 @@ export function createServed(o: {
     async warm(fonts) {
       if (gone) return
       await Promise.all([theIndex(), ...fonts.map((f) => tablesOf(f).catch((e) => o.warn?.(`the faces of ${f}`, e)))])
+    },
+    async ahead(fonts, k, wanted) {
+      await this.warm(fonts)
+      for (const font of fonts)
+        for (const f of facesOf(font)?.faces ?? [])
+          for (const slice of f.slices?.slice(0, k) ?? []) void loadSlice(f, slice, wanted, true)
     },
     sliceOf(font, cp) {
       const fs = facesOf(font)

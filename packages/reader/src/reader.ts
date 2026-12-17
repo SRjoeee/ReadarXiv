@@ -572,11 +572,11 @@ export function openReader(
         glanceHold = h
         const sv = h.it
         const p = panes
-        T.warmTypeset(sv, target)
         glance = G.glance({
           stack: p.right,
           doc: () => p.doc,
           served: sv,
+          cjk: T.warmTypeset(sv, target).slice(0, 1),
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,

@@ -83,8 +83,9 @@ let fades: (() => void)[] = []
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
   stack: p.stack,
   doc: () => ({ getPage: async () => ({}) }) as never,
-  served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
+  served: { faces: { ready: async () => {}, classOf: () => 'f' }, ahead: async () => {} } as never,
   lay: Promise.resolve(lay),
+  cjk: ['400 100px "cjk"'],
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
   wanted: () => true,
@@ -234,7 +235,7 @@ describe('a page’s glance on its slot', () => {
         ? lay(part, rows)
         : { ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } }
     const faces = { classOf: () => 'f', ready: () => new Promise<void>((f) => asks.push(f)) }
-    glance(deps(p, { lay: Promise.resolve(waiting), served: { faces } as never }))
+    glance(deps(p, { lay: Promise.resolve(waiting), served: { faces, ahead: async () => {} } as never }))
     p.show(1, 'left')
     p.show(2, 'left')
     await settled()
@@ -307,6 +308,77 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length, p.over(3).length]).toEqual([1, 1, 1])
     expect(h.pages()).toHaveLength(3)
+  })
+
+  /** the served faces, each head asked of them kept: its fonts, how many slices, and whether it is still wanted */
+  function heads() {
+    const all: { fonts: readonly string[]; k: number; wanted(): boolean }[] = []
+    const served = {
+      faces: { ready: async () => {}, classOf: () => 'f' },
+      ahead: async (fonts: readonly string[], k: number, wanted: () => boolean) => void all.push({ fonts, k, wanted }),
+    } as never
+    return { all, served }
+  }
+
+  it('reads the head of the target’s CJK text face while its first answer comes: asked with the first ask, once a glance, the text face alone, and let go when an answer has come', async () => {
+    const p = pane()
+    const h = host()
+    const f = heads()
+    glance(deps(p, { ask: h.ask, served: f.served }))
+    await settled()
+    // (nothing asked of the host yet: no head read ahead of an ask)
+    expect(f.all).toEqual([])
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    expect(h.pages()).toEqual([1])
+    expect(f.all.map((a) => [a.fonts, a.k])).toEqual([[['400 100px "cjk"'], 12]])
+    expect(f.all[0]?.wanted()).toBe(true)
+    // (the answer in: a slice of the head not sent yet gives way to those its text needs; the next page's ask reads no head)
+    h.all[0]?.answer()
+    await settled()
+    expect(f.all[0]?.wanted()).toBe(false)
+    expect(h.pages()).toEqual([1, 2])
+    h.all[1]?.answer()
+    await settled()
+    expect(f.all).toHaveLength(1)
+  })
+
+  it('keeps the head wanted while a page refused waits to be asked again, and lets it go with the glance (dispose) or once the glance is no longer wanted', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      const f = heads()
+      let wanted = true
+      const g = glance(deps(p, { ask: h.ask, served: f.served, wanted: () => wanted }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.refuse(busy(1500))
+      await vi.advanceTimersByTimeAsync(1000)
+      // (no answer yet: the page is asked once more in half a second)
+      expect(f.all[0]?.wanted()).toBe(true)
+      wanted = false
+      expect(f.all[0]?.wanted()).toBe(false)
+      wanted = true
+      g.dispose()
+      expect(f.all[0]?.wanted()).toBe(false)
+      expect(f.all).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reads no head where nothing is asked: a page whose blocks are names alone', async () => {
+    read.name = true
+    const p = pane()
+    const h = host()
+    const f = heads()
+    glance(deps(p, { ask: h.ask, served: f.served }))
+    p.show(1, 'left')
+    await settled()
+    expect(p.over(1)).toHaveLength(1)
+    expect(f.all).toEqual([])
   })
 
   it('asks nothing of a page whose blocks are names alone, and draws it: the typesetter has their words', async () => {

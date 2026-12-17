@@ -522,6 +522,31 @@ describe('the served faces and the Metrics over them', () => {
     await bare.s.warm([])
     expect(bare.asked).toEqual(['/static-fonts/index.json'])
   })
+  it("reads ahead the first slices of a font string's faces, in their table's order: each asked once, and in the document only with a text that needs it", async () => {
+    const { s, asked, faces } = site()
+    const font = '400 100px "axt-nimbus-roman"'
+    await s.ahead([font], 1, () => true)
+    await turns(() => faces.length === 1)
+    expect(asked).toEqual([
+      '/static-fonts/index.json',
+      '/static-fonts/nimbus-roman.json?fonts=6',
+      '/static-fonts/0000000000000001.woff2',
+    ])
+    // (read, and not in the document: no text has asked it, so no text drawn changes its face)
+    expect(faces.map((f) => f.added)).toEqual([false])
+    await s.faces.ready([[font, 'a']])
+    expect(faces.map((f) => f.added)).toEqual([true])
+    expect(asked).toHaveLength(3)
+  })
+  it('asks no slice of a head that is no longer wanted when its turn comes: a text that needs the slice asks it then', async () => {
+    const { s, asked } = site()
+    const font = '400 100px "axt-nimbus-roman"'
+    await s.ahead([font], 2, () => false)
+    await turns()
+    expect(asked).toEqual(['/static-fonts/index.json', '/static-fonts/nimbus-roman.json?fonts=6'])
+    await s.faces.ready([[font, 'a']])
+    expect(asked.slice(2)).toEqual(['/static-fonts/0000000000000001.woff2'])
+  })
   it("a language's patterns that do not come are none by the bound of an ask (REQUEST_MS, asked once more after RETRY_MS): the lay comes back", async () => {
     const timers = handTimers()
     const asked: string[] = []
