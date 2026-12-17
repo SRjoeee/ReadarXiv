@@ -10,11 +10,15 @@ import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
+/** what the page's read gives: a block of one line, a unit; or, where the test says, a name alone (no unit) */
+const read = vi.hoisted(() => ({ name: false }))
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: async () => ({
     blocks: [
       {
-        unit: { id: 'u1', kind: 'para', content: [{ t: 'text', s: 'A line of the page.' }] },
+        ...(read.name
+          ? { name: 'abstract' }
+          : { unit: { id: 'u1', kind: 'para', content: [{ t: 'text', s: 'A line of the page.' }] } }),
         lines: [{ runs: [], x0: 72, x1: 300, base: 700, size: 10 }],
         els: [],
       },
@@ -87,6 +91,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
 const settled = () => new Promise((f) => setTimeout(f))
 
 beforeEach(() => {
+  read.name = false
   fades = []
   Element.prototype.animate = (() => ({ finished: new Promise<void>((f) => fades.push(f)) })) as never
 })
@@ -299,6 +304,17 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length, p.over(3).length]).toEqual([1, 1, 1])
     expect(h.pages()).toHaveLength(3)
+  })
+
+  it('asks nothing of a page whose blocks are names alone, and draws it: the typesetter has their words', async () => {
+    read.name = true
+    const p = pane()
+    const h = host()
+    glance(deps(p, { ask: h.ask }))
+    p.show(1, 'left')
+    await settled()
+    expect(h.pages()).toEqual([])
+    expect(p.over(1)).toHaveLength(1)
   })
 
   it('asks a page refused once more, at the time the host says and not before, no other page’s ask ahead of it; a page refused twice is given up, arXiv’s page left, and never asked again', async () => {

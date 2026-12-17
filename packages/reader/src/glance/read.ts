@@ -4,7 +4,7 @@
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
-import { bareFontName, readFontName } from '@readarxiv/text'
+import { bareFontName, NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
 import type { PDFPageProxy } from 'pdfjs-dist'
 
 /** a run: one item of the page's text as PDF.js gives it, its place, size and face; `math` a formula's (a math face's, or a
@@ -13,7 +13,9 @@ type Run = { s: string; x0: number; x1: number; base: number; size: number; font
 export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
-export type Block = { unit: Unit; lines: L[]; els: El[] }
+/** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
+ *  target's own word for it by the typesetter, as the final page sets it, and never asked) */
+export type Block = { lines: L[]; els: El[] } & ({ unit: Unit } | { name: NameKey })
 
 const inked = (r: Run) => r.s.trim() !== ''
 /** the characters of the runs' ink */
@@ -132,6 +134,16 @@ const STOP = new Set(
 /** a formula's run goes on through what stands between two of its parts: digits, operators, brackets, blanks */
 const BETWEEN = /^[\s0-9()[\]=+\-−,.<>|/^_]*$/
 type Ctx = { body: number; page: number; frontTop: number; frontBottom: number; top: number }
+/** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
+ *  the three a class sets as a label or a paragraph's lead and never as a heading of its own (Figure, Table, Proof) */
+const NAMES = new Map(
+  (Object.entries(NAME_ENGLISH) as [NameKey, string][])
+    .filter(([k]) => k !== 'figure' && k !== 'table' && k !== 'proof')
+    .map(([k, v]) => [v.replace(/\s/g, '').toLowerCase(), k]),
+)
+/** the name a heading is: alone on its line, its letters a name's and nothing else (a stop or a colon after them aside) */
+const nameOf = (b: L[], t: string) =>
+  b.length === 1 ? NAMES.get(t.replace(/\s/g, '').replace(/[.:]$/, '').toLowerCase()) : undefined
 const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 
 function headingOf(b: L[], t: string, c: Ctx): boolean {
@@ -205,7 +217,10 @@ const inkOf = (page: number, l: L, rs: Run[]): Ink => [
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
  *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display and the first page's
- *  front matter stay the original's */
+ *  front matter stay the original's. A heading that is a name alone ("Abstract", "References") is no unit: a translator given
+ *  the one word answers with any sense of it (zh: "抽象的" for 29 of the third sample's 57 pages), where the final page sets
+ *  the target's name for it; so does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the
+ *  final page */
 export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[]; lines: L[] }> {
   const n = page.pageNumber
   const lines = await linesOf(page)
@@ -222,6 +237,11 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
       count(all.filter((r) => r.math)) > 0.45 * count(all)
     )
       continue
+    const name = heading ? nameOf(b, text) : undefined
+    if (name) {
+      out.push({ name, lines: b, els: [] })
+      continue
+    }
     const content: Unit['content'][number][] = []
     const els: El[] = []
     let s = ''
@@ -271,7 +291,8 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
   // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
-  const flows = blocks.map(({ unit, lines, els }, ord): Placed[] => {
+  const flows = blocks.map((b, ord): Placed[] => {
+    const { lines, els } = b
     const size = median(
       lines.map((l) => l.size),
       10,
@@ -302,14 +323,39 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       ...(face.italic ? { slant: 1 as const } : {}),
       ...(design ? { design } : {}),
     }
+    // (a name's room is its column's: the lines right under it that it stands over, the text it heads)
+    const head = lines[0] as L
+    const under =
+      'name' in b
+        ? all.filter((l) => l.base < head.base && head.base - l.base < 4 * size && l.x0 < m1 && l.x1 > m0)
+        : []
+    const c0 = Math.min(m0, ...under.map((l) => l.x0)),
+      c1 = Math.max(m1, ...under.map((l) => l.x1))
+    const plain = textOf(lines).trim()
     return [
       {
         ord,
-        kind: unit.kind,
-        text: unit.id,
+        ...('name' in b
+          ? {
+              kind: 'name' as const,
+              text: { name: b.name, ...(/\p{Ll}/u.test(plain) ? {} : { caps: 1 as const }) },
+              plain,
+              align: centred ? ('c' as const) : ('l' as const),
+            }
+          : {
+              kind: b.unit.kind,
+              text: b.unit.id,
+              align:
+                lines.length === 1
+                  ? b.unit.kind === 'heading' && centred
+                    ? ('c' as const)
+                    : ('l' as const)
+                  : centred
+                    ? ('c' as const)
+                    : ('j' as const),
+            }),
         lead,
         style,
-        align: lines.length === 1 ? (unit.kind === 'heading' && centred ? 'c' : 'l') : centred ? 'c' : 'j',
         lines: lines.map((l) => [
           page,
           0,
@@ -318,13 +364,13 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
           l.base,
           l.base + 0.72 * l.size,
           l.base - 0.22 * l.size,
-          m0,
-          m1,
+          c0,
+          c1,
           0,
           l.size,
         ]),
         ...(els.length ? { els } : {}),
-        room: { below: 0, side: [m0, m1] },
+        room: { below: 0, side: [c0, c1] },
         read: ['style', 'lead', 'measure', 'align'],
       },
     ]

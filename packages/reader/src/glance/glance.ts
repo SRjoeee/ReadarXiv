@@ -199,8 +199,10 @@ async function layPage(
   const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
   if (!blocks.length) return null
   const part = partOf(n, blocks, lines)
-  // (each unit asked once: two blocks of the same content share its answer; a refusal is the page's, taken where it is awaited)
-  const got = rowsOf([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], n)
+  // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
+  // the page's, taken where it is awaited)
+  const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
+  const got = units.length ? rowsOf(units, n) : Promise.resolve(new Map<string, Row>())
   got.catch(() => {})
   const lay = await d.lay
   /** the faces a lay over `rows` waits for, asked while `wanted` */
@@ -208,9 +210,7 @@ async function layPage(
     layAhead(lay, part, { get: (id) => rows.get(id), done: true }, (fs, w) => d.served.faces.ready(fs, w), wanted)
   // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
   let answered = false
-  const own = blocks.map(
-    ({ unit }) => [unit.id, { id: unit.id, ok: true, content: unit.content, by: '' } as Row] as const,
-  )
+  const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
   void faces(new Map(own), () => !answered && live())
   const rows = await got.finally(() => {
     answered = true
