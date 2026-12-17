@@ -9,7 +9,7 @@ export interface ServedObject {
   etag: string | null
 }
 export type Fault =
-  | { kind: 'status'; status: number }
+  | { kind: 'status'; status: number; after?: string }
   | { kind: 'etag'; etag: string }
   | { kind: 'length'; total: number }
   | { kind: 'shift' }
@@ -41,7 +41,8 @@ export function rangedServer(objects: Map<string, ServedObject>, faults: (a: Ask
     if (init?.signal?.aborted) throw init.signal.reason
     const o = objects.get(path)
     if (!o) return new Response('not found', { status: 404 })
-    if (f?.kind === 'status') return new Response('', { status: f.status })
+    if (f?.kind === 'status')
+      return new Response('', { status: f.status, headers: f.after === undefined ? {} : { 'retry-after': f.after } })
     const bytes = f?.kind === 'swap' ? f.bytes : o.bytes
     const total = f?.kind === 'length' ? f.total : bytes.length
     const begin = range[0] + (f?.kind === 'shift' ? 1 : 0)

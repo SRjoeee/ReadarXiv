@@ -40,7 +40,7 @@ import { FACES, hyphenationOf, type Metrics, type Patterns } from '@readarxiv/ty
 import { type Fetch, realTimers, type Timers } from '../bytes/source.ts'
 import { bodyWithin, Refused, RETRY_MS, request } from '../session/client.ts'
 import { backoff } from '../session/machine.ts'
-import { type Faces, WAVE_SLOTS } from './faces.ts'
+import { type Faces, slotsOf } from './faces.ts'
 import type { FaceId } from './page.ts'
 
 /** the index's bytes at most (the FONTS 6 table is 13 KB), a group's (the largest, a CJK group's, is 183 KB), a language's
@@ -302,6 +302,9 @@ export function createServed(o: {
   lost?(id: FaceId): void
   /** the clock the tables' asks are bounded by and paused on (a test's own) */
   timers?: Timers
+  /** true while the documents have reads in flight: a wave of slices then reads WAVE_SLOTS at a time, else WIDE_SLOTS
+   *  (compose/faces.ts; none: always WAVE_SLOTS) */
+  narrow?(): boolean
 }): Served {
   const P = o.platform ?? browserPlatform()
   // (the reader closed: a table's ask let go, its pause before the next ask too)
@@ -433,7 +436,7 @@ export function createServed(o: {
     runsCache.set(key, runs)
     return runs
   }
-  // ---- the slices loaded, WAVE_SLOTS at a time
+  // ---- the slices loaded, WAVE_SLOTS at a time (WIDE_SLOTS while the documents have no read in flight: compose/faces.ts)
   const loaded = new Set<string>(),
     loading = new Map<string, Promise<void>>(),
     failed = new Set<string>(),
@@ -481,18 +484,26 @@ export function createServed(o: {
     most = 0
   const waiting: ((held: boolean) => void)[] = []
   /** a slot of the wave: true where one is held (to be freed), false where the reader closed while this waited */
+  const width = () => slotsOf(o.narrow)
   const slot = () =>
     new Promise<boolean>((go) => {
-      if (busy < WAVE_SLOTS) {
+      if (busy < width()) {
         busy++
         most = Math.max(most, busy)
         go(true)
       } else waiting.push(go)
     })
+  /** the waiting reads given the slots free under the width now */
+  const fill = () => {
+    for (let next = waiting.shift(); next; next = busy < width() ? waiting.shift() : undefined) {
+      busy++
+      most = Math.max(most, busy)
+      next(true)
+    }
+  }
   const free = () => {
-    const next = waiting.shift()
-    if (next) next(true)
-    else busy--
+    busy--
+    if (busy < width()) fill()
   }
   /** the demands of each slice waiting for its slot: let go there, never asked, where none of them wants it any more */
   const demands = new Map<string, (() => boolean)[]>()
@@ -806,6 +817,9 @@ export function createServed(o: {
     healed(f) {
       healers.add(f)
       return () => void healers.delete(f)
+    },
+    widen() {
+      if (!gone && busy < width()) fill()
     },
     get asked() {
       return asked

@@ -24,12 +24,12 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { composedSource } from './bytes/composed.ts'
 import { type Origin, type ProvenSource, provenSource } from './bytes/proven.ts'
 import { openRanged } from './bytes/ranged.ts'
-import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource } from './bytes/source.ts'
+import { type Fetch, type OriginalSource, type RangeRefusal, rangeSource, readsCounted } from './bytes/source.ts'
 import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
 import type { Highlight } from './compose/highlight.ts'
-import type { Lay } from './compose/page.ts'
+import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
@@ -292,6 +292,8 @@ function originalSourceOf(
   host: Host,
   ref: string,
   o: {
+    /** the host's fetch, the documents' reads counted through it (readsCounted) */
+    fetch: Fetch
     pin: boolean
     head: Head | null
     paper: PaperRef
@@ -307,7 +309,7 @@ function originalSourceOf(
   const d = head ? { ref: `${paper.id}v${paper.version ?? head.paper.version}`, sha256: head.original.sha256 } : null
   const listed = (d ? host.origins?.(d.ref, d.sha256) : host.origins?.(ref)) ?? null
   const common = {
-    fetch: host.fetch,
+    fetch: o.fetch,
     store: o.store,
     signal: o.signal,
     keepReading: o.keepReading,
@@ -484,6 +486,21 @@ export function openReader(
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
+  /** the first page's part of the layer read (the first page with one), for its early wave (warmFirst) */
+  let firstPart: { catalog: string; part: Part } | null = null
+  /** the first page's early tries (warmFirst): of a target and a catalog, done once the page is laid (its lay asks what it
+   *  draws) */
+  let early = { target: '', catalog: '', rows: 0, done: false }
+  /** the faces' waves (the served ones, or a host engine's table's): widened once the original's reads are all in */
+  let waves: import('./compose/faces.ts').Faces | null = null
+  /** the documents' reads in flight (the original's, and the add-on's the composed document makes), each from its ask until its
+   *  body is read, cancelled or failed: while one is, a wave of faces reads WAVE_SLOTS at a time, so that none of them waits
+   *  behind a face (compose/faces.ts `narrow`) */
+  let documentReads = 0
+  const documentFetch = readsCounted(host.fetch, (d) => {
+    documentReads += d
+    if (documentReads === 0) waves?.widen?.()
+  })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
   const ready = kitReady.then((k) => {
@@ -514,7 +531,10 @@ export function openReader(
       // of the display draws nothing (the left at no width: chrome/reader.css; the right's stack out of it: stack.ts), so the
       // first page drawn is in a pane shown: the left's beside the right, the right's where it is shown alone, in a narrow
       // window or the translation's display, where the gate had waited its whole bound for the left's, 1.5 s)
-      if (!rt.state.panes.drawn) rt.input({ i: 'panes.drawn' })
+      if (!rt.state.panes.drawn) {
+        rt.input({ i: 'panes.drawn' })
+        warmFirst()
+      }
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
     // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
@@ -571,6 +591,7 @@ export function openReader(
   const rowsIn = (rs: readonly Row[]) => {
     for (const r of rs) keep(rows, r)
     if (contents?.take(rs)) outlineSoon()
+    if (rs.length) warmFirst()
     for (const f of [...rowsListeners]) f()
     // (the view's count is of the rows held: told anew)
     if (rs.length) tellSoon()
@@ -609,7 +630,13 @@ export function openReader(
         const part = read('part', await bytes(d), d) as Part
         if (!measures.has(n)) {
           measures.set(n, measuresOf(part))
-          if (n === firstPartOf(h)) mark('text')
+          if (n === firstPartOf(h)) {
+            mark('text')
+            if (part) {
+              firstPart = { catalog: c.sha256, part }
+              warmFirst()
+            }
+          }
         }
         return part
       }
@@ -908,6 +935,7 @@ export function openReader(
               },
         )
       const { source, url, proven } = originalSourceOf(host, ref, {
+        fetch: documentFetch,
         pin: spec.pin,
         head: layerHead(),
         paper,
@@ -1034,16 +1062,19 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
+          const narrow = () => documentReads > 0
           const lost = () => {
             if (facesLost) return
             facesLost = true
             tellSoon()
           }
           if (S) {
-            served = S.createServed({ fetch: host.fetch, root, lost })
+            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
             faces = served.faces
             warmSoon(rt.state)
-          } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost })
+            warmFirst()
+          } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
+          waves = faces
           // (the lay itself is made once the head is read: the composed document's open, whose own it is)
           const lay: Lay = (part, rs) => (composed?.lay ?? none)(part, rs)
           composer = C.createComposer({
@@ -1067,7 +1098,10 @@ export function openReader(
             leftDrawing: (n) => panes?.leftDrawing(n) ?? false,
             classes: rt.state.prefs.value.classes,
           })
-          composer.on('laid', () => mark('firstLaid'))
+          composer.on('laid', () => {
+            mark('firstLaid')
+            early.done = true
+          })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
           composer.on('laid', () =>
@@ -1132,7 +1166,7 @@ export function openReader(
         if (!signal.aborted) emit({ i: 'composed.failed', t })
       }
       const addOn = rangeSource({
-        fetch: host.fetch,
+        fetch: documentFetch,
         url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`,
         own: true,
         bound: { total: h.addOn.bytes, etag: null },
@@ -1382,6 +1416,33 @@ export function openReader(
   const fetching = new Set<string>()
   /** what laying the target reads first, asked ahead (warmTypeset) once a composed translation is to be shown (the display
    *  shows it, the reader sets the target: translationShown), once a target; a visit that shows the original asks none of it */
+  /**
+   * The first page's faces asked before the composed document opens: its lay (the reader's own typesetter) tried over its part
+   * and the rows in as if they had ended, as the composer's own lay of a page waiting for rows reads them (endedView), and the
+   * faces each try waits for loaded before the next, until one waits for none. The composer lays the page only once the
+   * composed document has opened (its add-on's reads before it, a second at 4G), and asked its slices then: 30 to 40 slices of
+   * the CJK face on the samples, page 1's last wait. Once a target, a catalog, a part and the rows in, tried anew as more rows
+   * come (a translation's stream; a prepared paper's rows are one object), the tries before let go; never once the page is
+   * laid. Not before the reader's first sight (the session's gate: the first page drawn in a pane shown), whose reads it would
+   * share the line with: asked before it, 1706.03762's original first page came 0.11 s later at 4G. Its slices share the line
+   * as every wave does: WAVE_SLOTS at a time while a document reads
+   */
+  function warmFirst() {
+    const sv = served,
+      fp = firstPart,
+      s = rt.state
+    if (!sv || !typesetCode || !fp || closed || !s.panes.drawn || !translationShown(s)) return
+    const target = targetOf(s)
+    if (rowsTarget !== target || catalogOf()?.sha256 !== fp.catalog) return
+    if (early.target === target && early.catalog === fp.catalog && (early.done || early.rows === rows.size)) return
+    const e = { target, catalog: fp.catalog, rows: rows.size, done: false }
+    early = e
+    const wanted = () => !closed && !e.done && early === e && served === sv && catalogOf()?.sha256 === e.catalog
+    const view: Rows = { get: (id) => rows.get(id), done: true, kept: (id) => keptIds.has(id) }
+    void typesetOf()
+      .then((lay) => layAhead(lay, fp.part, view, (fs, w) => sv.faces.ready(fs, w), wanted))
+      .catch(() => {})
+  }
   function warmSoon(s: State) {
     const sv = served,
       code = typesetCode

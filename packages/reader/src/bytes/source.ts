@@ -23,7 +23,11 @@
 // - **Progress.** A read is let go where nothing comes for STALL_MS (no answer, or no byte of its body) and asked again at once;
 //   one the network fails at once is asked again after a pause (1 s, doubling to 30 s; while the browser says it is offline,
 //   until it says it is online). RANGE_TRIES failures refuse the source as the network's, unless its owner keeps reading (the
-//   left, once its document is open). An answer that is not the object refuses it at once (`bytes`).
+//   left, once its document is open). An answer that says the server is busy and for how long (a 503, 429 or 408 with a
+//   Retry-After: our site's gateway, a visitor's file requests spent for its window) is waited out as it names and the range
+//   asked again, no failure of its own, while a range's busy waits in a row add up to BUSY_MAX_MS at most; the busy answer that
+//   would wait past it is a failure as any other. An answer that is not the object
+//   refuses it at once (`bytes`).
 import { toBase64Url, sha256 } from '@readarxiv/format'
 import { CHUNK, chunkUrl, rangeOf } from './chunk.ts'
 import type { ChunkStore } from './store.ts'
@@ -62,6 +66,27 @@ export class RangeRefusal extends Error {
   }
 }
 class Stalled extends Error {}
+/** an answer that says the server is busy and names how long (a 503, 429 or 408 with its Retry-After): the range asked again
+ *  after that time, BUSY_MAX_MS at most, a failure of none of the source's RANGE_TRIES */
+class Busy extends Error {
+  readonly afterMs: number
+  constructor(status: number, afterMs: number) {
+    super(`the server answered ${status}, busy for ${Math.round(afterMs / 1000)} s`)
+    this.afterMs = afterMs
+  }
+}
+/** the most a range waits out busy answers in a row, all their waits together, before the next is a failure of its own: about
+ *  two of the windows our site's Worker caps a visitor's relay starts in (4 in any 33.6 s, readarxiv-web #307), a wait a reader
+ *  is held to by time, never by a count of answers */
+export const BUSY_MAX_MS = 60_000
+/** the wait an answer's Retry-After names (seconds, or a date), BUSY_MAX_MS at most; null where it names none, or none to come
+ *  (0, a date gone): an answer that waits for nothing is no busy, it is a failure of the range's as any other */
+function waitOf(r: Response): number | null {
+  const v = r.headers.get('retry-after')?.trim() ?? ''
+  if (!v) return null
+  const ms = /^\d+$/.test(v) ? Number(v) * 1000 : Date.parse(v) - Date.now()
+  return Number.isFinite(ms) && ms > 0 ? Math.min(BUSY_MAX_MS, ms) : null
+}
 
 /** what every answer of a source is of: the object's length and its entity-tag (null: not known yet, or none answered) */
 export interface Bound {
@@ -103,6 +128,52 @@ export const browserOnline: Online = {
 }
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
+
+/** `fetch` with its reads counted: `d` told +1 at each ask, and -1 once its answer's body is read to its end, cancelled or
+ *  failed, or the ask fails (each answer's body handed on as a stream of its own, its status and headers the answer's) */
+export function readsCounted(fetch: Fetch, d: (by: 1 | -1) => void): Fetch {
+  return async (url, init) => {
+    d(1)
+    let open = true
+    const end = () => {
+      if (!open) return
+      open = false
+      d(-1)
+    }
+    let r: Response
+    try {
+      r = await fetch(url, init)
+    } catch (e) {
+      end()
+      throw e
+    }
+    // (an answer with no body, or one no Response can be made of again (status 0, an opaque one): counted in as it is)
+    if (!r.body || r.status < 200) {
+      end()
+      return r
+    }
+    const from = r.body.getReader()
+    const body = new ReadableStream<Uint8Array>({
+      async pull(c) {
+        try {
+          const { value, done } = await from.read()
+          if (done) {
+            end()
+            c.close()
+          } else c.enqueue(value)
+        } catch (e) {
+          end()
+          c.error(e)
+        }
+      },
+      cancel(why) {
+        end()
+        return from.cancel(why)
+      },
+    })
+    return new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers })
+  }
+}
 
 interface SourceOptions {
   /** the host's fetch: the reader's only network */
@@ -219,13 +290,15 @@ export function rangeSource(o: SourceOptions): OriginalSource {
       throw refuse('digest', `chunk ${i} read again is not the one first read`)
     if (head !== null) proven.add(i)
   }
-  const pauseBefore = (n: number) =>
+  const pauseBefore = (n: number) => pause(Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (n - 1)))
+  /** `ms` waited (until the browser says it is online where it says it is not), or until the source is let go */
+  const pause = (ms: number) =>
     new Promise<void>((resolve) => {
       if (!online.now()) {
         void online.wait(signal).then(resolve)
         return
       }
-      const t = timers.later(resolve, Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (n - 1)))
+      const t = timers.later(resolve, ms)
       signal.addEventListener(
         'abort',
         () => {
@@ -273,6 +346,10 @@ export function rangeSource(o: SourceOptions): OriginalSource {
     heard()
     if (r.status >= 500 || r.status === 408 || r.status === 429) {
       void r.body?.cancel().catch(() => {})
+      // (busy for a time it names: our server's gateway, its visitor's file requests spent for the window, 503 with the wait; a
+      // 503, 429 or 408 alone, another 5xx a failure whatever it names)
+      const after = r.status === 503 || r.status < 500 ? waitOf(r) : null
+      if (after !== null) throw new Busy(r.status, after)
       throw new Error(`the server answered ${r.status}`)
     }
     const fail = (why: string, kind: RefusalKind = 'bytes') => {
@@ -345,6 +422,8 @@ export function rangeSource(o: SourceOptions): OriginalSource {
   async function fetched(begin: number, end: number, open = false): Promise<Uint8Array> {
     if (dead) throw dead
     const failed: string[] = []
+    /** the busy waits in a row this range waited out, ms */
+    let busyMs = 0
     for (let n = 1; ; n++) {
       let stalled = false
       try {
@@ -356,6 +435,17 @@ export function rangeSource(o: SourceOptions): OriginalSource {
       } catch (e) {
         if (dead) throw dead
         if (e instanceof RangeRefusal) throw e
+        // (busy: waited out as the server names it, then asked again, no failure of the range's, while the waits in a row add up
+        // to BUSY_MAX_MS at most)
+        if (e instanceof Busy && busyMs + e.afterMs <= BUSY_MAX_MS) {
+          busyMs += e.afterMs
+          counts.retries++
+          n--
+          await pause(e.afterMs)
+          if (dead) throw dead
+          continue
+        }
+        if (!(e instanceof Busy)) busyMs = 0
         stalled = e instanceof Stalled
         failed.push(messageOf(e))
       }
