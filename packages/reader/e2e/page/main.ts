@@ -253,6 +253,8 @@ const h = {
   faces: null as Faces | null,
   /** the served faces and the reader's Metrics over them, where a layer is laid by the reader's own typesetter (`typeset`) */
   served: null as Served | null,
+  /** the served faces' reads (a slice, an index): when asked, what, how many bytes */
+  faceReads: [] as { at: number; url: string; bytes: number }[],
   head: null as Head | null,
   parts: new Map<number, Part>(),
   pages: new Map<number, Page>(),
@@ -452,7 +454,31 @@ const h = {
       warn: (w, e) => console.warn(w, e),
     })
     // (the reader's own typesetter: the served faces and the reader's Metrics over them, as the website's reader has them)
-    if (o.typeset) h.served ??= createServed({ fetch: (u, i) => fetch(u, i), root, warn: (w, e) => console.warn(w, e) })
+    // (each read of the served faces counted, with the bytes its body held: the readiness rows' `faces`)
+    if (o.typeset)
+      h.served ??= createServed({
+        fetch: (u, i) => {
+          // (counted when asked, in the order asked: a read still on its way when the row is read is one)
+          const read = { at: performance.now(), url: String(u), bytes: 0 }
+          h.faceReads.push(read)
+          return fetch(u, i).then((r) => {
+            if (!r.body) return r
+            const count = new TransformStream<Uint8Array, Uint8Array>({
+              transform(c, k) {
+                read.bytes += c.byteLength
+                k.enqueue(c)
+              },
+            })
+            return new Response(r.body.pipeThrough(count), {
+              status: r.status,
+              statusText: r.statusText,
+              headers: r.headers,
+            })
+          })
+        },
+        root,
+        warn: (w, e) => console.warn(w, e),
+      })
     const served = o.typeset ? (h.served as Served) : null
     const panes = h.panes as Panes
     h.composer?.dispose()
@@ -1999,6 +2025,30 @@ const h = {
       (k) => k === 'left' || k === 'laid' || !!w.got[k] || (k === 'links' && links === 0),
     )
     return { n: w.n, got: w.got, all, links, target: w.target, linkCounts: w.linkCounts, leftBefore: w.leftBefore }
+  },
+  /** read once, after the watch: the other laid pages put in place on the right since the ask, before the watched page's own
+   *  (all of them while it is not: what the composer's hold let go first); the served faces read so far, all told and since
+   *  the ask, in order; the laid page's digest (FNV-1a of its JSON: two runs that laid it alike give the same) */
+  readyMore() {
+    const w = h.watch
+    if (!w) return null
+    const t0 = w.t0 - h.t0
+    const paint = w.got.paint ? t0 + w.got.paint.ms : Number.POSITIVE_INFINITY
+    const shownBefore = h.marks
+      .filter(
+        (m) => m.what === 'shown' && m.page !== w.n && String(m.key).startsWith('laid:') && m.at >= t0 && m.at < paint,
+      )
+      .map((m) => m.page as number)
+    const since = h.faceReads.filter((f) => f.at >= w.t0)
+    const faces = {
+      reads: h.faceReads.length,
+      bytes: h.faceReads.reduce((a, f) => a + f.bytes, 0),
+      since: since.map((f) => [Math.round((f.at - w.t0) * 10) / 10, f.url.replace(/^.*\//, ''), f.bytes]),
+    }
+    const json = JSON.stringify(h.composer?.laid(w.n) ?? null)
+    let hash = 0x811c9dc5
+    for (let i = 0; i < json.length; i++) hash = Math.imul(hash ^ json.charCodeAt(i), 0x01000193) >>> 0
+    return { shownBefore, faces, laidHash: hash.toString(16) }
   },
   /** the left's first drawing of the watched page since its ask, in ms from the ask (the watch's `left`, read on after the
    *  watch ended: the left's drawing may outlast the right's readiness), null while none */
