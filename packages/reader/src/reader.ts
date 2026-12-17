@@ -517,15 +517,17 @@ export function openReader(
    *  and a translation is to be shown. Its chunk, the served faces (the composer's own, made now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
    *  final page never queues behind them; let go with the reader where no layer came) and the typesetter; taken off for good
-   *  where the target changes before the layer */
+   *  where the target changes or the translation is hidden */
   let glancing = false
   let glanceTarget: string | null = null
+  let glance: { dispose(): void } | null = null
   let glanceFaces: { dispose(): void } | null = null
   function glanceSoon(s: State) {
     const ask = host.glance
-    if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
+    if (glanceTarget !== null && (targetOf(s) !== glanceTarget || !translationShown(s))) {
       glanceTarget = null
-      panes?.glance(null)
+      glance?.dispose()
+      rt.input({ i: 'panes.glanced', on: false })
     }
     if (
       glancing ||
@@ -551,18 +553,22 @@ export function openReader(
           target: () => target,
           classes: () => rt.state.prefs.value.classes,
         })
-        const g = G.glanceOf({
+        if (closed || !panes || glanceTarget !== target) return
+        const p = panes
+        glance = G.glance({
+          stack: p.right,
+          doc: () => p.doc,
           served: sv,
           lay,
           lang: () => target,
-          wanted: () => !closed && glanceTarget === target && !rt.state.doc?.layer,
+          wanted: () => glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n, w) => {
+            rt.input({ i: 'panes.glanced', on: true })
             mark(`glance${n}`)
             for (const [k, v] of Object.entries(w)) moments[`glance${n}.${k}`] = v
           },
         })
-        if (!closed && glanceTarget === target) panes?.glance((n) => (n <= G.GLANCE_PAGES ? g.over : null))
       })
       .catch(() => {})
   }
@@ -1830,6 +1836,7 @@ export function openReader(
     close() {
       if (closed) return
       closed = true
+      glance?.dispose()
       glanceFaces?.dispose()
       unstate()
       unwatch()

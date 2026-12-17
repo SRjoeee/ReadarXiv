@@ -249,7 +249,9 @@ export interface State {
   /** the paper's title once known ('' until then): the PDF's, else the abstract page's; never put back */
   title: string
   html: HtmlRegion
-  panes: { drawn: boolean; laid: number; total: number }
+  /** `glanced`: a glance stands on the right pane (glance/glance.ts): a translation is on screen, so no hold takes the pane
+   *  away under it */
+  panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }
   closed: boolean
   crashed: boolean
 }
@@ -303,6 +305,7 @@ export type Input =
   /** the first page drawn in a pane shown, whichever pane: the reader's first sight, which opens the gate */
   | { i: 'panes.drawn' }
   | { i: 'panes.laid'; laid: number; total: number }
+  | { i: 'panes.glanced'; on: boolean }
   | { i: 'cmd.set'; prefs: Partial<Prefs> }
   | { i: 'cmd.retry' }
   /** the host's hold of the original on screen, on or off (Command hold) */
@@ -349,8 +352,9 @@ export function holdOf(s: State): 'paper' | 'target' | null {
   if (s.layer.s === 'refused' && LASTING.has(s.layer.why)) return 'paper'
   return s.engaged && !supported(s, targetOf(s)) ? 'target' : null
 }
-/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) */
-export const displayOf = (s: State): Display => (holdOf(s) || s.held ? 'original' : chosenOf(s))
+/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) and
+ *  no glance stands (a reader reading a translation keeps its pane: a state shown only ever moves on) */
+export const displayOf = (s: State): Display => ((holdOf(s) || s.held) && !s.panes.glanced ? 'original' : chosenOf(s))
 /** whether a composed translation is to be shown: the display shows the translation and the reader sets the target (what is
  *  read ahead for laying it waits on this: a visit that shows the original asks none of it) */
 export const translationShown = (s: State): boolean => displayOf(s) !== 'original' && supported(s, targetOf(s))
@@ -967,6 +971,9 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       break
     case 'panes.laid':
       s.panes = { ...s.panes, laid: x.laid, total: x.total }
+      break
+    case 'panes.glanced':
+      s.panes = { ...s.panes, glanced: x.on }
       break
     case 'cmd.set': {
       const patch = { ...x.prefs }

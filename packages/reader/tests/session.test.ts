@@ -479,6 +479,17 @@ describe('the session: engaged, the link, the layer', () => {
     expect(m.has('open')).toBe(false)
     expect(holdOf(m.s)).toBe('paper')
   })
+  it('a hold takes the translated display away, but not from under a glance: its pane stays until the glance goes', () => {
+    const m = machine()
+    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
+    m.feed({ i: 'open.answered', t: m.live('open'), doc: null })
+    m.feed({ i: 'panes.glanced', on: true })
+    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
+    expect(holdOf(m.s)).toBe('paper')
+    expect(displayOf(m.s)).toBe('bilingual')
+    m.feed({ i: 'panes.glanced', on: false })
+    expect(displayOf(m.s)).toBe('original')
+  })
   it('a lasting refusal keeps the original, lets the link go and asks nothing more', () => {
     const m = machine()
     m.feed({

@@ -296,9 +296,6 @@ export interface Panes {
   settle(fn: ((n: number) => boolean) | null): void
   /** no layer for this paper (refused, none): every page the original's own */
   noLayer(on: boolean): void
-  /** the glance's overlay of page n while it waits for its layer (glance/glance.ts), or null: drawn over the right's own page
-   *  view of the original in place of the left's drawing. None: the right as before */
-  glance(fn: ((n: number) => ViewContent['over']) | null): void
   /** the pages ahead of the view drawn from now on, on both panes (the layer's first page in place, a near page shown as the
    *  original's, no layer to wait for, or AHEAD_HOLD_MS) */
   letAheadGo(): void
@@ -909,13 +906,10 @@ export function createPanes(o: PanesOptions): Panes {
 
   // ---------------------------------------------------------------- the original's pages on the right; the pages ahead
   let settled: (n: number) => boolean = () => false,
-    layerless = false,
-    glanceOf: ((n: number) => ViewContent['over']) | null = null
+    layerless = false
   function originalOf(n: number, isSettled = false): PageContent | null {
     if (!doc || !laid) return right.pages ? { kind: 'skeleton', key: 'skeleton' } : null
     const view: ViewContent = { key: 'original', doc, config: null, own: true, over: null }
-    const over = isSettled || layerless || settled(n) ? null : glanceOf?.(n)
-    if (over) return { ...view, key: 'glance', over }
     if (isSettled || layerless || settled(n) || !active()) return view
     return { kind: 'left', key: 'left', fallback: view }
   }
@@ -2067,10 +2061,6 @@ export function createPanes(o: PanesOptions): Panes {
       layerless = onNow
       right.refresh()
       if (onNow) goAhead()
-    },
-    glance(fn) {
-      glanceOf = fn
-      right.refresh()
     },
     letAheadGo: () => goAhead(),
     leftDrawing(n) {
