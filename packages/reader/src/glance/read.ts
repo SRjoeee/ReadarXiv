@@ -265,7 +265,7 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
   return { blocks: out, lines }
 }
 
-/** the blocks as a part: each a member of its own flow, its style read off its runs, its room to the next ink under it */
+/** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */
 export function partOf(page: number, blocks: Block[], all: L[]): Part {
   const fonts = new Map<string, number>()
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
@@ -293,11 +293,6 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       lines.length <= 3 &&
       lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&
       lines.some((l) => l.x0 - m0 > 5)
-    const last = lines[lines.length - 1] as L
-    let below = 24
-    for (const l of all)
-      if (!lines.includes(l) && l.base < last.base && Math.min(l.x1, m1) - Math.max(l.x0, m0) > 0)
-        below = Math.min(below, last.base - 0.2 * last.size - (l.base + 0.75 * l.size))
     const style: Placed['style'] = {
       role: face.fam === 'math' ? 'serif' : face.fam,
       size,
@@ -327,7 +322,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
           l.size,
         ]),
         ...(els.length ? { els } : {}),
-        room: { below: Math.max(0, below), side: [m0, m1] },
+        room: { below: 0, side: [m0, m1] },
         read: ['style', 'lead', 'measure', 'align'],
       },
     ]

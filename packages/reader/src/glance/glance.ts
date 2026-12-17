@@ -3,8 +3,8 @@
 // reader reads a page and not a blank. Each page in view (the first GLANCE_PAGES) is read off its own text (read.ts), its
 // blocks sent to the host's glance (our server, never a third party from the browser), laid by the reader's own typesetter,
 // and drawn over the page view: each laid block's lines covered in white, its translation drawn, its formulas cut from the
-// page. Drawn, it checks itself: a block whose runs collide, whose lines fall on another block's, or under whose lines the
-// page's ink still shows (a figure's words translated over its drawing), stays the original's. The final page, once laid,
+// page. Before it is drawn it checks itself (badOf): a block whose lines would fall on another block's, or over ink of the
+// page that still shows (a figure's words translated over its drawing), stays the original's. The final page, once laid,
 // takes the slot's place whole (the composer's swap): the glance is never in its way. A failure of any of it leaves arXiv's
 // page, told nothing.
 import type { Row, Unit } from '@readarxiv/format'
@@ -35,7 +35,7 @@ export interface GlanceDeps {
 type Laid1 = { page: Page; blocks: Block[] }
 
 const SVG = 'http://www.w3.org/2000/svg'
-type R = [number, number, number, number]
+type R = [x0: number, y0: number, x1: number, y1: number]
 
 /** the over of a page's glance: an overlay returned at once (the original shows meanwhile) and drawn once its page is laid */
 export function glanceOf(d: GlanceDeps): { over(at: SlotAt): HTMLElement } {
@@ -91,62 +91,62 @@ async function layPage(d: GlanceDeps, at: SlotAt): Promise<Laid1 | null> {
   return null
 }
 
-/** the laid page drawn into `el`: covers and translations in one SVG (each block's group, faded in one after another), the
- *  formulas' crops on a canvas; the self-check's blocks taken out before anything shows. The blocks taken out */
+/** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
+ *  its translation over it; faded in one after another) and its formulas' crops on a canvas. The blocks taken out */
 async function draw(el: HTMLElement, l: Laid1, at: SlotAt, d: GlanceDeps): Promise<number> {
-  const { page } = l
   const vp = at.viewport
-  const [x0, y0, x1, y1] = vp.viewBox as [number, number, number, number]
+  const [x0, y0, x1, y1] = vp.viewBox as R
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
+  const canvas = at.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
+  const laid = l.page.members.filter((m) => m.state === 'laid')
+  const bad = canvas ? badOf(laid, l.blocks, canvas, vp) : new Set<number>()
+  const page = { ...l.page, members: laid.filter((m) => !bad.has(m.ord)) }
   const drawn = new Map<string, string>()
   for (const m of page.members)
     for (const [, , , items] of m.lines)
       for (const it of items) if ('face' in it) drawn.set(it.face, (drawn.get(it.face) ?? '') + it.s)
   await d.served.faces.ready([...drawn], () => !at.signal.aborted && (d.wanted?.() ?? true))
+  if (at.signal.aborted) return 0
   const svg = svgOf(page, vp, d.served.faces, d.lang())
-  const [vx0 = 0, , , vy1 = 0] = vp.viewBox
-  const part = new Map(l.blocks.map((b, ord) => [ord, b]))
-  // (each laid block's original covered: its lines, its elements' ink, white under its translation in its own group)
-  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')) {
-    const b = part.get(Number(g.dataset.axtOrd))
-    if (!b) continue
-    const boxes: R[] = [
-      ...b.lines.map((x): R => [x.x0, x.base - 0.26 * x.size, x.x1, x.base + 0.8 * x.size]),
-      ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1], i[2], i[3], i[4]])),
-    ]
-    for (const [x0, y0, x1, y1] of boxes) {
+  const gs = [...svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')]
+  for (const g of gs)
+    for (const [cx0, cy0, cx1, cy1] of coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block)) {
       const r = document.createElementNS(SVG, 'rect')
       for (const [k, v] of [
-        ['x', x0 - vx0 - 0.7],
-        ['y', vy1 - y1 - 0.7],
-        ['width', x1 - x0 + 1.4],
-        ['height', y1 - y0 + 1.4],
+        ['x', cx0 - x0],
+        ['y', y1 - cy1],
+        ['width', cx1 - cx0],
+        ['height', cy1 - cy0],
       ] as const)
         r.setAttribute(k, String(v))
       r.setAttribute('fill', '#fff')
       g.prepend(r)
     }
-  }
-  svg.style.visibility = 'hidden'
-  el.append(svg)
-  // (the check reads the drawing laid out: the overlay in its slot)
-  for (let i = 0; i < 300 && !el.isConnected; i++) await new Promise((f) => requestAnimationFrame(f))
-  if (!el.isConnected || at.signal.aborted) return 0
-  const canvas = at.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
-  const bad = canvas ? badOf(svg, page.members, canvas, vp) : new Set<number>()
-  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]'))
-    if (bad.has(Number(g.dataset.axtOrd))) g.remove()
-  const kept = page.members.filter((m) => !bad.has(m.ord))
-  const gs = [...svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')]
   // (one after another in reading order, the last within 0.8 s: a page of many figure labels waits no longer for its text)
   const step = Math.min(60, 800 / gs.length)
-  if (canvas) el.append(cropsOf(at.n, kept, canvas, vp, gs.length * step))
-  svg.style.visibility = ''
+  el.append(svg)
+  if (canvas) el.append(cropsOf(at.n, page.members, canvas, vp, gs.length * step))
   for (const [i, g] of gs.entries())
     g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: i * step, fill: 'backwards' })
   return bad.size
 }
+
+/** what a block's translation is drawn over: each line's band down to the next line's (the leading between two lines is the
+ *  block's too: a script set off its line stands there) and its elements' ink, a hair wider (page points, y up) */
+const coversOf = (b: Block): R[] =>
+  [
+    ...b.lines.map((l, i): R => {
+      const next = b.lines[i + 1]
+      return [
+        l.x0,
+        Math.min(l.base - 0.26 * l.size, next ? next.base + 0.8 * next.size : Infinity),
+        l.x1,
+        l.base + 0.8 * l.size,
+      ]
+    }),
+    ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1], i[2], i[3], i[4]])),
+  ].map(([cx0, cy0, cx1, cy1]) => [cx0 - 0.7, cy0 - 0.7, cx1 + 0.7, cy1 + 0.7])
 
 /** each element's crop cut from the page view's canvas (the original, as drawn) to where its item stands, on a canvas of the
  *  same pixels, shown once the last block is */
@@ -178,82 +178,63 @@ function cropsOf(
   return c
 }
 
-/** the blocks the drawing shows wrong, read off it: a run drawn past the next run's start on its line (words run together); a
- *  block's lines over another's (the smaller taken out); the page's dark pixels under a drawn line that no cover and no crop
- *  stands on (the original showing through, or a figure's drawing under a translated label) */
-function badOf(svg: SVGSVGElement, members: Laid[], canvas: HTMLCanvasElement, vp: SlotAt['viewport']): Set<number> {
+const meet = (a: R, b: R) =>
+  Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
+/** the page's dark pixels a line may stand over, at most: 13 square points (the third sample's bound) */
+const SHOWN_MAX = 13.3
+
+/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block whose line
+ *  would stand over another block's (the one of fewer characters goes), or over the page's ink where no block that stays covers
+ *  it (the original showing through, a figure's drawing under its label). A block that goes uncovers its original, so the
+ *  blocks that stay are read again until none goes: no translation is left over ink that shows */
+function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: SlotAt['viewport']): Set<number> {
   const bad = new Set<number>()
-  const boxes: { ord: number; r: R; n: number }[] = []
-  const covers: R[] = []
-  const crops: R[] = []
-  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')) {
-    const ord = Number(g.dataset.axtOrd)
-    for (const r of g.querySelectorAll('rect[fill="#fff"]')) {
-      const b = (r as SVGRectElement).getBBox()
-      covers.push([b.x, b.y, b.x + b.width, b.y + b.height])
-    }
-    for (const t of g.querySelectorAll('text')) {
-      const b = t.getBBox()
-      if (b.width > 0)
-        boxes.push({
-          ord,
-          r: [b.x, b.y + 0.2 * b.height, b.x + b.width, b.y + 0.85 * b.height],
-          n: (t.textContent ?? '').length,
-        })
-      const spans = [...t.querySelectorAll('tspan')]
-      for (let i = 0; i + 1 < spans.length; i++) {
-        const [a, c] = [spans[i] as SVGTSpanElement, spans[i + 1] as SVGTSpanElement]
-        const ax = a.getAttribute('x') ?? '',
-          cx = c.getAttribute('x') ?? ''
-        const at = (a.textContent ?? '').trimEnd()
-        // (a CJK mark at the boundary is set half its width by design, the typesetter's squeeze, as on the final page)
-        if (ax.includes(' ') || cx.includes(' ') || a.getAttribute('y') !== c.getAttribute('y') || !at) continue
-        if (/[\u3000-\u303f\uff00-\uffef]$/.test(at) || /^[\u3000-\u303f\uff00-\uffef]/.test(c.textContent ?? ''))
-          continue
-        if (
-          Number(ax) + a.getSubStringLength(0, at.length) - Number(cx) > 0.6 &&
-          /[A-Za-z]/.test(at + (c.textContent ?? ''))
-        )
-          bad.add(ord)
-      }
-    }
-  }
-  const [vx0 = 0, , , vy1 = 0] = vp.viewBox
-  for (const m of members)
-    for (const [y, , , items] of m.lines)
-      for (const it of items)
-        if ('src' in it) {
-          const [, a, b, c, d, base] = it.src
-          const top = y + (d - base) * it.k
-          crops.push([it.x - vx0, vy1 - top, it.x - vx0 + (c - a) * it.k, vy1 - top + (d - b) * it.k])
-        }
-  const area = (a: R) => (a[2] - a[0]) * (a[3] - a[1])
-  const meet = (a: R, b: R) =>
-    Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-  for (const a of boxes)
-    for (const b of boxes)
-      if (a.ord < b.ord && meet(a.r, b.r) > 0.15 * Math.min(area(a.r), area(b.r))) bad.add(a.n < b.n ? a.ord : b.ord)
-  const k = canvas.width / (svg.viewBox.baseVal.width || 1)
   const cx = canvas.getContext('2d', { willReadFrequently: true })
   if (!cx) return bad
-  const inside = (x: number, y: number, rs: R[], e: number) =>
-    rs.some((r) => x >= r[0] - e && x <= r[2] + e && y >= r[1] - e && y <= r[3] + e)
-  for (const b of boxes) {
-    if (bad.has(b.ord)) continue
-    const [x, y] = [Math.floor(b.r[0] * k), Math.floor(b.r[1] * k)]
-    const [w, h] = [Math.ceil((b.r[2] - b.r[0]) * k), Math.ceil((b.r[3] - b.r[1]) * k)]
-    if (w <= 0 || h <= 0) continue
-    const px = cx.getImageData(x, y, w, h).data
-    let dark = 0
-    for (let j = 0; j < h; j++)
-      for (let i = 0; i < w; i++) {
-        const o = (j * w + i) * 4
-        if ((px[o] as number) + (px[o + 1] as number) + (px[o + 2] as number) > 420) continue
-        const [X, Y] = [(x + i) / k, (y + j) / k]
-        if (!inside(X, Y, covers, 0) && !inside(X, Y, crops, 0.7)) dark++
-      }
-    // (the third sample's bound, 30 pixels at 1.5 pixels a point: 13 square points)
-    if (dark > 13.3 * k * k) bad.add(b.ord)
+  const k = canvas.width / vp.width
+  const perPoint = canvas.width / ((vp.viewBox[2] as number) - (vp.viewBox[0] as number))
+  /** a box of the page in the canvas's pixels */
+  const px = ([x0, y0, x1, y1]: R): R => {
+    const [a, b] = vp.convertToViewportPoint(x0, y1)
+    const [c, d] = vp.convertToViewportPoint(x1, y0)
+    return [a * k, b * k, c * k, d * k]
+  }
+  const all = laid.map((m) => {
+    const size = m.fit?.size ?? 10
+    return {
+      ord: m.ord,
+      n: m.lines.reduce((n, [, , , items]) => n + items.reduce((c, it) => c + ('s' in it ? it.s.length : 0), 0), 0),
+      // (a line's band: its glyphs' body, the accents and the descenders aside)
+      lines: m.lines.map(([y, x0, x1]) => px([x0, y - 0.08 * size, x1, y + 0.67 * size])),
+      covers: coversOf(blocks[m.ord] as Block).map(px),
+    }
+  })
+  for (let was = -1; was < bad.size; ) {
+    was = bad.size
+    const kept = all.filter((b) => !bad.has(b.ord))
+    const covers = kept.flatMap((b) => b.covers)
+    /** the page's dark pixels in a box that no cover stands on */
+    const shown = ([x0, y0, x1, y1]: R) => {
+      const [x, y, w, h] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)]
+      if (w <= 0 || h <= 0) return 0
+      const data = cx.getImageData(x, y, w, h).data
+      let dark = 0
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const o = (j * w + i) * 4
+          if ((data[o] as number) + (data[o + 1] as number) + (data[o + 2] as number) > 420) continue
+          if (!covers.some((r) => x + i >= r[0] && x + i <= r[2] && y + j >= r[1] && y + j <= r[3])) dark++
+        }
+      return dark
+    }
+    for (const b of kept) {
+      const under = kept.some(
+        (o) =>
+          (o.n > b.n || (o.n === b.n && o.ord < b.ord)) &&
+          b.lines.some((p) => o.lines.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q)))),
+      )
+      if (under || b.lines.some((r) => shown(r) > SHOWN_MAX * perPoint ** 2)) bad.add(b.ord)
+    }
   }
   return bad
 }
