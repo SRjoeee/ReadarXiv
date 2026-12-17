@@ -76,11 +76,8 @@ async function layPage(d: GlanceDeps, at: SlotAt): Promise<Laid1 | null> {
   const { blocks, lines } = await blocksOfPage(page)
   if (!blocks.length) return null
   const rows = new Map<string, Row>()
-  const got = d.ask(
-    blocks.map((b) => b.unit),
-    at.n,
-    AbortSignal.timeout(20_000),
-  )
+  // (each unit asked once: two blocks of the same content share its answer)
+  const got = d.ask([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], at.n, AbortSignal.timeout(20_000))
   if (Symbol.asyncIterator in got) for await (const r of got) rows.set(r.id, r)
   else for (const r of await got) rows.set(r.id, r)
   const part = partOf(at.n, blocks, lines)
