@@ -15,9 +15,6 @@
 // Every character of a glance is drawn in its own face from the first frame it is seen in, and no face of it changes while it
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
-// What it waits for is made less, never drawn around: it sets no bold (read.ts partOf: one CJK face's slices, not two), and
-// while its first answer comes it reads the first AHEAD slices of that face (served.ts `ahead`), each kept out of the
-// document until the text that needs it adds it with its own.
 //
 // A reader has one ask of its glance on its way at a time, the page in view's first, then the pages in their order. A page
 // refused is asked once more at the time the host says (a refusal's `afterMs`), one whose ask failed with nothing said (the
@@ -34,12 +31,6 @@ import { type Block, blocksOfPage, partOf } from './read.ts'
 
 /** the pages a glance is drawn for, at most: the first ones, which a cold open's reader reads first */
 const GLANCE_PAGES = 3
-/** the slices of the target's CJK text face read while the first ask's answer comes, the first of its table: 64 characters
- *  each, by how often the translations use them, so that the answer's text waits for the slices of its rarer characters
- *  alone. 12: every one of them is drawn by the first page of each of the nine cold papers (of 16, two papers leave one
- *  unused; of 24, a tenth of the bytes), and no more gains anything (4G, 9 Mbps, against none: 8 slices 0.22 s, 12 0.30 s,
- *  16, 24 and 39 the same 0.30 s: the link is full, and past the wave's width a slice is not sent before the answer) */
-const AHEAD = 12
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
 /** a page whose ask failed with nothing said is asked again this long after (the server's own figure for a slot taken) */
@@ -64,8 +55,6 @@ export interface GlanceDeps {
   /** the served faces, and the typesetter over their measure, once its patterns are read */
   served: Served
   lay: Promise<Lay>
-  /** the font string of the target's CJK text face (compose/typeset.ts warmTypeset's first; none: an alphabet's) */
-  cjk: readonly string[]
   ask: GlanceAsk
   lang(): string
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
@@ -95,9 +84,6 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   /** the pages read and waiting to be asked, each with what lets it go on; whether an ask is on its way */
   const waiting = new Map<number, () => void>()
   let asking = false
-  /** whether an ask has been sent, and whether one has ended: between the two, the head of the CJK text face is read */
-  let asked = false
-  let ended = false
   const pass = () => {
     const [n] = [...waiting.keys()].sort((a, b) => Number(d.stack.inView(b)) - Number(d.stack.inView(a)) || a - b)
     if (asking || n === undefined) return
@@ -114,10 +100,6 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     try {
       for (let first = true; ; first = false) {
         if (!live()) throw new Error('glance: not wanted')
-        // (once a glance, with its first ask: a slice of the head not sent when an answer has come gives way to the slices
-        // the answer's text needs, and is asked with them where it is one)
-        if (!asked) void d.served.ahead(d.cjk, AHEAD, () => !ended && live())
-        asked = true
         const ask = new AbortController()
         const end = () => ask.abort()
         gone.signal.addEventListener('abort', end)
@@ -141,7 +123,6 @@ export function glance(d: GlanceDeps): { dispose(): void } {
         }
       }
     } finally {
-      ended = true
       asking = false
       pass()
     }

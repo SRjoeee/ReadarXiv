@@ -28,8 +28,8 @@ export function ruleTag(target: string): string | null {
  *  document opened or a page laid, so that neither waits for them): the target's hyphenation patterns, the faces' index and the
  *  tables of the target's CJK faces (its body's and its bold's: Source Han Serif SC's is 39 KB). On staging, asked later, the
  *  patterns were the composed document's open's last round trip, and the index and the CJK table two more before page 1's
- *  first slice. The font strings of those CJK faces, the body's first (none: an alphabet's) */
-export function warmTypeset(s: Pick<Served, 'hyph' | 'warm'>, target: string): string[] {
+ *  first slice */
+export function warmTypeset(s: Pick<Served, 'hyph' | 'warm'>, target: string): void {
   const tag = ruleTag(target)
   const group = tag ? rulesFor(tag).cjkFaces?.group : undefined
   const fonts: string[] = []
@@ -39,7 +39,6 @@ export function warmTypeset(s: Pick<Served, 'hyph' | 'warm'>, target: string): s
   }
   if (tag) void s.hyph(rulesFor(tag).patterns)
   void s.warm(fonts)
-  return fonts
 }
 
 export interface TypesetOptions {
