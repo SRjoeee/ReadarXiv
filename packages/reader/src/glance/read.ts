@@ -187,7 +187,7 @@ function kept(at: L, t: string, c: Ctx): boolean {
     at.base < c.frontTop &&
     at.base > c.frontBottom &&
     !HEAD_WORD.test(s) &&
-    !/^(fig(ure)?|table)\s*\.?\s*\d/i.test(s) &&
+    !CAPTION.test(s) &&
     at.size >= 0.8 * c.body
   )
 }
@@ -269,7 +269,7 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
 export function partOf(page: number, blocks: Block[], all: L[]): Part {
   const fonts = new Map<string, number>()
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
-  // (the middle of the page's text: a line alone is centred where it stands about it, in from the text's edge)
+  // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   const flows = blocks.map(({ unit, lines, els }, ord): Placed[] => {
     const size = median(
