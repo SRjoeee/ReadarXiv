@@ -32,6 +32,7 @@ import type { Highlight } from './compose/highlight.ts'
 import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
+import { keeper } from './held.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
 import { type Kit, loadKit, type PdfBuild } from './pdfjs/kit.ts'
@@ -487,8 +488,21 @@ export function openReader(
     composer: Composer | null = null,
     highlight: Highlight | null = null,
     previews: import('./preview/previews.ts').Previews | null = null
-  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the code */
+  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the
+   *  code. Held by whoever shows text in them, the glance from its start until it is taken off and the layer's code while it
+   *  is loaded (`servedHeld`, held.ts): they leave the document, and their classes with them, when the last of the two lets go
+   *  and not before. A glance still read keeps its faces when the layer's code is let go under it (the layer refused), and the
+   *  code loaded again finds them as they were */
   let served: import('./compose/served.ts').Served | null = null
+  const servedHeld = keeper<import('./compose/served.ts').Served>((s) => {
+    s.faces.dispose()
+    if (served === s) served = null
+  })
+  const holdServed = (S: typeof import('./compose/served.ts')) => {
+    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost, narrow }))
+    served = h.it
+    return h
+  }
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
@@ -515,19 +529,20 @@ export function openReader(
   }
   /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
    *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
-   *  comes first). Its chunk, the served faces (the composer's own, made now: one set of classes, and the
+   *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
-   *  final page never queues behind them; let go with the reader where no layer came) and the typesetter; taken off for good
-   *  where the target changes or the translation is hidden */
+   *  final page never queues behind them) and the typesetter; taken off for good, its hold of the faces with it, where the
+   *  target changes, the translation is hidden or the reader closes */
   let glancing = false
   let glanceTarget: string | null = null
   let glance: { dispose(): void } | null = null
-  let glanceFaces: { dispose(): void } | null = null
+  let glanceHold: { letGo(): void } | null = null
   function glanceSoon(s: State) {
     const ask = host.glance
     if (glanceTarget !== null && (targetOf(s) !== glanceTarget || !translationShown(s))) {
       glanceTarget = null
       glance?.dispose()
+      glanceHold?.letGo()
       rt.input({ i: 'panes.glanced', on: false })
     }
     if (
@@ -547,10 +562,10 @@ export function openReader(
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
-        served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
-        const sv = served
+        const h = holdServed(S)
+        glanceHold = h
+        const sv = h.it
         const p = panes
-        glanceFaces = sv.faces
         T.warmTypeset(sv, target)
         glance = G.glance({
           stack: p.right,
@@ -1118,6 +1133,7 @@ export function openReader(
       // three round trips in a row before composedOpen)
       mark('codeAsked')
       let faces: import('./compose/faces.ts').Faces | null = null
+      let hold: { letGo(): void } | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
       typesetCode?.catch(() => {})
@@ -1131,8 +1147,9 @@ export function openReader(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
           if (S) {
-            served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
-            faces = served.faces
+            const h = holdServed(S)
+            hold = h
+            faces = h.it.faces
             warmSoon(rt.state)
             warmFirst()
           } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
@@ -1205,12 +1222,13 @@ export function openReader(
         previews = null
         composer?.dispose()
         highlight?.dispose()
-        // (the faces out of the document with the code that added them: faces.ts's promise)
-        faces?.dispose()
+        // (the faces out of the document with the code that added them, faces.ts's promise; the served ones with the last
+        // that holds them, a glance still read before the code: servedHeld)
+        if (hold) hold.letGo()
+        else faces?.dispose()
         composer = null
         highlight = null
         faces = null
-        served = null
         typesetCode = null
         warmed = ''
       }
@@ -1834,7 +1852,7 @@ export function openReader(
       if (closed) return
       closed = true
       glance?.dispose()
-      glanceFaces?.dispose()
+      glanceHold?.letGo()
       unstate()
       unwatch()
       offDepth()
