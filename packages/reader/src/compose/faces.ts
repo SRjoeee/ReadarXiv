@@ -4,8 +4,10 @@
 // a run is drawn with. A face the table names a local family for (a test's, a system's) is that family.
 //
 // Loaded in waves (docs/PDF-READER.md §11.8): the faces asked together are read in the order asked
-// (the page in the middle of the view first), WAVE_SLOTS at a time, so that a wave does not hold the original's reads behind
-// it; each asked once. A face whose answer is a 4xx other than 408 and 429 is never asked again (the website's rule); any other
+// (the page in the middle of the view first), WAVE_SLOTS at a time while the documents have reads in flight (the original's,
+// the add-on's), so that a wave does not hold them behind it, and WIDE_SLOTS at a time while they have none (`narrow`: a first
+// page's 30 to 45 CJK slices are asked once its documents are read, ten round trips four at a time); each asked once. A face
+// whose answer is a 4xx other than 408 and 429 is never asked again (the website's rule); any other
 // failure (the network, a 5xx, a 408 or 429) is forgotten, and asked again by the next wave that wants it.
 import type { Fetch } from '../bytes/source.ts'
 import type { FaceId } from './page.ts'
@@ -21,8 +23,11 @@ export interface FaceEntry {
   fallback?: string
 }
 export type FaceTable = Readonly<Record<FaceId, FaceEntry>>
-/** how many faces a wave reads at a time */
+/** how many faces a wave reads at a time while the documents have reads in flight */
 export const WAVE_SLOTS = 4
+/** how many while they have none (a first page's CJK slices on a 9 Mbps, 170 ms link: 16 at a time took 0.83 s off its first
+ *  translated page against 4, 64 at a time 0.73 s, its original's first page unchanged; docs/PDF-READER.md §11.8) */
+export const WIDE_SLOTS = 16
 
 export interface Faces {
   /** the class a run of `id` is drawn with */
@@ -51,6 +56,8 @@ export interface Faces {
   /** the served faces' alone: `f` told the key of each slice lost for now that comes, its texts ready now; the listener's
    *  removal */
   healed?(f: (key: string) => void): () => void
+  /** the wave's slots filled again to its width now: told by the host once the documents' reads are all in (`narrow` false) */
+  widen?(): void
   /** the faces asked of the network, and the most read at once (the probe's) */
   readonly asked: number
   readonly most: number
@@ -58,6 +65,8 @@ export interface Faces {
 }
 
 let readers = 0
+/** a wave's width now: WAVE_SLOTS while `narrow` says the documents have reads in flight (or none is given), else WIDE_SLOTS */
+export const slotsOf = (narrow: (() => boolean) | undefined): number => (!narrow || narrow() ? WAVE_SLOTS : WIDE_SLOTS)
 const always = () => true
 export function createFaces(o: {
   table: FaceTable
@@ -67,6 +76,9 @@ export function createFaces(o: {
   /** a face lost: its passages drawn in its fallback for good (an answer no ask would mend), or again after it was asked once
    *  more (a failure that may pass, met twice): told once a face */
   lost?(id: FaceId): void
+  /** true while the documents have reads in flight: a wave then reads WAVE_SLOTS at a time, else WIDE_SLOTS (none: always
+   *  WAVE_SLOTS) */
+  narrow?(): boolean
 }): Faces {
   const rid = ++readers
   const sheet = document.createElement('style')
@@ -88,18 +100,26 @@ export function createFaces(o: {
   let busy = 0,
     asked = 0,
     most = 0
+  const width = () => slotsOf(o.narrow)
   const slot = () =>
     new Promise<void>((go) => {
-      if (busy < WAVE_SLOTS) {
+      if (busy < width()) {
         busy++
         most = Math.max(most, busy)
         go()
       } else waiting.push(go)
     })
+  /** the waiting reads given the slots free under the width now */
+  const fill = () => {
+    for (let next = waiting.shift(); next; next = busy < width() ? waiting.shift() : undefined) {
+      busy++
+      most = Math.max(most, busy)
+      next()
+    }
+  }
   const free = () => {
-    const next = waiting.shift()
-    if (next) next()
-    else busy--
+    busy--
+    if (busy < width()) fill()
   }
   class Answer extends Error {
     readonly status: number
@@ -194,6 +214,9 @@ export function createFaces(o: {
         waits.push(p)
       }
       return Promise.all(waits).then(() => {})
+    },
+    widen() {
+      if (busy < width()) fill()
     },
     get asked() {
       return asked
