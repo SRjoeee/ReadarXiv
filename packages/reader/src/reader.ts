@@ -513,8 +513,9 @@ export function openReader(
     facesLost = true
     tellSoon()
   }
-  /** the glance, begun once a visit: where the host gives one, the first document says the paper's prepare runs (no layer yet)
-   *  and a translation is to be shown. Its chunk, the served faces (the composer's own, made now: one set of classes, and the
+  /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
+   *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
+   *  comes first). Its chunk, the served faces (the composer's own, made now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
    *  final page never queues behind them; let go with the reader where no layer came) and the typesetter; taken off for good
    *  where the target changes or the translation is hidden */
@@ -536,6 +537,7 @@ export function openReader(
       !s.doc ||
       s.doc.layer ||
       s.doc.prepare.state !== 'running' ||
+      !s.panes.drawn ||
       !translationShown(s)
     )
       return
@@ -543,23 +545,22 @@ export function openReader(
     const target = targetOf(s)
     glanceTarget = target
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
-      .then(async ([G, S, T]) => {
+      .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
         served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
         const sv = served
-        glanceFaces = sv.faces
-        const lay = await T.typesetLay({
-          served: sv,
-          target: () => target,
-          classes: () => rt.state.prefs.value.classes,
-        })
-        if (closed || !panes || glanceTarget !== target) return
         const p = panes
+        glanceFaces = sv.faces
+        T.warmTypeset(sv, target)
         glance = G.glance({
           stack: p.right,
           doc: () => p.doc,
           served: sv,
-          lay,
+          lay: T.typesetLay({
+            served: { metrics: G.early(sv.metrics), hyph: sv.hyph, hyphNow: sv.hyphNow },
+            target: () => target,
+            classes: () => rt.state.prefs.value.classes,
+          }),
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),

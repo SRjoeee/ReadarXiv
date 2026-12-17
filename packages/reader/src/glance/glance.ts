@@ -12,8 +12,9 @@
 // after the page went far and came back, at another zoom) it stands, and `stack.on('shown')` below is the one place it goes:
 // in the task the slot shows a page of the layer, fading out over it. A failure of any of it leaves arXiv's page, told nothing.
 import type { Row, Unit } from '@readarxiv/format'
+import type { Metrics } from '@readarxiv/typeset'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { Lay, Laid, Page } from '../compose/page.ts'
+import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import type { Stack } from '../stack/stack.ts'
@@ -35,8 +36,9 @@ export interface GlanceDeps {
   stack: Stack
   /** the original, once open */
   doc(): PDFDocumentProxy | null
+  /** the served faces, and the typesetter over `early` of their measure, once its patterns are read */
   served: Served
-  lay: Lay
+  lay: Promise<Lay>
   ask: GlanceAsk
   lang(): string
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
@@ -53,6 +55,27 @@ const SVG = 'http://www.w3.org/2000/svg'
 type R = [x0: number, y0: number, x1: number, y1: number]
 type Viewport = NonNullable<ReturnType<Stack['viewport']>>
 
+/** the characters a full em wide in whatever face sets them (Unicode's wide and full-width: Han, kana, the CJK marks, the
+ *  full-width forms); a quote or a dash a CJK face sets too is as wide as that face makes it, and is its face's to measure */
+const WIDE = /([\u2e80-\u9fff\uff01-\uff60]+)/g
+/** `m` measuring a text before the slices of its wide characters are in: each of those an em, as its face will set it, so
+ *  that a glance is laid and drawn at once (in the browser's own face meanwhile) and no character moves when its slice
+ *  comes; the rest of the text as `m` measures it, waited for as ever */
+export function early(m: Metrics): Metrics {
+  const advance: Metrics['advance'] = (face, size, text) =>
+    m.ready(face, text) !== false
+      ? m.advance(face, size, text)
+      : text.split(WIDE).reduce((w, s, i) => w + (i % 2 ? [...s].length * size : s ? m.advance(face, size, s) : 0), 0)
+  return {
+    ...m,
+    advance,
+    ready: (face, text) => m.ready(face, text) || m.ready(face, text.replace(WIDE, '')),
+    // (a wide character's em box: 0.88 over the baseline, 0.12 under it)
+    ink: (face, size, text) =>
+      m.ready(face, text) !== false ? m.ink(face, size, text) : [0.88 * size, 0.12 * size, advance(face, size, text)],
+  }
+}
+
 /** the glances of a visit, drawn as the right pane draws its first pages; `dispose` takes them all off (another target, the
  *  translation hidden, the reader closed) */
 export function glance(d: GlanceDeps): { dispose(): void } {
@@ -67,15 +90,14 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     const slot = d.stack.page(n)
     const vp = d.stack.viewport(n)
     const canvas = pixels(n)
-    if (!g.laid || g.el || final.has(n) || !slot || !vp || vp.rotation % 360 || !canvas?.width) return
+    if (disposed || !g.laid || g.el || final.has(n) || !slot || !vp || vp.rotation % 360 || !canvas?.width) return
     const el = document.createElement('div')
     g.el = el
     el.className = 'axt-over'
     el.dataset.axtGlance = ''
     el.style.zIndex = '1'
     const t = performance.now()
-    const dropped = await draw(el, g.laid, n, canvas, vp, d)
-    if (final.has(n) || disposed) return
+    const dropped = draw(el, g.laid, n, canvas, vp, d)
     // (first in its slot: the sheet hides the translating marks that follow a glance)
     slot.prepend(el)
     const drawMs = Math.round(performance.now() - t)
@@ -124,31 +146,41 @@ export function glance(d: GlanceDeps): { dispose(): void } {
 async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise<Laid1 | null> {
   const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
   if (!blocks.length) return null
-  const rows = new Map<string, Row>()
+  const part = partOf(n, blocks, lines)
   // (each unit asked once: two blocks of the same content share its answer)
   const got = d.ask([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], n, AbortSignal.timeout(20_000))
+  const lay = await d.lay
+  /** the faces a lay over `rows` waits for, asked while `wanted`: of each text, the characters `early` does not measure itself */
+  const faces = (rows: Map<string, Row>, wanted: () => boolean) =>
+    layAhead(
+      lay,
+      part,
+      { get: (id) => rows.get(id), done: true },
+      (fs, w) =>
+        d.served.faces.ready(
+          fs.map(([f, t]) => [f, t.replace(WIDE, '')] as const),
+          w,
+        ),
+      wanted,
+    )
+  // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
+  let answered = false
+  const own = blocks.map(
+    ({ unit }) => [unit.id, { id: unit.id, ok: true, content: unit.content, by: '' } as Row] as const,
+  )
+  void faces(new Map(own), () => !answered && d.wanted())
+  const rows = new Map<string, Row>()
   if (Symbol.asyncIterator in got) for await (const r of got) rows.set(r.id, r)
   else for (const r of await got) rows.set(r.id, r)
-  const part = partOf(n, blocks, lines)
-  const view = { get: (id: string) => rows.get(id), done: true }
-  for (let i = 0; i < 8; i++) {
-    const p = d.lay(part, view)
-    if (!p.wait.faces.length) return p.members.some((m) => m.state === 'laid') ? { page: p, blocks } : null
-    await d.served.faces.ready(p.wait.faces, d.wanted)
-  }
-  return null
+  answered = true
+  await faces(rows, d.wanted)
+  const page = lay(part, { get: (id) => rows.get(id), done: true })
+  return !page.wait.faces.length && page.members.some((m) => m.state === 'laid') ? { page, blocks } : null
 }
 
 /** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
- *  its translation over it) and its formulas' crops on a canvas. The blocks taken out */
-async function draw(
-  el: HTMLElement,
-  l: Laid1,
-  n: number,
-  canvas: HTMLCanvasElement,
-  vp: Viewport,
-  d: GlanceDeps,
-): Promise<number> {
+ *  its translation over it) and its formulas' crops on a canvas; its faces' slices asked, to come under it. The blocks taken out */
+function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, vp: Viewport, d: GlanceDeps): number {
   const [x0, y0, x1, y1] = vp.viewBox as R
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
@@ -159,7 +191,7 @@ async function draw(
   for (const m of page.members)
     for (const [, , , items] of m.lines)
       for (const it of items) if ('face' in it) drawn.set(it.face, (drawn.get(it.face) ?? '') + it.s)
-  await d.served.faces.ready([...drawn], d.wanted)
+  void d.served.faces.ready([...drawn], d.wanted)
   const svg = svgOf(page, vp, d.served.faces, d.lang())
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]'))
     for (const [cx0, cy0, cx1, cy1] of coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block)) {
