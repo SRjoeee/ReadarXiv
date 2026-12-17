@@ -21,8 +21,9 @@ import { type Block, blocksOfPage, partOf } from './read.ts'
 
 /** the pages a glance is drawn for, at most: the first ones, which a cold open's reader reads first */
 const GLANCE_PAGES = 3
-/** how long a glance takes to come over arXiv's page and to go over its final page, ms */
-const FADE_MS = 240
+/** a glance's overlay coming over arXiv's page, or going over its final page: resolved once it has */
+const fade = (el: Element, from: number, to: number) =>
+  el.animate([{ opacity: from }, { opacity: to }], 240).finished.catch(() => {})
 
 export type GlanceAsk = (
   units: readonly Unit[],
@@ -77,7 +78,10 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     if (final.has(n) || disposed) return
     // (first in its slot: the sheet hides the translating marks that follow a glance)
     slot.prepend(el)
-    d.told?.(n, { drawnAt: Math.round(performance.now() - t0), drawMs: Math.round(performance.now() - t), dropped })
+    const drawMs = Math.round(performance.now() - t)
+    // (told once the reader sees all of it: its text and its formulas come in one fade)
+    await fade(el, 0, 1)
+    d.told?.(n, { drawnAt: Math.round(performance.now() - t0), drawMs, dropped })
   }
   /** a page the right pane has drawn: one of the first read and laid, once, and shown at this drawing or the next after */
   function drawn(n: number) {
@@ -102,7 +106,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       if (!key.startsWith('laid:')) return
       final.add(n)
       const el = pages.get(n)?.el
-      void el?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS }).finished.then(() => el.remove())
+      if (el) void fade(el, 1, 0).then(() => el.remove())
     }),
   ]
   // (the pages the pane drew before the glance's code came)
@@ -136,7 +140,7 @@ async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise
 }
 
 /** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
- *  its translation over it; faded in one after another) and its formulas' crops on a canvas. The blocks taken out */
+ *  its translation over it) and its formulas' crops on a canvas. The blocks taken out */
 async function draw(
   el: HTMLElement,
   l: Laid1,
@@ -157,8 +161,7 @@ async function draw(
       for (const it of items) if ('face' in it) drawn.set(it.face, (drawn.get(it.face) ?? '') + it.s)
   await d.served.faces.ready([...drawn], d.wanted)
   const svg = svgOf(page, vp, d.served.faces, d.lang())
-  const gs = [...svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')]
-  for (const g of gs)
+  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]'))
     for (const [cx0, cy0, cx1, cy1] of coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block)) {
       const r = document.createElementNS(SVG, 'rect')
       for (const [k, v] of [
@@ -171,11 +174,7 @@ async function draw(
       r.setAttribute('fill', '#fff')
       g.prepend(r)
     }
-  // (one after another in reading order, the last within 0.8 s: a page of many figure labels waits no longer for its text)
-  const step = Math.min(60, 800 / gs.length)
-  el.append(svg, cropsOf(n, page.members, canvas, vp, gs.length * step))
-  for (const [i, g] of gs.entries())
-    g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, delay: i * step, fill: 'backwards' })
+  el.append(svg, cropsOf(n, page.members, canvas, vp))
   return bad.size
 }
 
@@ -195,9 +194,9 @@ const coversOf = (b: Block): R[] =>
     ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1], i[2], i[3], i[4]])),
   ].map(([cx0, cy0, cx1, cy1]) => [cx0 - 0.7, cy0 - 0.7, cx1 + 0.7, cy1 + 0.7])
 
-/** each element's crop cut from the page view's canvas (the original, as drawn) to where its item stands, on a canvas of the
- *  same pixels, shown once the last block is */
-function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: Viewport, delay: number): HTMLCanvasElement {
+/** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
+ *  pixels */
+function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: Viewport): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = src.width
   c.height = src.height
@@ -215,7 +214,6 @@ function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: Viewpor
           [tx, ty] = P(it.x, y + (dd - base) * it.k)
         if (ex > sx && ey > sy) ctx.drawImage(src, sx, sy, ex - sx, ey - sy, tx, ty, (ex - sx) * it.k, (ey - sy) * it.k)
       }
-  c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, delay, fill: 'backwards' })
   return c
 }
 
