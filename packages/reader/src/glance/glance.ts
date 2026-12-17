@@ -85,7 +85,8 @@ async function layPage(d: GlanceDeps, at: SlotAt): Promise<Laid1 | null> {
   for (let i = 0; i < 8; i++) {
     const p = d.lay(part, view)
     if (!p.wait.faces.length) return p.members.some((m) => m.state === 'laid') ? { page: p, blocks } : null
-    await d.served.faces.ready(p.wait.faces, () => !at.signal.aborted && (d.wanted?.() ?? true))
+    // (wanted while the glance is, not while this drawing is: the laid page is kept for the page's next drawing)
+    await d.served.faces.ready(p.wait.faces, () => d.wanted?.() ?? true)
   }
   return null
 }
