@@ -508,16 +508,18 @@ export function openReader(
     if (documentReads === 0) waves?.widen?.()
   })
   const narrow = () => documentReads > 0
-  const lost = () => {
-    if (facesLost) return
-    facesLost = true
-    tellSoon()
-  }
   /** the glance, begun once a visit: where the host gives one, the first document says the paper's prepare runs (no layer yet)
-   *  and a translation is to be shown. Its chunk, the served faces (the composer's own, made now) and the typesetter */
+   *  and a translation is to be shown. Its chunk, faces of its own (never in the final page's queue: they go with the reader)
+   *  and the typesetter; taken off for good where the target changes before the layer */
   let glancing = false
+  let glanceTarget: string | null = null
+  let glanceFaces: { dispose(): void } | null = null
   function glanceSoon(s: State) {
     const ask = host.glance
+    if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
+      glanceTarget = null
+      panes?.glance(null)
+    }
     if (
       glancing ||
       !ask ||
@@ -530,11 +532,12 @@ export function openReader(
       return
     glancing = true
     const target = targetOf(s)
+    glanceTarget = target
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(async ([G, S, T]) => {
-        if (closed || !panes) return
-        served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
-        const sv = served
+        if (closed || !panes || glanceTarget !== target) return
+        const sv = S.createServed({ fetch: host.fetch, root, narrow })
+        glanceFaces = sv.faces
         const lay = await T.typesetLay({
           served: sv,
           target: () => target,
@@ -550,7 +553,7 @@ export function openReader(
             for (const [k, v] of Object.entries(w)) moments[`glance${n}.${k}`] = v
           },
         })
-        panes?.glance((n) => (n <= G.GLANCE_PAGES ? g.over : null))
+        if (!closed && glanceTarget === target) panes?.glance((n) => (n <= G.GLANCE_PAGES ? g.over : null))
       })
       .catch(() => {})
   }
@@ -1115,8 +1118,13 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
+          const lost = () => {
+            if (facesLost) return
+            facesLost = true
+            tellSoon()
+          }
           if (S) {
-            served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
+            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
             faces = served.faces
             warmSoon(rt.state)
             warmFirst()
@@ -1818,6 +1826,7 @@ export function openReader(
     close() {
       if (closed) return
       closed = true
+      glanceFaces?.dispose()
       unstate()
       unwatch()
       offDepth()
