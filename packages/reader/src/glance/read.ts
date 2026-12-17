@@ -218,9 +218,9 @@ const inkOf = (page: number, l: L, rs: Run[]): Ink => [
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
  *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display and the first page's
  *  front matter stay the original's. A heading that is a name alone ("Abstract", "References") is no unit: a translator given
- *  the one word answers with any sense of it (zh: "抽象的" for 29 of the third sample's 57 pages), where the final page sets
- *  the target's name for it; so does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the
- *  final page */
+ *  the one word answers with any sense of it (zh: the adjective, "not concrete", on 29 of the third sample's 57 pages), where
+ *  the final page sets the target's name for it; so does the glance (partOf). A heading with its number ("1 Introduction")
+ *  is a unit, as on the final page */
 export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[]; lines: L[] }> {
   const n = page.pageNumber
   const lines = await linesOf(page)
