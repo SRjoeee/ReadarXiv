@@ -316,12 +316,10 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       lines.length <= 3 &&
       lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&
       (lines.length === 1 ? Math.abs((m0 + m1) / 2 - middle) < 3 : lines.some((l) => l.x0 - m0 > 5))
-    // (no bold: a block the page sets in bold is set in its text face here, and in bold by its final page. A glance then
-    // waits for the slices of one CJK face, not two: a first page's bold is a quarter of its faces' bytes, in slices no
-    // order of use foretells, and a weight drawn before its face is in would change under the reader when it comes)
     const style: Placed['style'] = {
       role: face.fam === 'math' ? 'serif' : face.fam,
       size,
+      ...(face.bold ? { bold: 1 as const } : {}),
       ...(face.italic ? { slant: 1 as const } : {}),
       ...(design ? { design } : {}),
     }

@@ -44,10 +44,8 @@ describe('a heading that is a name, alone on its line', () => {
       kind: 'name',
       text: { name: 'abstract' },
       plain: 'Abstract',
-      style: { size: 12 },
+      style: { bold: 1, size: 12 },
     })
-    // (set in the text face, whatever the page's weight: a glance waits for no bold face)
-    expect(name.style).not.toHaveProperty('bold')
     // (one line, the heading's own; its column the paragraph's under it, where a longer word of another language has room)
     expect(name.lines).toHaveLength(1)
     expect([name.lines[0]?.[2], name.lines[0]?.[3]]).toEqual([240, 288])
