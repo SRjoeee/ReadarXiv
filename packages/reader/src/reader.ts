@@ -564,7 +564,8 @@ export function openReader(
     glancing = true
     const target = targetOf(s)
     glanceTarget = target
-    indexAsked = indexAhead(host.fetch)
+    // (only ahead of the served faces: where the layer's code has made them, their index is asked, or theirs to ask)
+    if (!served) indexAsked = indexAhead(host.fetch)
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
