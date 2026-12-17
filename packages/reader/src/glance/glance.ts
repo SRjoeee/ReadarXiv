@@ -15,6 +15,11 @@
 // Every character of a glance is drawn in its own face from the first frame it is seen in, and no face of it changes while it
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
+//
+// A reader has one ask of its glance on its way at a time, the page in view's first, then the pages in their order. A page
+// refused, or whose answer did not come in ASK_MS, is asked once more, at the time the host says (a refusal's `afterMs`; a
+// second later where it says none), and given up if that fails too: arXiv's page stays. Everything a glance does in time
+// hangs on one signal (`gone`): `dispose` gives up the ask on its way, and nothing of it is asked, laid or drawn from then on.
 import type { Row, Unit } from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -25,10 +30,16 @@ import { type Block, blocksOfPage, partOf } from './read.ts'
 
 /** the pages a glance is drawn for, at most: the first ones, which a cold open's reader reads first */
 const GLANCE_PAGES = 3
+/** an ask's answer is waited for this long (the server answers with what came after 8 s) */
+const ASK_MS = 20_000
+/** a page whose ask failed with no time said is asked again this long after (the server's own figure for a slot taken) */
+const AGAIN_MS = 1_000
 /** a glance's overlay coming over arXiv's page, or going over its final page: resolved once it has */
 const fade = (el: Element, from: number, to: number) =>
   el.animate([{ opacity: from }, { opacity: to }], 240).finished.catch(() => {})
 
+/** the host's glance: the rows of the units it answers (a unit it answers none for stays the original's). A throw is a
+ *  refusal; one that says when to ask again carries it as `afterMs` (the server's Retry-After) */
 export type GlanceAsk = (
   units: readonly Unit[],
   page: number,
@@ -65,14 +76,62 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   /** the pages whose slot has shown its final page: no glance of them from then on */
   const final = new Set<number>()
   const t0 = performance.now()
-  let disposed = false
+  /** the glance's end: what its asks, its lays and its drawings hang on */
+  const gone = new AbortController()
+  const live = () => !gone.signal.aborted && d.wanted()
+  /** the pages read and waiting to be asked, each with what lets it go on; whether an ask is on its way */
+  const waiting = new Map<number, () => void>()
+  let asking = false
+  const pass = () => {
+    const [n] = [...waiting.keys()].sort((a, b) => Number(d.stack.inView(b)) - Number(d.stack.inView(a)) || a - b)
+    if (asking || n === undefined) return
+    asking = true
+    waiting.get(n)?.()
+    waiting.delete(n)
+  }
+  /** page n's rows of the host, at its turn: asked once, and once more where that failed */
+  async function rowsOf(units: readonly Unit[], n: number): Promise<Map<string, Row>> {
+    await new Promise<void>((go) => {
+      waiting.set(n, go)
+      pass()
+    })
+    try {
+      for (let first = true; ; first = false) {
+        if (!live()) throw new Error('glance: not wanted')
+        const ask = new AbortController()
+        const end = () => ask.abort()
+        gone.signal.addEventListener('abort', end)
+        const late = setTimeout(end, ASK_MS)
+        try {
+          const rows = new Map<string, Row>()
+          const got = d.ask(units, n, ask.signal)
+          if (Symbol.asyncIterator in got) for await (const r of got) rows.set(r.id, r)
+          else for (const r of await got) rows.set(r.id, r)
+          return rows
+        } catch (e) {
+          // (a wait longer than an answer's is no time to ask again at: the final page comes first)
+          const said = (e as { afterMs?: unknown } | null)?.afterMs
+          const after = typeof said === 'number' && said >= 0 ? said : AGAIN_MS
+          if (!first || !live() || after > ASK_MS) throw e
+          await new Promise((f) => setTimeout(f, after))
+        } finally {
+          clearTimeout(late)
+          gone.signal.removeEventListener('abort', end)
+        }
+      }
+    } finally {
+      asking = false
+      pass()
+    }
+  }
   const pixels = (n: number) => d.stack.page(n)?.querySelector<HTMLCanvasElement>('.axt-slot-view canvas') ?? null
   /** page n's glance drawn over its slot, once its page is laid and the slot holds the page's pixels */
   async function show(n: number, g: Glance) {
     const slot = d.stack.page(n)
     const vp = d.stack.viewport(n)
     const canvas = pixels(n)
-    if (disposed || !g.laid || g.el || final.has(n) || !slot || !vp || vp.rotation % 360 || !canvas?.width) return
+    if (gone.signal.aborted || !g.laid || g.el || final.has(n) || !slot || !vp || vp.rotation % 360 || !canvas?.width)
+      return
     const el = document.createElement('div')
     g.el = el
     el.className = 'axt-over'
@@ -92,10 +151,10 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     const g = pages.get(n)
     if (g) return void show(n, g)
     const doc = d.doc()
-    if (n > GLANCE_PAGES || final.has(n) || !doc || !pixels(n) || !d.wanted()) return
+    if (n > GLANCE_PAGES || final.has(n) || !doc || !pixels(n) || !live()) return
     const mine: Glance = { laid: null, el: null }
     pages.set(n, mine)
-    void layPage(d, doc, n).then(
+    void layPage(d, doc, n, rowsOf, live).then(
       (l) => {
         mine.laid = l
         void show(n, mine)
@@ -110,27 +169,39 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       if (!key.startsWith('laid:')) return
       final.add(n)
       const el = pages.get(n)?.el
+      // (its laid page and its drawing let go with it)
+      pages.delete(n)
       if (el) void fade(el, 1, 0).then(() => el.remove())
     }),
   ]
-  // (the pages the pane drew before the glance's code came)
+  // (the pages the pane drew before the glance's code came, the one in view read first: its ask is the first)
+  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) drawn(n)
   for (let n = 1; n <= GLANCE_PAGES; n++) drawn(n)
   return {
     dispose() {
-      disposed = true
+      gone.abort()
       for (const off of offs) off()
       for (const g of pages.values()) g.el?.remove()
+      pages.clear()
     },
   }
 }
 
-/** the page read, its blocks asked of the host and laid once their faces are in; null where nothing of it is laid */
-async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise<Laid1 | null> {
+/** the page read, its blocks asked of the host at the page's turn (`rowsOf`) and laid once their faces are in; null where
+ *  nothing of it is laid, or the glance is no longer `live` */
+async function layPage(
+  d: GlanceDeps,
+  doc: PDFDocumentProxy,
+  n: number,
+  rowsOf: (units: readonly Unit[], n: number) => Promise<Map<string, Row>>,
+  live: () => boolean,
+): Promise<Laid1 | null> {
   const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
   if (!blocks.length) return null
   const part = partOf(n, blocks, lines)
-  // (each unit asked once: two blocks of the same content share its answer)
-  const got = d.ask([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], n, AbortSignal.timeout(20_000))
+  // (each unit asked once: two blocks of the same content share its answer; a refusal is the page's, taken where it is awaited)
+  const got = rowsOf([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], n)
+  got.catch(() => {})
   const lay = await d.lay
   /** the faces a lay over `rows` waits for, asked while `wanted` */
   const faces = (rows: Map<string, Row>, wanted: () => boolean) =>
@@ -140,12 +211,12 @@ async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise
   const own = blocks.map(
     ({ unit }) => [unit.id, { id: unit.id, ok: true, content: unit.content, by: '' } as Row] as const,
   )
-  void faces(new Map(own), () => !answered && d.wanted())
-  const rows = new Map<string, Row>()
-  if (Symbol.asyncIterator in got) for await (const r of got) rows.set(r.id, r)
-  else for (const r of await got) rows.set(r.id, r)
-  answered = true
-  await faces(rows, d.wanted)
+  void faces(new Map(own), () => !answered && live())
+  const rows = await got.finally(() => {
+    answered = true
+  })
+  if (live()) await faces(rows, live)
+  if (!live()) return null
   const page = lay(part, { get: (id) => rows.get(id), done: true })
   return !page.wait.faces.length && page.members.some((m) => m.state === 'laid') ? { page, blocks } : null
 }

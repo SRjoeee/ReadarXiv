@@ -50,7 +50,10 @@ function pane(pages = 3) {
     for (const f of [...on.shown]) f({ n, key })
     for (const f of [...on.drawn]) f({ n })
   }
+  /** the page in view (0: none) */
+  let view = 0
   const stack = {
+    inView: (n: number) => n === view,
     page: (n: number) => slots[n - 1] ?? null,
     viewport: () => ({
       viewBox: [0, 0, 612, 792],
@@ -64,7 +67,7 @@ function pane(pages = 3) {
     },
   } as unknown as Stack
   const over = (n: number) => [...(slots[n - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-axt-glance]')]
-  return { stack, show, over, slot: (n: number) => slots[n - 1] as HTMLElement }
+  return { stack, show, over, slot: (n: number) => slots[n - 1] as HTMLElement, view: (n: number) => void (view = n) }
 }
 
 /** the fades of the test, each ended when the test says */
@@ -238,5 +241,213 @@ describe('a page’s glance on its slot', () => {
     p.show(1, 'left')
     await settled()
     expect(p.over(1)).toHaveLength(0)
+  })
+})
+
+describe('a glance’s asks of the host', () => {
+  /** each ask of the host, answered or refused when the test says; given up with its signal, as a host must */
+  function host() {
+    const all: { page: number; signal: AbortSignal; answer(): void; refuse(e?: unknown): void }[] = []
+    const ask: GlanceDeps['ask'] = (units, page, signal) =>
+      new Promise((f, r) => {
+        signal.addEventListener('abort', () => r(signal.reason))
+        all.push({
+          page,
+          signal,
+          answer: () => f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)),
+          refuse: (e = new Error('glance: 503')) => r(e),
+        })
+      })
+    return { all, ask, pages: () => all.map((a) => a.page) }
+  }
+  const busy = (afterMs: number) => Object.assign(new Error('glance: 503'), { afterMs })
+
+  it('has one on its way at a time: the page in view’s first, then the pages in their order', async () => {
+    const p = pane()
+    const h = host()
+    p.show(1, 'left')
+    p.show(2, 'left')
+    p.show(3, 'left')
+    p.view(2)
+    glance(deps(p, { ask: h.ask }))
+    await settled()
+    expect(h.pages()).toEqual([2])
+    // (the reader goes on to page 3 while page 2's answer comes: its ask is the next, ahead of page 1's)
+    p.view(3)
+    h.all[0]?.answer()
+    await settled()
+    expect(h.pages()).toEqual([2, 3])
+    h.all[1]?.answer()
+    await settled()
+    expect(h.pages()).toEqual([2, 3, 1])
+    h.all[2]?.answer()
+    await settled()
+    expect([p.over(1).length, p.over(2).length, p.over(3).length]).toEqual([1, 1, 1])
+    expect(h.pages()).toHaveLength(3)
+  })
+
+  it('asks a page refused once more, at the time the host says and not before, no other page’s ask ahead of it; a page refused twice is given up, arXiv’s page left, and never asked again', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1])
+      h.all[0]?.refuse(busy(1500))
+      await vi.advanceTimersByTimeAsync(1499)
+      expect(h.pages()).toEqual([1])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 1])
+      h.all[1]?.refuse(busy(1500))
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(h.pages()).toEqual([1, 1, 2])
+      h.all[2]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect([p.over(1).length, p.over(2).length]).toEqual([0, 1])
+      p.show(1, 'original')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(h.pages()).toEqual([1, 1, 2])
+      expect(p.over(1)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives an ask 20 s, then asks the page once more as one refused (no time said: a second later)', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(h.all[0]?.signal.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.all[0]?.signal.aborted).toBe(true)
+      await vi.advanceTimersByTimeAsync(999)
+      expect(h.pages()).toEqual([1])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 1])
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(p.over(1)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ends with its glance (dispose): the ask on its way given up, and nothing asked, laid or drawn from then on, whatever of it comes back later', async () => {
+    const p = pane()
+    const h = host()
+    let lays = 0
+    const counted: Lay = (part, rows) => {
+      lays++
+      return lay(part, rows)
+    }
+    /** page 2's read, ended when the test says */
+    let read: () => void = () => {}
+    const doc = {
+      getPage: (n: number) => (n === 2 ? new Promise((f) => (read = () => f({}))) : Promise.resolve({})),
+    }
+    const g = glance(deps(p, { ask: h.ask, lay: Promise.resolve(counted), doc: () => doc as never }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    expect(h.pages()).toEqual([1])
+    const before = lays
+    g.dispose()
+    expect(h.all[0]?.signal.aborted).toBe(true)
+    // (page 2's read comes back, and a host that answers page 1 all the same)
+    read()
+    h.all[0]?.answer()
+    await settled()
+    expect(h.pages()).toEqual([1])
+    expect(lays).toBe(before)
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+  })
+
+  it('draws nothing where it ended in the very task its page was laid', async () => {
+    const p = pane()
+    let laid = 0
+    const g = glance(
+      deps(p, {
+        lay: Promise.resolve(((part, rows) => {
+          // (the answer's rows laid twice: for the faces they wait for, then for the drawing; the glance ends in the second)
+          if ((rows.get('u1') as { by?: string } | undefined)?.by === 'mt' && ++laid === 2) g.dispose()
+          return lay(part, rows)
+        }) as Lay),
+      }),
+    )
+    p.show(1, 'left')
+    await settled()
+    expect(laid).toBe(2)
+    expect(p.over(1)).toHaveLength(0)
+  })
+
+  it('asks nothing more once the glance is no longer wanted (the layer in): not the page refused then, not the page waiting its turn, not a page drawn after', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      let wanted = true
+      glance(deps(p, { ask: h.ask, wanted: () => wanted }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1])
+      wanted = false
+      p.show(3, 'left')
+      h.all[0]?.refuse(busy(1000))
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(h.pages()).toEqual([1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves no timer behind once it is disposed: neither the ask’s limit nor a wait to ask again', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      const g = glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.getTimerCount()).toBe(1)
+      g.dispose()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('takes a refusal that comes before the typesetter is in as the page’s: no rejection left unhandled', async () => {
+    const p = pane()
+    const h = host()
+    const unhandled: unknown[] = []
+    const seen = (e: unknown) => unhandled.push(e)
+    process.on('unhandledRejection', seen)
+    try {
+      let typesetter: (l: Lay) => void = () => {}
+      glance(deps(p, { ask: h.ask, lay: new Promise((f) => (typesetter = f)) }))
+      p.show(1, 'left')
+      await settled()
+      h.all[0]?.refuse(busy(0))
+      await settled()
+      await settled()
+      expect(h.pages()).toEqual([1, 1])
+      h.all[1]?.refuse()
+      await settled()
+      typesetter(lay)
+      await settled()
+      expect(p.over(1)).toHaveLength(0)
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', seen)
+    }
   })
 })
