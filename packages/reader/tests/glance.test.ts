@@ -172,6 +172,35 @@ describe('a page’s glance on its slot', () => {
     expect(p.over(1)).toHaveLength(0)
   })
 
+  it('is drawn only once its lay waits for no face, and asks none from then on: no frame of it stands in a face that is not its own', async () => {
+    const p = pane(2)
+    /** the pages whose face is in the document; each ask of a face, ended when the test says */
+    const inn = new Set<number>()
+    const asks: (() => void)[] = []
+    const waiting: Lay = (part, rows) =>
+      inn.has(part.page)
+        ? lay(part, rows)
+        : { ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } }
+    const faces = { classOf: () => 'f', ready: () => new Promise<void>((f) => asks.push(f)) }
+    glance(deps(p, { lay: Promise.resolve(waiting), served: { faces } as never }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+    // (page 1's face comes; page 2's ask ends without it, a slice that failed: its lay waits still)
+    const asked = asks.length
+    inn.add(1)
+    for (const end of asks) end()
+    await settled()
+    expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
+    fades[0]?.()
+    p.show(1, 'view')
+    p.show(2, 'view')
+    await settled()
+    expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
+    expect(asks).toHaveLength(asked)
+  })
+
   it('is drawn for the first pages alone, and for none once it is no longer wanted', async () => {
     const p = pane(4)
     let wanted = true

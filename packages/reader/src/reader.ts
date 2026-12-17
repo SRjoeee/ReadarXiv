@@ -556,11 +556,7 @@ export function openReader(
           stack: p.right,
           doc: () => p.doc,
           served: sv,
-          lay: T.typesetLay({
-            served: { metrics: G.early(sv.metrics), hyph: sv.hyph, hyphNow: sv.hyphNow },
-            target: () => target,
-            classes: () => rt.state.prefs.value.classes,
-          }),
+          lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),

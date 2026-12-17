@@ -11,8 +11,11 @@
 // under it meanwhile (the left's copy, the page's own view where the layer is refused or the page's lay failed, the same again
 // after the page went far and came back, at another zoom) it stands, and `stack.on('shown')` below is the one place it goes:
 // in the task the slot shows a page of the layer, fading out over it. A failure of any of it leaves arXiv's page, told nothing.
+//
+// Every character of a glance is drawn in its own face from the first frame it is seen in, and no face of it changes while it
+// stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
+// ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 import type { Row, Unit } from '@readarxiv/format'
-import type { Metrics } from '@readarxiv/typeset'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
@@ -36,7 +39,7 @@ export interface GlanceDeps {
   stack: Stack
   /** the original, once open */
   doc(): PDFDocumentProxy | null
-  /** the served faces, and the typesetter over `early` of their measure, once its patterns are read */
+  /** the served faces, and the typesetter over their measure, once its patterns are read */
   served: Served
   lay: Promise<Lay>
   ask: GlanceAsk
@@ -54,27 +57,6 @@ type Glance = { laid: Laid1 | null; el: HTMLElement | null }
 const SVG = 'http://www.w3.org/2000/svg'
 type R = [x0: number, y0: number, x1: number, y1: number]
 type Viewport = NonNullable<ReturnType<Stack['viewport']>>
-
-/** the characters a full em wide in whatever face sets them (Unicode's wide and full-width: Han, kana, the CJK marks, the
- *  full-width forms); a quote or a dash a CJK face sets too is as wide as that face makes it, and is its face's to measure */
-const WIDE = /([\u2e80-\u9fff\uff01-\uff60]+)/g
-/** `m` measuring a text before the slices of its wide characters are in: each of those an em, as its face will set it, so
- *  that a glance is laid and drawn at once (in the browser's own face meanwhile) and no character moves when its slice
- *  comes; the rest of the text as `m` measures it, waited for as ever */
-export function early(m: Metrics): Metrics {
-  const advance: Metrics['advance'] = (face, size, text) =>
-    m.ready(face, text) !== false
-      ? m.advance(face, size, text)
-      : text.split(WIDE).reduce((w, s, i) => w + (i % 2 ? [...s].length * size : s ? m.advance(face, size, s) : 0), 0)
-  return {
-    ...m,
-    advance,
-    ready: (face, text) => m.ready(face, text) || m.ready(face, text.replace(WIDE, '')),
-    // (a wide character's em box: 0.88 over the baseline, 0.12 under it)
-    ink: (face, size, text) =>
-      m.ready(face, text) !== false ? m.ink(face, size, text) : [0.88 * size, 0.12 * size, advance(face, size, text)],
-  }
-}
 
 /** the glances of a visit, drawn as the right pane draws its first pages; `dispose` takes them all off (another target, the
  *  translation hidden, the reader closed) */
@@ -150,19 +132,9 @@ async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise
   // (each unit asked once: two blocks of the same content share its answer)
   const got = d.ask([...new Map(blocks.map((b) => [b.unit.id, b.unit])).values()], n, AbortSignal.timeout(20_000))
   const lay = await d.lay
-  /** the faces a lay over `rows` waits for, asked while `wanted`: of each text, the characters `early` does not measure itself */
+  /** the faces a lay over `rows` waits for, asked while `wanted` */
   const faces = (rows: Map<string, Row>, wanted: () => boolean) =>
-    layAhead(
-      lay,
-      part,
-      { get: (id) => rows.get(id), done: true },
-      (fs, w) =>
-        d.served.faces.ready(
-          fs.map(([f, t]) => [f, t.replace(WIDE, '')] as const),
-          w,
-        ),
-      wanted,
-    )
+    layAhead(lay, part, { get: (id) => rows.get(id), done: true }, (fs, w) => d.served.faces.ready(fs, w), wanted)
   // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
   let answered = false
   const own = blocks.map(
@@ -179,7 +151,7 @@ async function layPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number): Promise
 }
 
 /** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
- *  its translation over it) and its formulas' crops on a canvas; its faces' slices asked, to come under it. The blocks taken out */
+ *  its translation over it) and its formulas' crops on a canvas. The blocks taken out */
 function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, vp: Viewport, d: GlanceDeps): number {
   const [x0, y0, x1, y1] = vp.viewBox as R
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
@@ -187,11 +159,6 @@ function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, v
   const laid = l.page.members.filter((m) => m.state === 'laid')
   const bad = badOf(laid, l.blocks, canvas, vp)
   const page = { ...l.page, members: laid.filter((m) => !bad.has(m.ord)) }
-  const drawn = new Map<string, string>()
-  for (const m of page.members)
-    for (const [, , , items] of m.lines)
-      for (const it of items) if ('face' in it) drawn.set(it.face, (drawn.get(it.face) ?? '') + it.s)
-  void d.served.faces.ready([...drawn], d.wanted)
   const svg = svgOf(page, vp, d.served.faces, d.lang())
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]'))
     for (const [cx0, cy0, cx1, cy1] of coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block)) {
