@@ -1,7 +1,9 @@
 // The glance's life on its slot (glance/glance.ts): a page of the right pane only ever moves on, arXiv's page, then its
 // glance, then its final page. What stands on the slot in each case a reader can make is stated here, over a stack that tells
-// what the reader's does (stack.ts: `drawn` at each drawing of a slot, `shown` at each content put in place, a laid page's key
-// `laid:`); the page's read is a block of one line, its lay a line of text.
+// what the reader's does (stack.ts: `drawn` at each drawing of a slot, `shown` at each content put in place) under the keys the
+// reader's contents have: `left` the left pane's copy (panes.ts), `original` the page's own view, `laid:<tick>` a page of the
+// layer, its tick a number that grows with each commit (composer.ts keyOf); the page's read is a block of one line, its lay a
+// line of text.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
 import { type GlanceDeps, glance } from '../src/glance/glance.ts'
@@ -108,8 +110,10 @@ describe('a page’s glance on its slot', () => {
     p.show(1, 'left')
     await settled()
     const el = p.over(1)[0]
-    for (const key of ['view', 'left', 'view']) {
+    for (const key of ['original', 'left', 'original']) {
       p.show(1, key)
+      // (and every fade begun so far over: nothing of it was on its way out)
+      for (const f of fades.splice(0)) f()
       await settled()
       expect(p.over(1)).toEqual([el])
     }
@@ -124,9 +128,9 @@ describe('a page’s glance on its slot', () => {
     await settled()
     fades[0]?.()
     const el = p.over(1)[0]
-    p.show(1, 'laid:fr')
+    p.show(1, 'laid:7')
     // (the final page under it, the glance over it: a whole page in every frame of the change)
-    expect(p.slot(1).querySelector<HTMLElement>('.axt-slot-view')?.dataset.key).toBe('laid:fr')
+    expect(p.slot(1).querySelector<HTMLElement>('.axt-slot-view')?.dataset.key).toBe('laid:7')
     expect(p.over(1)).toEqual([el])
     fades[1]?.()
     await settled()
@@ -134,6 +138,28 @@ describe('a page’s glance on its slot', () => {
     p.show(1, 'left')
     await settled()
     expect(p.over(1)).toHaveLength(0)
+  })
+
+  it('gives way page by page, each to its own final page whatever commit it is of and in whatever order they come; the other pages’ stand meanwhile', async () => {
+    const p = pane()
+    glance(deps(p))
+    for (const n of [1, 2, 3]) p.show(n, 'left')
+    await settled()
+    for (const f of fades.splice(0)) f()
+    const standing = () => [1, 2, 3].map((n) => p.over(n).length)
+    expect(standing()).toEqual([1, 1, 1])
+    // (the pages of the layer come as they are laid: page 3's of one commit, page 1's of a later one, page 2 last)
+    for (const [n, key, left] of [
+      [3, 'laid:7', [1, 1, 0]],
+      [1, 'laid:12', [0, 1, 0]],
+      [2, 'laid:12', [0, 0, 0]],
+    ] as const) {
+      p.show(n, key)
+      expect(standing()).toEqual([1, 2, 3].map((m) => (m === n ? 1 : left[m - 1])))
+      for (const f of fades.splice(0)) f()
+      await settled()
+      expect(standing()).toEqual(left)
+    }
   })
 
   it('is never drawn over a final page that came before its answer', async () => {
@@ -152,7 +178,7 @@ describe('a page’s glance on its slot', () => {
     )
     p.show(1, 'left')
     await settled()
-    p.show(1, 'laid:fr')
+    p.show(1, 'laid:3')
     answer()
     await settled()
     expect(p.over(1)).toHaveLength(0)
@@ -194,8 +220,8 @@ describe('a page’s glance on its slot', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
     fades[0]?.()
-    p.show(1, 'view')
-    p.show(2, 'view')
+    p.show(1, 'original')
+    p.show(2, 'original')
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
     expect(asks).toHaveLength(asked)
