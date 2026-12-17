@@ -17,9 +17,10 @@
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
 // A reader has one ask of its glance on its way at a time, the page in view's first, then the pages in their order. A page
-// refused, or whose answer did not come in ASK_MS, is asked once more, at the time the host says (a refusal's `afterMs`; a
-// second later where it says none), and given up if that fails too: arXiv's page stays. Everything a glance does in time
-// hangs on one signal (`gone`): `dispose` gives up the ask on its way, and nothing of it is asked, laid or drawn from then on.
+// refused is asked once more at the time the host says (a refusal's `afterMs`), one whose ask failed with nothing said (the
+// network's failure, no answer in ASK_MS) a second later; given up if that fails too, or where the host says no time at all
+// (`afterMs` null: refused for good): arXiv's page stays. Everything a glance does in time hangs on one signal (`gone`):
+// `dispose` gives up the ask on its way, and nothing of it is asked, laid or drawn from then on.
 import type { Row, Unit } from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -32,14 +33,15 @@ import { type Block, blocksOfPage, partOf } from './read.ts'
 const GLANCE_PAGES = 3
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
-/** a page whose ask failed with no time said is asked again this long after (the server's own figure for a slot taken) */
+/** a page whose ask failed with nothing said is asked again this long after (the server's own figure for a slot taken) */
 const AGAIN_MS = 1_000
 /** a glance's overlay coming over arXiv's page, or going over its final page: resolved once it has */
 const fade = (el: Element, from: number, to: number) =>
   el.animate([{ opacity: from }, { opacity: to }], 240).finished.catch(() => {})
 
-/** the host's glance: the rows of the units it answers (a unit it answers none for stays the original's). A throw is a
- *  refusal; one that says when to ask again carries it as `afterMs` (the server's Retry-After) */
+/** the host's glance: the rows of the units it answers (a unit it answers none for stays the original's: one its server
+ *  takes no more of in an ask). A throw is a failure: a refusal carries `afterMs`, when to ask again (the server's
+ *  Retry-After) or null (never: an ask it will not take); any other throw is the network's */
 export type GlanceAsk = (
   units: readonly Unit[],
   page: number,
@@ -109,9 +111,10 @@ export function glance(d: GlanceDeps): { dispose(): void } {
           else for (const r of await got) rows.set(r.id, r)
           return rows
         } catch (e) {
-          // (a wait longer than an answer's is no time to ask again at: the final page comes first)
+          // (a refusal with no time said is for good; a wait longer than an answer's is no time to ask again at either:
+          // the final page comes first)
           const said = (e as { afterMs?: unknown } | null)?.afterMs
-          const after = typeof said === 'number' && said >= 0 ? said : AGAIN_MS
+          const after = said === undefined ? AGAIN_MS : typeof said === 'number' && said >= 0 ? said : Infinity
           if (!first || !live() || after > ASK_MS) throw e
           await new Promise((f) => setTimeout(f, after))
         } finally {

@@ -347,7 +347,28 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('gives an ask 20 s, then asks the page once more as one refused (no time said: a second later)', async () => {
+  it('does not ask again a page refused for good (no time said: afterMs null), nor one told to wait longer than an answer is waited for', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.refuse(Object.assign(new Error('glance: 413'), { afterMs: null }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 2])
+      h.all[1]?.refuse(busy(3_600_000))
+      await vi.advanceTimersByTimeAsync(3_700_000)
+      expect(h.pages()).toEqual([1, 2])
+      expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives an ask 20 s, then asks the page once more, a second later, as one whose ask the network failed', async () => {
     vi.useFakeTimers()
     try {
       const p = pane()
