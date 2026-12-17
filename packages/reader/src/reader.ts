@@ -127,6 +127,12 @@ export interface Host {
     target: string,
     o: { signal: AbortSignal; context?: PaperContext },
   ): AsyncIterable<Result>
+  /** the glance's translations (prototype, glance/glance.ts): a cold open's first pages, their blocks of arXiv's text as units,
+   *  translated by the host's server, never a third party asked from the browser. None: no glance, and nothing of it loaded */
+  glance?(
+    units: readonly Unit[],
+    o: { paper: string; page: number; target: string; signal: AbortSignal },
+  ): AsyncIterable<Result> | Promise<readonly Result[]>
   /** the page's history, the reader's jumps' to add to (session/window-history.ts `windowHistory`: PDF-READER §11.9 "The way
    *  back"); none: the jumps are the reader's alone (the capsule and a scroll back go back, the browser's Back does not) */
   history?: HostHistory
@@ -501,6 +507,53 @@ export function openReader(
     documentReads += d
     if (documentReads === 0) waves?.widen?.()
   })
+  const narrow = () => documentReads > 0
+  const lost = () => {
+    if (facesLost) return
+    facesLost = true
+    tellSoon()
+  }
+  /** the glance, begun once a visit: where the host gives one, the first document says the paper's prepare runs (no layer yet)
+   *  and a translation is to be shown. Its chunk, the served faces (the composer's own, made now) and the typesetter */
+  let glancing = false
+  function glanceSoon(s: State) {
+    const ask = host.glance
+    if (
+      glancing ||
+      !ask ||
+      !panes ||
+      !s.doc ||
+      s.doc.layer ||
+      s.doc.prepare.state !== 'running' ||
+      !translationShown(s)
+    )
+      return
+    glancing = true
+    const target = targetOf(s)
+    void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
+      .then(async ([G, S, T]) => {
+        if (closed || !panes) return
+        served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
+        const sv = served
+        const lay = await T.typesetLay({
+          served: sv,
+          target: () => target,
+          classes: () => rt.state.prefs.value.classes,
+        })
+        const g = G.glanceOf({
+          served: sv,
+          lay,
+          lang: () => target,
+          ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
+          told: (n, w) => {
+            mark(`glance${n}`)
+            for (const [k, v] of Object.entries(w)) moments[`glance${n}.${k}`] = v
+          },
+        })
+        panes?.glance((n) => (n <= G.GLANCE_PAGES ? g.over : null))
+      })
+      .catch(() => {})
+  }
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
   const ready = kitReady.then((k) => {
@@ -1062,14 +1115,8 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (signal.aborted || !panes) return
-          const narrow = () => documentReads > 0
-          const lost = () => {
-            if (facesLost) return
-            facesLost = true
-            tellSoon()
-          }
           if (S) {
-            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
+            served ??= S.createServed({ fetch: host.fetch, root, lost, narrow })
             faces = served.faces
             warmSoon(rt.state)
             warmFirst()
@@ -1459,6 +1506,7 @@ export function openReader(
   }
   const onState = (s: State) => {
     warmSoon(s)
+    glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
     if (s.layer.s === 'ready' && s.layer.head && wanted(s).length) contentsFor(s.layer.head, wanted(s))
