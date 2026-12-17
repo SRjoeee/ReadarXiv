@@ -80,7 +80,6 @@ import { createRuntime, type Handlers, type Runtime } from './session/runtime.ts
 import { ownedClock } from './stack/clock.ts'
 import { createScheduler } from './stack/scheduler.ts'
 import { bandPaint, DEFAULTS } from './prefs.ts'
-import { indexAhead } from './compose/served-index.ts'
 import { TYPESET_TARGETS } from './compose/targets.ts'
 import { addSheets } from './styles.ts'
 
@@ -499,12 +498,8 @@ export function openReader(
     s.faces.dispose()
     if (served === s) served = null
   })
-  /** the faces' index asked ahead of the code that reads it (glanceSoon), its answer the served faces' own ask's
-   *  (compose/served-index.ts) */
-  let indexAsked: ReturnType<typeof indexAhead> | null = null
-  const facesFetch: Fetch = (url, init) => (indexAsked?.fetch ?? host.fetch)(url, init)
   const holdServed = (S: typeof import('./compose/served.ts')) => {
-    const h = servedHeld.hold(() => S.createServed({ fetch: facesFetch, root, lost, narrow }))
+    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost, narrow }))
     served = h.it
     return h
   }
@@ -564,7 +559,6 @@ export function openReader(
     glancing = true
     const target = targetOf(s)
     glanceTarget = target
-    indexAsked = indexAhead(host.fetch)
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
@@ -1859,7 +1853,6 @@ export function openReader(
       closed = true
       glance?.dispose()
       glanceHold?.letGo()
-      indexAsked?.stop()
       unstate()
       unwatch()
       offDepth()
