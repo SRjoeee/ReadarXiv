@@ -269,6 +269,8 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
 export function partOf(page: number, blocks: Block[], all: L[]): Part {
   const fonts = new Map<string, number>()
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
+  // (the middle of the page's text: a line alone is centred where it stands about it, in from the text's edge)
+  const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   const flows = blocks.map(({ unit, lines, els }, ord): Placed[] => {
     const size = median(
       lines.map((l) => l.size),
@@ -292,7 +294,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
     const centred =
       lines.length <= 3 &&
       lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&
-      lines.some((l) => l.x0 - m0 > 5)
+      (lines.length === 1 ? Math.abs((m0 + m1) / 2 - middle) < 3 : lines.some((l) => l.x0 - m0 > 5))
     const style: Placed['style'] = {
       role: face.fam === 'math' ? 'serif' : face.fam,
       size,
