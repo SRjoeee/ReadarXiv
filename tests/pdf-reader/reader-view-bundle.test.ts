@@ -17,9 +17,10 @@ const ENGINE = 'src/pdf-reader/engine/'
 /** the engine's modules a reader takes that moved into packages/engine with the front half, read through their transition
  *  paths, and the served faces' tables, read through `@readarxiv/engine/fonts`: the engine's own code at its new place (the
  *  source reader beside them stays the server's); the served faces' tables held once in @readarxiv/text since (TABLES), which
- *  those fonts re-export */
+ *  those fonts re-export, and babel's names beside them, which marks/names re-exports (the reader's glance reads the same
+ *  list, and a package reads no engine) */
 const MOVED = /^packages\/engine\/src\/(?:source\/(?:arg-roles|latexml-args|tex-kernel|tex-names|text-piece|text-symbols)|instrument\/(?:mt|format|layer1|units)|marks\/names|fonts\/(?:index|font-roles|font-letters|font-coverage|script|hyph))\.(?:mjs|ts|json)$/
-const TABLES = /^packages\/text\/src\/(?:index|font-faces|font-letters|font-classes|font-names)\.ts$/
+const TABLES = /^packages\/text\/src\/(?:index|font-faces|font-letters|font-classes|font-names|names)\.ts$/
 const SERVER = [/^packages\/engine\/src\/(?!(?:ink|ink-args|bounded-reads|memory|delta-wire|tail)\.)(?!(?:source\/(?:arg-roles|latexml-args|tex-kernel|tex-names|text-piece|text-symbols)|instrument\/(?:mt|format|layer1|units)|marks\/names|fonts\/(?:index|font-roles|font-letters|font-coverage|script|hyph))\.(?:mjs|ts|json)$)/, /^src\/pdf-reader\/engine\/pipeline\/(?!(?:anchors|versions|memory)\.mjs$)/, /^src\/pdf-reader\/engine\/source\//, /^src\/pdf-reader\/engine\/layout\/(?:make|remove|own|wrap|wrap-final)\.mjs$/]
 
 /** the files a browser build of `entries` reads, repository-relative: of the engine package (packages/engine, today's
