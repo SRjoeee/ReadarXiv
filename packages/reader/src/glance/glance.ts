@@ -265,12 +265,13 @@ const coversOf = (b: Block): R[] =>
   ].map(([cx0, cy0, cx1, cy1]) => [cx0 - 0.7, cy0 - 0.7, cx1 + 0.7, cy1 + 0.7])
 
 /** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
- *  pixels */
+ *  pixels: the final page's crops' class, so the sheet's (styles.ts `axt-crops`: over the page darkening it, and on dimmed
+ *  pages inverted with the page and lightening it; a blend of its own here left a dimmed page's formulas unseen) */
 function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: Viewport): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = src.width
   c.height = src.height
-  c.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;mix-blend-mode:darken;pointer-events:none'
+  c.className = 'axt-crops'
   const ctx = c.getContext('2d') as CanvasRenderingContext2D
   const k = src.width / vp.width
   const P = (x: number, y: number) => vp.convertToViewportPoint(x, y).map((v) => v * k) as [number, number]

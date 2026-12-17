@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
 import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import type { Stack } from '../src/stack/stack.ts'
+import { READER_CSS as SHEET } from '../src/styles.ts'
 
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: async () => ({
@@ -105,6 +106,20 @@ describe('a page’s glance on its slot', () => {
     fades[0]?.()
     await settled()
     expect(told).toEqual([1])
+  })
+
+  it('cuts its formulas onto the canvas the final page’s are cut onto: the sheet’s blend and its dimmed pages’, none of its own', async () => {
+    const p = pane()
+    glance(deps(p))
+    p.show(1, 'left')
+    await settled()
+    const crops = p.over(1)[0]?.querySelector<HTMLCanvasElement>(':scope > canvas')
+    expect(crops?.className).toBe('axt-crops')
+    expect(crops?.getAttribute('style')).toBeNull()
+    // (and the sheet's rules for it, light and dimmed: styles.ts)
+    expect(SHEET).toMatch(/\.axt-over > canvas\.axt-crops \{[^}]*mix-blend-mode: darken/)
+    expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ filter: invert/)
+    expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ mix-blend-mode: lighten/)
   })
 
   it('stays whatever its slot draws under it: the page’s own view where its rows never come or its prepare failed, the page again after the reader went away and came back, at another zoom', async () => {
