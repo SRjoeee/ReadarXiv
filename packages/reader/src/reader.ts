@@ -602,9 +602,11 @@ export function openReader(
     // (the view's count is of the rows held: told anew)
     if (rs.length) tellSoon()
   }
-  // ---- the head, the parts, the units: objects by digest, each fetched once while wanted (a failure forgotten), held to it
+  // ---- the head, the parts, the units: objects by digest, each fetched once while wanted (a failure forgotten), held to it;
+  // their reads the reader's, ended at its close (one under way then had waited its bound out and asked once more)
   let head: Head | null = null
-  const objects = objectStore({ fetch: host.fetch })
+  const reads = new AbortController()
+  const objects = objectStore({ fetch: host.fetch, signal: reads.signal })
   const objectOf = (r: Ref) => objects.of(r)
   const catalogOf = (): Ref | null => (rt.state.layer.s === 'ready' ? rt.state.layer.catalog : null)
   /** an object whose length the head does not state (a part, by its digest alone): read within its kind's bound, held to its
@@ -1781,6 +1783,7 @@ export function openReader(
       if (closed) return
       closed = true
       unstate()
+      reads.abort()
       unwatch()
       offDepth()
       oneJump.dispose()
