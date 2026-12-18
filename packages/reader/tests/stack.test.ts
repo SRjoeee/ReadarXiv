@@ -911,6 +911,113 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(coverOf(1)).toBe(made[2])
   })
 
+  for (const focus of [true, false])
+    it(`stands by its owner's word of the page as that word is when the page is back near: ${focus ? 'held far for the focus in it, its drawing kept, the word changed meanwhile is judged in the task the page is back' : 'far with no focus in it, its drawing let go, it is judged when the page is drawn anew'}`, async () => {
+      leftDraws(1)
+      const word = (last: boolean) => () => ({ ...view('original'), last }) as PageContent
+      // (arXiv's page the page's last word: its cover faded out and gone)
+      content = word(true)
+      stack.refresh(1)
+      await drawAll()
+      fades[0]?.end()
+      await settle()
+      expect([stack.showing(1), coverOf(1)]).toEqual(['original', null])
+      const link = stack.page(1)?.appendChild(document.createElement('button')) as HTMLElement
+      if (focus) link.focus()
+      near()
+      expect(stack.showing(1)).toBe(focus ? 'original' : null)
+      // (the word taken back while the page is far, every page asked again as its owner's end asks them: nothing of a far
+      // page is drawn or judged anew)
+      content = word(false)
+      stack.refresh()
+      expect(coverOf(1)).toBeNull()
+      near(1)
+      await drawAll()
+      expect(stack.showing(1)).toBe('original')
+      const back = coverOf(1)
+      expect(back).toBe(made.at(-1))
+      expect(back).not.toBeNull()
+      expect(fades.filter((f) => f.live)).toEqual([])
+      // (and the other way: said its last again while far. The cover kept with the drawing that holds the focus goes out
+      // over the page once it is back; the one let go with its drawing is not made again)
+      near()
+      expect(coverOf(1)).toBe(focus ? back : null)
+      content = word(true)
+      stack.refresh()
+      const before = fades.length
+      near(1)
+      await drawAll()
+      expect(fades.slice(before).map((f) => [f.el, f.live])).toEqual(focus ? [[back, true]] : [])
+      for (const f of fades) f.end()
+      await settle()
+      expect(coverOf(1)).toBeNull()
+      link.blur()
+    })
+
+  it("is each slot's own over the glance's three pages: covers and final pages put in place in the order 3, 1, 2, one page taken back, one replaced, the fades ended out of order, the owner gone and back, a page committed again; a fade a page, each over its own cover", async () => {
+    await stack.layout({ numPages: 3, getPage: async () => page } as never, 1)
+    const near3 = (...ns: number[]) =>
+      (Observer.all[0] as Observer).cb(
+        [1, 2, 3].map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: ns.includes(n) })),
+      )
+    const covers = () => [1, 2, 3].map(coverOf)
+    has = new Set([1, 2, 3])
+    near3(1, 2, 3)
+    await settle()
+    for (const n of [3, 1, 2]) leftDraws(n)
+    const [c1, c2, c3] = covers()
+    expect([c1, c2, c3]).toEqual([made[1], made[2], made[0]])
+    const keys = new Map<number, string>()
+    content = (n) => (keys.has(n) ? laid(keys.get(n) as string) : leftOf())
+    // (the final pages in that order: a fade each, over its own page's cover, the others' as they stood)
+    for (const n of [3, 1, 2]) {
+      keys.set(n, 'laid:A')
+      stack.refresh(n)
+      await drawAll()
+    }
+    expect([1, 2, 3].map((n) => stack.showing(n))).toEqual(['laid:A', 'laid:A', 'laid:A'])
+    expect(fades.map((f) => [f.el, f.live, f.ms])).toEqual([
+      [c3, true, 240],
+      [c1, true, 240],
+      [c2, true, 240],
+    ])
+    // (page 3's taken back: its fade given up, its cover whole; the other two run on)
+    keys.delete(3)
+    stack.refresh(3)
+    expect(fades.map((f) => f.live)).toEqual([false, true, true])
+    expect(covers()).toEqual([c1, c2, c3])
+    // (page 1's replaced by a newer document's while its cover fades: the one fade runs on, none begun again)
+    keys.set(1, 'laid:B')
+    stack.refresh(1)
+    await drawAll()
+    expect([stack.showing(1), fades.length, fades[1]?.live]).toEqual(['laid:B', 3, true])
+    // (the fades ended out of order, page 2's before page 1's: each ends its own cover)
+    fades[2]?.end()
+    await settle()
+    expect(covers()).toEqual([c1, null, c3])
+    fades[1]?.end()
+    await settle()
+    expect(covers()).toEqual([null, null, c3])
+    // (the owner gone: page 3's cover at once; back: made again over the page that still shows the original, on no other)
+    const owner = stack.coverOf
+    stack.coverOf = null
+    stack.refresh()
+    expect(covers()).toEqual([null, null, null])
+    stack.coverOf = owner
+    stack.refresh()
+    const again = coverOf(3)
+    expect([coverOf(1), coverOf(2), again]).toEqual([null, null, made.at(-1)])
+    expect(again).not.toBe(c3)
+    // (page 3 committed again: its fade, the third page's as any page's, over the cover made since; ended, no cover left)
+    keys.set(3, 'laid:B')
+    stack.refresh(3)
+    await drawAll()
+    expect([fades.length, fades[3]?.el, fades[3]?.live, fades[3]?.ms]).toEqual([4, again, true, 240])
+    fades[3]?.end()
+    await settle()
+    expect(document.querySelectorAll('[data-cover]')).toHaveLength(0)
+  })
+
   it("keeps the translating marks of its page out of sight, by the sheet's one rule: a glance (the cover its owner marks `data-axt-glance`) is first in its slot, the marks' element is put after it, and the rule's own selector finds the marks under a glance and nowhere else", async () => {
     // (the rule, read from the sheet: the one that takes the marks' element off, its selector what the test asks the page)
     const rules = [...READER_CSS.matchAll(/^([^{}\n]*\.axt-translating) \{ display: none; \}$/gm)].map((m) => m[1])

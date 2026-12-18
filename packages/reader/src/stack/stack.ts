@@ -919,8 +919,13 @@ export function createStack(o: StackOptions): Stack {
       s.next = null
     }
     if (s.shown?.key === c.key) {
-      // (its owner's word of it now: whether it is the page's last)
-      if (isView(c) && isView(s.shown.content)) s.shown.content.last = c.last
+      // (its owner's word of it now, whether it is the page's last, and its cover judged by the word where it is another:
+      // here for whoever asks, a refresh as a page back near whose drawing was kept while it was far, for the focus in it,
+      // and its word changed meanwhile)
+      if (isView(c) && isView(s.shown.content) && s.shown.content.last !== c.last) {
+        s.shown.content.last = c.last
+        cover(s)
+      }
       // (shown at another scale, or let go by a reset: drawn again in place)
       if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
       return
