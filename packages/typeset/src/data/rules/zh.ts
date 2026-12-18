@@ -1,5 +1,5 @@
-// The rule set's zh: its own fields over its script's; its labels babel's captions for it (what each field mirrors:
-// types.ts). The source, edited here.
+// The rule set's zh: its own fields over its script's; its labels babel's captions for it, and polyglossia's where babel names
+// none: preface, glossary (what each field mirrors: types.ts). The source, edited here.
 
 import type { LanguageRules } from './types.ts'
 
@@ -16,7 +16,7 @@ export const ZH: LanguageRules = {
     appendix: '\u9644\u5f55',
     index: '\u7d22\u5f15',
     proof: '\u8bc1\u660e',
-    preface: '',
-    glossary: '',
+    preface: '\u524d\u8a00',
+    glossary: '\u8bcd\u6c47\u8868',
   },
 }

@@ -1,7 +1,14 @@
 // The rule set's shapes (its fields: docs/PDF-READER.md §18.5). The data files beside this one are the source, edited here.
 // What they mirror: a language's labels are babel's [captions] (babel 26.12 in TeX Live's locale files: the \figurename,
-// \tablename, \abstractname, \refname and the rest \babelprovide prints; zh-TW's babel's zh-Hant's; empty where babel's is,
-// zh's preface and zh-TW's proof), its `latinPatterns` and `cyrillicPatterns` name hyph-utf8's patterns (Russian's rules,
+// \tablename, \abstractname, \refname and the rest \babelprovide prints; zh-TW's babel's zh-Hant's), each the word as a reader
+// writes it. Two locale files set a space inside a word to widen a heading, and the word is held without it: zh-Hant's, every
+// word of two characters or more (babel's file notes them as spaces to be made unbreakable, and the CJK package's zh-Hant.cpx
+// writes the same words with ties, two in a word of two characters: `\u76ee~~\u9304`; Chinese writes no space between its
+// characters), and ko's `abstract` and
+// `contents` (one word each: polyglossia's gloss-korean.ldf and CJK's ko-Hang2.cpx write them whole, and keep the space of
+// the names of two words, which stays here too). Where babel's is empty the word is polyglossia's (gloss-chinese.ldf: zh's
+// preface and glossary, zh-TW's proof, preface and glossary), so every target names all thirteen
+// (tests/unit/label-words.test.ts). Its `latinPatterns` and `cyrillicPatterns` name hyph-utf8's patterns (Russian's rules,
 // Khmelev's, where `ru`), and each language's left and right hyphenation minimums are babel's; the heads and references are
 // TeX Live's (heads.ts, refs.ts). The other fields are the rule set's own values.
 
