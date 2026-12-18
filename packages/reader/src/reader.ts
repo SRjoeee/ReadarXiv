@@ -579,9 +579,9 @@ export function openReader(
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {
-            // (nothing told of a glance since taken off)
-            if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: true })
-            mark(`glance${n}`)
+            // (nothing told of a glance since taken off; none of its pages stands where the original is opened again: null)
+            if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: n !== null })
+            if (n) mark(`glance${n}`)
           },
         })
       })

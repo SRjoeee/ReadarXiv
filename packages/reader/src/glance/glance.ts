@@ -53,8 +53,9 @@ export interface GlanceDeps {
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
    *  page's never wait behind them) */
   wanted(): boolean
-  /** a page's glance first drawn, once the stack has put it in place */
-  told?(n: number): void
+  /** a page's glance first drawn, once the stack has put it in place; null: the document its pages were drawn over is
+   *  gone (the original opened again), none of them stands */
+  told?(n: number | null): void
 }
 /** a page's glance: its page laid, and the blocks its self-check took out at its first drawing (none before it: every drawing
  *  of it after shows the same blocks) */
@@ -65,10 +66,15 @@ type R = [x0: number, y0: number, x1: number, y1: number]
 /** the glances of a visit, drawn as the right pane draws its first pages; `dispose` takes them all off (another target, the
  *  translation hidden, the reader closed) */
 export function glance(d: GlanceDeps): { dispose(): void } {
-  /** each page's glance (null: being read, or nothing of it to draw), of the document they were read from (its own
-   *  fingerprint: the same file opened again keeps them, another file's pages are read anew) */
+  /** each page's glance (null: being read, or nothing of it to draw), of one opening of the original (`of`, its document):
+   *  the pages of another opening are read anew from its own text, and none read from one document is put over another.
+   *  Nothing but the page read says two openings show the same page: PDF.js's fingerprint is a file's first ID, or its
+   *  first bytes, and two files of other pages may share it (the tab's file and our copy, after a mismatch) */
   let pages = new Map<number, Laid1 | null>()
-  let of = ''
+  let of: PDFDocumentProxy | null = null
+  /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
+   *  (format's unitId), so a block read again from another opening is asked again only where its words are others */
+  const rows = new Map<string, Row | null>()
   /** the glance's end: what its asks, its lays and its drawings hang on */
   const gone = new AbortController()
   const live = () => !gone.signal.aborted && d.wanted()
@@ -82,26 +88,31 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     waiting.get(n)?.()
     waiting.delete(n)
   }
-  /** page n's rows of the host, at its turn: asked once, and once more where that failed */
-  async function rowsOf(units: readonly Unit[], n: number): Promise<Map<string, Row>> {
+  /** the host's rows with page n's units in: those it has not answered asked of it at the page's turn, once, and once more
+   *  where that failed; nothing asked once the page is no longer `here` (the glance not wanted, its opening gone) */
+  async function rowsOf(units: readonly Unit[], n: number, here: () => boolean): Promise<typeof rows> {
+    const todo = () => units.filter((u) => !rows.has(u.id))
+    if (!todo().length) return rows
     await new Promise<void>((go) => {
       waiting.set(n, go)
       pass()
     })
     try {
-      for (let first = true; ; first = false) {
-        if (!live()) throw new Error('glance: not wanted')
+      for (let first = true; todo().length; first = false) {
+        if (!here()) throw new Error('glance: not wanted')
         // (given up with the glance, or where no answer has come in ASK_MS)
         const late = new AbortController()
         const timer = setTimeout(() => late.abort(), ASK_MS)
         try {
-          return new Map((await d.ask(units, n, AbortSignal.any([gone.signal, late.signal]))).map((r) => [r.id, r]))
+          const asked = todo()
+          const got = await d.ask(asked, n, AbortSignal.any([gone.signal, late.signal]))
+          for (const u of asked) rows.set(u.id, got.find((r) => r.id === u.id) ?? null)
         } catch (e) {
           // (a refusal with no time said is for good; a wait longer than an answer's is no time to ask again at either:
           // the final page comes first)
           const said = (e as { afterMs?: unknown } | null)?.afterMs
           const after = said === undefined ? AGAIN_MS : typeof said === 'number' && said >= 0 ? said : Infinity
-          if (!first || !live() || after > ASK_MS) throw e
+          if (!first || !here() || after > ASK_MS) throw e
           await new Promise((f) => setTimeout(f, after))
         } finally {
           clearTimeout(timer)
@@ -111,22 +122,25 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       asking = false
       pass()
     }
+    return rows
   }
-  /** page n's cover for the stack: the page read and laid once a document (the stack asked again when it is), then drawn at
-   *  each asking, over the pixels the slot holds then */
+  /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked again when it
+   *  is), then drawn at each asking, over the pixels the slot holds then */
   d.stack.coverOf = (n, drawn) => {
     const doc = d.doc()
-    const id = doc?.fingerprints[0]
-    if (id && id !== of) {
+    if (doc !== of) {
+      // (another opening, or none: the pages of the one before are no page of this one. Their word of a translation to
+      // read is taken back; what was still asked for them writes no page, tells nothing, and takes no turn of its own)
+      if ([...pages.values()].some((l) => l?.bad)) queueMicrotask(() => d.told?.(null))
       pages = new Map()
-      of = id
+      of = doc
     }
     if (!pages.has(n) && drawn && n <= GLANCE_PAGES && doc && live()) {
       const mine = pages.set(n, null)
-      void layPage(d, doc, n, rowsOf, live).then(
+      void layPage(d, doc, n, rowsOf, () => live() && d.doc() === doc).then(
         (l) => {
           mine.set(n, l)
-          d.stack.refresh(n)
+          if (l) d.stack.refresh(n)
         },
         () => {},
       )
@@ -165,12 +179,12 @@ export function glance(d: GlanceDeps): { dispose(): void } {
 }
 
 /** the page read, its blocks asked of the host at the page's turn (`rowsOf`) and laid once their faces are in; null where
- *  nothing of it is laid, or the glance is no longer `live` */
+ *  nothing of it is laid, or the page is no longer `live` (the glance not wanted, its opening of the original gone) */
 async function layPage(
   d: GlanceDeps,
   doc: PDFDocumentProxy,
   n: number,
-  rowsOf: (units: readonly Unit[], n: number) => Promise<Map<string, Row>>,
+  rowsOf: (units: readonly Unit[], n: number, here: () => boolean) => Promise<ReadonlyMap<string, Row | null>>,
   live: () => boolean,
 ): Promise<Laid1 | null> {
   const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
@@ -179,12 +193,17 @@ async function layPage(
   // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
   // the page's, taken where it is awaited)
   const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
-  const got = units.length ? rowsOf(units, n) : Promise.resolve(new Map<string, Row>())
+  const got = rowsOf(units, n, live)
   got.catch(() => {})
   const lay = await d.lay
+  /** the rows a lay takes from `rows` (a unit the host answered none for has none: it stays the original's) */
+  const from = (rows: ReadonlyMap<string, Row | null>) => ({
+    get: (id: string) => rows.get(id) ?? undefined,
+    done: true,
+  })
   /** the faces a lay over `rows` waits for, asked while `wanted` */
-  const faces = (rows: Map<string, Row>, wanted: () => boolean) =>
-    layAhead(lay, part, { get: (id) => rows.get(id), done: true }, (fs, w) => d.served.faces.ready(fs, w), wanted)
+  const faces = (rows: ReadonlyMap<string, Row | null>, wanted: () => boolean) =>
+    layAhead(lay, part, from(rows), (fs, w) => d.served.faces.ready(fs, w), wanted)
   // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
   let answered = false
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
@@ -194,7 +213,7 @@ async function layPage(
   })
   if (live()) await faces(rows, live)
   if (!live()) return null
-  const page = lay(part, { get: (id) => rows.get(id), done: true })
+  const page = lay(part, from(rows))
   return !page.wait.faces.length && page.members.some((m) => m.state === 'laid') ? { page, blocks } : null
 }
 

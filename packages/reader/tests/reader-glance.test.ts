@@ -12,7 +12,7 @@ import { paperDoc, prepareOf } from './helpers/doc.ts'
 /** each glance the reader made (what it was given, its disposes), and the panes' listeners */
 const { seen } = vi.hoisted(() => ({
   seen: {
-    glances: [] as { deps: { told(n: number): void; wanted(): boolean }; disposed: number }[],
+    glances: [] as { deps: { told(n: number | null): void; wanted(): boolean }; disposed: number }[],
     on: [] as [string, (e: object) => void][],
   },
 }))
@@ -82,7 +82,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
   return { ...(await real<object>()), createPanes: () => stub(true) }
 })
 vi.mock('../src/glance/glance.ts', () => ({
-  glance: (deps: { told(n: number): void; wanted(): boolean }) => {
+  glance: (deps: { told(n: number | null): void; wanted(): boolean }) => {
     const mine = { deps, disposed: 0 }
     seen.glances.push(mine)
     return { dispose: () => void mine.disposed++ }
@@ -218,6 +218,23 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     expect(r.state().view.glance).toBe(true)
     expect(g?.disposed).toBe(0)
+  })
+
+  it('takes that fact back where the glance says none of its pages stands (the original opened again), the glance itself kept, and tells it again once a page of it is drawn over the document open then', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(1)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+    g?.deps.told(null)
+    await pass()
+    expect(r.state().view.glance).toBe(false)
+    expect([g?.disposed, g?.deps.wanted(), seen.glances.length]).toEqual([0, true, 1])
+    g?.deps.told(1)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
   })
 
   it.each([

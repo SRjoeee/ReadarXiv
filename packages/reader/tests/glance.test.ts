@@ -10,16 +10,23 @@ import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
-/** what the page's read gives: a block of one line, a unit; or, where the test says, a name alone (no unit); `inverted`: with
- *  an element whose ink is a box turned inside out (its right edge left of its left one); `second`: a second block under it */
-const read = vi.hoisted(() => ({ name: false, inverted: false, second: false }))
+/** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
+ *  file's page is another unit); or, where the test says, a name alone (no unit); `inverted`: with an element whose ink is a
+ *  box turned inside out (its right edge left of its left one); `second`: a second block under it */
+const read = vi.hoisted(() => ({ name: false, inverted: false, second: false, unit: 'u' }))
 vi.mock('../src/glance/read.ts', () => ({
-  blocksOfPage: async () => ({
+  blocksOfPage: async (page: { pageNumber?: number }) => ({
     blocks: [
       {
         ...(read.name
           ? { name: 'abstract' }
-          : { unit: { id: 'u1', kind: 'para', content: [{ t: 'text', s: 'A line of the page.' }] } }),
+          : {
+              unit: {
+                id: `${read.unit}${page.pageNumber ?? 1}`,
+                kind: 'para',
+                content: [{ t: 'text', s: 'A line of the page.' }],
+              },
+            }),
         lines: [{ runs: [], x0: 72, x1: 300, base: 700, size: 10 }],
         els: read.inverted ? [['e1', { kind: 'other', ink: [[1, 200, 640, 100, 650, 645]] }]] : [],
       },
@@ -116,8 +123,8 @@ function pane(pages = 3) {
   }
 }
 
-/** the original open: a file by its own fingerprint, each page of it asked for told */
-const fileOf = (id: string) => ({ fingerprints: [id, null], getPage: vi.fn(async (_n: number) => ({})) })
+/** the original open: a document of a file (PDF.js's fingerprint of it `id`), each page of it asked for told */
+const fileOf = (id: string) => ({ fingerprints: [id, null], getPage: vi.fn(async (n: number) => ({ pageNumber: n })) })
 const FILE = fileOf('a')
 /** the fades of the test, each ended when the test says */
 let fades: (() => void)[] = []
@@ -136,6 +143,7 @@ const settled = () => new Promise((f) => setTimeout(f))
 
 beforeEach(() => {
   read.name = read.inverted = read.second = false
+  read.unit = 'u'
   FILE.getPage.mockClear()
   fades = []
   Element.prototype.animate = (() => ({ finished: new Promise<void>((f) => fades.push(f)) })) as never
@@ -144,9 +152,9 @@ beforeEach(() => {
 describe('a page’s glance, its slot’s cover', () => {
   it('comes over arXiv’s page once the pane has drawn it, in one fade, and is told a turn after the stack is given it: nothing of its own is asked from within the stack’s task', async () => {
     const p = pane()
-    const told: number[] = []
+    const told: (number | null)[] = []
     /** what was told by the end of the task the stack put each cover in place */
-    const within: number[][] = []
+    const within: (number | null)[][] = []
     const refresh = p.stack.refresh
     p.stack.refresh = (n) => {
       refresh(n)
@@ -243,7 +251,7 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('names the same page at each asking after: drawn again as it was first drawn, the blocks its check took out then left out, with no fade and nothing told again; named still while its page is drawn again', async () => {
     const p = pane()
-    const told: number[] = []
+    const told: (number | null)[] = []
     /** the pages asked of the host, the lays run */
     const asks: number[] = []
     let lays = 0
@@ -325,7 +333,7 @@ describe('a page’s glance, its slot’s cover', () => {
     read.second = true
     const p = pane()
     const page = inked()
-    const told: number[] = []
+    const told: (number | null)[] = []
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -345,7 +353,7 @@ describe('a page’s glance, its slot’s cover', () => {
   it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after, its check not run again', async () => {
     const p = pane()
     const page = inked()
-    const told: number[] = []
+    const told: (number | null)[] = []
     const made = vi.spyOn(document, 'createElement')
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
@@ -369,28 +377,56 @@ describe('a page’s glance, its slot’s cover', () => {
     page.restore()
   })
 
-  it('keeps its pages where the same file is opened again, and reads another file’s anew: no page of one file over another’s', async () => {
+  it('is of one opening of the original: a page is read anew from each document opened, and none read from one is put over another, whatever PDF.js says of the two files; blocks read again are not asked again, and the word of a translation to read is taken back until a page of this opening is drawn', async () => {
     const p = pane()
     let file = FILE
     const ask = vi.fn(deps(p).ask)
-    glance(deps(p, { ask, doc: () => file as never }))
+    const told: (number | null)[] = []
+    glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
-    expect(ask).toHaveBeenCalledTimes(1)
-    // (the same file, another document of it: the slots made anew, the page's cover made at once)
+    expect([ask.mock.calls.length, told]).toEqual([1, [1]])
+    // (the same file opened again, another document of it, PDF.js's fingerprint the same: the slots made anew, and nothing
+    // of the opening before put over its page, which is read from this document first)
     file = fileOf('a')
     p.show(1, 'skeleton')
-    expect(p.over(1)).toHaveLength(0)
-    p.show(1, 'left')
-    expect(p.over(1)).toHaveLength(1)
-    expect(ask).toHaveBeenCalledTimes(1)
-    // (another file: nothing of the one before over it; read and asked anew)
-    file = fileOf('b')
     p.show(1, 'left')
     expect(p.over(1)).toHaveLength(0)
     await settled()
-    expect(ask).toHaveBeenCalledTimes(2)
+    expect(file.getPage).toHaveBeenCalledTimes(1)
+    expect(p.over(1)[0]?.textContent).toBe('texte')
+    // (the same blocks: the host's answers kept, nothing asked again; told as the first page of an opening is)
+    expect([ask.mock.calls.length, told]).toEqual([1, [1, null, 1]])
+    // (another file under the same fingerprint, its first ID kept, its page another: its own blocks, asked)
+    file = fileOf('a')
+    read.unit = 'v'
+    p.show(1, 'left')
+    expect(p.over(1)).toHaveLength(0)
+    await settled()
+    expect(ask.mock.calls.map(([units]) => units.map((u) => u.id))).toEqual([['u1'], ['v1']])
     expect(p.over(1)).toHaveLength(1)
+    expect(told).toEqual([1, null, 1, null, 1])
+  })
+
+  it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, the word of a translation to read taken back', async () => {
+    const p = pane()
+    let file = FILE
+    let wanted = true
+    const told: (number | null)[] = []
+    glance(deps(p, { doc: () => file as never, wanted: () => wanted, told: (n) => told.push(n) }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    expect([p.over(1).length, p.over(2).length, told]).toEqual([1, 1, [1, 2]])
+    wanted = false
+    file = fileOf('a')
+    p.show(1, 'left')
+    p.show(2, 'left')
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+    await settled()
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+    expect(file.getPage).not.toHaveBeenCalled()
+    expect(told).toEqual([1, 2, null])
   })
 
   it('is never drawn over a final page that came before its answer', async () => {
@@ -417,7 +453,7 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('goes at once, every page’s, where the reader asks another language or hides the translation (dispose): none named from then on, nothing told', async () => {
     const p = pane()
-    const told: number[] = []
+    const told: (number | null)[] = []
     const g = glance(deps(p, { told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -483,12 +519,13 @@ describe('a page’s glance, its slot’s cover', () => {
 describe('a glance’s asks of the host', () => {
   /** each ask of the host, answered or refused when the test says; given up with its signal, as a host must */
   function host() {
-    const all: { page: number; signal: AbortSignal; answer(): void; refuse(e?: unknown): void }[] = []
+    const all: { page: number; ids: string[]; signal: AbortSignal; answer(): void; refuse(e?: unknown): void }[] = []
     const ask: GlanceDeps['ask'] = (units, page, signal) =>
       new Promise((f, r) => {
         signal.addEventListener('abort', () => r(signal.reason))
         all.push({
           page,
+          ids: units.map((u) => u.id),
           signal,
           answer: () => f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)),
           refuse: (e = new Error('glance: 503')) => r(e),
@@ -520,6 +557,41 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length, p.over(3).length]).toEqual([1, 1, 1])
     expect(h.pages()).toHaveLength(3)
+  })
+
+  it('leaves what the opening before asked behind it: its answer that comes late writes no page and tells nothing, a page of it still waiting its turn is never asked, and the opening’s own pages are asked for their own blocks, one at a time as ever', async () => {
+    const p = pane()
+    const h = host()
+    let file = FILE
+    const told: (number | null)[] = []
+    glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    expect(h.pages()).toEqual([1])
+    // (another file opened while page 1's ask is on its way and page 2 waits its turn: its first page drawn)
+    file = fileOf('b')
+    read.unit = 'v'
+    p.show(1, 'left')
+    await settled()
+    expect(h.pages()).toEqual([1])
+    h.all[0]?.answer()
+    await settled()
+    expect([p.over(1).length, p.over(2).length, told]).toEqual([0, 0, []])
+    // (the next ask is this opening's page 1, for its own block: the page 2 that waited was the other file's)
+    expect(h.all.map((a) => [a.page, a.ids])).toEqual([
+      [1, ['u1']],
+      [1, ['v1']],
+    ])
+    h.all[1]?.answer()
+    await settled()
+    expect([p.over(1).length, told, h.all.length]).toEqual([1, [1], 2])
+    p.show(2, 'left')
+    await settled()
+    expect(h.all.slice(2).map((a) => [a.page, a.ids])).toEqual([[2, ['v2']]])
+    h.all[2]?.answer()
+    await settled()
+    expect([p.over(2).length, told]).toEqual([1, [1, 2]])
   })
 
   it('asks nothing of a page whose blocks are names alone, and draws it: the typesetter has their words', async () => {
