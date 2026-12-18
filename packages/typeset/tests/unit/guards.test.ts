@@ -238,7 +238,8 @@ describe('lay/adapt: a label drawn anew, hung beside its text only where TeX hun
 describe('lay/lead: a name bound to the member after it, the joint TeX set between them (jointOf)', () => {
   it('takes the member’s label for the joint only where it stands on the name’s line', () => {
     // (amsthm's "Proof." bound to its text; the text's own label after the name: on the name's baseline it is the joint, drawn
-    // anew with the name; a label raised 3 pt over it (Label.ink: a raised mark on its own baseline) is no joint)
+    // anew with the name; a label raised 3 pt over it (Label.ink: a raised mark on its own baseline) is no joint, and none
+    // the lead may draw over)
     const name = member({ kind: 'name', lines: [line(700, 72, 100)] })
     const led = (base: number) =>
       member({
@@ -255,7 +256,10 @@ describe('lay/lead: a name bound to the member after it, the joint TeX set betwe
     const word = { text: 'Beweis', st: {} }
     const designs = { serif: 'times', sans: 'helvetica', mono: 'courier' } as PaperReading['designs']
     expect(ledBy(name, led(700), word, designs)!.lead.drawn).toBe('Beweis1')
-    expect(ledBy(name, led(703), word, designs)!.lead.drawn).toBe('Beweis')
+    // (no joint, and the member's own label all the same: no lead is made, the name stays the original's and the label as it
+    // stands. Read as a member of no label, its lead was drawn and the label's group turned off with nothing in its place: the
+    // page's side, the number still shown, in run-in-names.test.ts)
+    expect(ledBy(name, led(703), word, designs)).toBeNull()
   })
 })
 

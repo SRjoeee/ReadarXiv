@@ -1,0 +1,639 @@
+// A name its part binds to the member after it (Placed.bound: amsthm's "Proof.", llncs's "Abstract."), over hand-made
+// parts, one per shape the lab's corpus holds (1,820 run-in names in 530 prepared papers) and one per shape a part may
+// state that it does not. What every shape must keep (docs/PDF-READER.md §18.130): the name, its counter, the joint and the
+// member's first object stand once each, in TeX's order; the name's word is drawn only where the prefix TeX set before
+// the member's text is known to be the pair's and can be drawn as TeX set it; else the name stays the original's, whole,
+// and the member is laid after it.
+import type { El, Ink, OutPiece, Part, Placed, Row } from '@readarxiv/format'
+import { describe, expect, it } from 'vitest'
+import { layPage } from '../../src/lay/entry.ts'
+import { rulesFor } from '../../src/rules-for.ts'
+import type { Item, Metrics, Page, Rows, Rules } from '../../src/types.ts'
+
+const metrics = (o: Partial<Metrics> = {}): Metrics => ({
+  ready: () => true,
+  advance: (_f, size, t) => (size * [...t].length) / 2,
+  ink: () => [0.7, 0.2, 0],
+  ...o,
+})
+const de = rulesFor('de')
+const ru = rulesFor('ru')
+const idB = 'b'.repeat(64)
+const slanted = { role: 'serif', size: 10, slant: 1, design: 'NimbusRomNo9L-ReguItal' } as const
+const upright = { role: 'serif', size: 10, design: 'NimbusRomNo9L-Regu' } as const
+type Line = Placed['lines'][number]
+type Label = NonNullable<Placed['label']>
+const line = (x0: number, x1: number, baseline = 700, flags = 0, column = 0): Line => [
+  1,
+  column,
+  x0,
+  x1,
+  baseline,
+  baseline + 7,
+  baseline - 2,
+  72,
+  300,
+  flags,
+  10,
+]
+const ink = (x0: number, x1: number, baseline = 700): Ink => [1, x0, baseline - 2, x1, baseline + 7, baseline]
+/** "Proof" at 72 to 100 on the baseline 700, bound to the member after it */
+const proof = (o: Partial<Placed> = {}): Placed => ({
+  ord: 0,
+  kind: 'name',
+  text: { name: 'proof' },
+  plain: 'Proof',
+  bound: 1,
+  lead: 12,
+  style: slanted,
+  align: 'j',
+  lines: [line(72, 100)],
+  room: { below: 12, next: 20, side: [72, 100] },
+  ...o,
+})
+/** "Proof." at 72 to 103, its stop the name's own text: the part states it the name's tail */
+const proofStop = (o: Partial<Placed> = {}): Placed =>
+  proof({
+    plain: 'Proof.',
+    lines: [line(72, 103)],
+    tail: [['.', slanted]],
+    room: { below: 12, next: 20, side: [72, 110] },
+    ...o,
+  })
+/** the member the name leads: its first line's text from 110 on the name's baseline, a second line under it. `join`: 10 pt
+ *  from the name's end to its text and no glyph's middle between the two (Placed.join's second, set where one stands there) */
+const body = (o: Partial<Placed> = {}): Placed => ({
+  ord: 1,
+  kind: 'theorem',
+  text: idB,
+  lead: 12,
+  join: [10],
+  style: upright,
+  align: 'j',
+  lines: [line(110, 300), line(72, 200, 688)],
+  room: { below: 20, next: 24 },
+  ...o,
+})
+/** the member's own label on the name's line: the mark TeX set after the name, its box from `x0`, 3 pt wide. A part of
+ *  today states the line it stands on (`line: 0`); one made before states none */
+const mark = (ch: string, x0: number, o: Partial<Label> = {}): Label => ({
+  kind: 'head',
+  ink: ink(x0, x0 + 3),
+  style: { role: 'serif', size: 10, slant: 1 },
+  punct: [ch, ink(x0, x0 + 3)],
+  ...o,
+})
+const part = (name: Placed, led: Placed, flows: Placed[][] = [[name, led]]): Part => ({
+  format: 1,
+  page: 1,
+  paper: { faces: { fonts: [['NimbusRomNo9L-Regu', 100]] }, bases: 1 },
+  flows,
+})
+const rowsOf = (content: string | OutPiece[]): Rows => {
+  const r: Row = {
+    id: idB,
+    ok: true,
+    by: 'test',
+    content: typeof content === 'string' ? [{ t: 'text', s: content }] : content,
+  }
+  return { get: (k) => (k === idB ? r : undefined), done: true }
+}
+const SENTENCE = 'ein Satz'
+const lay = (pt: Part, s: string | OutPiece[] = SENTENCE, rules: Rules = de, m: Metrics = metrics()): Page =>
+  layPage(pt, rowsOf(s), rules, m)
+
+const laidOf = (page: Page, ord: number) => page.members.find((m) => m.ord === ord)!
+const itemsOf = (page: Page) => laidOf(page, 1).lines.flatMap((l) => l[3])
+const isCrop = (it: Item): it is Extract<Item, { src: Ink }> => 'src' in it
+/** what the page shows of the pair: each one's state and switches (the member's: 1 its text, 2 its elements, 4 its label), the
+ *  member's first line (where it starts, what it draws, a crop as its piece between brackets), and all of its lines */
+function seen(page: Page) {
+  const n = laidOf(page, 0),
+    b = laidOf(page, 1)
+  const text = (l: Page['members'][number]['lines'][number]) =>
+    l[3].map((it) => (isCrop(it) ? `[${it.piece}]` : it.s)).join('')
+  return {
+    name: [n.state, n.off],
+    body: [b.state, b.off],
+    x0: b.lines[0]?.[1],
+    first: b.lines[0] ? text(b.lines[0]) : '',
+    all: b.lines.map(text).join('\n'),
+  }
+}
+/** how often the page shows `ch` before the member's text, by ink of the original's still on and by the lines drawn. The
+ *  original's: the name's own text and counter where its group is on; the member's label, by its glyphs as the page holds
+ *  them (`o.label`, where its parts name fewer: a bracket no part names), where its switch is on, which is its own group's or,
+ *  where the add-on folded it into the member's text's (Placed.fixed 4), that text's; and ink no member owns (`o.stays`),
+ *  which nothing turns off. Drawn: every run and every crop (by its copy text) of the member's lines before `at`, the
+ *  translation's first word, which the lines must hold (thrown otherwise: nothing found is no count of none); `at` null for a
+ *  member that is to stay the original's, which draws nothing */
+function shown(
+  pt: Part,
+  page: Page,
+  ch: string,
+  at: string | null,
+  o: { label?: string; stays?: string } = {},
+): number {
+  const [name, led] = pt.flows.flat() as [Placed, Placed]
+  const n = laidOf(page, 0),
+    b = laidOf(page, 1)
+  const count = (s: string) => [...s].filter((c) => c === ch).length
+  const lb = led.label
+  const word = name.text as Exclude<Placed['text'], string>
+  const own = n.off & 1 ? 0 : count(`${name.plain ?? ''}${word.counter?.[0] ?? ''}`)
+  const labelOff = (led.fixed ?? 0) & 4 ? b.off & 1 : b.off & 4
+  const parts = lb ? [lb.name, lb.num, lb.punct].map((x) => x?.[0] ?? '').join('') : ''
+  const label = !lb || labelOff ? 0 : count(o.label ?? parts)
+  const drawn = itemsOf(page)
+    .map((it) => it.s)
+    .join('')
+  if (at === null) {
+    if (b.state === 'laid' || drawn) throw new Error(`the member is drawn: "${drawn}"`)
+    return own + label + count(o.stays ?? '')
+  }
+  const k = drawn.indexOf(at)
+  if (k < 0) throw new Error(`the member's lines hold no "${at}": "${drawn}"`)
+  return own + label + count(o.stays ?? '') + count(drawn.slice(0, k))
+}
+/** the name's word drawn with the member: both laid, the name's text off, the member's first line from the name's start */
+const LED = { name: ['laid', 1], x0: 72 }
+/** the name kept the original's, whole, and the member laid after it where its text stood, its own text alone off */
+const KEPT = { name: ['name', 0], body: ['laid', 1] }
+
+describe('a run-in name whose mark TeX set after it as the member’s own label', () => {
+  // (shape 3, right before and kept: 1,698 of the corpus's 1,820; "Proof" then the member's label "." or ":" clear of the
+  // name. A part of today states the label's line, one made before states none: both)
+  it.each([
+    ['.', 100, {}],
+    [':', 100, {}],
+    ['.', 103, {}],
+    ['.', 100, { line: 0 }],
+  ])(
+    'draws the word, the mark %s from %d and the text from the name’s start, the name and the label off',
+    (ch, x0, o) => {
+      const pt = part(proof(), body({ label: mark(ch, x0, o) }))
+      const page = lay(pt)
+      expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 5] })
+      expect(seen(page).first).toMatch(new RegExp(`^Beweis\\${ch}\\s*ein Satz`))
+      expect(shown(pt, page, ch, 'ein')).toBe(1)
+    },
+  )
+  it('keeps the glue TeX set between the name and a mark clear of it, and after the mark', () => {
+    // (the mark 3 pt after the name's end and 4 pt before the text: the word's run ends where the mark's begins less that glue)
+    const page = lay(part(proof(), body({ label: mark('.', 103, { line: 0 }) })))
+    const [word, stop, text] = itemsOf(page)
+    expect([word!.s, stop!.s]).toEqual(['Beweis', '.'])
+    expect(stop!.x - (word!.x + 30)).toBeCloseTo(3)
+    expect(text!.x - (stop!.x + 5)).toBeCloseTo(4)
+  })
+  // (shape 2: the mark's box over the name's end, the slanted name's last glyph leaning over it: 52 of the corpus, 0.06 to
+  // 0.65 pt, 2509.01361v2 p8 by 0.15 and one by 0.39. The label is the member's own, a stop alone, whole in its one part, from
+  // after the name's start to past its end: the joint. Read as no joint, its group was turned off and nothing drew it)
+  it.each([
+    [0.15, {}],
+    [0.39, {}],
+    [0.15, { line: 0 }],
+  ])('draws the mark whose box stands %d pt over the name’s end, once', (over, o) => {
+    const pt = part(proof(), body({ label: mark('.', 100 - over, o) }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 5] })
+    expect(seen(page).first).toMatch(/^Beweis\.\s*ein Satz/)
+    expect(shown(pt, page, '.', 'ein')).toBe(1)
+  })
+  it('draws a number TeX set after the name on its baseline with the glue between them, as before', () => {
+    const num: Label = { kind: 'number', ink: ink(102, 110), style: upright, num: ['1', ink(102, 110)], line: 0 }
+    const pt = part(proof(), body({ label: num, lines: [line(114, 300), line(72, 200, 688)] }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 5] })
+    expect(seen(page).first).toMatch(/^Beweis1\s*ein Satz/)
+    expect(itemsOf(page)[1]!.x - (72 + 30)).toBeCloseTo(2)
+  })
+})
+
+describe('a run-in name before a label of the member’s that is no joint the lead can draw', () => {
+  // (the member has a label and it is not the joint: the name stays the original's and the label stays as it stands, its
+  // group on. Taken for no label at all, the word was drawn from the name's start and the label's group turned off with
+  // nothing in its place)
+  const kept = (lb: Label, glyphs?: string, x0 = 110) => {
+    const pt = part(proof(), body({ label: lb }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0 })
+    expect(seen(page).first).toMatch(/^ein Satz/)
+    const chars = glyphs ?? [lb.name, lb.num, lb.punct].map((x) => x?.[0] ?? '').join('')
+    for (const ch of new Set(chars)) expect(shown(pt, page, ch, 'ein', glyphs ? { label: glyphs } : {})).toBe(1)
+  }
+  it('keeps the name before "(1)", whose parts name the 1 and the closing bracket and not the opening one', () => {
+    // (the engine's label form takes "(1)"; its parts are `1` and `)`, its ink from the opening bracket: drawn from its parts
+    // it read "1)". Over the name's end by 0.15 and clear of it by 0.5: neither is drawn)
+    for (const x0 of [99.85, 100.5])
+      kept(
+        {
+          kind: 'number',
+          ink: ink(x0, x0 + 6),
+          style: upright,
+          num: ['1', ink(x0 + 2, x0 + 4)],
+          punct: [')', ink(x0 + 4, x0 + 6)],
+          line: 0,
+        },
+        '(1)',
+      )
+  })
+  it('keeps the name before "(a)", a glyph of which no part holds (Label.unheld)', () => {
+    kept(
+      {
+        kind: 'head',
+        ink: ink(100.5, 106.5),
+        style: upright,
+        name: ['a', ink(102.5, 104.5)],
+        punct: [')', ink(104.5, 106.5)],
+        unheld: 1,
+        line: 0,
+      },
+      '(a)',
+    )
+  })
+  it('keeps the name before a named label, "Lemma 2:", whose word space no part states', () => {
+    // (the label a head's own, whole: the member's own reading draws it anew from where it stands, as any theorem's head; the
+    // lead, which sets a joint's parts with no space, drew "BeweisLemma2:")
+    const head: Label = {
+      kind: 'head',
+      ink: ink(100.5, 108),
+      style: upright,
+      name: ['Lemma', ink(100.5, 104)],
+      num: ['2', ink(105, 106.5)],
+      punct: [':', ink(106.5, 108)],
+      line: 0,
+    }
+    const pt = part(proof(), body({ label: head }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['laid', 5], x0: 100.5 })
+    expect(seen(page).first).toMatch(/^Lemma 2:\s*ein Satz/)
+    expect(shown(pt, page, ':', 'ein')).toBe(1)
+  })
+  it('keeps the name before a raised mark: a footnote’s, and a number 3 pt over the name’s baseline', () => {
+    kept({ kind: 'mark', ink: ink(102, 106), style: { role: 'serif', size: 7 }, num: ['1', ink(102, 106)], line: 0 })
+    kept({ kind: 'number', ink: ink(102, 110, 703), style: upright, num: ['1', ink(102, 110, 703)] })
+  })
+  it('keeps the name before a label on another line of the member’s, or on a line of its own', () => {
+    kept({ ...mark('.', 100), line: 1 })
+    kept({ ...mark('.', 100), align: 'l' })
+  })
+  it('keeps the name before a label whose box runs on over the member’s text', () => {
+    // (the label stays, and the member's first line starts clear of it)
+    kept({ kind: 'head', ink: ink(100, 115), style: upright, punct: ['.', ink(100, 115)], line: 0 }, undefined, 117.5)
+  })
+  it('keeps the name before a mark over its end that is more than punctuation, or that starts before the name does', () => {
+    kept({ kind: 'number', ink: ink(99.85, 103), style: upright, num: ['1', ink(99.85, 103)], line: 0 })
+    kept({ kind: 'head', ink: ink(70, 103), style: upright, punct: ['.', ink(70, 103)], line: 0 })
+  })
+  it('leaves the member the original’s too where its label and its text share one switch (Placed.fixed 4)', () => {
+    // (a page whose labels the add-on folded into their texts' groups: the member's text off, its label goes with it, and
+    // the lead that would draw it anew is not drawn. The one exception to "the member is laid": nothing can show the mark)
+    const pt = part(proof(), body({ label: mark('.', 100, { line: 0 }), fixed: 4 }))
+    for (const rules of [de, { ...de, labels: { ...de.labels, proof: '' } }]) {
+      const page = lay(pt, SENTENCE, rules)
+      expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['name', 0], all: '' })
+      expect(shown(pt, page, '.', null)).toBe(1)
+    }
+  })
+})
+
+describe('a run-in name whose own text holds its mark', () => {
+  // (shape 1: "Proof." one word of the class's, its stop the name's own text and the part's `tail` of it (Placed.tail):
+  // 15 of the corpus, 2509.02277v1 p4, llncs's "Abstract."; the word replaced the whole text and the stop went with it)
+  it.each(['.', ':', '\u2014'])('draws the word with the name’s own %s, once, in the mark’s own style', (ch) => {
+    const pt = part(proofStop({ plain: `Proof${ch}`, tail: [[ch, slanted]] }), body({ join: [7] }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 1] })
+    expect(seen(page).first).toMatch(new RegExp(`^Beweis\\${ch}\\s*ein Satz`))
+    expect(shown(pt, page, ch, 'ein')).toBe(1)
+  })
+  it('draws each mark of a tail of several in its own style, and the member’s label after them', () => {
+    // ("Proof.:" with an upright bold colon in another colour, then the member's own label, a dash)
+    const colon = { role: 'serif', size: 10, bold: 1, fill: 0x0000ff } as const
+    const name = proofStop({
+      plain: 'Proof.:',
+      lines: [line(72, 106)],
+      tail: [
+        ['.', slanted],
+        [':', colon],
+      ],
+    })
+    const pt = part(
+      name,
+      body({ label: mark('\u2014', 106, { line: 0 }), lines: [line(114, 300), line(72, 200, 688)] }),
+    )
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 5] })
+    expect(seen(page).first).toMatch(/^Beweis\.:\u2014\s*ein Satz/)
+    for (const ch of '.:\u2014') expect(shown(pt, page, ch, 'ein')).toBe(1)
+    const runs = itemsOf(page).filter((it): it is Extract<Item, { face: string }> => 'face' in it)
+    const of = (ch: string) => runs.find((it) => it.s.includes(ch))!
+    expect(of(':').fill).toBe(0x0000ff)
+    expect(of(':').face).not.toBe(of('Beweis').face)
+    expect(of('Beweis').fill).toBeUndefined()
+  })
+  it('draws a black mark black after a name in a colour', () => {
+    const red = { ...slanted, fill: 0xff0000 }
+    const pt = part(proofStop({ style: red }), body({ join: [7], style: { ...upright, fill: 0x008000 } }))
+    const runs = itemsOf(lay(pt)).filter((it): it is Extract<Item, { face: string }> => 'face' in it)
+    expect(runs.find((it) => it.s.includes('Beweis'))!.fill).toBe(0xff0000)
+    expect(runs.find((it) => it.s.includes('.'))!.fill ?? 0).toBe(0)
+    // (and after a black name before a member in a colour: the mark is the name's, not the member's)
+    const green = part(proofStop(), body({ join: [7], style: { ...upright, fill: 0x008000 } }))
+    const marks = itemsOf(lay(green)).filter((it): it is Extract<Item, { face: string }> => 'face' in it)
+    expect(marks.find((it) => it.s.includes('.'))!.fill ?? 0).toBe(0)
+  })
+  it('draws a stop once where the target’s word ends with one: the word’s own stands for the original’s', () => {
+    // (Russian's "Рис." for Figure, the rule set's own: after it the name's stop, or the member's label a stop with no
+    // glue before it, drew "Рис..")
+    const figure = { text: { name: 'figure' }, plain: 'Figure' } as const
+    const tailed = part(proofStop({ ...figure, plain: 'Figure.' }), body({ join: [7] }))
+    const joined = part(proof(figure), body({ label: mark('.', 100, { line: 0 }) }))
+    for (const pt of [tailed, joined]) {
+      const page = lay(pt, SENTENCE, ru)
+      expect(seen(page).first).toMatch(/^\u0420\u0438\u0441\.\s*ein Satz/)
+      expect(shown(pt, page, '.', 'ein')).toBe(1)
+    }
+    // (an ellipsis after it is three marks more, each the original's; and the translation's own first mark is its own)
+    const dots = part(
+      proofStop({
+        ...figure,
+        plain: 'Figure...',
+        tail: [
+          ['.', slanted],
+          ['.', slanted],
+          ['.', slanted],
+        ],
+      }),
+      body({ join: [7] }),
+    )
+    expect(shown(dots, lay(dots, SENTENCE, ru), '.', 'ein')).toBe(4)
+    expect(seen(lay(tailed, '. ein Satz', ru)).first).toMatch(/^\u0420\u0438\u0441\.\s*\. ein Satz/)
+  })
+  it('draws no second stop where the name’s counter holds the stop the tail states ("Appendix S1.")', () => {
+    // (the tail is read over the name's whole text, its counter's too: 2608.05017v1 p61. The counter's own stop is drawn with it)
+    const name = proof({
+      text: { name: 'appendix', counter: ['S1.', ink(104, 116)] },
+      plain: 'Appendix',
+      lines: [line(72, 116)],
+      tail: [['.', upright]],
+      room: { below: 12, next: 20, side: [72, 124] },
+    })
+    const pt = part(name, body({ join: [8], lines: [line(124, 300), line(72, 200, 688)] }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 1] })
+    expect(seen(page).first).toMatch(/^Anhang S1\.\s*ein Satz/)
+    expect(shown(pt, page, '.', 'ein')).toBe(1)
+  })
+  it('keeps the name the original’s where the part states no tail for the mark its text ends with (a part made before)', () => {
+    // (no tail stated is no statement that the original has no mark: the word alone would drop it)
+    const pt = part(proofStop({ tail: undefined }), body({ join: [7] }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 110 })
+    expect(shown(pt, page, '.', 'ein')).toBe(1)
+  })
+  it('keeps the name the original’s where its tail cannot be drawn as TeX set it', () => {
+    // (a stop at another size than its name's: the lead sets one size; a tail that is no end of the name's text nor of its
+    // counter's: not known whose it is)
+    const small = part(proofStop({ tail: [['.', { ...slanted, size: 7 }]] }), body({ join: [7] }))
+    const other = part(proofStop({ tail: [[':', slanted]] }), body({ join: [7] }))
+    const counted = part(
+      proof({
+        text: { name: 'appendix', counter: ['A', ink(104, 110)] },
+        plain: 'Appendix',
+        lines: [line(72, 113)],
+        tail: [['.', upright]],
+      }),
+      body({ join: [7], lines: [line(120, 300), line(72, 200, 688)] }),
+    )
+    for (const pt of [small, other, counted]) {
+      const page = lay(pt)
+      expect(seen(page)).toMatchObject(KEPT)
+      expect(seen(page).first).toMatch(/^ein Satz/)
+    }
+    expect(shown(small, lay(small), '.', 'ein')).toBe(1)
+  })
+  it('takes a size the part rounds otherwise for the same size', () => {
+    // (a style's size to 1/100, 8.97; a glyph's own 8.9664)
+    const at = (size: number) => ({ ...slanted, size })
+    const pt = part(proofStop({ style: at(8.97), tail: [['.', at(8.9664)]] }), body({ join: [7] }))
+    expect(seen(lay(pt))).toMatchObject(LED)
+  })
+})
+
+describe('a run-in name with no mark after it', () => {
+  // (shape 4, right before and kept: 44 of the corpus, 2509.09032v1's "Proof" then the text)
+  it('draws the word and the text from the name’s start, no mark between', () => {
+    const pt = part(proof({ room: { below: 12, next: 20, side: [72, 110] } }), body())
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 1] })
+    expect(seen(page).first).toMatch(/^Beweis\s*ein Satz/)
+    expect(shown(pt, page, '.', 'ein') + shown(pt, page, ':', 'ein')).toBe(0)
+  })
+  it('draws the word before a formula the member’s text begins with, and keeps the mark TeX pushed to its end', () => {
+    // (the member's first object is its formula's crop, not its first letter: 13 of the corpus begin so, 2308.16133v2 p27;
+    // its end mark, amsthm's QED box at its last line's end, is its own element, no ink between the name and its text)
+    const els: [string, El][] = [
+      ['0', { kind: 'math', ink: [ink(110, 130)] }],
+      ['~$', { kind: 'other', copy: '', ink: [[1, 293, 688, 300, 695, 688]], trail: 1, end: 1 }],
+    ]
+    const pt = part(
+      proof(),
+      body({ label: mark('.', 100, { line: 0 }), els, lines: [line(110, 300), line(72, 300, 688)] }),
+    )
+    const page = lay(pt, [
+      { t: 'el', id: '0' },
+      { t: 'text', s: ' ist klein.' },
+    ])
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 7] })
+    expect(seen(page).first).toMatch(/^Beweis\.\s*\[0\]\s*ist klein\./)
+    // (its end mark its own crop at its line's end)
+    expect(seen(page).first).toMatch(/\[-2\]$/)
+  })
+  it('leads a member whose lines the part states in another column, and no member of another flow', () => {
+    // (a name in column 0 bound to a member TeX set across both, column 2: one flow, led. Bound in a flow that holds no
+    // member after it, it stays the original's and the member on its baseline in the other flow is laid as it stands)
+    const wide = body({
+      label: mark('.', 100, { line: 0 }),
+      lines: [line(110, 300, 700, 0, 2), line(72, 200, 688, 0, 2)],
+    })
+    expect(seen(lay(part(proof(), wide)))).toMatchObject({ ...LED, body: ['laid', 5] })
+    const apart = lay(part(proof(), body(), [[proof()], [body()]]))
+    expect(seen(apart)).toMatchObject({ name: ['bound', 0], body: ['laid', 1], x0: 110 })
+    expect(seen(apart).first).toMatch(/^ein Satz/)
+  })
+})
+
+describe('a run-in name with ink no member owns between it and the member’s text', () => {
+  // (the part states that ink beside the member's first line, Room.stays: nothing turns it off, and the member's first line
+  // starts after it. The name's word cannot take the line from the name's start: drawn, it stood after that ink, 31 to 66 pt
+  // from where the name was. 9 of the corpus)
+  // (shape 5: a list's number, "Proof. (1) Since …", 2608.01037v3 p12: the stop and the number both no member's)
+  it('keeps the name the original’s before a number that stays, and lays the member where it stood', () => {
+    const name = proof({ room: { below: 12, next: 20, side: [72, 100], stays: [[0, 118, 698, 130, 707]] } })
+    const led = body({
+      lines: [line(136, 300), line(128, 200, 688, 1)],
+      join: [36, 1],
+      room: { below: 20, next: 24, side: [130, 300], stays: [[0, 100, 698, 130, 707]] },
+    })
+    const pt = part(name, led)
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 136 })
+    expect(seen(page).first).toMatch(/^ein Satz/)
+    // (the stop the original shows after the name, in the ink that stays: shown by it, drawn by nothing)
+    expect(shown(pt, page, '.', 'ein', { stays: '.(1)' })).toBe(1)
+  })
+  // (shape 6: the stop alone, "Proof." whose stop no unit holds, 2312.02412v1 p4: its box 0.05 pt over the name's end)
+  it('keeps the name the original’s before a stop that stays, and lays the member where it stood', () => {
+    const name = proof({ room: { below: 12, next: 20, side: [72, 108] } })
+    const led = body({
+      kind: 'para',
+      join: [8, 1],
+      lines: [line(108, 300)],
+      room: { below: 20, next: 24, side: [103, 300], stays: [[0, 99.95, 700, 103, 701.06]] },
+    })
+    const pt = part(name, led)
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 108 })
+    expect(seen(page).first).toMatch(/^ein Satz/)
+    expect(shown(pt, page, '.', 'ein', { stays: '.' })).toBe(1)
+  })
+  it('leads the member where the ink that stays on its first line is not between the two', () => {
+    // (a rule at the line's far end, 2312.07267v1 p4: 477.60 to 485.34, right of the text)
+    const led = body({
+      label: mark('.', 100, { line: 0 }),
+      room: { below: 20, next: 24, stays: [[0, 305, 698, 312, 707]] },
+    })
+    expect(seen(lay(part(proof(), led)))).toMatchObject({ ...LED, body: ['laid', 5] })
+  })
+  it('keeps the name where that ink stands under half a point from the member’s text, which no stay states', () => {
+    // (a stay is stated half a point clear of its line; nearer, the part's join alone tells a glyph's middle between the two,
+    // Placed.join's second, read where the member has no label: with one, the label's own glyphs set it)
+    const pt = part(
+      proof({ room: { below: 12, next: 20, side: [72, 103.2] } }),
+      body({ kind: 'para', join: [3.2, 1], lines: [line(103.2, 300)] }),
+    )
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 103.2 })
+    expect(shown(pt, page, '.', 'ein', { stays: '.' })).toBe(1)
+    // (with a label that is the joint, the same flag is the label's: led)
+    expect(seen(lay(part(proof(), body({ join: [10, 1], label: mark('.', 100, { line: 0 }) }))))).toMatchObject(LED)
+  })
+  it('keeps the name where the member’s label is the joint and ink that stays stands between them too', () => {
+    const led = body({
+      join: [14, 1],
+      label: mark('.', 100, { line: 0 }),
+      lines: [line(114, 300), line(72, 200, 688)],
+      room: { below: 20, next: 24, side: [109, 300], stays: [[0, 104, 698, 109, 707]] },
+    })
+    const pt = part(proof(), led)
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 114 })
+    expect(shown(pt, page, '.', 'ein')).toBe(1)
+    expect(shown(pt, page, '*', 'ein', { stays: '*' })).toBe(1)
+  })
+  it('keeps the name where a line of the member’s that stays stands between them on the name’s baseline', () => {
+    // (a held stretch TeX set before the member's first word: no stay, a line of the member's own, KEPT)
+    const pt = part(proof(), body({ lines: [line(110, 300), line(103.5, 109, 700, 1), line(72, 200, 688)] }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 110 })
+    expect(seen(page).first).toMatch(/^ein Satz/)
+    // (and where the member's first line is itself one that stays: no line of it starts at the name)
+    const held = lay(part(proof(), body({ lines: [line(110, 300, 700, 1), line(72, 200, 688)] })))
+    expect(seen(held)).toMatchObject({ name: ['name', 0] })
+  })
+})
+
+describe('a run-in name whose word cannot be set with the member', () => {
+  // (shape 7: one line and no room under it; the row fits that line after the name as it stands, at the fit's last size, and
+  // not with the name's word before it)
+  const LONG = Array.from({ length: 13 }, (_, i) => 'abcdefghij'[i % 10]!.repeat(4)).join(' ')
+  // (with ink that stays between the two, where the word started after that ink and took its whole width from the row: the
+  // review's 2312.02412v1 p4 at 46 characters of zh-TW. The name is kept for that ink, and the row has its line)
+  it('lays a long row after the name kept before a stop that stays, where the word left the member the original’s', () => {
+    const pt = part(
+      proof({ room: { below: 0, next: 12, side: [72, 108] } }),
+      body({
+        kind: 'para',
+        join: [8, 1],
+        lines: [line(108, 300)],
+        room: { below: 0, next: 12, side: [103, 300], stays: [[0, 99.95, 700, 103, 701.06]] },
+      }),
+    )
+    const page = lay(pt, LONG)
+    expect(seen(page)).toMatchObject({ ...KEPT, x0: 108 })
+    expect(seen(page).all.replace(/\s+/g, ' ').trim()).toBe(LONG)
+  })
+  // (a known limit, docs/PDF-READER.md §18.130: nothing between the two, the target's word far longer than the name (Russian's
+  // 14 letters for 5) and the row at the fit's last size exactly: with the word the member is `unfit` and both stay the
+  // original's, where the name kept would leave the row its line. No pair of the corpus's 1,818 nor of the lab's real rows is
+  // so; a second lay of the page for it is not made. Expected to fail until one is)
+  it.fails('lays a long row after the name kept where it fits the line but not with the longer word before it', () => {
+    const oneLine = () =>
+      part(
+        proof({ room: { below: 0, next: 12, side: [72, 110] } }),
+        body({ lines: [line(110, 300)], room: { below: 0, next: 12 } }),
+      )
+    // (the same row with the name kept by a rule set of no word for it: laid, on the member's own line)
+    const kept = lay(oneLine(), LONG, { ...ru, labels: { ...ru.labels, proof: '' } })
+    expect(seen(kept)).toMatchObject({ name: ['name', 0], body: ['laid', 1], x0: 110 })
+    const page = lay(oneLine(), LONG, ru)
+    expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['laid', 1], x0: 110 })
+  })
+  // (shape 8: a character of the name's word no served face will ever give, the catalogue holding none or its slice lost for
+  // the visit: the member's own text is all served. The name is found unserved where it is read, as a name drawn alone is,
+  // and the member is laid after it kept; found only in the member's tokens, it left the member the original's too)
+  const NEVER = '\u8bc1'
+  const never = (holds: boolean, more = '') =>
+    metrics({
+      ready: (_f, t) => ([NEVER, ...more].some((c) => t.includes(c)) ? 'never' : true),
+      holds: (_f, t) => holds || ![NEVER, ...more].some((c) => t.includes(c)),
+    })
+  it.each([
+    ['no face holds it', false],
+    ['its slice is lost', true],
+  ])('lays the member after the name kept where a character of the word is never served: %s', (_how, holds) => {
+    const zh = rulesFor('zh')
+    const pt = part(proof(), body({ label: mark('.', 100, { line: 0 }) }))
+    const page = lay(pt, '\u6210\u7acb\u3002', zh, never(holds))
+    expect(page.wait).toEqual({ rows: [], faces: [] })
+    expect(seen(page)).toMatchObject({ name: ['served', 0], body: ['laid', 1], x0: 110 })
+    expect(seen(page).all).toMatch(/\u6210\u7acb\u3002/)
+    expect(seen(page).all).not.toMatch(new RegExp(NEVER))
+    expect(shown(pt, page, '.', '\u6210')).toBe(1)
+  })
+  it('lays the member after the name kept, an element of its own no face draws as its crop', () => {
+    // (the name's word unserved and the member's own macro TeX set as a symbol in a face we serve none of: the one is kept, the
+    // other drawn as its ink's crop, in the readings the member is given already, entry-unserved.test.ts)
+    const X = '\u2717'
+    const symbol: El = {
+      kind: 'umacro',
+      cmd: 'xmark',
+      bare: 1,
+      unknown: 1,
+      text: X,
+      style: { role: 'serif', size: 10, design: 'Dingbats' },
+      ink: [ink(150, 158)],
+    }
+    const zh = rulesFor('zh')
+    const pt = part(proof(), body({ label: mark('.', 100, { line: 0 }), els: [['1', symbol]] }))
+    const row: OutPiece[] = [
+      { t: 'text', s: '\u6210\u7acb' },
+      { t: 'el', id: '1' },
+      { t: 'text', s: '\u3002' },
+    ]
+    const page = lay(pt, row, zh, never(false, X))
+    expect(page.wait).toEqual({ rows: [], faces: [] })
+    expect(seen(page)).toMatchObject({ name: ['served', 0], body: ['laid', 3], x0: 110 })
+    expect(seen(page).all).toMatch(/\u6210\u7acb\[1\]\u3002/)
+    expect(shown(pt, page, '.', '\u6210')).toBe(1)
+  })
+  it('waits for a face of the word’s that is not in yet, as for any', () => {
+    const zh = rulesFor('zh')
+    const coming = metrics({ ready: (_f, t) => !t.includes(NEVER) })
+    const page = lay(part(proof(), body({ label: mark('.', 100, { line: 0 }) })), '\u6210\u7acb\u3002', zh, coming)
+    expect(page.wait.faces.length).toBeGreaterThan(0)
+    expect(page.members.every((m) => m.state !== 'laid')).toBe(true)
+  })
+})
