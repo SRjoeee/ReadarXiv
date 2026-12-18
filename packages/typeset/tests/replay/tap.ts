@@ -40,9 +40,10 @@ export function ruledParams<T>(params: T, target: string): T {
   return o as T
 }
 /** the labels of today's that the port holds otherwise, by target and name: today's word, then the port's. Today's rule set
- *  (src/pdf-reader/engine/rules/layout-rules.json) is babel's [captions] byte for byte, the empty ones and the spaces a locale
- *  file sets inside a word among them, and stays so: its own test holds it to babel's files (tests/pdf-reader/
- *  rules-layout.test.ts), it is the reader the cut-over retires, and the tap is a record of what that reader resolved. The port's
+ *  (src/pdf-reader/engine/rules/layout-rules.json) is babel's [captions] word for word, the empty ones and the spaces a
+ *  locale file sets inside a word among them, a white space of any kind written U+0020 (babel's zh-Hant sets U+2000 in two
+ *  names), and stays so: its own test holds it to a table of babel's names (tests/pdf-reader/rules-layout.test.ts), it is
+ *  the reader the cut-over retires, and the tap is a record of what that reader resolved. The port's
  *  labels are the words a reader writes (the lead's ruling of 2026-12-18, data/rules/types.ts): Korean's `abstract` and
  *  `contents` without the space inside the word, Chinese's `preface` and `glossary` polyglossia's where babel names none. Of
  *  the tap's eight targets these four cells are all that differ (zh-TW, whose every word of two characters or more moved, is
