@@ -89,7 +89,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   // In extension pages <link rel="modulepreload" crossorigin> triggers Chrome's "cross-world extension resource mismatch" warning (harmless but noisy); preloading is off
   // The recogniser's worker (entrypoints/ocr) is a build of its own, and what it bundles goes into the same notices
-  // The extension gives the reader no glance (packages/reader `Host.glance`, a prototype of the website's cold open): built without its code
+  // The extension gives the reader no glance (packages/reader `Host.glance`, a prototype of the website's cold open): built with no module of the glance's own
   vite: env => ({ build: { modulePreload: false }, plugins: [tailwindcss(), noteBundledPackages(), ...(readerPath() === 'v2' ? [readerAssets()] : [])], worker: { format: 'es', plugins: () => [noteBundledPackages()] }, define: { __AXT_BUILD_REF__: JSON.stringify(buildRef()), __AXT_READER_API__: JSON.stringify(apiOf(env.mode)), __AXT_LOOPBACK__: JSON.stringify(env.mode !== 'production'), __AXT_READER__: JSON.stringify(readerPath()), __AXT_GLANCE__: 'false' } }),
   hooks: {
     'entrypoints:found': (wxt, infos) => {

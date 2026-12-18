@@ -210,7 +210,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     [false, 0],
     [true, 1],
   ])(
-    'is of the build before it is of the host: in a build that says `__AXT_GLANCE__` is %s, a host that gives a glance has %i begun (a build made without it carries none of its code, whatever its host gives; one that says nothing has what its host gives)',
+    'is of the build before it is of the host: in a build that says `__AXT_GLANCE__` is %s, a host that gives a glance has %i begun (a build that says false has no module of the glance’s own and begins none, whatever its host gives; one that says nothing has what its host gives)',
     async (built, begun) => {
       vi.stubGlobal('__AXT_GLANCE__', built)
       try {

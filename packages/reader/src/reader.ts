@@ -131,8 +131,8 @@ export interface Host {
   /** the glance's translations (prototype, glance/glance.ts): a cold open's first pages, their blocks of arXiv's text as units,
    *  translated by the host's server, never a third party asked from the browser. None: no glance: its own chunk is never
    *  asked and no translation is asked for it (what the main chunk gained for it runs and changes nothing drawn; the chunks
-   *  it shares with the layer are asked when the layer asks them). A host's build that defines `__AXT_GLANCE__` false is
-   *  made without its code altogether, whatever is given here */
+   *  it shares with the layer are asked when the layer asks them). A host's build that defines `__AXT_GLANCE__` false has
+   *  no module of the glance's own and begins none, whatever is given here */
   glance?(
     units: readonly Unit[],
     o: { paper: string; page: number; target: string; signal: AbortSignal },
@@ -282,10 +282,12 @@ const PAPER = /^((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))(?:v(\d+))
 const BAND_VARS = ['--axt-hl-color', '--axt-hl-mix'] as const
 /** how long a new reading place stands before its units are asked first (a scroll's pages passed over ask nothing) */
 const NEAR_MS = 150
-/** whether the host's build is made with the glance (prototype). A build that defines it false carries none of the glance's
- *  code: `glanceSoon` returns at its first line, and the bundler drops the rest of it, the import of the glance's chunk and
- *  what that chunk alone made a file of (the website built with its switch off asks the files of a build before the
- *  glance). A build that defines none (a host that takes the reader as it is, the tests) has the glance its host gives */
+/** whether the host's build is made with the glance (prototype). A build that defines it false has no module of the
+ *  glance's own: `glanceSoon` returns at its first line, and the bundler drops the rest of it, the import of the glance's
+ *  chunk and what that chunk alone made a file of (the website built with its switch off has the files of a build before
+ *  the glance, by their names, and a visit of it asks nothing for the glance). What the reader's other code gained for it
+ *  stays in such a build, runs, and draws nothing: the stack's cover rule with no owner, the session's flag never set.
+ *  A build that defines none (a host that takes the reader as it is, the tests) has the glance its host gives */
 declare const __AXT_GLANCE__: boolean | undefined
 /** the probe's crops cut for a detail canvas: how many, and the last one's page, ms, pixels and its sources' pixels (§11.8) */
 const detailProbe = (c: Composer | null): Record<string, number> => ({
