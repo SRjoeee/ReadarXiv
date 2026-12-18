@@ -747,19 +747,27 @@ describe('createController', () => {
     reload.mockRestore()
   })
 
+  // (and the card's button is there for it: a crash with no page to read ends what the session had promised to ask again by
+  // itself, the original's with the service's, while one over a page read leaves the original's promise as it stood)
   it('a retry loads the page again for a session that crashed with no page to read, and for no other: a failure that is no crash, or a crash over a page read, asks the session', async () => {
     const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
     const crash: SessionEvent = { type: 'fail', event: 'crashed', text: '' }
     const left: SessionEvent = { type: 'page', side: 'left', page: 1, pages: 4 }
-    const cases: [SessionEvent[], asked: number, reloaded: number][] = [
+    const lost: SessionEvent = { type: 'fail', event: 'fetch failed', text: '', kind: 'network', self: true }
+    const stopped: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'network', self: true }
+    const cases: [SessionEvent[], asked: number, reloaded: number, itself?: boolean][] = [
       [[crash], 0, 1],
       [[{ type: 'fail', event: 'service', text: '', kind: 'network' }], 1, 0],
       [[{ type: 'fail', event: 'fetch failed', text: '', kind: 'network' }], 1, 0],
       [[left, crash], 1, 0],
       [[crash, left], 1, 0],
       [[laid(1), crash], 1, 0],
+      [[crash, { type: 'fail', event: 'service', text: '', kind: 'network' }], 0, 1],
+      [[lost, stopped, crash], 0, 1],
+      [[left, lost, stopped, crash], 1, 0, true],
+      [[lost], 1, 0, true],
     ]
-    for (const [events, asked, reloaded] of cases) {
+    for (const [events, asked, reloaded, itself = false] of cases) {
       reload.mockClear()
       let host: SessionHost | null = null
       const session = fakeSession()
@@ -777,6 +785,7 @@ describe('createController', () => {
       await Promise.resolve()
       await Promise.resolve()
       expect([vi.mocked(session.retry).mock.calls.length, reload.mock.calls.length]).toEqual([asked, reloaded])
+      expect(Object.values(controller.getState().selfAsks).includes(true)).toBe(itself)
     }
     reload.mockRestore()
   })

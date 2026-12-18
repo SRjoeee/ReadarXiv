@@ -626,17 +626,25 @@ describe("the failure card's Retry", () => {
   }
   const reloads = () => vi.spyOn(location, 'reload').mockImplementation(() => undefined)
 
-  it('a reader that could not start: the page is loaded again', async () => {
+  // (the original read; or lost before the kit, refused by the network or answered 503: the session had promised to ask it
+  // again by itself, so the card had no button, and a reader that has ended asks nothing again)
+  it.each([
+    ['its original read', null],
+    ['its original lost to the network before', () => Promise.reject(new TypeError('offline'))],
+    ['its original answered 503 before', async () => new Response('', { status: 503 })],
+  ])('a reader that could not start, %s: the card has its Retry, and the page is loaded again', async (_, lost) => {
     const reload = reloads()
     refused = modern[1]
     const s = server(true)
-    const c = await chrome(hostOf(s))
+    const fetch: Host['fetch'] = (url, init) => (lost && url === ORIGINAL ? lost() : s.fetch(url, init))
+    const c = await chrome({ ...hostOf(s), fetch })
+    await act(async () => tick(lost ? 1300 : 10))
+    expect([c.controller.getState().failures.pdf !== null, c.button() !== null]).toEqual([lost !== null, false])
     await act(async () => {
-      await tick(10)
       release()
-      await tick(10)
+      await tick(125_000)
     })
-    expect([c.controller.getState().phase, c.button() !== null]).toEqual(['failed', true])
+    expect([c.controller.getState().phase, c.button() !== null, reload.mock.calls]).toEqual(['failed', true, []])
     await c.press()
     expect(reload).toHaveBeenCalledOnce()
     await c.unmount()
