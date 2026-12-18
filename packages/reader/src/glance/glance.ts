@@ -135,12 +135,14 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     if (!l) return null
     return (canvas, vp) => {
       if (vp.rotation % 360 || !canvas.width) return null
-      const el = document.createElement('div')
-      el.className = 'axt-over'
-      el.dataset.axtGlance = ''
-      el.style.zIndex = '1'
       const first = !l.bad
-      draw(el, l, n, canvas, vp, d)
+      const laid = l.page.members.filter((m) => m.state === 'laid')
+      l.bad ??= badOf(laid, l.blocks, canvas, vp)
+      // (a page its check leaves no block of has no glance: nothing made or put over it, no fade, nothing told of a
+      // translation to read; the check's word of it kept as of any page)
+      const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
+      if (!page.members.length) return null
+      const el = draw(page, l.blocks, canvas, vp, d)
       if (first) {
         // (its text and its formulas come in one fade, the first time its reader sees it; told a turn later: the stack is
         // putting it in place, and nothing of its own is to be asked from within that)
@@ -196,25 +198,27 @@ async function layPage(
   return !page.wait.faces.length && page.members.some((m) => m.state === 'laid') ? { page, blocks } : null
 }
 
-/** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
- *  its translation over it) and its formulas' crops on a canvas */
-function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps) {
+/** the glance of `page` (the laid page's blocks the self-check lets stand): each a group of one SVG (its original covered in
+ *  white, its translation over it) and its formulas' crops on a canvas */
+function draw(page: Page, blocks: Block[], canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps): HTMLElement {
+  const el = document.createElement('div')
+  el.className = 'axt-over'
+  el.dataset.axtGlance = ''
+  el.style.zIndex = '1'
   const [x0, y0, x1, y1] = vp.viewBox as R
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
-  const laid = l.page.members.filter((m) => m.state === 'laid')
-  l.bad ??= badOf(laid, l.blocks, canvas, vp)
-  const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
   const svg = svgOf(page, vp, d.served.faces, d.lang())
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')) {
     // (one white path of the block's covers, under its text: boxes drawn the same way round, so that their union is filled)
     const cover = document.createElementNS(svg.namespaceURI, 'path')
-    const boxes = coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block).filter(([a, b, c, e]) => c > a && e > b)
+    const boxes = coversOf(blocks[Number(g.dataset.axtOrd)] as Block).filter(([a, b, c, e]) => c > a && e > b)
     cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
     cover.setAttribute('fill', '#fff')
     g.prepend(cover)
   }
-  el.append(svg, cropsOf(n, page.members, canvas, vp))
+  el.append(svg, cropsOf(page.page, page.members, canvas, vp))
+  return el
 }
 
 /** what a block's translation is drawn over: each line's band down to the next line's (the leading between two lines is the

@@ -11,8 +11,8 @@ import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
 /** what the page's read gives: a block of one line, a unit; or, where the test says, a name alone (no unit); `inverted`: with
- *  an element whose ink is a box turned inside out (its right edge left of its left one) */
-const read = vi.hoisted(() => ({ name: false, inverted: false }))
+ *  an element whose ink is a box turned inside out (its right edge left of its left one); `second`: a second block under it */
+const read = vi.hoisted(() => ({ name: false, inverted: false, second: false }))
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: async () => ({
     blocks: [
@@ -23,6 +23,15 @@ vi.mock('../src/glance/read.ts', () => ({
         lines: [{ runs: [], x0: 72, x1: 300, base: 700, size: 10 }],
         els: read.inverted ? [['e1', { kind: 'other', ink: [[1, 200, 640, 100, 650, 645]] }]] : [],
       },
+      ...(read.second
+        ? [
+            {
+              unit: { id: 'u2', kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
+              lines: [{ runs: [], x0: 72, x1: 300, base: 400, size: 10 }],
+              els: [],
+            },
+          ]
+        : []),
     ],
     lines: [],
   }),
@@ -126,7 +135,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
 const settled = () => new Promise((f) => setTimeout(f))
 
 beforeEach(() => {
-  read.name = read.inverted = false
+  read.name = read.inverted = read.second = false
   FILE.getPage.mockClear()
   fades = []
   Element.prototype.animate = (() => ({ finished: new Promise<void>((f) => fades.push(f)) })) as never
@@ -281,38 +290,83 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
   })
 
-  it('leaves out a block its check takes out (its translation would stand over ink of the page that still shows), at its first drawing and at each one after, whatever the pixels then', async () => {
-    const p = pane()
-    // (the page all ink at first: every pixel read is dark)
-    let dark = true
+  /** the page all ink (every pixel read is dark) while `dark`; the reads of its pixels counted */
+  function inked() {
+    const page = { dark: true, reads: 0, restore: () => spy.mockRestore() }
     const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () =>
         ({
           drawImage() {},
-          getImageData: (_x: number, _y: number, w: number, h: number) => ({
-            data: new Uint8ClampedArray(w * h * 4).fill(dark ? 0 : 255),
-          }),
+          getImageData: (_x: number, _y: number, w: number, h: number) => {
+            page.reads++
+            return { data: new Uint8ClampedArray(w * h * 4).fill(page.dark ? 0 : 255) }
+          },
         }) as never,
     )
-    // (the translation laid a hundred points under its block's own line: over ink no cover of the block stands on)
-    const low: Lay = (part, rows) => {
-      const page = lay(part, rows)
-      return {
-        ...page,
-        members: page.members.map((m) => ({ ...m, lines: m.lines.map((l) => [600, l[1], l[2], l[3]]) })),
-      } as Page
-    }
-    glance(deps(p, { lay: Promise.resolve(low) }))
+    return page
+  }
+  /** the first block's translation laid a hundred points under its own line: over ink no cover of the block stands on; a
+   *  second block's (where the page has one) on its own line */
+  const low: Lay = (part, rows) => {
+    const page = lay(part, rows)
+    const [m] = page.members
+    return {
+      ...page,
+      members: [
+        { ...m, lines: m?.lines.map((l) => [600, l[1], l[2], l[3]]) },
+        ...(read.second
+          ? [{ ord: 1, state: 'laid', lines: [[400, 72, 300, [{ s: 'suite', face: '400 100px f', size: 10, x: 72 }]]] }]
+          : []),
+      ],
+    } as Page
+  }
+
+  it('leaves out a block its check takes out (its translation would stand over ink of the page that still shows), at its first drawing and at each one after, whatever the pixels then: the blocks that stand are drawn, read once', async () => {
+    read.second = true
+    const p = pane()
+    const page = inked()
+    const told: number[] = []
+    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
     expect(p.over(1)).toHaveLength(1)
-    expect(p.over(1)[0]?.textContent).toBe('')
-    dark = false
+    expect(p.over(1)[0]?.textContent).toBe('suite')
+    expect([told, fades.length]).toEqual([[1], 1])
+    const reads = page.reads
+    page.dark = false
     p.show(1, 'laid:1')
     p.show(1, 'original')
     expect(p.over(1)).toHaveLength(1)
-    expect(p.over(1)[0]?.textContent).toBe('')
-    spy.mockRestore()
+    expect(p.over(1)[0]?.textContent).toBe('suite')
+    expect(page.reads).toBe(reads)
+    page.restore()
+  })
+
+  it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after, its check not run again', async () => {
+    const p = pane()
+    const page = inked()
+    const told: number[] = []
+    const made = vi.spyOn(document, 'createElement')
+    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
+    p.show(1, 'left')
+    await settled()
+    expect(p.over(1)).toHaveLength(0)
+    expect(p.slot(1).querySelector('.axt-over, .axt-crops')).toBeNull()
+    expect([told, fades.length]).toEqual([[], 0])
+    expect(page.reads).toBeGreaterThan(0)
+    // (asked again, over other pixels: the check's word of the page kept, nothing made)
+    const reads = page.reads
+    page.dark = false
+    p.stack.refresh(1)
+    p.show(1, 'original')
+    await settled()
+    expect(p.over(1)).toHaveLength(0)
+    expect(page.reads).toBe(reads)
+    // (nothing of a glance made at either asking: no overlay, no canvas for its crops)
+    expect(made.mock.results.filter((r) => /axt-(over|crops)/.test((r.value as Element).className))).toEqual([])
+    expect([told, fades.length]).toEqual([[], 0])
+    made.mockRestore()
+    page.restore()
   })
 
   it('keeps its pages where the same file is opened again, and reads another file’s anew: no page of one file over another’s', async () => {
