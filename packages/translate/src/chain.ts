@@ -29,6 +29,7 @@ import { namedOf } from './names.ts'
 import { runsOf } from './runs.ts'
 import { sha256Hex } from './sha256.ts'
 import { wholeWordsOf } from './words.ts'
+import { writtenRow } from './written.ts'
 
 // ---------------------------------------------------------------- the fixed policy (DESIGN §8: the chain's and the breaker's)
 
@@ -848,13 +849,21 @@ export function chainOf(ports: Ports = {}): Chain {
   async function settle(u: UnitIn, i: number, c: Call): Promise<void> {
     let r: Result
     try {
-      // (a group that cuts a word, and the letters glued to an element's text, offered to none, words.ts: the
-      // one place it is decided, before any wire or reading)
-      const whole = wholeWordsOf(u)
-      const w = whole?.unit ?? u
-      const named = namedOf(w)
-      r = named ? named.back(await outcomeOf(named.unit, i, c)) : await outcomeOf(w, i, c)
-      if (whole) r = whole.back(r)
+      // (a babel name the paper writes itself: the target's word for it, asked of no translator, written.ts. Read of the
+      // unit as the host states it, before anything here rewrites it, as askedOf reads it (bundle.ts): its statement names
+      // the rule and the words, so no row stored before them is taken for it, no outcome of a statement a host holds a
+      // row for moves, and CHAIN_DIGEST stays)
+      const name = writtenRow(u, c.target)
+      if (name) r = { id: u.id, ok: true, content: name, by: 'self' }
+      else {
+        // (a group that cuts a word, and the letters glued to an element's text, offered to none, words.ts: the
+        // one place it is decided, before any wire or reading)
+        const whole = wholeWordsOf(u)
+        const w = whole?.unit ?? u
+        const named = namedOf(w)
+        r = named ? named.back(await outcomeOf(named.unit, i, c)) : await outcomeOf(w, i, c)
+        if (whole) r = whole.back(r)
+      }
     } catch {
       // (a fault of the chain's own: the unit is told unavailable, never a throw to the host, hard rule 3)
       r = { id: u.id, ok: false, why: { kind: 'unavailable' } }

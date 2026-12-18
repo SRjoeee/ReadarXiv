@@ -210,3 +210,6 @@ packages/translate/tests/chain-owned.test.ts 5  # 2026-11-12: Chinese replies of
 packages/translate/tests/names-wire.test.ts 14  # 2026-11-10: Chinese replies of the tags wire to a block's names line and to a variant's person element, and the pieces read back from them (lane name-terms)
 tests/scripts/rules.test.ts 1  # 2026-11-13: a test's Japanese name, the test input the rule ledger's tracked form must hold no byte of (it names a test by file and ordinal; lane r4-ledger)
 tests/e2e/reader-v2-export.mjs 4  # 2026-11-26: the Chinese labels the PDF download's checks find its menu rows, chips and capsule words by (lane pdf-export-build, UI.md S-R-09)
+packages/translate/tests/written-names.test.ts 11  # 2026-12-18: the Chinese, Japanese and Korean words a unit that is a babel name is answered by, and a Chinese reply of the scripted translator the other units get, the expectations of the chain's written names (branch proto/names-as-rows)
+packages/typeset/tests/unit/name-words.test.ts 3  # 2026-12-18: the Chinese words of three babel names by script, the expectations of the shared table's lookup by target (branch proto/names-as-rows)
+tests/protector/written-names.test.ts 1  # 2026-12-18: the Chinese words the HTML fixtures' title blocks are answered by, the test's expectation (branch proto/names-as-rows)

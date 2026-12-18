@@ -5,6 +5,7 @@
 import type { Piece as BundlePiece, Unit as BundleUnit } from '@readarxiv/format'
 import type { Piece, UnitIn } from './contract.ts'
 import { sha256Hex } from './sha256.ts'
+import { WRITTEN_DIGEST, writtenName } from './written.ts'
 
 /** the element a nested unit (a footnote set inside a paragraph) travels as in its parent: its mark, read as a note's mark
  *  (wire/text.ts standInOf: an annotation of the sentence before it, never part of a word), as the engine's locate types its
@@ -49,7 +50,8 @@ function pieceOf(p: BundlePiece): Piece {
  * element's `name` or `text`, a group's `must`, `stop` or `style`, the unit's `entry`) have two digests, and one statement
  * however its objects were built has one. A row names the statement it answered by it (format's `Row.asked`), and a host keeps
  * a row only for the statement it would send now: the extension's row key (src/providers/transport.ts) and our server's rows.
- * Nothing of the chain, the target or the paper enters. A field the contract adds is a type error here until it is written
+ * Nothing of the chain, the target or the paper enters; of the chain's own answers, one thing: a unit it answers as a babel
+ * name (written.ts) names that rule's digest after its fields. A field the contract adds is a type error here until it is written
  * (`unread`, an empty rest). The order is the one the stores' keys were made in before it: format's reader gives a piece's
  * fields in its schema's order and `unitInOf` keeps it, the HTML page's protector builds them so (core/protector/units.ts)
  */
@@ -57,9 +59,12 @@ export function askedOf(unit: UnitIn): string {
   const { id: _id, kind, content, sentences, strict, entry, ...unread } = unit
   const none: Record<string, never> = unread
   void none
-  return sha256Hex(
-    JSON.stringify([kind ?? null, content.map(statedOf), sentences === true, strict === true, entry === true]),
-  )
+  const stated: unknown[] = [kind ?? null, content.map(statedOf), sentences === true, strict === true, entry === true]
+  // (a unit the chain answers itself as a babel name, written.ts: its statement names that rule and the words too, so a
+  // row a translator made of it, or one made under another word, is no row of the statement sent now. Every other unit's
+  // digest is as it was)
+  if (writtenName(unit)) stated.push(WRITTEN_DIGEST)
+  return sha256Hex(JSON.stringify(stated))
 }
 
 /** a piece with its fields in the contract's order (JSON leaves out a field whose value is undefined, as one not stated) */

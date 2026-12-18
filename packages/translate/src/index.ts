@@ -84,6 +84,7 @@ export {
   type UnitIn,
   type Why,
 } from './contract.ts'
+export { WRITTEN_DIGEST, writtenName, writtenRow } from './written.ts'
 export { type ChromeApi, type ChromeOptions, type ChromeSession, chrome, chromeTarget } from './adapters/chrome.ts'
 export { type GoogleOptions, google, tagsWire } from './adapters/google.ts'
 export { type MicrosoftOptions, microsoft, microsoftServesTarget } from './adapters/microsoft.ts'
