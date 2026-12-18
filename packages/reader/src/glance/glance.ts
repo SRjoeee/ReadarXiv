@@ -7,10 +7,11 @@
 // another block's, or over ink of the page that still shows (a figure's words translated over its drawing), stays the
 // original's.
 //
-// A page's glance only ever gives way to its final page. The overlay is the slot's, not a drawing's: whatever the slot draws
-// under it meanwhile (the left's copy, the page's own view where the layer is refused or the page's lay failed, the same again
-// after the page went far and came back, at another zoom) it stands, and `stack.on('shown')` below is the one place it goes:
-// in the task the slot shows a page of the layer, fading out over it. A failure of any of it leaves arXiv's page, told nothing.
+// A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
+// the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
+// page in place under it or to arXiv's page where the layer leaves the page as it is, and comes back whole where that page
+// is taken back. This module reads and lays each page once a document, and draws it when the stack asks. A failure of any of
+// it leaves arXiv's page, told nothing.
 //
 // Every character of a glance is drawn in its own face from the first frame it is seen in, and no face of it changes while it
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
@@ -22,7 +23,7 @@
 // (`afterMs` null: refused for good): arXiv's page stays. Everything a glance does in time hangs on one signal (`gone`):
 // `dispose` gives up the ask on its way, and nothing of it is asked, laid or drawn from then on.
 import type { Row, Unit } from '@readarxiv/format'
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
@@ -35,18 +36,10 @@ const GLANCE_PAGES = 3
 const ASK_MS = 20_000
 /** a page whose ask failed with nothing said is asked again this long after (the server's own figure for a slot taken) */
 const AGAIN_MS = 1_000
-/** a glance's overlay coming over arXiv's page, or going over its final page: resolved once it has */
-const fade = (el: Element, from: number, to: number) =>
-  el.animate([{ opacity: from }, { opacity: to }], 240).finished.catch(() => {})
-
 /** the host's glance: the rows of the units it answers (a unit it answers none for stays the original's: one its server
  *  takes no more of in an ask). A throw is a failure: a refusal carries `afterMs`, when to ask again (the server's
  *  Retry-After) or null (never: an ask it will not take); any other throw is the network's */
-export type GlanceAsk = (
-  units: readonly Unit[],
-  page: number,
-  signal: AbortSignal,
-) => AsyncIterable<Row> | Promise<readonly Row[]>
+export type GlanceAsk = (units: readonly Unit[], page: number, signal: AbortSignal) => Promise<readonly Row[]>
 export interface GlanceDeps {
   /** the right pane's slots */
   stack: Stack
@@ -60,24 +53,22 @@ export interface GlanceDeps {
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
    *  page's never wait behind them) */
   wanted(): boolean
-  /** each page's moments and counts (the probe's) */
-  told?(n: number, what: Record<string, number>): void
+  /** a page's glance first drawn, once the stack has put it in place */
+  told?(n: number): void
 }
-type Laid1 = { page: Page; blocks: Block[] }
-/** a page's glance: its page laid (null: not yet, or nothing of it to draw) and its overlay once drawn */
-type Glance = { laid: Laid1 | null; el: HTMLElement | null }
+/** a page's glance: its page laid, and the blocks its self-check took out at its first drawing (none before it: every drawing
+ *  of it after shows the same blocks) */
+type Laid1 = { page: Page; blocks: Block[]; bad?: Set<number> }
 
-const SVG = 'http://www.w3.org/2000/svg'
 type R = [x0: number, y0: number, x1: number, y1: number]
-type Viewport = NonNullable<ReturnType<Stack['viewport']>>
 
 /** the glances of a visit, drawn as the right pane draws its first pages; `dispose` takes them all off (another target, the
  *  translation hidden, the reader closed) */
 export function glance(d: GlanceDeps): { dispose(): void } {
-  const pages = new Map<number, Glance>()
-  /** the pages whose slot has shown its final page: no glance of them from then on */
-  const final = new Set<number>()
-  const t0 = performance.now()
+  /** each page's glance (null: being read, or nothing of it to draw), of the document they were read from (its own
+   *  fingerprint: the same file opened again keeps them, another file's pages are read anew) */
+  let pages = new Map<number, Laid1 | null>()
+  let of = ''
   /** the glance's end: what its asks, its lays and its drawings hang on */
   const gone = new AbortController()
   const live = () => !gone.signal.aborted && d.wanted()
@@ -100,16 +91,11 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     try {
       for (let first = true; ; first = false) {
         if (!live()) throw new Error('glance: not wanted')
-        const ask = new AbortController()
-        const end = () => ask.abort()
-        gone.signal.addEventListener('abort', end)
-        const late = setTimeout(end, ASK_MS)
+        // (given up with the glance, or where no answer has come in ASK_MS)
+        const late = new AbortController()
+        const timer = setTimeout(() => late.abort(), ASK_MS)
         try {
-          const rows = new Map<string, Row>()
-          const got = d.ask(units, n, ask.signal)
-          if (Symbol.asyncIterator in got) for await (const r of got) rows.set(r.id, r)
-          else for (const r of await got) rows.set(r.id, r)
-          return rows
+          return new Map((await d.ask(units, n, AbortSignal.any([gone.signal, late.signal]))).map((r) => [r.id, r]))
         } catch (e) {
           // (a refusal with no time said is for good; a wait longer than an answer's is no time to ask again at either:
           // the final page comes first)
@@ -118,8 +104,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
           if (!first || !live() || after > ASK_MS) throw e
           await new Promise((f) => setTimeout(f, after))
         } finally {
-          clearTimeout(late)
-          gone.signal.removeEventListener('abort', end)
+          clearTimeout(timer)
         }
       }
     } finally {
@@ -127,65 +112,52 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       pass()
     }
   }
-  const pixels = (n: number) => d.stack.page(n)?.querySelector<HTMLCanvasElement>('.axt-slot-view canvas') ?? null
-  /** page n's glance drawn over its slot, once its page is laid and the slot holds the page's pixels */
-  async function show(n: number, g: Glance) {
-    const slot = d.stack.page(n)
-    const vp = d.stack.viewport(n)
-    const canvas = pixels(n)
-    if (gone.signal.aborted || !g.laid || g.el || final.has(n) || !slot || !vp || vp.rotation % 360 || !canvas?.width)
-      return
-    const el = document.createElement('div')
-    g.el = el
-    el.className = 'axt-over'
-    el.dataset.axtGlance = ''
-    el.style.zIndex = '1'
-    const t = performance.now()
-    const dropped = draw(el, g.laid, n, canvas, vp, d)
-    // (first in its slot: the sheet hides the translating marks that follow a glance)
-    slot.prepend(el)
-    const drawMs = Math.round(performance.now() - t)
-    // (told once the reader sees all of it: its text and its formulas come in one fade)
-    await fade(el, 0, 1)
-    d.told?.(n, { drawnAt: Math.round(performance.now() - t0), drawMs, dropped })
-  }
-  /** a page the right pane has drawn: one of the first read and laid, once, and shown at this drawing or the next after */
-  function drawn(n: number) {
-    const g = pages.get(n)
-    if (g) return void show(n, g)
+  /** page n's cover for the stack: the page read and laid once a document (the stack asked again when it is), then drawn at
+   *  each asking, over the pixels the slot holds then */
+  d.stack.coverOf = (n, drawn) => {
     const doc = d.doc()
-    if (n > GLANCE_PAGES || final.has(n) || !doc || !pixels(n) || !live()) return
-    const mine: Glance = { laid: null, el: null }
-    pages.set(n, mine)
-    void layPage(d, doc, n, rowsOf, live).then(
-      (l) => {
-        mine.laid = l
-        void show(n, mine)
-      },
-      () => {},
-    )
+    const id = doc?.fingerprints[0]
+    if (id && id !== of) {
+      pages = new Map()
+      of = id
+    }
+    if (!pages.has(n) && drawn && n <= GLANCE_PAGES && doc && live()) {
+      const mine = pages.set(n, null)
+      void layPage(d, doc, n, rowsOf, live).then(
+        (l) => {
+          mine.set(n, l)
+          d.stack.refresh(n)
+        },
+        () => {},
+      )
+    }
+    const l = pages.get(n)
+    if (!l) return null
+    return (canvas, vp) => {
+      if (vp.rotation % 360 || !canvas.width) return null
+      const el = document.createElement('div')
+      el.className = 'axt-over'
+      el.dataset.axtGlance = ''
+      el.style.zIndex = '1'
+      const first = !l.bad
+      draw(el, l, n, canvas, vp, d)
+      if (first) {
+        // (its text and its formulas come in one fade, the first time its reader sees it; told a turn later: the stack is
+        // putting it in place, and nothing of its own is to be asked from within that)
+        el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
+        queueMicrotask(() => d.told?.(n))
+      }
+      return el
+    }
   }
-  const offs = [
-    d.stack.on('drawn', ({ n }) => drawn(n)),
-    // The one place a glance goes: its slot shows a page of the layer, in place under it, and it fades out over that page
-    d.stack.on('shown', ({ n, key }) => {
-      if (!key.startsWith('laid:')) return
-      final.add(n)
-      const el = pages.get(n)?.el
-      // (its laid page and its drawing let go with it)
-      pages.delete(n)
-      if (el) void fade(el, 1, 0).then(() => el.remove())
-    }),
-  ]
   // (the pages the pane drew before the glance's code came, the one in view read first: its ask is the first)
-  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) drawn(n)
-  for (let n = 1; n <= GLANCE_PAGES; n++) drawn(n)
+  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) d.stack.refresh(n)
+  for (let n = 1; n <= GLANCE_PAGES; n++) d.stack.refresh(n)
   return {
     dispose() {
       gone.abort()
-      for (const off of offs) off()
-      for (const g of pages.values()) g.el?.remove()
-      pages.clear()
+      d.stack.coverOf = null
+      d.stack.refresh()
     },
   }
 }
@@ -225,30 +197,24 @@ async function layPage(
 }
 
 /** the laid page drawn into `el`: the blocks the self-check lets stand, each a group of one SVG (its original covered in white,
- *  its translation over it) and its formulas' crops on a canvas. The blocks taken out */
-function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, vp: Viewport, d: GlanceDeps): number {
+ *  its translation over it) and its formulas' crops on a canvas */
+function draw(el: HTMLElement, l: Laid1, n: number, canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps) {
   const [x0, y0, x1, y1] = vp.viewBox as R
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
   const laid = l.page.members.filter((m) => m.state === 'laid')
-  const bad = badOf(laid, l.blocks, canvas, vp)
-  const page = { ...l.page, members: laid.filter((m) => !bad.has(m.ord)) }
+  l.bad ??= badOf(laid, l.blocks, canvas, vp)
+  const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
   const svg = svgOf(page, vp, d.served.faces, d.lang())
-  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]'))
-    for (const [cx0, cy0, cx1, cy1] of coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block)) {
-      const r = document.createElementNS(SVG, 'rect')
-      for (const [k, v] of [
-        ['x', cx0 - x0],
-        ['y', y1 - cy1],
-        ['width', cx1 - cx0],
-        ['height', cy1 - cy0],
-      ] as const)
-        r.setAttribute(k, String(v))
-      r.setAttribute('fill', '#fff')
-      g.prepend(r)
-    }
+  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')) {
+    // (one white path of the block's covers, under its text: boxes drawn the same way round, so that their union is filled)
+    const cover = document.createElementNS(svg.namespaceURI, 'path')
+    const boxes = coversOf(l.blocks[Number(g.dataset.axtOrd)] as Block).filter(([a, b, c, e]) => c > a && e > b)
+    cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
+    cover.setAttribute('fill', '#fff')
+    g.prepend(cover)
+  }
   el.append(svg, cropsOf(n, page.members, canvas, vp))
-  return bad.size
 }
 
 /** what a block's translation is drawn over: each line's band down to the next line's (the leading between two lines is the
@@ -270,7 +236,7 @@ const coversOf = (b: Block): R[] =>
 /** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
  *  pixels: the final page's crops' class, so the sheet's (styles.ts `axt-crops`: over the page darkening it, and on dimmed
  *  pages inverted with the page and lightening it; a blend of its own here left a dimmed page's formulas unseen) */
-function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: Viewport): HTMLCanvasElement {
+function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageViewport): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = src.width
   c.height = src.height
@@ -300,7 +266,7 @@ const SHOWN_MAX = 13.3
  *  would stand over another block's (the one of fewer characters goes), or over the page's ink where no block that stays covers
  *  it (the original showing through, a figure's drawing under its label). A block that goes uncovers its original, so the
  *  blocks that stay are read again until none goes: no translation is left over ink that shows */
-function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: Viewport): Set<number> {
+function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
   const bad = new Set<number>()
   const cx = canvas.getContext('2d', { willReadFrequently: true })
   if (!cx) return bad

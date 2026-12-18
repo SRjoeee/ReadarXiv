@@ -133,7 +133,7 @@ export interface Host {
   glance?(
     units: readonly Unit[],
     o: { paper: string; page: number; target: string; signal: AbortSignal },
-  ): AsyncIterable<Result> | Promise<readonly Result[]>
+  ): Promise<readonly Result[]>
   /** the page's history, the reader's jumps' to add to (session/window-history.ts `windowHistory`: PDF-READER §11.9 "The way
    *  back"); none: the jumps are the reader's alone (the capsule and a scroll back go back, the browser's Back does not) */
   history?: HostHistory
@@ -228,6 +228,8 @@ export interface ReaderState {
     outline: readonly OutlineEntry[]
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
+    /** the visit's glance has drawn a page (glance/glance.ts): a translation to read is on the right before any page is laid */
+    glance?: boolean
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -575,10 +577,10 @@ export function openReader(
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
-          told: (n, w) => {
-            rt.input({ i: 'panes.glanced', on: true })
+          told: (n) => {
+            // (nothing told of a glance since taken off)
+            if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: true })
             mark(`glance${n}`)
-            for (const [k, v] of Object.entries(w)) moments[`glance${n}.${k}`] = v
           },
         })
       })
@@ -1758,6 +1760,7 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
+        glance: !!s.panes.glanced,
       },
       reconnecting: wait.reconnecting,
       network: wait.network,

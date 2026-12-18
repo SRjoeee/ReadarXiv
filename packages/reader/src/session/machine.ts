@@ -249,8 +249,9 @@ export interface State {
   /** the paper's title once known ('' until then): the PDF's, else the abstract page's; never put back */
   title: string
   html: HtmlRegion
-  /** `glanced`: a glance stands on the right pane (glance/glance.ts): a translation is on screen, so no hold takes the pane
-   *  away under it */
+  /** `glanced`: the visit's glance has drawn a page and is not taken off (glance/glance.ts; taken off by the reader alone:
+   *  another target, the translation hidden, the close). Its pages are their slots' covers (stack.ts `coverOf`), which stand
+   *  wherever no page of the layer is in place: a translation is on screen, so no hold takes the pane away under it */
   panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }
   closed: boolean
   crashed: boolean

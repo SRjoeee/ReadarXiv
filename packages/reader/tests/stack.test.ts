@@ -500,3 +500,326 @@ describe("a drawing in the scheduler's turn for a slot's content (a link preview
     expect(ran).toEqual(['a'])
   })
 })
+
+describe("a slot's cover (Stack.coverOf): what its owner lays over the original's page before a layer's page takes its place", () => {
+  let stack: Stack
+  /** what each page shows; the left's canvases (a page it has drawn); the frames asked of the clock */
+  let content: (n: number) => PageContent
+  let left: Map<number, HTMLCanvasElement>
+  let frames: (() => void)[]
+  /** the owner: the pages it has a cover for, each asking of it, each cover it made */
+  let has: Set<number>
+  let asked: [n: number, drawn: boolean][]
+  let made: HTMLElement[]
+  /** the fades begun (`kf`: the keyframes as given), each ended or given up when the test or the stack says */
+  type Fade = { el: Element; kf: unknown; live: boolean; onfinish: (() => void) | null; end(): void; cancel(): void }
+  let fades: Fade[]
+  const leftOf = (): PageContent => ({ kind: 'left', key: 'left', fallback: view('original') as never })
+  const coverOf = (n: number) => stack.page(n)?.querySelector<HTMLElement>(':scope > [data-cover]') ?? null
+  const drawAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      const busy = PageView.all.filter((v) => v.task)
+      if (!busy.length) return
+      for (const v of busy) v.task?.done(true)
+    }
+  }
+  const frame = () => {
+    for (const f of frames.splice(0)) f()
+  }
+  /** the near window told: the pages in it */
+  const near = (...ns: number[]) =>
+    (Observer.all[0] as Observer).cb(
+      [1, 2].map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: ns.includes(n) })),
+    )
+  /** the left's page n drawn: its canvas there, told */
+  const leftDraws = (n: number) => {
+    left.set(n, Object.assign(document.createElement('canvas'), { width: 10, height: 10 }))
+    stack.leftDrawn(n, true)
+    frame()
+  }
+  beforeEach(async () => {
+    PageView.all = []
+    Observer.all = []
+    vi.stubGlobal('IntersectionObserver', Observer)
+    fades = []
+    Element.prototype.animate = function (this: Element, kf: unknown) {
+      const fade: Fade = {
+        el: this,
+        kf,
+        live: true,
+        onfinish: null,
+        // (an animation given up never finishes)
+        end() {
+          if (!fade.live) return
+          fade.live = false
+          fade.onfinish?.()
+        },
+        cancel() {
+          fade.live = false
+        },
+      }
+      fades.push(fade)
+      return fade
+    } as never
+    const scroller = document.createElement('div')
+    document.body.append(scroller)
+    const clock = handClock()
+    frames = []
+    clock.frame = (f) => frames.push(f as () => void)
+    left = new Map()
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock,
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 0,
+      left: { canvas: (n) => left.get(n) ?? null, box: () => null, drawing: () => null, holds: () => true },
+    })
+    content = leftOf
+    stack.contentOf = (n) => content(n)
+    has = new Set([1])
+    asked = []
+    made = []
+    stack.coverOf = (n, drawn) => {
+      asked.push([n, drawn])
+      return !has.has(n)
+        ? null
+        : () => {
+            const el = document.createElement('div')
+            el.dataset.cover = String(made.push(el))
+            return el
+          }
+    }
+    await stack.layout(doc as never, 1)
+    near(1)
+    await settle()
+  })
+  afterEach(() => {
+    stack.dispose()
+    vi.unstubAllGlobals()
+  })
+
+  it("is made in the task the page's pixels are in the slot, first in it, and not before: its owner asked with whether they are", async () => {
+    // (the left's page not drawn yet: the slot shows its drawing to come)
+    expect(stack.showing(1)).toBe('left')
+    expect(asked).toEqual([[1, false]])
+    expect(coverOf(1)).toBeNull()
+    leftDraws(1)
+    expect(asked.at(-1)).toEqual([1, true])
+    expect(coverOf(1)).toBe(made[0])
+    expect(stack.page(1)?.firstElementChild).toBe(made[0])
+    // (a page its owner has none for: asked, none made)
+    near(1, 2)
+    leftDraws(2)
+    expect(asked.at(-1)).toEqual([2, true])
+    expect(coverOf(2)).toBeNull()
+    expect(fades).toEqual([])
+    // (a page's word asked again is that page's alone)
+    asked.length = 0
+    stack.refresh(2)
+    expect(asked).toEqual([[2, true]])
+  })
+
+  it("is not made over a page's own view still being drawn (the left's drawing failed, or the page drawn again at another scale): its owner asked with no pixels, the cover made in the task the view is drawn", async () => {
+    has.clear()
+    leftDraws(1)
+    stack.leftDrawn(1, false)
+    content = () => view('original')
+    await settle()
+    // (the page's own view on its way: the slot still shows the left's copy, which is pixels)
+    has.add(1)
+    stack.refresh(1)
+    expect(stack.showing(1)).toBe('left')
+    expect(coverOf(1)).toBe(made[0])
+    await drawAll()
+    expect(stack.showing(1)).toBe('original')
+    // (given up by its owner, then the page drawn again at another scale: no pixels until that drawing ends)
+    has.clear()
+    stack.refresh(1)
+    expect(coverOf(1)).toBeNull()
+    stack.setScale(2)
+    await settle()
+    has.add(1)
+    stack.refresh(1)
+    expect(asked.at(-1)).toEqual([1, false])
+    expect(coverOf(1)).toBeNull()
+    await drawAll()
+    expect(asked.at(-1)).toEqual([1, true])
+    expect(coverOf(1)).toBe(made[1])
+  })
+
+  it("stands whatever draws the original under it: the page's own view where the left's drawing failed, the same at another scale, its owner's word asked again", async () => {
+    leftDraws(1)
+    stack.leftDrawn(1, false)
+    await drawAll()
+    expect(stack.showing(1)).toBe('original')
+    stack.setScale(2)
+    await drawAll()
+    stack.refresh()
+    stack.refresh(1)
+    expect(coverOf(1)).toBe(made[0])
+    expect(made).toHaveLength(1)
+    expect(fades).toEqual([])
+  })
+
+  it('goes out, fading, only over the laid page put in place under it, whole until then, and is gone once it has faded: one fade whatever commits come meanwhile', async () => {
+    leftDraws(1)
+    content = () => laid('laid:1')
+    stack.refresh(1)
+    // (the laid page asked, its drawing on its way: the cover stands whole over arXiv's page)
+    expect(stack.showing(1)).toBe('left')
+    expect(fades).toEqual([])
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:1')
+    expect(fades).toHaveLength(1)
+    expect(coverOf(1)).toBe(made[0])
+    content = () => laid('laid:2')
+    stack.refresh(1)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:2')
+    expect(fades).toHaveLength(1)
+    fades[0]?.end()
+    await settle()
+    expect(coverOf(1)).toBeNull()
+    // (nothing of it over a laid page from then on)
+    stack.refresh(1)
+    expect(coverOf(1)).toBeNull()
+    expect(made).toHaveLength(1)
+  })
+
+  it('fades to nothing from where it stands, one keyframe with no start of its own: a fade of its owner still coming in is left running under it, no step up in the task its page comes', async () => {
+    leftDraws(1)
+    const el = made[0] as HTMLElement
+    el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
+    content = () => laid('laid:1')
+    stack.refresh(1)
+    await drawAll()
+    expect(fades.map((f) => [f.kf, f.live])).toEqual([
+      [[{ opacity: 0 }, { opacity: 1 }], true],
+      [{ opacity: 0 }, true],
+    ])
+    // (its end is the cover's: nothing of it left, whatever of its owner's was still running)
+    fades[1]?.end()
+    expect(coverOf(1)).toBeNull()
+  })
+
+  it('stands whole again where the page that took its place is taken back while it fades, and is made again at once where it had gone', async () => {
+    leftDraws(1)
+    content = () => laid('laid:1')
+    stack.refresh(1)
+    await drawAll()
+    expect(fades).toHaveLength(1)
+    // (the laid page taken back: arXiv's page in the slot again, in the same task)
+    content = leftOf
+    stack.refresh(1)
+    expect(stack.showing(1)).toBe('left')
+    expect(fades[0]?.live).toBe(false)
+    await settle()
+    expect(coverOf(1)).toBe(made[0])
+    expect(made).toHaveLength(1)
+    // (laid again, faded out, gone; taken back after that: made anew in the task arXiv's page is back)
+    content = () => laid('laid:2')
+    stack.refresh(1)
+    await drawAll()
+    fades.at(-1)?.end()
+    await settle()
+    expect(coverOf(1)).toBeNull()
+    content = leftOf
+    stack.refresh(1)
+    expect(coverOf(1)).toBe(made[1])
+    expect(made).toHaveLength(2)
+  })
+
+  it('leaves a cover made since alone where the fade of one gone with its drawing ends late: a fade ends its own cover only', async () => {
+    leftDraws(1)
+    content = () => laid('laid:1')
+    stack.refresh(1)
+    await drawAll()
+    expect(fades).toHaveLength(1)
+    // (the page far while its cover fades, then back with arXiv's page in its slot: a cover made anew)
+    near()
+    expect(coverOf(1)).toBeNull()
+    content = leftOf
+    near(1)
+    expect(coverOf(1)).toBe(made[1])
+    fades[0]?.end()
+    expect(coverOf(1)).toBe(made[1])
+  })
+
+  it("fades out over arXiv's page where its owner says the page is its last word, drawn anew or the one shown; back where that word is taken back", async () => {
+    leftDraws(1)
+    const last = { ...view('original'), last: true } as PageContent
+    content = () => last
+    stack.refresh(1)
+    expect(fades).toEqual([])
+    await drawAll()
+    expect(stack.showing(1)).toBe('original')
+    expect(fades).toHaveLength(1)
+    // (the word taken back while it fades: whole again over the same drawing)
+    content = () => view('original')
+    stack.refresh(1)
+    expect(fades[0]?.live).toBe(false)
+    expect(coverOf(1)).toBe(made[0])
+    // (said of the drawing shown: no drawing anew, the fade begun at the word)
+    content = () => ({ ...view('original'), last: true }) as PageContent
+    stack.refresh(1)
+    expect(PageView.all.filter((v) => v.task)).toEqual([])
+    expect(fades).toHaveLength(2)
+    fades[1]?.end()
+    await settle()
+    expect(coverOf(1)).toBeNull()
+  })
+
+  it("goes at once with the slot's drawing where the page is far, and is made again in the task the page's pixels are back in the slot: never over a slot with no page under it", async () => {
+    leftDraws(1)
+    near()
+    expect(stack.showing(1)).toBeNull()
+    expect(coverOf(1)).toBeNull()
+    expect(fades).toEqual([])
+    // (back near while the left has let its drawing of the page go: the slot waits for it, no cover over it)
+    left.delete(1)
+    near(1)
+    expect(stack.showing(1)).toBe('left')
+    expect(coverOf(1)).toBeNull()
+    leftDraws(1)
+    expect(coverOf(1)).toBe(made[1])
+    // (and at once where the left still holds its drawing)
+    near()
+    near(1)
+    expect(coverOf(1)).toBe(made[2])
+  })
+
+  it('goes at once where its owner names none any more, and where the document is let go', async () => {
+    leftDraws(1)
+    has.clear()
+    stack.refresh(1)
+    expect(coverOf(1)).toBeNull()
+    has.add(1)
+    stack.refresh(1)
+    expect(coverOf(1)).toBe(made[1])
+    stack.coverOf = null
+    stack.refresh()
+    expect(coverOf(1)).toBeNull()
+    stack.coverOf = () => () => document.createElement('p')
+    stack.refresh(1)
+    expect(stack.page(1)?.firstElementChild?.tagName).toBe('P')
+    // (the skeleton put in its slot at its owner's word: at once, never a fade over no page)
+    content = () => ({ kind: 'skeleton', key: 'skeleton' })
+    stack.refresh(1)
+    expect(stack.showing(1)).toBe('skeleton')
+    expect(stack.page(1)?.querySelector('p')).toBeNull()
+    expect(fades).toEqual([])
+    content = leftOf
+    stack.refresh(1)
+    expect(stack.page(1)?.firstElementChild?.tagName).toBe('P')
+    // (the document let go: the skeleton in its slot)
+    content = () => ({ kind: 'skeleton', key: 'skeleton' })
+    stack.blank()
+    expect(stack.showing(1)).toBe('skeleton')
+    expect(stack.page(1)?.querySelector('p')).toBeNull()
+    expect(fades).toEqual([])
+  })
+})
