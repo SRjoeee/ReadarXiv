@@ -550,9 +550,16 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       const led: { m: Placed; lead: Lead } | null = ld?.word ? ledBy(ld.name, m, ld.word, paper.designs) : null
       const mm = led ? led.m : ld ? keptBefore(ld.name, m) : m
       if (ld) {
-        setAs.set(m.ord, mm)
         if (led) boundTo.set(ld.name.ord, m.ord)
         else if (ld.word) state.set(ld.name.ord, 'name')
+        // (after a name kept, a label the add-on folded into the member's text's group (LABEL_KEPT) would go off with that
+        // text and nothing draw it: the member stays the original's whole, the one case a name kept is not followed by its
+        // member laid)
+        if (!led && m.label && (m.fixed ?? 0) & LABEL_KEPT) {
+          state.set(m.ord, 'name')
+          continue
+        }
+        setAs.set(m.ord, mm)
       }
       const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT)
       // (its paragraph points cut into its row where a sentence start pairs with them, Placed.paras: unit/breaks.ts paraPieces;

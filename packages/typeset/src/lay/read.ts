@@ -468,10 +468,12 @@ function readingsOf(
 
 /** whether a named label's parts hold its every glyph, the name first: from its ink's start to its end (its own 1/100 grid),
  *  and none of its glyphs between them in no part (Label.unheld, the engine's count: a bracket before its name, a note it holds
- *  whole). Only such a label is drawn anew from its parts */
-function partsHold(lb: NonNullable<Placed['label']>): boolean {
-  if (!lb.name || lb.unheld) return false
-  return lb.name[1][1] <= lb.ink[1] + 0.01 && (lb.punct ?? lb.num ?? lb.name)[1][3] >= lb.ink[3] - 0.01
+ *  whole). Only such a label is drawn anew from its parts. `named` false: a label of no name too, its first part first (a
+ *  name's joint, a number or a mark alone: lay/lead.ts) */
+export function partsHold(lb: NonNullable<Placed['label']>, named = true): boolean {
+  const first = lb.name ?? (named ? undefined : (lb.num ?? lb.punct))
+  if (!first || lb.unheld) return false
+  return first[1][1] <= lb.ink[1] + 0.01 && (lb.punct ?? lb.num ?? first)[1][3] >= lb.ink[3] - 0.01
 }
 /** the label as U.label reads it: its parts (Label.name, num, punct) each one glyph of its ink, in its style */
 function labelOf(m: Placed, designs: PaperReading['designs']): UnitLabel | undefined {
