@@ -2,11 +2,14 @@
 // rows name theirs by), and no key a reader's store holds moves for it: over every unit this extension sends (the HTML page's
 // every fixture block on both wires, the PDF reader's units as format's reader gives them and `unitInOf` projects them, the
 // old PDF reader's texts read back as units), the digest equals the key's hash as it was made before it,
-// `sha256(JSON.stringify([kind or null, content, sentences, strict, entry]))` over the unit as it reached the background
+// `sha256(JSON.stringify([kind or null, content, sentences, strict, entry]))` over the unit as it reached the background.
+// But two, each a statement that changed: a unit that is a babel name the paper writes itself, whose statement names the
+// rule that answers it (the package's written.ts: its row a translator made is asked again, of the chain itself); and the
+// HTML page's headings, which now state that they are headings (pipeline/units.ts), the kind that rule reads
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { read } from '@readarxiv/format'
-import { askedOf, sha256Hex, type UnitIn, unitInOf } from '@readarxiv/translate'
+import { askedOf, sha256Hex, type UnitIn, unitInOf, writtenName } from '@readarxiv/translate'
 import { describe, expect, it } from 'vitest'
 import { extract } from '@/core/extractor'
 import type { Segment } from '@/core/pipeline/batches'
@@ -41,7 +44,15 @@ describe("the extension's row key: the package's digest of a unit's statement, e
           }
         }
         expect(all.length).toBeGreaterThan(0)
-        expect(moved(all)).toEqual([])
+        // (the headings' keys move, each once: their statement names their kind, which it did not before, and a heading
+        // that is a babel name names the rule too; no other block states a kind, and no other block's key moves)
+        const headings = all.filter(u => u.kind === 'heading')
+        expect(all.filter(u => u.kind !== undefined && u.kind !== 'heading')).toEqual([])
+        for (const u of headings) {
+          const { kind: _kind, ...before } = u
+          expect(askedOf(u)).not.toBe(keyBefore(before))
+        }
+        expect(all.filter(u => u.kind === undefined && askedOf(u) !== keyBefore(u))).toEqual([])
       })
     }
   }
@@ -55,7 +66,10 @@ describe("the extension's row key: the package's digest of a unit's statement, e
     }
     expect(all.length).toBeGreaterThan(20)
     expect(all.some(u => u.content.some(p => p.t === 'el'))).toBe(true)
-    expect(moved(all)).toEqual([])
+    // (the units that are written names move, and no other)
+    const names = all.filter(u => writtenName(u))
+    expect(moved(all)).toEqual(names.map(u => u.id))
+    expect(names.map(u => `${u.kind}:${u.content.map(p => (p.t === 'text' ? p.s : '')).join('')}`)).toEqual(['heading:References'])
   })
 
   it("the old PDF reader's texts read back as units (session/translate.mjs), elements and pairs with them", () => {

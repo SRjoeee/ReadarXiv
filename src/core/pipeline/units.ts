@@ -44,5 +44,9 @@ export function unitOfSegment(segment: Segment, format: WireFormat): WireUnit & 
       ...(node && !isNumberingLabel(node) ? { reads: visibleTextOf(node) } : {}),
     }
   }
-  return { ...unitOfWire(segment.id, segment.text, format, { elementOf, sentences: !whole, strict: true }), whole }
+  // (a heading states that it is one, the contract's `kind`: the chain answers one that is a babel name, an own "Abstract",
+  // a "References", by the target's word for it and asks no translator (the package's written.ts). No other block states a
+  // kind: every other unit's statement, and so its row's key, is as it was)
+  const kind = segment.block.kind === 'text' && segment.block.unit === 'title' ? { kind: 'heading' } : {}
+  return { ...unitOfWire(segment.id, segment.text, format, { elementOf, sentences: !whole, strict: true, ...kind }), whole }
 }
