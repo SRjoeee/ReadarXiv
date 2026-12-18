@@ -1781,6 +1781,7 @@ export function openReader(
         rows: s.rows.s,
         live: rt.live.size,
         held: held.length,
+        listening: listeners.size,
         inputs: rt.counts.inputs,
         dropped: rt.counts.dropped,
         workers: kit?.workers ?? 0,
