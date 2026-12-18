@@ -69,6 +69,35 @@ describe('a name a paper writes itself is stated as the name in its part', () =>
     expect(got.asked).toEqual(['heading', 'para'])
     expect(got.head.names).toEqual([[got.members[0]!.ord, 'abstract']])
   })
+  it('a line whose commands beside the word set nothing: a page break, an anchor, a label, a group of the paper’s own', () => {
+    // (2611.23651v2 p11: `\\clearpage \\phantomsection \\label{…} \\eyebrow{REFERENCES}`. The anchor is a macro TeX sets no text
+    // for, the label an element its source states silent)
+    const got = bundled(
+      [
+        unitOf(
+          'para',
+          [
+            { t: 'el', id: '0', kind: 'other', src: '\\clearpage' },
+            { t: 'el', id: '2', kind: 'macro', src: '\\phantomsection' },
+            { t: 'el', id: '3', kind: 'other', src: '\\label{references-full}', silent: 1 },
+            { t: 'span', id: '5', style: 'other', open: '\\eyebrow{', close: '}', content: [text('REFERENCES')] },
+          ],
+          {
+            classes: [
+              ['0', { cls: 'zero', cmd: 'clearpage' }],
+              ['2', { cls: 'umacro', cmd: 'phantomsection', text: '' }],
+              ['3', { cls: 'other' }],
+            ],
+            spans: [['5', { cmd: 'eyebrow' }]],
+          },
+        ),
+      ],
+      ['REFERENCES'],
+      [[0]],
+    )
+    expect(got.members[0]).toMatchObject({ kind: 'name', text: { name: 'ref', caps: 1 }, plain: 'REFERENCES' })
+    expect(got.asked).toEqual([])
+  })
   it('a contents line and a running head of a name, each under its own kind’s reading option', () => {
     const got = each([
       unitOf('inkcontents', 'References'),
