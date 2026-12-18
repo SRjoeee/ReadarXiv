@@ -10,18 +10,21 @@
 // A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
 // the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
 // page in place under it or to arXiv's page where the layer leaves the page as it is, and comes back whole where that page
-// is taken back. This module reads and lays each page once a document, and draws it when the stack asks. A failure of any of
-// it leaves arXiv's page, told nothing.
+// is taken back. This module reads and lays each page once an opening of the original (a page of the original opened again
+// is read again from that opening's own text), and draws it when the stack asks. A failure of any of it leaves arXiv's page,
+// told nothing.
 //
 // Every character of a glance is drawn in its own face from the first frame it is seen in, and no face of it changes while it
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
-// A reader has one ask of its glance on its way at a time, the page in view's first, then the pages in their order. A page
+// A reader has one ask of its glance on its way at a time: of the pages read and waiting for their turn, the one in view
+// first, then the others in their order (no ask on its way is given up for a page in view read after it left). A page
 // refused is asked once more at the time the host says (a refusal's `afterMs`), one whose ask failed with nothing said (the
 // network's failure, no answer in ASK_MS) a second later; given up if that fails too, or where the host says no time at all
 // (`afterMs` null: refused for good): arXiv's page stays. Everything a glance does in time hangs on one signal (`gone`):
-// `dispose` gives up the ask on its way, and nothing of it is asked, laid or drawn from then on.
+// `dispose` gives up the ask on its way and ends the wait to ask again, no clock of it left, and nothing of it is asked,
+// laid or drawn from then on.
 import type { Row, Unit } from '@readarxiv/format'
 import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -164,15 +167,17 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       if (!page.members.length) return null
       const el = draw(page, l.blocks, canvas, vp, d)
       if (first) {
-        // (its text and its formulas come in one fade, the first time its reader sees it; told a turn later: the stack is
-        // putting it in place, and nothing of its own is to be asked from within that)
+        // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
+        // original, with something of it to draw. Told a turn later: the stack is putting it in place, and nothing of its
+        // own is to be asked from within that)
         el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
         queueMicrotask(() => d.told?.(n))
       }
       return el
     }
   }
-  // (the pages the pane drew before the glance's code came, the one in view read first: its ask is the first)
+  // (the pages the pane drew before the glance's code came, the one in view read first: its ask is the first where its
+  // read is the first to end)
   for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) d.stack.refresh(n)
   for (let n = 1; n <= GLANCE_PAGES; n++) d.stack.refresh(n)
   return {
@@ -288,13 +293,14 @@ function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageVie
 
 const meet = (a: R, b: R) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-/** the page's dark pixels a line may stand over, at most: 13 square points (the third sample's bound) */
+/** the page's dark pixels a line may stand over, at most, in square points (the third sample's bound) */
 const SHOWN_MAX = 13.3
 
 /** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block whose line
  *  would stand over another block's (the one of fewer characters goes), or over the page's ink where no block that stays covers
  *  it (the original showing through, a figure's drawing under its label). A block that goes uncovers its original, so the
- *  blocks that stay are read again until none goes: no translation is left over ink that shows */
+ *  blocks that stay are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by
+ *  the pixels of its band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
 function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
   const bad = new Set<number>()
   const cx = canvas.getContext('2d', { willReadFrequently: true })

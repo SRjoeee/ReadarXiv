@@ -133,7 +133,7 @@ const STOP = new Set(
 )
 /** a formula's run goes on through what stands between two of its parts: digits, operators, brackets, blanks */
 const BETWEEN = /^[\s0-9()[\]=+\-−,.<>|/^_]*$/
-type Ctx = { body: number; page: number; frontTop: number; frontBottom: number; top: number }
+type Ctx = { body: number; page: number; frontTop: number; frontBottom: number }
 /** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
  *  the three a class sets as a label or a paragraph's lead and never as a heading of its own (Figure, Table, Proof) */
 const NAMES = new Map(
@@ -179,7 +179,7 @@ function contextOf(blocks: L[][], page: number): Ctx {
       (r) => Math.round(r.size * 2) / 2,
     ) ?? 10
   const top = Math.max(0, ...lines.map((l) => l.base))
-  const c: Ctx = { body, page, frontTop: -1, frontBottom: -1, top }
+  const c: Ctx = { body, page, frontTop: -1, frontBottom: -1 }
   if (page !== 1) return c
   const upper = blocks.filter((b) => (b[0] as L).base > 0.55 * top && letters(textOf(b)) >= 8)
   const title = upper.sort((p, q) => (q[0] as L).size - (p[0] as L).size || (q[0] as L).base - (p[0] as L).base)[0]
