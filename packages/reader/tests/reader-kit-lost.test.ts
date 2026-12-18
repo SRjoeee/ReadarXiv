@@ -31,7 +31,14 @@ class PDFWorker {
 class TextLayerBuilder {
   cancel() {}
 }
-const calls = { pane: vi.fn(), zoom: vi.fn(), doc: vi.fn(), worker: vi.fn(), end: vi.fn() }
+const calls = {
+  pane: vi.fn(),
+  zoom: vi.fn(),
+  doc: vi.fn(),
+  worker: vi.fn(),
+  end: vi.fn(),
+  write: vi.fn(async () => {}),
+}
 /** the modules asked, in order; the console's error lines; the rejections nothing handled */
 const modules: string[] = []
 const errors: unknown[][] = []
@@ -246,7 +253,7 @@ const prefs = { ...DEFAULTS, display: 'bilingual' as const, target: 'de' }
 const hostOf = (s: Server, translate?: Host['translate'], original: Host['original'] = () => ORIGINAL): Host => ({
   fetch: s.fetch,
   original,
-  prefs: { read: async () => prefs, write: async () => {}, watch: () => () => {} },
+  prefs: { read: async () => prefs, write: calls.write, watch: () => () => {} },
   ...(translate ? { translate } : {}),
 })
 /** a reader opened over `s`, a command given at once (the panes' own: held until they are there) */
@@ -269,15 +276,15 @@ async function open(pair: Build, s: Server, translate?: Host['translate']) {
   r.subscribe(() => void told.push({ crashed: r.state().crashed, asks: s.paths.length }))
   return { root, r, told }
 }
-/** nothing is left of a reader that ended: no ask under way, no stream read, no timer, nothing made of PDF.js, its root as
- *  the host gave it, and a command does nothing */
+/** nothing is left of a reader that ended: no ask under way, no stream read, no timer, no command held, nothing made of
+ *  PDF.js, its root as the host gave it, and a command does nothing */
 function nothingLeft(r: Reader, root: HTMLElement, s: Server) {
   r.do({ do: 'zoomBy', factor: 2 })
   r.do({ do: 'retry' })
   expect(s.unanswered.every((signal) => signal?.aborted)).toBe(true)
   expect(s.streams.every((stream) => stream.cancelled)).toBe(true)
   for (const f of [calls.pane, calls.doc, calls.worker, calls.zoom]) expect(f).not.toHaveBeenCalled()
-  expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0 })
+  expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, held: 0 })
   expect(vi.getTimerCount()).toBe(0)
   expect([root.childElementCount, root.className]).toEqual([0, ''])
 }
@@ -378,6 +385,21 @@ it("the extension's host keeps its reader (the chrome's session and controller):
   dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }))
 })
 
+it('what its host does on hearing finds a closed reader: a command given in the telling writes nothing, asks nothing', async () => {
+  refused = modern[1]
+  const s = server(true)
+  const { r } = await open(modern, s)
+  r.subscribe(() => {
+    if (r.state().crashed) r.do({ do: 'set', prefs: { target: 'fr' } })
+  })
+  await tick(10)
+  const asks = s.paths.length
+  release()
+  await tick(125_000)
+  expect(calls.write).not.toHaveBeenCalled()
+  expect(s.paths).toHaveLength(asks)
+})
+
 it("our server's answer between the failure and any timer: nothing is asked of it (no window before the telling)", async () => {
   refused = modern[1]
   const s = server(true)
@@ -467,7 +489,7 @@ describe('a kit that loads: as before', () => {
       expect(calls.pane).toHaveBeenCalledTimes(1)
       expect(calls.pane.mock.calls[0]?.[0].lib.PDFWorker).toBe(PDFWorker)
       expect(calls.doc.mock.calls[0]?.[0].PDFWorker).toBe(PDFWorker)
-      expect(calls.zoom.mock.calls).toEqual([[2]])
+      expect([calls.zoom.mock.calls, r.probe().held]).toEqual([[[2]], 0])
       expect(root.classList.contains('axt-reader')).toBe(true)
       expect(r.probe().workers).toBeGreaterThan(0)
       expect(told.some((t) => t.crashed)).toBe(false)
