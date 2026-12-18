@@ -343,6 +343,8 @@ const kindOf = (kind: string | undefined): ProviderErrorKind =>
   (ERROR_KINDS as readonly string[]).includes(kind ?? '') ? (kind as ProviderErrorKind) : 'unknown'
 /** the layer has drawn something: a failure then leaves the pages laid readable, its card not over them */
 const drawn = (state: ReaderState) => state.layer.laid > 0
+/** no page is there to be read: none of the original, none of the layer laid */
+const unread = (state: ReaderState) => !state.sides.left.pages && !drawn(state)
 /** a page of the layer settled where the translation shows: laid, or shown as arXiv's by the rule (the side's `original`), where
  *  nothing is to be laid: the end held for a page (laying) waits for neither. Not `drawn`: no translation is on such a page, so a
  *  run stopped short over it still shows its card */
@@ -447,7 +449,10 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const kind = kindOf(event.kind)
       const pdf = event.event === 'fetch failed'
       const failures = pdf ? { ...state.failures, pdf: kind } : { ...state.failures, service: kind }
-      const selfAsks = pdf ? { ...state.selfAsks, pdf: !!event.self } : { ...state.selfAsks, service: !!event.self }
+      // (a crash with no page to read: whatever the session had promised to ask again by itself, the card's Retry is the way
+      // on, `retry`; a reader that could not start asks nothing more, and its card kept the promise and drew no button)
+      const asks = event.event === 'crashed' && unread(state) ? { pdf: false, service: false } : state.selfAsks
+      const selfAsks = pdf ? { ...asks, pdf: !!event.self } : { ...asks, service: !!event.self }
       return { ...withFailures(state, failures), selfAsks, phase: drawn(state) ? 'ready' : 'failed' }
     }
     case 'preparing': {
@@ -808,7 +813,7 @@ export function createController({
     // a session's own crash is in no state its retry mends (PDF-READER §11.3)
     retry: () =>
       void session?.then(
-        (s) => (crashed && !state.sides.left.pages && !drawn(state) ? location.reload() : s.retry()),
+        (s) => (crashed && unread(state) ? location.reload() : s.retry()),
         () => location.reload(),
       ),
     pinch: (side, factor, origin) => {
