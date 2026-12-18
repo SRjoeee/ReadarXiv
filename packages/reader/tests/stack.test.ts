@@ -3,10 +3,12 @@
 // returns on a RenderingCancelledException; the cancel removes its canvases), and a zoom's step (`update` with a drawing delay)
 // marks a view that is drawing finished, undrawn. The stack, its one scheduler, its observers and its clock driven by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMarks } from '../src/compose/marks.ts'
 import type { Kit } from '../src/pdfjs/kit.ts'
 import type { Clock } from '../src/stack/clock.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
 import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { READER_CSS } from '../src/styles.ts'
 
 const INITIAL = 0,
   RUNNING = 1,
@@ -907,6 +909,48 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     near()
     near(1)
     expect(coverOf(1)).toBe(made[2])
+  })
+
+  it("keeps the translating marks of its page out of sight, by the sheet's one rule: a glance (the cover its owner marks `data-axt-glance`) is first in its slot, the marks' element is put after it, and the rule's own selector finds the marks under a glance and nowhere else", async () => {
+    // (the rule, read from the sheet: the one that takes the marks' element off, its selector what the test asks the page)
+    const rules = [...READER_CSS.matchAll(/^([^{}\n]*\.axt-translating) \{ display: none; \}$/gm)].map((m) => m[1])
+    expect(rules).toEqual(['.axt-reader [data-axt-glance] ~ .axt-translating'])
+    const hidden = () => document.querySelector(rules[0] as string)
+    document.body.classList.add('axt-reader')
+    stack.coverOf = (n) =>
+      !has.has(n)
+        ? null
+        : () => {
+            const el = document.createElement('div')
+            el.dataset.axtGlance = ''
+            return el
+          }
+    near(1, 2)
+    leftDraws(1)
+    leftDraws(2)
+    const marks = createMarks({ root: document.body, clock: handClock() })
+    for (const n of [1, 2])
+      marks.mark(n, stack.page(n) as HTMLElement, [0, 0, 612, 792], 0, [{ id: 'u', box: [72, 690, 300, 710] }])
+    const [m1, m2] = [1, 2].map((n) => stack.page(n)?.querySelector('.axt-translating'))
+    expect([m1, m2].every(Boolean)).toBe(true)
+    // (page 1 under its glance: its marks hidden; page 2, no glance: its marks stand)
+    expect(document.querySelectorAll(rules[0] as string)).toHaveLength(1)
+    expect(hidden()).toBe(m1)
+    // (the glance made again while the marks stand, its page far and back: first in the slot still, the marks after it)
+    near(2)
+    expect(hidden()).toBeNull()
+    near(1, 2)
+    expect(hidden()).toBe(m1)
+    // (the final page in place of page 1's, its glance faded out and gone: the marks of the page are the rule's no more)
+    content = (n) => (n === 1 ? laid('laid:1') : leftOf())
+    stack.refresh(1)
+    await drawAll()
+    fades[0]?.end()
+    await settle()
+    expect(hidden()).toBeNull()
+    expect(stack.page(1)?.querySelector('.axt-translating')).toBe(m1)
+    marks.dispose()
+    document.body.classList.remove('axt-reader')
   })
 
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
