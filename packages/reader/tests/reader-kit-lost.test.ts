@@ -283,7 +283,7 @@ function nothingLeft(r: Reader, root: HTMLElement, s: Server) {
   expect(s.unanswered.every((signal) => signal?.aborted)).toBe(true)
   expect(s.streams.every((stream) => stream.cancelled)).toBe(true)
   for (const f of [calls.pane, calls.doc, calls.worker, calls.zoom]) expect(f).not.toHaveBeenCalled()
-  expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, held: 0 })
+  expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, held: 0, listening: 0 })
   expect(vi.getTimerCount()).toBe(0)
   expect([root.childElementCount, root.className]).toEqual([0, ''])
 }
@@ -553,7 +553,7 @@ describe('a kit that loads: as before', () => {
       r.close()
       await tick()
       expect(calls.end).toHaveBeenCalledTimes(calls.worker.mock.calls.length)
-      expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: false })
+      expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: false, listening: 0 })
       // (and its state stays the one last told: the close is no change it looks at)
       expect([root.childElementCount, root.className, errors, r.state() === last]).toEqual([0, '', [], true])
     },
