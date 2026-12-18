@@ -747,8 +747,10 @@ describe('createController', () => {
     reload.mockRestore()
   })
 
-  // (and the card's button is there for it: a crash with no page to read ends what the session had promised to ask again by
-  // itself, the original's with the service's, while one over a page read leaves the original's promise as it stood)
+  // (and the card's button is there for it: a crash with no page to read takes back the card's marks of what the
+  // session asks again by itself, the original's with the service's, while one over a page read leaves the original's
+  // mark as it stood. The crash is remembered: a failure that is no crash asks the session where no crash was told
+  // before it, and loads the page again after one, no page being read, the case `[crash, failed]`)
   it('a retry loads the page again for a session that crashed with no page to read, and for no other: a failure that is no crash, or a crash over a page read, asks the session', async () => {
     const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
     const crash: SessionEvent = { type: 'fail', event: 'crashed', text: '' }

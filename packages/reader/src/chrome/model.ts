@@ -449,8 +449,10 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const kind = kindOf(event.kind)
       const pdf = event.event === 'fetch failed'
       const failures = pdf ? { ...state.failures, pdf: kind } : { ...state.failures, service: kind }
-      // (a crash with no page to read: whatever the session had promised to ask again by itself, the card's Retry is the way
-      // on, `retry`; a reader that could not start asks nothing more, and its card kept the promise and drew no button)
+      // (a crash with no page to read takes back the card's marks of what the session asks again by itself, so that
+      // the card has its Retry, `retry`: a reader that could not start asks nothing more, and its card kept the mark
+      // and drew no button. The marks only: a session that lives goes on asking, and a later failed ask sets its mark
+      // again, §11.3)
       const asks = event.event === 'crashed' && unread(state) ? { pdf: false, service: false } : state.selfAsks
       const selfAsks = pdf ? { ...asks, pdf: !!event.self } : { ...asks, service: !!event.self }
       return { ...withFailures(state, failures), selfAsks, phase: drawn(state) ? 'ready' : 'failed' }
@@ -808,9 +810,10 @@ export function createController({
     setPrefs: (patch) => later((s) => s.setPrefs(patch)),
     goToHeading: (id, o) => later((s) => s.goToUnit(id, o)),
     lead: (side) => later((s) => s.lead(side)),
-    // a session that could not open is retried as the page first was: loaded again; so is one that crashed with no page to
-    // read (the original's none, none laid), of which nothing can be asked again: a reader that could not start is closed, and
-    // a session's own crash is in no state its retry mends (PDF-READER §11.3)
+    // a session that could not open is retried as the page first was: loaded again; so is one that told a crash, from
+    // then on while no page is to be read (the original's none, none laid): a reader that could not start is closed,
+    // and a session's own crash is not told from that end here, be it in no state its retry mends or one that goes on
+    // by itself (PDF-READER §11.3)
     retry: () =>
       void session?.then(
         (s) => (crashed && unread(state) ? location.reload() : s.retry()),

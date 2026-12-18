@@ -554,7 +554,8 @@ describe('a kit that loads: as before', () => {
       await tick()
       expect(calls.end).toHaveBeenCalledTimes(calls.worker.mock.calls.length)
       expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: false, listening: 0 })
-      // (and its state stays the one last told: the close is no change it looks at)
+      // (and its state is the one last told, nothing having come since: the close is no change it looks at. Rows that
+      // come late with their digest right still change what is read after a close, PDF-READER §11.5)
       expect([root.childElementCount, root.className, errors, r.state() === last]).toEqual([0, '', [], true])
     },
   )
@@ -594,8 +595,9 @@ describe('a kit that loads: as before', () => {
   })
 })
 
-// The chrome's failure card over a session that crashed with no page to read (chrome/model.ts `retry`): nothing of that
-// session can be asked again, so its Retry loads the page again, as for a session that could not open
+// The chrome's failure card over a reader that could not start, told as a crash with no page to read (chrome/model.ts
+// `retry`): nothing of a reader that ended can be asked again, so its Retry loads the page again, as for a session
+// that could not open. (A session's own crash gets the same Retry and may still go on by itself: PDF-READER §11.3)
 describe("the failure card's Retry", () => {
   /** the chrome's controller over a real session whose host tells a crash as the extension's does, its card drawn */
   async function chrome(host: Host) {

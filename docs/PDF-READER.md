@@ -1689,20 +1689,35 @@ interface ReaderController {
 The engine's failure classes (`EngineError`: permanent, isolatable, the service's) map to `ProviderErrorKind` here, so
 that the reasons are the popup's. The exact shapes are the plan's to fix; the boundary is this one.
 
-`retry()` on a reader whose session could not open loads the page again, as it first was: there is no session to resume.
-So it does on a session that told its crash with no page to read (the original's none, none laid: the website's rule for a
-crash with nothing on screen): nothing of that session can be asked again, a reader that could not start being closed (§11.5)
-and a session's own crash in no state its retry mends (its original not opened, by a handler that threw, stayed opening for
-ever under the card). A crash over a page read, and every failure that is no crash, keep the session's retry.
+`retry()` on a reader whose session could not open loads the page again, as it first was: there is no session to
+resume. So it does on a session that told its crash with no page to read (the original's none, none laid: the website's
+rule for a crash with nothing on screen). A reader that could not start is closed (§11.5): nothing of it can be asked
+again. A session's own crash ends nothing, and the chrome cannot tell it from that end: one such session is in no state
+its retry mends (its original not opened, by a handler that threw, stayed opening for ever under the card), another
+goes on asking for its original and opens it by itself, and the reload is the Retry of both while no page is to be
+read. The crash is remembered: from then on, with no page to read, the Retry is the reload whichever failure the card
+shows. A crash over a page read keeps the session's retry; so does a failure that is no crash, in a session that told
+no crash before it.
 
-The card has its button for it. A crash told with no page to read takes back what the session had promised to ask again by
-itself, the original's as the service's (`reduce`, `selfAsks`): an original lost to the network is asked again by the
-session, so its card draws no button, and where the reader then could not start the card kept that promise of a reader that
-asks nothing more, with no button to press (the cases of the original refused by the network and answered 503 before the
-kit: the button drawn is pressed, to the reload). A crash over a page read leaves the original's promise as it stood. The
-event is the extension's telling of a crash (`crashTold`); the website's open tells a crash its own way and sends none. The
-controller sends it itself for any host whose attach is refused: no session came then, and the retry is the reload of a
-session that could not open, as it was.
+The card has its button for it. A crash told with no page to read takes back the card's marks of what the session asks
+again by itself, the original's as the service's (`reduce`, `selfAsks`). It takes back the marks, nothing of the
+session: one that lives goes on asking as it was. An original lost to the network is asked again by the session, so its
+card draws no button, and where the reader then could not start the card kept that mark of a reader that asks nothing
+more, with no button to press (the cases of the original refused by the network and answered 503 before the kit: the
+button drawn is pressed, to the reload). A crash over a page read leaves the original's mark as it stood.
+
+The same rule shows the button early on a running session that crashed by itself with no page to read (the final
+review's measures, 2026-12-19, held by no test of the repository: a session whose original was being asked again, and a
+throw of its step that is no failure of the network). Pressed, it loads the whole page again, over a session that may
+open its original by itself at a later ask (it did at the third) and over a translation called for and not yet laid;
+not pressed, the session goes on by itself. While the original is still asked again the button is not steady: a later
+failed ask sets the mark again and the button goes, the original opening clears it and the button is back, the
+session's retry by then, a page being read. It takes an exception of the session's own first: the network lost, or a
+reader that cannot start, alone, shows none of this.
+
+The event is the extension's telling of a crash (`crashTold`); the website's open tells a crash its own way and sends
+none. The controller sends it itself for any host whose attach is refused: no session came then, and the retry is the
+reload of a session that could not open, as it was.
 
 ### 11.4 Components
 
@@ -1754,7 +1769,8 @@ is told nothing and marks nothing, with no line in the console: it did not crash
 answered with none and finds a closed reader, never a rejection. The kit is asked once: asking again is the host's, by
 loading the page again (the website shows its "could not open", whose retry does; the extension's chrome shows its failure
 card, whose Retry does, §11.3). A crash of the session's own (a throw of the machine's step or of a handler) is told the
-same way and ends nothing: its state is kept as it was. Held by `packages/reader/tests/reader-kit-lost.test.ts`, and in a
+same way and ends nothing: its state is kept as it was, and it may go on by itself under a card whose Retry, with no
+page to read, is the reload all the same (§11.3). Held by `packages/reader/tests/reader-kit-lost.test.ts`, and in a
 real browser by the harness's two checks of a viewer answered 503.
 
 A kit that comes is handed on as it always was: the refusal is the second argument of the `then` that makes the panes, a
@@ -1770,9 +1786,11 @@ of our server's still under way look at their signal once their objects are read
 a read that failed and waited on for the next document, on a signal already aborted and a session that tells no more.
 Before, a close left such a read to its 30 s and its one more ask, and a head that came late had its first page's part
 read: the same test file holds these, at an ordinary close and at a reader that ended. A close forgets those listening (the
-probe's `listening`), and a closed reader's state stays the one last told.
+probe's `listening`): none is told after it, and no next document is waited for. The state read after it is not held as
+it was last told (below).
 
-What the end and the close do not hold (2026-12-18, each measured, none met by the two hosts today):
+What the end and the close do not hold (2026-12-18 and 2026-12-19, each measured, none met by the two hosts in their
+ordinary use today):
 
 - **The root is the host's again once the cleanup is done, not at the telling.** What the reader put in its root is taken
   away after the session's releases, later than the telling. A reader opened on the same root inside the telling, or at
@@ -1783,11 +1801,27 @@ What the end and the close do not hold (2026-12-18, each measured, none met by t
 - **A throw of a host's own cleanup inside the close** (the function its `prefs.watch` returned) leaves the close half
   done: nothing told, no mark, the commands held kept, rejections left to what waits on the kit. The extension's is a
   `Set`'s delete and the website's an empty function.
-- **The session's own crash first, then the kit.** Where a handler of the original threw first, the translation's events
-  took the failure card away (below) and the kit is refused after that, the reader ends and tells its hosts, but the
-  extension's telling knows a crash once (`crashTold`: false to true) and this one was told already: no page and no card.
+- **The session's own crash first, then the kit.** The reader ends and tells its hosts, but the extension's telling
+  knows a crash once (`crashTold`: false to true) and this one was told already, so the chrome hears no second crash.
+  Two ends were measured. Where a handler of the original threw first and the translation's events took the failure
+  card away (below), the kit refused after that leaves no page and no card. Where the session crashed while its
+  original was being asked again and a later ask failed too (the card's mark set again, its button gone, §11.3), the
+  kit refused after that leaves the card with no button and no page, the same 125 s later, no event of the translation
+  in it.
+- **A running session's own crash with no page to read shows the Retry early**, and unsteadily while the original is
+  asked again (§11.3): the reload is offered over a session that may open by itself.
 - **A crash of the session's own loses its failure card to the translation's events**, with or without a kit, on the base
   too: the chrome keeps a crash in the service's slot, which those events clear. Its own issue, outside this change.
+- **The state read after a close may still change.** Rows of our server's whose read was past the cancel and whose
+  digest is right are taken in when they come, after an ordinary close as after the end (they are counted before the
+  signal is looked at): 15 rows that came late moved `rows.got` from 0 to 15 and made the snapshot another object,
+  where rows of a wrong digest changed nothing. Nothing is told of it, nothing waited for and nothing asked: a host
+  meets it only by reading the state of a reader it has closed.
+
+The three of a crash of the session's own (that crash first, then the kit; the Retry shown early; the card lost to the
+translation's events) take an exception of the session's own first, a throw of the machine's step or of a handler: the
+network lost, or a reader that cannot start, alone, meets none of them, and the final review found no ordinary input of
+the two hosts that throws there.
 
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
