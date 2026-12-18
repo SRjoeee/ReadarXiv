@@ -1407,19 +1407,16 @@ export function openReader(
     tellSoon()
   }
   /** the reader cannot start (PDF.js not loaded: its library or its viewer refused; the panes not made): that is its end. It is
-   *  closed, as its host closes it, and those listening then are told once, of a crashed reader that does nothing more: no
-   *  window is left between the failure and its telling for anything to be asked in. One closed before is told nothing and
-   *  marks nothing (PDF-READER §11.5) */
+   *  closed, as its host closes it, and those listening then are told once, of a crashed reader that does nothing more: nothing
+   *  is asked between the failure and its telling. One closed before is told nothing and marks nothing (PDF-READER §11.5) */
   function cannotStart(e: unknown) {
     if (closed) return
-    const hosts = [...listeners]
+    // (each of those listening told by a reaction of its own to `ready`, kept here since the close forgets them: after the
+    // close and the mark, in the failure's turn, once `ready` has come to its waiters. A throw of one is that host's own: it
+    // rejects nothing of the waiters' and keeps no other from being told)
+    for (const f of listeners) void ready.then(f)
     reader.close()
-    // (the mark and the console's line; its telling finds the reader closed, and those held are told here: in the failure's
-    // turn, once `ready` has come to its waiters, so that a throw of a host's listener is the host's, no rejection of theirs)
     crash(e)
-    void ready.then(() => {
-      for (const f of hosts) f()
-    })
   }
   const rt: Runtime = createRuntime({
     state: init({
