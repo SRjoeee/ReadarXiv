@@ -1476,8 +1476,9 @@ export function openReader(
       fetching.add(r.sha256)
       // (read, the mark let go: the catalog asked again where a layer of it is ready again with no head, a retry after a
       // refusal, the verdict 'changed', an object gone; its bytes the object store's, never asked twice. A head read for a
-      // catalog the session has let go meanwhile is let go too: never the reader's head, never proven against)
-      const held = () => rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
+      // catalog the session has let go meanwhile, or after the close, is let go too: never the reader's head, never proven
+      // against, its first page's part never asked)
+      const held = () => !closed && rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
       objectOf(s.layer.catalog)
         .then((b) => read('head', b, r.sha256) as Head)
         .then(
