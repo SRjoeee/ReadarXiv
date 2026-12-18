@@ -258,7 +258,7 @@ describe('lay/lead: a name bound to the member after it, the joint TeX set betwe
     expect(ledBy(name, led(700), word, designs)!.lead.drawn).toBe('Beweis1')
     // (the member's label then the name and the joint, one box of both, the joint's kind and style: a hanging member's text
     // column is read from its end and its ink is lit with the member's first sentence, lay/adapt.ts and lay/lit.ts. A joint
-    // half a point off the name's baseline is on it, the lab's own widest, 2307.16209v1)
+    // half a point off the name's baseline is on it still, the rule's own bound)
     const label = (base: number) => ledBy(name, led(base), word, designs)!.m.label!
     expect(label(700.5)).toEqual({
       kind: 'number',
