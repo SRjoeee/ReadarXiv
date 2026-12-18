@@ -1005,11 +1005,10 @@ export function gateL1Pair(
     let mm: L1Placed = x.m
     let nameLead: ReturnType<typeof ledBy> = null
     if (x.leader && metrics) {
-      // (the paper's whole reading: the name's word is read against the served faces before it leads, shared/names.ts)
-      const paper = paperR ?? paperReading(part0!.paper.faces.fonts, L.target, rules0.cjkFaces as never)
-      const w = x.leader.why ? null : nameOf(x.leader, true, { ...rules0, set: R }, metrics, paper)
+      const designs = (paperR ?? paperReading(part0!.paper.faces.fonts, L.target, rules0.cjkFaces as never)).designs
+      const w = x.leader.why ? null : nameOf(x.leader, true, { ...rules0, set: R }, metrics, { designs } as never)
       nameLead =
-        w && 'lead' in w && (o.reading === 'part' || reading.lead) ? ledBy(x.leader, x.m, w.lead, paper.designs) : null
+        w && 'lead' in w && (o.reading === 'part' || reading.lead) ? ledBy(x.leader, x.m, w.lead, designs) : null
       mm = nameLead ? nameLead.m : keptBefore(x.leader, x.m)
     }
     if (o.reading === 'part') {

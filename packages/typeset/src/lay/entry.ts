@@ -550,18 +550,20 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       const led: { m: Placed; lead: Lead } | null = ld?.word ? ledBy(ld.name, m, ld.word, paper.designs) : null
       const mm = led ? led.m : ld ? keptBefore(ld.name, m) : m
       if (ld) {
-        if (led) boundTo.set(ld.name.ord, m.ord)
-        else if (ld.word) state.set(ld.name.ord, 'name')
-        // (after a name kept, a label the add-on folded into the member's text's group (LABEL_KEPT) would go off with that
-        // text and nothing draw it: the member stays the original's whole, the one case a name kept is not followed by its
-        // member laid)
-        if (!led && m.label && (m.fixed ?? 0) & LABEL_KEPT) {
+        if (!led && ld.word) state.set(ld.name.ord, 'name')
+        // (after a name kept, a label the add-on folded into the member's text's group (LABEL_KEPT: never led, ledBy) would
+        // go off with that text and nothing draw it: the member stays the original's whole, the one case a name kept is not
+        // followed by its member laid)
+        if (m.label && (m.fixed ?? 0) & LABEL_KEPT) {
           state.set(m.ord, 'name')
           continue
         }
         setAs.set(m.ord, mm)
       }
-      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT)
+      // (after a name kept the member's label stays the original's with it, in its own group: what TeX set before the
+      // member's text stands whole, as it stood. Drawn anew by the member's own reading it stood apart from the name: after
+      // ink that stays between the two, or short of a glyph its parts do not name)
+      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT) && (!ld || !!led)
       // (its paragraph points cut into its row where a sentence start pairs with them, Placed.paras: unit/breaks.ts paraPieces;
       // a named unit's sentences in its own projection, named.ts)
       const row = typeof m.text === 'string' ? rows.get(m.text) : undefined
@@ -581,7 +583,8 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
         | { rd: ReturnType<typeof readMember>; tokens: Tokens; labelLine: Laid['lines'][number] | null }
         | { state: Unlaid }
         | { wait: Page['wait']['faces'] }
-        | { unserved: { inked: Set<number>; label: boolean } } => {
+        | { unserved: { inked: Set<number>; label: boolean } }
+        | { unled: true } => {
         let rd: ReturnType<typeof readMember>
         try {
           rd = readMember({
@@ -610,6 +613,11 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
         if (rd.unproven >= 0) return { state: 'unproven' as Unlaid }
         const c = cover(rd.tokens as never, metrics)
         if ('wait' in c) return { wait: c.wait }
+        // (a name's lead read first, its every piece in the face its token is set in, the word's as much as a mark's or the
+        // joint's: a character of it that no face will give, held by none or its slice lost, is the name's to keep, not the
+        // member's to stay the original's for)
+        const own = led ? (rd.tokens as readonly Token[]).filter((t) => t.label) : []
+        if ('why' in cover(own, metrics)) return { unled: true }
         // (what of its tokens the original's ink can stand for; none: the original's, its row not asked)
         const u = c.ok ? { inked: new Set<number>(), label: false } : unservedOf(rd.tokens, metrics)
         if (!c.ok && !u.inked.size && !u.label) return { unserved: u }
@@ -631,6 +639,14 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       let got = take(relabels, new Set())
       if ('unserved' in got && (got.unserved.inked.size || (got.unserved.label && relabels)))
         got = take(relabels && !got.unserved.label, got.unserved.inked)
+      // (the lead not served: the name kept for it, as one of no word, and the member read again after it)
+      if ('unled' in got) {
+        state.set(ld!.name.ord, 'served' as Unlaid)
+        leadFor.set(m.ord, { name: ld!.name, word: null })
+        k--
+        continue
+      }
+      if (led) boundTo.set(ld!.name.ord, m.ord)
       if ('wait' in got) {
         faces.push(...got.wait)
         continue

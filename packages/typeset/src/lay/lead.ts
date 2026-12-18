@@ -5,10 +5,14 @@
 // member's first line from the name's start, its label the name and the joint, drawn anew (its label group off), the name's
 // text off with it. A threshold to pass, not a rule that every name is led (docs/PDF-READER.md §18.130): the name, its
 // counter, the joint and the member's first object stand once each in TeX's order, and the word is drawn only where what TeX
-// set before that object is known to be the pair's and can be drawn as TeX set it. Else (a mark of the name's the part
-// states no tail for, a label that is no whole joint or that the add-on keeps with the member's text, ink that stays between
-// the two) or where the name has no word of the target's, the name stays the original's, whole, and the member is set after
-// it, its first line pinned by the name's ink and its room beside it stopped at the name.
+// set before that object is known to be the pair's and every piece of it can be drawn as TeX set it, in its colour and at
+// its size. Else (a name whose part states no text of its own or a mark it states no tail for, a label that is no whole
+// joint or that the add-on keeps with the member's text, ink that stays between the two, a mark at a size or in a colour the
+// lead cannot draw it in, a piece no served face gives: lay/entry.ts) or where the name has no word of the target's, the
+// name stays the original's and with it all TeX set before the member's text, the member's own label as it stands; the
+// member is set after it, its first line pinned by the name's ink and its room beside it stopped at the name. Keeping the
+// name never leaves a member the original's that is laid without it, but one whose label the add-on keeps in its text's
+// group (lay/entry.ts).
 import type { Placed } from '@readarxiv/format'
 import type { TStyle } from '../breaker/tokens.ts'
 import { type PaperReading, partsHold, tstyleOf } from './read.ts'
@@ -24,30 +28,29 @@ export type NameWord = { text: string; st: TStyle }
 export type Lead = { parts: { text: string; st: TStyle; gap?: number }[]; gap?: number; drawn: string }
 type Label = NonNullable<Placed['label']>
 
-/** the member's own label where it is the joint TeX set between the name and the member's text; null where the member has a
- *  label that is not (the name then stays the original's, the label as it stands: taken for none, its group went off with
- *  nothing drawn for it), undefined where it has none. The joint is on the name's line (its page and baseline; the member's
- *  first line where the part states its line, no line of its own, no raised mark), whole (its parts hold its every glyph,
- *  partsHold: "(1)", whose parts are `1` and `)`, is not; nor a word with its number, "Lemma 2:", whose space no part
- *  states), and stands between the two: its box from the name's end on, as TeX sets what follows (within a carry's 0.05 pt),
- *  or, punctuation alone, from after the name's start to past its end (a slanted name's last glyph leans over its stop, by
- *  0.06 to 0.65 pt in 52 of the lab's 1,750), and to the member's text at most */
-function jointOf(name: Placed, led: Placed): Label | null | undefined {
-  const l = name.lines[0],
-    f = led.lines[0],
-    lb = led.label
-  if (!l || !f || !lb) return undefined
-  const stop = !lb.name && !lb.num && /^\p{P}+$/u.test(lb.punct?.[0] ?? '')
+/** the text of the member's own label where it is the joint TeX set between the name (its first line `l`) and the member's
+ *  text (its first line `f`), null where it is not: the name then stays the original's and the label as it stands (taken for
+ *  none, its group went off with nothing drawn for it). The joint is on the name's line (its page and baseline; the member's
+ *  first line where the part states its line, no line of its own, no raised mark); whole, its parts its every glyph
+ *  (partsHold: "(1)", whose parts are `1` and `)`, is not) set end to end in their order on that page, as they are drawn (a
+ *  part more than a carry's 0.05 pt after the one before it, the space of "Lemma 2:" or of "A :", is not: no part states
+ *  that space; the lab's 244 pairs of parts stand -1.10 to 0.04 pt apart); and between the two: its box from the name's end
+ *  on, as TeX sets what follows (within that 0.05 pt), or, punctuation alone, from after the name's start to past its end (a
+ *  slanted name's last glyph leans over its stop, by 0.06 to 0.65 pt in 52 of the lab's 1,750), and to the member's text at
+ *  most (none of the 1,750 ends past it). One whose text the part does not state is none either */
+function jointOf(lb: Label, l: Placed['lines'][number], f: Placed['lines'][number]): string | null {
+  const js = [lb.name, lb.num, lb.punct].filter((x) => x !== undefined)
+  const text = js.map((x) => x[0]).join('')
+  const bs = js.map((x) => x[1])
   return lb.ink[0] === l[0] &&
     Math.abs(lb.ink[5] - l[4]) <= 0.5 &&
-    !lb.line &&
-    !lb.align &&
-    lb.kind !== 'mark' &&
+    !(lb.line || lb.align || lb.kind === 'mark') &&
     partsHold(lb, false) &&
-    !(lb.name && lb.num) &&
-    (lb.ink[1] >= l[3] - 0.05 || (stop && lb.ink[1] > l[2] && lb.ink[3] > l[3])) &&
-    lb.ink[3] <= f[2] + 0.05
-    ? lb
+    bs.every((b, k) => b[0] === l[0] && (!k || (b[1] > bs[k - 1]![1] && b[1] <= bs[k - 1]![3] + 0.05))) &&
+    (lb.ink[1] >= l[3] - 0.05 || (/^\p{P}+$/u.test(text) && lb.ink[1] > l[2] && lb.ink[3] > l[3])) &&
+    lb.ink[3] <= f[2] &&
+    text
+    ? text
     : null
 }
 
@@ -59,13 +62,14 @@ export function ledBy(
   designs: PaperReading['designs'],
 ): { m: Placed; lead: Lead } | null {
   const l = name.lines[0],
-    f = led.lines[0]
-  if (!l || !f) return null
-  const joint = jointOf(name, led)
-  const jText = joint ? [joint.name, joint.num, joint.punct].flatMap((x) => (x ? [x[0]] : [])).join('') : ''
-  // (a label that is no joint; a joint the add-on cannot part from the member's text, or one whose text the part does not
-  // state: not drawn anew)
-  if (joint === null || (joint && (!jText || (led.fixed ?? 0) & LABEL_KEPT))) return null
+    f = led.lines[0],
+    joint = led.label,
+    plain = name.plain
+  // (a name whose part states no text of its own: nothing to read its end from, a part made before)
+  if (!l || !f || plain === undefined) return null
+  // (the member's label no joint, or one the add-on cannot part from the member's text, Placed.fixed: not drawn anew)
+  const jText = joint ? jointOf(joint, l, f) : ''
+  if (jText === null || (joint && (led.fixed ?? 0) & LABEL_KEPT)) return null
   // (ink that stays between the name's start and the member's first object, a formula's crop as much as a letter: the lead
   // would be drawn over it or pushed past it, 31 to 66 pt from where the name stood in 9 of the lab's pairs. The member's
   // first line itself held (Line's KEPT, 1) or a held line of its on that line's band; ink no member owns beside its first
@@ -74,49 +78,48 @@ export function ledBy(
   const crosses = (x0: number, x1: number) => x1 > l[2] && x0 < f[2]
   if (
     f[9] & 1 ||
-    led.lines.some((x) => x !== f && x[9] & 1 && x[0] === f[0] && x[4] < f[5] && x[4] > f[6] && crosses(x[2], x[3])) ||
+    led.lines.some((x) => x[9] & 1 && x[0] === f[0] && x[4] < f[5] && x[4] > f[6] && crosses(x[2], x[3])) ||
     led.room.stays?.some((s) => !s[0] && crosses(s[1], s[3])) ||
     (!joint && led.join?.[1])
   )
     return null
   // (the marks of the name's own text, "Proof." one word of the class's: Placed.tail, read over the name's whole text. Its
   // counter's where the counter ends with them ("Appendix S1.": drawn with the counter already), else the name's, which then
-  // ends with them, each drawn after the word in its own style at the name's size (the lead sets one size: a mark at
-  // another is not drawn so) and in its own colour, black stated as black (the member's is not taken for it). A tail that
-  // is neither's end, and a text that ends with a mark the part states no tail for (a part made before states none: no
-  // statement that the original has no mark), leave the name the original's)
+  // ends with them. A tail that is neither's end, and a text that ends with a mark the part states no tail for (a part made
+  // before states none: no statement that the original has no mark), leave the name the original's)
   const counter = typeof name.text === 'string' ? undefined : name.text.counter?.[0]
   const tail = name.tail ?? []
   const tText = tail.map((t) => t[0]).join('')
-  const plain = name.plain ?? ''
   const stem = counter === undefined ? plain.slice(0, plain.length - tText.length) : plain
-  const sized = (size: number) => Math.round(100 * size) === Math.round(100 * name.style.size)
-  if (
-    !(counter ?? plain).endsWith(tText) ||
-    /[^\p{L}\p{N}]$/u.test(stem) ||
-    (counter === undefined && !tail.every((t) => sized(t[1].size)))
-  )
-    return null
-  const hex = (fill?: number) => (fill ? `#${fill.toString(16).padStart(6, '0')}` : undefined)
-  // (a stop after a word of the target's that ends with one, Russian's "Рис.": the word's own stands for the original's, once)
-  const once = (mark: string) => mark === '.' && word.text.endsWith('.')
-  const marks =
-    counter !== undefined || once(tText)
-      ? []
-      : tail.map(([text, st]) => ({ text, st: { ...tstyleOf(st, designs), color: hex(st.fill) } }))
-  const jSt = joint
-    ? { ...tstyleOf(joint.style, designs), ...(joint.style.fill ? { color: hex(joint.style.fill) } : {}) }
-    : null
-  // (the glue after the joint, or after the name where none stands between: TeX's, none within a carry's 0.05 pt; and the
-  // glue between the name and its joint, "Figure 1:" (without it "Abbildung1:"): every piece on the line the original's
-  // separation after the one before it, as a run-in head's follower after the head, S.rowStart)
-  const glue = f[2] - (joint ? joint.ink[3] : l[3])
-  const between = joint ? joint.ink[1] - l[3] : 0
+  if (!(counter ?? plain).endsWith(tText) || /[^\p{L}\p{N}]$/u.test(stem)) return null
+  // (what TeX set after the name's word, in its order: those marks, then the joint, apart from the name where TeX set glue
+  // between the two, none within a carry's 0.05 pt; and how many of them the word's own run draws: the counter's, set with
+  // it, and a stop right after a word of the target's that ends with one, Russian's "Рис.", the word's own standing for the
+  // original's, once (not for one TeX set apart from the name, nor for an ellipsis's first))
+  const after = [...tail, ...(joint ? [[jText, joint.style] as const] : [])]
+  const apart = !!joint && joint.ink[1] - l[3] > 0.05
+  const once = word.text.endsWith('.') && (tText ? tText === '.' : jText === '.' && !apart)
+  const inWord = counter !== undefined ? tail.length : once ? 1 : 0
+  // (every piece as TeX set it or the name not drawn anew, the one statement of a lead's colours and sizes. The lead is set
+  // at one size, the member's first line's: a mark at another, a 7 pt stop after a 10 pt name, is not drawn so, but one at
+  // the name's own, set with the word as TeX set the two. A mark the word's run draws is drawn in the name's colour: one in
+  // another is not the word's to draw. Every piece drawn states its colour, black as black: the pieces are set over the
+  // member's style, and one that stated none took the member's (a black name and its stop green before 2608.01567v1's
+  // green members))
   const size0 = f[10] ?? led.style.size
-  const parts: Lead['parts'] = [{ text: word.text, st: word.st }, ...marks]
-  const apart = between > 0.05
-  if (jSt && apart) parts.at(-1)!.gap = between / size0
-  if (jSt && (apart || tText || !once(jText))) parts.push({ text: jText, st: jSt })
+  const sizes = [name.style.size, size0].map((s) => Math.round(100 * s))
+  if (!after.every(([, st]) => sizes.includes(Math.round(100 * st.size)))) return null
+  if (!after.slice(0, inWord).every(([, st]) => (st.fill ?? 0) === (name.style.fill ?? 0))) return null
+  const piece = (text: string, st: Placed['style'], ts = tstyleOf(st, designs)) => ({
+    text,
+    st: { ...ts, color: st.fill ? `#${st.fill.toString(16).padStart(6, '0')}` : undefined },
+  })
+  const parts: Lead['parts'] = [piece(word.text, name.style, word.st), ...after.slice(inWord).map((x) => piece(...x))]
+  // (the glue after the joint, or after the name where none stands between: TeX's, none within that 0.05 pt; and the glue
+  // between the name and its joint, "Figure 1:" (without it "Abbildung1:"), after the last piece of the name's: every piece
+  // on the line the original's separation after the one before it, as a run-in head's follower after the head, S.rowStart)
+  const glue = f[2] - (joint ? joint.ink[3] : l[3])
+  if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
   const lead: Lead = { parts, gap: glue > 0.05 ? glue / size0 : 0, drawn: parts.map((x) => x.text).join('') }
   // (its label the name and the joint: drawn anew from the name's start)
   const ink: Label['ink'] = joint

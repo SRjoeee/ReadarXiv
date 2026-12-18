@@ -235,12 +235,12 @@ describe('lay/adapt: a label drawn anew, hung beside its text only where TeX hun
   })
 })
 
-describe('lay/lead: a name bound to the member after it, the joint TeX set between them (jointOf)', () => {
+describe('lay/lead: a name bound to the member after it, the joint TeX set between them (ledBy)', () => {
   it('takes the member’s label for the joint only where it stands on the name’s line', () => {
     // (amsthm's "Proof." bound to its text; the text's own label after the name: on the name's baseline it is the joint, drawn
     // anew with the name; a label raised 3 pt over it (Label.ink: a raised mark on its own baseline) is no joint, and none
     // the lead may draw over)
-    const name = member({ kind: 'name', lines: [line(700, 72, 100)] })
+    const name = member({ kind: 'name', plain: 'Proof', lines: [line(700, 72, 100)] })
     const led = (base: number) =>
       member({
         ord: 1,

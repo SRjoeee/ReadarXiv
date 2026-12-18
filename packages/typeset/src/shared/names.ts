@@ -277,6 +277,11 @@ export function setNameOf(i: Omit<NameInput, 'mine'> & { own: NameRead | null })
   if (text === null) return { rec: { ...rec, why: !i.labels?.[nm.key] ? 'no word' : 'same' } }
   const st = own.st
   const at = own.small && i.P.cjk ? own.size * CJK_CAPS_SIZE : own.size
+  if (nm.unit >= 0)
+    return {
+      rec: { ...rec, why: 'inline: its unit not drawn', text, unit: nm.unit },
+      lead: { nm, text, st, chars: own.chars },
+    }
   const drawn = nameScriptRuns(text, (cls) => i.faceOf(st, cls), i.to, !!i.P.cjkQuotes, i.ownSmallCaps)
   const covered = cover(
     drawn.runs.map((q) => ({ s: q.s, face: q.face }) as Token),
@@ -284,13 +289,6 @@ export function setNameOf(i: Omit<NameInput, 'mine'> & { own: NameRead | null })
   )
   if ('wait' in covered) return { rec, wait: covered.wait }
   if (!covered.ok) return { rec: { ...rec, why: covered.why } }
-  // (a name that leads a unit, its word read against the served faces first, as one drawn alone: a character no face holds
-  // keeps the name the original's here, its unit laid after it; found in that unit's tokens it left the unit the original's too)
-  if (nm.unit >= 0)
-    return {
-      rec: { ...rec, why: 'inline: its unit not drawn', text, unit: nm.unit },
-      lead: { nm, text, st, chars: own.chars },
-    }
   const { left, right } = i.room()
   const before = nm.centred ? (i.before ?? 0) : 0
   const w = runsWidth(drawn, i.metrics) * at,
