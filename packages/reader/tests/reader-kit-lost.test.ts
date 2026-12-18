@@ -192,20 +192,18 @@ beforeEach(() => {
     createPanes: (o: { kit: object }) => {
       if (throws === 'panes') throw new Error('no panes')
       calls.pane(o.kit)
-      const noop = () => {}
+      // (what the session calls on its panes and on the right one's stack, each doing nothing: no page is laid here)
+      const idle = (names: string) => Object.fromEntries(names.split(' ').map((name) => [name, () => null]))
+      const stack = { pages: 0, element: document.createElement('div'), ...idle('near centre refresh dropKept') }
       return {
-        on: noop,
-        setDisplay: noop,
-        setSync: noop,
-        setSwapped: noop,
-        noLayer: noop,
-        open: noop,
-        drop: noop,
-        dispose: noop,
+        ...idle('setDisplay setSync setSwapped noLayer open drop dispose settle letAheadGo leftDrawing'),
+        ...idle('pageElement reading originalOf'),
+        on: () => () => {},
+        containerOf: () => stack.element,
         zoomBy: calls.zoom,
         zoomTo: calls.zoom,
         pageOf: () => 0,
-        right: { pages: 0 },
+        right: { ...stack, on: () => () => {} },
       }
     },
   }))
@@ -277,7 +275,7 @@ async function open(pair: Build, s: Server, translate?: Host['translate']) {
   r.subscribe(() => void told.push({ crashed: r.state().crashed, asks: s.paths.length }))
   return { root, r, told }
 }
-/** nothing is left of a reader that ended: no ask under way, no stream read, no timer, no command held, nothing made of
+/** nothing is left of a reader that ended: no ask under way, no stream read, no timer, no command or listener held, nothing made of
  *  PDF.js, its root as the host gave it, and a command does nothing */
 function nothingLeft(r: Reader, root: HTMLElement, s: Server) {
   r.do({ do: 'zoomBy', factor: 2 })
@@ -423,21 +421,27 @@ it("a host's listener that throws while told: its own error, once; each of the o
   expect([vi.getTimerCount(), root.childElementCount, root.className]).toEqual([0, 0, ''])
 })
 
-it("our server's answer between the failure and any timer: nothing is asked of it (no window before the telling)", async () => {
+it("our server's answer between the failure and its telling: nothing is asked of it, the hosts told as of a closed reader", async () => {
   refused = modern[1]
   const s = server(true)
-  const follow = s.hold('/api/v2/papers/')
+  // (the document's answer already on its way: it comes whatever was aborted)
+  const follow = s.hold('/api/v2/papers/', true)
   const { r, told } = await open(modern, s)
   // (the gate open, the document asked and not answered yet)
   await tick(2000)
   expect(follow.signals).toHaveLength(1)
-  const tellings = told.length
+  const [asks, tellings] = [s.paths.length, told.length]
+  // (let go in the turn of the failure's console line: the reader marked and closed, its hosts not told yet)
+  const before: unknown[] = []
+  vi.mocked(console.error).mockImplementationOnce(() =>
+    queueMicrotask(() => {
+      before.push([r.state().crashed, told.length - tellings])
+      follow.go()
+    }),
+  )
   release()
-  await turns()
-  const asks = s.paths.length
-  follow.go()
-  await turns()
   await tick(50)
+  expect(before).toEqual([[true, 0]])
   expect(told.slice(tellings)).toEqual([{ crashed: true, asks }])
   expect(s.paths).toHaveLength(asks)
   expect(r.probe().live).toBe(0)
@@ -462,69 +466,72 @@ it.each(['sheets', 'panes'] as const)(
 )
 
 // (the reader's end is its close: what a close leaves of the objects' reads, a reader that ended leaves too)
-describe.each(['closed by its host', 'ended by a kit refused'])('a reader %s', (how) => {
-  const end = (r: Reader) => (how === 'closed by its host' ? r.close() : release())
-
-  it("a head's read under way is let go: not asked once more after its bound", async () => {
-    refused = modern[1]
-    const s = server(true)
-    const head = s.hold(HEAD)
-    const { r } = await open(modern, s)
-    await tick(2000)
-    expect(head.signals).toHaveLength(1)
-    end(r)
-    await turns()
-    const atOnce = [head.signals.map((signal) => signal?.aborted), vi.getTimerCount()]
-    // (its bound of silence, 30 s, and the second on: the ask made once more)
-    await tick(65_000)
-    expect(s.paths.filter((p) => p === HEAD)).toHaveLength(1)
-    expect(atOnce).toEqual([[true], 0])
-    expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
-  })
-
-  it('a head answered after it is not taken: no head held, its first page not asked', async () => {
-    refused = modern[1]
-    const s = server(true)
-    const head = s.hold(HEAD, true)
-    const { r } = await open(modern, s)
-    await tick(2000)
-    expect(head.signals).toHaveLength(1)
-    end(r)
-    await turns()
-    const asks = s.paths.length
-    head.go()
-    await tick(2000)
-    expect(s.paths).toHaveLength(asks)
-    expect(r.probe()['at.head']).toBeUndefined()
-    expect(r.probe().live).toBe(0)
-  })
-
-  // (a run of our server's still under way, the first object of its rows being read: the rows read no document after the
-  // reader's end. They took the read let go for a read that failed, and waited on for the next document: listening for
-  // the abort of a signal already aborted, and to a session that tells no more)
-  it("the rows of a run under way: their object's read is let go, and they wait for nothing after it", async () => {
-    refused = modern[1]
-    const sha256 = 'a'.repeat(64)
-    const object = { path: `r/2600_00001v1/de/t/${sha256}`, sha256, bytes: 10 }
-    const s = server(true, {
-      ...doc,
-      targets: { de: runOf({ state: 'running', units, rows: [object], total: 15, done: 1 }) },
+describe.each(['closed by its host', 'closed by its host, its panes made', 'ended by a kit refused'])(
+  'a reader %s',
+  (how) => {
+    const end = (r: Reader) => (how.startsWith('closed') ? r.close() : release())
+    // (its viewer kept back, so no panes; or its kit come and the original open over its panes)
+    beforeEach(() => {
+      refused = how.endsWith('made') ? '' : modern[1]
     })
-    const read = s.hold(sha256)
-    const { r } = await open(modern, s)
-    await tick(200)
-    expect(read.signals).toHaveLength(1)
-    const listens = vi.spyOn(AbortSignal.prototype, 'addEventListener')
-    end(r)
-    await tick(65_000)
-    expect([read.signals.map((signal) => signal?.aborted), s.paths.filter((p) => p.endsWith(sha256)).length]).toEqual([
-      [true],
-      1,
-    ])
-    expect(listens.mock.calls.filter(([type]) => type === 'abort')).toEqual([])
-    expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
-  })
-})
+
+    it("a head's read under way is let go: not asked once more after its bound", async () => {
+      const s = server(true)
+      const head = s.hold(HEAD)
+      const { r } = await open(modern, s)
+      await tick(2000)
+      expect(head.signals).toHaveLength(1)
+      end(r)
+      await turns()
+      const atOnce = [head.signals.map((signal) => signal?.aborted), vi.getTimerCount()]
+      // (its bound of silence, 30 s, and the second on: the ask made once more)
+      await tick(65_000)
+      expect(s.paths.filter((p) => p === HEAD)).toHaveLength(1)
+      expect(atOnce).toEqual([[true], 0])
+      expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
+    })
+
+    it('a head answered after it is not taken: no head held, its first page not asked', async () => {
+      const s = server(true)
+      const head = s.hold(HEAD, true)
+      const { r } = await open(modern, s)
+      await tick(2000)
+      expect(head.signals).toHaveLength(1)
+      end(r)
+      await turns()
+      const asks = s.paths.length
+      head.go()
+      await tick(2000)
+      expect(s.paths).toHaveLength(asks)
+      expect(r.probe()['at.head']).toBeUndefined()
+      expect(r.probe().live).toBe(0)
+    })
+
+    // (a run of our server's still under way, the first object of its rows being read: the rows read no document after the
+    // reader's end. They took the read let go for a read that failed, and waited on for the next document: listening for
+    // the abort of a signal already aborted, and to a session that tells no more)
+    it("the rows of a run under way: their object's read is let go, and they wait for nothing after it", async () => {
+      const sha256 = 'a'.repeat(64)
+      const object = { path: `r/2600_00001v1/de/t/${sha256}`, sha256, bytes: 10 }
+      const s = server(true, {
+        ...doc,
+        targets: { de: runOf({ state: 'running', units, rows: [object], total: 15, done: 1 }) },
+      })
+      const read = s.hold(sha256)
+      const { r } = await open(modern, s)
+      await tick(200)
+      expect(read.signals).toHaveLength(1)
+      const listens = vi.spyOn(AbortSignal.prototype, 'addEventListener')
+      end(r)
+      await tick(65_000)
+      expect([read.signals.map((signal) => signal?.aborted), s.paths.filter((p) => p.endsWith(sha256)).length]).toEqual(
+        [[true], 1],
+      )
+      expect(listens.mock.calls.filter(([type]) => type === 'abort')).toEqual([])
+      expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
+    })
+  },
+)
 
 describe('a kit that loads: as before', () => {
   it.each(builds.map((pair) => [pair[0], pair] as const))(
@@ -542,11 +549,13 @@ describe('a kit that loads: as before', () => {
       expect(root.classList.contains('axt-reader')).toBe(true)
       expect(r.probe().workers).toBeGreaterThan(0)
       expect(told.some((t) => t.crashed)).toBe(false)
+      const last = r.state()
       r.close()
       await tick()
       expect(calls.end).toHaveBeenCalledTimes(calls.worker.mock.calls.length)
       expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: false })
-      expect([root.childElementCount, root.className, errors]).toEqual([0, '', []])
+      // (and its state stays the one last told: the close is no change it looks at)
+      expect([root.childElementCount, root.className, errors, r.state() === last]).toEqual([0, '', [], true])
     },
   )
 
