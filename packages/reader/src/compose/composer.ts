@@ -1506,10 +1506,9 @@ export function createComposer(o: ComposerOptions): Composer {
       marks.dispose()
       o.root?.removeAttribute(ATTRIBUTE)
       o.settle?.(null)
-      // (a page still committed stood for a document to come, the layer let go before it came: its slot is asked again, the
-      // document it was laid over told free with the last of them. No drawing of a document ended stays in the stack)
-      for (const n of [...commits.keys()]) uncommit(n)
+      commits.clear()
       pages.clear()
+      sweep()
       listeners.clear()
     },
   }

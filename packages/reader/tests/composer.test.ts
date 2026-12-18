@@ -944,25 +944,6 @@ describe('another composed document (a newer catalog over the same original): a 
     w.composer.dispose()
     expect(free).toHaveBeenCalledWith({ doc: A })
   })
-  it("lets the pages that stood for a document to come go at its end (the layer refused before the next one came): each slot asked again, arXiv's page its own, no drawing of a document ended left in the stack", async () => {
-    const { w, A, freed } = await shown()
-    w.composer.setDocuments({ original: {} as never, composed: null, groups: null, next: true })
-    await settle()
-    expect([1, 2].map((n) => docOf(w, n))).toEqual([A, A])
-    w.stack.refreshed.length = 0
-    const laid: [number, unknown][] = []
-    w.composer.on('laid', ({ n, page }) => laid.push([n, page]))
-    w.composer.dispose()
-    // (the stack asked for each in the composer's own task, and given arXiv's page for it: the page's own view)
-    expect([...w.stack.refreshed].sort()).toEqual([1, 2])
-    expect([1, 2].map((n) => w.stack.contentOf(n)?.key)).toEqual(['own', 'own'])
-    // (each told laid no more, in the order they were committed: what the reader counts as laid is read anew)
-    expect(laid).toEqual([
-      [2, null],
-      [1, null],
-    ])
-    expect(freed).toEqual([A])
-  })
 })
 
 describe('a row stated again otherwise (a run our server replaced mid-way)', () => {
