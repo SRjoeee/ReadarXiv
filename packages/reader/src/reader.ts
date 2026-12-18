@@ -1408,9 +1408,12 @@ export function openReader(
     if (closed) return
     const hosts = [...listeners]
     reader.close()
-    // (the mark and the console's line; its telling finds the reader closed, and those held are told here)
+    // (the mark and the console's line; its telling finds the reader closed, and those held are told here: in the failure's
+    // turn, once `ready` has come to its waiters, so that a throw of a host's listener is the host's, no rejection of theirs)
     crash(e)
-    for (const f of hosts) f()
+    void ready.then(() => {
+      for (const f of hosts) f()
+    })
   }
   const rt: Runtime = createRuntime({
     state: init({
