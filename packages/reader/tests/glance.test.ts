@@ -97,14 +97,20 @@ function pane(pages = 3) {
   }
   /** the page in view (0: none) */
   let view = 0
+  /** each asking of the covers alone (`covers`: the page, 0 for every page), and how often a slot's content was asked
+   *  again (`refresh`, which gives up a drawing on its way: no asking of the glance's) */
+  const judged: number[] = []
+  let refreshed = 0
   const stack = {
     inView: (n: number) => n === view,
     page: (n: number) => slots[n - 1] ?? null,
     viewport: () => viewport,
     coverOf: null,
-    refresh: (n?: number) => {
+    covers: (n?: number) => {
+      judged.push(n ?? 0)
       for (let m = 1; m <= pages; m++) if (!n || m === n) cover(m)
     },
+    refresh: () => void refreshed++,
   } as unknown as Stack
   const over = (n: number) => [...(slots[n - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-axt-glance]')]
   return {
@@ -113,6 +119,8 @@ function pane(pages = 3) {
     gone,
     over,
     viewport,
+    judged,
+    refreshed: () => refreshed,
     slot: (n: number) => slots[n - 1] as HTMLElement,
     view(n: number) {
       view = n
@@ -155,9 +163,9 @@ describe('a page’s glance, its slot’s cover', () => {
     const told: number[] = []
     /** what was told by the end of the task the stack put each cover in place */
     const within: number[][] = []
-    const refresh = p.stack.refresh
-    p.stack.refresh = (n) => {
-      refresh(n)
+    const covers = p.stack.covers
+    p.stack.covers = (n) => {
+      covers(n)
       within.push([...told])
     }
     glance(deps(p, { told: (n) => told.push(n) }))
@@ -204,7 +212,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect(p.over(1)).toHaveLength(0)
     p.viewport.rotation = 0
-    p.stack.refresh(1)
+    p.stack.covers(1)
     expect(p.over(1)).toHaveLength(1)
     // (page 2's canvas let go under it while it is read)
     p.show(2, 'left')
@@ -213,7 +221,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect(p.over(2)).toHaveLength(0)
     canvas.width = 612
-    p.stack.refresh(2)
+    p.stack.covers(2)
     expect(p.over(2)[0]?.textContent).toBe('texte')
     expect(fades).toHaveLength(2)
   })
@@ -365,7 +373,7 @@ describe('a page’s glance, its slot’s cover', () => {
     // (asked again, over other pixels: the check's word of the page kept, nothing made)
     const reads = page.reads
     page.dark = false
-    p.stack.refresh(1)
+    p.stack.covers(1)
     p.show(1, 'original')
     await settled()
     expect(p.over(1)).toHaveLength(0)
@@ -554,7 +562,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(el?.textContent).toBe('texte')
     late()
     await settled()
-    p.stack.refresh(1)
+    p.stack.covers(1)
     expect(ask).toHaveBeenCalledTimes(1)
     expect(p.over(1)).toEqual([el])
   })
@@ -628,6 +636,38 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
     expect(asks).toHaveLength(asked)
+  })
+
+  it('asks the stack for its covers alone, never for what a slot shows: at its coming each of its pages once, the one in view first; when a page is laid, that page; at its going, every page', async () => {
+    const p = pane(4)
+    p.view(2)
+    const g = glance(deps(p))
+    expect(p.judged).toEqual([2, 1, 3])
+    p.show(1, 'left')
+    expect(p.judged).toEqual([2, 1, 3])
+    await settled()
+    expect([p.judged, p.over(1).length]).toEqual([[2, 1, 3, 1], 1])
+    g.dispose()
+    expect([p.judged, p.over(1).length]).toEqual([[2, 1, 3, 1, 0], 0])
+    // (a `refresh` chooses the slot's content anew and gives up the page's own view on its way: stack.test.ts)
+    expect(p.refreshed()).toBe(0)
+  })
+
+  it('has no word for the stack of a page with nothing to draw: one whose ask is refused for good, one no block of is laid', async () => {
+    const p = pane()
+    const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
+    const refuse = async () => {
+      throw Object.assign(new Error('glance: 413'), { afterMs: null })
+    }
+    for (const o of [{ ask: refuse }, { lay: Promise.resolve(none) }]) {
+      const g = glance(deps(p, o))
+      p.judged.length = 0
+      p.show(1, 'left')
+      await settled()
+      expect([p.judged, p.over(1).length]).toEqual([[], 0])
+      g.dispose()
+    }
+    expect(p.refreshed()).toBe(0)
   })
 
   it('is drawn for the first pages alone, and for none once it is no longer wanted', async () => {

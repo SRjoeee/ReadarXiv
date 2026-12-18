@@ -133,8 +133,9 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     }
     return rows
   }
-  /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked again when it
-   *  is), then drawn at each asking, over the pixels the slot holds then */
+  /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked for its cover
+   *  again when it is, and for nothing else: `covers`, never `refresh`), then drawn at each asking, over the pixels the
+   *  slot holds then */
   d.stack.coverOf = (n, drawn) => {
     const doc = d.doc()
     if (doc !== of) {
@@ -148,7 +149,8 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       void layPage(d, doc, n, rowsOf, () => live() && d.doc() === doc).then(
         (l) => {
           mine.set(n, l)
-          if (l) d.stack.refresh(n)
+          // (a page with nothing to draw has no word for the stack)
+          if (l) d.stack.covers(n)
         },
         () => {},
       )
@@ -175,15 +177,15 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       return el
     }
   }
-  // (the pages the pane drew before the glance's code came, the one in view read first: its ask is the first where its
-  // read is the first to end)
-  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) d.stack.refresh(n)
-  for (let n = 1; n <= GLANCE_PAGES; n++) d.stack.refresh(n)
+  // (the pages the pane drew before the glance's code came, each asked for once, the one in view read first: its ask is
+  // the first where its read is the first to end)
+  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) d.stack.covers(n)
+  for (let n = 1; n <= GLANCE_PAGES; n++) if (!d.stack.inView(n)) d.stack.covers(n)
   return {
     dispose() {
       gone.abort()
       d.stack.coverOf = null
-      d.stack.refresh()
+      d.stack.covers()
     },
   }
 }

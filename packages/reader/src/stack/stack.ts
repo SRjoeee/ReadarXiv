@@ -373,6 +373,10 @@ export interface Stack {
   coverOf: ((n: number, drawn: boolean) => Cover | null) | null
   /** slot n's content and cover (every slot's without n) asked again: drawn where near and changed */
   refresh(n?: number): void
+  /** slot n's cover alone (every slot's without n) judged again by its owner's word now: the entry of the covers' owner.
+   *  Nothing of what the slot shows is asked again, so no drawing on its way is given up for it (a `refresh` chooses the
+   *  slot's content anew, and lets go the page's own view on its way where the left's drawing of the page failed) */
+  covers(n?: number): void
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
   /** the laid drawings kept off the view that `drop` names let go (all by default): another attempt's, another target's */
@@ -1485,6 +1489,9 @@ export function createStack(o: StackOptions): Stack {
         want(s)
         cover(s)
       }
+    },
+    covers(n) {
+      for (const s of n === undefined ? slots : slots.slice(n - 1, n)) cover(s)
     },
     leftDrawn(n, ok) {
       const s = slots[n - 1]
