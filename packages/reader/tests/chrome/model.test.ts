@@ -755,17 +755,18 @@ describe('createController', () => {
     const left: SessionEvent = { type: 'page', side: 'left', page: 1, pages: 4 }
     const lost: SessionEvent = { type: 'fail', event: 'fetch failed', text: '', kind: 'network', self: true }
     const stopped: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'network', self: true }
+    const failed: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'network' }
     const cases: [SessionEvent[], asked: number, reloaded: number, itself?: boolean][] = [
       [[crash], 0, 1],
-      [[{ type: 'fail', event: 'service', text: '', kind: 'network' }], 1, 0],
+      [[failed], 1, 0],
       [[{ type: 'fail', event: 'fetch failed', text: '', kind: 'network' }], 1, 0],
       [[left, crash], 1, 0],
       [[crash, left], 1, 0],
       [[laid(1), crash], 1, 0],
-      [[crash, { type: 'fail', event: 'service', text: '', kind: 'network' }], 0, 1],
+      [[crash, failed], 0, 1],
       [[lost, stopped, crash], 0, 1],
       [[left, lost, stopped, crash], 1, 0, true],
-      [[lost], 1, 0, true],
+      [[lost, failed], 1, 0, true],
     ]
     for (const [events, asked, reloaded, itself = false] of cases) {
       reload.mockClear()
