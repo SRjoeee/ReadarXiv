@@ -764,6 +764,55 @@ describe('a glance’s asks of the host', () => {
     expect([p.over(2).length, told]).toEqual([1, [1, 2]])
   })
 
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])(
+    'keeps a page’s turn its own: a page of the opening before whose read ends late, %s this opening’s page of the same number has begun to wait, takes no place among the pages waiting, and that page is asked at its turn, for its own blocks, and drawn',
+    async (_, oldLast) => {
+      const p = pane()
+      const h = host()
+      const told: number[] = []
+      /** the first file's page 2, read once the test says */
+      let late = () => {}
+      let file: object = {
+        ...fileOf('a'),
+        getPage: (n: number) =>
+          new Promise((f) => {
+            if (n === 2) late = () => f({ pageNumber: n })
+            else f({ pageNumber: n })
+          }),
+      }
+      glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await settled()
+      expect(h.pages()).toEqual([1])
+      // (the original opened again while page 1's ask is on its way and page 2 is still read: its page 2 drawn, read at once)
+      p.gone(1)
+      p.gone(2)
+      file = fileOf('a')
+      read.unit = 'u'
+      if (!oldLast) late()
+      await settled()
+      read.unit = 'v'
+      p.show(2, 'left')
+      await settled()
+      read.unit = 'u'
+      if (oldLast) late()
+      await settled()
+      h.all[0]?.answer()
+      await settled()
+      expect(h.all.map((a) => [a.page, a.ids])).toEqual([
+        [1, ['u1']],
+        [2, ['v2']],
+      ])
+      h.all[1]?.answer()
+      await settled()
+      expect([p.over(2).length, told]).toEqual([1, [2]])
+    },
+  )
+
   it('draws the page whose ask is answered where another’s is refused for good: the second page alone has its glance, and is the one told of', async () => {
     const p = pane()
     const h = host()
