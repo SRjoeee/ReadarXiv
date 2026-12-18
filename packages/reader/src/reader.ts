@@ -471,8 +471,14 @@ export function openReader(
   const offDepth = jumps.onDepth(() => tellSoon())
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
-  // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it)
-  const kitReady = loadKit(o.pdfjs ?? {})
+  // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it). A kit that
+  // cannot be loaded (its library or its viewer refused: the network, a 5xx, a blocker) is the session's crash, told as any
+  // (`crash`): no pane will ever be made, and nothing that waits on the kit runs. The reader asks for it once: asking again is
+  // the host's, which closes the reader and shows its own failure (PDF-READER §11.5)
+  const kitReady = loadKit(o.pdfjs ?? {}).catch((e: unknown) => {
+    crash(e)
+    return new Promise<Kit>(() => {})
+  })
   let syncAvailable = false
   /** a face lost this visit (faces.ts, served.ts `lost`): kept, told once whatever comes since */
   let facesLost = false
@@ -1389,6 +1395,13 @@ export function openReader(
   let crashed = false
   let told: ReaderState | null = null,
     tellFrame = 0
+  /** the session cannot go on (a throw of the machine's step or of a handler; PDF.js not loaded): told to the host, whose part
+   *  the rest is */
+  function crash(e: unknown) {
+    crashed = true
+    console.error('[reader] the session crashed:', e)
+    tellSoon()
+  }
   const rt: Runtime = createRuntime({
     state: init({
       paper,
@@ -1402,11 +1415,7 @@ export function openReader(
     }),
     handlers,
     effect,
-    crash: (e) => {
-      crashed = true
-      console.error('[reader] the session crashed:', e)
-      tellSoon()
-    },
+    crash,
   })
   // the first state's resources, now that `rt` is held: the original's first, before openReader returns
   rt.start()
