@@ -23,8 +23,8 @@ const PINNED = 2
 /** a name's word in the target as S.names reads it for a lead (setNameOf's `lead`): its text and style */
 export type NameWord = { text: string; st: TStyle }
 /** the reading's lead (tokensOf2's `lead`): its parts in their styles, each with the glue TeX set after it on the line where
- *  another part follows (`gap`, in em of the member's first line's size: the name's before its joint), its glue after the
- *  last, and the label it draws (the name's word and the joint) */
+ *  another part follows (`gap`, in em of the size the lead is set at, the member's: the name's before its joint), its glue
+ *  after the last, and the label it draws (the name's word and the joint) */
 export type Lead = { parts: { text: string; st: TStyle; gap?: number }[]; gap?: number; drawn: string }
 type Label = NonNullable<Placed['label']>
 
@@ -116,9 +116,13 @@ export function ledBy(
   const parts: Lead['parts'] = [piece(word.text, name.style, word.st), ...after.slice(inWord).map((x) => piece(...x))]
   // (the glue after the joint, or after the name where none stands between: TeX's, none within that 0.05 pt; and the glue
   // between the name and its joint, "Figure 1:" (without it "Abbildung1:"), after the last piece of the name's: every piece
-  // on the line the original's separation after the one before it, as a run-in head's follower after the head, S.rowStart)
+  // on the line the original's separation after the one before it, as a run-in head's follower after the head, S.rowStart.
+  // In em of the size the lead is set at, the member's, to the hundredth of a point a line states its own at (Line's
+  // eleventh, read here before: the same number wherever the first line is at its member's size, 1,816 of the lab's 1,818
+  // pairs, and not that line's where it is at another: 7.97 under a style of 9.96 where its glyphs are mostly small
+  // capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide)
   const glue = f[2] - (joint ? joint.ink[3] : l[3])
-  const size0 = f[10] ?? led.style.size
+  const size0 = sizes[1]! / 100
   if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
   const lead: Lead = { parts, gap: glue > 0.05 ? glue / size0 : 0, drawn: parts.map((x) => x.text).join('') }
   // (its label the name and the joint: drawn anew from the name's start)
