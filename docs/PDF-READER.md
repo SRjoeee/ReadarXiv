@@ -13002,6 +13002,65 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
   above, and the key of each unit that moved (its hash): asked of the translator again.
 
+### 18.130 A run-in name is its member's lead only where what TeX set before the member's first object is known (the coordinator's ruling of 2026-12-18)
+
+A babel name the part binds to the member after it (`Placed.bound`: amsthm's "Proof.", IEEEtran's "Abstract—", a caption's
+"Figure 1:") is drawn anew as that member's lead (`lay/lead.ts` `ledBy`): the target's word, the joint TeX set after the name,
+the translation. Drawing it switches two groups off, the name's text and the member's label, and three things went with
+them or under the new line. Measured before the rule (the lab's 530 bundles: 1,820 run-in names, 1,818 bound to a member;
+zh, ja, ko, de and ru alike): 76 pairs.
+
+- 15 names whose own text ends with a stop ("Proof." one word of the class's, `Placed.tail`): the word stood without it,
+  German's "Beweis" for "Proof.".
+- 52 joints a slanted name's last glyph leans over: the stop's box begins 0.06 to 0.65 pt before the name's end, the label
+  was taken for no joint, and its group went off with nothing drawn for it.
+- 9 pairs with ink that stays between the name and the member's text: the lead was drawn over it or pushed past it, 31 to
+  66 pt from where the name stood.
+
+**What holds.** A threshold to pass, not a rule that every name is led: the name, its counter, the joint and the member's
+first object (a formula's crop as much as a letter) stand once each, in TeX's order. The word is drawn only where everything
+TeX set before that object is known to be the pair's and can be drawn as TeX set it. Else the name stays the original's,
+whole, and the member is set after it (`keptBefore`): the original's prefix first, the translation second.
+
+- **The name's own marks** (`ledBy`). `Placed.tail` is drawn after the word, each mark in its own face and colour (black
+  stated as black: the member's colour is not taken for it) at the name's size. A counter that ends with the tail carries
+  it already ("Appendix S1."). A stop after a target's word that ends with one is drawn once (Russian's "Рис." for
+  "Figure."), whether it is the name's tail or a joint with no glue before it; an ellipsis and the translation's own first
+  mark are nobody's copies and stay. The name stays the original's where the tail is not the end of its text or of its
+  counter, where a mark is at another size (the lead sets one), and where the text ends with a mark the part states no tail
+  for: a part made before `tail` states none, which is no statement that the original has no mark.
+- **The joint** (`jointOf`). The member's label is read first; a label that is no whole joint keeps the name the
+  original's, where it had gone off unseen. A joint is on the name's line (its page and baseline, no line of its own, no
+  raised mark), its parts hold its every glyph (`partsHold`: "(1)", whose parts are `1` and `)`, is not whole; nor is a
+  word with its number, "Lemma 2:", whose space no part states), and it stands between the two: from the name's end on, or,
+  punctuation alone, from after the name's start to past its end; to the member's text at most. A numbered joint and one
+  with glue ("Appendix A:") are read as before.
+- **Ink between** (`ledBy`). The name stays where the member's first line is held (`Line` KEPT), where a held line of the
+  member's stands on that line's band between the name's start and the first object, where a stay beside the first line
+  (`Room.stays`, line 0) crosses that stretch, and, with no label, where the part flags a glyph's middle between the two
+  (`Placed.join`'s second: the half point a stay is stated clear of). A stay elsewhere on the line changes nothing.
+- **A label the add-on keeps with the member's text** (`Placed.fixed` 4, `lay/entry.ts`): the name kept, the member stays
+  the original's whole, since its label would go off with its text. The one case a kept name is not followed by its member
+  laid; none in the lab's bundles.
+- **A word no served face draws** (`shared/names.ts` `setNameOf`): the word is read against the served faces before the
+  lead is made, as a name drawn alone is. The name stays and its member is laid, where the missing character, found only
+  in the member's tokens, had left both the original's.
+
+**Measured after** (the same bundles, each page's bytes whole with its pass's records, before against after, five targets;
+every unit's row its own source): 63 of 11,475 pages differ in zh, ja, ko and ru and 64 in de; 67 pairs draw their stop
+again and 9 keep the name with the member at its own place, in every target. 59 pages hold one of the pairs; four are a
+kept name stated again on its member's later pages; the German one more is a paragraph in a size tie with an abstract a
+step smaller for its stop. Over the lab's stored rows (`lab/typeset/lay-bench.mjs` against the tree before): 6 of 2,595
+pages differ, 1 of 145 and 0 of 209, each a stop drawn again after its word (one proof of one line takes a second for
+it); one of the six asks a face more, the Latin bold a bold "Abstract." sets its stop in, where its page's Chinese asked
+none.
+
+**Known limit.** A member with nothing between it and its name, laid at the fit's last size exactly, that the target's
+longer word leaves `unfit` (Russian's 14 letters for "Proof"): both stay the original's, where the name kept would give the
+row its line. No pair of the lab's is so; a second lay of the page for it is not made (`run-in-names.test.ts`, expected to
+fail). A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its
+member's label in the engine are not this section's.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
