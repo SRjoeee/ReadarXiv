@@ -531,7 +531,12 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    return originalOf(n, settledOriginal(n))
+    // (arXiv's page as the page's last word where the layer lays nothing over it, the rule's: no part, or laid with nothing of
+    // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
+    // another try may mend those; and never once the composer has ended, its layer's word with it)
+    const c0 = originalOf(n, settledOriginal(n))
+    const P = recs.get(n)
+    return c0 && !disposed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -1448,6 +1453,8 @@ export function createComposer(o: ComposerOptions): Composer {
       commits.clear()
       pages.clear()
       listeners.clear()
+      // (its word that a page is arXiv's for good ended with it: each such page asked again, once it hears the stack no more)
+      for (const [n, P] of recs) if (P.nothing) stack.refresh(n)
     },
   }
 }

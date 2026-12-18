@@ -249,7 +249,15 @@ export interface State {
   /** the paper's title once known ('' until then): the PDF's, else the abstract page's; never put back */
   title: string
   html: HtmlRegion
-  panes: { drawn: boolean; laid: number; total: number }
+  /** `glanced`: a page of the visit's glance has been drawn in this opening of the original, and the word is not taken back
+   *  yet (glance/glance.ts): told by the reader at a page's first drawing over the original open, taken back by the reader
+   *  where the glance is taken off (another target, the translation hidden), and here, by `settle`, the moment that original
+   *  is no longer open (opened again, not to be had: its pages' covers went with its slots' pages), none taken while none is
+   *  open. No word of what is in view now: it stays true with the page drawn far and no cover standing (a cover goes with
+   *  its slot's drawing: stack.ts `coverOf`), and once the final pages have taken every cover's place. A live session's
+   *  word alone: a closed session's last state is not kept true to it. While it is true no hold takes the pane away: a
+   *  reader who has read a translation keeps the pane, whatever page is in view when the hold comes */
+  panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }
   closed: boolean
   crashed: boolean
 }
@@ -303,6 +311,7 @@ export type Input =
   /** the first page drawn in a pane shown, whichever pane: the reader's first sight, which opens the gate */
   | { i: 'panes.drawn' }
   | { i: 'panes.laid'; laid: number; total: number }
+  | { i: 'panes.glanced'; on: boolean }
   | { i: 'cmd.set'; prefs: Partial<Prefs> }
   | { i: 'cmd.retry' }
   /** the host's hold of the original on screen, on or off (Command hold) */
@@ -349,8 +358,12 @@ export function holdOf(s: State): 'paper' | 'target' | null {
   if (s.layer.s === 'refused' && LASTING.has(s.layer.why)) return 'paper'
   return s.engaged && !supported(s, targetOf(s)) ? 'target' : null
 }
-/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) */
-export const displayOf = (s: State): Display => (holdOf(s) || s.held ? 'original' : chosenOf(s))
+/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) and
+ *  no page of a glance was drawn in this opening of the original (`panes.glanced`: a reader who has read a translation keeps
+ *  its pane, whatever page is in view when the hold comes; within one opening of the original, and until that word is taken
+ *  back, what is shown only moves on; the original opened again, its glance comes in anew, and where the original is held
+ *  by then the visit has none again: reader.ts `glanceSoon`) */
+export const displayOf = (s: State): Display => ((holdOf(s) || s.held) && !s.panes.glanced ? 'original' : chosenOf(s))
 /** whether a composed translation is to be shown: the display shows the translation and the reader sets the target (what is
  *  read ahead for laying it waits on this: a visit that shows the original asks none of it) */
 export const translationShown = (s: State): boolean => displayOf(s) !== 'original' && supported(s, targetOf(s))
@@ -968,6 +981,9 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'panes.laid':
       s.panes = { ...s.panes, laid: x.laid, total: x.total }
       break
+    case 'panes.glanced':
+      s.panes = { ...s.panes, glanced: x.on }
+      break
     case 'cmd.set': {
       const patch = { ...x.prefs }
       // (a translated display asked while the original is held: nothing, not written either)
@@ -1048,6 +1064,9 @@ function settle(s0: State): State {
     else if (o.retryAt === null && o.why === 'network' && s.online)
       s.original = { s: 'opening', t: take('original'), pin: o.pin, ...servedOf(o), loaded: 0, total: 0 }
   }
+  // (a glance's word of a translation to read is of the opening of the original its pages were drawn over: gone with it,
+  // whatever is told late)
+  if (s.panes.glanced && s.original.s !== 'open') s.panes = { ...s.panes, glanced: false }
   // 2. engaged: a translated display chosen in a visible document, once
   if (!s.engaged && s.visible && chosenOf(s) !== 'original') s.engaged = true
   const lasting = s.layer.s === 'refused' && LASTING.has(s.layer.why)
