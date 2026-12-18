@@ -75,10 +75,10 @@ const doc: Doc = paperDoc({
 const rows = (JSON.parse(readFileSync(join(fixture, 'de.rows.json'), 'utf8')) as { rows: Row[] }).rows
 const HEAD = `/api/v2/o/${catalog.path}`
 
-/** our server and arXiv's: every ask's path kept, and the signal of each that got no answer; `answers` false, none is ever
- *  answered (each ends at its abort). `hold` keeps back the answers of the paths that include `match` until `go`: one let go
+/** our server and arXiv's, the paper's document `d`: every ask's path kept, and the signal of each that got no answer;
+ *  `answers` false, none is ever answered (each ends at its abort). `hold` keeps back the answers of the paths that include `match` until `go`: one let go
  *  at its abort meanwhile, or, `deaf`, answered whatever was aborted (an answer already on its way) */
-function server(answers: boolean) {
+function server(answers: boolean, d: Doc = doc) {
   const paths: string[] = []
   const unanswered: (AbortSignal | null | undefined)[] = []
   const streams: { cancelled: boolean }[] = []
@@ -110,7 +110,7 @@ function server(answers: boolean) {
       signal?.addEventListener('abort', cancelled)
       const stream = new ReadableStream({
         start(controller) {
-          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(doc)}\n\n`))
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`))
         },
         cancel: cancelled,
       })
@@ -497,6 +497,32 @@ describe.each(['closed by its host', 'ended by a kit refused'])('a reader %s', (
     expect(s.paths).toHaveLength(asks)
     expect(r.probe()['at.head']).toBeUndefined()
     expect(r.probe().live).toBe(0)
+  })
+
+  // (a run of our server's still under way, the first object of its rows being read: the rows read no document after the
+  // reader's end. They took the read let go for a read that failed, and waited on for the next document: listening for
+  // the abort of a signal already aborted, and to a session that tells no more)
+  it("the rows of a run under way: their object's read is let go, and they wait for nothing after it", async () => {
+    refused = modern[1]
+    const sha256 = 'a'.repeat(64)
+    const object = { path: `r/2600_00001v1/de/t/${sha256}`, sha256, bytes: 10 }
+    const s = server(true, {
+      ...doc,
+      targets: { de: runOf({ state: 'running', units, rows: [object], total: 15, done: 1 }) },
+    })
+    const read = s.hold(sha256)
+    const { r } = await open(modern, s)
+    await tick(200)
+    expect(read.signals).toHaveLength(1)
+    const listens = vi.spyOn(AbortSignal.prototype, 'addEventListener')
+    end(r)
+    await tick(65_000)
+    expect([read.signals.map((signal) => signal?.aborted), s.paths.filter((p) => p.endsWith(sha256)).length]).toEqual([
+      [true],
+      1,
+    ])
+    expect(listens.mock.calls.filter(([type]) => type === 'abort')).toEqual([])
+    expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
   })
 })
 
