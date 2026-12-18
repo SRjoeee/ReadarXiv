@@ -149,11 +149,12 @@ const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 function headingOf(b: L[], t: string, c: Ctx): boolean {
   if (letters(t) < 3 || b.length > 2 || t.includes('@') || CAPTION.test(t.trim())) return false
   const s = t.trim()
-  // (by its weight alone only where it is set no smaller than the body: a figure's bold label or a table's is set smaller,
-  // and was asked and drawn as a heading the final page then left the original's. 0.95 of the body, off the third sample's
-  // 57 pages: of the 220 blocks that were headings by their weight alone 171 stand under it, the highest at 0.906, none of
-  // them a heading of the final page; 49 stand from 0.98 to 1.02, the final page's bold headings at 0.992; none in between.
-  // A heading by its word, its number or its size is asked no such thing)
+  // (by its weight alone only where it is set no smaller than 95 % of the body's size: a figure's bold label or a table's is
+  // set smaller, and was asked and drawn as a heading the final page then left the original's. The bound is off the third
+  // sample's 57 pages: of the 220 blocks that were headings by their weight alone 171 stand under it, the highest at 0.906,
+  // none of them a heading of the final page; 49 stand from 0.98 to 1.02, the final page's bold headings at 0.992; none in
+  // between. A heading by its word, its number or its size is asked no such thing; a paper's own bold heading set under
+  // the bound with none of the three stays the original's until its final page)
   const strong = (b[0] as L).size >= 1.1 * c.body || ((b[0] as L).size >= 0.95 * c.body && boldShare(b) > 0.6)
   return (
     (HEAD_WORD.test(s) && s.length < 60) ||

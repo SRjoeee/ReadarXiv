@@ -114,17 +114,30 @@ async function alone(item: Item) {
 }
 
 // What a heading is (read.ts headingOf): one by its word, one by its number, one by its size, one by its weight. The last
-// alone asks for a size too: a bold line set smaller than the body is a figure's label or a table's, never the paper's
-// heading. The bound, 0.95 of the body, is read off the third sample's 57 pages: of the 220 blocks that were headings by
+// alone asks for a size too, no smaller than 95 % of the body's: a bold line set smaller is a figure's label or a table's,
+// never the paper's heading. The bound is read off the third sample's 57 pages: of the 220 blocks that were headings by
 // their weight alone, 171 are set under 0.95 of their page's body (the highest at 0.906) and none of them is a heading of
 // the final page; 49 stand between 0.98 and 1.02 (the final page's own bold headings at 0.992); none in between, so any
 // bound from 0.95 to 0.98 reads those pages alike, and 1.0 would lose four true headings. The cases below stand on both
-// sides of that gap.
+// sides of that gap, and at the bound itself. Known, and kept: a paper's own bold heading set under the bound with no
+// number and no word of the list (9 pt "Ablation" over a 10 pt body) is left the original's by the glance, and is
+// translated when its final page comes.
 describe('a heading by its weight alone', () => {
   it('is one where it is set no smaller than the body: under 12 letters a unit still, and a heading by its kind', async () => {
     expect(await alone(['Setup', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
     expect(await alone(['Setup', 72, 620, 10, 'CMBX10'])).toBe('heading')
     expect(await alone(['Evaluation Protocol', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
+  })
+
+  it('is one at 95 % of the body’s size and a hair over it, none a hair under: the bound itself', async () => {
+    expect(await alone(['Setup', 72, 620, 9.5, 'CMBX10'])).toBe('heading')
+    expect(await alone(['Setup', 72, 620, 9.51, 'CMBX10'])).toBe('heading')
+    expect(await alone(['Setup', 72, 620, 9.49, 'CMBX10'])).toBeUndefined()
+    // (known, and kept: a paper's own bold heading at 9 pt over a 10 pt body, no number and no word of the list, is left
+    // the original's until its final page; with its number, or a word of the list, it is a heading at that size too)
+    expect(await alone(['Ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['3 Ablation', 72, 620, 9, 'CMBX10'])).toBe('heading')
+    expect(await alone(['Conclusion', 72, 620, 9, 'CMBX10'])).toBe('heading')
   })
 
   it('is none where it is set smaller than the body: a figure’s bold label under 12 letters stays the original’s, a longer one is a paragraph', async () => {
