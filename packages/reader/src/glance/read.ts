@@ -126,6 +126,8 @@ function blocksOf(lines: L[]): L[][] {
 // ---- what a block is: a heading, the front matter's, a name, an address (kept the original's)
 const HEAD_WORD =
   /^(abstract|references|bibliography|acknowledge?ments?|appendix|introduction|conclusions?|related work|discussion|methods?|results?|summary|keywords|index terms)\b/i
+/** a heading's number: digits with their stops (2, 2.1, 2.1.), a Roman numeral or a letter from A to H with its stop,
+ *  then a blank and a capital letter ("3 ablation" has no heading's number) */
 const HEAD_NUM = /^\s*((\d+(\.\d+)*\.?)|([IVX]+\.)|([A-H]\.))\s+\p{Lu}/u
 const CAPTION = /^(fig(ure)?|table|algorithm)\s*\.?\s*\d/i
 const STOP = new Set(
@@ -153,8 +155,10 @@ function headingOf(b: L[], t: string, c: Ctx): boolean {
   // set smaller, and was asked and drawn as a heading the final page then left the original's. The bound is off the third
   // sample's 57 pages: of the 220 blocks that were headings by their weight alone 171 stand under it, the highest at 0.906,
   // none of them a heading of the final page; 49 stand from 0.98 to 1.02, the final page's bold headings at 0.992; none in
-  // between. A heading by its word, its number or its size is asked no such thing; a paper's own bold heading set under
-  // the bound with none of the three stays the original's until its final page)
+  // between. The other three ask for no weight, each under its own terms: by its word, one of HEAD_WORD at its start in
+  // under 60 characters; by its number, HEAD_NUM (a capital letter after the number, the line's first letter a capital)
+  // in under 70; by its size, a tenth over the body's or more, with a number or in under 70. A paper's own bold heading
+  // set under the bound with none of the three stays the original's until its final page)
   const strong = (b[0] as L).size >= 1.1 * c.body || ((b[0] as L).size >= 0.95 * c.body && boldShare(b) > 0.6)
   return (
     (HEAD_WORD.test(s) && s.length < 60) ||
