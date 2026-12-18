@@ -471,14 +471,11 @@ export function openReader(
   const offDepth = jumps.onDepth(() => tellSoon())
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
-  // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it). A kit that
-  // cannot be loaded (its library or its viewer refused: the network, a 5xx, a blocker) is the session's crash, told as any
-  // (`crash`): no pane will ever be made, and nothing that waits on the kit runs. The reader asks for it once: asking again is
-  // the host's, which closes the reader and shows its own failure (PDF-READER §11.5)
-  const kitReady = loadKit(o.pdfjs ?? {}).catch((e: unknown) => {
-    crash(e)
-    return new Promise<Kit>(() => {})
-  })
+  // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it). A reader
+  // with no kit or no panes can do nothing: either failing ends it (`cannotStart`), and `ready` comes with no kit, to waiters
+  // of a reader that is closed
+  const kitReady = loadKit(o.pdfjs ?? {})
+  const ready = kitReady.then(mountPanes).catch(cannotStart)
   let syncAvailable = false
   /** a face lost this visit (faces.ts, served.ts `lost`): kept, told once whatever comes since */
   let facesLost = false
@@ -509,7 +506,7 @@ export function openReader(
   })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
-  const ready = kitReady.then((k) => {
+  function mountPanes(k: Kit) {
     // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
     // let go. Everything below waits on `ready` and finds no panes, or its released ticket)
     if (closed) {
@@ -564,7 +561,7 @@ export function openReader(
       })
     })
     return k
-  })
+  }
   const openExternal = (url: string) => {
     if (!/^(https?|mailto):/.test(url)) return
     window.open(url, '_blank', 'noopener,noreferrer')
@@ -965,7 +962,7 @@ export function openReader(
       source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
       let task: ReturnType<typeof openRanged> | null = null
       void ready.then(async (k) => {
-        if (signal.aborted) return
+        if (!k || signal.aborted) return
         task = openRanged(k.lib as never, source, { options: k.options('original') })
         try {
           const doc = await task.promise
@@ -1069,7 +1066,7 @@ export function openReader(
         o.engine ? null : import('./compose/served.ts'),
       ]).then(
         async ([C, F, H, k, S]) => {
-          if (signal.aborted || !panes) return
+          if (!k || signal.aborted || !panes) return
           const narrow = () => documentReads > 0
           const lost = () => {
             if (facesLost) return
@@ -1187,7 +1184,7 @@ export function openReader(
       let mine: typeof composed = null
       void ready.then(async (k) => {
         // (let go before this turn: no document opened, no worker asked of the kit after its release)
-        if (signal.aborted) return
+        if (!k || signal.aborted) return
         task = openRanged(k.lib as never, src, { options: k.options('composed'), refused: failed })
         try {
           const doc = await task.promise
@@ -1397,12 +1394,23 @@ export function openReader(
   let crashed = false
   let told: ReaderState | null = null,
     tellFrame = 0
-  /** the session cannot go on (a throw of the machine's step or of a handler; PDF.js not loaded): told to the host, whose part
-   *  the rest is */
+  /** the session cannot go on (a throw of the machine's step or of a handler): told to the host, whose part the rest is */
   function crash(e: unknown) {
     crashed = true
     console.error('[reader] the session crashed:', e)
     tellSoon()
+  }
+  /** the reader cannot start (PDF.js not loaded: its library or its viewer refused; the panes not made): that is its end. It is
+   *  closed, as its host closes it, and those listening then are told once, of a crashed reader that does nothing more: no
+   *  window is left between the failure and its telling for anything to be asked in. One closed before is told nothing and
+   *  marks nothing (PDF-READER §11.5) */
+  function cannotStart(e: unknown) {
+    if (closed) return
+    const hosts = [...listeners]
+    reader.close()
+    // (the mark and the console's line; its telling finds the reader closed, and those held are told here)
+    crash(e)
+    for (const f of hosts) f()
   }
   const rt: Runtime = createRuntime({
     state: init({
