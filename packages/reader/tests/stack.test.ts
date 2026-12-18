@@ -20,6 +20,9 @@ interface Viewport {
   height: number
   rotation: number
   rawDims: { pageWidth: number; pageHeight: number }
+  /** the page's box and its points in the viewport's pixels: what a cover drawn for real reads (the glance's) */
+  viewBox: number[]
+  convertToViewportPoint(x: number, y: number): number[]
   clone(o: { scale: number }): Viewport
 }
 const viewportAt = (scale: number): Viewport => ({
@@ -28,6 +31,8 @@ const viewportAt = (scale: number): Viewport => ({
   height: 792 * scale,
   rotation: 0,
   rawDims: { pageWidth: 612, pageHeight: 792 },
+  viewBox: [0, 0, 612, 792],
+  convertToViewportPoint: (x, y) => [x * scale, (792 - y) * scale],
   clone: (o) => viewportAt(o.scale),
 })
 
@@ -1144,6 +1149,64 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       g?.dispose()
     },
   )
+
+  it("is its page's alone, where the session's word of a glance is of the opening and of no page in view (glance/glance.ts, session/machine.ts `panes.glanced`): the page far, no cover stands, the word told at its first drawing is still true, and a hold that comes then leaves both panes; the page back near, its cover is made again and nothing is told again", async () => {
+    const { glance } = await import('../src/glance/glance.ts')
+    const M = await import('../src/session/machine.ts')
+    const { DEFAULTS } = await import('../src/prefs.ts')
+    // (the session, its original open, as the reader feeds it: reader.ts `glanceSoon`)
+    let s = M.init({
+      paper: { id: '2600.00001', version: 1 },
+      here: false,
+      defaults: { ...DEFAULTS, display: 'bilingual', target: 'zh-Hans', sync: true },
+      now: 0,
+      visible: true,
+      online: true,
+    })
+    const feed = (x: Parameters<typeof M.step>[1]) => {
+      s = M.step(s, x, 0).state
+    }
+    const t = [...M.resources(s)].find(([, spec]) => spec.slot === 'original')?.[0] as string
+    feed({ i: 'original.opened', t, pages: 2, bytes: 1 })
+    const item = { str: 'A sufficiently large title on the first page', width: 288, fontName: 'b' }
+    const pdf = {
+      getPage: async (n: number) => ({
+        pageNumber: n,
+        commonObjs: { has: () => false },
+        getTextContent: async () => ({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} }),
+      }),
+    }
+    const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
+    const told: number[] = []
+    const g = glance({
+      stack,
+      doc: () => pdf as never,
+      wanted: () => true,
+      lang: () => 'zh',
+      lay: Promise.resolve((() => one) as never),
+      served: { faces: { ready: async () => {} } } as never,
+      ask: async (units) => units as never,
+      told: (n) => {
+        told.push(n)
+        feed({ i: 'panes.glanced', on: true })
+      },
+    })
+    const over = () => stack.page(1)?.querySelectorAll('[data-axt-glance]').length
+    leftDraws(1)
+    for (let i = 0; i < 5; i++) await settle()
+    expect([over(), told, s.panes.glanced, M.displayOf(s)]).toEqual([1, [1], true, 'bilingual'])
+    // (the reader far down the paper: the page's drawing let go, its cover with it; nothing tells the session)
+    near()
+    expect([stack.showing(1), over(), told, s.panes.glanced]).toEqual([null, 0, [1], true])
+    // (the host holds the original then: the pane is kept by the word, though no page in view has a glance)
+    feed({ i: 'cmd.hold', on: true })
+    expect([s.held, s.panes.glanced, M.displayOf(s)]).toEqual([true, true, 'bilingual'])
+    expect(M.displayOf({ ...s, panes: { ...s.panes, glanced: false } })).toBe('original')
+    near(1)
+    for (let i = 0; i < 5; i++) await settle()
+    expect([over(), told, s.panes.glanced]).toEqual([1, [1], true])
+    g.dispose()
+  })
 
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
     leftDraws(1)

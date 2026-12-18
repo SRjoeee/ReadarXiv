@@ -272,6 +272,31 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(r.state().view.glance).toBe(true)
   })
 
+  it('says that a page of it was drawn in this opening, and nothing of the page in view: the host’s hold of the original, whenever it comes, leaves the fact true and both panes shown, where a hold with no page of it drawn shows the original', async () => {
+    const none = await opened()
+    drawn()
+    await pass()
+    none.do({ do: 'hold', on: true })
+    await pass()
+    expect([none.state().view.glance, none.state().view.display]).toEqual([false, 'original'])
+    none.close()
+    reader = null
+    await pass()
+    seen.glances.length = seen.on.length = 0
+    const r = await opened()
+    drawn()
+    await pass()
+    seen.glances[0]?.deps.told(1)
+    await pass()
+    // (nothing tells the reader where the page drawn goes far and its cover with it: stack.test.ts; the hold comes then)
+    r.do({ do: 'hold', on: true })
+    await pass()
+    expect([r.state().view.glance, r.state().view.display]).toEqual([true, 'bilingual'])
+    r.do({ do: 'hold', on: false })
+    await pass()
+    expect([r.state().view.glance, r.state().view.display]).toEqual([true, 'bilingual'])
+  })
+
   it('marks the time each page’s glance was first drawn, the third as the first', async () => {
     const r = await opened()
     drawn()

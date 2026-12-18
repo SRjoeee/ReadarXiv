@@ -98,7 +98,7 @@ function pane(pages = 3) {
   /** the page in view (0: none) */
   let view = 0
   /** each asking of the covers alone (`covers`: the page, 0 for every page), and how often a slot's content was asked
-   *  again (`refresh`, which gives up a drawing on its way: no asking of the glance's) */
+   *  again (`refresh`, which may give up a drawing on its way: no asking of the glance's) */
   const judged: number[] = []
   let refreshed = 0
   const stack = {
@@ -637,6 +637,16 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([1])
   })
 
+  it('takes every page’s cover off at its going, not the first page’s alone: the second page’s, the only one drawn, goes with it', async () => {
+    const p = pane()
+    const g = glance(deps(p))
+    p.show(2, 'left')
+    await settled()
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 1])
+    g.dispose()
+    expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
+  })
+
   it('is drawn only once its lay waits for no face, and asks none from then on: no frame of it stands in a face that is not its own', async () => {
     const p = pane(2)
     /** the pages whose face is in the document; each ask of a face, ended when the test says */
@@ -677,7 +687,8 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([p.judged, p.over(1).length]).toEqual([[2, 1, 3, 1], 1])
     g.dispose()
     expect([p.judged, p.over(1).length]).toEqual([[2, 1, 3, 1, 0], 0])
-    // (a `refresh` chooses the slot's content anew and gives up the page's own view on its way: stack.test.ts)
+    // (a `refresh` chooses the slot's content anew, and gives up the page's own view on its way where it names the left's
+    // copy again: stack.test.ts)
     expect(p.refreshed()).toBe(0)
   })
 
@@ -855,6 +866,28 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect(ask.mock.calls.map(([units]) => units.map((u) => u.id))).toEqual([['u1', 'u2']])
     expect(p.over(1)).toHaveLength(1)
+  })
+
+  it('reads a page once, asks its blocks once and draws it: a document that gives a page once and a host that answers once are enough for its glance, a second read or a second ask never made', async () => {
+    const p = pane()
+    let reads = 0
+    let asks = 0
+    const file = {
+      getPage: async (n: number) => {
+        if (++reads > 1) throw new Error('the page read twice')
+        return { pageNumber: n }
+      },
+    }
+    const once: GlanceDeps['ask'] = async (units, n, signal) => {
+      // (a second ask refused for good: nothing is asked after it)
+      if (++asks > 1) throw Object.assign(new Error('glance: asked twice'), { afterMs: null })
+      return deps(p).ask(units, n, signal)
+    }
+    const g = glance(deps(p, { doc: () => file as never, ask: once }))
+    p.show(1, 'left')
+    await settled()
+    expect([reads, asks, p.over(1).length]).toEqual([1, 1, 1])
+    g.dispose()
   })
 
   it('does not wait its turn for a page the host has answered all of already: the original opened again while another page’s ask is on its way, the page read again is drawn at once, nothing asked for it', async () => {
