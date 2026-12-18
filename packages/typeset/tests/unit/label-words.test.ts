@@ -1,9 +1,12 @@
-// The rule set's labels as a reader writes them (data/rules/types.ts): a word for every name of every target, and no space a
-// locale file set inside a word to widen a heading. Chinese and Japanese write no space between their characters, so a label
-// of theirs holds none; Korean writes one between two words and none inside a word, so its labels are stated one by one.
+// The rule set's labels as a reader writes them (data/rules/types.ts): a word for every name of every target, each trimmed,
+// spaced with U+0020 alone and in its composed form, and no space a locale file set inside a word to widen a heading. A
+// script that writes no space between its words (ScriptRules.spaced false: Chinese, Japanese) holds none in a label; Korean
+// writes one between two words and none inside a word, so its labels are stated one by one. Each is held twice: in the data
+// files' tables, and in what the package hands a host for a target (rulesFor(tag).labels), the words a page is drawn with.
 // The words are written as escapes, as the data files write them.
 import { describe, expect, it } from 'vitest'
-import { LANGUAGES } from '../../src/data/rules/index.ts'
+import { LANGUAGES, SCRIPTS } from '../../src/data/rules/index.ts'
+import { rulesFor, scriptOf } from '../../src/rules-for.ts'
 
 const KEYS = [
   'figure',
@@ -20,26 +23,42 @@ const KEYS = [
   'preface',
   'glossary',
 ]
-const labelsOf = (tag: string) => LANGUAGES[tag]?.labels ?? {}
+type Labels = Readonly<Record<string, string>>
+const TAGS = Object.keys(LANGUAGES)
+/** the targets whose script writes no space between its words, by the rule set's own statement (ScriptRules.spaced) */
+const UNSPACED = TAGS.filter((tag) => SCRIPTS[scriptOf(tag)]?.spaced === false)
+/** every label of every target that `bad` finds fault with, as `target.name` */
+const faulty = (labelsOf: (tag: string) => Labels, bad: (word: string) => boolean, tags: readonly string[] = TAGS) =>
+  tags.flatMap((tag) => KEYS.filter((k) => bad(labelsOf(tag)[k] ?? '')).map((k) => `${tag}.${k}`))
 
-describe("the rule set's labels, the words a reader writes", () => {
+describe.each<[string, (tag: string) => Labels]>([
+  ['the data files', (tag) => LANGUAGES[tag]?.labels ?? {}],
+  ['rulesFor(tag).labels', (tag) => rulesFor(tag).labels ?? {}],
+])("the rule set's labels, the words a reader writes, in %s", (_where, labelsOf) => {
   it('names each of the thirteen in every target: no word is empty', () => {
-    const empty: string[] = []
-    for (const [tag, l] of Object.entries(LANGUAGES)) {
-      expect(Object.keys(l.labels ?? {}).sort(), tag).toEqual([...KEYS].sort())
-      for (const k of KEYS) if (!labelsOf(tag)[k]?.trim()) empty.push(`${tag}.${k}`)
-    }
-    expect(empty).toEqual([])
+    for (const tag of TAGS) expect(Object.keys(labelsOf(tag)).sort(), tag).toEqual([...KEYS].sort())
+    expect(faulty(labelsOf, (w) => !w.trim())).toEqual([])
   })
 
-  it('holds no white space in a word of Chinese or Japanese, which write none between their characters', () => {
-    const spaced: string[] = []
-    for (const tag of ['zh', 'zh-TW', 'ja'])
-      for (const k of KEYS) if (/\s/u.test(labelsOf(tag)[k] ?? '')) spaced.push(`${tag}.${k}`)
-    expect(spaced).toEqual([])
+  it('holds no white space at a word\u2019s start or end and no two spaces in a row', () => {
+    expect(faulty(labelsOf, (w) => w !== w.trim() || / {2}/.test(w))).toEqual([])
   })
 
-  it("writes zh-TW's words as babel's zh-Hant names them, less the ties, and polyglossia's where babel names none", () => {
+  it('holds no white space but U+0020: no en quad, no-break or ideographic space', () => {
+    expect(faulty(labelsOf, (w) => /[^\S ]/u.test(w))).toEqual([])
+  })
+
+  it('holds each word in its composed form and its compatibility form (NFC, NFKC)', () => {
+    expect(faulty(labelsOf, (w) => w !== w.normalize('NFC') || w !== w.normalize('NFKC'))).toEqual([])
+  })
+
+  it('holds no white space in a word of a script that writes none between its words (ScriptRules.spaced false)', () => {
+    // (read from the rule set, so a target added in such a script is held too; Chinese and Japanese are of them today)
+    expect(UNSPACED).toEqual(expect.arrayContaining(['zh', 'zh-TW', 'ja']))
+    expect(faulty(labelsOf, (w) => /\s/u.test(w), UNSPACED)).toEqual([])
+  })
+
+  it("writes zh-TW's words as babel's zh-Hant names them, less the space inside a word, and polyglossia's where babel names none", () => {
     expect(labelsOf('zh-TW')).toEqual({
       figure: '\u5716',
       table: '\u8868',
