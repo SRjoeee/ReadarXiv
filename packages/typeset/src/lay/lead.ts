@@ -101,13 +101,14 @@ export function ledBy(
   const once = word.text.endsWith('.') && (tText ? tText === '.' : jText === '.' && !apart)
   const inWord = counter !== undefined ? tail.length : once ? 1 : 0
   // (every piece as TeX set it or the name not drawn anew, the one statement of a lead's colours and sizes. The lead is set
-  // at one size, the member's: a mark at another, a 7 pt stop after a 10 pt name, is not drawn so, but one at the name's
-  // own, set with the word as TeX set the two. A mark the word's run draws is drawn in the name's colour: one in another
-  // is not the word's to draw. Every piece drawn states its colour, black as black: the pieces are set over the member's
-  // style, and one that stated none took the member's (a black name and its stop green before 2608.01567v1's green
-  // members))
+  // whole at one size, the member's, which is above zero to the hundredth its glue is read in em of (a style may state
+  // 0): a mark at the member's size keeps its size, one at the name's changes size with the word, set with it as TeX
+  // set the two, and one at neither, a 7 pt stop after a 10 pt name, is not drawn so. A mark the word's run draws is
+  // drawn in the name's colour: one in another is not the word's to draw. Every piece drawn states its colour, black as
+  // black: the pieces are set over the member's style, and one that stated none took the member's (a black name and its
+  // stop green before 2608.01567v1's green members))
   const sizes = [name.style.size, led.style.size].map((s) => Math.round(100 * s))
-  if (!after.every(([, st]) => sizes.includes(Math.round(100 * st.size)))) return null
+  if (sizes[1]! <= 0 || !after.every(([, st]) => sizes.includes(Math.round(100 * st.size)))) return null
   if (!after.slice(0, inWord).every(([, st]) => (st.fill ?? 0) === (name.style.fill ?? 0))) return null
   const piece = (text: string, st: Placed['style'], ts = tstyleOf(st, designs)) => ({
     text,
@@ -120,8 +121,8 @@ export function ledBy(
   // In em of the size the lead is set at, the member's, to the hundredth of a point a line states its own at and the
   // sizes above are compared at (Line's eleventh, read here before: the same number wherever the first line is at its
   // member's size, 1,816 of the lab's 1,818 pairs, and not that line's where it is at another: 7.97 under a style of 9.96
-  // where its glyphs are mostly small capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide. The style's
-  // size unrounded, 9.9626, is nearer by 0.0057 pt of a glue at most, less than the 0.01 pt a part states positions to)
+  // where its glyphs are mostly small capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide. In em of the
+  // style's size unrounded, 9.9626, a coordinate of the lab's led pairs differs by 0.0057 pt at most, as measured)
   const glue = f[2] - (joint ? joint.ink[3] : l[3])
   const size0 = sizes[1]! / 100
   if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
