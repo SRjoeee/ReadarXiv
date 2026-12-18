@@ -1330,6 +1330,9 @@ export function openReader(
               if (rowsAgain.failed.delete(r.sha256)) rowsAgain.tries = 0
               rowsIn(o2.rows ?? [])
             }
+            // (the session let these rows go while their objects were read, a read ended by the reader's close among them:
+            // no document is waited for, the abort this wait listens for is past and nothing is told any more)
+            if (signal.aborted) return
             // (a document held since this round began, heard while it read its objects, is read now, never waited for: the wait
             // below is for the next change, and a follow whose last document says nothing runs asks for no other, so its run's
             // end stayed unread with every row in, arriving for good: 2608.04322v1 on staging)
