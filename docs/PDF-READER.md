@@ -13039,12 +13039,12 @@ and a contents line or a running head that repeats a name (`inkcontents`, `inkhe
 read).
 
 - **The rule** (`bundle/bundle.ts` `writtenNameOf`, one judgement in `placedOf`, no case by kind): a located member that the
-  marks name nothing for, of a unit that is neither a table's nor a figure's (`unitClass`) and no figure's text, set on one
-  line, none of its elements setting ink, whose unit's whole text is a babel name's English word, is stated as the marks' names
-  are: `kind: 'name'`, `text` the name's Word (`caps` where it is written in capitals), `plain` its text as written. Its `of`
+  marks name nothing for, of a unit that is neither a table's nor a figure's (`unitClass`), no figure's text and none kept as
+  the original's, set on one line, with nothing beside its text (below), whose unit's whole text is a babel name's English
+  word, is stated as the marks' names are: `kind: 'name'`, `text` the name's Word (`caps` where it is written in capitals), `plain` its text as written. Its `of`
   is its own kind where its unit states none, so that its reading option governs it as before (a running head's name is left
-  with the heads, an author block's with the names). The word is read by `nameOfText`: the text's characters (NFKC, no white
-  space, one closing stop or colon aside) against the names' English values in any case ("Abstract", "ABSTRACT", "Abstract.",
+  with the heads, an author block's with the names). The word is read by `nameOfText`: the text's characters (no white
+  space, one closing stop or colon as ASCII writes it aside, then NFKC) against the names' English values in any case ("Abstract", "ABSTRACT", "Abstract.",
   "Appendix:", "List of Figures"), the names and their values `marks/names.ts`'s, which the `babel-names` gate holds to
   babel's English captions. A pure function of its text and that table.
 - **A name some target has no word for is left alone.** The lay keeps the original's word for a name whose label is empty
@@ -13056,11 +13056,21 @@ read).
   has its word. Filling the five cells from another source would also change what LaTeX's own `\proofname` reads in
   Traditional Chinese today (the original's "Proof"), and the port's labels are held equal to today's engine's; it is not done
   here.
+- **Nothing beside the word.** The name's lay draws the target's word and nothing else, so a member that holds anything more
+  stays on the ordinary path, which draws it. An element counts as nothing only where it sets nothing where it stands: one
+  its source states silent (a label), and one of no ink that is a declaration or a space by its class (`zero`, `space`:
+  `\bfseries`, `\large`, `\clearpage`) or that TeX set no text for (`\phantomsection`). Every other element reads as a
+  character no name holds: one that sets ink (a formula), and one that sets text without ink of its own (a macro whose text
+  is its unit's ink: `\bert{} Index` reads "BERT Index"). Nor is a member read whose group TeX drew a line under or through,
+  or a box round (`spanRules`, `spanBoxes`: an underline, a strike, a frame), one of a unit kept as the original's, one whose
+  ink stays (`kept`, `fixed`), or one whose closing mark is no ASCII stop or colon (U+FF1A, U+3002), since the lay keeps only
+  those two as written. Over the lab's corpus the members the rule reaches hold nine elements, all declarations, and eleven
+  groups, none with a line or a box; 2611.23651v2's "REFERENCES" stands after a page break, an anchor and a label.
 - **Not reached**: a table's cell ("table" in a column of object classes, "Index", "References" as a column's head) and a
   figure's text ("Abstract" in a diagram; a class that draws its abstract's word in a box of its picture, 2609.10522v1), which
-  are their table's and their figure's words; a text over two lines; a heading with a formula or any element that sets ink; a
-  text that holds more than the word ("Abstract. We show", "Table 1", "Proof of Lemma 2"); a word that is no babel name
-  ("Introduction": no list of ours names it, and none is built here).
+  are their table's and their figure's words; a text over two lines; a text that holds more than the word ("Abstract. We
+  show", "Table 1", "Proof of Lemma 2"); a word that is no babel name ("Introduction": no list of ours names it, and none is
+  built here).
 - **Not asked**: a unit every set member of which is such a name is not asked of a translator, as a unit TeX never set is not:
   no part reads a row of it. A heading and an abstract are asked as before (`READ_BEYOND_LAY`): a reader of before titles a
   heading in its contents by its row.
@@ -13071,7 +13081,7 @@ read).
   paragraph's text on one line ("Abstract." and the abstract after it), the target's shorter word leaves the room the
   original word took: the paragraph is another member and does not move.
 - **The contents** (§6.3): the head names the outline's entries that are such names (`Head.names`), and the reader titles them
-  by the same word the page sets.
+  by the same word the page sets, made again at every change of target.
 - **What a reader sees**, on the 17 pairs of the lay benchmark's papers that hold one, prepared again and laid with their
   real rows: 24 members read another word, the rule set's label (zh `abstract` for the adjective seven times, de
   `Zusammenfassung` for `Abstrakt`, ja `abstract` with the source's stop for the adjective with a Japanese one, zh `ref` for
