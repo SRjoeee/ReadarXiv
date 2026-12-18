@@ -531,23 +531,21 @@ describe('a run-in name whose own text holds its mark', () => {
       ['Satz', 10, 0],
     ])
   })
-  it('sets the lead at the member’s size, its glue in em of the member’s first line’s (Lead.gap)', () => {
+  it('sets the lead at the member’s size, and its glue as TeX set it, in em of that size (Lead.gap)', () => {
     // (a line states its own size where most of its glyphs are at another than its member's style's, Line's eleventh: the
-    // translation is set at the style's, and a mark at the line's is not the lead's to draw. The glue after the lead is read
-    // in em of the line's size, as before: drawn at the member's, 10/9 of TeX's 4 pt here; 2608.13497v1 p19 and p24's 9.96
-    // over 7.97, a known limit of docs/PDF-READER.md §18.130)
+    // translation is set at the style's, and a mark at the line's is not the lead's to draw. The lead's glue is TeX's at
+    // the size the lead is set at: read in em of the line's 9 pt and drawn at 10, the 4 pt after the stop were 4.44, and
+    // the 2 pt between a name and its colon 2.22; 9.96 over 7.97 after 2608.13497v1 p19 and p24's "Appendix A.")
     const first = [...line(107, 300).slice(0, 10), 9] as unknown as Line
-    const pair = (size: number) =>
-      part(
-        proof({ style: { ...slanted, size: 12 } }),
-        body({
-          label: mark('.', 100, { line: 0, style: { role: 'serif', size } }),
-          lines: [first, line(72, 200, 688)],
-        }),
-      )
-    expect(seen(lay(pair(9)))).toMatchObject(KEPT)
-    const [, stop, text] = itemsOf(lay(pair(10)))
-    expect(text!.x - (stop!.x + 5)).toBeCloseTo((4 / 9) * 10)
+    const pair = (label: Label, name = proof({ style: { ...slanted, size: 12 } })) =>
+      part(name, body({ label, lines: [first, line(72, 200, 688)] }))
+    const stopAt = (size: number) => mark('.', 100, { line: 0, style: { role: 'serif', size } })
+    expect(seen(lay(pair(stopAt(9))))).toMatchObject(KEPT)
+    const [, stop, text] = itemsOf(lay(pair(stopAt(10))))
+    const [word, colon, after] = itemsOf(lay(pair(mark(':', 102, { line: 0 }), proof())))
+    expect([word!.s, colon!.s]).toEqual(['Beweis', ':'])
+    const glues = [text!.x - (stop!.x + 5), colon!.x - (word!.x + 30), after!.x - (colon!.x + 5)]
+    expect(glues.map((v) => Math.round(v * 100) / 100)).toEqual([4, 2, 2])
   })
   it('draws a stop once where the target’s word ends with one: the word’s own stands for the original’s', () => {
     // (Russian's "Рис." for Figure, the rule set's own: after it the name's stop, or the member's label a stop with no
