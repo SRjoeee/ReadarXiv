@@ -454,6 +454,112 @@ describe('a run-in name before a label of the member’s that is no joint the le
   })
 })
 
+describe('a run-in name kept before a member set centred or flush right, its label on the name’s line', () => {
+  // (a line TeX set by its middle or by its end has no place after a prefix that stays. Laid anew after the name kept, the
+  // member's own laying cut its label out of the original's and carried it to its translation's start (U.decor's carried
+  // label): away from the name it stood after, 15.61 pt on 2608.13497v1 p24 where the word's face is lost, and past ink
+  // that stays between the label and the text. The pair stays the original's whole: the name, the label and the text
+  // where TeX set them, every group on, nothing drawn)
+  const stop = mark('.', 100, { line: 0 })
+  const lemma = parted([
+    ['name', 'Lemma', 100.5, 104],
+    ['num', '2', 105, 106.5],
+    ['punct', ':', 106.5, 108],
+  ])
+  /** the member on one line, from 110, in a measure it has to itself */
+  const one = (o: Partial<Placed>, room: Partial<Placed['room']> = {}): Placed =>
+    body({ lines: [line(110, 300)], ...o, room: { below: 20, next: 24, side: [72, 300], ...room } })
+  /** its text from 127, ink no member owns from 118 to 123 between the label and it */
+  const after: Partial<Placed> = { lines: [line(127, 300)], join: [27, 1] }
+  const stays: Partial<Placed['room']> = { stays: [[0, 118, 698, 123, 707]] }
+  const noB = metrics({ ready: (_f, t) => (t.includes('B') ? 'never' : true), holds: (_f, t) => !t.includes('B') })
+  const noWord = { ...de, labels: { ...de.labels, proof: '' } }
+  const left = rulesFor('de', { leave: ['name'] })
+  type Why = [why: string, state: string, name: Placed, led: Placed, x0: number, m?: Metrics, rules?: Rules]
+  /** each way a name is kept, before a member whose label stands on the name's line */
+  const whys = (align: Placed['align']): Why[] => [
+    [
+      'a stop at a size of neither',
+      'name',
+      proof(),
+      one({ align, label: mark('.', 100, { line: 0, style: { role: 'serif', size: 7 } }) }),
+      110,
+    ],
+    ['a name whose part states no text', 'name', proof({ plain: undefined }), one({ align, label: stop }), 110],
+    ['a word no face draws', 'served', proof(), one({ align, label: stop }), 110, noB],
+    ['a name of no word in the target', 'name', proof(), one({ align, label: stop }), 110, metrics(), noWord],
+    ['a name the reader leaves', 'left', proof(), one({ align, label: stop }), 110, metrics(), left],
+    [
+      'ink that stays between the label and the text',
+      'name',
+      proof(),
+      one({ align, label: mark('.', 101, { line: 0 }), ...after }, stays),
+      127,
+    ],
+    ['a named label, "Lemma 2:", before such ink', 'name', proof(), one({ align, label: lemma, ...after }, stays), 127],
+  ]
+  /** the label's every character shown as often as the label holds it, before `at` (`shown`) */
+  const once = (pt: Part, page: Page, at: string | null) => {
+    const lb = (pt.flows[0]![1] as Placed).label!
+    const chars = [lb.name, lb.num, lb.punct].map((x) => x?.[0] ?? '').join('')
+    for (const ch of new Set(chars)) expect(shown(pt, page, ch, at)).toBe([...chars].filter((c) => c === ch).length)
+  }
+  for (const align of ['c', 'r'] as const)
+    it.each(whys(align))(`leaves the pair the original’s whole, the member set ${align}: %s`, (...w) => {
+      const [, state, name, led, , m, rules] = w
+      const pt = part(name, led)
+      const page = lay(pt, SENTENCE, rules, m)
+      expect(page.wait).toEqual({ rows: [], faces: [] })
+      expect(seen(page)).toMatchObject({ name: [state, 0], body: ['name', 0], all: '' })
+      once(pt, page, null)
+    })
+  // (a member TeX set from its start has that place after any prefix: laid after the name kept, its label in its own group)
+  for (const align of ['j', 'l'] as const)
+    it.each(whys(align))(`lays the member after the name kept, the member set ${align}: %s`, (...w) => {
+      const [, state, name, led, x0, m, rules] = w
+      const pt = part(name, led)
+      const page = lay(pt, SENTENCE, rules, m)
+      expect(seen(page)).toMatchObject({ name: [state, 0], body: ['laid', 1], x0, first: 'ein Satz ' })
+      expect(itemsOf(page)[0]!.x).toBe(x0)
+      once(pt, page, 'ein')
+    })
+  it.each<[Placed['align'], number]>([
+    ['c', 145],
+    ['r', 218],
+  ])('leads a member set %s, its label the joint, as before', (align, x) => {
+    // (the lead is the line's first piece: the whole line is set anew, by its middle or its end)
+    const page = lay(part(proof(), one({ align, label: stop })))
+    expect(seen(page)).toMatchObject({ name: ['laid', 1], body: ['laid', 5], first: 'Beweis.ein Satz ' })
+    expect(itemsOf(page)[0]!.x).toBe(x)
+  })
+  it('lays a member set centred after the name kept where its label stands on a row of its own', () => {
+    // (Label.align: no line of the member's starts at it, and its laying carries none)
+    const page = lay(part(proof(), one({ align: 'c', label: { ...mark('.', 100), align: 'l' } })))
+    expect(seen(page)).toMatchObject({ ...KEPT, first: 'ein Satz ' })
+    expect(itemsOf(page)[0]!.x).toBe(185)
+  })
+  it('leaves a member set centred the original’s too where its label and its text share one switch', () => {
+    const pt = part(proof(), one({ align: 'c', label: stop, fixed: 4 }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['name', 0], all: '' })
+    expect(shown(pt, page, '.', null)).toBe(1)
+  })
+  // (no name bound before it, a member's label is its own laying's, as before: carried as its crop to a centred line's
+  // start, drawn anew where its reading names it, left with its text where the add-on folded the two)
+  it.each<[string, Partial<Placed>, [state: string, off: number], string, number]>([
+    ['a mark, carried', { label: mark(')', 100, { line: 0 }) }, ['laid', 5], '[label]ein Satz ', 175],
+    ['a named label, drawn anew', { label: lemma }, ['laid', 5], 'Lemma 2: ein Satz ', 157.75],
+    ['a label folded into its text’s group', { label: stop, fixed: 4 }, ['laid', 1], 'ein Satz ', 185],
+  ])('lays a member set centred that no name is bound before: %s', (_which, o, body1, first, x) => {
+    const alone = one({ align: 'c', ...o })
+    const page = layPage({ ...part(proof(), alone), flows: [[alone]] }, rowsOf(SENTENCE), de, metrics())
+    const b = laidOf(page, 1)
+    expect([b.state, b.off]).toEqual(body1)
+    expect(b.lines[0]![3].map((it) => (isCrop(it) ? `[${it.piece}]` : it.s)).join('')).toBe(first)
+    expect(b.lines[0]![3][0]!.x).toBe(x)
+  })
+})
+
 describe('a run-in name whose own text holds its mark', () => {
   // (shape 1: "Proof." one word of the class's, its stop the name's own text and the part's `tail` of it (Placed.tail):
   // 15 of the corpus, 2509.02277v1 p4, llncs's "Abstract."; the word replaced the whole text and the stop went with it)
