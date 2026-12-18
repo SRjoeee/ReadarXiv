@@ -429,6 +429,93 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([1, 2, null])
   })
 
+  it('checks each of its three pages by that page’s own pixels: a page all ink has no glance, the pages beside it theirs', async () => {
+    const p = pane()
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+    ) {
+      const fill = this.dataset.ink ? 0 : 255
+      return {
+        drawImage() {},
+        getImageData: (_x: number, _y: number, w: number, h: number) => ({
+          data: new Uint8ClampedArray(w * h * 4).fill(fill),
+        }),
+      } as never
+    })
+    const told: (number | null)[] = []
+    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
+    for (const n of [1, 2, 3]) p.show(n, 'left')
+    ;(p.slot(2).querySelector('canvas') as HTMLCanvasElement).dataset.ink = '1'
+    await settled()
+    expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([1, 0, 1])
+    expect(told).toEqual([1, 3])
+    spy.mockRestore()
+  })
+
+  it('cuts a formula from where the page’s own drawing has it to where its item is laid, in the canvas’s pixels and at the item’s scale, onto a canvas of the slot’s own size; an item cut from another page is left out', async () => {
+    const p = pane()
+    const drawn: number[][] = []
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      () =>
+        ({
+          drawImage: (_src: unknown, ...at: number[]) => void drawn.push(at),
+          getImageData: (_x: number, _y: number, w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4).fill(255),
+          }),
+        }) as never,
+    )
+    // (the line at 700: a word, a formula of this page set at half its size, one cut from page 2)
+    const formulas: Lay = (part, rows) => {
+      const page = lay(part, rows)
+      const [m] = page.members
+      const items = [
+        { s: 'texte', face: '400 100px f', size: 10, x: 72 },
+        { src: [1, 100, 640, 200, 660, 645], x: 150, k: 0.5 },
+        { src: [2, 100, 640, 200, 660, 645], x: 250, k: 1 },
+      ]
+      return { ...page, members: [{ ...m, lines: [[700, 72, 300, items]] }] } as unknown as Page
+    }
+    glance(deps(p, { lay: Promise.resolve(formulas) }))
+    p.show(1, 'left')
+    // (the slot's canvas at two pixels a point, taller than wide)
+    Object.assign(p.slot(1).querySelector('canvas') as HTMLCanvasElement, { width: 1224, height: 1584 })
+    await settled()
+    const crops = p.over(1)[0]?.querySelector<HTMLCanvasElement>('canvas.axt-crops')
+    expect([crops?.width, crops?.height]).toEqual([1224, 1584])
+    // (from the box 100..200 by 640..660 of the page, y up: 200 by 40 pixels at (200, 264); to x 72 → 150 and the line's
+    // baseline less the formula's own rise at half size: 100 by 20 pixels at (300, 169))
+    expect(drawn).toEqual([[200, 264, 200, 40, 300, 169, 100, 20]])
+    spy.mockRestore()
+  })
+
+  it('takes nothing from a page of the opening before whose read ends late, after the document open now has its own page drawn: no ask for the other file’s blocks, the page drawn left as it is', async () => {
+    const p = pane()
+    /** the first file's page 1, read when the test says */
+    let late: () => void = () => {}
+    const first = {
+      fingerprints: ['a', null],
+      getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
+    }
+    let file: object = first
+    const ask = vi.fn(deps(p).ask)
+    const told: (number | null)[] = []
+    glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
+    p.show(1, 'left')
+    await settled()
+    expect(ask).not.toHaveBeenCalled()
+    file = fileOf('a')
+    read.unit = 'v'
+    p.show(1, 'left')
+    await settled()
+    const el = p.over(1)[0]
+    expect([ask.mock.calls.map(([units]) => units.map((u) => u.id)), told]).toEqual([[['v1']], [1]])
+    read.unit = 'u'
+    late()
+    await settled()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect([p.over(1).length, p.over(1)[0], told]).toEqual([1, el, [1]])
+  })
+
   it('is never drawn over a final page that came before its answer', async () => {
     const p = pane()
     let answer: () => void = () => {}
@@ -592,6 +679,23 @@ describe('a glance’s asks of the host', () => {
     h.all[2]?.answer()
     await settled()
     expect([p.over(2).length, told]).toEqual([1, [1, 2]])
+  })
+
+  it('draws the page whose ask is answered where another’s is refused for good: the second page alone has its glance, and is the one told of', async () => {
+    const p = pane()
+    const h = host()
+    const told: (number | null)[] = []
+    glance(deps(p, { ask: h.ask, told: (n) => told.push(n) }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    h.all[0]?.refuse(Object.assign(new Error('glance: 413'), { afterMs: null }))
+    await settled()
+    expect(h.pages()).toEqual([1, 2])
+    h.all[1]?.answer()
+    await settled()
+    expect([p.over(1).length, p.over(2).length, told]).toEqual([0, 1, [2]])
+    expect(h.pages()).toEqual([1, 2])
   })
 
   it('asks nothing of a page whose blocks are names alone, and draws it: the typesetter has their words', async () => {

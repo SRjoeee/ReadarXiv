@@ -48,6 +48,20 @@ describe('the served faces, held by the glance and by the layer’s code', () =>
     expect(f.ended).toEqual([1])
   })
 
+  it('are not let go by one holder’s second word while the other still holds them: a holder lets go once, however often it says so', () => {
+    const f = faces()
+    const glance = f.hold()
+    const code = f.hold()
+    glance.letGo()
+    glance.letGo()
+    // (the glance taken off twice over, the reader's close after its own taking off: the layer's pages still read in them)
+    expect(f.ended).toEqual([])
+    expect(f.hold().it).toBe(1)
+    code.letGo()
+    code.letGo()
+    expect(f.ended).toEqual([])
+  })
+
   it('go once at the reader’s close, whoever lets go first and however often', () => {
     const f = faces()
     const glance = f.hold()

@@ -523,6 +523,34 @@ describe("what stays the original's", () => {
     // (every row in, nothing of its own laid: arXiv's page is the page's last word, the layer's rule)
     expect((w.stack.contentOf(1) as ViewContent).last).toBe(true)
   })
+  for (const [said, rows] of [
+    ['the first in and held as the original, the second failed', ['in', 'failed']],
+    ['the first failed, the second in and held as the original', ['failed', 'in']],
+    ['the first in and held as the original, the second never come', ['in', 'none']],
+    ['the first never come, the second in and held as the original', ['none', 'in']],
+  ] as const)
+    it(`a page one row of which failed or did not come is not said arXiv's for good, whichever row it is (${said}): every row of the page is asked, not its first or its last alone`, async () => {
+      const w = world({ pages: new Map([[1, partOf(1, [member(10, 1, 0), member(11, 1, 1)])]]), holds: () => false })
+      w.stack.setNear([1])
+      const ids = ['u10', 'u11']
+      const source = rowsOf(
+        'de',
+        ids.filter((_, i) => rows[i] === 'in'),
+        true,
+      )
+      const failed = ids.filter((_, i) => rows[i] === 'failed')
+      open(w, {
+        ...source,
+        get: (id) => (failed.includes(id) ? ({ id, ok: false, why: { kind: 'refused' } } as Row) : source.get(id)),
+      })
+      await settle()
+      w.clock.advance(HOLD_MS)
+      await settle()
+      expect(w.composer.laid(1)).toBeNull()
+      expect(w.settled()(1)).toBe(true)
+      // (nothing of the layer's laid over the page, as where both rows are in; but another try may mend the row: no last word)
+      expect((w.stack.contentOf(1) as ViewContent).last).toBeUndefined()
+    })
   it('a member left unwrapped keeps its links at A’s boxes, over the original’s text (Codex on #626)', async () => {
     // (Page.links held the unwrapped member's links where its translation, now not drawn, had moved them: over the original's
     // text, opening from words they are not on; the laid member's stay moved, a link of no member's at its box; each with its

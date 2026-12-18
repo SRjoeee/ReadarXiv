@@ -2,7 +2,7 @@
 // no unit (a translator given the one word "Abstract" answers with any sense of it) but a name of the part, which the
 // typesetter sets in the target's own word, as the final page does. Pages stated as PDF.js gives their text: each item its
 // string, its place and size, its face.
-import type { Placed } from '@readarxiv/format'
+import { type Placed, unitId } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { describe, expect, it } from 'vitest'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
@@ -169,5 +169,91 @@ describe('a heading by its weight alone', () => {
     // ("Contents" is no heading by its word: in bold at the body's size it is the part's name, smaller it is a figure's word)
     expect(await alone(['Contents', 72, 620, 9.92, 'CMBX10'])).toBe('name:contents')
     expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+  })
+})
+
+// What a block's unit is (read.ts blocksOfPage): its words in the page's order, each formula an element where it stands,
+// with the ink the glance cuts from the page for it. The unit's id is of its kind and content, which is what the host is
+// asked for and what an answer is kept by.
+describe('a block’s unit', () => {
+  /** the unit of the paragraph that begins with `first` (its items), on a later page */
+  async function unitOf(first: Item[], rest = para(PROSE, 588).slice(0, 2)) {
+    const { blocks } = await read([...para(PROSE, 700), ...first, ...rest], 2)
+    const b = blocks.find((x) => x.lines[0]?.base === first[0]?.[2])
+    return b && 'unit' in b ? b : undefined
+  }
+  const text = (s: string) => ({ t: 'text', s })
+
+  it('holds a formula as an element where it stands in the words, its source the formula’s own characters, and its ink the box of its runs on the line (from under the baseline to the body’s top, the line’s baseline with it)', async () => {
+    const b = await unitOf([
+      ['We take the value ', 72, 600, 10],
+      ['x', 162, 600, 10, 'CMMI10'],
+      [' as given, and write no more of it here.', 167, 600, 10],
+    ])
+    expect(b?.unit.kind).toBe('para')
+    expect(b?.unit.content).toEqual([
+      text('We take the value '),
+      { t: 'el', id: '1', kind: 'math', src: 'x' },
+      text(` as given, and write no more of it here. ${PROSE} ${PROSE}`),
+    ])
+    expect(b?.els).toEqual([['1', { kind: 'other', ink: [[2, 162, 597.6, 167, 607.6, 600]], copy: 'x' }]])
+  })
+
+  it('holds two formulas with a mark of punctuation between them as one element, and a script set smaller than its line as a formula of its own', async () => {
+    const joined = await unitOf([
+      ['We take the values ', 72, 600, 10],
+      ['x', 167, 600, 10, 'CMMI10'],
+      [', ', 172, 600, 10],
+      ['y', 182, 600, 10, 'CMMI10'],
+      [' as they are given to us here.', 187, 600, 10],
+    ])
+    expect(joined?.unit.content.filter((c) => c.t === 'el')).toEqual([{ t: 'el', id: '1', kind: 'math', src: 'x, y' }])
+    expect(joined?.els[0]?.[1].ink).toEqual([[2, 167, 597.6, 187, 607.6, 600]])
+    // (a figure set at seven tenths of the line's size, in the text's own face: a script, cut from the page as it is)
+    const script = await unitOf([
+      ['The second of the two values, written ', 72, 600, 10],
+      ['2', 262, 597, 7],
+      [' under it, is the smaller.', 266, 600, 10],
+    ])
+    expect(script?.unit.content.filter((c) => c.t === 'el')).toEqual([{ t: 'el', id: '1', kind: 'math', src: '2' }])
+  })
+
+  it('joins a word broken at a line’s end, its hyphen dropped, and sets a blank between two lines otherwise', async () => {
+    const b = await unitOf(
+      [['The page is read again after its trans-', 72, 600, 10]],
+      [
+        ['lation has come back, and its lines', 72, 588, 10],
+        ['are set once more.', 72, 576, 10],
+      ],
+    )
+    expect(b?.unit.content).toEqual([
+      text('The page is read again after its translation has come back, and its lines are set once more.'),
+    ])
+  })
+
+  it('is none for a block under 12 letters that is no heading, nor for one more than 45 % formula; with 12 letters, or a formula that is a lesser part of it, it is one', async () => {
+    expect(await alone(['Abcdefghijk', 72, 620, 10])).toBeUndefined()
+    expect(await alone(['Abcdefghijkl', 72, 620, 10])).toBe('para')
+    const mostly = (formula: string) =>
+      unitOf(
+        [
+          ['the energy is then ', 72, 600, 10],
+          [formula, 167, 600, 10, 'CMMI10'],
+        ],
+        [],
+      )
+    expect(await mostly('E=mc2+p2c2+V(x,t)+W')).toBeUndefined()
+    expect((await mostly('E=mc2'))?.unit.kind).toBe('para')
+  })
+
+  it('is asked and kept by an id of its kind and its content: a heading’s is the heading’s, another than the same words’ as a paragraph', async () => {
+    const { blocks } = await read([...para(PROSE, 700), ['2.1 Setup', 72, 620, 10, 'CMBX10'], ...para(PROSE, 560)], 2)
+    const units = blocks.flatMap((b) => ('unit' in b ? [b.unit] : []))
+    expect(units.map((u) => u.kind)).toEqual(['para', 'heading', 'para'])
+    for (const u of units) expect(u.id).toBe(unitId(u.kind, u.content))
+    const heading = units[1] as (typeof units)[number]
+    expect(heading.id).not.toBe(unitId('para', heading.content))
+    // (the same words read on another page are the same unit: its answer is one, whichever page asked it)
+    expect(units[0]?.id).toBe(units[2]?.id)
   })
 })

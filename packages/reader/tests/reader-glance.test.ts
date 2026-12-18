@@ -12,7 +12,15 @@ import { paperDoc, prepareOf } from './helpers/doc.ts'
 /** each glance the reader made (what it was given, its disposes), and the panes' listeners */
 const { seen } = vi.hoisted(() => ({
   seen: {
-    glances: [] as { deps: { told(n: number | null): void; wanted(): boolean }; disposed: number }[],
+    glances: [] as {
+      deps: {
+        told(n: number | null): void
+        wanted(): boolean
+        ask(units: readonly object[], page: number, signal: AbortSignal): Promise<readonly object[]>
+        lang(): string
+      }
+      disposed: number
+    }[],
     on: [] as [string, (e: object) => void][],
   },
 }))
@@ -82,7 +90,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
   return { ...(await real<object>()), createPanes: () => stub(true) }
 })
 vi.mock('../src/glance/glance.ts', () => ({
-  glance: (deps: { told(n: number | null): void; wanted(): boolean }) => {
+  glance: (deps: (typeof seen.glances)[number]['deps']) => {
     const mine = { deps, disposed: 0 }
     seen.glances.push(mine)
     return { dispose: () => void mine.disposed++ }
@@ -117,7 +125,7 @@ async function pass(ms = 0) {
   }
 }
 beforeEach(() => {
-  seen.glances.length = seen.on.length = 0
+  seen.glances.length = seen.on.length = asks.length = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
 afterEach(async () => {
@@ -127,6 +135,8 @@ afterEach(async () => {
   document.body.replaceChildren()
   vi.useRealTimers()
 })
+/** what the host's glance was asked, each ask as it came */
+const asks: [units: readonly object[], o: object][] = []
 /** a reader of the paper being prepared, its original open; `glance` whether its host gives one */
 async function opened(glance = true) {
   const s = server()
@@ -143,7 +153,14 @@ async function opened(glance = true) {
         write: async () => {},
         watch: () => () => {},
       },
-      ...(glance ? { glance: async () => [] } : {}),
+      ...(glance
+        ? {
+            glance: async (units: readonly object[], o: object) => {
+              asks.push([units, o])
+              return []
+            },
+          }
+        : {}),
     },
     paper: '2600.00001v1',
     visit: { display: 'bilingual' },
@@ -237,6 +254,32 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     expect(r.state().view.glance).toBe(true)
     expect(g?.disposed).toBe(0)
+  })
+
+  it('tells it of whichever page is drawn first, the second as the first: a visit whose first page’s ask failed has a translation to read all the same', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    seen.glances[0]?.deps.told(2)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+  })
+
+  it('asks the host for the page the glance asks for, of this paper and in the visit’s target, the glance’s own signal handed on: the units as given, nothing of another page or another language', async () => {
+    await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const units = [{ id: 'a' }, { id: 'b' }]
+    const gone = new AbortController()
+    for (const page of [2, 3]) await g?.deps.ask(units, page, gone.signal)
+    expect(asks).toEqual([
+      [units, { paper: '2600.00001v1', page: 2, target: 'de', signal: gone.signal }],
+      [units, { paper: '2600.00001v1', page: 3, target: 'de', signal: gone.signal }],
+    ])
+    expect(asks[0]?.[0]).toBe(units)
+    for (const [, o] of asks) expect((o as { signal: AbortSignal }).signal).toBe(gone.signal)
+    expect(g?.deps.lang()).toBe('de')
   })
 
   it('takes that fact back where the glance says none of its pages stands (the original opened again), the glance itself kept, and tells it again once a page of it is drawn over the document open then', async () => {
