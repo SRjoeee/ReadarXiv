@@ -13002,6 +13002,148 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
   above, and the key of each unit that moved (its hash): asked of the translator again.
 
+### 18.130 A run-in name is its member's lead only where what TeX set before the member's first object is known (the coordinator's ruling of 2026-12-18)
+
+A babel name the part binds to the member after it (`Placed.bound`: amsthm's "Proof.", IEEEtran's "Abstract—", a caption's
+"Figure 1:") is drawn anew as that member's lead (`lay/lead.ts` `ledBy`): the target's word, the joint TeX set after the name,
+the translation. Drawing it switches two groups off, the name's text and the member's label, and three things went with
+them or under the new line. Measured before the rule (the lab's 530 bundles: 1,820 run-in names, 1,818 bound to a member;
+zh, ja, ko, de and ru alike): 76 pairs.
+
+- 15 names whose own text ends with a stop ("Proof." one word of the class's, `Placed.tail`): the word stood without it,
+  German's "Beweis" for "Proof.".
+- 52 joints a slanted name's last glyph leans over: the stop's box begins 0.06 to 0.65 pt before the name's end, the label
+  was taken for no joint, and its group went off with nothing drawn for it.
+- 9 pairs with ink that stays between the name and the member's text: the lead was drawn over it or pushed past it, 31 to
+  66 pt from where the name stood.
+
+**What holds.** A threshold to pass, not a rule that every name is led: the name, its counter, the joint and the member's
+first object (a formula's crop as much as a letter) stand once each, in TeX's order. The word is drawn only where everything
+TeX set before that object is known to be the pair's and can be drawn as TeX set it: every piece in its colour, the glue
+between and after them TeX's, and the prefix whole at one size, the member's, as before the rule (the coordinator's rulings
+of 2026-12-18 and 2026-12-19: a tenth off in the lab's two pairs, listed below, against two names left untranslated or a
+size of its own for the word). A mark is set with the word only at the name's size or at the member's: one at the name's
+size changes size with the word, one at the member's keeps its size. Else the name stays the original's and with it all
+TeX set before the member's text: the name, its marks and the member's own label where they stand, each in its own group,
+no group off and no crop of any. The member is set after it (`keptBefore`), the original's prefix first, the translation
+second; in the two cases below where its laying could not leave its label where it stands, it stays the original's with
+the name. The choice to lead never leaves a member the original's that is laid without the name.
+
+- **The name's own marks** (`ledBy`). `Placed.tail` is drawn after the word, each mark in its own face. A counter that
+  ends with the tail carries it already ("Appendix S1."). A stop after a target's word that ends with one is drawn once
+  (Russian's "Рис." for "Figure."), whether it is the name's tail or a joint with no glue before it; an ellipsis and the
+  translation's own first mark are nobody's copies and stay. The name stays the original's where the tail is not the end of
+  its text or of its counter, where the text ends with a mark the part states no tail for (a part made before `tail`
+  states none, which is no statement that the original has no mark), and where the part states no text of the name's at all.
+- **The joint** (`jointOf`). The member's label is read first; a label that is no whole joint keeps the name the
+  original's, where it had gone off unseen. A joint is on the name's line (its page, its box's baseline the name's within
+  half a point, no line of its own, no label of the kind `mark`); its parts hold its every glyph (`partsHold`: "(1)", whose
+  parts are `1` and `)`, is not whole) and stand end to end in their order on that page, none more than a carry's 0.05 pt
+  after the one before it (the space of "Lemma 2:" is in no part; the lab's 244 pairs of parts stand -1.10 to 0.04 pt
+  apart); and it stands between the two: from the name's end on, or, punctuation alone, from after the name's start to
+  past its end; to the member's text at most (none of the lab's 1,750 labels ends past it). A numbered joint and one with
+  glue ("Appendix A:") are read as before.
+- **Colour and size** (`ledBy`, one statement for the word, the marks and the joint). Every piece drawn states its
+  colour, black as black: the pieces are set over the member's style, and a black name and its stop were drawn green
+  before green members (2608.01567v1 p8, p14 and p58, the three pages this statement changes). The prefix is drawn whole
+  at one size, the member's, at which its translation is set, and a mark is set with the word only at the name's size or at
+  the member's. One at the name's size changes size with the word, set with it as TeX set the two: 2608.22432v2 p6, "Proof"
+  at 10.0363 and its stop, the member's label, at the name's 10.04, before a member at 10.9091, is drawn "Beweis." at
+  10.9091, the stop with the word. One at the member's size keeps its size: 2608.12112v1 p1, "Abstract" at 9.9626 and its
+  stop at the member's 8.97, is drawn with the stop at 8.97 as it was, the word alone changing size. A mark at any other
+  size keeps the name (a 7 pt stop after a 10 pt name; the size a line states for itself where most of its glyphs are at
+  another than its member's, `Line`'s eleventh, is such another), and so does a member whose size is not above zero to the
+  hundredth, which a style may state: the glue has no em to be read in. A mark the word's own run draws (a counter's tail,
+  the stop a target's word ends with) is drawn in the name's colour, so one in another colour keeps the name. Black is the
+  page's black as any run of no colour has it: a word in CJK characters in the ink of the translation's CJK text, #141414
+  (§11.8), its Latin marks and a Latin word in the PDF's black.
+- **The glue** (`ledBy`, `Lead.gap`). The glue TeX set after the lead, and between a name and a joint apart from it, is
+  drawn as wide as TeX set it: read in em of the size the lead is set at, the member's. It was read in em of the size the
+  member's first line states for itself (`Line`'s eleventh) and drawn at the member's: a quarter wide where that line's
+  glyphs are mostly small capitals, 7.97 under a style of 9.96 (2608.13497v1 p19 and p24, "Appendix A." before a heading:
+  3.42 pt for TeX's 2.74 between the name and its letter, 6.54 for 5.23 after it; the two pages this statement changes).
+  The member's size is taken to the hundredth of a point, as a line states its own and as the sizes above are compared:
+  the number read before wherever the first line is at its member's size, 1,816 of the lab's 1,818 pairs, so no other
+  page moves. This is the size the lead is drawn at wherever a member is drawn at its style's size; one drawn at a size
+  read off its lines (`read`'s `size:lines`) is none of the lab's 1,818 pairs. The style's size as the part states it
+  (9.9626 for a line's 9.96) is nearer TeX's glue by 0.0013 pt at the median of the lab's pairs and by 0.0057 pt at most:
+  what was measured, the coordinates of the pages laid both ways (952 of the 1,224 lays of the bound pages of the 81 papers
+  where the two can differ most, zh and de, differ, each in coordinates alone and none by more), and no bound on a page not
+  laid (the limits below).
+- **Ink between** (`ledBy`). The name stays where the member's first line is held (`Line` KEPT), where a held line of the
+  member's stands on that line's band between the name's start and the first object, where a stay beside the first line
+  (`Room.stays`, line 0) crosses that stretch, and, with no label, where the part flags a glyph's middle between the two
+  (`Placed.join`'s second: the half point a stay is stated clear of). A stay elsewhere on the line changes nothing.
+- **A piece no served face draws** (`lay/entry.ts`). The lead's pieces are read in the faces their own tokens select, in
+  the member's reading: the word, its counter, the name's marks and the joint alike. One that no served face will give (no
+  face holds the character, or its slice is lost) keeps the name, and the member is read again after it; a face still
+  loading is waited for. What keeps the name by the part's facts is decided first, so no face is asked, and no page
+  waits, for a word that is not to be drawn.
+- **The member's label after a name kept** (`lay/entry.ts`). It stays the original's in its own group, where it stands:
+  the member's reading does not draw it anew, as it does a label no name is bound before, and its laying does not move it.
+  Drawn anew it stood apart from the name: after ink that stays between the two, or short of a glyph its parts do not name.
+  A member TeX set from its start (justified, flush left) is laid after its label where the label stands. One set centred
+  or flush right has no such place: a line set by its middle or by its end is placed by its whole width, and its laying
+  cut the label out of the original's and carried it to the translation's start (`unit/decor.ts`' carried label), off the
+  name it stood after and past ink that stays between the two (a hand-made stop moved from 100 to 175 on a centred line;
+  2608.13497v1 p24's "B." 15.61 pt off "APPENDIX" once the word's face is taken away). Such a member, its label on one of
+  its lines, stays the original's whole with the name: the name, the label and the text where TeX set them. A label on a
+  row of its own (`Label.align`) is carried by no laying, and its member is laid. None of the lab's 1,818 pairs is one in
+  zh, ja, ko, de or ru: of its 149 members set centred (none flush right) 146 have a label, on a line of theirs, and each
+  of them is led; and no reader's toggle leaves a bound name of the lab's, each under no toggle with its member.
+- **A label the add-on keeps with the member's text** (`Placed.fixed` 4, `lay/entry.ts`): the name kept, the member stays
+  the original's whole, since its label would go off with its text. With the member whose label would be carried, the two
+  cases in which keeping a name leaves its member not laid; none in the lab's bundles. A member stays the original's for
+  reasons of its own as any member does (its row not in or refused, a character of its own text that no face serves, no
+  size that fits, a face awaited).
+
+**Measured after** (the same bundles, each page's bytes whole with its pass's records, before against after, five targets;
+every unit's row its own source): of 11,475 pages 67 differ in zh, ja, ko and ru and 68 in de, with no error and no wait
+in the 57,375 lays. 67 pairs draw their stop again and 9 keep the name with the member at its own place, in every target.
+59 pages hold one of the pairs; three more are the black names of 2608.01567v1; one more is the appendix's glue
+(2608.13497v1 p19; p24, its other page, holds one of the pairs); four are a kept name stated again on its member's later
+pages; the German one more (2312.17072v1 p2) is a paragraph continued from the page before at the size that
+page's fill gave it (§18.11): with the abstract's stop drawn again the fill's enlargement of page 1 is stopped a step
+earlier, and neither the abstract nor the paragraph grows; no size tie holds the two. Over the lab's stored rows
+(`lab/typeset/lay-bench.mjs` against the tree before): 6 of 2,595 pages differ, 1 of 145 and 0 of 209, each a stop drawn
+again after its word (one proof of one line takes a second for it); one of the six asks a face more, the Latin bold a bold
+"Abstract." sets its stop in, where its page's Chinese asked none. The member left whole where its label would be
+carried, and the size above zero, move none of these pages: none of the 57,375 lays differs from the tree before the two.
+
+**Known limits.** A member with nothing between it and its name, laid at the fit's last size exactly, that the target's
+longer word leaves `unfit` (Russian's 14 letters for "Proof"): both stay the original's, where the name kept would give the
+row its line. No pair of the lab's is so; a second lay of the page for it is not made (`run-in-names.test.ts`, expected to
+fail). These stand as before the rule, read on hand-made parts drawn by the tree before and by this one, none among the
+lab's 1,818 pairs unless said:
+
+- A name kept before a member of one line set flush right whose part states no room beside it (`Room.side`) is not kept
+  clear of: the line widens to its column, over the name. This is `keptBefore`'s, as before the rule; the rule widens what
+  reaches it, since it keeps names the tree before led (one whose text ends with a mark the part states no tail for, among
+  them), and such a member after one of those was led before and is drawn over its name now. None of the lab's 1,818
+  pairs: the 13 members that state no room are justified paragraphs of several lines. Stating a room for such a member in
+  the lay broke members set across columns; it goes with a run-in name's typesetting folded into the ordinary path. One
+  with a label on its line stays the original's whole now, as above; the limit is a member of no label's.
+- Ink no member owns nearer the member's text than the half point a stay is stated clear of is not seen where a joint
+  stands too (`Placed.join`'s second is then the label's own), and the lead is drawn through it.
+- Ink no member owns that ends within half an em before the name's start: a line starts that far after such ink
+  (`breaker/slots.ts`), so the lead begins up to half an em right of where the name stood. The lab's ten stays beside a
+  bound member's first line are nine between the two and one right of the text.
+- The word is drawn at the member's size where the name's is another, and a mark at the name's size with it: 2 pairs of
+  the lab's, 2608.12112v1 p1 ("Abstract" at 9.96 pt before its stop and a member at 8.97: the word alone changes size) and
+  2608.22432v2 p6 ("Proof." at 10.04 before a member at 10.91: the word and its stop). And in capitals before a member set
+  in capitals (`Style.upper`): none.
+- A part of a joint raised over the others within a label whose own baseline is the name's (the colon of "12:" 3 pt up) is
+  drawn on the line with them: `jointOf` reads the label's baseline, not each part's. As before the rule; none of the lab's
+  1,750 labels has a part off its baseline.
+- The glue's em is the member's size to the hundredth of a point. Against the size unrounded, a line whose fit stands
+  within that difference of its room is set one step of the fit's scale (2.5%) apart: found by bisecting a made-up face's
+  advance on a hand-made part, on no page of the lab's (the pages laid both ways differ in coordinates alone). And a
+  member drawn at a size read off its lines (`size:lines`) has its lead's glue read in em of its style's size: none of the
+  lab's 1,818 pairs.
+
+A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its member's
+label in the engine are not this section's.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
