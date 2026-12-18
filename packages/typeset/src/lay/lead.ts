@@ -122,7 +122,7 @@ export function ledBy(
   // sizes above are compared at (Line's eleventh, read here before: the same number wherever the first line is at its
   // member's size, 1,816 of the lab's 1,818 pairs, and not that line's where it is at another: 7.97 under a style of 9.96
   // where its glyphs are mostly small capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide. In em of the
-  // style's size unrounded, 9.9626, a coordinate of the lab's led pairs differs by 0.0057 pt at most, as measured)
+  // style's size unrounded, 9.9626, the lab's pages laid both ways differ in coordinates alone, by 0.0057 pt at most)
   const glue = f[2] - (joint ? joint.ink[3] : l[3])
   const size0 = sizes[1]! / 100
   if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
