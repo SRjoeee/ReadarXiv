@@ -503,7 +503,19 @@ export function openReader(
   })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
+  // (a reader with no kit or no panes can do nothing: either failing ends it (`cannotStart`), and `ready` comes with no
+  // kit, to waiters of a reader that is closed. The refusal is this `then`'s own, and a throw while the panes are made
+  // is caught inside it: a kit that comes is handed on in its turn, so the commands held and the original's document
+  // come the turn after, as they always did; a `catch` after the `then` put a turn between, and a command given in it
+  // reached the panes before those held)
   const ready = kitReady.then((k) => {
+    try {
+      return mountPanes(k)
+    } catch (e) {
+      return cannotStart(e)
+    }
+  }, cannotStart)
+  function mountPanes(k: Kit) {
     // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
     // let go. Everything below waits on `ready` and finds no panes, or its released ticket)
     if (closed) {
@@ -558,7 +570,7 @@ export function openReader(
       })
     })
     return k
-  })
+  }
   const openExternal = (url: string) => {
     if (!/^(https?|mailto):/.test(url)) return
     window.open(url, '_blank', 'noopener,noreferrer')
@@ -596,9 +608,11 @@ export function openReader(
     // (the view's count is of the rows held: told anew)
     if (rs.length) tellSoon()
   }
-  // ---- the head, the parts, the units: objects by digest, each fetched once while wanted (a failure forgotten), held to it
+  // ---- the head, the parts, the units: objects by digest, each fetched once while wanted (a failure forgotten), held to it;
+  // their reads the reader's, ended at its close (one under way then had waited its bound out and asked once more)
   let head: Head | null = null
-  const objects = objectStore({ fetch: host.fetch })
+  const reads = new AbortController()
+  const objects = objectStore({ fetch: host.fetch, signal: reads.signal })
   const objectOf = (r: Ref) => objects.of(r)
   const catalogOf = (): Ref | null => (rt.state.layer.s === 'ready' ? rt.state.layer.catalog : null)
   /** an object whose length the head does not state (a part, by its digest alone): read within its kind's bound, held to its
@@ -957,7 +971,7 @@ export function openReader(
       source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
       let task: ReturnType<typeof openRanged> | null = null
       void ready.then(async (k) => {
-        if (signal.aborted) return
+        if (!k || signal.aborted) return
         task = openRanged(k.lib as never, source, { options: k.options('original') })
         try {
           const doc = await task.promise
@@ -1061,7 +1075,7 @@ export function openReader(
         o.engine ? null : import('./compose/served.ts'),
       ]).then(
         async ([C, F, H, k, S]) => {
-          if (signal.aborted || !panes) return
+          if (!k || signal.aborted || !panes) return
           const narrow = () => documentReads > 0
           const lost = () => {
             if (facesLost) return
@@ -1179,7 +1193,7 @@ export function openReader(
       let mine: typeof composed = null
       void ready.then(async (k) => {
         // (let go before this turn: no document opened, no worker asked of the kit after its release)
-        if (signal.aborted) return
+        if (!k || signal.aborted) return
         task = openRanged(k.lib as never, src, { options: k.options('composed'), refused: failed })
         try {
           const doc = await task.promise
@@ -1319,6 +1333,9 @@ export function openReader(
               if (rowsAgain.failed.delete(r.sha256)) rowsAgain.tries = 0
               rowsIn(o2.rows ?? [])
             }
+            // (the session let these rows go while their objects were read, a read ended by the reader's close among them:
+            // no document is waited for, the abort this wait listens for is past and nothing is told any more)
+            if (signal.aborted) return
             // (a document held since this round began, heard while it read its objects, is read now, never waited for: the wait
             // below is for the next change, and a follow whose last document says nothing runs asks for no other, so its run's
             // end stayed unread with every row in, arriving for good: 2608.04322v1 on staging)
@@ -1389,6 +1406,24 @@ export function openReader(
   let crashed = false
   let told: ReaderState | null = null,
     tellFrame = 0
+  /** the session cannot go on (a throw of the machine's step or of a handler): told to the host, whose part the rest is */
+  function crash(e: unknown) {
+    crashed = true
+    console.error('[reader] the session crashed:', e)
+    tellSoon()
+  }
+  /** the reader cannot start (PDF.js not loaded: its library or its viewer refused; the panes not made): that is its end. It is
+   *  closed, as its host closes it, and those listening then are told once, of a crashed reader that does nothing more: nothing
+   *  is asked between the failure and its telling. One closed before is told nothing and marks nothing (PDF-READER §11.5) */
+  function cannotStart(e: unknown) {
+    if (closed) return
+    // (each of those listening told by a reaction of its own to `ready`, kept here since the close forgets them: after the
+    // close and the mark, in the failure's turn, once `ready` has come to its waiters. A throw of one is that host's own: it
+    // rejects nothing of the waiters' and keeps no other from being told)
+    for (const f of listeners) void ready.then(f)
+    reader.close()
+    crash(e)
+  }
   const rt: Runtime = createRuntime({
     state: init({
       paper,
@@ -1402,11 +1437,7 @@ export function openReader(
     }),
     handlers,
     effect,
-    crash: (e) => {
-      crashed = true
-      console.error('[reader] the session crashed:', e)
-      tellSoon()
-    },
+    crash,
   })
   // the first state's resources, now that `rt` is held: the original's first, before openReader returns
   rt.start()
@@ -1467,8 +1498,9 @@ export function openReader(
       fetching.add(r.sha256)
       // (read, the mark let go: the catalog asked again where a layer of it is ready again with no head, a retry after a
       // refusal, the verdict 'changed', an object gone; its bytes the object store's, never asked twice. A head read for a
-      // catalog the session has let go meanwhile is let go too: never the reader's head, never proven against)
-      const held = () => rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
+      // catalog the session has let go meanwhile, or after the close, is let go too: never the reader's head, never proven
+      // against, its first page's part never asked)
+      const held = () => !closed && rt.state.layer.s === 'ready' && rt.state.layer.catalog.sha256 === r.sha256
       objectOf(s.layer.catalog)
         .then((b) => read('head', b, r.sha256) as Head)
         .then(
@@ -1681,12 +1713,13 @@ export function openReader(
         window.open(`${originalPdfOf(ref)}${VIEWER_HASH}`, '_blank', 'noopener,noreferrer')
         return
       }
-      // (a command on the panes before they exist waits for them, in order; never dropped)
+      // (a command on the panes before they exist waits for them, in order; never dropped while they may come: with no kit
+      // there are none to come, and those held are let go)
       if (!panes) {
         held.push(c)
-        void ready.then(() => {
+        void ready.then((k) => {
           const run = held.splice(0)
-          for (const x of run) reader.do(x)
+          if (k) for (const x of run) reader.do(x)
         })
         return
       }
@@ -1750,6 +1783,8 @@ export function openReader(
         link: s.link.s,
         rows: s.rows.s,
         live: rt.live.size,
+        held: held.length,
+        listening: listeners.size,
         inputs: rt.counts.inputs,
         dropped: rt.counts.dropped,
         workers: kit?.workers ?? 0,
@@ -1771,6 +1806,7 @@ export function openReader(
       if (closed) return
       closed = true
       unstate()
+      reads.abort()
       unwatch()
       offDepth()
       oneJump.dispose()

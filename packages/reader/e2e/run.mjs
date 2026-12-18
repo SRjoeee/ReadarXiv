@@ -5865,6 +5865,75 @@ await check(
     return { workers: [...new Set(workers)], laidPages: p.laidPages, chunks: scripts.length }
   },
 )
+// (PDF-READER §11.5: PDF.js's viewer answered 503 on a page that holds no kit yet, each build on a page of its own, so that the
+// chunk refused is that build's. The reader ends by itself: its host, which never closes it here, is told once, and nothing is
+// asked from that telling on, past the session's gate (1.5 s) too; the asks' bounds, 30 s, are the unit tests' under their
+// clock. No promise is left rejected unheard, which a page error would be, and the console's errors are the reader's one line
+// for the crash and the browser's own for the chunk it was refused, known by its address)
+for (const build of ['modern', 'legacy'])
+  await check(
+    `reader: PDF.js's ${build} build cannot be loaded (its viewer answered 503): the reader ends by itself, its host told once, nothing asked since, nothing drawn, nothing left`,
+    async () => {
+      const { page, context } = await newPage()
+      const refused = []
+      const pageErrors = []
+      const consoleErrors = []
+      page.on('pageerror', (e) => pageErrors.push(String(e)))
+      page.on('console', (m) => {
+        if (m.type() === 'error') consoleErrors.push({ text: m.text(), url: m.location()?.url ?? '' })
+      })
+      await page.route(/\/assets\/pdf_viewer-[^/]+\.js$/, (route) => {
+        refused.push(route.request().url())
+        return route.fulfill({ status: 503, body: '' })
+      })
+      await page.evaluate(async (legacy) => {
+        await window.__h.reader('s1-columns', { host: 'web', legacy })
+        const { reader, asked } = window.__h.readers[0]
+        // (each telling: whether the reader said it had crashed, and the asks its host had been given by then)
+        window.__tells = []
+        reader.subscribe(() => window.__tells.push({ crashed: reader.state().crashed, asks: asked.length }))
+      }, build === 'legacy')
+      await waitFor(page, () => window.__h.readers[0].reader.state().crashed)
+      await page.waitForTimeout(2_000)
+      const st = await page.evaluate(() => {
+        const r = window.__h.readers[0]
+        const s = r.reader.state()
+        return {
+          tells: window.__tells,
+          asks: r.asked.length,
+          original: s.original.s,
+          pages: s.view.sides.left.pages,
+          canvases: r.root.querySelectorAll('canvas').length,
+          left: { children: r.root.childElementCount, cls: r.root.className, probe: r.reader.probe() },
+        }
+      })
+      await context.close()
+      const crashed = st.tells.filter((t) => t.crashed)
+      assert(
+        crashed.length === 1 && st.tells.at(-1).crashed,
+        `told of the crash once, and nothing after it: ${JSON.stringify(st.tells)}`,
+      )
+      assert(st.asks === crashed[0].asks, `asked since the telling: ${st.asks - crashed[0].asks}`)
+      assert(refused.length === 1, `the viewer asked: ${JSON.stringify(refused)}`)
+      assert(
+        st.original !== 'open' && st.pages === 0 && st.canvases === 0,
+        `drawn: ${JSON.stringify([st.original, st.pages, st.canvases])}`,
+      )
+      assert(
+        st.left.children === 0 &&
+          st.left.cls === '' &&
+          st.left.probe.live === 0 &&
+          st.left.probe.clockDue === 0 &&
+          st.left.probe.workers === 0,
+        `left by a reader no host closed: ${JSON.stringify(st.left)}`,
+      )
+      assert(!pageErrors.length, `page errors: ${JSON.stringify(pageErrors)}`)
+      const crashes = consoleErrors.filter((e) => e.text.includes('[reader] the session crashed'))
+      const others = consoleErrors.filter((e) => !crashes.includes(e) && !refused.includes(e.url))
+      assert(crashes.length === 1 && !others.length, `the console's errors: ${JSON.stringify(consoleErrors)}`)
+      return { refused: refused.length, tells: st.tells.length, asks: st.asks, console: consoleErrors.length }
+    },
+  )
 await check(
   'reader: close lets everything go, closed before PDF.js is in too; a second reader on the same page goes on',
   async () => {

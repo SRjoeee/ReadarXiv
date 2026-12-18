@@ -343,6 +343,8 @@ const kindOf = (kind: string | undefined): ProviderErrorKind =>
   (ERROR_KINDS as readonly string[]).includes(kind ?? '') ? (kind as ProviderErrorKind) : 'unknown'
 /** the layer has drawn something: a failure then leaves the pages laid readable, its card not over them */
 const drawn = (state: ReaderState) => state.layer.laid > 0
+/** no page is there to be read: none of the original, none of the layer laid */
+const unread = (state: ReaderState) => !state.sides.left.pages && !drawn(state)
 /** a page of the layer settled where the translation shows: laid, or shown as arXiv's by the rule (the side's `original`), where
  *  nothing is to be laid: the end held for a page (laying) waits for neither. Not `drawn`: no translation is on such a page, so a
  *  run stopped short over it still shows its card */
@@ -447,7 +449,12 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const kind = kindOf(event.kind)
       const pdf = event.event === 'fetch failed'
       const failures = pdf ? { ...state.failures, pdf: kind } : { ...state.failures, service: kind }
-      const selfAsks = pdf ? { ...state.selfAsks, pdf: !!event.self } : { ...state.selfAsks, service: !!event.self }
+      // (a crash with no page to read takes back the card's marks of what the session asks again by itself, so that
+      // the card has its Retry, `retry`: a reader that could not start asks nothing more, and its card kept the mark
+      // and drew no button. The marks only: a session that lives goes on asking, and a later failed ask sets its mark
+      // again, §11.3)
+      const asks = event.event === 'crashed' && unread(state) ? { pdf: false, service: false } : state.selfAsks
+      const selfAsks = pdf ? { ...asks, pdf: !!event.self } : { ...asks, service: !!event.self }
       return { ...withFailures(state, failures), selfAsks, phase: drawn(state) ? 'ready' : 'failed' }
     }
     case 'preparing': {
@@ -705,7 +712,10 @@ export function createController({
   let exportable = false
   let told: ReaderState['download'] = state.download
   const gated = (d: ReaderState['download']) => (d === 'translation' && !exportable ? 'original' : d)
+  /** the session told its crash (a `fail` of that event): what its retry is then, where no page is to be read (`retry`) */
+  let crashed = false
   const emit = (event: SessionEvent) => {
+    if (event.type === 'fail' && event.event === 'crashed') crashed = true
     // (a face lost: the chrome's own words in the toast's place, as a host's are shown, nothing of the state's; S-R-28)
     if (event.type === 'faces') return toast({ words: R.status.facesLost, icon: 'info', ms: FACES_LOST_MS })
     const base = state.download === told ? state : { ...state, download: told }
@@ -800,10 +810,13 @@ export function createController({
     setPrefs: (patch) => later((s) => s.setPrefs(patch)),
     goToHeading: (id, o) => later((s) => s.goToUnit(id, o)),
     lead: (side) => later((s) => s.lead(side)),
-    // a session that could not open is retried as the page first was: loaded again (PDF-READER §11.3)
+    // a session that could not open is retried as the page first was: loaded again; so is one that told a crash, from
+    // then on while no page is to be read (the original's none, none laid): a reader that could not start is closed,
+    // and a session's own crash is not told from that end here, be it in no state its retry mends or one that goes on
+    // by itself (PDF-READER §11.3)
     retry: () =>
       void session?.then(
-        (s) => s.retry(),
+        (s) => (crashed && unread(state) ? location.reload() : s.retry()),
         () => location.reload(),
       ),
     pinch: (side, factor, origin) => {

@@ -747,6 +747,52 @@ describe('createController', () => {
     reload.mockRestore()
   })
 
+  // (and the card's button is there for it: a crash with no page to read takes back the card's marks of what the
+  // session asks again by itself, the original's with the service's, while one over a page read leaves the original's
+  // mark as it stood. The crash is remembered: a failure that is no crash asks the session where no crash was told
+  // before it, and loads the page again after one, no page being read, the case `[crash, failed]`)
+  it('a retry loads the page again for a session that crashed with no page to read, and for no other: a failure that is no crash, or a crash over a page read, asks the session', async () => {
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
+    const crash: SessionEvent = { type: 'fail', event: 'crashed', text: '' }
+    const left: SessionEvent = { type: 'page', side: 'left', page: 1, pages: 4 }
+    const lost: SessionEvent = { type: 'fail', event: 'fetch failed', text: '', kind: 'network', self: true }
+    const stopped: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'network', self: true }
+    const failed: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'network' }
+    const cases: [SessionEvent[], asked: number, reloaded: number, itself?: boolean][] = [
+      [[crash], 0, 1],
+      [[failed], 1, 0],
+      [[{ type: 'fail', event: 'fetch failed', text: '', kind: 'network' }], 1, 0],
+      [[left, crash], 1, 0],
+      [[crash, left], 1, 0],
+      [[laid(1), crash], 1, 0],
+      [[crash, failed], 0, 1],
+      [[lost, stopped, crash], 0, 1],
+      [[left, lost, stopped, crash], 1, 0, true],
+      [[lost, failed], 1, 0, true],
+    ]
+    for (const [events, asked, reloaded, itself = false] of cases) {
+      reload.mockClear()
+      let host: SessionHost | null = null
+      const session = fakeSession()
+      const controller = createController({
+        open: async (h: SessionHost) => {
+          host = h
+          return session
+        },
+        paper: '2600.00001v1',
+        defaults: DEFAULTS,
+      })
+      await controller.attach(panes())
+      for (const e of events) (host as unknown as SessionHost).emit(e)
+      controller.retry()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect([vi.mocked(session.retry).mock.calls.length, reload.mock.calls.length]).toEqual([asked, reloaded])
+      expect(Object.values(controller.getState().selfAsks).includes(true)).toBe(itself)
+    }
+    reload.mockRestore()
+  })
+
   it('opens the session once, whatever the number of attaches, and tells its listeners of each change', async () => {
     const session = fakeSession()
     const open = vi.fn(async (host: SessionHost) => {
