@@ -705,7 +705,10 @@ export function createController({
   let exportable = false
   let told: ReaderState['download'] = state.download
   const gated = (d: ReaderState['download']) => (d === 'translation' && !exportable ? 'original' : d)
+  /** the session told its crash (a `fail` of that event): what its retry is then, where no page is to be read (`retry`) */
+  let crashed = false
   const emit = (event: SessionEvent) => {
+    if (event.type === 'fail' && event.event === 'crashed') crashed = true
     // (a face lost: the chrome's own words in the toast's place, as a host's are shown, nothing of the state's; S-R-28)
     if (event.type === 'faces') return toast({ words: R.status.facesLost, icon: 'info', ms: FACES_LOST_MS })
     const base = state.download === told ? state : { ...state, download: told }
@@ -800,10 +803,12 @@ export function createController({
     setPrefs: (patch) => later((s) => s.setPrefs(patch)),
     goToHeading: (id, o) => later((s) => s.goToUnit(id, o)),
     lead: (side) => later((s) => s.lead(side)),
-    // a session that could not open is retried as the page first was: loaded again (PDF-READER §11.3)
+    // a session that could not open is retried as the page first was: loaded again; so is one that crashed with no page to
+    // read (the original's none, none laid), of which nothing can be asked again: a reader that could not start is closed, and
+    // a session's own crash is in no state its retry mends (PDF-READER §11.3)
     retry: () =>
       void session?.then(
-        (s) => s.retry(),
+        (s) => (crashed && !state.sides.left.pages && !drawn(state) ? location.reload() : s.retry()),
         () => location.reload(),
       ),
     pinch: (side, factor, origin) => {
