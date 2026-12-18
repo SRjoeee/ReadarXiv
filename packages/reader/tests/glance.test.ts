@@ -408,6 +408,25 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([1, null, 1, null, 1])
   })
 
+  it('tells nothing of a page first drawn over an original that is gone by the turn it would be told in (its file proved another within that task): the word of a translation to read is of the opening its page stands over, never of one let go', async () => {
+    const p = pane()
+    let file: typeof FILE | null = FILE
+    const told: unknown[] = []
+    glance(deps(p, { doc: () => file as never, told: (n) => told.push(n) }))
+    // (the page laid while its slot's page is turned: nothing drawn yet)
+    p.viewport.rotation = 90
+    p.show(1, 'left')
+    await settled()
+    expect([p.over(1).length, told]).toEqual([0, []])
+    p.viewport.rotation = 0
+    // (drawn, and the original let go before the turn after)
+    p.show(1, 'left')
+    expect(p.over(1)).toHaveLength(1)
+    file = null
+    await settled()
+    expect(told).toEqual([])
+  })
+
   it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, the word of a translation to read taken back', async () => {
     const p = pane()
     let file = FILE

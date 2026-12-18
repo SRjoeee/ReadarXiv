@@ -9,9 +9,12 @@ import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
 import { paperDoc, prepareOf } from './helpers/doc.ts'
 
-/** each glance the reader made (what it was given, its disposes), and the panes' listeners */
+/** each glance the reader made (what it was given, its disposes), and the panes' listeners; each source of the original's
+ *  own word that it is refused, and what an opening of the original waits for (none: opened at once) */
 const { seen } = vi.hoisted(() => ({
   seen: {
+    refused: [] as ((e: { kind: string }) => void)[],
+    gate: null as Promise<void> | null,
     glances: [] as {
       deps: {
         told(n: number | null): void
@@ -41,12 +44,12 @@ vi.mock('../src/pdfjs/kit.ts', async (real) => ({
 vi.mock('../src/bytes/ranged.ts', async (real) => ({
   ...(await real<object>()),
   openRanged: () => ({
-    promise: Promise.resolve({
+    promise: (seen.gate ?? Promise.resolve()).then(() => ({
       numPages: 2,
       getMetadata: async () => null,
       getOutline: async () => null,
       getDestination: async () => null,
-    }),
+    })),
     opened: true,
     onProgress: null,
     destroy: async () => {},
@@ -54,17 +57,20 @@ vi.mock('../src/bytes/ranged.ts', async (real) => ({
 }))
 vi.mock('../src/bytes/proven.ts', async (real) => ({
   ...(await real<object>()),
-  provenSource: () => ({
-    read: () => new Promise<Uint8Array>(() => {}),
-    bound: { total: 3233, etag: null },
-    refusal: null,
-    abort() {},
-    prove: async () => true,
-    digested: { chunks: 0, proven: 0 },
-    counts: { asks: 0, bytes: 0, retries: 0 },
-    proven: { origins: {} },
-    whole: () => new Promise<Uint8Array>(() => {}),
-  }),
+  provenSource: (o: { refused(e: { kind: string }): void }) => {
+    seen.refused.push(o.refused)
+    return {
+      read: () => new Promise<Uint8Array>(() => {}),
+      bound: { total: 3233, etag: null },
+      refusal: null,
+      abort() {},
+      prove: async () => true,
+      digested: { chunks: 0, proven: 0 },
+      counts: { asks: 0, bytes: 0, retries: 0 },
+      proven: { origins: {} },
+      whole: () => new Promise<Uint8Array>(() => {}),
+    }
+  },
 }))
 // (the panes and each side's stack: every call answered, the listeners kept for the test to tell)
 vi.mock('../src/panes/panes.ts', async (real) => {
@@ -125,7 +131,8 @@ async function pass(ms = 0) {
   }
 }
 beforeEach(() => {
-  seen.glances.length = seen.on.length = asks.length = 0
+  seen.glances.length = seen.on.length = seen.refused.length = asks.length = 0
+  seen.gate = null
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
 afterEach(async () => {
@@ -280,6 +287,37 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(asks[0]?.[0]).toBe(units)
     for (const [, o] of asks) expect((o as { signal: AbortSignal }).signal).toBe(gone.signal)
     expect(g?.deps.lang()).toBe('de')
+  })
+
+  it('holds that fact only while the original its pages are drawn over is open: taken back the moment that original goes (its file proved another, opened again), whatever the glance says or does not, while it is opened again, once it is open with no page of it drawn yet, and where it cannot be opened', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(2)
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['open', true])
+    // (the file's bytes are not the paper's: the original let go and opened again, its open not answered yet)
+    let open = () => {}
+    seen.gate = new Promise<void>((f) => {
+      open = f
+    })
+    seen.refused.at(-1)?.({ kind: 'digest' })
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['opening', false])
+    // (open again, no page of it drawn: nothing to read yet)
+    open()
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['open', false])
+    expect([g?.disposed, seen.glances.length]).toEqual([0, 1])
+    // (a page of the opening now drawn with its glance: told again)
+    g?.deps.told(1)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+    // (that opening's file not to be had: no original, nothing of a glance over it)
+    seen.refused.at(-1)?.({ kind: 'missing' })
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['failed', false])
   })
 
   it('takes that fact back where the glance says none of its pages stands (the original opened again), the glance itself kept, and tells it again once a page of it is drawn over the document open then', async () => {
