@@ -401,19 +401,23 @@ it('what its host does on hearing finds a closed reader: a command given in the 
   expect(s.paths).toHaveLength(asks)
 })
 
-it("a host's listener that throws while told: its own error, once; the reader closed all the same, nothing held", async () => {
+it("a host's listener that throws while told: its own error, once; each of the others told once all the same, nothing held", async () => {
   refused = modern[1]
   const s = server(true)
-  const { r, root } = await open(modern, s)
+  const { r, root, told } = await open(modern, s)
   r.subscribe(() => {
     if (r.state().crashed) throw new Error('the host threw')
   })
+  // (one listening before the one that throws, `told`, and one after it, which looks at the commands held as it is told)
+  const after: unknown[] = []
+  r.subscribe(() => r.state().crashed && after.push(r.probe().held))
   await tick(2000)
-  const asks = s.paths.length
+  const [asks, tellings] = [s.paths.length, told.length]
   release()
   await tick(125_000)
   // (the kit's promise came to its waiters: none of them was left a rejection, the host's error is the one thing unheard)
   expect(unhandled.splice(0).map(String)).toEqual(['Error: the host threw'])
+  expect([told.slice(tellings), after]).toEqual([[{ crashed: true, asks }], [0]])
   expect(s.paths).toHaveLength(asks)
   expect(r.probe()).toMatchObject({ live: 0, clockDue: 0, held: 0, crashed: true })
   expect([vi.getTimerCount(), root.childElementCount, root.className]).toEqual([0, 0, ''])
