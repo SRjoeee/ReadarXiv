@@ -1406,20 +1406,32 @@ reader today: no host is built with it on.
     nothing it was not told before. A build that says `false` under a host that gives one still tells the key, always
     false.
 - **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown, and the original's first
-  page is drawn (nothing of the glance is asked before that page: the original comes first). One ask of the host is on its
-  way at a time, the page in view's first; a page refused is asked once more, at the time the host says, then given up:
-  arXiv's page stays.
-- **`view.glance` is true only while a page of the glance stands over the original open now** (the session's rule,
-  `machine.ts` `panes.glanced`). It is taken back in the step the original is no longer open, opened again or not to be
-  had, and is not taken again before a page is drawn over the original open then.
+  page is drawn (nothing of the glance is asked before that page: the original comes first).
+- **One ask of the host is on its way at a time.** Of the pages read and waiting to be asked, the one in view goes first;
+  an ask on its way is never given up for it. A page refused is asked once more, at the time the host says, and a page
+  whose ask failed with nothing said (the network, no answer in 20 s) a second later; it is given up, arXiv's page left,
+  where that fails too, where the host says no time at all (refused for good) or a time over 20 s. An answer that leaves
+  units out is an answer: those units are not asked again in the visit, their blocks stay arXiv's, and a page may have a
+  few blocks of its glance, or none.
+- **`view.glance` says a page of the glance has been drawn in this opening of the original, and that the word is not
+  taken back yet** (the session's rule, `machine.ts` `panes.glanced`). It is taken back in the step the original is no
+  longer open (opened again, or not to be had), where the translation is hidden and where another language is asked, and
+  is not true again before a page is drawn over the original open then. It is no word of the page in view, nor of how
+  much is translated: with the first page's glance drawn and a page far from it in view no cover stands, and it is true;
+  it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
+  a page with all of them. It is a live reader's word: nothing is promised of it once the reader is closed. A host that
+  wants "is there a translation on the page in view" must not read it from here.
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
-  answer is kept by its unit's content). Known: the same file opened again fades its pages in once more.
+  answer is kept by its unit's content). Known: where no layer is in yet and the page has something to draw, the same
+  file opened again fades its pages in once more. Known: an ask of the opening before, on its way at that moment, keeps
+  the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
+  it; where the page's final layout comes first, the page has no glance.
 - **A hold** (the paper cannot be had, the target is not one the reader sets, the host's own for now: §8) shows the
-  original, but not under a glance that stands: a reader reading a translation keeps the pane. Known: where the original
-  is opened again while a hold stands, the glance's word goes with the original, the display falls to the original, the
-  glance is taken off, and the visit has none again.
+  original, but not where `view.glance` is true: a reader who has read a translation keeps the pane, whatever page is in
+  view when the hold comes. Known: where the original is opened again while a hold stands, the glance's word goes with
+  the original, the display falls to the original, the glance is taken off, and the visit has none again.
 - **It is taken off for good** where the reader asks another language, hides the translation or closes: every cover
   goes at once, the ask on its way is given up, no timer of it is left, and none is begun again in that visit. Once the
   layer is in, no page of it not drawn yet is read, asked or laid, and each cover that stands goes out over its final
@@ -1430,9 +1442,11 @@ reader today: no host is built with it on.
   no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
 - **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
-  (`refresh`): a `refresh` chooses the slot's content anew, and where the left's drawing of a page has failed and the
-  page's own view is on its way, gives that view's drawing up. That is the stack's rule for every caller, before the
-  glance too; the glance is no longer one of them.
+  (`refresh`): a `refresh` of a near slot chooses its content anew, and gives up a drawing on its way where the content
+  named now is another than that drawing's. So it did where the left's drawing of a page had failed, the page's own view
+  was on its way and the left's copy was named again: the slot stayed empty until something else asked (seen in a
+  browser with the left's drawing made to fail, and gone with `covers`). Where the same content is named the drawing
+  goes on. That is the stack's rule for every caller, before the glance too; the glance is no longer one of them.
 
 ## 9. The extension around the reader
 

@@ -231,8 +231,12 @@ export interface ReaderState {
     outline: readonly OutlineEntry[]
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
-    /** the visit's glance has drawn a page (glance/glance.ts): a translation to read is on the right before any page is laid.
-     *  Told where the host gives a glance (`Host.glance`), false until a page of it is drawn; absent where it gives none */
+    /** the visit's glance has drawn a page in this opening of the original (glance/glance.ts), and that word is not taken
+     *  back yet (the original no longer open, the translation hidden, another language asked): a translation was there to
+     *  read on the right before any page was laid. No word of the page in view now, which may have no glance (far from the
+     *  page drawn, or its final page in place), nor of how much of a page is translated. A live reader's word: nothing is
+     *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
+     *  it is drawn; absent where it gives none */
     glance?: boolean
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the

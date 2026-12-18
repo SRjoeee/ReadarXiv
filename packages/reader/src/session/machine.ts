@@ -249,12 +249,14 @@ export interface State {
   /** the paper's title once known ('' until then): the PDF's, else the abstract page's; never put back */
   title: string
   html: HtmlRegion
-  /** `glanced`: a page of the visit's glance is drawn over the original open now (glance/glance.ts): told by the reader at
-   *  a page's first drawing over it, taken back by the reader where the glance is taken off (another target, the translation
-   *  hidden), and here, by `settle`, the moment that original is no longer open (opened again, not to be had: its pages'
-   *  covers went with its slots' pages), none taken while none is open. Its pages are their slots' covers (stack.ts
-   *  `coverOf`), which stand wherever no page of the layer is in place: a translation is on screen, so no hold takes the
-   *  pane away under it */
+  /** `glanced`: a page of the visit's glance has been drawn in this opening of the original, and the word is not taken back
+   *  yet (glance/glance.ts): told by the reader at a page's first drawing over the original open, taken back by the reader
+   *  where the glance is taken off (another target, the translation hidden), and here, by `settle`, the moment that original
+   *  is no longer open (opened again, not to be had: its pages' covers went with its slots' pages), none taken while none is
+   *  open. No word of what is in view now: it stays true with the page drawn far and no cover standing (a cover goes with
+   *  its slot's drawing: stack.ts `coverOf`), and once the final pages have taken every cover's place. A live session's
+   *  word alone: a closed session's last state is not kept true to it. While it is true no hold takes the pane away: a
+   *  reader who has read a translation keeps the pane, whatever page is in view when the hold comes */
   panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }
   closed: boolean
   crashed: boolean
@@ -357,9 +359,10 @@ export function holdOf(s: State): 'paper' | 'target' | null {
   return s.engaged && !supported(s, targetOf(s)) ? 'target' : null
 }
 /** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) and
- *  no glance stands (a reader reading a translation keeps its pane: within one opening of the original, and while a page
- *  of its glance stands over it, what is shown only moves on; the original opened again, its glance comes in anew, and where
- *  the original is held by then the visit has none again: reader.ts `glanceSoon`) */
+ *  no page of a glance was drawn in this opening of the original (`panes.glanced`: a reader who has read a translation keeps
+ *  its pane, whatever page is in view when the hold comes; within one opening of the original, and until that word is taken
+ *  back, what is shown only moves on; the original opened again, its glance comes in anew, and where the original is held
+ *  by then the visit has none again: reader.ts `glanceSoon`) */
 export const displayOf = (s: State): Display => ((holdOf(s) || s.held) && !s.panes.glanced ? 'original' : chosenOf(s))
 /** whether a composed translation is to be shown: the display shows the translation and the reader sets the target (what is
  *  read ahead for laying it waits on this: a visit that shows the original asks none of it) */
@@ -1061,7 +1064,8 @@ function settle(s0: State): State {
     else if (o.retryAt === null && o.why === 'network' && s.online)
       s.original = { s: 'opening', t: take('original'), pin: o.pin, ...servedOf(o), loaded: 0, total: 0 }
   }
-  // (a glance's word of a translation to read is of the original its pages stand over: gone with it, whatever is told late)
+  // (a glance's word of a translation to read is of the opening of the original its pages were drawn over: gone with it,
+  // whatever is told late)
   if (s.panes.glanced && s.original.s !== 'open') s.panes = { ...s.panes, glanced: false }
   // 2. engaged: a translated display chosen in a visible document, once
   if (!s.engaged && s.visible && chosenOf(s) !== 'original') s.engaged = true

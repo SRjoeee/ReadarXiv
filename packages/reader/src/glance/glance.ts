@@ -21,10 +21,14 @@
 // A reader has one ask of its glance on its way at a time: of the pages read and waiting for their turn, the one in view
 // first, then the others in their order (no ask on its way is given up for a page in view read after it left). A page
 // refused is asked once more at the time the host says (a refusal's `afterMs`), one whose ask failed with nothing said (the
-// network's failure, no answer in ASK_MS) a second later; given up if that fails too, or where the host says no time at all
-// (`afterMs` null: refused for good): arXiv's page stays. Everything a glance does in time hangs on one signal (`gone`):
-// `dispose` gives up the ask on its way and ends the wait to ask again, no clock of it left, and nothing of it is asked,
-// laid or drawn from then on.
+// network's failure, no answer in ASK_MS) a second later; given up if that fails too, where the host says no time at all
+// (`afterMs` null: refused for good), or a time longer than an answer is waited for (over ASK_MS): arXiv's page stays. An
+// answer that leaves units out is an answer: those units are not asked again in the visit, their blocks stay arXiv's, and
+// a page may so have a few blocks of its glance, or none. An ask of the opening before, on its way when the original is
+// opened again, keeps the one place until it is answered or its ASK_MS are over (a host that gives it up with its signal):
+// a page of the new opening with units to ask waits behind it, and has no glance where its final page comes first.
+// Everything a glance does in time hangs on one signal (`gone`): `dispose` gives up the ask on its way and ends the wait
+// to ask again, no clock of it left, and nothing of it is asked, laid or drawn from then on.
 import type { Row, Unit } from '@readarxiv/format'
 import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'

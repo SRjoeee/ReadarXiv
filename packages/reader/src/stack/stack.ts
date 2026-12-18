@@ -374,8 +374,10 @@ export interface Stack {
   /** slot n's content and cover (every slot's without n) asked again: drawn where near and changed */
   refresh(n?: number): void
   /** slot n's cover alone (every slot's without n) judged again by its owner's word now: the entry of the covers' owner.
-   *  Nothing of what the slot shows is asked again, so no drawing on its way is given up for it (a `refresh` chooses the
-   *  slot's content anew, and lets go the page's own view on its way where the left's drawing of the page failed) */
+   *  Nothing of what the slot shows is asked again, so no drawing on its way is given up for it (a `refresh` of a near
+   *  slot chooses its content anew, and gives up a drawing on its way where the content named now is another than that
+   *  drawing's: the page's own view, on its way since the left's drawing of the page failed, where the left's copy is
+   *  named again; where the same content is named, the drawing goes on) */
   covers(n?: number): void
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
