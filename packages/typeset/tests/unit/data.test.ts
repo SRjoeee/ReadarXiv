@@ -39,7 +39,7 @@ describe("the package's data loads in its shape", () => {
     for (const [tag, l] of Object.entries(LANGUAGES)) {
       expect(Object.hasOwn(SCRIPTS, new Intl.Locale(tag).maximize().script ?? '')).toBe(true)
       for (const f of Object.keys(l)) expect(f === 'labels' || fields.includes(f)).toBe(true)
-      // (a label is a string, empty where the language names none: zh's preface, zh-TW's proof)
+      // (a label is a string; that none of the built-in set is empty: label-words.test.ts)
       expect(Object.values(l.labels ?? {}).every((v) => typeof v === 'string')).toBe(true)
     }
     const { minWord, ...minimums } = HYPHENATION as { minWord: number } & Record<
