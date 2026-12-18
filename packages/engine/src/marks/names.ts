@@ -1,9 +1,46 @@
 // The names babel gives a document's generated headings (its [captions]: \abstractname, \refname, …), by key: what the
-// layout marks wrap (marks.ts NAME_MACROS), locate places on A (locate/members.ts) and the typesetter names in each target's
-// words (its rule set's `labels`: shared/names.ts nameInTarget). The list itself (the keys, each one's English value) is
-// @readarxiv/text's, where the reader's glance reads it too (names.ts there); told from here as it always was. This module
-// imports nothing else.
-export { NAME_ENGLISH, NAME_KEYS, type NameKey } from '@readarxiv/text'
+// layout marks wrap (marks.ts NAMES_TEX), locate places on A (locate/members.ts) and the typesetter names in each target's
+// words (its rule set's `labels`: shared/names.ts nameInTarget). One list, read by the server's modules and the readers':
+// imports nothing.
+
+/** the keys, babel's own (its ini files' [captions]): each a key of its English locale's [captions]
+ *  (tex/generic/babel/locale/en/babel-en.ini) in every pinned compile image's TeX Live, as the release check's babel-names
+ *  holds them (lab/marks/babel-names.mjs). `chapter` and `part` are not among them: their CJK names are templates around
+ *  the number TeX sets after the name */
+export const NAME_KEYS = Object.freeze([
+  'abstract',
+  'ref',
+  'bib',
+  'contents',
+  'listfigure',
+  'listtable',
+  'appendix',
+  'index',
+  'proof',
+  'preface',
+  'glossary',
+  'figure',
+  'table',
+] as const)
+/** a babel name's key */
+export type NameKey = (typeof NAME_KEYS)[number]
+/** each name's English value, babel's en [captions] (the layout rules' pinned locale files; babel-en.ini's, held by the
+ *  release check's babel-names): what a style that writes a name literally writes (marks.ts literalNames) */
+export const NAME_ENGLISH: Readonly<Record<NameKey, string>> = Object.freeze({
+  abstract: 'Abstract',
+  ref: 'References',
+  bib: 'Bibliography',
+  contents: 'Contents',
+  listfigure: 'List of Figures',
+  listtable: 'List of Tables',
+  appendix: 'Appendix',
+  index: 'Index',
+  proof: 'Proof',
+  preface: 'Preface',
+  glossary: 'Glossary',
+  figure: 'Figure',
+  table: 'Table',
+})
 
 /** a counter's form, of its characters (NFKC, lower case, no white space): a letter, a number of up to four digits or a roman
  *  numeral, maybe a letter before a number ("A1"), its parts after stops or dashes ("C.1", "A-A"), a stop or a colon after it */
