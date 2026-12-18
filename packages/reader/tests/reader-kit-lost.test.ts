@@ -1,12 +1,16 @@
-// What a reader's close leaves of its objects' reads (the head, the parts, the units: session/client.ts `objectStore`), beside
-// a reader whose kit loads, as it was: the first rows of the file that holds a reader that cannot start (PDF-READER §11.5).
+// A reader that cannot start ends there (reader.ts `cannotStart`, PDF-READER §11.5): with no kit (PDF.js's library or its
+// viewer refused, either build's) or no panes (a throw while they are made) it can do nothing, so it closes itself and its
+// host is told once, of a crashed reader. From that moment nothing is asked, no translation is called for, no timer and no
+// ask is left, whatever the host does next and however long it keeps the reader; a reader closed before is told nothing and
+// marks nothing. A reader whose kit loads is as before. The close it ends by lets the objects' reads go too, an ordinary
+// close's as well: a head under way is not asked once more after its bound, and one answered after the close is not taken.
 //
 // PDF.js's modules, the panes and the documents' open are stood in for; our server and arXiv's are the s1-columns bundle's
 // objects over a fetch that keeps every ask with its signal.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { PaperDoc as Doc } from '@readarxiv/format'
+import type { PaperDoc as Doc, Row } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
@@ -29,10 +33,13 @@ const modules: string[] = []
 const errors: unknown[][] = []
 const unhandled: unknown[] = []
 const onReject = (e: unknown) => void unhandled.push(e)
-/** the module refused once `release` is called (none: each served at once) */
+/** the module refused once `release` is called (none: each served at once); what throws while the panes are made; the panes
+ *  made as an observer of the kit's own promise saw them in the two microtasks after it */
 let refused = ''
 let release: () => void
 let wait: Promise<void>
+let throws: 'sheets' | 'panes' | null = null
+let seen: number[] | null = null
 let reader: Reader | null = null
 
 const fixture = join(import.meta.dirname, '../e2e/fixtures/s1-columns')
@@ -54,6 +61,7 @@ const doc: Doc = paperDoc({
   layer: layerOf({ catalog, units, stale: false }),
   targets: { de: runOf({ state: 'done', units }) },
 })
+const rows = (JSON.parse(readFileSync(join(fixture, 'de.rows.json'), 'utf8')) as { rows: Row[] }).rows
 const HEAD = `/api/v2/o/${catalog.path}`
 
 /** our server and arXiv's: every ask's path kept, and the signal of each that got no answer; `answers` false, none is ever
@@ -129,6 +137,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   for (const a of [modules, errors, unhandled]) a.length = 0
   refused = ''
+  throws = null
+  seen = null
   wait = new Promise<void>((resolve) => (release = resolve))
   for (const pair of builds)
     for (const name of pair)
@@ -140,8 +150,36 @@ beforeEach(() => {
         }
         return name === pair[0] ? { version: '6.3.289', PDFWorker } : { TextLayerBuilder }
       })
+  vi.doMock('../src/pdfjs/kit.ts', async (real) => {
+    const kit = await real<typeof import('../src/pdfjs/kit.ts')>()
+    return {
+      ...kit,
+      loadKit: (o: Parameters<typeof kit.loadKit>[0]) => {
+        const loaded = kit.loadKit(o)
+        const look = () => seen?.push(calls.pane.mock.calls.length)
+        void loaded.then(
+          () =>
+            queueMicrotask(() => {
+              look()
+              queueMicrotask(look)
+            }),
+          () => {},
+        )
+        return loaded
+      },
+    }
+  })
+  vi.doMock('../src/styles.ts', async (real) => {
+    const styles = await real<typeof import('../src/styles.ts')>()
+    const addSheets: typeof styles.addSheets = (root, sheet) => {
+      if (throws === 'sheets') throw new Error('no sheet')
+      styles.addSheets(root, sheet)
+    }
+    return { ...styles, addSheets }
+  })
   vi.doMock('../src/panes/panes.ts', () => ({
     createPanes: (o: { kit: object }) => {
+      if (throws === 'panes') throw new Error('no panes')
       calls.pane(o.kit)
       const noop = () => {}
       return {
@@ -227,8 +265,156 @@ async function open(pair: Build, s: Server, translate?: Host['translate']) {
   r.subscribe(() => void told.push({ crashed: r.state().crashed, asks: s.paths.length }))
   return { root, r, told }
 }
-describe('a reader closed by its host', () => {
-  const end = (r: Reader) => r.close()
+/** nothing is left of a reader that ended: no ask under way, no stream read, no timer, nothing made of PDF.js, its root as
+ *  the host gave it, and a command does nothing */
+function nothingLeft(r: Reader, root: HTMLElement, s: Server) {
+  r.do({ do: 'zoomBy', factor: 2 })
+  r.do({ do: 'retry' })
+  expect(s.unanswered.every((signal) => signal?.aborted)).toBe(true)
+  expect(s.streams.every((stream) => stream.cancelled)).toBe(true)
+  for (const f of [calls.pane, calls.doc, calls.worker, calls.zoom]) expect(f).not.toHaveBeenCalled()
+  expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0 })
+  expect(vi.getTimerCount()).toBe(0)
+  expect([root.childElementCount, root.className]).toEqual([0, ''])
+}
+
+describe.each(builds.flatMap((pair) => pair.map((name) => [name, pair] as const)))('%s refused', (name, pair) => {
+  // (before any answer; before the session's gate (1.5 s), at a host that translates here; past the gate, the head read)
+  it.each([
+    ['our server silent', false, 10, false],
+    ["before the gate, the extension's host", true, 10, true],
+    ['the head read', true, 3000, false],
+  ])('%s: the reader ends, its host told once, and nothing more is asked', async (_, answers, at, here) => {
+    refused = name
+    const s = server(answers)
+    const translate = vi.fn(async function* (): AsyncGenerator<Row> {})
+    const { r, root, told } = await open(pair, s, here ? translate : undefined)
+    await tick(at)
+    if (at > 1500) await vi.waitFor(() => expect(r.probe()['at.head']).toBeDefined())
+    await tick()
+    expect([r.state().original.s, r.state().crashed]).toEqual(['opening', false])
+    expect(s.paths).toContain(ORIGINAL)
+    expect(s.paths.includes(HEAD)).toBe(at > 1500)
+    // (the kit asked once: its library, and its viewer where the library came)
+    const [asked, asks, tellings] = [[...modules], s.paths.length, told.length]
+    expect(asked).toHaveLength(name === pair[0] ? 1 : 2)
+    release()
+    await turns()
+    // (told at the failure, before any timer: of a crashed reader, already closed, with nothing asked since)
+    expect(told.slice(tellings)).toEqual([{ crashed: true, asks }])
+    expect(errors).toHaveLength(1)
+    nothingLeft(r, root, s)
+    await tick(125_000)
+    expect(told.slice(tellings)).toEqual([{ crashed: true, asks }])
+    expect([s.paths.length, modules, errors.length]).toEqual([asks, asked, 1])
+    expect(translate).not.toHaveBeenCalled()
+    expect([r.state().crashed, r.probe().crashed]).toEqual([true, true])
+    nothingLeft(r, root, s)
+  })
+
+  it('refused after the close: nothing told, nothing marked, no line, the root as it was given back', async () => {
+    refused = name
+    const s = server(false)
+    const { r, root, told } = await open(pair, s)
+    await tick(10)
+    const tellings = told.length
+    r.close()
+    release()
+    await tick(65_000)
+    expect(told).toHaveLength(tellings)
+    expect([r.state().crashed, r.probe().crashed, errors]).toEqual([false, false, []])
+    nothingLeft(r, root, s)
+  })
+})
+
+it("the extension's host keeps its reader (the chrome's session and controller): the failure card stays, nothing translated", async () => {
+  const { openSession } = await import('../src/chrome/open.ts')
+  const { createController } = await import('../src/chrome/model.ts')
+  const { cardOf } = await import('../src/chrome/status.ts')
+  refused = modern[1]
+  const s = server(true)
+  const translate = vi.fn(async function* (us: readonly { id: string }[]): AsyncGenerator<Row> {
+    for (const u of us) yield rows.find((x) => x.id === u.id) as Row
+  })
+  const crashes: boolean[] = []
+  const controller = createController({
+    paper: PAPER,
+    defaults: DEFAULTS,
+    open: openSession({
+      paper: PAPER,
+      visit: { display: 'bilingual', target: 'de' },
+      engine: {},
+      host: hostOf(s, translate),
+      // (the extension's telling of a crash, src/pdf-reader/host/v2.ts `crashTold`: the chrome's failure, once)
+      tell: (events, state, before) =>
+        state.crashed && !before?.crashed ? [...events, { type: 'fail', event: 'crashed', text: '' }] : [...events],
+      watch: (r, state) => {
+        reader = r
+        if (state.crashed) crashes.push(true)
+      },
+    }),
+  })
+  await controller.attach({ left: document.createElement('div'), right: document.createElement('div') })
+  await tick(10)
+  const shown = () => {
+    const c = controller.getState()
+    return { phase: c.phase, action: cardOf(c, (kind) => kind)?.action, pages: c.sides.left.pages + c.layer.laid }
+  }
+  expect([shown(), crashes]).toEqual([{ phase: 'loading', action: undefined, pages: 0 }, []])
+  release()
+  await tick(50)
+  const asks = s.paths.length
+  expect([shown(), crashes]).toEqual([{ phase: 'failed', action: 'retry', pages: 0 }, [true]])
+  // (past the gate, the head's bound and the retries: the session before went on to translate, and its events took the card)
+  await tick(125_000)
+  expect(translate.mock.calls.map(([us]) => us.length)).toEqual([])
+  expect(s.paths.slice(asks)).toEqual([])
+  expect([shown(), crashes]).toEqual([{ phase: 'failed', action: 'retry', pages: 0 }, [true]])
+  expect((reader as Reader | null)?.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: true })
+  dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }))
+})
+
+it("our server's answer between the failure and any timer: nothing is asked of it (no window before the telling)", async () => {
+  refused = modern[1]
+  const s = server(true)
+  const follow = s.hold('/api/v2/papers/')
+  const { r, told } = await open(modern, s)
+  // (the gate open, the document asked and not answered yet)
+  await tick(2000)
+  expect(follow.signals).toHaveLength(1)
+  const tellings = told.length
+  release()
+  await turns()
+  const asks = s.paths.length
+  follow.go()
+  await turns()
+  await tick(50)
+  expect(told.slice(tellings)).toEqual([{ crashed: true, asks }])
+  expect(s.paths).toHaveLength(asks)
+  expect(r.probe().live).toBe(0)
+})
+
+it.each(['sheets', 'panes'] as const)(
+  'a throw while the %s are made ends the reader as a kit refused does',
+  async (stage) => {
+    throws = stage
+    const s = server(true)
+    const { r, root, told } = await open(modern, s)
+    await turns()
+    expect(told).toEqual([{ crashed: true, asks: s.paths.length }])
+    expect(errors).toHaveLength(1)
+    const asks = s.paths.length
+    await tick(125_000)
+    expect([told.length, s.paths.length, r.state().crashed]).toEqual([1, asks, true])
+    expect([calls.pane, calls.doc, calls.zoom].map((f) => f.mock.calls.length)).toEqual([0, 0, 0])
+    expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0 })
+    expect([vi.getTimerCount(), root.childElementCount, root.className]).toEqual([0, 0, ''])
+  },
+)
+
+// (the reader's end is its close: what a close leaves of the objects' reads, a reader that ended leaves too)
+describe.each(['closed by its host', 'ended by a kit refused'])('a reader %s', (how) => {
+  const end = (r: Reader) => (how === 'closed by its host' ? r.close() : release())
 
   it("a head's read under way is let go: not asked once more after its bound", async () => {
     refused = modern[1]
@@ -302,5 +488,14 @@ describe('a kit that loads: as before', () => {
     expect([root.childElementCount, root.className, errors]).toEqual([0, '', []])
     expect(r.probe()).toMatchObject({ live: 0, workers: 0, clockDue: 0, crashed: false })
     expect([calls.pane, calls.doc].map((f) => f.mock.calls.length)).toEqual([0, 0])
+  })
+
+  it("the panes are made in the kit's own turn: an observer of the same promise finds them a microtask on", async () => {
+    seen = []
+    const s = server(true)
+    await open(modern, s)
+    await tick(20)
+    expect(seen).toEqual([1, 1])
+    expect(calls.zoom.mock.calls).toEqual([[2]])
   })
 })
