@@ -44,13 +44,13 @@ const modules: string[] = []
 const errors: unknown[][] = []
 const unhandled: unknown[] = []
 const onReject = (e: unknown) => void unhandled.push(e)
-/** the module refused once `release` is called (none: each served at once); what throws while the panes are made; the panes
- *  made as an observer of the kit's own promise saw them in the two microtasks after it */
+/** the module refused once `release` is called (none: each served at once); what throws while the panes are made; what an
+ *  observer of the kit's own promise does in each of the three microtasks after it (`look(0)`, `look(1)`, `look(2)`) */
 let refused = ''
 let release: () => void
 let wait: Promise<void>
 let throws: 'sheets' | 'panes' | null = null
-let seen: number[] | null = null
+let look: ((turn: number) => void) | null = null
 let reader: Reader | null = null
 
 const fixture = join(import.meta.dirname, '../e2e/fixtures/s1-columns')
@@ -149,7 +149,7 @@ beforeEach(() => {
   for (const a of [modules, errors, unhandled]) a.length = 0
   refused = ''
   throws = null
-  seen = null
+  look = null
   wait = new Promise<void>((resolve) => (release = resolve))
   for (const pair of builds)
     for (const name of pair)
@@ -167,13 +167,13 @@ beforeEach(() => {
       ...kit,
       loadKit: (o: Parameters<typeof kit.loadKit>[0]) => {
         const loaded = kit.loadKit(o)
-        const look = () => seen?.push(calls.pane.mock.calls.length)
+        const next = (turn: number) =>
+          queueMicrotask(() => {
+            look?.(turn)
+            if (turn < 2) next(turn + 1)
+          })
         void loaded.then(
-          () =>
-            queueMicrotask(() => {
-              look()
-              queueMicrotask(look)
-            }),
+          () => next(0),
           () => {},
         )
         return loaded
@@ -203,6 +203,7 @@ beforeEach(() => {
         drop: noop,
         dispose: noop,
         zoomBy: calls.zoom,
+        zoomTo: calls.zoom,
         pageOf: () => 0,
         right: { pages: 0 },
       }
@@ -534,13 +535,23 @@ describe('a kit that loads: as before', () => {
     expect([calls.pane, calls.doc].map((f) => f.mock.calls.length)).toEqual([0, 0])
   })
 
-  it("the panes are made in the kit's own turn: an observer of the same promise finds them a microtask on", async () => {
-    seen = []
+  // (an observer of the kit's own promise, in the three microtasks after it: the panes made, the original's document opened,
+  // the commands the panes got; a command given in the second comes after the one held since before the kit)
+  it("the kit's own turn makes the panes, the next opens the original and applies the commands held, in their order", async () => {
+    const seen: number[][] = []
     const s = server(true)
-    await open(modern, s)
+    const { r } = await open(modern, s)
+    look = (turn) => {
+      seen.push([calls.pane, calls.doc, calls.zoom].map((f) => f.mock.calls.length))
+      if (turn === 1) r.do({ do: 'zoom', to: 1.5 })
+    }
     await tick(20)
-    expect(seen).toEqual([1, 1])
-    expect(calls.zoom.mock.calls).toEqual([[2]])
+    expect(seen).toEqual([
+      [1, 0, 0],
+      [1, 1, 1],
+      [1, 1, 2],
+    ])
+    expect(calls.zoom.mock.calls).toEqual([[2], [1.5]])
   })
 })
 
