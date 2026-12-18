@@ -475,7 +475,6 @@ export function openReader(
   // with no kit or no panes can do nothing: either failing ends it (`cannotStart`), and `ready` comes with no kit, to waiters
   // of a reader that is closed
   const kitReady = loadKit(o.pdfjs ?? {})
-  const ready = kitReady.then(mountPanes).catch(cannotStart)
   let syncAvailable = false
   /** a face lost this visit (faces.ts, served.ts `lost`): kept, told once whatever comes since */
   let facesLost = false
@@ -506,62 +505,69 @@ export function openReader(
   })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
-  function mountPanes(k: Kit) {
-    // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
-    // let go. Everything below waits on `ready` and finds no panes, or its released ticket)
-    if (closed) {
-      k.destroy()
-      return k
-    }
-    kit = k
-    addSheets(root, k.sheet)
-    panes = createPanes({
-      root,
-      left,
-      right,
-      kit: k,
-      scheduler,
-      clock,
-      pageName: (s, n) => words().pageName(s === 'left' ? 'original' : 'translation', n),
-      openExternal: (url) => openExternal(url),
-      jump: (j) => void oneJump.link(j),
-      text,
-    })
-    panes.on('drawn', (e) => {
-      if (e.side === 'left' && e.page === 1) mark('leftDrawn')
-      if (e.side === 'right' && e.page === 1) mark('rightDrawn')
-      // (the session's gate: the reader's first sight, the first page drawn in a pane shown, whichever pane and page. A pane out
-      // of the display draws nothing (the left at no width: chrome/reader.css; the right's stack out of it: stack.ts), so the
-      // first page drawn is in a pane shown: the left's beside the right, the right's where it is shown alone, in a narrow
-      // window or the translation's display, where the gate had waited its whole bound for the left's, 1.5 s)
-      if (!rt.state.panes.drawn) {
-        rt.input({ i: 'panes.drawn' })
-        warmFirst()
+  // (the refusal is this `then`'s own, and a throw while the panes are made is caught inside it: a kit that comes is handed on
+  // in its turn, so the commands held and the original's document come the turn after, as they always did; a `catch` after
+  // the `then` put a turn between, and a command given in it reached the panes before those held)
+  const ready = kitReady.then((k) => {
+    try {
+      // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
+      // let go. Everything below waits on `ready` and finds no panes, or its released ticket)
+      if (closed) {
+        k.destroy()
+        return k
       }
-    })
-    for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
-    // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
-    // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
-    // toolbar with it)
-    panes.on('scale', (e) => {
-      scaleShown = e.scale
-    })
-    // (whether the sides can scroll together: the original open and its pages laid out on both, as the panes tell it)
-    panes.on('sync', (e) => {
-      syncAvailable = e.available
-    })
-    // (the rows made here, the reading place)
-    panes.on('page', () => nearSoon())
-    // (a scroll back to the place a jump left spends that jump: looked at once a frame)
-    panes.on('scrolled', () => {
-      if (spendFrame || jumps.depth <= 0) return
-      spendFrame = clock.frame(() => {
-        spendFrame = 0
-        oneJump.scrolled()
+      kit = k
+      addSheets(root, k.sheet)
+      panes = createPanes({
+        root,
+        left,
+        right,
+        kit: k,
+        scheduler,
+        clock,
+        pageName: (s, n) => words().pageName(s === 'left' ? 'original' : 'translation', n),
+        openExternal: (url) => openExternal(url),
+        jump: (j) => void oneJump.link(j),
+        text,
       })
-    })
-    return k
-  }
+      panes.on('drawn', (e) => {
+        if (e.side === 'left' && e.page === 1) mark('leftDrawn')
+        if (e.side === 'right' && e.page === 1) mark('rightDrawn')
+        // (the session's gate: the reader's first sight, the first page drawn in a pane shown, whichever pane and page. A pane out
+        // of the display draws nothing (the left at no width: chrome/reader.css; the right's stack out of it: stack.ts), so the
+        // first page drawn is in a pane shown: the left's beside the right, the right's where it is shown alone, in a narrow
+        // window or the translation's display, where the gate had waited its whole bound for the left's, 1.5 s)
+        if (!rt.state.panes.drawn) {
+          rt.input({ i: 'panes.drawn' })
+          warmFirst()
+        }
+      })
+      for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
+      // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
+      // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
+      // toolbar with it)
+      panes.on('scale', (e) => {
+        scaleShown = e.scale
+      })
+      // (whether the sides can scroll together: the original open and its pages laid out on both, as the panes tell it)
+      panes.on('sync', (e) => {
+        syncAvailable = e.available
+      })
+      // (the rows made here, the reading place)
+      panes.on('page', () => nearSoon())
+      // (a scroll back to the place a jump left spends that jump: looked at once a frame)
+      panes.on('scrolled', () => {
+        if (spendFrame || jumps.depth <= 0) return
+        spendFrame = clock.frame(() => {
+          spendFrame = 0
+          oneJump.scrolled()
+        })
+      })
+      return k
+    } catch (e) {
+      return cannotStart(e)
+    }
+  }, cannotStart)
   const openExternal = (url: string) => {
     if (!/^(https?|mailto):/.test(url)) return
     window.open(url, '_blank', 'noopener,noreferrer')
