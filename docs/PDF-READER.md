@@ -1695,6 +1695,15 @@ crash with nothing on screen): nothing of that session can be asked again, a rea
 and a session's own crash in no state its retry mends (its original not opened, by a handler that threw, stayed opening for
 ever under the card). A crash over a page read, and every failure that is no crash, keep the session's retry.
 
+The card has its button for it. A crash told with no page to read takes back what the session had promised to ask again by
+itself, the original's as the service's (`reduce`, `selfAsks`): an original lost to the network is asked again by the
+session, so its card draws no button, and where the reader then could not start the card kept that promise of a reader that
+asks nothing more, with no button to press (the cases of the original refused by the network and answered 503 before the
+kit: the button drawn is pressed, to the reload). A crash over a page read leaves the original's promise as it stood. The
+event is the extension's telling of a crash (`crashTold`); the website's open tells a crash its own way and sends none. The
+controller sends it itself for any host whose attach is refused: no session came then, and the retry is the reload of a
+session that could not open, as it was.
+
 ### 11.4 Components
 
 `App` · `Toolbar` (`SidebarToggle`, `PaperTitle`, `ArxivLink`; `DisplaySwitch`; `SwapToggle`, `SyncToggle`, `Zoom`,
@@ -1730,24 +1739,55 @@ A reader that cannot start ends there. With no PDF.js (`pdfjs/kit.ts` `loadKit` 
 served, the network, a 5xx, a blocker) or no panes (a throw while its sheets and panes are made, once the kit is in) it can
 do nothing, so the failure is its end (`reader.ts` `cannotStart`): the reader closes itself, as its host's close does, and
 those listening then are told once, of a crashed reader (`ReaderState.crashed`) that does nothing more; from then on it is a
-closed reader. It is closed before it tells, and tells in the failure's own turn, before any timer: nothing is asked between
-the failure and the telling, and from the failure on no object is read, no translation called for, no ask made again later,
-no listener and no command kept (the probe's `held`), whatever our server answers meanwhile and however long its host keeps
-it. A command a host gives while it is told finds a closed reader; a throw of a host's listener there is the host's own
-error, no rejection of what waits on the kit. The first build had only marked the crash and told it: the session went on, and on the
-extension, which keeps its reader, it read the head, the units and a page's part after the failure, handed the units to the
-host to translate, and the events of that translation took the failure card away, leaving no page, no card and a wait for
-ever. A reader closed before the failure is told nothing and marks nothing, with no line in the console: it did not crash,
-it was closed. What waits on the kit (`ready`) is answered with none and finds a closed reader, never a rejection. The kit is
-asked once: asking again is the host's, by loading the page again (the website shows its "could not open", whose retry does;
-the extension's chrome shows its failure card, whose Retry does, §11.3). A crash of the session's own (a throw of the
-machine's step or of a handler) is told the same way and ends nothing: its state is kept as it was. Held by
-`packages/reader/tests/reader-kit-lost.test.ts`, and in a real browser by the harness's two checks of a viewer answered 503.
+closed reader. Each of those listening is given a reaction of its own to what waits on the kit (`ready`) before the close
+forgets them, so they are told after the close and the mark, in the failure's own turn, before any timer, once `ready` has
+come to its waiters and the commands held are let go (the probe's `held`). From the failure on no object is read, no
+translation called for and no ask made again later, whatever our server answers meanwhile and however long its host keeps
+the reader; an answer already on its way that comes between the mark and the telling is asked nothing more. That is what
+is held; it is not that no other code runs there: the telling is a later microtask of the same turn, and others may run
+before it. A command a host gives while it is told finds a closed reader; a listener that throws there is that host's own
+unhandled error, no rejection of what waits on the kit, and the listeners after it are told all the same. The first build
+had only marked the crash and told it: the session went on, and on the extension, which keeps its reader, it read the
+head, the units and a page's part after the failure, handed the units to the host to translate, and the events of that
+translation took the failure card away, leaving no page, no card and a wait for ever. A reader closed before the failure
+is told nothing and marks nothing, with no line in the console: it did not crash, it was closed. What waits on the kit is
+answered with none and finds a closed reader, never a rejection. The kit is asked once: asking again is the host's, by
+loading the page again (the website shows its "could not open", whose retry does; the extension's chrome shows its failure
+card, whose Retry does, §11.3). A crash of the session's own (a throw of the machine's step or of a handler) is told the
+same way and ends nothing: its state is kept as it was. Held by `packages/reader/tests/reader-kit-lost.test.ts`, and in a
+real browser by the harness's two checks of a viewer answered 503.
 
-A close lets the objects' reads go with the rest (the head, the parts, the units: `session/client.ts` `objectStore`, under
-the reader's signal): one under way is not asked once more after its bound, and a head answered after the close is not taken,
-its first page's part not asked. Before, a close left such a read to its 30 s and its one more ask, and a head that came
-late had its first page's part read: the same test file holds both, at an ordinary close and at a reader that ended.
+A kit that comes is handed on as it always was: the refusal is the second argument of the `then` that makes the panes, a
+throw while they are made caught inside it, so the panes are made in the kit's own turn and the commands held and the
+original's document come the turn after, in their order. A `catch` after that `then` (the second build) answered the
+waiters a microtask late, and a command given in that microtask reached the panes before the ones held since before the
+kit: an absolute zoom of 1.5 asked before the kit and one of 2 asked there were applied as 2, then 1.5.
+
+A close lets the objects' reads go with the rest (the head, the parts, the units, the rows' objects:
+`session/client.ts` `objectStore`, under the reader's signal): one under way is not asked once more after its bound, and a
+head answered after the close is not taken, its first page's part not asked, with the panes made or not. The rows of a run
+of our server's still under way look at their signal once their objects are read: they took a read ended by the close for
+a read that failed and waited on for the next document, on a signal already aborted and a session that tells no more.
+Before, a close left such a read to its 30 s and its one more ask, and a head that came late had its first page's part
+read: the same test file holds these, at an ordinary close and at a reader that ended. A close forgets those listening (the
+probe's `listening`), and a closed reader's state stays the one last told.
+
+What the end and the close do not hold (2026-12-18, each measured, none met by the two hosts today):
+
+- **The root is the host's again once the cleanup is done, not at the telling.** What the reader put in its root is taken
+  away after the session's releases, later than the telling. A reader opened on the same root inside the telling, or at
+  once after an ordinary close, has its new panes and the root's class taken away by the old reader's cleanup (the base
+  does the same after an ordinary close). Another root, or an open one microtask later, was whole in the cases measured;
+  neither is a promise for a release that takes longer.
+- **A listener added after the close stays in the set**, never told; a second close does nothing about it.
+- **A throw of a host's own cleanup inside the close** (the function its `prefs.watch` returned) leaves the close half
+  done: nothing told, no mark, the commands held kept, rejections left to what waits on the kit. The extension's is a
+  `Set`'s delete and the website's an empty function.
+- **The session's own crash first, then the kit.** Where a handler of the original threw first, the translation's events
+  took the failure card away (below) and the kit is refused after that, the reader ends and tells its hosts, but the
+  extension's telling knows a crash once (`crashTold`: false to true) and this one was told already: no page and no card.
+- **A crash of the session's own loses its failure card to the translation's events**, with or without a kit, on the base
+  too: the chrome keeps a crash in the service's slot, which those events clear. Its own issue, outside this change.
 
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
