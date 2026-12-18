@@ -505,9 +505,9 @@ export function openReader(
   })
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
-  // (the refusal is this `then`'s own, and a throw while the panes are made is caught inside it: a kit that comes is handed on
-  // in its turn, so the commands held and the original's document come the turn after, as they always did; a `catch` after
-  // the `then` put a turn between, and a command given in it reached the panes before those held)
+  // (the refusal is this `then`'s own, and a throw while the panes are made is caught inside it: a kit that comes is
+  // handed on in its turn, so the commands held and the original's document come the turn after, as they always did; a
+  // `catch` after the `then` put a turn between, and a command given in it reached the panes before those held)
   const ready = kitReady.then((k) => {
     try {
       // (a reader closed while PDF.js was loading makes nothing: no sheet, no pane, no mark on a root it has given back; its kit
