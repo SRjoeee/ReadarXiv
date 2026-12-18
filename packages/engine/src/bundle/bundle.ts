@@ -193,12 +193,19 @@ function writtenNameOf(mem: Member, unit: InstrumentUnit | undefined): ReturnTyp
   const cls = unitClass(unit)
   if (mem.lines.length !== 1 || cls === 'tables' || cls === 'figures' || mem.spanRules?.length || mem.spanBoxes?.length)
     return null
-  // (nothing beside the word: an element that sets nothing where it stands, a declaration or a space, reads as a space; any
-  // other, a formula or a macro whose text is the unit's ink, as a character no name holds)
-  const inkless = new Set((unit.classes ?? []).flatMap(([id, c]) => (INKLESS.has(c.cls) ? [id] : [])))
+  // (nothing beside the word: an element that sets nothing where it stands reads as a space (one its source states silent, a
+  // label; one of no ink that is a declaration or a space by its class, or that TeX set no text for, an anchor); any other, a
+  // formula or a macro whose text is the unit's ink, as a character no name holds)
+  const classes = new Map(unit.classes ?? [])
+  const none = new Set<string>()
+  for (const [id, el] of mem.elements) {
+    const e = classed(el, classes.get(id))
+    if (!e.ink.length && (INKLESS.has(e.kind) || e.text === '')) none.add(id)
+  }
+  const blank = (q: Piece) => q.t === 'el' && (q.silent || none.has(q.id))
   const word = (ps: readonly Piece[]): string =>
-    ps.map((q) => (q.t === 'text' ? q.s : q.t === 'span' ? word(q.content) : inkless.has(q.id) ? ' ' : '\0')).join('')
-  return mem.elements.some(([, el]) => el.ink.length) ? null : nameOfText(word(unit.content))
+    ps.map((q) => (q.t === 'text' ? q.s : q.t === 'span' ? word(q.content) : blank(q) ? ' ' : '\0')).join('')
+  return nameOfText(word(unit.content))
 }
 
 /** a member as its parts hold it; `runin` its unit's groups stated as titles set in the line (run-in.ts runInsOf) */
