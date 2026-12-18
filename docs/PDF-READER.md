@@ -522,6 +522,11 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
 - **The translated title** wraps to two lines at most, then an ellipsis; **the original** one line, an ellipsis
   (「译文最多两行，原文一行」), whole in the tooltip to the right and in the link's name. A heading not yet translated shows its
   original once, in the translation's place, in the paper's `lang`; so does one whose translation is its original's text.
+  A heading that is a babel name its paper wrote itself (`\section*{Abstract}`, `\subsection*{References}`; §18.130) is titled
+  by the target's own word for the name, the word its page sets: the head names such entries (`Head.names`, by the member's
+  ord and the name's key), and the reader reads the word from the rule set's labels once the typesetter's chunk is in
+  (`compose/typeset.ts` `labelsOf`; the first chunk still holds none of the typesetter). Its row titles it until then, under
+  a head made before, on the old engine and for a target with no rule set.
 - Both titles are text, never TeX: each element of the heading (a paper's macro, a formula, a reference, a citation) is its
   copy text as its part states it (`El.text`, the glyphs TeX set, else `El.copy`, the source's plain text: a formula as linear
   text, "τ_V"), a forced break a space, and an element no part has stated, or one that states neither, nothing, as today's
@@ -4160,7 +4165,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'144'`: a call of soul's highlight, underline or strike whose argument soul sets
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a unit of the page's own text set on one line whose whole text is a babel
+name's English word is stated in its part as that name, and not asked where every placement of it is one, §18.130; 144 a call
+of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
 read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
@@ -4641,6 +4648,22 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 145: branch fix/written-names (on rebuild/v2 at 53aba116c), one optional field (FORMAT 1: `Head.names`, which a reader of
+  before strips); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise); LAYOUT 53 stays (today's
+  layout maker reads none of it). No marked TeX moves, and no byte of the compile side: the engine's entry exports the bundle's
+  writer after that side, so that the writer's reading of `marks/names.ts` leaves the module where the compile side places it
+  (the website's marks digest, `marksDigestOf` of its container build, computed over the base and over this tree:
+  equal; with the entry's order as it was: another), and a paper prepared again compiles nothing. Parts (§18.130): a located
+  member set on one line, no table's, no figure's and with no ink but its text's, whose unit's whole text is a babel name's
+  English word, is stated `kind: 'name'` with the name's Word, its own kind as `of` and its text as `plain` (the three names
+  some rule set has no word for stay as they were); a unit every set member of which is one is not asked (a heading and an
+  abstract are, as before); the head names the outline's entries that are such names. Over 45 papers prepared from scratch by
+  the base and by this engine (the eight reported and 37 of the lab's, by cause: five that hold only what the rule must not
+  reach, three that hold only a name with a word missing), 90 placements of 65 members in 37 papers are stated as names, each
+  one the rule read over the base's parts says and no other, no other field of any part moving, and the eight others' bundles
+  are the base's byte for byte; 42 units are no longer asked and 10 headings are named in the heads of nine papers. Over the
+  530 prepared papers of the lab's 599 as they stood, the rule read over their parts: 187 placements on 173 pages of 142
+  papers.
 - 144: lanes fb10-soul, fb10-asks and fb10-tail (on rebuild/v2 at e8f431a95, integrated as rebuild/fb10-round), no field added
   (FORMAT 1: a group's `box` and `rules` were there); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
   otherwise); LAYOUT 53 stays by the lead's ruling, as at 139 (today's layout maker reads the source reader's cut, which moves in
@@ -13001,6 +13024,65 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   moves here, and LAYOUT's own rule (`layout/file.mjs`) raises it with any change to what the maker writes: none of the gate
   pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
   above, and the key of each unit that moved (its hash): asked of the translator again.
+
+### 18.130 A babel name a paper writes itself is the name (the coordinator's ruling of 2026-12-18)
+
+Eight papers reported with "Abstract" set as the adjective (in Chinese and Japanese the word for "not concrete", in German
+`Abstrakt`) and "References" as the act of referring, one of them with "Bibliography" as "list of books" on its running heads
+beside the label's word on its own heading. LaTeX's own
+names are told by the marked compile (the name's macro, `\abstractname`: `marks/marks.ts`) and set in the target's word, the
+rule set's label (§18.5). A name the paper or its class writes itself has no mark: it reaches the page as an ordinary unit, and
+a translator given the bare word answers another word. Four ways a paper comes to write one, each found in the lab's corpus:
+a class's title macro (`{\bfseries Abstract}`: ink no source unit owns, an `inkorphan` or an `inknotes` unit), the author's own
+heading (`\section*{Abstract}`, `\subsection*{References}`), the author's own line (`\centerline{\bf Abstract}`: a paragraph),
+and a contents line or a running head that repeats a name (`inkcontents`, `inkheads`: no mark is set while a contents list is
+read).
+
+- **The rule** (`bundle/bundle.ts` `writtenNameOf`, one judgement in `placedOf`, no case by kind): a located member that the
+  marks name nothing for, of a unit that is neither a table's nor a figure's (`unitClass`) and no figure's text, set on one
+  line, none of its elements setting ink, whose unit's whole text is a babel name's English word, is stated as the marks' names
+  are: `kind: 'name'`, `text` the name's Word (`caps` where it is written in capitals), `plain` its text as written. Its `of`
+  is its own kind where its unit states none, so that its reading option governs it as before (a running head's name is left
+  with the heads, an author block's with the names). The word is read by `nameOfText`: the text's characters (NFKC, no white
+  space, one closing stop or colon aside) against the names' English values in any case ("Abstract", "ABSTRACT", "Abstract.",
+  "Appendix:", "List of Figures"), the names and their values `marks/names.ts`'s, which the `babel-names` gate holds to
+  babel's English captions. A pure function of its text and that table.
+- **A name some target has no word for is left alone.** The lay keeps the original's word for a name whose label is empty
+  (§18.5), and a unit that is no longer asked has no translation to fall back on: stated as a name, it would stand in English
+  where a translation stands today. Of the 19 rule sets' 13 names, five cells are empty, all babel's own (its Chinese locales
+  name no preface and no glossary, its Traditional one no proof), so `proof`, `preface` and `glossary` are not read as written
+  names in any target (the engine knows no target): "Proof:" on a line of its own is asked as before.
+  `tests/typeset/name-words.test.ts` holds the rule to the rule sets both ways: a name is stated exactly where every rule set
+  has its word. Filling the five cells from another source would also change what LaTeX's own `\proofname` reads in
+  Traditional Chinese today (the original's "Proof"), and the port's labels are held equal to today's engine's; it is not done
+  here.
+- **Not reached**: a table's cell ("table" in a column of object classes, "Index", "References" as a column's head) and a
+  figure's text ("Abstract" in a diagram; a class that draws its abstract's word in a box of its picture, 2609.10522v1), which
+  are their table's and their figure's words; a text over two lines; a heading with a formula or any element that sets ink; a
+  text that holds more than the word ("Abstract. We show", "Table 1", "Proof of Lemma 2"); a word that is no babel name
+  ("Introduction": no list of ours names it, and none is built here).
+- **Not asked**: a unit every set member of which is such a name is not asked of a translator, as a unit TeX never set is not:
+  no part reads a row of it. A heading and an abstract are asked as before (`READ_BEYOND_LAY`): a reader of before titles a
+  heading in its contents by its row.
+- **The lay** (`packages/typeset` `shared/names.ts` `setNameOf`) is the name path's, as for a name of the marks': the target's
+  word from the original word's left edge, or centred on the line TeX centred, in its room, with no heading's tracking. One
+  thing is added: a name drawn on its own keeps the closing stop or colon its source wrote after the target's word
+  ("Abstract.", "APPENDIX:"), as written, no rule of the target's punctuation applied. Where the word runs in before its
+  paragraph's text on one line ("Abstract." and the abstract after it), the target's shorter word leaves the room the
+  original word took: the paragraph is another member and does not move.
+- **The contents** (§6.3): the head names the outline's entries that are such names (`Head.names`), and the reader titles them
+  by the same word the page sets.
+- **What a reader sees**, on the 17 pairs of the lay benchmark's papers that hold one, prepared again and laid with their
+  real rows: 24 members read another word, the rule set's label (zh `abstract` for the adjective seven times, de
+  `Zusammenfassung` for `Abstrakt`, ja `abstract` with the source's stop for the adjective with a Japanese one, zh `ref` for
+  the act four times and for "list of books" ten times, zh `listfigure` for "list of charts"), each where the original word
+  stands (its left edge, or its line's centre within 0.3 pt), inside its column, touching no other member; five more are laid
+  by the name path with the word they had (zh `appendix`, `abstract`), up to 1 pt narrower for the heading's tracking they no
+  longer take. Of the 487 pages of those pairs, the 40 that hold such a member differ and no other.
+- **Versions.** PIPELINE 145 (a member's statement in a part, the units asked, a field of the head); FORMAT stays 1
+  (`Head.names` is optional and an older reader strips it); TRANSLATE and LAYOUT stay; no unit's content or id moves. The
+  compile side's bytes do not move (§18.10, 145): the rule reads what was compiled, so `nameOfText` lives with the bundle's
+  writer and the engine's entry exports that writer after the compile side.
 
 ## 19. The engine's contract
 
