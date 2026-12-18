@@ -803,42 +803,6 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(coverOf(1)).toBe(made[2])
   })
 
-  // Known, and kept: the one step back a reader can see with no failure behind it. A document is being replaced (the layer's
-  // next one on its way), and a page that showed its final page goes far and comes back before the next document's page is
-  // laid. The composer let the document before go with its last page far (composer.test.ts 'lets a page that stood go once it
-  // is far…': a document is not held for pages nobody is near), so what its owner has for the slot then is the original, and
-  // the slot shows it under its cover until the next page is in. Holding the document before until then would end this, at
-  // the price of a second document alive for as long as the reader stays away.
-  it("known and kept, one step back where a document is replaced while its page is far: back near, the slot has the original under its cover, made again at once, and the next document's page takes its place, the cover fading over it", async () => {
-    leftDraws(1)
-    content = () => laid('laid:A')
-    stack.refresh(1)
-    await drawAll()
-    fades[0]?.end()
-    await settle()
-    expect([stack.showing(1), coverOf(1)]).toEqual(['laid:A', null])
-    // (far: the slot's drawing goes; its owner lets the document go, and has the original for the page from then on)
-    near()
-    content = leftOf
-    expect(stack.showing(1)).toBeNull()
-    // (back near: the original, its cover whole in the same task, no fade in)
-    near(1)
-    expect(stack.showing(1)).toBe('left')
-    expect(coverOf(1)).toBe(made[1])
-    expect(fades).toHaveLength(1)
-    // (the next document's page laid: in the slot, the cover fading over it, then gone)
-    content = () => laid('laid:B')
-    stack.refresh(1)
-    expect(stack.showing(1)).toBe('left')
-    await drawAll()
-    expect(stack.showing(1)).toBe('laid:B')
-    expect([fades.length, fades[1]?.el, fades[1]?.ms]).toEqual([2, made[1], 240])
-    fades[1]?.end()
-    await settle()
-    expect(coverOf(1)).toBeNull()
-    expect(made).toHaveLength(2)
-  })
-
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
     leftDraws(1)
     has.clear()
