@@ -551,14 +551,18 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       const mm = led ? led.m : ld ? keptBefore(ld.name, m) : m
       if (ld) {
         if (!led && ld.word) state.set(ld.name.ord, 'name')
-        // (after a name kept, a label the add-on folded into the member's text's group (LABEL_KEPT: never led, ledBy) would
-        // go off with that text and nothing draw it: the member stays the original's whole, the one case a name kept is not
-        // followed by its member laid)
-        if (m.label && (m.fixed ?? 0) & LABEL_KEPT) {
+        setAs.set(m.ord, mm)
+        // (after a name kept, two labels leave the member the original's whole, the cases a name kept is not followed by its
+        // member laid. One the add-on folded into the member's text's group (LABEL_KEPT: never led, ledBy) would go off with
+        // that text and nothing draw it. One on a line of a member set centred or flush right (none on a row of its own,
+        // Label.align) would be cut out of the original's and carried to the translation's start (U.decor's carried label),
+        // off the name it stands after and past ink that stays between the two: a line set by its middle or by its end has
+        // no place after a prefix that stays)
+        const carried = !m.label?.align && (m.align === 'c' || m.align === 'r')
+        if (!led && m.label && ((m.fixed ?? 0) & LABEL_KEPT || carried)) {
           state.set(m.ord, 'name')
           continue
         }
-        setAs.set(m.ord, mm)
       }
       // (after a name kept the member's label stays the original's with it, in its own group: what TeX set before the
       // member's text stands whole, as it stood. Drawn anew by the member's own reading it stood apart from the name: after
