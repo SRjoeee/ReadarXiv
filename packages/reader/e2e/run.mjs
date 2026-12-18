@@ -5865,6 +5865,66 @@ await check(
     return { workers: [...new Set(workers)], laidPages: p.laidPages, chunks: scripts.length }
   },
 )
+// (PDF-READER §11.5: PDF.js's viewer answered 503 on a page that holds no kit yet, each build on a page of its own, so that the
+// chunk refused is that build's; the console's lines then are the browser's for the 503 and the reader's one for the crash,
+// and no promise is left rejected unheard, which a page error would be)
+for (const build of ['modern', 'legacy'])
+  await check(
+    `reader: PDF.js's ${build} build cannot be loaded (its viewer answered 503): the session crashed and told, the viewer asked once, nothing drawn, and the close leaves nothing`,
+    async () => {
+      const { page, context, errors } = await newPage()
+      const refused = []
+      await page.route(/\/assets\/pdf_viewer-[^/]+\.js$/, (route) => {
+        refused.push(new URL(route.request().url()).pathname)
+        return route.fulfill({ status: 503, body: '' })
+      })
+      await page.evaluate(async (legacy) => {
+        await window.__h.reader('s1-columns', { host: 'web', legacy })
+        const r = window.__h.readers[0].reader
+        window.__crashTold = 0
+        r.subscribe(() => {
+          if (r.state().crashed) window.__crashTold++
+        })
+      }, build === 'legacy')
+      await waitFor(page, () => window.__h.readers[0].reader.state().crashed)
+      // (past the session's gate, 1.5 s, and the reader's own retries of an ask: the kit is not among them)
+      await page.waitForTimeout(3_000)
+      const st = await page.evaluate(async () => {
+        const r = window.__h.readers[0]
+        const s = r.reader.state()
+        const open = { probe: r.reader.probe(), canvases: r.root.querySelectorAll('canvas').length }
+        r.reader.close()
+        await new Promise((go) => setTimeout(go, 500))
+        return {
+          crashed: s.crashed,
+          told: window.__crashTold,
+          original: s.original.s,
+          pages: s.view.sides.left.pages,
+          open,
+          closed: { children: r.root.childElementCount, cls: r.root.className, probe: r.reader.probe() },
+        }
+      })
+      await context.close()
+      assert(st.crashed && st.told > 0, `crashed ${st.crashed}, told ${st.told}`)
+      assert(refused.length === 1, `the viewer asked: ${JSON.stringify(refused)}`)
+      assert(
+        st.original !== 'open' && st.pages === 0 && st.open.canvases === 0 && st.open.probe.workers === 0,
+        `drawn: ${JSON.stringify([st.original, st.pages, st.open.canvases, st.open.probe.workers])}`,
+      )
+      assert(
+        st.closed.children === 0 &&
+          st.closed.cls === '' &&
+          st.closed.probe.live === 0 &&
+          st.closed.probe.clockDue === 0 &&
+          st.closed.probe.workers === 0,
+        `after the close: ${JSON.stringify(st.closed)}`,
+      )
+      const crashes = errors.filter((e) => e.includes('[reader] the session crashed'))
+      const others = errors.filter((e) => !e.includes('[reader] the session crashed') && !/status of 503/.test(e))
+      assert(crashes.length === 1 && !others.length, `the page's errors: ${JSON.stringify(errors)}`)
+      return { refused, told: st.told, errors: errors.length }
+    },
+  )
 await check(
   'reader: close lets everything go, closed before PDF.js is in too; a second reader on the same page goes on',
   async () => {
