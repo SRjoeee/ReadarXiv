@@ -256,10 +256,20 @@ describe('lay/lead: a name bound to the member after it, the joint TeX set betwe
     const word = { text: 'Beweis', st: {} }
     const designs = { serif: 'times', sans: 'helvetica', mono: 'courier' } as PaperReading['designs']
     expect(ledBy(name, led(700), word, designs)!.lead.drawn).toBe('Beweis1')
+    // (the member's label then the name and the joint, one box of both, the joint's kind and style: a hanging member's text
+    // column is read from its end and its ink is lit with the member's first sentence, lay/adapt.ts and lay/lit.ts. A joint
+    // half a point off the name's baseline is on it, the lab's own widest, 2307.16209v1)
+    const label = (base: number) => ledBy(name, led(base), word, designs)!.m.label!
+    expect(label(700.5)).toEqual({
+      kind: 'number',
+      ink: [1, 72, 698, 110, 707.5, 700],
+      style: { role: 'serif', size: 10 },
+    })
+    expect(label(699.5).ink).toEqual([1, 72, 697.5, 110, 707, 700])
     // (no joint, and the member's own label all the same: no lead is made, the name stays the original's and the label as it
     // stands. Read as a member of no label, its lead was drawn and the label's group turned off with nothing in its place: the
     // page's side, the number still shown, in run-in-names.test.ts)
-    expect(ledBy(name, led(703), word, designs)).toBeNull()
+    for (const base of [703, 697]) expect(ledBy(name, led(base), word, designs)).toBeNull()
   })
 })
 

@@ -225,6 +225,36 @@ describe('a run-in name whose mark TeX set after it as the member’s own label'
     expect(seen(page).first).toMatch(/^Beweis1\s*ein Satz/)
     expect(itemsOf(page)[1]!.x - (72 + 30)).toBeCloseTo(2)
   })
+  // (the joint's edges, each at what a carry's rounding leaves: 0.05 pt between two pieces TeX set end to end, 0.01 pt
+  // between a part's ink and its label's, each on its own grid)
+  it.each<[string, Label, string]>([
+    [
+      'whose parts stand 0.04 pt apart',
+      parted([
+        ['num', '1', 100.5, 103],
+        ['punct', ':', 103.04, 105],
+      ]),
+      '1:',
+    ],
+    ['a number that starts 0.04 pt before the name’s end', parted([['num', '1', 99.96, 103]]), '1'],
+    ['that ends where the member’s text starts', mark('.', 107, { line: 0 }), '.'],
+    [
+      'whose part stands 0.005 pt inside its ink at both ends',
+      mark('.', 100, { line: 0, punct: ['.', ink(100.005, 102.995)] }),
+      '.',
+    ],
+  ])('draws the joint %s', (_which, label, joint) => {
+    const page = lay(part(proof(), body({ label })))
+    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 5] })
+    expect(seen(page).first.startsWith(`Beweis${joint}`)).toBe(true)
+  })
+  it('sets no glue where TeX set none: a mark 0.03 pt after the name’s end, the text 0.03 pt after the mark', () => {
+    // (the word and its stop one run, the text where that run ends)
+    const led = body({ label: mark('.', 100.03, { line: 0 }), lines: [line(103.06, 300), line(72, 200, 688)] })
+    const [lead, text] = itemsOf(lay(part(proof(), led)))
+    expect(lead!.s).toBe('Beweis.')
+    expect(text!.x - (lead!.x + 35)).toBeCloseTo(0, 3)
+  })
 })
 
 describe('a run-in name before a label of the member’s that is no joint the lead can draw', () => {
@@ -355,7 +385,9 @@ describe('a run-in name before a label of the member’s that is no joint the le
     expect(seen(lay(pt))).toMatchObject({ ...LED, body: ['laid', 5] })
   })
   it('keeps the name before a raised mark: a footnote’s, and a number 3 pt over the name’s baseline', () => {
-    kept({ kind: 'mark', ink: ink(102, 106), style: { role: 'serif', size: 7 }, num: ['1', ink(102, 106)], line: 0 })
+    // (a mark by its kind, at 7 pt as at the member's own size: the lead sets its pieces on the baseline)
+    for (const size of [7, 10])
+      kept({ kind: 'mark', ink: ink(102, 106), style: { role: 'serif', size }, num: ['1', ink(102, 106)], line: 0 })
     kept({ kind: 'number', ink: ink(102, 110, 703), style: upright, num: ['1', ink(102, 110, 703)] })
   })
   it('keeps the name before a label on another line of the member’s, or on a line of its own', () => {
@@ -377,6 +409,36 @@ describe('a run-in name before a label of the member’s that is no joint the le
     kept({ kind: 'number', ink: ink(99.85, 103), style: upright, num: ['1', ink(99.85, 103)], line: 0 })
     kept({ kind: 'head', ink: ink(70, 103), style: upright, punct: ['.', ink(70, 103)], line: 0 })
   })
+  it.each<[string, Label, string?]>([
+    // (over the name's end by 0.15 pt: a letter or a number is no glyph a slanted name leans over, with a mark after it or
+    // in the mark's own part, as the format lets a part state it)
+    [
+      'a letter and its stop over the name’s end',
+      parted([
+        ['name', 'a', 99.85, 102],
+        ['punct', '.', 102, 104],
+      ]),
+    ],
+    [
+      'a number and its colon over the name’s end',
+      parted([
+        ['num', '1', 99.85, 102],
+        ['punct', ':', 102, 104],
+      ]),
+    ],
+    ['a mark over the name’s end whose part holds a letter, "a."', mark('a.', 99.85, { line: 0 })],
+    ['a stop in the name’s own box, ending where the name ends', mark('.', 97, { line: 0 })],
+    [
+      'parts 0.06 pt apart',
+      parted([
+        ['num', '1', 100.5, 103],
+        ['punct', ':', 103.06, 105],
+      ]),
+    ],
+    // (a part made before its parts were stated, and one whose last part ends short of its ink: "1)" with the 1 alone named)
+    ['a label none of whose glyphs a part holds', { kind: 'head', ink: ink(100.5, 103), style: upright, line: 0 }, '.'],
+    ['a label with a glyph after its last part', parted([['num', '1', 100.5, 103]], { ink: ink(100.5, 106) }), '1)'],
+  ])('keeps the name before %s', (_which, lb, glyphs) => kept(lb, glyphs))
   it('leaves the member the original’s too where its label and its text share one switch (Placed.fixed 4)', () => {
     // (a page whose labels the add-on folded into their texts' groups: the member's text off, its label goes with it, and
     // the lead that would draw it anew is not drawn. The one exception to "the member is laid": nothing can show the mark)
@@ -469,6 +531,24 @@ describe('a run-in name whose own text holds its mark', () => {
       ['Satz', 10, 0],
     ])
   })
+  it('sets the lead at the member’s size, its glue in em of the member’s first line’s (Lead.gap)', () => {
+    // (a line states its own size where most of its glyphs are at another than its member's style's, Line's eleventh: the
+    // translation is set at the style's, and a mark at the line's is not the lead's to draw. The glue after the lead is read
+    // in em of the line's size, as before: drawn at the member's, 10/9 of TeX's 4 pt here; 2608.13497v1 p19 and p24's 9.96
+    // over 7.97, a known limit of docs/PDF-READER.md §18.130)
+    const first = [...line(107, 300).slice(0, 10), 9] as unknown as Line
+    const pair = (size: number) =>
+      part(
+        proof({ style: { ...slanted, size: 12 } }),
+        body({
+          label: mark('.', 100, { line: 0, style: { role: 'serif', size } }),
+          lines: [first, line(72, 200, 688)],
+        }),
+      )
+    expect(seen(lay(pair(9)))).toMatchObject(KEPT)
+    const [, stop, text] = itemsOf(lay(pair(10)))
+    expect(text!.x - (stop!.x + 5)).toBeCloseTo((4 / 9) * 10)
+  })
   it('draws a stop once where the target’s word ends with one: the word’s own stands for the original’s', () => {
     // (Russian's "Рис." for Figure, the rule set's own: after it the name's stop, or the member's label a stop with no
     // glue before it, drew "Рис..")
@@ -504,6 +584,15 @@ describe('a run-in name whose own text holds its mark', () => {
     // (and a stop TeX set clear of the name is not the word's own: both drawn, the glue between them)
     const clear = part(proof(figure), body({ label: mark('.', 102, { line: 0 }) }))
     expect(shown(clear, lay(clear, SENTENCE, ru), '.', 'ein')).toBe(2)
+    // (and no mark but that lone stop is the word's own: a joint ".:" is drawn whole, and so is a stop that follows another
+    // mark of the name's, "Figure:" then ".")
+    const two = part(proof(figure), body({ label: mark('.:', 100, { line: 0 }) }))
+    expect(shown(two, lay(two, SENTENCE, ru), ':', 'ein')).toBe(1)
+    const later = part(
+      proofStop({ ...figure, plain: 'Figure:', tail: [[':', slanted]] }),
+      body({ label: mark('.', 103, { line: 0 }), lines: [line(110, 300), line(72, 200, 688)] }),
+    )
+    expect(shown(later, lay(later, SENTENCE, ru), ':', 'ein')).toBe(1)
   })
   it('keeps the name where the word’s own stop cannot stand for the original’s: another colour, another size', () => {
     // (the word's stop is drawn in the word's style: the original's blue stop went black, a 7 pt one 10 pt)
@@ -524,44 +613,43 @@ describe('a run-in name whose own text holds its mark', () => {
     expect(seen(page)).toMatchObject(LED)
     expect(runOf(page, '\u0420\u0438\u0441.').fill ?? 0).toBe(0)
   })
-  it('draws no second stop where the name’s counter holds the stop the tail states ("Appendix S1.")', () => {
-    // (the tail is read over the name's whole text, its counter's too: 2608.05017v1 p61. The counter's own stop is drawn with it)
-    const name = proof({
-      text: { name: 'appendix', counter: ['S1.', ink(104, 116)] },
-      plain: 'Appendix',
-      lines: [line(72, 116)],
-      tail: [['.', upright]],
-      room: { below: 12, next: 20, side: [72, 124] },
-    })
-    const pt = part(name, body({ join: [8], lines: [line(124, 300), line(72, 200, 688)] }))
-    const page = lay(pt)
-    expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 1] })
-    expect(seen(page).first).toMatch(/^Anhang S1\.\s*ein Satz/)
-    expect(shown(pt, page, '.', 'ein')).toBe(1)
-  })
+  /** "Appendix S1." bound to its member: the mark its counter ends with (`ch`, in `st`) the part's tail */
+  const counted = (ch = '.', st: Placed['style'] = upright, plain = 'Appendix') =>
+    part(
+      proof({
+        text: { name: 'appendix', counter: [`S1${ch}`, ink(104, 116)] },
+        plain,
+        lines: [line(72, 116)],
+        tail: [[ch, st]],
+        room: { below: 12, next: 20, side: [72, 124] },
+      }),
+      body({ join: [8], lines: [line(124, 300), line(72, 200, 688)] }),
+    )
+  it.each(['.', ':'])(
+    'draws no second mark where the name’s counter holds the %s the tail states ("Appendix S1.")',
+    (ch) => {
+      // (the tail is read over the name's whole text, its counter's too: 2608.05017v1 p61. The counter's own mark is drawn
+      // with it, a stop as a colon: no word's own stands for it)
+      const pt = counted(ch)
+      const page = lay(pt)
+      expect(seen(page)).toMatchObject({ ...LED, body: ['laid', 1] })
+      expect(seen(page).first.startsWith(`Anhang S1${ch}`)).toBe(true)
+      expect(shown(pt, page, ch, 'ein')).toBe(1)
+    },
+  )
   it('keeps the name where a mark its counter holds is in another colour or at another size than the name', () => {
     // (the counter is drawn with the word, in the name's style: a blue or a 7 pt stop of the counter's went black at 10 pt)
-    const counted = (stop: Placed['style']) =>
-      part(
-        proof({
-          text: { name: 'appendix', counter: ['S1.', ink(104, 116)] },
-          plain: 'Appendix',
-          lines: [line(72, 116)],
-          tail: [['.', stop]],
-          room: { below: 12, next: 20, side: [72, 124] },
-        }),
-        body({ join: [8], lines: [line(124, 300), line(72, 200, 688)] }),
-      )
     for (const stop of [
       { ...upright, fill: 0x0000ff },
       { ...upright, size: 7 },
     ]) {
-      const pt = counted(stop)
+      const pt = counted('.', stop)
       const page = lay(pt)
       expect(seen(page)).toMatchObject({ ...KEPT, x0: 124 })
       expect(shown(pt, page, '.', 'ein')).toBe(1)
     }
-    expect(seen(lay(counted(upright)))).toMatchObject(LED)
+    // (and where the name's own text ends with a stop of its own before its counter, "Appendix. S1.": no tail states it)
+    expect(seen(lay(counted('.', upright, 'Appendix.')))).toMatchObject({ ...KEPT, x0: 124 })
   })
   it('keeps the glue TeX set between the name’s own mark and the member’s label after it', () => {
     // ("Proof." then the member's label ":" 1 pt after the name's end: the glue stands after the stop, not after the word)
@@ -698,6 +786,16 @@ describe('a run-in name with ink no member owns between it and the member’s te
     })
     expect(seen(lay(part(proof(), led)))).toMatchObject({ ...LED, body: ['laid', 5] })
   })
+  // (between the two: from the name's start, where the word is drawn from, to the member's text, beside the member's first
+  // line: ink before the name, a margin's, is not, nor ink beside another line; ink in the name's own box is)
+  it.each<[number, number, number, boolean]>([
+    [0, 50, 60, false],
+    [0, 72, 75, true],
+    [1, 99, 107, false],
+  ])('reads ink that stays beside line %d from %d to %d as between the two: %s', (k, x0, x1, between) => {
+    const pt = part(proof(), body({ room: { below: 20, next: 24, stays: [[k, x0, 698, x1, 707]] } }))
+    expect(seen(lay(pt))).toMatchObject(between ? KEPT : LED)
+  })
   it('keeps the name where that ink stands under half a point from the member’s text, which no stay states', () => {
     // (a stay is stated half a point clear of its line; nearer, the part's join alone tells a glyph's middle between the two,
     // Placed.join's second, read where the member has no label: with one, the label's own glyphs set it)
@@ -733,6 +831,15 @@ describe('a run-in name with ink no member owns between it and the member’s te
     // (and where the member's first line is itself one that stays: no line of it starts at the name)
     const held = lay(part(proof(), body({ lines: [line(110, 300, 700, 1), line(72, 200, 688)] })))
     expect(seen(held)).toMatchObject({ name: ['name', 0] })
+  })
+  it.each<[string, Line]>([
+    ['on another page', [2, ...line(103.5, 109, 700, 1).slice(1)] as unknown as Line],
+    ['over its first line', line(80, 90, 712, 1)],
+    ['under it', line(80, 90, 688, 1)],
+    ['after its text’s start', line(250, 300, 700, 1)],
+  ])('leads the member where a line of its own that stays stands %s', (_where, stays) => {
+    const pt = part(proof(), body({ lines: [line(110, 300), stays, line(72, 200, 676)] }))
+    expect(seen(lay(pt))).toMatchObject(LED)
   })
 })
 
@@ -902,5 +1009,15 @@ describe('a run-in name whose word cannot be set with the member', () => {
     const page = lay(part(proof(), body({ label: mark('.', 100, { line: 0 }) })), '\u6210\u7acb\u3002', zh, coming)
     expect(page.wait.faces.length).toBeGreaterThan(0)
     expect(page.members.every((m) => m.state !== 'laid')).toBe(true)
+  })
+  it('leaves the pair the original’s where a character of the member’s own text is never served, the lead’s all are', () => {
+    // (the translation's own text in no face: the member stays the original's (entry-unserved.test.ts) and its name with
+    // it, bound to it, not kept for a lead that could be drawn)
+    const X = '\u2717'
+    const none = metrics({ ready: (_f, t) => (t.includes(X) ? 'never' : true), holds: (_f, t) => !t.includes(X) })
+    const pt = part(proof(), body({ label: mark('.', 100, { line: 0 }) }))
+    const page = lay(pt, `ein ${X} Satz`, de, none)
+    expect(seen(page)).toMatchObject({ name: ['bound', 0], body: ['served', 0], all: '' })
+    expect(shown(pt, page, '.', null)).toBe(1)
   })
 })
