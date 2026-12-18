@@ -182,6 +182,30 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(seen.glances).toHaveLength(1)
   })
 
+  it('adds nothing to what a host with no glance is told: the view’s `glance` is a fact of a host that gives one, there from the first as false, and no key of the view where it gives none', async () => {
+    const off = await opened(false)
+    expect('glance' in off.state().view).toBe(false)
+    expect(Object.keys(off.state().view)).toEqual([
+      'display',
+      'sync',
+      'scale',
+      'zoom',
+      'narrow',
+      'sides',
+      'outline',
+      'back',
+    ])
+    drawn()
+    await pass()
+    expect('glance' in off.state().view).toBe(false)
+    off.close()
+    reader = null
+    await pass()
+    const on = await opened()
+    expect(on.state().view.glance).toBe(false)
+    expect(Object.keys(on.state().view).at(-1)).toBe('glance')
+  })
+
   it('tells the host one fact once a page of it is drawn: a translation to read stands on the right, whatever more of it is drawn', async () => {
     const r = await opened()
     drawn()

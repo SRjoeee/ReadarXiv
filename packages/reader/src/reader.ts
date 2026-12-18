@@ -228,7 +228,8 @@ export interface ReaderState {
     outline: readonly OutlineEntry[]
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
-    /** the visit's glance has drawn a page (glance/glance.ts): a translation to read is on the right before any page is laid */
+    /** the visit's glance has drawn a page (glance/glance.ts): a translation to read is on the right before any page is laid.
+     *  Told where the host gives a glance (`Host.glance`), false until a page of it is drawn; absent where it gives none */
     glance?: boolean
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
@@ -1730,7 +1731,8 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
-        glance: !!s.panes.glanced,
+        // (a fact of a host that gives a glance alone: no key of the view where it gives none)
+        ...(host.glance ? { glance: !!s.panes.glanced } : {}),
       },
       reconnecting: wait.reconnecting,
       network: wait.network,
