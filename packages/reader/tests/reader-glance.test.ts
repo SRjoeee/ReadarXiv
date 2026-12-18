@@ -182,6 +182,25 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(seen.glances).toHaveLength(1)
   })
 
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'is of the build before it is of the host: in a build that says `__AXT_GLANCE__` is %s, a host that gives a glance has %i begun (a build made without it carries none of its code, whatever its host gives; one that says nothing has what its host gives)',
+    async (built, begun) => {
+      vi.stubGlobal('__AXT_GLANCE__', built)
+      try {
+        const r = await opened()
+        drawn()
+        await pass()
+        expect(seen.glances).toHaveLength(begun)
+        expect(r.state().view.glance).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
+
   it('adds nothing to what a host with no glance is told: the view’s `glance` is a fact of a host that gives one, there from the first as false, and no key of the view where it gives none', async () => {
     const off = await opened(false)
     expect('glance' in off.state().view).toBe(false)

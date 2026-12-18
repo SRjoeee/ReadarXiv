@@ -129,7 +129,9 @@ export interface Host {
     o: { signal: AbortSignal; context?: PaperContext },
   ): AsyncIterable<Result>
   /** the glance's translations (prototype, glance/glance.ts): a cold open's first pages, their blocks of arXiv's text as units,
-   *  translated by the host's server, never a third party asked from the browser. None: no glance, and nothing of it loaded */
+   *  translated by the host's server, never a third party asked from the browser. None: no glance; its chunk is never
+   *  asked and no request of it is made (the judgements the main chunk gained run and do nothing). A host's build that
+   *  defines `__AXT_GLANCE__` false is made without its code altogether, whatever is given here */
   glance?(
     units: readonly Unit[],
     o: { paper: string; page: number; target: string; signal: AbortSignal },
@@ -279,6 +281,11 @@ const PAPER = /^((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))(?:v(\d+))
 const BAND_VARS = ['--axt-hl-color', '--axt-hl-mix'] as const
 /** how long a new reading place stands before its units are asked first (a scroll's pages passed over ask nothing) */
 const NEAR_MS = 150
+/** whether the host's build is made with the glance (prototype). A build that defines it false carries none of the glance's
+ *  code: `glanceSoon` returns at its first line, and the bundler drops the rest of it, the import of the glance's chunk and
+ *  what that chunk alone made a file of (the website built with its switch off asks the base's files: four fewer). A build
+ *  that defines none (a host that takes the reader as it is, the tests) has the glance its host gives */
+declare const __AXT_GLANCE__: boolean | undefined
 /** the probe's crops cut for a detail canvas: how many, and the last one's page, ms, pixels and its sources' pixels (§11.8) */
 const detailProbe = (c: Composer | null): Record<string, number> => ({
   'detail.cuts': c?.details().length ?? 0,
@@ -541,6 +548,7 @@ export function openReader(
   let glance: { dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
   function glanceSoon(s: State) {
+    if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
     const ask = host.glance
     if (glanceTarget !== null && (targetOf(s) !== glanceTarget || !translationShown(s))) {
       glanceTarget = null
