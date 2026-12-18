@@ -230,6 +230,23 @@ async function open(pair: Build, s: Server, translate?: Host['translate']) {
 describe('a reader closed by its host', () => {
   const end = (r: Reader) => r.close()
 
+  it("a head's read under way is let go: not asked once more after its bound", async () => {
+    refused = modern[1]
+    const s = server(true)
+    const head = s.hold(HEAD)
+    const { r } = await open(modern, s)
+    await tick(2000)
+    expect(head.signals).toHaveLength(1)
+    end(r)
+    await turns()
+    const atOnce = [head.signals.map((signal) => signal?.aborted), vi.getTimerCount()]
+    // (its bound of silence, 30 s, and the second on: the ask made once more)
+    await tick(65_000)
+    expect(s.paths.filter((p) => p === HEAD)).toHaveLength(1)
+    expect(atOnce).toEqual([[true], 0])
+    expect(r.probe()).toMatchObject({ live: 0, clockDue: 0 })
+  })
+
   it('a head answered after it is not taken: no head held, its first page not asked', async () => {
     refused = modern[1]
     const s = server(true)
