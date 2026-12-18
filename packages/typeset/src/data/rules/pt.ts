@@ -1,23 +1,10 @@
-// The rule set's pt: its own fields over its script's; its labels babel's captions for it (what each field mirrors:
-// types.ts). The source, edited here.
+// The rule set's pt: its own fields over its script's; its labels babel's captions for it, held with every target's in
+// @readarxiv/text (NAME_WORDS: the translate chain reads them too) (what each field mirrors: types.ts). The source, edited here.
 
+import { NAME_WORDS } from '@readarxiv/text'
 import type { LanguageRules } from './types.ts'
 
 export const PT: LanguageRules = {
-  labels: {
-    figure: 'Figura',
-    table: 'Tabela',
-    abstract: 'Resumo',
-    ref: 'Refer\u00eancias',
-    bib: 'Bibliografia',
-    contents: '\u00cdndice',
-    listfigure: 'Lista de Figuras',
-    listtable: 'Lista de Tabelas',
-    appendix: 'Ap\u00eandice',
-    index: '\u00cdndice Remissivo',
-    proof: 'Demonstra\u00e7\u00e3o',
-    preface: 'Pref\u00e1cio',
-    glossary: 'Gloss\u00e1rio',
-  },
+  labels: NAME_WORDS.pt,
   latinPatterns: 'pt',
 }

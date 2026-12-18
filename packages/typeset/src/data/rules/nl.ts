@@ -1,23 +1,10 @@
-// The rule set's nl: its own fields over its script's; its labels babel's captions for it (what each field mirrors:
-// types.ts). The source, edited here.
+// The rule set's nl: its own fields over its script's; its labels babel's captions for it, held with every target's in
+// @readarxiv/text (NAME_WORDS: the translate chain reads them too) (what each field mirrors: types.ts). The source, edited here.
 
+import { NAME_WORDS } from '@readarxiv/text'
 import type { LanguageRules } from './types.ts'
 
 export const NL: LanguageRules = {
-  labels: {
-    figure: 'Figuur',
-    table: 'Tabel',
-    abstract: 'Samenvatting',
-    ref: 'Referenties',
-    bib: 'Bibliografie',
-    contents: 'Inhoudsopgave',
-    listfigure: 'Lijst van figuren',
-    listtable: 'Lijst van tabellen',
-    appendix: 'Bijlage',
-    index: 'Index',
-    proof: 'Bewijs',
-    preface: 'Voorwoord',
-    glossary: 'Verklarende Woordenlijst',
-  },
+  labels: NAME_WORDS.nl,
   latinPatterns: 'nl',
 }

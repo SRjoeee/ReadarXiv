@@ -1,23 +1,10 @@
-// The rule set's ms: its own fields over its script's; its labels babel's captions for it (what each field mirrors:
-// types.ts). The source, edited here.
+// The rule set's ms: its own fields over its script's; its labels babel's captions for it, held with every target's in
+// @readarxiv/text (NAME_WORDS: the translate chain reads them too) (what each field mirrors: types.ts). The source, edited here.
 
+import { NAME_WORDS } from '@readarxiv/text'
 import type { LanguageRules } from './types.ts'
 
 export const MS: LanguageRules = {
-  labels: {
-    figure: 'Gambar',
-    table: 'Jadual',
-    abstract: 'Abstrak',
-    ref: 'Rujukan',
-    bib: 'Bibliografi',
-    contents: 'Kandungan',
-    listfigure: 'Senarai Gambar',
-    listtable: 'Senarai Jadual',
-    appendix: 'Lampiran',
-    index: 'Indeks',
-    proof: 'Bukti',
-    preface: 'Prakata',
-    glossary: 'Istilah',
-  },
+  labels: NAME_WORDS.ms,
   latinPatterns: 'id',
 }

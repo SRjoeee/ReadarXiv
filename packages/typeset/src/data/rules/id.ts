@@ -1,23 +1,10 @@
-// The rule set's id: its own fields over its script's; its labels babel's captions for it (what each field mirrors:
-// types.ts). The source, edited here.
+// The rule set's id: its own fields over its script's; its labels babel's captions for it, held with every target's in
+// @readarxiv/text (NAME_WORDS: the translate chain reads them too) (what each field mirrors: types.ts). The source, edited here.
 
+import { NAME_WORDS } from '@readarxiv/text'
 import type { LanguageRules } from './types.ts'
 
 export const ID: LanguageRules = {
-  labels: {
-    figure: 'Gambar',
-    table: 'Tabel',
-    abstract: 'Ringkasan',
-    ref: 'Pustaka',
-    bib: 'Bibliografi',
-    contents: 'Daftar Isi',
-    listfigure: 'Daftar Gambar',
-    listtable: 'Daftar Tabel',
-    appendix: 'Lampiran',
-    index: 'Indeks',
-    proof: 'Bukti',
-    preface: 'Pendahuluan',
-    glossary: 'Daftar Istilah',
-  },
+  labels: NAME_WORDS.id,
   latinPatterns: 'id',
 }
