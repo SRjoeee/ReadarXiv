@@ -152,9 +152,9 @@ beforeEach(() => {
 describe('a page’s glance, its slot’s cover', () => {
   it('comes over arXiv’s page once the pane has drawn it, in one fade, and is told a turn after the stack is given it: nothing of its own is asked from within the stack’s task', async () => {
     const p = pane()
-    const told: (number | null)[] = []
+    const told: number[] = []
     /** what was told by the end of the task the stack put each cover in place */
-    const within: (number | null)[][] = []
+    const within: number[][] = []
     const refresh = p.stack.refresh
     p.stack.refresh = (n) => {
       refresh(n)
@@ -251,7 +251,7 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('names the same page at each asking after: drawn again as it was first drawn, the blocks its check took out then left out, with no fade and nothing told again; named still while its page is drawn again', async () => {
     const p = pane()
-    const told: (number | null)[] = []
+    const told: number[] = []
     /** the pages asked of the host, the lays run */
     const asks: number[] = []
     let lays = 0
@@ -333,7 +333,7 @@ describe('a page’s glance, its slot’s cover', () => {
     read.second = true
     const p = pane()
     const page = inked()
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -353,7 +353,7 @@ describe('a page’s glance, its slot’s cover', () => {
   it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after, its check not run again', async () => {
     const p = pane()
     const page = inked()
-    const told: (number | null)[] = []
+    const told: number[] = []
     const made = vi.spyOn(document, 'createElement')
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
@@ -377,11 +377,11 @@ describe('a page’s glance, its slot’s cover', () => {
     page.restore()
   })
 
-  it('is of one opening of the original: a page is read anew from each document opened, and none read from one is put over another, whatever PDF.js says of the two files; blocks read again are not asked again, and the word of a translation to read is taken back until a page of this opening is drawn', async () => {
+  it('is of one opening of the original: a page is read anew from each document opened, and none read from one is put over another, whatever PDF.js says of the two files; blocks read again are not asked again, and each opening’s first drawing of a page is told as a first one (the session takes the word back with the original: nothing of that is the glance’s to say)', async () => {
     const p = pane()
     let file = FILE
     const ask = vi.fn(deps(p).ask)
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -396,7 +396,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(file.getPage).toHaveBeenCalledTimes(1)
     expect(p.over(1)[0]?.textContent).toBe('texte')
     // (the same blocks: the host's answers kept, nothing asked again; told as the first page of an opening is)
-    expect([ask.mock.calls.length, told]).toEqual([1, [1, null, 1]])
+    expect([ask.mock.calls.length, told]).toEqual([1, [1, 1]])
     // (another file under the same fingerprint, its first ID kept, its page another: its own blocks, asked)
     file = fileOf('a')
     read.unit = 'v'
@@ -405,7 +405,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect(ask.mock.calls.map(([units]) => units.map((u) => u.id))).toEqual([['u1'], ['v1']])
     expect(p.over(1)).toHaveLength(1)
-    expect(told).toEqual([1, null, 1, null, 1])
+    expect(told).toEqual([1, 1, 1])
   })
 
   it('tells nothing of a page first drawn over an original that is gone by the turn it would be told in (its file proved another within that task): the word of a translation to read is of the opening its page stands over, never of one let go', async () => {
@@ -427,11 +427,11 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([])
   })
 
-  it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, the word of a translation to read taken back', async () => {
+  it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, nothing told', async () => {
     const p = pane()
     let file = FILE
     let wanted = true
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { doc: () => file as never, wanted: () => wanted, told: (n) => told.push(n) }))
     p.show(1, 'left')
     p.show(2, 'left')
@@ -445,7 +445,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
     expect(file.getPage).not.toHaveBeenCalled()
-    expect(told).toEqual([1, 2, null])
+    expect(told).toEqual([1, 2])
   })
 
   it('checks each of its three pages by that page’s own pixels: a page all ink has no glance, the pages beside it theirs', async () => {
@@ -461,7 +461,7 @@ describe('a page’s glance, its slot’s cover', () => {
         }),
       } as never
     })
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     for (const n of [1, 2, 3]) p.show(n, 'left')
     ;(p.slot(2).querySelector('canvas') as HTMLCanvasElement).dataset.ink = '1'
@@ -517,7 +517,7 @@ describe('a page’s glance, its slot’s cover', () => {
     }
     let file: object = first
     const ask = vi.fn(deps(p).ask)
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -583,7 +583,7 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('goes at once, every page’s, where the reader asks another language or hides the translation (dispose): none named from then on, nothing told', async () => {
     const p = pane()
-    const told: (number | null)[] = []
+    const told: number[] = []
     const g = glance(deps(p, { told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
@@ -693,7 +693,7 @@ describe('a glance’s asks of the host', () => {
     const p = pane()
     const h = host()
     let file = FILE
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
     p.show(1, 'left')
     p.show(2, 'left')
@@ -727,7 +727,7 @@ describe('a glance’s asks of the host', () => {
   it('draws the page whose ask is answered where another’s is refused for good: the second page alone has its glance, and is the one told of', async () => {
     const p = pane()
     const h = host()
-    const told: (number | null)[] = []
+    const told: number[] = []
     glance(deps(p, { ask: h.ask, told: (n) => told.push(n) }))
     p.show(1, 'left')
     p.show(2, 'left')

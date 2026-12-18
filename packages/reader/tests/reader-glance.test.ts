@@ -17,7 +17,7 @@ const { seen } = vi.hoisted(() => ({
     gate: null as Promise<void> | null,
     glances: [] as {
       deps: {
-        told(n: number | null): void
+        told(n: number): void
         wanted(): boolean
         ask(units: readonly object[], page: number, signal: AbortSignal): Promise<readonly object[]>
         lang(): string
@@ -318,23 +318,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     seen.refused.at(-1)?.({ kind: 'missing' })
     await pass()
     expect([r.state().original.s, r.state().view.glance]).toEqual(['failed', false])
-  })
-
-  it('takes that fact back where the glance says none of its pages stands (the original opened again), the glance itself kept, and tells it again once a page of it is drawn over the document open then', async () => {
-    const r = await opened()
-    drawn()
-    await pass()
-    const g = seen.glances[0]
-    g?.deps.told(1)
-    await pass()
-    expect(r.state().view.glance).toBe(true)
-    g?.deps.told(null)
-    await pass()
-    expect(r.state().view.glance).toBe(false)
-    expect([g?.disposed, g?.deps.wanted(), seen.glances.length]).toEqual([0, true, 1])
-    g?.deps.told(1)
-    await pass()
-    expect(r.state().view.glance).toBe(true)
   })
 
   it.each([

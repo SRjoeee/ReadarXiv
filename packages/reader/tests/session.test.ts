@@ -481,6 +481,7 @@ describe('the session: engaged, the link, the layer', () => {
   })
   it('a hold takes the translated display away, but not from under a glance: its pane stays until the glance goes', () => {
     const m = machine()
+    m.feed({ i: 'original.opened', t: m.live('original'), pages: 3, bytes: 1 })
     m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
     m.feed({ i: 'open.answered', t: m.live('open'), doc: null })
     m.feed({ i: 'panes.glanced', on: true })

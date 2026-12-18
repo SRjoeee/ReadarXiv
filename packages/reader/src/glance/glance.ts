@@ -56,9 +56,9 @@ export interface GlanceDeps {
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
    *  page's never wait behind them) */
   wanted(): boolean
-  /** a page's glance first drawn, once the stack has put it in place; null: the document its pages were drawn over is
-   *  gone (the original opened again), none of them stands */
-  told?(n: number | null): void
+  /** a page's glance first drawn, a turn after the stack has put it in place: told only where the original it was drawn
+   *  over is still the one open (the session takes the word back with that original: machine.ts `panes.glanced`) */
+  told?(n: number): void
 }
 /** a page's glance: its page laid, and the blocks its self-check took out at its first drawing (none before it: every drawing
  *  of it after shows the same blocks) */
@@ -138,9 +138,8 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   d.stack.coverOf = (n, drawn) => {
     const doc = d.doc()
     if (doc !== of) {
-      // (another opening, or none: the pages of the one before are no page of this one. Their word of a translation to
-      // read is taken back; what was still asked for them writes no page, tells nothing, and takes no turn of its own)
-      if ([...pages.values()].some((l) => l?.bad)) queueMicrotask(() => d.told?.(null))
+      // (another opening, or none: the pages of the one before are no page of this one; what was still asked for them
+      // writes no page, tells nothing, and takes no turn of its own)
       pages = new Map()
       of = doc
     }
@@ -169,9 +168,9 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       if (first) {
         // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
         // original, with something of it to draw. Told a turn later: the stack is putting it in place, and nothing of its
-        // own is to be asked from within that)
+        // own is to be asked from within that; never of an original let go by then)
         el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
-        queueMicrotask(() => d.told?.(n))
+        queueMicrotask(() => d.doc() === doc && d.told?.(n))
       }
       return el
     }
