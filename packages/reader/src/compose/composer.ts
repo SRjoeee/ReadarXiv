@@ -224,24 +224,12 @@ export interface ComposerEvents {
   /** page n settled as the original's (a failure, a stall, the rule: no part, nothing of its own hidden), told no `laid` where
    *  nothing of it was committed: what the reader counts as held reads the page then (page(n)) */
   settled: { n: number }
-  /** a composed document given before (setDocuments) is the composer's no more: no page laid over it is shown any more */
-  free: { doc: PDFDocumentProxy }
 }
 
 export interface Composer {
   /** the documents the right draws: the original (until the composed opens, and under `unlaid: 'original'` for pages not
-   *  laid), the composed one with its groups. Another composed document, or none while one is to come over the same original
-   *  (`next`: a newer catalog's): a page shown and near stands as it is, muted, drawn from the document it was laid over, until
-   *  its page of the next one is in place, as another generation's; it goes where it is far, and every page goes at once where
-   *  none is to come, said with the document taken back or after it. A document given before is held while a page shown was
-   *  laid over it (`holds`), and told `free` then */
-  setDocuments(d: {
-    original: PDFDocumentProxy | null
-    composed: PDFDocumentProxy | null
-    groups: Groups | null
-    next?: boolean
-  }): void
-  holds(doc: PDFDocumentProxy): boolean
+   *  laid), the composed one with its groups */
+  setDocuments(d: { original: PDFDocumentProxy | null; composed: PDFDocumentProxy | null; groups: Groups | null }): void
   /** the layer (its parts) and the rows of the target shown: pages near laid now. Another target over the same layer is laid
    *  in place (the pages before kept until their new commits) */
   setLayer(layer: Layer | null, rows: RowsSource | null): void
@@ -339,11 +327,6 @@ interface Commit {
   read: Read
   /** the served faces' slices lost for now a text of its lay needs (faces.ts `lostIn`): one that comes lays the page again */
   lost: readonly string[]
-  /** the composed document it was laid over and its groups, which it is drawn from whatever document came since */
-  doc: PDFDocumentProxy
-  g: Groups
-  /** the document the page it took the place of was laid over, until its own drawing is in place (or its slot is far) */
-  was?: PDFDocumentProxy | null
 }
 interface PageRec {
   failed: boolean
@@ -522,8 +505,10 @@ export function createComposer(o: ComposerOptions): Composer {
   }
   stack.contentOf = (n) => {
     const c = commits.get(n)
-    if (c && shown) {
-      const { doc, g, page } = c
+    if (c && composed && groups && shown) {
+      const doc = composed,
+        g = groups,
+        page = c.page
       return {
         key: keyOf(c),
         doc,
@@ -890,12 +875,9 @@ export function createComposer(o: ComposerOptions): Composer {
     settledNow(n)
   }
   function commit(n: number, page: Page, read: Read, lost: readonly string[]) {
-    if (!groups || !composed) return
+    if (!groups) return
     groups.set(page)
-    const before = commits.get(n)
-    const c: Commit = { page, tick: ++tick, gen, shown: false, read, lost, doc: composed, g: groups }
-    // (over a page that stood over a document before: that one's until this drawing is in place)
-    if (before && before.doc !== composed) c.was = before.doc
+    const c: Commit = { page, tick: ++tick, gen, shown: false, read, lost }
     commits.set(n, c)
     counts.commits++
     // (the pages kept: the oldest committed far from the view let go past the bound, its groups back on)
@@ -954,26 +936,12 @@ export function createComposer(o: ComposerOptions): Composer {
       P.clock = 0
     }
     // (the groups of a page another generation still shows stay as they are until it goes)
-    c.g.clear(n)
+    groups?.clear(n)
     counts.uncommits++
     stack.refresh(n)
     tell('laid', { n, page: null })
     if (holding?.n === n) letHoldGo()
-    sweep()
   }
-  /** the composed documents given before, each held while a page shown was laid over it */
-  const olds = new Set<PDFDocumentProxy>()
-  /** those of them no page stands over any more let go, told `free` */
-  function sweep() {
-    for (const doc of olds) {
-      if ([...commits.values()].some((c) => c.doc === doc || c.was === doc)) continue
-      olds.delete(doc)
-      tell('free', { doc })
-    }
-  }
-  /** whether page n's commit c is what its slot shows, near: what another generation, or another document, leaves standing
-   *  until its page is in place */
-  const stands = (n: number, c: Commit) => c.shown && stack.near(n) && stack.showing(n) === keyOf(c)
   /** the pages near the right's view laid */
   function layNear() {
     for (let n = 1; n <= stack.pages; n++) if (stack.near(n)) askLay(n)
@@ -1005,7 +973,7 @@ export function createComposer(o: ComposerOptions): Composer {
     // (the drawings kept off the view are the generation before's; a laid page not in place yet is let go with its drawing:
     // nothing the run before lays or draws is put in place)
     stack.dropKept()
-    for (const [n, c] of [...commits]) if (!stands(n, c)) uncommit(n)
+    for (const [n, c] of [...commits]) if (!(c.shown && stack.near(n) && stack.showing(n) === keyOf(c))) uncommit(n)
     stack.refresh()
     layNear()
   }
@@ -1221,15 +1189,6 @@ export function createComposer(o: ComposerOptions): Composer {
       } else {
         queue.delete(n)
         marks.unmark(n)
-        // (a page that stood over a document given before, far: let go with the drawing kept of it, so that the document ends;
-        // back near, its slot shows what the composer has for it then)
-        const c = commits.get(n)
-        if (c && (c.doc !== composed || c.was)) {
-          if (c.doc !== composed) uncommit(n)
-          c.was = null
-          stack.dropKept((_, k) => k === n)
-          sweep()
-        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo()
@@ -1242,11 +1201,6 @@ export function createComposer(o: ComposerOptions): Composer {
       // (its marks go in the task its drawing is put in place)
       marks.unmark(n)
       c.shown = true
-      // (in place: the drawing of the document before it is let go by the stack in this task)
-      if (c.was) {
-        c.was = null
-        sweep()
-      }
       const P = recs.get(n)
       if (P?.clock) {
         clock.clear(P.clock)
@@ -1301,25 +1255,15 @@ export function createComposer(o: ComposerOptions): Composer {
   return {
     setDocuments(d) {
       original = d.original
-      const was = composed
+      if (composed !== d.composed) {
+        texts.clear()
+        for (const n of [...commits.keys()]) uncommit(n)
+      }
       composed = d.composed
       groups = d.groups
-      if (was !== composed) {
-        texts.clear()
-        if (was) olds.add(was)
-      }
-      // (a page laid over a document given before stands, muted, while one is given or to come in its place; else it goes,
-      // at this word or a later one: the promise of a document taken back)
-      for (const [n, c] of [...commits]) {
-        if (c.doc === composed) continue
-        if ((composed || d.next) && stands(n, c)) c.gen = -1
-        else uncommit(n)
-      }
-      sweep()
       stack.refresh()
       layNear()
     },
-    holds: (doc) => olds.has(doc),
     setLayer(next, nextRows) {
       // (the same layer whatever object carries it: its parts are read once)
       if (layer?.part !== next?.part) {
@@ -1508,7 +1452,6 @@ export function createComposer(o: ComposerOptions): Composer {
       o.settle?.(null)
       commits.clear()
       pages.clear()
-      sweep()
       listeners.clear()
     },
   }

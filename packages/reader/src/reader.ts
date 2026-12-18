@@ -958,13 +958,6 @@ export function openReader(
     /** its layer's parts (partsOf) */
     part: (n: number) => Promise<Part | null>
   } | null = null
-  /** the composed documents open or opening on the role's worker, and the end of each one let go while a page shown was laid
-   *  over it, which the composer calls once none is (its `free`) */
-  let composedTasks = 0
-  const composedEnds = new Map<PDFDocumentProxy, () => void>()
-  /** whether a composed document is to come as the session stands: its layer ready (a newer catalog's head is read, its
-   *  document opened) over the original open. Pages laid over the one before stand for it (composer.ts setDocuments) */
-  const comes = (s: State) => !closed && s.layer.s === 'ready' && s.original.s === 'open'
   const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] })
   /** the reader's own typesetter's lay, where the host gives no engine: the rules of the target the rows are of and of the toggles
    *  at each call, the served Metrics (compose/typeset.ts) */
@@ -1192,11 +1185,6 @@ export function openReader(
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
-          composer.on('free', ({ doc }) => {
-            const end = composedEnds.get(doc)
-            composedEnds.delete(doc)
-            end?.()
-          })
           composer.on('laid', () =>
             rt.input({ i: 'panes.laid', laid: composer?.probe().laidPages as number, total: head?.paper.pages ?? 0 }),
           )
@@ -1275,7 +1263,6 @@ export function openReader(
         // (let go before this turn: no document opened, no worker asked of the kit after its release)
         if (signal.aborted) return
         task = openRanged(k.lib as never, src, { options: k.options('composed'), refused: failed })
-        composedTasks++
         try {
           const doc = await task.promise
           if (!signal.aborted) k.opened('composed')
@@ -1299,28 +1286,14 @@ export function openReader(
         }
       })
       return () => {
-        // (its own generation taken back; never another ticket's. Where a newer catalog's is to come over the same original,
-        // the pages shown stand until its pages are in place: composer.ts setDocuments)
+        src.abort()
+        // (its own generation taken back; never another ticket's)
         if (composed === mine) {
           composed = null
-          composer?.setDocuments({
-            original: original?.doc ?? null,
-            composed: null,
-            groups: null,
-            next: comes(rt.state),
-          })
+          composer?.setDocuments({ original: original?.doc ?? null, composed: null, groups: null })
         }
-        const end = () => {
-          src.abort()
-          // (destroyed on a worker left to it, as the original's: kit.ts retire; the worker with the role's last document, one a
-          // page still stood over having shared it with the next)
-          if (!task) return
-          if (--composedTasks) void task.destroy().catch(() => {})
-          else kit?.retire('composed', task.destroy())
-        }
-        // (a document a page shown was laid over ends once none is)
-        if (mine && composer?.holds(mine.doc)) composedEnds.set(mine.doc, end)
-        else end()
+        // (destroyed on a worker left to it, as the original's: kit.ts retire)
+        if (task) kit?.retire('composed', task.destroy())
       }
     },
     rows(spec, t, emit, signal) {
@@ -1569,9 +1542,6 @@ export function openReader(
   const onState = (s: State) => {
     warmSoon(s)
     glanceSoon(s)
-    // (pages that stand for a composed document to come go once none is: the original opened again before it came)
-    if (composedEnds.size && !comes(s))
-      composer?.setDocuments({ original: original?.doc ?? null, composed: null, groups: null })
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
     if (s.layer.s === 'ready' && s.layer.head && wanted(s).length) contentsFor(s.layer.head, wanted(s))
