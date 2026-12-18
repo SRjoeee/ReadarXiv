@@ -1701,12 +1701,13 @@ export function openReader(
         window.open(`${originalPdfOf(ref)}${VIEWER_HASH}`, '_blank', 'noopener,noreferrer')
         return
       }
-      // (a command on the panes before they exist waits for them, in order; never dropped)
+      // (a command on the panes before they exist waits for them, in order; never dropped while they may come: with no kit
+      // there are none to come, and those held are let go)
       if (!panes) {
         held.push(c)
-        void ready.then(() => {
+        void ready.then((k) => {
           const run = held.splice(0)
-          for (const x of run) reader.do(x)
+          if (k) for (const x of run) reader.do(x)
         })
         return
       }
@@ -1770,6 +1771,7 @@ export function openReader(
         link: s.link.s,
         rows: s.rows.s,
         live: rt.live.size,
+        held: held.length,
         inputs: rt.counts.inputs,
         dropped: rt.counts.dropped,
         workers: kit?.workers ?? 0,
