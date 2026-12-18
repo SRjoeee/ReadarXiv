@@ -1722,6 +1722,13 @@ closed for good). The glue tells the reader's state as the chrome's events (`eve
 takes from a host only what differs: its telling of some events (the website's arXiv HTML link, the extension's crash as a
 failure), what it watches, whether the chrome may hold the original, what goes at the page's end.
 
+PDF.js that cannot be loaded (`pdfjs/kit.ts` `loadKit` refused: its library or its viewer not served, the network, a 5xx, a
+blocker) is the session's crash, told as a throw of the machine's step is (`ReaderState.crashed`, `reader.ts` `crash`): the
+reader had stayed opening for good with nothing told, so the website never showed its "could not open" and its retry. Nothing
+that waits on the kit runs then, no pane is made, nothing more is asked than a reader whose kit is still loading asks, and the
+kit is asked once: asking again is the host's (the website closes the reader and shows that notice, whose retry loads the
+page again; the extension's chrome shows its failure card). Held by `packages/reader/tests/reader-kit-lost.test.ts`.
+
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
 and the back-forward cache start a new follow by themselves). The wake is an object of the layer answered gone (a 404: our
