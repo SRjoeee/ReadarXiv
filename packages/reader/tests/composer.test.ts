@@ -483,6 +483,27 @@ describe("what stays the original's", () => {
     // (arXiv's page is the page's last word where the layer names no part of it; never where a row of it did not come)
     expect([1, 2].map((n) => (w.stack.contentOf(n) as ViewContent).last)).toEqual([undefined, true])
   })
+  it("takes back its word that a page is arXiv's for good where it ends (the layer refused, its code let go): the word said no more, each page it was said of asked again", async () => {
+    const w = world({
+      pages: new Map([
+        [1, partOf(1, [member(10, 1, 0)])],
+        [2, null as unknown as Part],
+      ]),
+    })
+    w.stack.setNear([1, 2])
+    open(w, rowsOf('de', ['u10'], true))
+    await settle()
+    w.stack.put(1)
+    await settle()
+    w.clock.advance(HOLD_MS)
+    await settle()
+    expect(w.composer.laid(1)).not.toBeNull()
+    expect((w.stack.contentOf(2) as ViewContent).last).toBe(true)
+    w.stack.refreshed.length = 0
+    w.composer.dispose()
+    expect((w.stack.contentOf(2) as ViewContent).last).toBeUndefined()
+    expect(w.stack.refreshed).toEqual([2])
+  })
   it('a page whose every translated member is held as the original is told settled, its Page read by page(n) (Codex on #689)', async () => {
     // (both rows accepted, both members' groups missing from the composed document: each member unwrapped, the page hides
     // nothing and stays arXiv's; no commit, so no `laid`: what the reader counts as held reads it by `settled` and page(n))

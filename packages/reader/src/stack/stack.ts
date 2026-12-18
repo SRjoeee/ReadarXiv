@@ -926,6 +926,8 @@ export function createStack(o: StackOptions): Stack {
       return
     }
     if (!s.next) s.next = drawingOf(s, c)
+    // (one of the same content on its way: its owner's word of it now, the word the cover is judged by when it is put in place)
+    else if (isView(c) && isView(s.next.content)) s.next.content.last = c.last
     const d = s.next
     if (!d) return
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
@@ -949,8 +951,11 @@ export function createStack(o: StackOptions): Stack {
     } else if (make) {
       has.out?.cancel()
       has.out = null
-    } else if (!c || !isView(c) || base) uncover(s)
-    else if (!has.out) {
+    } else if (!c || !isView(c) || base || !stack.coverOf) {
+      // (and at once where no owner is left, a fade over the page that took its place given up: none of it stands on)
+      has.out?.cancel()
+      uncover(s)
+    } else if (!has.out) {
       // (to nothing from where it stands, one keyframe: over a fade of its own still coming in it goes on from that fade's
       // value, never a step up in the task its page comes; taken back, it stands as that fade has it)
       has.out = has.el.animate({ opacity: 0 }, COVER_OUT_MS)
