@@ -102,7 +102,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
         if (!here()) throw new Error('glance: not wanted')
         // (given up with the glance, or where no answer has come in ASK_MS)
         const late = new AbortController()
-        const timer = setTimeout(() => late.abort(), ASK_MS)
+        let timer = setTimeout(() => late.abort(), ASK_MS)
         try {
           const asked = todo()
           const got = await d.ask(asked, n, AbortSignal.any([gone.signal, late.signal]))
@@ -113,7 +113,13 @@ export function glance(d: GlanceDeps): { dispose(): void } {
           const said = (e as { afterMs?: unknown } | null)?.afterMs
           const after = said === undefined ? AGAIN_MS : typeof said === 'number' && said >= 0 ? said : Infinity
           if (!first || !here() || after > ASK_MS) throw e
-          await new Promise((f) => setTimeout(f, after))
+          // (the refused ask's limit stopped before the wait, and the wait over with the glance: one clock at most, none
+          // left behind a glance taken off)
+          clearTimeout(timer)
+          await new Promise<void>((f) => {
+            timer = setTimeout(f, after)
+            gone.signal.addEventListener('abort', () => f(), { once: true })
+          })
         } finally {
           clearTimeout(timer)
         }

@@ -766,6 +766,30 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('has one clock at most, and none once it is disposed while it waits to ask a page again: the refused ask’s limit is stopped before the wait, the wait with the glance, and the page is not asked when its time comes', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const h = host()
+      const g = glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.refuse(busy(19_000))
+      await vi.advanceTimersByTimeAsync(1000)
+      // (the wait alone: the limit of the ask refused went with it)
+      expect(vi.getTimerCount()).toBe(1)
+      g.dispose()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.getTimerCount()).toBe(0)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(h.pages()).toEqual([1])
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('takes a refusal that comes before the typesetter is in as the page’s: no rejection left unhandled', async () => {
     const p = pane()
     const h = host()
