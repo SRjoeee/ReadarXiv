@@ -92,22 +92,24 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     waiting.delete(n)
   }
   /** the host's rows with page n's units in: those it has not answered asked of it at the page's turn, once, and once more
-   *  where that failed; nothing asked once the page is no longer `here` (the glance not wanted, its opening gone) */
+   *  where that failed; nothing asked once the page is no longer `here` (the glance not wanted, its opening gone). A page
+   *  takes its place among those waiting only while it is `here` (they are kept by their number, which a page of the
+   *  opening before shares with this opening's: one read late would take the turn of the page that waits), and none where
+   *  the host has answered all of it already */
   async function rowsOf(units: readonly Unit[], n: number, here: () => boolean): Promise<typeof rows> {
     const todo = () => units.filter((u) => !rows.has(u.id))
-    if (!todo().length) return rows
+    if (!here() || !todo().length) return rows
     await new Promise<void>((go) => {
       waiting.set(n, go)
       pass()
     })
     try {
-      for (let first = true; todo().length; first = false) {
+      for (let first = true, asked = todo(); asked.length; first = false, asked = todo()) {
         if (!here()) throw new Error('glance: not wanted')
         // (given up with the glance, or where no answer has come in ASK_MS)
         const late = new AbortController()
         let timer = setTimeout(() => late.abort(), ASK_MS)
         try {
-          const asked = todo()
           const got = await d.ask(asked, n, AbortSignal.any([gone.signal, late.signal]))
           for (const u of asked) rows.set(u.id, got.find((r) => r.id === u.id) ?? null)
         } catch (e) {
