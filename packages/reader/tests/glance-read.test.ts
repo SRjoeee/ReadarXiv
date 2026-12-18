@@ -104,3 +104,57 @@ describe('a heading that is a name, alone on its line', () => {
     expect(blocks.some(isName)).toBe(false)
   })
 })
+
+/** the block of `item`, set alone between two paragraphs of body text (size 10) on a later page: `heading` or `para` where
+ *  it is a unit, `name:<key>` where it is a name, undefined where the read leaves it the original's */
+async function alone(item: Item) {
+  const { blocks } = await read([...para(PROSE, 700), item, ...para(PROSE, 560)], 2)
+  const b = blocks.find((x) => x.lines[0]?.base === item[2])
+  return b && ('name' in b ? `name:${b.name}` : b.unit.kind)
+}
+
+// What a heading is (read.ts headingOf): one by its word, one by its number, one by its size, one by its weight. The last
+// alone asks for a size too: a bold line set smaller than the body is a figure's label or a table's, never the paper's
+// heading. The bound, 0.95 of the body, is read off the third sample's 57 pages: of the 220 blocks that were headings by
+// their weight alone, 171 are set under 0.95 of their page's body (the highest at 0.906) and none of them is a heading of
+// the final page; 49 stand between 0.98 and 1.02 (the final page's own bold headings at 0.992); none in between, so any
+// bound from 0.95 to 0.98 reads those pages alike, and 1.0 would lose four true headings. The cases below stand on both
+// sides of that gap.
+describe('a heading by its weight alone', () => {
+  it('is one where it is set no smaller than the body: under 12 letters a unit still, and a heading by its kind', async () => {
+    expect(await alone(['Setup', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
+    expect(await alone(['Setup', 72, 620, 10, 'CMBX10'])).toBe('heading')
+    expect(await alone(['Evaluation Protocol', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
+  })
+
+  it('is none where it is set smaller than the body: a figure’s bold label under 12 letters stays the original’s, a longer one is a paragraph', async () => {
+    expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+    // (the largest of the 171: 0.906 of the body)
+    expect(await alone(['Decoder', 300, 620, 9.06, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['Sparse student groups', 300, 620, 6, 'CMBX10'])).toBe('para')
+    // (the same words in the body's face and size were never a heading: the original's)
+    expect(await alone(['Decoder', 300, 620, 10, 'CMR10'])).toBeUndefined()
+  })
+
+  it('leaves a heading by its size, by its word or by its number what it was, whatever its weight and however small', async () => {
+    // (by its size, a tenth over the body: no weight asked)
+    expect(await alone(['Approach', 72, 620, 11.2, 'CMR10'])).toBe('heading')
+    for (const face of ['CMR10', 'CMBX10']) {
+      expect(await alone(['Introduction', 72, 620, 6, face]), face).toBe('heading')
+      expect(await alone(['Related Work', 72, 620, 6, face]), face).toBe('heading')
+      expect(await alone(['2.1 Setup', 72, 620, 6, face]), face).toBe('heading')
+      expect(await alone(['IV. Results', 72, 620, 6, face]), face).toBe('heading')
+    }
+  })
+
+  it('leaves a name that is a heading by its word a name at any size; a name known by its weight alone follows the weight’s rule', async () => {
+    for (const face of ['CMR10', 'CMBX10']) {
+      expect(await alone(['Abstract', 72, 620, 6, face]), face).toBe('name:abstract')
+      expect(await alone(['References', 72, 620, 6, face]), face).toBe('name:ref')
+      expect(await alone(['Appendix', 72, 620, 6, face]), face).toBe('name:appendix')
+    }
+    // ("Contents" is no heading by its word: in bold at the body's size it is the part's name, smaller it is a figure's word)
+    expect(await alone(['Contents', 72, 620, 9.92, 'CMBX10'])).toBe('name:contents')
+    expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+  })
+})
