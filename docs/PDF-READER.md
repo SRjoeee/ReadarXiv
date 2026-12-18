@@ -1690,6 +1690,10 @@ The engine's failure classes (`EngineError`: permanent, isolatable, the service'
 that the reasons are the popup's. The exact shapes are the plan's to fix; the boundary is this one.
 
 `retry()` on a reader whose session could not open loads the page again, as it first was: there is no session to resume.
+So it does on a session that told its crash with no page to read (the original's none, none laid: the website's rule for a
+crash with nothing on screen): nothing of that session can be asked again, a reader that could not start being closed (§11.5)
+and a session's own crash in no state its retry mends (its original not opened, by a handler that threw, stayed opening for
+ever under the card). A crash over a page read, and every failure that is no crash, keep the session's retry.
 
 ### 11.4 Components
 
@@ -1722,12 +1726,28 @@ closed for good). The glue tells the reader's state as the chrome's events (`eve
 takes from a host only what differs: its telling of some events (the website's arXiv HTML link, the extension's crash as a
 failure), what it watches, whether the chrome may hold the original, what goes at the page's end.
 
-PDF.js that cannot be loaded (`pdfjs/kit.ts` `loadKit` refused: its library or its viewer not served, the network, a 5xx, a
-blocker) is the session's crash, told as a throw of the machine's step is (`ReaderState.crashed`, `reader.ts` `crash`): the
-reader had stayed opening for good with nothing told, so the website never showed its "could not open" and its retry. Nothing
-that waits on the kit runs then, no pane is made, nothing more is asked than a reader whose kit is still loading asks, and the
-kit is asked once: asking again is the host's (the website closes the reader and shows that notice, whose retry loads the
-page again; the extension's chrome shows its failure card). Held by `packages/reader/tests/reader-kit-lost.test.ts`.
+A reader that cannot start ends there. With no PDF.js (`pdfjs/kit.ts` `loadKit` refused: its library or its viewer not
+served, the network, a 5xx, a blocker) or no panes (a throw while its sheets and panes are made, once the kit is in) it can
+do nothing, so the failure is its end (`reader.ts` `cannotStart`): the reader closes itself, as its host's close does, and
+those listening then are told once, of a crashed reader (`ReaderState.crashed`) that does nothing more; from then on it is a
+closed reader. It is closed before it tells, and tells in the failure's own turn, before any timer: nothing is asked between
+the failure and the telling, and from the failure on no object is read, no translation called for, no ask made again later,
+no listener and no command kept (the probe's `held`), whatever our server answers meanwhile and however long its host keeps
+it. A command a host gives while it is told finds a closed reader; a throw of a host's listener there is the host's own
+error, no rejection of what waits on the kit. The first build had only marked the crash and told it: the session went on, and on the
+extension, which keeps its reader, it read the head, the units and a page's part after the failure, handed the units to the
+host to translate, and the events of that translation took the failure card away, leaving no page, no card and a wait for
+ever. A reader closed before the failure is told nothing and marks nothing, with no line in the console: it did not crash,
+it was closed. What waits on the kit (`ready`) is answered with none and finds a closed reader, never a rejection. The kit is
+asked once: asking again is the host's, by loading the page again (the website shows its "could not open", whose retry does;
+the extension's chrome shows its failure card, whose Retry does, §11.3). A crash of the session's own (a throw of the
+machine's step or of a handler) is told the same way and ends nothing: its state is kept as it was. Held by
+`packages/reader/tests/reader-kit-lost.test.ts`, and in a real browser by the harness's two checks of a viewer answered 503.
+
+A close lets the objects' reads go with the rest (the head, the parts, the units: `session/client.ts` `objectStore`, under
+the reader's signal): one under way is not asked once more after its bound, and a head answered after the close is not taken,
+its first page's part not asked. Before, a close left such a read to its 30 s and its one more ask, and a head that came
+late had its first page's part read: the same test file holds both, at an ordinary close and at a reader that ended.
 
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
