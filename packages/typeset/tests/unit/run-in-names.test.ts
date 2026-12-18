@@ -653,6 +653,16 @@ describe('a run-in name whose own text holds its mark', () => {
     const glues = [text!.x - (stop!.x + 5), colon!.x - (word!.x + 30), after!.x - (colon!.x + 5)]
     expect(glues.map((v) => Math.round(v * 100) / 100)).toEqual([4, 2, 2])
   })
+  it('keeps the name where the member’s style states no size above zero: the glue has no em to be read in', () => {
+    // (the format lets a style state 0. Read in em of it the glue was infinite: the member stayed the original's with the
+    // name where its one line had room for no other, and stood a line under the word where it had; in em of a size
+    // under zero the glue was none. Kept, the name is the original's and the member is laid after it as after any)
+    for (const size of [0, 0.004, -1])
+      for (const lines of [[line(110, 300)], [line(110, 300), line(72, 200, 688)]]) {
+        const led = body({ style: { ...upright, size }, lines, room: { below: 0, next: 12, side: [72, 300] } })
+        expect(seen(lay(part(proof(), led)))).toMatchObject({ ...KEPT, x0: 110, first: 'ein Satz ' })
+      }
+  })
   it('draws a stop once where the target’s word ends with one: the word’s own stands for the original’s', () => {
     // (Russian's "Рис." for Figure, the rule set's own: after it the name's stop, or the member's label a stop with no
     // glue before it, drew "Рис..")
