@@ -162,32 +162,43 @@ const NAME_BY_LETTERS: ReadonlyMap<string, NameKey> = new Map(
   NAME_KEYS.filter((k) => !NO_WORD.has(k)).map((k) => [NAME_ENGLISH[k].replace(/\s/gu, '').toLowerCase(), k]),
 )
 /**
- * The name a text is, whole: its characters (NFKC, no white space), one closing stop or colon aside, a name's English value in
+ * The name a text is, whole: its characters (no white space, one closing stop or colon as ASCII writes it aside, which the lay
+ * keeps as written; then NFKC: a ligature's letters), a name's English value in
  * any case ("Abstract", "ABSTRACT", "Abstract.", "List of Figures"); `caps` where it is written in capitals. A text that holds
  * anything more is no name ("Abstract. We show", "Table 1", "Proof of Lemma 2"). Null for none. A pure function of its text and
  * the names' table, here and not beside the table: marks/names.ts is code of the compile side, whose built bytes a host keys
  * every stored compile by, and this reads what was compiled (index.ts exports this module after that side for the same reason)
  */
 function nameOfText(text: string): { key: NameKey; caps: boolean } | null {
-  const s = text.normalize('NFKC').replace(/\s/gu, '').replace(/[.:]$/u, '')
+  const s = text.replace(/\s/gu, '').replace(/[.:]$/u, '').normalize('NFKC')
   const key = NAME_BY_LETTERS.get(s.toLowerCase())
   return key ? { key, caps: s === s.toUpperCase() } : null
 }
 
+/** the classes of an element that sets no ink where it stands (the instrument's: a declaration, a space) */
+const INKLESS = new Set(['zero', 'space'])
 /**
  * The babel name a member is where no mark of ours says so (nameOfText, docs/PDF-READER.md §18.130): a unit of the
  * page's own text, no table's and no figure's (a cell that reads "table" or "Index" and a diagram's "Abstract" are their table's
- * and their figure's words), set on one line with no ink but its text's, whose whole text is the name's English word. LaTeX's
+ * and their figure's words) and none kept as the original's, set on one line with nothing beside its text (no element that
+ * sets ink, no line or box TeX drew on a group of it, which the name's lay draws none of), whose whole text is the name's
+ * English word. LaTeX's
  * own name the marked compile tells by its macro (marks.ts NAMES_TEX, literalNames); one a paper writes as a heading of its own
  * (`\subsection*{Abstract}`), a class in a title's macro (`{\large\bfseries Abstract}`), or a contents list repeats, reaches
  * the page as an ordinary unit, and a translator given the word alone answers with another word ("Abstract" the adjective,
  * "References" the act). The part states it as the name it is (format's Word), set in the target's own word
  */
 function writtenNameOf(mem: Member, unit: InstrumentUnit | undefined): ReturnType<typeof nameOfText> {
-  if (!unit || mem.name !== undefined || !mem.located || mem.lines.length !== 1 || mem.figure) return null
+  if (!unit || unit.kept || mem.name !== undefined || !mem.located || mem.fixed || mem.figure) return null
   const cls = unitClass(unit)
-  if (cls === 'tables' || cls === 'figures' || mem.elements.some(([, el]) => el.ink.length)) return null
-  return nameOfText(textOfPieces(unit.content))
+  if (mem.lines.length !== 1 || cls === 'tables' || cls === 'figures' || mem.spanRules?.length || mem.spanBoxes?.length)
+    return null
+  // (nothing beside the word: an element that sets nothing where it stands, a declaration or a space, reads as a space; any
+  // other, a formula or a macro whose text is the unit's ink, as a character no name holds)
+  const inkless = new Set((unit.classes ?? []).flatMap(([id, c]) => (INKLESS.has(c.cls) ? [id] : [])))
+  const word = (ps: readonly Piece[]): string =>
+    ps.map((q) => (q.t === 'text' ? q.s : q.t === 'span' ? word(q.content) : inkless.has(q.id) ? ' ' : '\0')).join('')
+  return mem.elements.some(([, el]) => el.ink.length) ? null : nameOfText(word(unit.content))
 }
 
 /** a member as its parts hold it; `runin` its unit's groups stated as titles set in the line (run-in.ts runInsOf) */

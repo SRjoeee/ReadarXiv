@@ -1228,7 +1228,8 @@ export function openReader(
         rows = new Map()
         rowsTarget = spec.target
         asOriginal.clear()
-        if (contents?.clearTexts()) outlineSoon()
+        // (the titles the rows gave go; one the target's own word gives, a name's, is another target's word now)
+        if (contents?.clearTexts() || labelsOf) outlineSoon()
         rowsDone = false
         composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
       } else if (rowsDone) {
