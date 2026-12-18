@@ -117,10 +117,11 @@ export function ledBy(
   // (the glue after the joint, or after the name where none stands between: TeX's, none within that 0.05 pt; and the glue
   // between the name and its joint, "Figure 1:" (without it "Abbildung1:"), after the last piece of the name's: every piece
   // on the line the original's separation after the one before it, as a run-in head's follower after the head, S.rowStart.
-  // In em of the size the lead is set at, the member's, to the hundredth of a point a line states its own at (Line's
-  // eleventh, read here before: the same number wherever the first line is at its member's size, 1,816 of the lab's 1,818
-  // pairs, and not that line's where it is at another: 7.97 under a style of 9.96 where its glyphs are mostly small
-  // capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide)
+  // In em of the size the lead is set at, the member's, to the hundredth of a point a line states its own at and the
+  // sizes above are compared at (Line's eleventh, read here before: the same number wherever the first line is at its
+  // member's size, 1,816 of the lab's 1,818 pairs, and not that line's where it is at another: 7.97 under a style of 9.96
+  // where its glyphs are mostly small capitals, the glue after 2608.13497v1's "Appendix A." a quarter wide. The style's
+  // size unrounded, 9.9626, is nearer by 0.0057 pt of a glue at most, less than the 0.01 pt a part states positions to)
   const glue = f[2] - (joint ? joint.ink[3] : l[3])
   const size0 = sizes[1]! / 100
   if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
