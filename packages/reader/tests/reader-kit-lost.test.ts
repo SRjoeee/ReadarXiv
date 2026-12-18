@@ -11,11 +11,15 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { PaperDoc as Doc, Row } from '@readarxiv/format'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
+import { withParts } from './chrome/parts.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 import { rangedServer } from './helpers/ranged-server.ts'
+import './render-hook.ts'
 
 const modern = ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs'] as const
 const legacy = ['pdfjs-dist/legacy/build/pdf.mjs', 'pdfjs-dist/legacy/web/pdf_viewer.mjs'] as const
@@ -497,5 +501,87 @@ describe('a kit that loads: as before', () => {
     await tick(20)
     expect(seen).toEqual([1, 1])
     expect(calls.zoom.mock.calls).toEqual([[2]])
+  })
+})
+
+// The chrome's failure card over a session that crashed with no page to read (chrome/model.ts `retry`): nothing of that
+// session can be asked again, so its Retry loads the page again, as for a session that could not open
+describe("the failure card's Retry", () => {
+  /** the chrome's controller over a real session whose host tells a crash as the extension's does, its card drawn */
+  async function chrome(host: Host) {
+    const { openSession } = await import('../src/chrome/open.ts')
+    const { createController } = await import('../src/chrome/model.ts')
+    const { FailureCard } = await import('../src/chrome/FailureCard.tsx')
+    const controller = createController({
+      paper: PAPER,
+      defaults: DEFAULTS,
+      open: openSession({
+        paper: PAPER,
+        visit: { display: 'bilingual', target: 'de' },
+        engine: {},
+        host,
+        tell: (events, state, before) =>
+          state.crashed && !before?.crashed ? [...events, { type: 'fail', event: 'crashed', text: '' }] : [...events],
+        watch: (r) => {
+          reader = r
+        },
+      }),
+    })
+    await controller.attach({ left: document.createElement('div'), right: document.createElement('div') })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(withParts(createElement(FailureCard, { controller }))))
+    const press = async () => {
+      await act(async () => container.querySelector<HTMLElement>('.card button')?.click())
+      await tick(50)
+    }
+    return {
+      controller,
+      press,
+      button: () => container.querySelector('.card button'),
+      unmount: () => act(async () => root.unmount()),
+    }
+  }
+  const reloads = () => vi.spyOn(location, 'reload').mockImplementation(() => undefined)
+
+  it('a reader that could not start: the page is loaded again', async () => {
+    const reload = reloads()
+    refused = modern[1]
+    const s = server(true)
+    const c = await chrome(hostOf(s))
+    await act(async () => {
+      await tick(10)
+      release()
+      await tick(10)
+    })
+    expect([c.controller.getState().phase, c.button() !== null]).toEqual(['failed', true])
+    await c.press()
+    expect(reload).toHaveBeenCalledOnce()
+    await c.unmount()
+    dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }))
+  })
+
+  it("a crash of the session's own with no page read: the page is loaded again (its retry asked nothing again)", async () => {
+    const reload = reloads()
+    // (kept from its panes: a kit that never comes; the session's handler of the original throws at its start; our server
+    // silent, so that nothing told since takes the card away)
+    refused = modern[1]
+    const s = server(false)
+    const c = await chrome(
+      hostOf(s, undefined, () => {
+        throw new Error('no address')
+      }),
+    )
+    await act(async () => tick(10))
+    expect([c.controller.getState().phase, c.button() !== null, reader?.state().crashed]).toEqual([
+      'failed',
+      true,
+      true,
+    ])
+    await c.press()
+    expect(reload).toHaveBeenCalledOnce()
+    await c.unmount()
+    dispatchEvent(Object.assign(new Event('pagehide'), { persisted: false }))
   })
 })

@@ -747,6 +747,40 @@ describe('createController', () => {
     reload.mockRestore()
   })
 
+  it('a retry loads the page again for a session that crashed with no page to read, and for no other: a failure that is no crash, or a crash over a page read, asks the session', async () => {
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
+    const crash: SessionEvent = { type: 'fail', event: 'crashed', text: '' }
+    const left: SessionEvent = { type: 'page', side: 'left', page: 1, pages: 4 }
+    const cases: [SessionEvent[], asked: number, reloaded: number][] = [
+      [[crash], 0, 1],
+      [[{ type: 'fail', event: 'service', text: '', kind: 'network' }], 1, 0],
+      [[{ type: 'fail', event: 'fetch failed', text: '', kind: 'network' }], 1, 0],
+      [[left, crash], 1, 0],
+      [[crash, left], 1, 0],
+      [[laid(1), crash], 1, 0],
+    ]
+    for (const [events, asked, reloaded] of cases) {
+      reload.mockClear()
+      let host: SessionHost | null = null
+      const session = fakeSession()
+      const controller = createController({
+        open: async (h: SessionHost) => {
+          host = h
+          return session
+        },
+        paper: '2600.00001v1',
+        defaults: DEFAULTS,
+      })
+      await controller.attach(panes())
+      for (const e of events) (host as unknown as SessionHost).emit(e)
+      controller.retry()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect([vi.mocked(session.retry).mock.calls.length, reload.mock.calls.length]).toEqual([asked, reloaded])
+    }
+    reload.mockRestore()
+  })
+
   it('opens the session once, whatever the number of attaches, and tells its listeners of each change', async () => {
     const session = fakeSession()
     const open = vi.fn(async (host: SessionHost) => {
