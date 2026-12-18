@@ -6,7 +6,7 @@ import { align } from '../../src/align/align.ts'
 import { bundle } from '../../src/bundle/bundle.ts'
 import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../../src/instrument.ts'
 import type { AddOn } from '../../src/wrap/wrap.ts'
-import { docOf } from './doc.ts'
+import { docOf, type PageSpec } from './doc.ts'
 import { locate } from './locate.ts'
 
 export const text = (s: string) => ({ t: 'text' as const, s })
@@ -17,13 +17,15 @@ export const unitOf = (kind: string, content: string | Piece[], more: Partial<In
 /** a line's owner: its unit, its role there, its piece's id where it is an element's */
 type Own = [unit: number, role?: number, piece?: number]
 /** the bundle of `units` over the lines given (docOf's: one after the other down the page), each line its owner's: the parts'
- *  members, the kinds of the units asked of a translator, and the head */
+ *  members, the kinds of the units asked of a translator, and the head. `boxes`: the page's painted boxes (docOf's), each the
+ *  first unit's own ink (a rule TeX drew under its text) */
 export function bundled(
   units: InstrumentUnit[],
   lines: (string | { text: string; x: number; y: number })[],
   owners: Own[],
+  boxes: PageSpec['boxes'] = [],
 ) {
-  const B = docOf([{ lines }])
+  const B = docOf([{ lines, boxes }])
   const ins: Instrument = {
     ink: B,
     units,
@@ -37,7 +39,14 @@ export function bundled(
       })
       return O
     }),
-    boxes: B.pages.map((pg) => ownersOf(pg.kinds.length)),
+    boxes: B.pages.map((pg) => {
+      const O = ownersOf(pg.kinds.length)
+      boxes.forEach((_, j) => {
+        O.unit[j] = 0
+        O.role[j] = ROLE.text
+      })
+      return O
+    }),
     tex: {},
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }

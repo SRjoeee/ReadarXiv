@@ -24,6 +24,8 @@ describe('the name a text is, whole', () => {
   it('nothing more than the word: a sentence after it, a number, another word, two stops', () => {
     for (const s of ['Abstract. We show', 'Table 1', 'Proof of Lemma 2', 'Abstract..', 'Abstracts', 'Introduction'])
       expect(typeof textOf(s), s).toBe('string')
+    // (a closing mark of another script's: the lay keeps a stop or a colon as written, and tells these two alone)
+    for (const s of ['Abstract\uff1a', 'Appendix\uff0e', 'References\u3002']) expect(typeof textOf(s), s).toBe('string')
   })
   it('no name a target’s rule set has no word for: it stays the unit a translator answers', () => {
     for (const s of ['Proof', 'Proof:', 'PREFACE', 'Glossary']) expect(typeof textOf(s), s).toBe('string')
@@ -51,8 +53,8 @@ describe('a name a paper writes itself is stated as the name in its part', () =>
           ],
           {
             classes: [
-              ['1', { cls: 'cmd', cmd: 'large', bare: true }],
-              ['2', { cls: 'cmd', cmd: 'bfseries', bare: true }],
+              ['1', { cls: 'zero', cmd: 'large' }],
+              ['2', { cls: 'zero', cmd: 'bfseries' }],
             ],
           },
         ),
@@ -117,6 +119,34 @@ describe('what reads a name’s word and is none stays its own unit, asked as be
       [[0], [0, ROLE.element, 1]],
     )
     own(got, 0, 'heading')
+  })
+  it('a command that sets a word beside it: a macro whose text is its unit’s ink (`\\bert{} Index`, "BERT Index")', () => {
+    const got = bundled(
+      [
+        unitOf('para', [{ t: 'el', id: '0', kind: 'macro', src: '\\bert{}' }, text(' Index')], {
+          classes: [['0', { cls: 'macro', text: 'BERT' }]],
+        }),
+      ],
+      ['BERT Index'],
+      [[0]],
+    )
+    own(got, 0, 'para')
+    expect(got.asked).toEqual(['para'])
+  })
+  it('a unit kept as the original’s (a line of pseudocode that reads "Index"): never drawn in another word', () => {
+    const got = each([unitOf('para', 'Index', { kept: true })])
+    own(got, 0, 'para')
+  })
+  it('a word TeX drew a line under or through: its line is its group’s, which the ordinary lay draws again', () => {
+    // (`\uline{Abstract}`, 6 pt a glyph from x 72: a rule 0.4 thick 2.69 under the baseline from its first glyph to its last)
+    const content = [
+      { t: 'span' as const, id: '1', style: 'underline', open: '\\uline{', close: '}', content: [text('Abstract')] },
+    ]
+    const lined = (boxes: Parameters<typeof bundled>[3]) =>
+      bundled([unitOf('para', content, { spans: [['1', { cmd: 'uline' }]] })], ['Abstract'], [[0]], boxes)
+    own(lined([[8, 0, 71.8, 697.11, 120.2, 697.51]]), 0, 'para')
+    // (the same group with no line drawn: the word alone)
+    expect(lined([]).members[0]).toMatchObject({ kind: 'name', text: { name: 'abstract' } })
   })
   it('a text that goes on after the word: a sentence, a number, a title', () => {
     const got = each([
