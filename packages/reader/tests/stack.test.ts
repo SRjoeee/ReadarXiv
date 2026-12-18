@@ -786,6 +786,41 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(coverOf(1)).toBeNull()
   })
 
+  it("is not made where the one asking that brings its owner's cover also says the page is its last word: the slot's content is asked for before its cover is judged, so no cover comes in only to go out", async () => {
+    has.clear()
+    content = () => view('original')
+    stack.refresh(1)
+    await drawAll()
+    expect([stack.showing(1), coverOf(1)]).toEqual(['original', null])
+    has.add(1)
+    content = () => ({ ...view('original'), last: true }) as PageContent
+    stack.refresh(1)
+    expect([made.length, fades.length, coverOf(1)]).toEqual([0, 0, null])
+  })
+
+  it("is judged by its owner's word changed while the page is held far for the focus in it, whichever the page: the second page's cover is back, as the first's, in the task the page is near again", async () => {
+    has.add(2)
+    near(2)
+    leftDraws(2)
+    content = () => ({ ...view('original'), last: true }) as PageContent
+    stack.refresh(2)
+    await drawAll()
+    fades.at(-1)?.end()
+    await settle()
+    expect([stack.showing(2), coverOf(2)]).toEqual(['original', null])
+    const link = stack.page(2)?.appendChild(document.createElement('button')) as HTMLElement
+    link.focus()
+    near()
+    expect(stack.showing(2)).toBe('original')
+    content = () => view('original')
+    stack.refresh()
+    near(2)
+    await drawAll()
+    expect(coverOf(2)).toBe(made.at(-1))
+    expect(coverOf(2)).not.toBeNull()
+    link.blur()
+  })
+
   for (const first of [false, true])
     it(`takes its owner's word of a page whose own view is on its way as that word stands when the drawing is put in place: ${first ? 'its last word taken back meanwhile, the cover stands whole' : 'said its last meanwhile, the cover goes out over it'}`, async () => {
       leftDraws(1)

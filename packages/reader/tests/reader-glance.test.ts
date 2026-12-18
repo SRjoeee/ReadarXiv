@@ -272,6 +272,15 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(r.state().view.glance).toBe(true)
   })
 
+  it('marks the time each page’s glance was first drawn, the third as the first', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    for (const n of [1, 3]) seen.glances[0]?.deps.told(n)
+    await pass()
+    expect(['at.glance1', 'at.glance2', 'at.glance3'].map((k) => k in r.probe())).toEqual([true, false, true])
+  })
+
   it('asks the host for the page the glance asks for, of this paper and in the visit’s target, the glance’s own signal handed on: the units as given, nothing of another page or another language', async () => {
     await opened()
     drawn()

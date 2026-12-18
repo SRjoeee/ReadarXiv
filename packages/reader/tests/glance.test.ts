@@ -416,24 +416,52 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([1, 1, 1])
   })
 
-  it('tells nothing of a page first drawn over an original that is gone by the turn it would be told in (its file proved another within that task): the word of a translation to read is of the opening its page stands over, never of one let go', async () => {
+  it('names no page of an original let go, whichever page is asked for first: the second page alone drawn, its cover goes at the next asking with no original open and nothing is read; the original opened again, that page is read anew and its blocks, the same, are not asked again', async () => {
     const p = pane()
     let file: typeof FILE | null = FILE
-    const told: unknown[] = []
-    glance(deps(p, { doc: () => file as never, told: (n) => told.push(n) }))
-    // (the page laid while its slot's page is turned: nothing drawn yet)
-    p.viewport.rotation = 90
-    p.show(1, 'left')
+    const ask = vi.fn(deps(p).ask)
+    const told: number[] = []
+    glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
+    p.show(2, 'left')
     await settled()
-    expect([p.over(1).length, told]).toEqual([0, []])
-    p.viewport.rotation = 0
-    // (drawn, and the original let go before the turn after)
-    p.show(1, 'left')
-    expect(p.over(1)).toHaveLength(1)
+    expect([p.over(2).length, told]).toEqual([1, [2]])
     file = null
+    p.stack.covers(2)
+    expect(p.over(2)).toHaveLength(0)
+    p.show(2, 'left')
     await settled()
-    expect(told).toEqual([])
+    expect([p.over(2).length, FILE.getPage.mock.calls.length, told]).toEqual([0, 1, [2]])
+    file = fileOf('a')
+    p.show(2, 'left')
+    expect(p.over(2)).toHaveLength(0)
+    await settled()
+    expect([p.over(2).length, file.getPage.mock.calls, ask.mock.calls.length, told]).toEqual([1, [[2]], 1, [2, 2]])
   })
+
+  it.each([
+    ['let go, none open', () => null],
+    ['opened again already, the same file by PDF.js’s fingerprint', () => fileOf('a')],
+  ])(
+    'tells nothing of a page first drawn over an original that is gone by the turn it would be told in (its file proved another within that task; %s): the word of a translation to read is of the opening its page stands over, never of one let go',
+    async (_, next) => {
+      const p = pane()
+      let file: typeof FILE | null = FILE
+      const told: unknown[] = []
+      glance(deps(p, { doc: () => file as never, told: (n) => told.push(n) }))
+      // (the page laid while its slot's page is turned: nothing drawn yet)
+      p.viewport.rotation = 90
+      p.show(1, 'left')
+      await settled()
+      expect([p.over(1).length, told]).toEqual([0, []])
+      p.viewport.rotation = 0
+      // (drawn, and the original gone before the turn after)
+      p.show(1, 'left')
+      expect(p.over(1)).toHaveLength(1)
+      file = next()
+      await settled()
+      expect(told).toEqual([])
+    },
+  )
 
   it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, nothing told', async () => {
     const p = pane()
@@ -812,6 +840,42 @@ describe('a glance’s asks of the host', () => {
       expect([p.over(2).length, told]).toEqual([1, [2]])
     },
   )
+
+  it('asks a unit once whatever the host answers for it: one it answers none for stays the original’s and is not asked again', async () => {
+    const p = pane()
+    read.second = true
+    /** the host answers for the first block alone at the first ask (and for every block at any after: none is to come) */
+    const ask = vi.fn(async (units: readonly { id: string; content: unknown }[]) =>
+      units
+        .filter((u) => u.id !== 'u2' || ask.mock.calls.length > 1)
+        .map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
+    )
+    glance(deps(p, { ask: ask as never }))
+    p.show(1, 'left')
+    await settled()
+    expect(ask.mock.calls.map(([units]) => units.map((u) => u.id))).toEqual([['u1', 'u2']])
+    expect(p.over(1)).toHaveLength(1)
+  })
+
+  it('does not wait its turn for a page the host has answered all of already: the original opened again while another page’s ask is on its way, the page read again is drawn at once, nothing asked for it', async () => {
+    const p = pane()
+    const h = host()
+    let file = FILE
+    glance(deps(p, { ask: h.ask, doc: () => file as never }))
+    p.show(2, 'left')
+    await settled()
+    h.all[0]?.answer()
+    await settled()
+    expect(p.over(2)).toHaveLength(1)
+    p.gone(2)
+    p.show(1, 'left')
+    await settled()
+    expect(h.pages()).toEqual([2, 1])
+    file = fileOf('a')
+    p.show(2, 'left')
+    await settled()
+    expect([p.over(2).length, h.pages()]).toEqual([1, [2, 1]])
+  })
 
   it('draws the page whose ask is answered where another’s is refused for good: the second page alone has its glance, and is the one told of', async () => {
     const p = pane()

@@ -140,6 +140,20 @@ describe('a heading by its weight alone', () => {
     expect(await alone(['Conclusion', 72, 620, 9, 'CMBX10'])).toBe('heading')
   })
 
+  it('asks for more than 60 % of its letters in bold, the bound itself not enough; and none of a line a tenth over the body’s size, the bound itself: a heading by its size in any weight', async () => {
+    // (three letters of five in bold: 60 %, no heading, and under 12 letters no unit)
+    const half: Item[] = [
+      ['Set', 72, 620, 10, 'CMBX10'],
+      ['up', 87, 620, 10, 'CMR10'],
+    ]
+    const { blocks } = await read([...para(PROSE, 700), ...half, ...para(PROSE, 560)], 2)
+    expect(blocks.find((x) => x.lines[0]?.base === 620)).toBeUndefined()
+    expect(await alone(['Approach', 72, 620, 11, 'CMR10'])).toBe('heading')
+    expect(await alone(['Approach', 72, 620, 10.9, 'CMR10'])).toBeUndefined()
+    // (a number makes a heading only before a capital letter: this one, in bold under the bound, stays the original's)
+    expect(await alone(['3 ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+  })
+
   it('is none where it is set smaller than the body: a figure’s bold label under 12 letters stays the original’s, a longer one is a paragraph', async () => {
     expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBeUndefined()
     // (the largest of the 171: 0.906 of the body)
