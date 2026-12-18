@@ -19,9 +19,18 @@ import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 
 /** each proven source the reader made, with the options it was given and the heads' originals it was proven against; the
  *  sources (by their order) whose proof refuses at once, as a source's does whose held chunk is not the head's */
-const { made, refusing } = vi.hoisted(() => ({
+const { made, refusing, seen } = vi.hoisted(() => ({
   made: [] as { options: Record<string, unknown>; proved: { bytes: number; sha256: string }[] }[],
   refusing: new Set<number>(),
+  /** what the reader did with its composed documents: each one opened (its role's, with its destroy's calls), each word to the
+   *  composer, the workers left to a destroy, and the composer's side: the documents it holds, its `free` listeners */
+  seen: {
+    opened: [] as { role: string; doc: object; destroyed: number }[],
+    told: [] as { composed: object | null; next: boolean }[],
+    retired: [] as string[],
+    holds: new Set<object>(),
+    free: new Set<(e: { doc: object }) => void>(),
+  },
 }))
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
   ...(await real<object>()),
@@ -29,9 +38,9 @@ vi.mock('../src/pdfjs/kit.ts', async (real) => ({
     Promise.resolve({
       sheet: '',
       lib: {},
-      options: () => ({}),
+      options: (role: string) => ({ role }),
       release: () => {},
-      retire: () => {},
+      retire: (role: string) => void seen.retired.push(role),
       opened: () => {},
       destroy: () => {},
       workers: 0,
@@ -40,17 +49,22 @@ vi.mock('../src/pdfjs/kit.ts', async (real) => ({
 // (every document opens at once: two pages, no metadata, no outline)
 vi.mock('../src/bytes/ranged.ts', async (real) => ({
   ...(await real<object>()),
-  openRanged: () => ({
-    promise: Promise.resolve({
+  openRanged: (_lib: unknown, _src: unknown, o: { options: { role: string } }) => {
+    const doc = {
       numPages: 2,
       getMetadata: async () => null,
       getOutline: async () => null,
       getDestination: async () => null,
-    }),
-    opened: true,
-    onProgress: null,
-    destroy: async () => {},
-  }),
+    }
+    const mine = { role: o.options.role, doc, destroyed: 0 }
+    seen.opened.push(mine)
+    return {
+      promise: Promise.resolve(doc),
+      opened: true,
+      onProgress: null,
+      destroy: async () => void mine.destroyed++,
+    }
+  },
 }))
 vi.mock('../src/compose/groups.ts', () => ({ groupsOf: () => ({ ready: Promise.resolve() }) }))
 // (the panes and each side's stack: every call answered, no page near the view, nothing drawn)
@@ -74,17 +88,35 @@ vi.mock('../src/panes/panes.ts', async (real) => {
 })
 vi.mock('../src/compose/composer.ts', () => ({
   createComposer: () => ({
-    on: () => () => {},
+    on: (type: string, f: (e: { doc: object }) => void) => {
+      if (type === 'free') seen.free.add(f)
+      return () => {}
+    },
     probe: () => ({ laidPages: 0 }),
     details: () => [],
     page: () => null,
     member: () => null,
     generation: () => 0,
-    setDocuments: () => {},
+    // (the composer's rule stood in for: none given and none to come, every document it held is let go at once)
+    setDocuments: (d: { composed: object | null; next?: boolean }) => {
+      seen.told.push({ composed: d.composed, next: !!d.next })
+      if (d.composed || d.next) return
+      for (const doc of [...seen.holds]) {
+        seen.holds.delete(doc)
+        for (const f of seen.free) f({ doc })
+      }
+    },
+    holds: (doc: object) => seen.holds.has(doc),
     setLayer: () => {},
     setShown: () => {},
     setClasses: () => {},
-    dispose: () => {},
+    // (its end lets every document it held go, as the composer's does)
+    dispose: () => {
+      for (const doc of [...seen.holds]) {
+        seen.holds.delete(doc)
+        for (const f of seen.free) f({ doc })
+      }
+    },
   }),
 }))
 vi.mock('../src/compose/highlight.ts', () => ({
@@ -148,6 +180,17 @@ const OTHER = write('head', {
   original: { ...ORIGINAL, bytes: 4321, sha256: 'f'.repeat(64) },
 }).bytes
 const OTHER_CATALOG = at(OTHER)
+/** the same layer made again over the same original (a build moved): another head, another catalog */
+const NEWER = write('head', { ...(read('head', HEAD, CATALOG.sha256) as Head), made: '1'.repeat(64) }).bytes
+const NEWER_CATALOG = at(NEWER)
+/** the same layer made again with nothing to compose: every page arXiv's, no add-on */
+const BARE = write('head', {
+  ...(read('head', HEAD, CATALOG.sha256) as Head),
+  made: '2'.repeat(64),
+  addOn: null,
+  parts: (read('head', HEAD, CATALOG.sha256) as Head).parts.map(() => null),
+}).bytes
+const BARE_CATALOG = at(BARE)
 const ONE: Origin = { name: 'one', url: 'https://one.test/pdf/2600.00001v1' }
 const TWO: Origin = { name: 'two', url: '/two/2600.00001v1.pdf' }
 const docOf = (rev: number, catalog = CATALOG): Doc =>
@@ -164,6 +207,8 @@ function server() {
   const objects = new Map<string, Uint8Array>([
     [CATALOG.path, HEAD],
     [OTHER_CATALOG.path, OTHER],
+    [NEWER_CATALOG.path, NEWER],
+    [BARE_CATALOG.path, BARE],
     [(UNIT_REFS[0] as { path: string }).path, UNITS],
   ])
   const held = new Map<string, (() => void) | null>()
@@ -214,6 +259,9 @@ async function until(ok: () => boolean, said: () => string) {
 beforeEach(() => {
   made.length = 0
   refusing.clear()
+  seen.opened.length = seen.told.length = seen.retired.length = 0
+  seen.holds.clear()
+  seen.free.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
 })
 afterEach(async () => {
@@ -332,5 +380,102 @@ describe("the original opened again: the head of the layer the session holds, ne
       origins: [TWO],
       facts: { bytes: ORIGINAL.bytes, chunks: ORIGINAL.chunks },
     })
+  })
+})
+
+describe('a newer catalog over the same original: the composed document before lives while a page shown was laid over it', () => {
+  const composedOf = () => seen.opened.filter((x) => x.role === 'composed')
+  /** a reader whose composed document is open, then a newer catalog's document told, its head held */
+  async function newer(holds: boolean, catalog = NEWER_CATALOG) {
+    const s = server()
+    const r = await opened(s)
+    await until(
+      () => r.probe()['at.composedOpen'] !== undefined,
+      () => JSON.stringify(r.probe()),
+    )
+    const [a] = composedOf()
+    if (!a) throw new Error('no composed document opened')
+    if (holds) seen.holds.add(a.doc)
+    seen.told.length = 0
+    s.hold(catalog.path)
+    s.tell(docOf(2, catalog))
+    await pass()
+    return { s, r, a }
+  }
+  it('tells the composer that another is to come, and ends the one before only once the composer lets it go: its worker shared with the next, never left to its destroy under it', async () => {
+    const { s, r, a } = await newer(true)
+    expect(seen.told).toEqual([{ composed: null, next: true }])
+    expect([a.destroyed, seen.retired]).toEqual([0, []])
+    // (the newer head read: its composed document opened beside the one before)
+    s.let(NEWER_CATALOG.path)
+    await until(
+      () => composedOf().length === 2 && seen.told.some((x) => x.composed === composedOf()[1]?.doc),
+      () => JSON.stringify({ layer: r.state().layer, opened: seen.opened.length, told: seen.told.length }),
+    )
+    expect([a.destroyed, seen.retired]).toEqual([0, []])
+    // (the last page laid over it replaced: the composer's word; destroyed, the worker kept for the document that lives on it)
+    seen.holds.delete(a.doc)
+    for (const f of seen.free) f({ doc: a.doc })
+    expect([a.destroyed, seen.retired]).toEqual([1, []])
+    // (the reader closed: the worker left to the last document's destroy)
+    r.close()
+    await pass()
+    expect([composedOf()[1]?.destroyed, seen.retired.filter((x) => x === 'composed')]).toEqual([1, ['composed']])
+    expect(a.destroyed).toBe(1)
+  })
+  it('ends it at once where no page stands over it, its worker left to its destroy as before', async () => {
+    const { a } = await newer(false)
+    expect(seen.told).toEqual([{ composed: null, next: true }])
+    expect([a.destroyed, seen.retired]).toEqual([1, ['composed']])
+  })
+  it('takes its word back where the original is opened again before the next document came: the pages go, the one before ends', async () => {
+    const { r, a } = await newer(true)
+    expect(seen.told).toEqual([{ composed: null, next: true }])
+    // (states that leave the promise standing say nothing more)
+    r.do({ do: 'set', prefs: { classes: { ...DEFAULTS.classes, references: true } } })
+    await pass()
+    expect(seen.told).toEqual([{ composed: null, next: true }])
+    refuse(0, 'network')
+    await pass()
+    expect(seen.told.slice(0, 2)).toEqual([
+      { composed: null, next: true },
+      { composed: null, next: false },
+    ])
+    expect(a.destroyed).toBe(1)
+  })
+  it('ends the one before where the newer head, once read, has nothing to compose: the layer refused, the composer at its end', async () => {
+    const { s, r, a } = await newer(true, BARE_CATALOG)
+    expect(seen.told).toEqual([{ composed: null, next: true }])
+    expect(a.destroyed).toBe(0)
+    s.let(BARE_CATALOG.path)
+    await until(
+      () => r.state().layer.s !== 'ready',
+      () => JSON.stringify({ layer: r.state().layer, told: seen.told }),
+    )
+    await pass()
+    expect(a.destroyed).toBe(1)
+    expect(composedOf().length).toBe(1)
+  })
+  it('says no document is to come where the original is opened again, or the reader closes', async () => {
+    const s = server()
+    const r = await opened(s)
+    await until(
+      () => r.probe()['at.composedOpen'] !== undefined,
+      () => JSON.stringify(r.probe()),
+    )
+    seen.told.length = 0
+    // (the original's source failed by the network: the composed document over it let go with it)
+    refuse(0, 'network')
+    await pass()
+    expect(seen.told.filter((x) => x.composed === null)).toEqual([{ composed: null, next: false }])
+    await pass(backoff(1) + 100)
+    await until(
+      () => r.probe()['at.composedOpen'] !== undefined && composedOf().length === 2,
+      () => JSON.stringify({ opened: seen.opened.length }),
+    )
+    seen.told.length = 0
+    r.close()
+    await pass()
+    expect(seen.told.filter((x) => x.composed === null)).toEqual([{ composed: null, next: false }])
   })
 })
