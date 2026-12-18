@@ -1060,6 +1060,56 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     document.body.classList.remove('axt-reader')
   })
 
+  it.each(['a page of it laid', 'its coming', 'its going'] as const)(
+    "is judged alone at its owner's word of it, the glance's (glance/glance.ts: %s): the page's own view on its way where the left's drawing of the page failed is drawn and put in place, never given up for that word",
+    async (when) => {
+      const { glance } = await import('../src/glance/glance.ts')
+      /** the page's text, read once the test says */
+      let read = () => {}
+      const item = { str: 'A sufficiently large title on the first page', width: 288, fontName: 'b' }
+      const pdf = {
+        getPage: async (n: number) => ({
+          pageNumber: n,
+          commonObjs: { has: () => false },
+          getTextContent: () =>
+            new Promise((f) => {
+              read = () => f({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} })
+            }),
+        }),
+      }
+      const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
+      const begin = () =>
+        glance({
+          stack,
+          doc: () => pdf as never,
+          wanted: () => true,
+          lang: () => 'zh',
+          lay: Promise.resolve((() => one) as never),
+          served: { faces: { ready: async () => {} } } as never,
+          ask: async (units) => units as never,
+        })
+      has.clear()
+      leftDraws(1)
+      let g = when === 'its coming' ? null : begin()
+      await settle()
+      // (the left's copy gone with the page far; the page back near, the left's drawing of it failed: its own view asked)
+      near()
+      left.delete(1)
+      near(1)
+      await settle()
+      stack.leftDrawn(1, false)
+      await settle()
+      expect([PageView.all.filter((v) => v.task).length, stack.showing(1)]).toEqual([1, 'left'])
+      if (when === 'a page of it laid') read()
+      else if (when === 'its coming') g = begin()
+      else g?.dispose()
+      await settle()
+      await drawAll()
+      expect(stack.showing(1)).toBe('original')
+      g?.dispose()
+    },
+  )
+
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
     leftDraws(1)
     has.clear()
