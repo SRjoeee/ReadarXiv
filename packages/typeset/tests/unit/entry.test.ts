@@ -1859,6 +1859,13 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     // (its word the original's already: left)
     const same = layPage(part({ ...name, plain: 'Zusammenfassung' }), rowsOf([], true), rules, metrics()).members[0]
     expect(same).toMatchObject({ state: 'name', off: 0 })
+    // (a name a paper writes itself with its own closing mark, "ABSTRACT:": the word in capitals, the mark after it; left the
+    // original's where a reader leaves its own kind's, as that kind's unit is: a running head's with the heads)
+    const written = { ...name, of: 'inkheads', text: { name: 'abstract', caps: 1 as const }, plain: 'ABSTRACT:' }
+    const closed = layPage(part(written), rowsOf([], true), rules, metrics()).members[0]
+    expect(closed!.lines[0]![3].map((it) => ('face' in it ? it.s : '')).join('')).toBe('ZUSAMMENFASSUNG:')
+    const left = layPage(part(written), rowsOf([], true), rulesFor('de', { leave: ['inkheads'] }), metrics()).members[0]
+    expect(left).toMatchObject({ state: 'left', off: 0, lines: [] })
   })
   it('lays a name the part binds to the member after it as that member’s lead (amsthm’s "Proof." on its first row)', () => {
     // (today's RUN_IN: the name's word, the joint TeX set after it (the member's label "."), its glue, then the translation, the

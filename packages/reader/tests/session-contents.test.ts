@@ -65,6 +65,16 @@ describe('the contents', () => {
     expect(c.place([placed(3, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0])])).toBe(false)
     expect(c.pageOf(0)).toBe(1)
   })
+  it('titles a heading its head states as a name by the target’s word for it, as its page sets it', () => {
+    // (ord 3's heading is a babel name the paper wrote itself: the lay sets the rule set's word, whatever a translator answered)
+    const c = createContents(UNITS, { ...HEAD, names: [[3, 'abstract']] })
+    c.take([row('3', 'abstrakt (adjective)')])
+    const labels = { abstract: 'Zusammenfassung' }
+    expect(c.entries(labels).map((e) => e.title)).toEqual(['Zusammenfassung', '1.1 Setup', '2 Method', '2.1.1 Deep'])
+    // (a target of no rule set, or one with no word for it: its row, as before)
+    expect(c.entries()[0]!.title).toBe('abstrakt (adjective)')
+    expect(c.entries({ abstract: '' })[0]!.title).toBe('abstrakt (adjective)')
+  })
   it('numbers every heading at once by the numbers its head states, a part read after it changing none', () => {
     const c = createContents(UNITS, { ...HEAD, numbers: [[9, '2']] })
     expect(c.entries().map((e) => e.number)).toEqual([null, null, '2', null])
