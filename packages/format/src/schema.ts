@@ -743,6 +743,11 @@ export const Head = z.object({
   // parts of far pages unread (docs/PDF-READER.md §6.3). Absent (a head made before), a reader numbers a heading as its part is
   // read; a reader of before strips it, so FORMAT stays
   numbers: z.array(z.tuple([int, z.string().min(1).max(32)])).optional(),
+  // each outline entry that is a babel name the paper wrote itself (`\subsection*{Abstract}`), by its member's ord: the name's
+  // key, as its part states it (Placed.text a Word; docs/PDF-READER.md §18.130). The contents title it by the target's word for
+  // the name, the word its page sets, whatever row a translator gave its unit. A reader of before strips it and titles the
+  // heading by its row, so FORMAT stays
+  names: z.array(z.tuple([int, z.string().min(1).max(32)])).optional(),
   // what PDF.js recovered from inside its worker while the prepare read our final pass (B) and arXiv's PDF (A), each
   // [document, site, count, its first reason] (the engine's warnings.ts RECOVER_SITES): the page or the font read as PDF.js
   // answered it. None where nothing was (the corpus's every paper)

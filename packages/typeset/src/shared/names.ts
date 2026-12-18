@@ -282,7 +282,10 @@ export function setNameOf(i: Omit<NameInput, 'mine'> & { own: NameRead | null })
       rec: { ...rec, why: 'inline: its unit not drawn', text, unit: nm.unit },
       lead: { nm, text, st, chars: own.chars },
     }
-  const drawn = nameScriptRuns(text, (cls) => i.faceOf(st, cls), i.to, !!i.P.cjkQuotes, i.ownSmallCaps)
+  // (set on its own, it keeps the closing mark its own text holds after the word: an "Abstract." or a "Proof:" a paper writes
+  // itself, whose mark is its text's. One TeX's macro names holds none; one that leads a unit has its joint from that unit)
+  const stop = /[.:]$/.exec(own.text.trim())?.[0] ?? ''
+  const drawn = nameScriptRuns(`${text}${stop}`, (cls) => i.faceOf(st, cls), i.to, !!i.P.cjkQuotes, i.ownSmallCaps)
   const covered = cover(
     drawn.runs.map((q) => ({ s: q.s, face: q.face }) as Token),
     i.metrics,

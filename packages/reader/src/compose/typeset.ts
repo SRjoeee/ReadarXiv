@@ -24,6 +24,9 @@ export function ruleTag(target: string): string | null {
   return Object.hasOwn(LANGUAGES, loc.language) ? loc.language : null
 }
 
+/** the target's words for the babel names (the rule set's labels): what the contents title a heading that is one by */
+export const labelsOf = (target: string) => LANGUAGES[ruleTag(target) ?? '']?.labels
+
 /** what the first page laid in `target` reads before its slices, asked as the code loads (before the head is read, the composed
  *  document opened or a page laid, so that neither waits for them): the target's hyphenation patterns, the faces' index and the
  *  tables of the target's CJK faces (its body's and its bold's: Source Han Serif SC's is 39 KB). On staging, asked later, the

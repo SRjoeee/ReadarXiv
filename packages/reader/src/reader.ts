@@ -485,6 +485,8 @@ export function openReader(
   let served: import('./compose/served.ts').Served | null = null
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
+  /** the typesetter's words for the babel names in a target, once its chunk is in: the contents' titles of such headings */
+  let labelsOf: typeof import('./compose/typeset.ts').labelsOf | null = null
   let warmed = ''
   /** the first page's part of the layer read (the first page with one), for its early wave (warmFirst) */
   let firstPart: { catalog: string; part: Part } | null = null
@@ -731,7 +733,7 @@ export function openReader(
     outlineFrame = clock.frame(() => {
       outlineFrame = 0
       if (!contents) return
-      outline = contents.entries()
+      outline = contents.entries(labelsOf?.(rowsTarget || targetOf(rt.state)))
       tellSoon()
     })
   }
@@ -1052,7 +1054,12 @@ export function openReader(
       let faces: import('./compose/faces.ts').Faces | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
-      typesetCode?.catch(() => {})
+      typesetCode
+        ?.then((m) => {
+          labelsOf = m.labelsOf
+          outlineSoon()
+        })
+        .catch(() => {})
       Promise.all([
         import('./compose/composer.ts'),
         import('./compose/faces.ts'),

@@ -20,7 +20,6 @@ export { type GroupFact, groupFacts } from './marks/faces.ts'
 export { runIns } from './marks/run-ins.ts'
 export { align, HOW, HUNK, type HunkClass, hunkName, type Mapping } from './align/align.ts'
 export { lcs } from './align/myers.ts'
-export { type BundleObject, bundle, type MemberState, stateOf } from './bundle/bundle.ts'
 export type { Doc, DocGlyph, DocPage, DocPoint } from './doc.ts'
 export {
   type Instrument,
@@ -72,6 +71,10 @@ export {
 } from './front.ts'
 // (the stored half of the front half, a module of its own: what decides the instrument's stored objects, which a host keys them by)
 export { type CompiledInput, type CompiledResult, compiledOf, type PreparePdfJs } from './compiled.ts'
+// (the bundle's writer, after the compile side: a bundler places a module where it first reaches it, so what the writer reads
+// of the compile side's modules (marks/names.ts, the names' table) stands where the compile side put it, and the bytes a host
+// keys every stored compile by do not move with the writer)
+export { type BundleObject, bundle, type MemberState, stateOf } from './bundle/bundle.ts'
 // (the stored plan's codec, a module of its own: what a host keys the stored instrument by names it without the front half's
 // readers of what is stored. Its reader is storedPlanOf here: `planOf` is the wrap's, wrap.types.ts's, which an explicit
 // export of the same name would shadow)

@@ -111,7 +111,7 @@ export function listedOf(units: readonly Unit[]): Unit[] {
 
 export interface Contents {
   /** the entries now */
-  entries(): OutlineEntry[]
+  entries(labels?: Readonly<Record<string, string>>): OutlineEntry[]
   /** members placed (a part read): whether a heading gained its first rectangle */
   place(members: Iterable<Placed>): boolean
   /** rows taken: whether a heading's title changed */
@@ -136,7 +136,7 @@ export interface OutlineDoc {
 }
 
 /** the contents of a layer's paper, from its units (in their objects' order) and its head */
-export function createContents(units: readonly Unit[], head: Pick<Head, 'outline' | 'numbers'>): Contents {
+export function createContents(units: readonly Unit[], head: Pick<Head, 'outline' | 'numbers' | 'names'>): Contents {
   const at = new Map<string, [number, number][]>()
   for (const [ord, page, id] of head.outline ?? []) (at.get(id) ?? at.set(id, []).get(id))?.push([ord, page])
   for (const l of at.values()) l.sort((a, b) => a[0] - b[0])
@@ -164,6 +164,7 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
     if (h && n.trim()) numbers.set(h.id, n.trim())
   }
   const outlined = new Map<number, number>()
+  const names = new Map(head.names ?? [])
   const rowOf = new Map<string, readonly OutPiece[]>()
   const kinds = new Map<string, Map<string, string>>()
   const copies = new Map<string, Map<string, El>>()
@@ -182,10 +183,11 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
   }
 
   return {
-    entries: () =>
+    // (a heading its head states as a babel name: the target's word for it, `labels`, which its page sets, before any row)
+    entries: (labels) =>
       headings.map((h) => ({
         id: h.id,
-        title: title(h.unit),
+        title: labels?.[names.get(h.ord ?? -1) ?? ''] || title(h.unit),
         original: sourceTitle(h.unit),
         level: (h.depth === undefined ? 1 : depths.indexOf(h.depth) + 1) as 1 | 2 | 3,
         page: pageOf(h.id),

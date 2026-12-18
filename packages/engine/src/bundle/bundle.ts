@@ -27,10 +27,12 @@ import {
 } from '@readarxiv/format'
 import type { Instrument, InstrumentUnit } from '../instrument.ts'
 import { RUNNING } from '../instrument/language.ts'
+import { unitClass } from '../locate/content-classes.ts'
 import type { Located, Member } from '../locate/locate.ts'
 import type { Landing } from '../locate/targets.ts'
 import { classed } from '../locate/work.ts'
 import { bySentence } from '../locate/words.ts'
+import { NAME_ENGLISH, NAME_KEYS, type NameKey } from '../marks/names.ts'
 import { namesOf, partNames } from './names.ts'
 import { runInsOf } from './run-in.ts'
 import type { AddOn } from '../wrap/wrap.ts'
@@ -151,6 +153,43 @@ function statedOf(
 const textOfPieces = (ps: readonly Piece[]): string =>
   ps.map((q) => (q.t === 'text' ? q.s : q.t === 'span' ? textOfPieces(q.content) : ' ')).join('')
 
+/** the names some target's rule set has no word for (babel's Chinese locales name no preface and no glossary, its Traditional
+ *  one no proof): a written one stays the unit a translator answers, since a name without its word is left the original's by
+ *  the lay, and no target is known here. Held to the rule sets both ways by tests/typeset/name-words.test.ts */
+const NO_WORD: ReadonlySet<NameKey> = new Set(['proof', 'preface', 'glossary'])
+/** each babel name a written text may be, by its English value's letters, lower case, no white space (marks/names.ts) */
+const NAME_BY_LETTERS: ReadonlyMap<string, NameKey> = new Map(
+  NAME_KEYS.filter((k) => !NO_WORD.has(k)).map((k) => [NAME_ENGLISH[k].replace(/\s/gu, '').toLowerCase(), k]),
+)
+/**
+ * The name a text is, whole: its characters (NFKC, no white space), one closing stop or colon aside, a name's English value in
+ * any case ("Abstract", "ABSTRACT", "Abstract.", "List of Figures"); `caps` where it is written in capitals. A text that holds
+ * anything more is no name ("Abstract. We show", "Table 1", "Proof of Lemma 2"). Null for none. A pure function of its text and
+ * the names' table, here and not beside the table: marks/names.ts is code of the compile side, whose built bytes a host keys
+ * every stored compile by, and this reads what was compiled (index.ts exports this module after that side for the same reason)
+ */
+function nameOfText(text: string): { key: NameKey; caps: boolean } | null {
+  const s = text.normalize('NFKC').replace(/\s/gu, '').replace(/[.:]$/u, '')
+  const key = NAME_BY_LETTERS.get(s.toLowerCase())
+  return key ? { key, caps: s === s.toUpperCase() } : null
+}
+
+/**
+ * The babel name a member is where no mark of ours says so (nameOfText, docs/PDF-READER.md §18.130): a unit of the
+ * page's own text, no table's and no figure's (a cell that reads "table" or "Index" and a diagram's "Abstract" are their table's
+ * and their figure's words), set on one line with no ink but its text's, whose whole text is the name's English word. LaTeX's
+ * own name the marked compile tells by its macro (marks.ts NAMES_TEX, literalNames); one a paper writes as a heading of its own
+ * (`\subsection*{Abstract}`), a class in a title's macro (`{\large\bfseries Abstract}`), or a contents list repeats, reaches
+ * the page as an ordinary unit, and a translator given the word alone answers with another word ("Abstract" the adjective,
+ * "References" the act). The part states it as the name it is (format's Word), set in the target's own word
+ */
+function writtenNameOf(mem: Member, unit: InstrumentUnit | undefined): ReturnType<typeof nameOfText> {
+  if (!unit || mem.name !== undefined || !mem.located || mem.lines.length !== 1 || mem.figure) return null
+  const cls = unitClass(unit)
+  if (cls === 'tables' || cls === 'figures' || mem.elements.some(([, el]) => el.ink.length)) return null
+  return nameOfText(textOfPieces(unit.content))
+}
+
 /** a member as its parts hold it; `runin` its unit's groups stated as titles set in the line (run-in.ts runInsOf) */
 function placedOf(
   mem: Member,
@@ -160,11 +199,16 @@ function placedOf(
 ): Placed {
   const unit = mem.unit >= 0 ? units[mem.unit] : undefined
   const echo = unit?.echo !== undefined ? units[unit.echo]?.id : undefined
+  const written = writtenNameOf(mem, unit)
   const p: Placed = {
     ord: mem.ord,
-    kind: mem.kind === 'name' && mem.name !== undefined ? 'name' : mem.figure ? 'figure' : mem.kind,
+    kind: (mem.kind === 'name' && mem.name !== undefined) || written ? 'name' : mem.figure ? 'figure' : mem.kind,
     text:
-      mem.name !== undefined ? { name: mem.name, ...(mem.counter ? { counter: mem.counter } : {}) } : (echo ?? mem.id),
+      mem.name !== undefined
+        ? { name: mem.name, ...(mem.counter ? { counter: mem.counter } : {}) }
+        : written
+          ? { name: written.key, ...(written.caps ? { caps: 1 as const } : {}) }
+          : (echo ?? mem.id),
     lead: mem.lead,
     style: mem.style,
     ...(mem.markFace ? { markFace: mem.markFace } : {}),
@@ -179,8 +223,9 @@ function placedOf(
   // (the paper's title and its front matter: no section heading's rules for them, X.lastLines)
   if (unit?.title) p.title = 1
   if (unit?.front) p.front = 1
-  // (the block its source ties its row's unit to, which its reading option follows with its kind: format's toggleKind)
-  const of = (unit?.echo !== undefined ? units[unit.echo] : unit)?.of
+  // (the block its source ties its row's unit to, which its reading option follows with its kind: format's toggleKind; a name
+  // the paper wrote itself, its own kind: a running head's name is left with the heads, as the unit it was)
+  const of = (unit?.echo !== undefined ? units[unit.echo] : unit)?.of ?? (written ? mem.kind : undefined)
   if (of) p.of = of
   if (mem.elements.length) {
     // (each element's class, copy text, a symbol's drawing and a footnote's mark as the instrument reads its source: the part
@@ -250,6 +295,8 @@ function placedOf(
   if (mem.dir) p.dir = mem.dir
   if (mem.run) p.run = mem.run
   if (mem.plain !== undefined) p.plain = mem.plain
+  // (a name the paper wrote itself: its own text as its source writes it, its closing mark with it)
+  else if (written) p.plain = textOfPieces(unit!.content).replace(/\s+/g, ' ').trim()
   // (a table cell: its place in TeX's grid and its own text as its source writes it, which a table's groups are decided by:
   // the header, each column, the cells spanning the same columns; a column of names, its cells come back as they went)
   if (unit?.cell) {
@@ -403,10 +450,14 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
   // unit's, asked as that: it is not asked. One another unit asked names in its content (a nested unit) is kept, so is one of a
   // kind the reader reads beyond its lay (READ_BEYOND_LAY: a heading, an abstract, a name), and the names
   // of the block are read from every unit as before (names.ts: an author's unit TeX never set still writes its names, which the
-  // block TeX printed draws: 2608.14557v1), only what is written left without it)
+  // block TeX printed draws: 2608.14557v1), only what is written left without it). Nor is one whose members that TeX did set
+  // are each stated as the name it is (writtenNameOf: the target's own word is set, no row of it read); a heading is asked as
+  // before, which a reader of before titles in its contents by its row)
   const everyMember = new Map<number, boolean>()
-  for (const m of members)
-    everyMember.set(m.unit, (everyMember.get(m.unit) ?? true) && !m.located && m.cause === 'marks')
+  for (const [k, m] of members.entries()) {
+    const unread = (!m.located && m.cause === 'marks') || (m.name === undefined && typeof placed[k]!.text !== 'string')
+    everyMember.set(m.unit, (everyMember.get(m.unit) ?? true) && unread)
+  }
   const named = new Set<string>()
   // (at any depth: a nested unit inside a span, a formatted group, is its unit's too)
   const nameIn = (ps: readonly Piece[]): void => {
@@ -569,6 +620,11 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     for (const [pg, x] of addOn.pages) if (!x.ok) refused.push([pg, 'page'])
   }
   const { outline, numbers } = outlineOf(members)
+  // (the outline's entries that are names the paper wrote itself, as their parts state them: what the contents title them by)
+  const listed = new Set(outline.map(([ord]) => ord))
+  const titled = placed.flatMap((p, k): [number, string][] =>
+    listed.has(p.ord) && members[k]!.name === undefined && typeof p.text !== 'string' ? [[p.ord, p.text.name]] : [],
+  )
   const targets = targetsOf(input.located.targets)
   const head: Head = {
     format: 1,
@@ -586,6 +642,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(refused.length ? { refused: refused.sort((x, y) => x[0] - y[0]) } : {}),
     ...(outline.length ? { outline } : {}),
     ...(numbers.length ? { numbers } : {}),
+    ...(titled.length ? { names: titled } : {}),
     ...(input.recovered?.length ? { recovered: input.recovered } : {}),
     ...(input.ins.made.reduced ? { reduced: true as const } : {}),
     ...(targets.length ? { targets } : {}),
