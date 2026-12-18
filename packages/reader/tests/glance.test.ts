@@ -516,6 +516,30 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([p.over(1).length, p.over(1)[0], told]).toEqual([1, el, [1]])
   })
 
+  it('takes nothing either from a page of the opening before whose blocks are answered already (the same file opened again, its first read ending late): the page of the document open now is its own, its glance there at the next asking, nothing asked again', async () => {
+    const p = pane()
+    let late: () => void = () => {}
+    const first = {
+      fingerprints: ['a', null],
+      getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
+    }
+    let file: object = first
+    const ask = vi.fn(deps(p).ask)
+    glance(deps(p, { ask, doc: () => file as never }))
+    p.show(1, 'left')
+    await settled()
+    file = fileOf('a')
+    p.show(1, 'left')
+    await settled()
+    const el = p.over(1)[0]
+    expect(el?.textContent).toBe('texte')
+    late()
+    await settled()
+    p.stack.refresh(1)
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(p.over(1)).toEqual([el])
+  })
+
   it('is never drawn over a final page that came before its answer', async () => {
     const p = pane()
     let answer: () => void = () => {}
