@@ -562,8 +562,8 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       }
       // (after a name kept the member's label stays the original's with it, in its own group: what TeX set before the
       // member's text stands whole, as it stood. Drawn anew by the member's own reading it stood apart from the name: after
-      // ink that stays between the two, or short of a glyph its parts do not name)
-      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT) && (!ld || !!led)
+      // ink that stays between the two, or short of a glyph its parts do not name. A member led draws its label as its lead)
+      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT) && !ld
       // (its paragraph points cut into its row where a sentence start pairs with them, Placed.paras: unit/breaks.ts paraPieces;
       // a named unit's sentences in its own projection, named.ts)
       const row = typeof m.text === 'string' ? rows.get(m.text) : undefined

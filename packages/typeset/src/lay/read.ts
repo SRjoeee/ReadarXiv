@@ -466,12 +466,12 @@ function readingsOf(
   return { readings, cls2 }
 }
 
-/** whether a named label's parts hold its every glyph, the name first: from its ink's start to its end (its own 1/100 grid),
+/** whether a label's parts hold its every glyph, its first part first: from its ink's start to its end (its own 1/100 grid),
  *  and none of its glyphs between them in no part (Label.unheld, the engine's count: a bracket before its name, a note it holds
- *  whole). Only such a label is drawn anew from its parts. `named` false: a label of no name too, its first part first (a
- *  name's joint, a number or a mark alone: lay/lead.ts) */
-export function partsHold(lb: NonNullable<Placed['label']>, named = true): boolean {
-  const first = lb.name ?? (named ? undefined : (lb.num ?? lb.punct))
+ *  whole). Only such a label is drawn anew from its parts: a named one by its member's own reading (this file's two readers
+ *  ask it of a label with a name), a name's joint, a number or a mark alone as much, by its lead (lay/lead.ts) */
+export function partsHold(lb: NonNullable<Placed['label']>): boolean {
+  const first = lb.name ?? lb.num ?? lb.punct
   if (!first || lb.unheld) return false
   return first[1][1] <= lb.ink[1] + 0.01 && (lb.punct ?? lb.num ?? first)[1][3] >= lb.ink[3] - 0.01
 }

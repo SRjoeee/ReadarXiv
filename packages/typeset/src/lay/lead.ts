@@ -45,7 +45,7 @@ function jointOf(lb: Label, l: Placed['lines'][number], f: Placed['lines'][numbe
   return lb.ink[0] === l[0] &&
     Math.abs(lb.ink[5] - l[4]) <= 0.5 &&
     !(lb.line || lb.align || lb.kind === 'mark') &&
-    partsHold(lb, false) &&
+    partsHold(lb) &&
     bs.every((b, k) => b[0] === l[0] && (!k || (b[1] > bs[k - 1]![1] && b[1] <= bs[k - 1]![3] + 0.05))) &&
     (lb.ink[1] >= l[3] - 0.05 || (/^\p{P}+$/u.test(text) && lb.ink[1] > l[2] && lb.ink[3] > l[3])) &&
     lb.ink[3] <= f[2] &&
@@ -101,13 +101,12 @@ export function ledBy(
   const once = word.text.endsWith('.') && (tText ? tText === '.' : jText === '.' && !apart)
   const inWord = counter !== undefined ? tail.length : once ? 1 : 0
   // (every piece as TeX set it or the name not drawn anew, the one statement of a lead's colours and sizes. The lead is set
-  // at one size, the member's first line's: a mark at another, a 7 pt stop after a 10 pt name, is not drawn so, but one at
-  // the name's own, set with the word as TeX set the two. A mark the word's run draws is drawn in the name's colour: one in
-  // another is not the word's to draw. Every piece drawn states its colour, black as black: the pieces are set over the
-  // member's style, and one that stated none took the member's (a black name and its stop green before 2608.01567v1's
-  // green members))
-  const size0 = f[10] ?? led.style.size
-  const sizes = [name.style.size, size0].map((s) => Math.round(100 * s))
+  // at one size, the member's: a mark at another, a 7 pt stop after a 10 pt name, is not drawn so, but one at the name's
+  // own, set with the word as TeX set the two. A mark the word's run draws is drawn in the name's colour: one in another
+  // is not the word's to draw. Every piece drawn states its colour, black as black: the pieces are set over the member's
+  // style, and one that stated none took the member's (a black name and its stop green before 2608.01567v1's green
+  // members))
+  const sizes = [name.style.size, led.style.size].map((s) => Math.round(100 * s))
   if (!after.every(([, st]) => sizes.includes(Math.round(100 * st.size)))) return null
   if (!after.slice(0, inWord).every(([, st]) => (st.fill ?? 0) === (name.style.fill ?? 0))) return null
   const piece = (text: string, st: Placed['style'], ts = tstyleOf(st, designs)) => ({
@@ -119,6 +118,7 @@ export function ledBy(
   // between the name and its joint, "Figure 1:" (without it "Abbildung1:"), after the last piece of the name's: every piece
   // on the line the original's separation after the one before it, as a run-in head's follower after the head, S.rowStart)
   const glue = f[2] - (joint ? joint.ink[3] : l[3])
+  const size0 = f[10] ?? led.style.size
   if (joint && apart) parts.at(-2)!.gap = (joint.ink[1] - l[3]) / size0
   const lead: Lead = { parts, gap: glue > 0.05 ? glue / size0 : 0, drawn: parts.map((x) => x.text).join('') }
   // (its label the name and the joint: drawn anew from the name's start)
