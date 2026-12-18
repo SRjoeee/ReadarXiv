@@ -511,8 +511,16 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   let has: Set<number>
   let asked: [n: number, drawn: boolean][]
   let made: HTMLElement[]
-  /** the fades begun (`kf`: the keyframes as given), each ended or given up when the test or the stack says */
-  type Fade = { el: Element; kf: unknown; live: boolean; onfinish: (() => void) | null; end(): void; cancel(): void }
+  /** the fades begun (`kf`, `ms`: the keyframes and the length as given), each ended or given up when the test or the stack says */
+  type Fade = {
+    el: Element
+    kf: unknown
+    ms: unknown
+    live: boolean
+    onfinish: (() => void) | null
+    end(): void
+    cancel(): void
+  }
   let fades: Fade[]
   const leftOf = (): PageContent => ({ kind: 'left', key: 'left', fallback: view('original') as never })
   const coverOf = (n: number) => stack.page(n)?.querySelector<HTMLElement>(':scope > [data-cover]') ?? null
@@ -543,10 +551,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     Observer.all = []
     vi.stubGlobal('IntersectionObserver', Observer)
     fades = []
-    Element.prototype.animate = function (this: Element, kf: unknown) {
+    Element.prototype.animate = function (this: Element, kf: unknown, ms: unknown) {
       const fade: Fade = {
         el: this,
         kf,
+        ms,
         live: true,
         onfinish: null,
         // (an animation given up never finishes)
@@ -675,6 +684,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     await drawAll()
     expect(stack.showing(1)).toBe('laid:1')
     expect(fades).toHaveLength(1)
+    // (a quarter of a second: the two pages are seen together, in place)
+    expect(fades[0]?.ms).toBe(240)
     expect(coverOf(1)).toBe(made[0])
     content = () => laid('laid:2')
     stack.refresh(1)

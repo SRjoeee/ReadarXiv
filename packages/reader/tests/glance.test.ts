@@ -74,6 +74,11 @@ function pane(pages = 3) {
     keys.set(n, key)
     cover(n)
   }
+  /** slot n's drawing let go (its page far), its cover with it: the stack's release */
+  function gone(n: number) {
+    keys.delete(n)
+    ;(slots[n - 1] as HTMLElement).replaceChildren()
+  }
   /** the page in view (0: none) */
   let view = 0
   const stack = {
@@ -89,6 +94,7 @@ function pane(pages = 3) {
   return {
     stack,
     show,
+    gone,
     over,
     viewport,
     slot: (n: number) => slots[n - 1] as HTMLElement,
@@ -229,10 +235,27 @@ describe('a page’s glance, its slot’s cover', () => {
   it('names the same page at each asking after: drawn again as it was first drawn, the blocks its check took out then left out, with no fade and nothing told again; named still while its page is drawn again', async () => {
     const p = pane()
     const told: number[] = []
-    glance(deps(p, { told: (n) => told.push(n) }))
+    /** the pages asked of the host, the lays run */
+    const asks: number[] = []
+    let lays = 0
+    glance(
+      deps(p, {
+        told: (n) => told.push(n),
+        ask: async (units, n) => {
+          asks.push(n)
+          return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
+        },
+        lay: Promise.resolve(((part, rows) => {
+          lays++
+          return lay(part, rows)
+        }) as Lay),
+      }),
+    )
     p.show(1, 'left')
     await settled()
     const first = p.over(1)[0]
+    const once = [[...asks], lays, FILE.getPage.mock.calls.length]
+    expect(once[0]).toEqual([1])
     // (its final page in place, then taken back: the stack asks for it again, over the pixels of then)
     p.show(1, 'laid:7')
     expect(p.over(1)).toHaveLength(0)
@@ -248,6 +271,14 @@ describe('a page’s glance, its slot’s cover', () => {
     contexts.mockRestore()
     expect([told, fades.length]).toEqual([[1], 1])
     expect(p.stack.coverOf?.(1, false)).not.toBeNull()
+    // (and where its slot's drawing went with the page far, back with it: the page it laid, in the task the stack asks. Nothing
+    // read of the file, asked of the host or laid again, at that asking or after it)
+    p.gone(1)
+    expect(p.over(1)).toHaveLength(0)
+    p.show(1, 'left')
+    expect(p.over(1)[0]?.textContent).toBe('texte')
+    await settled()
+    expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
   })
 
   it('leaves out a block its check takes out (its translation would stand over ink of the page that still shows), at its first drawing and at each one after, whatever the pixels then', async () => {

@@ -456,6 +456,23 @@ describe('a newer catalog over the same original: the composed document before l
     expect(a.destroyed).toBe(1)
     expect(composedOf().length).toBe(1)
   })
+  it('says no document is to come where the layer shown is refused over the original still open (our server names none any more, its prepare failed): the pages shown go at that word, before the composer ends', async () => {
+    const s = server()
+    const r = await opened(s)
+    await until(
+      () => r.probe()['at.composedOpen'] !== undefined,
+      () => JSON.stringify(r.probe()),
+    )
+    seen.told.length = 0
+    s.tell(paperDoc({ rev: 2, prepare: prepareOf({ state: 'failed', units: UNIT_REFS }) }))
+    await until(
+      () => r.state().layer.s !== 'ready',
+      () => JSON.stringify({ layer: r.state().layer, told: seen.told }),
+    )
+    await pass()
+    expect(r.state().layer.s).toBe('refused')
+    expect(seen.told).toEqual([{ composed: null, next: false }])
+  })
   it('says no document is to come where the original is opened again, or the reader closes', async () => {
     const s = server()
     const r = await opened(s)
