@@ -522,7 +522,8 @@ describe('a run-in name kept before a member set centred or flush right, its lab
       expect(seen(page)).toMatchObject({ name: [state, 0], body: ['name', 0], all: '' })
       once(pt, page, null)
     })
-  // (a member TeX set from its start has that place after any prefix: laid after the name kept, its label in its own group)
+  // (a member TeX set from its start: laid after the name kept from where its text stood, its label in its own group,
+  // where its translation fits there (one that does not is left as any is, `unfit`; a heading of several lines, below))
   for (const align of ['j', 'l'] as const)
     it.each(whys(align))(`lays the member after the name kept, the member set ${align}: %s`, (...w) => {
       const [, state, name, led, x0, m, rules] = w
@@ -560,6 +561,36 @@ describe('a run-in name kept before a member set centred or flush right, its lab
     expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['name', 0], all: '' })
     expect(shown(pt, page, '.', null)).toBe(1)
   })
+  // (what the rule costs: a caption set centred after the name "Figure" the part binds before it, its number "1:" the
+  // caption's own label, stays the original's whole in a target whose word is the name's own, French's "Figure" (S.names:
+  // the same word, no lead); German's "Abbildung" leads it. The corpus holds none: its 1,420 captions of one line set
+  // centred with a label state no name before them, and the three captions it binds a name before are justified)
+  it.each<[string, [state: string, off: number], [state: string, off: number]]>([
+    ['fr', ['name', 0], ['name', 0]],
+    ['de', ['laid', 1], ['laid', 5]],
+  ])(
+    'leaves a caption set centred after "Figure" and its "1:" whole in %s where the word is the name’s own',
+    (to, n, b) => {
+      const figure = proof({
+        text: { name: 'figure' },
+        plain: 'Figure',
+        style: upright,
+        lines: [line(72, 102)],
+        room: { below: 12, next: 20, side: [72, 102] },
+      })
+      const one: Label = { kind: 'float', ink: ink(104.5, 112), style: upright, num: ['1', ink(104.5, 109.5)] }
+      const caption = body({
+        kind: 'caption',
+        align: 'c',
+        lines: [line(117, 200)],
+        join: [2.5, 1],
+        label: { ...one, punct: [':', ink(109.5, 112)] },
+        room: { below: 12, next: 20, side: [72, 300] },
+      })
+      const page = lay(part(figure, caption), 'Une légende', rulesFor(to))
+      expect(seen(page)).toMatchObject({ name: n, body: b })
+    },
+  )
   // (no name bound before it, a member's label is its own laying's, as before: carried as its crop to a centred line's
   // start, drawn anew where its reading names it, left with its text where the add-on folded the two)
   it.each<[string, Partial<Placed>, [state: string, off: number], string, number]>([
@@ -1074,6 +1105,16 @@ describe('a run-in name with ink no member owns between it and the member’s te
   ])('leads the member where a line of its own that stays stands %s', (_where, stays) => {
     const pt = part(proof(), body({ lines: [line(110, 300), stays, line(72, 200, 676)] }))
     expect(seen(lay(pt))).toMatchObject(LED)
+  })
+  it.each<[number, object]>([
+    [110, LED],
+    [109.99, KEPT],
+  ])('reads a line of its own that stays from %d, its text’s start 110, in its first line’s band: led %o', (x0, as) => {
+    // (between the two is short of the member's text, strictly: one from its text's start on is beside it. A 6 pt star TeX
+    // set under the first line's baseline and over the next line's, a line of the member's own (the part's lines,
+    // lineGeometry) that no stay states)
+    const pt = part(proof(), body({ lines: [line(110, 300), line(x0, 114, 699, 1), line(72, 200, 688)] }))
+    expect(seen(lay(pt))).toMatchObject(as)
   })
 })
 
