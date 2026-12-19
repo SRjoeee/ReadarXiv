@@ -179,6 +179,15 @@ async function tick(ms = 0) {
     await vi.advanceTimersByTimeAsync(0)
   }
 }
+/** settled until `ok`, the clock still, bounded by 3 s of real time (a head is held to its digest off the main thread, which no
+ *  count of turns waits for); `said` the state in the failure's message */
+async function until(ok: () => boolean, said: () => string) {
+  const end = performance.now() + 3_000
+  while (!ok()) {
+    if (performance.now() > end) throw new Error(`not so after 3 s: ${said()}`)
+    await tick()
+  }
+}
 const sheets = (window as unknown as { happyDOM: { settings: Record<string, boolean> } }).happyDOM.settings
 const { disableCSSFileLoading, handleDisabledFileLoadingAsSuccess } = sheets
 beforeEach(() => {
@@ -359,8 +368,12 @@ it.each(['opens', 'its worker fails after its first message'] as const)(
       fail(original())
     }
     await tick(5000)
+    // (the units read and held to their digests: handed over)
+    await until(
+      () => new Set(ids).size === 15,
+      () => JSON.stringify({ original: r.state().original, handed: new Set(ids).size }),
+    )
     expect([r.state().original.s, r.state().crashed, told.some((x) => x)]).toEqual(['open', false, false])
-    expect(new Set(ids).size).toBe(15)
     r.close()
     await tick()
     expect(new Set(terminated)).toEqual(new Set(ports))
@@ -381,9 +394,11 @@ it.each([
   async (how, times) => {
     const s = server()
     const { r, first, told } = await open(s)
+    const said = () => JSON.stringify({ original: r.state().original, made: originals().length })
     await tick(10)
     speak(original())
     await tick(3000)
+    await until(() => r.state().original.s === 'open', said)
     const before = r.state()
     opens = false
     if (how === 'a throw of its making') refusedWorker = 'axt-original'
@@ -391,6 +406,8 @@ it.each([
     const workers: number[] = []
     for (let n = 0; n < times; n++) {
       await tick(n ? 1000 : 50)
+      // (the newer head read and held to its digest, then the original opened again: its next worker made, or its making thrown)
+      await until(() => (how === 'its error' ? originals().length === n + 2 : r.state().original.s === 'failed'), said)
       if (how === 'its error') fail(originals().at(-1) as Port)
       await tick()
       expect({ ended: !!r.state().ended, ...r.state().original }).toMatchObject({
@@ -403,6 +420,7 @@ it.each([
     opens = true
     refusedWorker = ''
     await tick(1000)
+    await until(() => r.state().original.s === 'open', said)
     expect([before.original.s, r.state().original.s]).toEqual(['open', 'open'])
     expect([first.mock.calls.length, told.some((x) => x), !!r.state().ended, r.state().crashed]).toEqual([
       0,
