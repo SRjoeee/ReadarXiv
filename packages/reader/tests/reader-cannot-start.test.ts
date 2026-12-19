@@ -315,6 +315,14 @@ it.each(['while the panes are made', 'while the commands held are given'] as con
   },
 )
 
+it('a close while the commands held are given stops them: none is given after it', async () => {
+  const { r } = await open(server())
+  r.do({ do: 'zoom', to: 1.5 })
+  calls.zoom.mockImplementationOnce(() => r.close())
+  await tick(500)
+  expect(calls.zoom.mock.calls).toEqual([[2]])
+})
+
 it.each(['made', 'not made'] as const)(
   'a close with the head under way, the panes %s: nothing asked or taken since',
   async (panes) => {
