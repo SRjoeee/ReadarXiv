@@ -1118,10 +1118,38 @@ const longCopyRoute = {
     return true
   },
 }
+/** PDF.js's worker script as a check asks it served (`workerFault`): answered 503, its connection cut, or served whole with a
+ *  throw of its own a moment after it has started (each build's; none: as built) */
+let workerFault = null
+const workerRoute = {
+  prefix: '/pdfjs/',
+  handle(req, res, url) {
+    if (!workerFault || !url.pathname.endsWith('/pdf.worker.min.mjs')) return false
+    if (workerFault === '503') res.writeHead(503).end()
+    else if (workerFault === 'reset') res.destroy()
+    else {
+      const code = readFileSync(join(HERE, '.out', url.pathname), 'utf8')
+      answerBytes(req, res, Buffer.from(`${code}\n;setTimeout(() => { throw Error('live') }, 180)`), {
+        type: 'application/javascript',
+      })
+    }
+    return true
+  },
+}
 const server = await startServer({
   out: join(HERE, '.out'),
   objects,
-  routes: [longRoute, longCopyRoute, lateRoute, lateFaceRoute, fixtureRoute, v2Route, standInRoute, siteRoute],
+  routes: [
+    workerRoute,
+    longRoute,
+    longCopyRoute,
+    lateRoute,
+    lateFaceRoute,
+    fixtureRoute,
+    v2Route,
+    standInRoute,
+    siteRoute,
+  ],
 })
 /**
  * The storage check's second origin (design-reduction 3g(2)): another server of ours on the loopback, at its own port, serving
@@ -5865,6 +5893,132 @@ await check(
     return { workers: [...new Set(workers)], laidPages: p.laidPages, chunks: scripts.length }
   },
 )
+// (PDF-READER §11.5: PDF.js's viewer answered 503 on a page that holds no kit yet, each build on a page of its own, so that the
+// chunk refused is that build's. The reader ends by itself: its host, which never closes it here, is told once, of a state that
+// says so, and nothing is asked from that telling on, past the session's gate (1.5 s) too; the asks' bounds, 30 s, are the unit
+// tests' under their clock. No promise is left rejected unheard, which a page error would be, and the console's errors are the
+// reader's one line and the browser's own for the chunk it was refused, known by its address)
+for (const build of ['modern', 'legacy'])
+  await check(
+    `reader: PDF.js's ${build} build cannot be loaded (its viewer answered 503): the reader ends by itself, its host told once, nothing asked since, nothing drawn, nothing left`,
+    async () => {
+      const { page, context } = await newPage()
+      const refused = []
+      const pageErrors = []
+      const consoleErrors = []
+      page.on('pageerror', (e) => pageErrors.push(String(e)))
+      page.on('console', (m) => {
+        if (m.type() === 'error') consoleErrors.push({ text: m.text(), url: m.location()?.url ?? '' })
+      })
+      await page.route(/\/assets\/pdf_viewer-[^/]+\.js$/, (route) => {
+        refused.push(route.request().url())
+        return route.fulfill({ status: 503, body: '' })
+      })
+      await page.evaluate(async (legacy) => {
+        await window.__h.reader('s1-columns', { host: 'web', legacy })
+        const { reader, asked } = window.__h.readers[0]
+        // (each telling: whether the reader said it had ended, and the asks its host had been given by then)
+        window.__tells = []
+        reader.subscribe(() => window.__tells.push({ ended: !!reader.state().ended, asks: asked.length }))
+      }, build === 'legacy')
+      await waitFor(page, () => window.__h.readers[0].reader.state().ended)
+      await page.waitForTimeout(2_000)
+      const st = await page.evaluate(() => {
+        const r = window.__h.readers[0]
+        const s = r.reader.state()
+        return {
+          tells: window.__tells,
+          asks: r.asked.length,
+          crashed: s.crashed,
+          original: s.original.s,
+          pages: s.view.sides.left.pages,
+          canvases: r.root.querySelectorAll('canvas').length,
+          left: { children: r.root.childElementCount, cls: r.root.className, probe: r.reader.probe() },
+        }
+      })
+      await context.close()
+      const ended = st.tells.filter((t) => t.ended)
+      assert(
+        ended.length === 1 && st.tells.at(-1).ended && st.crashed,
+        `told of the end once, and nothing after it: ${JSON.stringify([st.tells, st.crashed])}`,
+      )
+      assert(st.asks === ended[0].asks, `asked since the telling: ${st.asks - ended[0].asks}`)
+      assert(refused.length === 1, `the viewer asked: ${JSON.stringify(refused)}`)
+      assert(
+        st.original !== 'open' && st.pages === 0 && st.canvases === 0,
+        `drawn: ${JSON.stringify([st.original, st.pages, st.canvases])}`,
+      )
+      assert(
+        st.left.children === 0 &&
+          st.left.cls === '' &&
+          st.left.probe.live === 0 &&
+          st.left.probe.clockDue === 0 &&
+          st.left.probe.workers === 0,
+        `left by a reader no host closed: ${JSON.stringify(st.left)}`,
+      )
+      assert(!pageErrors.length, `page errors: ${JSON.stringify(pageErrors)}`)
+      const lines = consoleErrors.filter((e) => e.text.includes('[reader] the reader could not start'))
+      const others = consoleErrors.filter((e) => !lines.includes(e) && !refused.includes(e.url))
+      assert(lines.length === 1 && !others.length, `the console's errors: ${JSON.stringify(consoleErrors)}`)
+      return { refused: refused.length, tells: st.tells.length, asks: st.asks, console: consoleErrors.length }
+    },
+  )
+// (PDF-READER §11.5: the original's worker script answered 503, or its connection cut, PDF.js's library and viewer served: the
+// worker fails before its first message, PDF.js waits on it for ever, and the reader, the extension's (its rows made here),
+// ends there: told once, nothing asked or translated since, through the session's gate and 125 s on its clock, nothing live.
+// Served whole and throwing 180 ms after it started, past its first message, the worker ends nothing: the original opens and the
+// units are translated, as the two above would have been)
+for (const [fault, what] of [
+  ['503', 'script answered 503: the reader ends, told once, nothing asked or translated since'],
+  ['reset', 'script cut off: the reader ends, told once, nothing asked or translated since'],
+  ['runtime', 'throws once it has started: the reader goes on, its original open, its units translated'],
+])
+  await check(`reader: the original's worker ${what}`, async () => {
+    const { page, context } = await newPage()
+    try {
+      workerFault = fault
+      await page.clock.install()
+      await page.evaluate(async () => {
+        // (the worker's errors counted where they land, at the Worker the page made)
+        window.__workerErrors = 0
+        window.Worker = class extends Worker {
+          constructor(...a) {
+            super(...a)
+            this.addEventListener('error', () => window.__workerErrors++)
+          }
+        }
+        await window.__h.reader('s1-columns', { host: 'ext' })
+        const { reader, asked } = window.__h.readers[0]
+        // (the asks made by each telling of the end)
+        window.__ends = []
+        reader.subscribe(() => {
+          if (reader.state().ended) window.__ends.push(asked.length)
+        })
+      })
+      await waitFor(page, () => window.__workerErrors > 0)
+      await page.clock.fastForward(125_000)
+      await page.waitForTimeout(250)
+      const st = await page.evaluate(() => {
+        const { reader, asked, translated } = window.__h.readers[0]
+        const s = reader.state()
+        return {
+          ends: window.__ends,
+          asks: asked.length,
+          translated: translated.reduce((n, t) => n + t.ids.length, 0),
+          live: reader.probe().live,
+          original: s.original.s,
+          pages: s.view.sides.left.pages,
+        }
+      })
+      if (fault === 'runtime')
+        assert(!st.ends.length && st.original === 'open' && st.pages > 0 && st.translated > 0, JSON.stringify(st))
+      else assert(st.ends.length === 1 && st.ends[0] === st.asks && !st.translated && !st.live, JSON.stringify(st))
+      return st
+    } finally {
+      workerFault = null
+      await context.close()
+    }
+  })
 await check(
   'reader: close lets everything go, closed before PDF.js is in too; a second reader on the same page goes on',
   async () => {

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildFor, legacyRuns, modernRuns } from '../src/pdfjs/builds.ts'
 import { forgetCancelledText, loadKit, type PdfModules } from '../src/pdfjs/kit.ts'
 import { LEGACY } from '../src/pdfjs/legacy.ts'
@@ -159,6 +159,30 @@ describe("the reader's PDF.js", () => {
     expect(ended()).toEqual([true, true, false, true])
     kit.destroy()
     expect([ended(), kit.workers]).toEqual([[true, true, true, true], 0])
+  })
+  it("tells its reader of the original's worker lost before its first message, and of no other worker's error", async () => {
+    const f = fakeModules(),
+      w = fakeWorker()
+    const lost = vi.fn()
+    const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make }, lost)
+    const last = () => w.ports.at(-1) as unknown as Worker
+    const fail = (p: Worker) => (p.onerror as ((e: Event) => void) | null)?.(new Event('error'))
+    // (the composed document's worker; one of the original's left to its document's destroy, now another's role; one that has
+    // spoken: none of them ends the reader)
+    kit.options('composed')
+    fail(last())
+    kit.options('original')
+    const left = last()
+    kit.retire('original', new Promise(() => {}))
+    kit.options('original')
+    fail(left)
+    last().onmessage?.(new MessageEvent('message'))
+    fail(last())
+    expect(lost).not.toHaveBeenCalled()
+    kit.release('original')
+    kit.options('original')
+    fail(last())
+    expect(lost).toHaveBeenCalledOnce()
   })
   it('a text layer cancelled drops its mappings, patched once a class', () => {
     const f = fakeModules()
