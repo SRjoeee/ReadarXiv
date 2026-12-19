@@ -70,6 +70,8 @@ export interface Kit {
   destroy(): void
   /** the workers alive (the probe's) */
   readonly workers: number
+  /** a worker of the original's has spoken (its first message, PDF.js's `ready`): the reader has started */
+  readonly started: boolean
 }
 
 let modules: Promise<PdfModules> | null = null
@@ -114,8 +116,9 @@ export function forgetCancelledText(builder: TextLayerBuilderClass): void {
 }
 
 /** the reader's PDF.js: its modules loaded (once a page), its workers its own. `lost` is told where the original's worker
- *  fails before its first message (its script not served, a throw as it starts): no document opens on it, and PDF.js, given
- *  a port of the reader's, neither hears that failure nor ends its wait for the document */
+ *  fails before its first message (its script not served, a throw as it starts), each worker's, the first and every one made
+ *  again (`started` says whether one has spoken before), once that worker is let go: no document opens on it, and PDF.js,
+ *  given a port of the reader's, neither hears that failure nor ends its wait for the document */
 export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => void): Promise<Kit> {
   const { lib, viewer } = await (o.load ?? loadModern)()
   forgetCancelledText(viewer.TextLayerBuilder as unknown as TextLayerBuilderClass)
@@ -128,6 +131,7 @@ export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => voi
   const workers = new Map<Role, Held>()
   /** the workers left to their documents (retire), by role, until each ends */
   const retired = new Map<Role, Set<Held>>()
+  let started = false
   const end = (w: Held) => {
     try {
       w.pdf.destroy()
@@ -144,12 +148,18 @@ export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => voi
       // (its first message is PDF.js's `ready`: an error after it is a running worker's, which ends nothing, and one of a
       // port this role has let go is not its successor's)
       if (lost && role === 'original') {
-        port.onerror = (e) => {
-          if (workers.get(role)?.port === port) lost(e)
+        // (a worker lost is let go before it is told: nothing will open on it, and one made again after it keeps none)
+        const failed = (e: Event) => {
+          if (workers.get(role)?.port !== port) return
+          release(role)
+          lost(e)
         }
-        port.onmessage = () => {
-          port.onerror = port.onmessage = null
+        const spoke = () => {
+          started = true
+          port.removeEventListener('error', failed)
         }
+        port.addEventListener('error', failed)
+        port.addEventListener('message', spoke, { once: true })
       }
       w = {
         port,
@@ -209,6 +219,9 @@ export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => voi
       let n = workers.size
       for (const set of retired.values()) n += set.size
       return n
+    },
+    get started() {
+      return started
     },
   }
 }

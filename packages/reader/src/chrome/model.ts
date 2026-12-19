@@ -451,9 +451,11 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const pdf = event.event === 'fetch failed'
       const failures = pdf ? { ...state.failures, pdf: kind } : { ...state.failures, service: kind }
       const failed: ReaderState = { ...withFailures(state, failures), phase: drawn(state) ? 'ready' : 'failed' }
-      // (the end: nothing is asked again whatever was promised before it, so the retry is offered. A crash ended no asking:
-      // the session lives, and what it said it would ask again it still will)
-      if (event.event === 'ended') return { ...failed, ended: true, selfAsks: { pdf: false, service: false } }
+      // (the end: nothing is asked again whatever was promised before it, so the retry is offered, its card shown over pages
+      // laid before it too, none of which is left to read. A crash ended no asking: the session lives, and what it said it
+      // would ask again it still will)
+      if (event.event === 'ended')
+        return { ...failed, phase: 'failed', ended: true, selfAsks: { pdf: false, service: false } }
       if (event.event === 'crashed') return failed
       return { ...failed, selfAsks: { ...state.selfAsks, [pdf ? 'pdf' : 'service']: !!event.self } }
     }

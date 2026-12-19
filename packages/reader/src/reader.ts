@@ -475,7 +475,9 @@ export function openReader(
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
   // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it)
-  const kitReady = loadKit(o.pdfjs ?? {}, cannotStart)
+  /** the original's open under way, told that its worker was lost (kit.ts `lost`) */
+  let originalLost: ((e: unknown) => void) | null = null
+  const kitReady = loadKit(o.pdfjs ?? {}, (e) => originalLost?.(e))
   let syncAvailable = false
   /** a face lost this visit (faces.ts, served.ts `lost`): kept, told once whatever comes since */
   let facesLost = false
@@ -969,12 +971,20 @@ export function openReader(
       // (the first range out at once, before PDF.js is in: the open's first read takes it from the store; to the file's last
       // byte where the source knows a length shorter than a chunk, as the open asks it)
       source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
-      let task: ReturnType<typeof openRanged> | null = null
+      let task: ReturnType<typeof openRanged> | null = null,
+        workerLost = false
       void ready.then(async (k) => {
         if (!k || signal.aborted) return
         try {
+          // (its worker lost ends the wait for the document, which PDF.js never ends)
+          const lost = new Promise<never>((_, fail) => {
+            originalLost = (e) => {
+              workerLost = true
+              fail(e)
+            }
+          })
           task = openRanged(k.lib as never, source, { options: k.options('original') })
-          const doc = await task.promise
+          const doc = await Promise.race([task.promise, lost])
           if (signal.aborted) return
           opened = true
           // (the worker of an original let go before, still left to its destroy, ends now)
@@ -990,8 +1000,11 @@ export function openReader(
           await panes?.open(doc)
           composer?.setDocuments({ original: doc, composed: composed?.doc ?? null, groups: composed?.groups ?? null })
         } catch (e) {
-          // (no document was asked for: its worker could not be made, a throw of its constructor. Nothing opens without one)
-          if (!task) return cannotStart(e)
+          // (no worker for the document: a throw of its constructor, or lost before its first message, let go already. Before
+          // any of the original's has spoken, the reader cannot start; after, the original failed as the network fails it,
+          // read again a second on)
+          const worker = !task || workerLost
+          if (worker && !k.started) return cannotStart(e)
           if (!signal.aborted)
             emit({
               i: 'original.failed',
@@ -1420,7 +1433,7 @@ export function openReader(
    */
   function cannotStart(e: unknown) {
     if (closed) return
-    for (const f of listeners) void ready.then(f)
+    for (const f of listeners) void ready.then(() => f())
     ended = crashed = true
     told = null
     console.error('[reader] the reader could not start:', e)
@@ -1741,12 +1754,14 @@ export function openReader(
       }
       // (a command on the panes before they exist waits for them, and one given while any waits goes behind it: all are given
       // in the order asked, whoever asks, a pane's own callback while they are given included; one by one once the kit has
-      // come, and none to a reader closed since)
+      // come, and none to a reader closed since. Those held before the panes are made wait on `ready` once, the first for
+      // all; once they are, one held asks again, a command left after one that threw included. One given while the last
+      // held is being given finds none held, and is given at once, inside it)
       if (panes && !held.length) return toPanes(c)
-      held.push(c)
-      void ready.then(() => {
-        while (held.length) toPanes(held.shift() as Command)
-      })
+      if (held.push(c) === 1 || panes)
+        void ready.then(() => {
+          while (held.length) toPanes(held.shift() as Command)
+        })
     },
     async export(form, x) {
       const h = head,
