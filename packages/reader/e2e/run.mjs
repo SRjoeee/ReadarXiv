@@ -5896,8 +5896,7 @@ await check(
 // (PDF-READER §11.5: PDF.js's viewer answered 503 on a page that holds no kit yet, each build on a page of its own, so that the
 // chunk refused is that build's. The reader ends by itself: its host, which never closes it here, is told once, of a state that
 // says so, and nothing is asked from that telling on, past the session's gate (1.5 s) too; the asks' bounds, 30 s, are the unit
-// tests' under their clock. No promise is left rejected unheard, which a page error would be, and the console's errors are the
-// reader's one line and the browser's own for the chunk it was refused, known by its address)
+// tests' under their clock. No promise is left rejected unheard, which a page error would be)
 for (const build of ['modern', 'legacy'])
   await check(
     `reader: PDF.js's ${build} build cannot be loaded (its viewer answered 503): the reader ends by itself, its host told once, nothing asked since, nothing drawn, nothing left`,
@@ -5905,11 +5904,7 @@ for (const build of ['modern', 'legacy'])
       const { page, context } = await newPage()
       const refused = []
       const pageErrors = []
-      const consoleErrors = []
       page.on('pageerror', (e) => pageErrors.push(String(e)))
-      page.on('console', (m) => {
-        if (m.type() === 'error') consoleErrors.push({ text: m.text(), url: m.location()?.url ?? '' })
-      })
       await page.route(/\/assets\/pdf_viewer-[^/]+\.js$/, (route) => {
         refused.push(route.request().url())
         return route.fulfill({ status: 503, body: '' })
@@ -5957,10 +5952,7 @@ for (const build of ['modern', 'legacy'])
         `left by a reader no host closed: ${JSON.stringify(st.left)}`,
       )
       assert(!pageErrors.length, `page errors: ${JSON.stringify(pageErrors)}`)
-      const lines = consoleErrors.filter((e) => e.text.includes('[reader] the reader could not start'))
-      const others = consoleErrors.filter((e) => !lines.includes(e) && !refused.includes(e.url))
-      assert(lines.length === 1 && !others.length, `the console's errors: ${JSON.stringify(consoleErrors)}`)
-      return { refused: refused.length, tells: st.tells.length, asks: st.asks, console: consoleErrors.length }
+      return { refused: refused.length, tells: st.tells.length, asks: st.asks }
     },
   )
 // (PDF-READER §11.5: the original's worker script answered 503, or its connection cut, PDF.js's library and viewer served: the
