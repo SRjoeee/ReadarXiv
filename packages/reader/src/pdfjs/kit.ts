@@ -113,8 +113,10 @@ export function forgetCancelledText(builder: TextLayerBuilderClass): void {
   }
 }
 
-/** the reader's PDF.js: its modules loaded (once a page), its workers its own */
-export async function loadKit(o: KitOptions = {}): Promise<Kit> {
+/** the reader's PDF.js: its modules loaded (once a page), its workers its own. `lost` is told where the original's worker
+ *  fails before its first message (its script not served, a throw as it starts): no document opens on it, and PDF.js, given
+ *  a port of the reader's, neither hears that failure nor ends its wait for the document */
+export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => void): Promise<Kit> {
   const { lib, viewer } = await (o.load ?? loadModern)()
   forgetCancelledText(viewer.TextLayerBuilder as unknown as TextLayerBuilderClass)
   const version = lib.version
@@ -139,6 +141,16 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
     let w = workers.get(role)
     if (!w || w.pdf.destroyed) {
       const port = make(workerUrl, `axt-${role}`)
+      // (its first message is PDF.js's `ready`: an error after it is a running worker's, which ends nothing, and one of a
+      // port this role has let go is not its successor's)
+      if (lost && role === 'original') {
+        port.onerror = (e) => {
+          if (workers.get(role)?.port === port) lost(e)
+        }
+        port.onmessage = () => {
+          port.onerror = port.onmessage = null
+        }
+      }
       w = {
         port,
         pdf: new lib.PDFWorker({ name: `axt-${role}`, port } as unknown as ConstructorParameters<

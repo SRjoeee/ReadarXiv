@@ -92,11 +92,11 @@ export type SessionEvent =
   | { type: 'opened' }
   /** the paper's HTML version with its translating hash, once the bilingual version cannot be had; null where arXiv has none */
   | { type: 'html'; url: string | null }
-  /** the reader cannot go on: the original could not be fetched, the service cannot translate, or a crash; the chain's error
-   *  kind where it is the service's */
+  /** the reader cannot go on: the original could not be fetched, the service cannot translate, a crash, or its end (a
+   *  reader that could not start and has closed itself, PDF-READER §11.5); the chain's error kind where it is the service's */
   | {
       type: 'fail'
-      event: 'fetch failed' | 'service' | 'crashed'
+      event: 'fetch failed' | 'service' | 'crashed' | 'ended'
       text: string
       kind?: ProviderErrorKind
       /** the session asks again by itself (the original, opened again a second on): no retry offered (PDF-READER §8.1) */
@@ -194,6 +194,9 @@ export interface ReaderState {
    *  may fail during the start, so one slot cannot hold them. `failure` is the one shown: the PDF's first (nothing reads
    *  without the original), then the service's */
   failures: { pdf: ProviderErrorKind | null; service: ProviderErrorKind | null }
+  /** the reader ended (it could not start): its session asks nothing again and a retry of it would do nothing, so the
+   *  retry offered is the page loaded again (PDF-READER §11.3). A session that lives keeps its own */
+  ended?: boolean
   /** for each failure, whether the session asks again by itself (the original opened again, the run asked again at its time):
    *  no retry is offered for it (PDF-READER §8.1: an action is offered only where the system will not take it by itself) */
   selfAsks: { pdf: boolean; service: boolean }
@@ -447,8 +450,12 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const kind = kindOf(event.kind)
       const pdf = event.event === 'fetch failed'
       const failures = pdf ? { ...state.failures, pdf: kind } : { ...state.failures, service: kind }
-      const selfAsks = pdf ? { ...state.selfAsks, pdf: !!event.self } : { ...state.selfAsks, service: !!event.self }
-      return { ...withFailures(state, failures), selfAsks, phase: drawn(state) ? 'ready' : 'failed' }
+      const failed: ReaderState = { ...withFailures(state, failures), phase: drawn(state) ? 'ready' : 'failed' }
+      // (the end: nothing is asked again whatever was promised before it, so the retry is offered. A crash ended no asking:
+      // the session lives, and what it said it would ask again it still will)
+      if (event.event === 'ended') return { ...failed, ended: true, selfAsks: { pdf: false, service: false } }
+      if (event.event === 'crashed') return failed
+      return { ...failed, selfAsks: { ...state.selfAsks, [pdf ? 'pdf' : 'service']: !!event.self } }
     }
     case 'preparing': {
       const preparing = { progress: event.progress }
@@ -800,10 +807,10 @@ export function createController({
     setPrefs: (patch) => later((s) => s.setPrefs(patch)),
     goToHeading: (id, o) => later((s) => s.goToUnit(id, o)),
     lead: (side) => later((s) => s.lead(side)),
-    // a session that could not open is retried as the page first was: loaded again (PDF-READER §11.3)
+    // a session that could not open, or whose reader ended, is retried as the page first was: loaded again (PDF-READER §11.3)
     retry: () =>
       void session?.then(
-        (s) => s.retry(),
+        (s) => (state.ended ? location.reload() : s.retry()),
         () => location.reload(),
       ),
     pinch: (side, factor, origin) => {
