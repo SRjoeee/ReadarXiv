@@ -5,14 +5,17 @@
 // member's first line from the name's start, its label the name and the joint, drawn anew (its label group off), the name's
 // text off with it. A threshold to pass, not a rule that every name is led (docs/PDF-READER.md §18.130): the name, its
 // counter, the joint and the member's first object stand once each in TeX's order, and the word is drawn only where what TeX
-// set before that object is known to be the pair's and every piece of it can be drawn as TeX set it, in its colour and at
-// its size. Else (a name whose part states no text of its own or a mark it states no tail for, a label that is no whole
-// joint or that the add-on keeps with the member's text, ink that stays between the two, a mark at a size or in a colour the
-// lead cannot draw it in, a piece no served face gives: lay/entry.ts) or where the name has no word of the target's, the
-// name stays the original's and with it all TeX set before the member's text, the member's own label as it stands; the
-// member is set after it, its first line pinned by the name's ink and its room beside it stopped at the name. Keeping the
-// name never leaves a member the original's that is laid without it, but one whose label the add-on keeps in its text's
-// group (lay/entry.ts).
+// set before that object is known to be the pair's and every piece of it can be drawn as TeX set it: in its colour, the glue
+// TeX's, and the prefix whole at one size, the member's (a mark at the name's size changes size with the word, one at the
+// member's keeps its size, one at any other keeps the name). Else (a name whose part states no text of its own or a mark it
+// states no tail for, a label that is no whole joint or that the add-on keeps with the member's text, ink that stays between
+// the two, a mark at a size or in a colour the lead cannot draw it in, a piece no served face gives: lay/entry.ts) or where
+// the name has no word of the target's, the name stays the original's and with it all TeX set before the member's text, the
+// member's own label as it stands (never its laying's to take: lay/entry.ts' relabels); the member is set after it, its
+// first line pinned by the name's ink and its room beside it stopped at the name, a heading of several lines on its first
+// line after its number. Keeping the name leaves its member the original's with it where the member's laying could not leave
+// its label where it stands: a label the add-on keeps in its text's group, and one on a line of a member set centred or
+// flush right (lay/entry.ts).
 import type { Placed } from '@readarxiv/format'
 import type { TStyle } from '../breaker/tokens.ts'
 import { type PaperReading, partsHold, tstyleOf } from './read.ts'
@@ -30,8 +33,9 @@ type Label = NonNullable<Placed['label']>
 
 /** the text of the member's own label where it is the joint TeX set between the name (its first line `l`) and the member's
  *  text (its first line `f`), null where it is not: the name then stays the original's and the label as it stands (taken for
- *  none, its group went off with nothing drawn for it). The joint is on the name's line (its page and baseline; the member's
- *  first line where the part states its line, no line of its own, no raised mark); whole, its parts its every glyph
+ *  none, its group went off with nothing drawn for it). The joint is on the name's line (its page, its box's baseline the
+ *  name's within half a point: the box's, not each part's; the member's first line where the part states its line, no
+ *  alignment of its own, no label of the kind `mark`); whole, its parts its every glyph
  *  (partsHold: "(1)", whose parts are `1` and `)`, is not) set end to end in their order on that page, as they are drawn (a
  *  part more than a carry's 0.05 pt after the one before it, the space of "Lemma 2:" or of "A :", is not: no part states
  *  that space; the lab's 244 pairs of parts stand -1.10 to 0.04 pt apart); and between the two: its box from the name's end
