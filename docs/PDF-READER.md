@@ -13087,7 +13087,7 @@ is, where the name kept would have given it its line (the known limits below).
 - **The member's label after a name kept** (`lay/entry.ts`, `Reading.relabels`). It stays the original's in its own
   group, where it stands: the member's reading does not draw it anew, as it does a label no name is bound before, and its
   laying does not take it. Whether a label is its member's laying's to take is decided once, by the entry (a label, not
-  one the add-on keeps with its text, no name kept before it), and the reading and the adapter both follow it; the adapter
+  one the add-on keeps with its text, no name bound before it), and the reading and the adapter both follow it; the adapter
   read it again without the name and took a label the entry had left. Drawn anew it stood apart from the name: after ink
   that stays between the two, or short of a glyph its parts do not name. A member TeX set from its start (justified, flush
   left) is laid after its label where the label stands. A heading of several lines so set keeps its number there too, on
@@ -13100,19 +13100,19 @@ is, where the name kept would have given it its line (the known limits below).
   moved from 100 to 175 on a centred line; 2608.13497v1 p24's "B." 15.61 pt off "APPENDIX" under a short Chinese
   translation once the word's face is taken away). Such a member, its label on one of its lines, stays the original's
   whole with the name: the name, the label and the text where TeX set them. A label on a row of its own (`Label.align` and
-  no `line`, one test the entry and the adapter share) is carried by no laying, and its member is laid; one that states a
-  line and an alignment both is on its line to both. The cost is a line untranslated where its translation was drawn with
-  its label carried: French's word for "Figure" and for "Table" is the original's, so a name bound before a centred caption
-  whose label stands on its line ("Figure" then "1:") keeps the caption the original's whole in French, where German lays
-  it. None of the lab's 1,818 pairs is one in zh, ja, ko, de or ru: of its 149 members set centred (none flush right, each
-  an appendix's heading) 146 have a label, on a line of theirs, and each of them is led; its 10 headings of several lines
-  set from their start with a label on their line are led too; its bound "Table"s are 3 captions, justified; and no
-  reader's toggle leaves a bound name of the lab's, each under no toggle with its member.
+  no `line`, one test the entry and the adapter share) is carried by no laying, and its member is laid where its own text
+  can be; one that states a line and an alignment both is on its line to both. The cost is a line untranslated where its
+  translation was drawn with its label carried: French's word for "Figure" and for "Table" is the original's, so a name
+  bound before a centred caption whose label stands on its line ("Figure" then "1:") keeps the caption the original's
+  whole in French, where German lays it. None of the lab's 1,818 pairs is one in zh, ja, ko, de or ru: of its 149 members
+  set centred (none flush right, each an appendix's heading) 146 have a label, on a line of theirs, and each of them is
+  led; its 10 headings of several lines set from their start with a label on their line are led too; its bound "Table"s
+  are 3 captions, justified; and no reader's toggle leaves a bound name of the lab's, each under no toggle with its member.
 - **A label the add-on keeps with the member's text** (`Placed.fixed` 4, `lay/entry.ts`): the name kept, the member stays
   the original's whole, since its label would go off with its text. With the member whose label would be carried, the two
   cases in which keeping a name leaves its member not laid; none in the lab's bundles. Such a label is not its laying's to
-  take with no name before it either: a heading of several lines whose number the add-on keeps is laid on its first line
-  after the number, as above, where its translation went to its last lines and left the number alone (none of the lab's
+  take with no name bound before it either: a heading of several lines whose number the add-on keeps is laid on its first
+  line after the number, as above, where its translation went to its last lines and left the number alone (none of the lab's
   headings has such a label). A member stays the original's for
   reasons of its own as any member does (its row not in or refused, a character of its own text that no face serves, no
   size that fits, a face awaited).
