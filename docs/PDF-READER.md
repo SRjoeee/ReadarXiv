@@ -1769,9 +1769,9 @@ are made inside it, so the panes are made in the kit's own turn and the original
 open is PDF.js's, done when it is). The commands given before the panes are given to them in the order given, from one
 queue: a command given while any waits goes behind it, whoever gives it, so one given while the panes are made, or in a pane's
 callback while those held are given, comes after them (each had come first: a third zoom given there was applied before the
-two held), and none is given to a reader closed since. Those held before the panes are made wait on `ready` once, however
-many; one held once they are asks again, so the commands held after one that threw as it was given are given with the next.
-One given while the last held is being given finds none held and is given at once, inside it.
+two held), and none is given to a reader closed since. Those held wait on `ready` once, however many (each had a wait of its
+own); one that throws as it is given leaves those after it to a wait of their own, given then, as they were before. One
+given while the last held is being given finds none held and is given at once, inside it.
 
 A close lets the objects' reads go with the rest (the head, the parts, the units, the rows' objects: `session/client.ts`
 `objectStore`, under the reader's signal): one under way is not asked once more after its bound, and a head answered after the
