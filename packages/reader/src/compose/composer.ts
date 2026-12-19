@@ -10,8 +10,8 @@
 //   page that is not laid keeps its groups on and stays arXiv's. It is drawn beside the page shown and swapped in once drawn, in
 //   one task (the stack's swap), with its size and the pane's scroll unchanged; its crops drawn again after a zoom.
 // - **Laying, one page at a time.** The near pages are laid the page in the middle of the view first (then the pages after it
-//   at an equal distance); from a page's commit until it is in place no other page is laid, HOLD_MS at most, so that the page
-//   the reader waits on is shown first. A page commits when nothing it waits for is missing: its rows,
+//   at an equal distance); from a page's commit until it is in place no other page is laid, HOLD_MS at most and while it stays
+//   near, so that the page the reader waits on is shown first. A page commits when nothing it waits for is missing: its rows,
 //   or its faces (asked in one wave for the near pages, the middle page first, each page laid again once its own are in; a page
 //   still waiting for rows asks meanwhile those of the rows it has). The page in the middle of the view waiting for its faces
 //   asks them at once and holds the next lay as its commit would, and is laid once they are in, before another page's hold. A page laid remembers every row its lay read and what it
@@ -21,8 +21,9 @@
 //   later by another or by a retry; the paper's own names, read and waited for by no page; a run's restated sentences).
 // - **What stays the original's.** A page with no part (no layout), a page laid with nothing hidden, a page whose part or lay
 //   or drawing failed (asked again on a zoom, coming near or the next scroll), a page whose drawing is not in place PAGE_MS after
-//   its commit (one warning; asked again on the next scroll), and a member whose groups the composed document does not hold.
-//   The panes are told (`settle`), so that such a page is drawn by its own page view, its text layer and links its own.
+//   its commit or its return near (one warning; asked again on the next scroll), and a member whose groups the composed
+//   document does not hold. The panes are told (`settle`), so that such a page is drawn by its own page view, its text layer
+//   and links its own.
 // - **Another target, the toggles, again** (a generation): every page laid again from the same parts and the same composed
 //   document; a near laid page keeps its drawing (the target before's) until the new one's commits, muted meanwhile (nothing of
 //   it lit or hit); one the new generation lays with nothing, or fails, the original's; the drawings kept off the view, the
@@ -1181,9 +1182,19 @@ export function createComposer(o: ComposerOptions): Composer {
         // (a page laid whose text needs a slice lost for now, near again: that slice asked again while it stays near)
         const c = commits.get(n)
         if (c?.gen === gen) healFor(n, c.lost)
+        // (near again and not in place: its stall clock runs from now)
+        if (c?.gen === gen && !c.shown && !rec(n).clock) rec(n).clock = clock.later(() => stalled(n, c), PAGE_MS)
       } else {
         queue.delete(n)
         marks.unmark(n)
+        // (a commit gone far before it is in place: its drawing went with its nearness (stack.ts goFar), and the hold and the
+        // stall clock are the reader's wait for a page near the view; neither stays for it)
+        const c = commits.get(n)
+        if (c && !c.shown) {
+          clock.clear(rec(n).clock)
+          rec(n).clock = 0
+          if (holding?.n === n && !holding.faces) letHoldGo()
+        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo()

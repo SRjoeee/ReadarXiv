@@ -2562,6 +2562,17 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
     once it is. Replayed on the same recorded visits (six papers, a returning reader on a 40 ms link, two repetitions, staging's
     engine with and without the hold): page 1 in place a median 68 ms sooner at 1x CPU (19 to 170 ms by paper) and 163 ms at 4x
     (48 to 511); page 2, which had been laid in the frames page 1's copy left free, a median 15 ms later at 1x and 224 ms at 4x.
+    The hold and the stall clock are a wait for a page near the view: a commit that goes far before it is in place holds
+    neither (the composer, on the stack's `near`), its drawing gone with its nearness (`stack.ts` `goFar`); its stall clock
+    runs again from its return if it comes back near still not in place. They had stayed: the next page waited the whole 2 s,
+    and the far page was counted a stall 30 s later and laid again. On 1706.03762v7 at a phone's text fit, 1x CPU: a scroll
+    in the task a figure page commits put the first translated page in place a median 2,050 ms after it, now 85 to 89 ms
+    (P90 2,054 to 2,056, now 103; DevTools' Fast 4G and 40 Mbit/s, 20 runs each); a jump 600 ms after the translation was
+    shown left page 3 being drawn on Fast 4G every time, the jump's first translated page a median 1,820 ms after it, now
+    1,087; a scroll 0 to 900 ms after a jump at 40 Mbit/s caught a page being drawn 14 times of 30 (the first translated page
+    after the scroll at P90 1,982 ms, now 435). On a page of text the window is a few milliseconds at 1x. The 2 s, run out
+    under two fingers, had drawn a page in the middle of a pinch (the harness's pinch reading at 4x and 6x on CI, four runs
+    of December 2026).
   - **Failures.** A group the document does not hold: the unit is the original's. A render that throws: the page shows the
     original (`shownOriginal`) and is asked again on the next scroll or zoom.
 - **The highlight's data** (§17.8), made for the pointer alone: on its first want of a page (which comes only with the highlight
