@@ -1691,9 +1691,10 @@ that the reasons are the popup's. The exact shapes are the plan's to fix; the bo
 
 `retry()` on a reader whose session could not open loads the page again, as it first was: there is no session to resume.
 So it does on a reader that ended (§11.5: it could not start, and closed itself), which the chrome knows by an event of its
-own, `ended`, never by guessing from a crash. The end takes back the card's marks of what the session asks again by itself,
-the original's and the service's (`reduce`, `selfAsks`): nothing is asked again after it, so the card has its button whatever
-the session told before, the original lost to the network and asked again, or a crash of its own while it was. A crash of a
+own, `ended`, never by guessing from a crash. The end fails the chrome (`phase: 'failed'`) whatever the layer laid before it,
+since none of its pages is left to read, and takes back the card's marks of what the session asks again by itself, the
+original's and the service's (`reduce`, `selfAsks`): nothing is asked again after it, so the card has its button whatever the
+session told before, pages laid, the original lost to the network and asked again, or a crash of its own while it was. A crash of a
 session that lives (a throw of its step or of a handler) ends nothing and changes none of those marks: the session goes on
 asking as it said, its card shows no button while it does, and its Retry is the session's own retry. The extension tells the
 end (`crashTold`: `ended` where the reader's state first says so, whether or not a crash was told before it, else a crash
@@ -1738,12 +1739,22 @@ failure), what it watches, whether the chrome may hold the original, what goes a
 
 A reader that cannot start ends there (`reader.ts` `cannotStart`). It cannot start where PDF.js is not loaded (`pdfjs/kit.ts`
 `loadKit` refused: its library or its viewer not served, the network, a 5xx, a blocker), where its panes are not made (a throw
-while its sheets and panes are made, once the kit is in), and where the original's worker fails before its first message (its
-script not served or cut off, a throw as it starts, a throw of its constructor). PDF.js's three files are loaded apart, and
-the worker's is the largest; given a port of the reader's, PDF.js neither hears that worker's failure nor ends its wait for the
-document, which stayed opening for ever while the session went on asking and, on the extension, translating. The worker's
-first message is PDF.js's `ready`: an error after it is a running worker's and ends nothing, and neither does a late error of a
-worker its role has let go. Ended, the reader closes itself as its host's close would: from then on no object is read, no
+while its sheets and panes are made, once the kit is in), and where the original's worker fails before any of the original's
+workers has sent its first message (its script not served or cut off, a throw as it starts, a throw of its constructor).
+PDF.js's three files are loaded apart, and the worker's is the largest; given a port of the reader's, PDF.js neither hears that
+worker's failure nor ends its wait for the document, which stayed opening for ever while the session went on asking and, on
+the extension, translating. A worker's first message is PDF.js's `ready`: an error after it is a running worker's and ends
+nothing, and neither does a late error of a worker its role has let go.
+
+Once one of the original's workers has spoken, the reader has started (`Kit.started`), and a worker of the original made again
+after it (a newer head that names another file, `session/machine.ts` `head`; a second mismatch that reads the file as served; a
+retry) failing before its own first message, or a throw of its making, is the original's failure, never the end: the kit ends
+that worker before it tells the reader (`lost`), the wait for its document is ended (PDF.js would wait for ever), and the
+original fails as the network fails it (`original.failed`, `network`), read again a second on, on a new worker. So the pages
+read come back once a worker starts, and failures in a row hold no worker: each is ended before the next is made. Before, such
+a session was closed as a start that failed, the website left with its toolbar over nothing, the extension's session lost.
+
+Ended, the reader closes itself as its host's close would: from then on no object is read, no
 translation called for and nothing asked again later, whatever our server answers and however long its host keeps it, and its
 state says so, `ended` with `crashed` (the website reads the crash, the extension the end, §11.3). Those listening then are told
 once, each by a reaction of its own once what waits on the kit (`ready`) has come, after the close and the mark: what a listener
@@ -1754,31 +1765,47 @@ The kit is asked once: asking again is the host's, by loading the page again (th
 extension's card, §11.3).
 
 A kit that comes is handed on as it always was: the refusal is taken by the `then` that makes the panes, and a throw while they
-are made inside it, so the panes are made in the kit's own turn and the original's document comes the turn after. The
-commands given before the panes are given to them in the order given, from one queue: a command given while any waits goes
-behind it, whoever gives it, so one given while the panes are made, or in a pane's callback while those held are given, comes
-after them (each had come first: a third zoom given there was applied before the two held), and none is given to a reader
-closed since.
+are made inside it, so the panes are made in the kit's own turn and the original's document is asked for the turn after (its
+open is PDF.js's, done when it is). The commands given before the panes are given to them in the order given, from one
+queue: a command given while any waits goes behind it, whoever gives it, so one given while the panes are made, or in a pane's
+callback while those held are given, comes after them (each had come first: a third zoom given there was applied before the
+two held), and none is given to a reader closed since. Those held before the panes are made wait on `ready` once, however
+many; one held once they are asks again, so the commands held after one that threw as it was given are given with the next.
+One given while the last held is being given finds none held and is given at once, inside it.
 
 A close lets the objects' reads go with the rest (the head, the parts, the units, the rows' objects: `session/client.ts`
 `objectStore`, under the reader's signal): one under way is not asked once more after its bound, and a head answered after the
 close is not taken, its first page's part not asked, with the panes made or not. Rows of our server's run read across a close
 are not taken when they come, and a read the close ended is no read that failed: no next document is waited for, on a signal
 already aborted and a session that tells no more. Before, a close left such a read to its 30 s and its one more ask, a head
-that came late had its first page's part read, and rows that came late were counted in a state no one was told of. The
-state, once read after a close, stays as read.
+that came late had its first page's part read, and rows that came late were counted in a state no one was told of, the new
+target's when the target had changed while the old one's were read.
 
-Measured on 2026-12-20 (`packages/reader/tests/reader-cannot-start.test.ts`; the harness in Chromium, WebKit and Firefox, the
-extension's host with its rows made here): either build's viewer answered 503, and the original's worker script answered 503
-or cut off, end the reader, told once, nothing asked or translated since, through the session's gate and 125 s; the worker
-served whole and throwing 180 ms after it started leaves the original open and its 15 units translated.
+A state a host has read stays as read once the reader is closed, the sync's availability with it, which the panes' release
+turns off. A state first read after the close is what the reader holds then: nothing that came after the close is in it (a
+head, rows), but it is not the one at the close, since the sync reads unavailable once the panes are let go.
 
-What the end and the close do not hold (each measured, none met by the two hosts in their ordinary use today):
+Measured on 2026-12-20 (`packages/reader/tests/reader-cannot-start.test.ts`; the harness in Chromium, WebKit and Firefox):
+either build's viewer answered 503 ends the reader, told once, nothing asked since (the website's host, watched 2 s past the
+end); the original's first worker script answered 503 or cut off ends it, told once, nothing asked or translated since (the
+extension's host with its rows made here, 125 s on its clock); that worker served whole and throwing 180 ms after it started
+leaves the original open and its 15 units translated. Two pages laid, a newer head over another file: the new worker answered
+503 or its making throwing, once on both hosts or four times in a row on the extension's, the original is read again and both
+pages laid again, never the end, no failed worker held as the next is made; the second mismatch's file read as served on a
+third worker answered 503 (the website's host): read again as served, its two pages, never the end.
+
+What the end and the close do not hold (each measured):
 
 - **What was under way before a late failure stays done.** A worker answered 503 once the session's gate had opened came after
   the head, the units and a translation of 15 units were asked (measured 2026-12-19); nothing more is asked from the end on.
-- **A worker that never answers and never fails** is waited on, as before; so is the composed document's worker failing
-  before its first message (the translation's pages are then not drawn, the original read): neither ends the reader.
+- **A worker that never answers and never fails** is waited on, as before, the first or one made again; so is the composed
+  document's worker failing before its first message (the translation's pages are then not drawn, the original read):
+  neither ends the reader.
+- **A start failed is the first worker's alone while none has spoken.** A worker of the original made again before the first
+  one's `ready` (a head read first that names another file) failing before its own first message ends the reader as a start
+  that failed.
+- **A state first read after the close** is not the one at the close: its sync's availability is the panes' after their
+  release.
 - **The kit is not asked again on the same page.** A browser asked again for a module whose address failed does not fetch it
   again (measured in Chromium, 2026-12-19), so the Retry loads the page.
 - **The root is the host's again once the cleanup is done, not at the telling.** What the reader put in its root is taken
