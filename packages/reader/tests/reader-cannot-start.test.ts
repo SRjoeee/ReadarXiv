@@ -286,7 +286,7 @@ async function unheard(s: Server, translate?: Host['translate']) {
   return { r, root }
 }
 /** that reader, its hosts listening: one that, told of the end, gives a command and throws (`first`), and one after it, which
- *  keeps each telling: whether the state said the reader had ended */
+ *  keeps each telling: whether the state said the reader had ended, and what it was called with (`args`: nothing, by contract) */
 async function open(s: Server, translate?: Host['translate']) {
   const { r, root } = await unheard(s, translate)
   const first = vi.fn()
@@ -297,8 +297,12 @@ async function open(s: Server, translate?: Host['translate']) {
     throw Error('a host')
   })
   const told: boolean[] = []
-  r.subscribe(() => void told.push(!!r.state().ended))
-  return { root, r, first, told }
+  const args: unknown[][] = []
+  r.subscribe((...a: unknown[]) => {
+    told.push(!!r.state().ended)
+    args.push(a)
+  })
+  return { root, r, first, told, args }
 }
 /** a translate that keeps the ids of the units it is handed and translates none */
 const translator = () => {
@@ -322,7 +326,7 @@ it.each(['early', 'late', 'sheets', 'panes', 'worker', 'constructor', 'closed'] 
     if (stage === 'sheets' || stage === 'panes') throws = stage
     if (stage === 'constructor') refusedWorker = 'axt-original'
     opens = stage !== 'worker'
-    const { r, root, first, told } = await open(s, translate)
+    const { r, root, first, told, args } = await open(s, translate)
     await tick(stage === 'late' ? 2000 : 10)
     expect(head.signals).toHaveLength(stage === 'late' ? 1 : 0)
     if (stage === 'closed') r.close()
@@ -334,6 +338,7 @@ it.each(['early', 'late', 'sheets', 'panes', 'worker', 'constructor', 'closed'] 
     await tick(60_000)
     const ends = stage === 'closed' ? 0 : 1
     expect([first.mock.calls.length, told.filter((x) => x).length, told.at(-1) === true]).toEqual([ends, ends, !!ends])
+    expect(args.filter((a) => a.length)).toEqual([])
     expect([r.state().crashed, !!r.state().ended]).toEqual([!!ends, !!ends])
     expect(s.paths.slice(asked)).toEqual([])
     if (stage === 'late') expect(head.signals.map((x) => x?.aborted)).toEqual([true])
