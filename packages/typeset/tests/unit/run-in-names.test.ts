@@ -547,6 +547,13 @@ describe('a run-in name kept before a member set centred or flush right, its lab
     expect(seen(page)).toMatchObject({ ...KEPT, first: 'ein Satz ' })
     expect(itemsOf(page)[0]!.x).toBe(185)
   })
+  it('leaves the pair the original’s whole where its label states a line of the member’s and an alignment both', () => {
+    // (on the member's first line by its `line`, as the adapter reads it: one test of a row of its own for both)
+    const pt = part(proof(), one({ align: 'c', label: { ...stop, align: 'l' } }))
+    const page = lay(pt)
+    expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['name', 0], all: '' })
+    expect(shown(pt, page, '.', null)).toBe(1)
+  })
   it('leaves a member set centred the original’s too where its label and its text share one switch', () => {
     const pt = part(proof(), one({ align: 'c', label: stop, fixed: 4 }))
     const page = lay(pt)
@@ -566,6 +573,75 @@ describe('a run-in name kept before a member set centred or flush right, its lab
     expect([b.state, b.off]).toEqual(body1)
     expect(b.lines[0]![3].map((it) => (isCrop(it) ? `[${it.piece}]` : it.s)).join('')).toBe(first)
     expect(b.lines[0]![3][0]!.x).toBe(x)
+  })
+})
+
+describe('a run-in name kept before a heading of two lines set from its start, its number on the name’s line', () => {
+  // (a heading its translation sets in fewer lines goes onto the original's last ones (X.lastLines), its number with it as
+  // its first line's crop where the number is the heading's own to move (X.numbered). After a name kept it is not: the name
+  // and the number stand where TeX set them, every group on. Laid anew after the name kept, the heading's own laying cut the
+  // number out of the original's and set it on its last line, 17.93 pt under the name it stood after on 2608.02661v1 p25
+  // ("Appendix B", the word's face lost). The heading is laid on its first line after them, its text where it stood)
+  const appendix = (o: Partial<Placed> = {}): Placed =>
+    proof({
+      text: { name: 'appendix' },
+      plain: 'Appendix',
+      style: upright,
+      lines: [line(72, 110)],
+      room: { below: 12, next: 20, side: [72, 114] },
+      ...o,
+    })
+  /** "B" from 114 to 120 on the name's baseline, the heading's own number */
+  const B: Label = { kind: 'number', ink: ink(114, 120), style: upright, num: ['B', ink(114, 120)], line: 0 }
+  /** two lines, both from 128: TeX's hang after the number */
+  const heading = (align: Placed['align'], o: Partial<Placed> = {}): Placed =>
+    body({ kind: 'heading', align, label: B, lines: [line(128, 300), line(128, 220, 688)], ...o })
+  const noH = metrics({ ready: (_f, t) => (t.includes('h') ? 'never' : true), holds: (_f, t) => !t.includes('h') })
+  const cropsOf = (page: Page) => itemsOf(page).filter((it) => isCrop(it) && it.piece === 'label')
+  for (const align of ['j', 'l'] as const)
+    it.each<[string, string, Placed, Placed, Metrics?]>([
+      ['a word no face draws', 'served', appendix(), heading(align), noH],
+      ['a name whose part states no text', 'name', appendix({ plain: undefined }), heading(align)],
+      [
+        'a heading whose style states no size above zero',
+        'name',
+        appendix(),
+        heading(align, { style: { ...upright, size: 0 } }),
+      ],
+    ])(`keeps the number where TeX set it and lays the heading set ${align} on its first line: %s`, (...w) => {
+      const [, state, name, led, m] = w
+      const pt = part(name, led)
+      const page = lay(pt, SENTENCE, de, m)
+      expect(page.wait).toEqual({ rows: [], faces: [] })
+      expect(seen(page)).toMatchObject({ name: [state, 0], body: ['laid', 1], x0: 128, first: 'ein Satz ' })
+      expect(laidOf(page, 1).lines.map((l) => l[0])).toEqual([700])
+      expect(cropsOf(page)).toEqual([])
+      expect(shown(pt, page, 'B', 'ein')).toBe(1)
+    })
+  it('leads a heading the name is drawn with: its number the joint, on the heading’s last line, as before', () => {
+    const page = lay(part(appendix(), heading('j')))
+    expect(seen(page)).toMatchObject({ name: ['laid', 1], body: ['laid', 5], first: 'AnhangBein Satz ' })
+    expect(laidOf(page, 1).lines.map((l) => l[0])).toEqual([688])
+  })
+  it('sets the number with the heading on its last line where no name is bound before it, as before', () => {
+    const alone = heading('j')
+    const page = layPage({ ...part(appendix(), alone), flows: [[alone]] }, rowsOf(SENTENCE), de, metrics())
+    const b = laidOf(page, 1)
+    expect([b.state, b.off]).toEqual(['laid', 5])
+    expect(b.lines.map((l) => [l[0], l[3].map((it) => (isCrop(it) ? `[${it.piece}]` : it.s)).join('')])).toEqual([
+      [688, '[label]ein Satz '],
+    ])
+  })
+  it('lays a heading after the name kept where its number stands on a row of its own, as before', () => {
+    // (no joint on the name's line: the name kept, Label.align)
+    const page = lay(part(appendix(), heading('j', { label: { ...B, line: undefined, align: 'l' } })))
+    expect(seen(page)).toMatchObject({ name: ['name', 0], body: ['laid', 1], first: 'ein Satz ' })
+    expect(cropsOf(page)).toEqual([])
+  })
+  it('lays a heading of one line after the name kept, its number where TeX set it, as before', () => {
+    const page = lay(part(appendix(), heading('j', { lines: [line(128, 300)] })), SENTENCE, de, noH)
+    expect(seen(page)).toMatchObject({ name: ['served', 0], body: ['laid', 1], x0: 128, first: 'ein Satz ' })
+    expect(cropsOf(page)).toEqual([])
   })
 })
 
