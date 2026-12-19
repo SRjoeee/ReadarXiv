@@ -581,7 +581,8 @@ describe('a run-in name kept before a heading of two lines set from its start, i
   // its first line's crop where the number is the heading's own to move (X.numbered). After a name kept it is not: the name
   // and the number stand where TeX set them, every group on. Laid anew after the name kept, the heading's own laying cut the
   // number out of the original's and set it on its last line, 17.93 pt under the name it stood after on 2608.02661v1 p25
-  // ("Appendix B", the word's face lost). The heading is laid on its first line after them, its text where it stood)
+  // ("Appendix B", where a probe took the word's face away). The heading is laid on its first line after them, its text
+  // where it stood)
   const appendix = (o: Partial<Placed> = {}): Placed =>
     proof({
       text: { name: 'appendix' },

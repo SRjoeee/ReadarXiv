@@ -73,6 +73,7 @@ const input = (m: Placed): AdaptInput => ({
   reading: {
     tokens: [{ s: 'wort', face: 'serif', w100: 200 }] as never,
     labelDrawn: null,
+    relabels: !!m.label && !((m.fixed ?? 0) & 4),
     lead: false,
     cjkSize: undefined,
     referenced: new Set(),

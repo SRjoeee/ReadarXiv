@@ -218,7 +218,14 @@ describe('lay/adapt: a label drawn anew, hung beside its text only where TeX hun
     patterns: {},
     rulesOf: () => undefined,
     lineskip: [1, 0],
-    reading: { tokens: [], labelDrawn: 'Abbildung 1.', lead: false, cjkSize: undefined, referenced: new Set() },
+    reading: {
+      tokens: [],
+      labelDrawn: 'Abbildung 1.',
+      relabels: !!m.label && !((m.fixed ?? 0) & 4),
+      lead: false,
+      cjkSize: undefined,
+      referenced: new Set(),
+    },
   })
   const firstBlock = (m: Placed) => {
     const got = adapt(input(m))

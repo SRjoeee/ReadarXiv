@@ -132,7 +132,6 @@ type DecorAfterInput = {
   label: DecorLabel | null | undefined
   firstX0: number | undefined
   s: number
-  relabels: boolean
   lead: boolean
   labelHides: boolean
   /** the unit's first rectangle as the reading had it, before the label moved it (its page) */
@@ -178,11 +177,13 @@ export function decorAfter(blocks: DecorBlock[], i: DecorAfterInput): DecorAfter
       )
   }
   const heading = i.kind === 'heading' && !i.title && !i.front
+  // (a heading of one block on several lines, its number before its first line: never on its last lines without the number,
+  // which goes with them where it is the heading's own to take (the adapter's crop, X.numbered) and else stays, the heading
+  // on its first line after it)
   const numbered =
     heading &&
     !carried &&
     !i.lead &&
-    i.relabels &&
     blocks.length === 1 &&
     originalLines(b0!) > 1 &&
     !!label?.chars?.length &&
