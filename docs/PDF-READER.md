@@ -2565,14 +2565,19 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
     The hold and the stall clock are a wait for a page near the view: a commit that goes far before it is in place holds
     neither (the composer, on the stack's `near`), its drawing gone with its nearness (`stack.ts` `goFar`); its stall clock
     runs again from its return if it comes back near still not in place. They had stayed: the next page waited the whole 2 s,
-    and the far page was counted a stall 30 s later and laid again. On 1706.03762v7 at a phone's text fit, 1x CPU: a scroll
-    in the task a figure page commits put the first translated page in place a median 2,050 ms after it, now 85 to 89 ms
-    (P90 2,054 to 2,056, now 103; DevTools' Fast 4G and 40 Mbit/s, 20 runs each); a jump 600 ms after the translation was
-    shown left page 3 being drawn on Fast 4G every time, the jump's first translated page a median 1,820 ms after it, now
-    1,087; a scroll 0 to 900 ms after a jump at 40 Mbit/s caught a page being drawn 14 times of 30 (the first translated page
-    after the scroll at P90 1,982 ms, now 435). On a page of text the window is a few milliseconds at 1x. The 2 s, run out
-    under two fingers, had drawn a page in the middle of a pinch (the harness's pinch reading at 4x and 6x on CI, four runs
-    of December 2026).
+    and the far page was counted a stall 30 s later and laid again. The hold goes at once, and the next lay is picked a
+    microtask later (as `askLay` asks the pump), once the stack has told the whole move: it tells a jump's nearness page by
+    page, and a pick made as the first page went far took a page of the old view the same jump was about to send far and
+    waited on its part, the page the reader came to queued behind it (a part of that old page held back 4.7 s kept the page
+    jumped to waiting 4.7 s). The drawing of a muted commit put in place lets no wait for faces go: that wait is for its
+    page's next lay. What the reader sees, on 1706.03762v7 at a phone's text fit, 1x CPU, nothing injected: a jump to page 7
+    600 ms after the translation was shown, page 7's translation standing in view a median 1,860 ms after the jump, now 81
+    (P90 1,866, now 105; Fast 4G, 10 runs an arm, a page being drawn at the jump in every run); at 40 Mbit/s nothing was
+    being drawn at the jump and both stand at 77 to 78 ms. The near pages are ready sooner too (the first translated page
+    near the view, in view or not): a scroll in the task a figure page commits put it in place a median 2,050 ms after the
+    scroll, now 85 to 89 (Fast 4G and 40 Mbit/s, 20 runs each). On a page of text the window is a few milliseconds at 1x.
+    The lab's reproduction of the harness's pinch reading drawing a page in the middle of a pinch matches the symptom of its
+    four red runs on CI at 4x and 6x in December 2026; those runs left no trace, so they cannot be attributed one by one.
   - **Failures.** A group the document does not hold: the unit is the original's. A render that throws: the page shows the
     original (`shownOriginal`) and is asked again on the next scroll or zoom.
 - **The highlight's data** (§17.8), made for the pointer alone: on its first want of a page (which comes only with the highlight

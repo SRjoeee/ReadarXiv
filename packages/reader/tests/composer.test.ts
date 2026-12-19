@@ -527,6 +527,108 @@ describe('a commit gone far before it is in place (its drawing gone with its nea
     expect(w.composer.probe()).toMatchObject({ stalls: 0 })
     expect(w.warns).toEqual([])
   })
+  // (the stack moves the view's pages first and then tells each page's nearness, one page at a time, in the pages' order
+  // (stack.ts): the next lay is picked once the whole jump is told, not from the pages the jump is still sending far)
+  it('a jump away from a page holding the lay, the next page of the old view slow to read: the page the reader came to is laid at once, the old one never', async () => {
+    const w = world()
+    const read = w.layer.part
+    let release = () => {}
+    const late = new Promise<void>((go) => {
+      release = go
+    })
+    w.layer.part = async (n) => {
+      if (n === 3) await late
+      return read(n)
+    }
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    expect(w.composer.laid(2)).not.toBeNull()
+    w.stack.centre = () => 4
+    w.stack.setNear([4, 5])
+    await settle()
+    expect(w.composer.laid(4)).not.toBeNull()
+    release()
+    await settle()
+    w.clock.advance(HOLD_MS)
+    await settle()
+    expect(w.composer.laid(3)).toBeNull()
+  })
+  it('a jump away from a page holding the lay, the next page of the old view read already: no page gone far is laid', async () => {
+    const w = world()
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    w.stack.centre = () => 4
+    w.stack.setNear([4, 5])
+    await settle()
+    expect(w.composer.laid(4)).not.toBeNull()
+    w.stack.put(4)
+    await settle()
+    w.clock.advance(HOLD_MS)
+    await settle()
+    expect(w.composer.laid(1)).toBeNull()
+    expect(w.composer.laid(3)).toBeNull()
+  })
+  it('a page not holding the lay gone far: the page holding it holds it still, and the far one is never stalled', async () => {
+    const w = world()
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    // (page 2's hold run out: page 3 laid, holding the lay; page 2 committed, not in place)
+    w.clock.advance(HOLD_MS)
+    await settle()
+    expect(w.composer.laid(3)).not.toBeNull()
+    w.stack.setNear([3, 4])
+    await settle()
+    expect(w.composer.laid(4)).toBeNull()
+    w.stack.put(3)
+    await settle()
+    expect(w.composer.laid(4)).not.toBeNull()
+    w.stack.put(4)
+    w.clock.advance(PAGE_MS * 2)
+    await settle()
+    expect(w.composer.laid(2)).not.toBeNull()
+    expect(w.composer.probe()).toMatchObject({ stalls: 0, uncommits: 0 })
+    expect(w.warns).toEqual([])
+  })
+})
+
+describe("a muted commit's drawing put in place while its page waits for the faces of its next lay", () => {
+  for (const far of [false, true])
+    it(`lets no lay go before those faces are in${far ? ' (the page gone far and near again)' : ''}`, async () => {
+      const loaded = new Set<string>()
+      const faces = heldFaces(loaded)
+      const pages = new Map([
+        [2, partOf(2, [member(20, 2, 0), member(21, 2, 1, 'face:z')])],
+        [3, partOf(3, [member(30, 3, 0)])],
+      ])
+      const w = world({ pages, lay: waitingLay(loaded), faces })
+      w.stack.setNear([2])
+      const rows = rowsOf('de', ['u20', 'u30'], true)
+      open(w, rows)
+      await settle()
+      const key = w.stack.contentOf(2)?.key
+      expect(w.composer.laid(2)).not.toBeNull()
+      // (the row of page 2's second member in: its lay again needs a face not in, the commit before kept, muted)
+      rows.give(['u21'])
+      await settle()
+      expect(w.composer.muted(2)).toBe(true)
+      if (far) w.stack.setNear([])
+      w.stack.setNear([2, 3])
+      await settle()
+      if (!faces.asked.length) {
+        w.clock.advance(HOLD_MS)
+        await settle()
+      }
+      expect(faces.asked).toEqual([['z']])
+      expect(w.stack.contentOf(2)?.key).toBe(key)
+      expect(w.composer.laid(3)).toBeNull()
+      // (the muted commit's drawing put in place: page 2 waits for its faces still)
+      w.stack.put(2)
+      await settle()
+      expect(w.composer.laid(3)).toBeNull()
+    })
 })
 
 describe("the overlay's text rendering, decided once a reader (text-rendering.ts)", () => {
