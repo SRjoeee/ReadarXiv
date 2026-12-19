@@ -1,18 +1,20 @@
 // A reader that cannot start ends there (reader.ts `cannotStart`, PDF-READER §11.5): PDF.js's viewer refused, a throw while the
-// panes are made, or the original's worker lost before its first message (an error first, a throw of its constructor). Ended,
-// it asks nothing, calls for no translation and keeps no timer and no worker, whatever its host does next and however long it
-// keeps the reader; each host listening then is told once, of a state that says so (`ended`, with `crashed`), whatever another
-// listener does; a reader closed before is told nothing. A reader that starts goes on as before: its original opens and its
-// units are translated, a worker's error after its first message ending nothing. The commands given before the panes reach
-// them in the order given. A close lets the objects' reads go: a head under way is not asked again after its bound nor taken
-// when it comes, and rows that come after the close are not waited on.
+// panes are made, or the original's first worker lost before its first message (an error first, a throw of its constructor).
+// Ended, it asks nothing, calls for no translation and keeps no timer and no worker, whatever its host does next and however
+// long it keeps the reader; each host listening then is told once, of a state that says so (`ended`, with `crashed`), whatever
+// another listener does; a reader closed before is told nothing. A reader that starts goes on as before: its original opens
+// and its units are translated, a worker's error after its first message ending nothing, and an original's worker made again
+// once one has spoken failing before its own is the original's failure, read again, never the end. The commands given before
+// the panes reach them in the order given. A close lets the objects' reads go: a head under way is not asked again after its
+// bound nor taken when it comes, and rows that come after the close are not waited on; rows of a target changed from are not
+// the new one's.
 //
 // PDF.js's modules, its worker, the panes and the documents' open are stood in for; our server and arXiv's are the s1-columns
 // bundle's objects over a fetch that keeps every ask with its signal.
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { PaperDoc as Doc, Row } from '@readarxiv/format'
+import { chunkDigests, type PaperDoc as Doc, type Row, write } from '@readarxiv/format'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
@@ -25,15 +27,23 @@ class PDFWorker {
 class TextLayerBuilder {
   cancel() {}
 }
-/** a Worker of the page's: its role's name, its handlers as the kit sets them */
-class Port {
+/** a Worker of the page's: its role's name, its events (`message`, `error`) dispatched to its listeners and to its handler
+ *  properties, as a Worker's are */
+class Port extends EventTarget {
   name: string
   onerror: ((e: Event) => void) | null = null
   onmessage: ((e: MessageEvent) => void) | null = null
   constructor(_url: string, o: { name: string }) {
+    super()
     if (o.name === refusedWorker) throw new Error('no worker')
     this.name = o.name
     ports.push(this)
+  }
+  override dispatchEvent(e: Event) {
+    const heard = super.dispatchEvent(e)
+    if (e.type === 'error') this.onerror?.(e)
+    else if (e.type === 'message') this.onmessage?.(e as MessageEvent)
+    return heard
   }
   terminate() {
     terminated.push(this)
@@ -54,7 +64,12 @@ let refusedWorker = ''
 let opens = true
 let onPanes: (() => void) | null = null
 let reader: Reader | null = null
-const original = () => ports.find((p) => p.name === 'axt-original') as Port
+/** the original's workers, in the order made; the first */
+const originals = () => ports.filter((p) => p.name === 'axt-original')
+const original = () => originals()[0] as Port
+/** a worker's first message (PDF.js's `ready`), or its error before any */
+const speak = (p: Port) => p.dispatchEvent(new MessageEvent('message'))
+const fail = (p: Port) => p.dispatchEvent(new Event('error'))
 
 const fixture = join(import.meta.dirname, '../e2e/fixtures/s1-columns')
 const bundle = join(fixture, 'bundle')
@@ -77,14 +92,48 @@ const doc: Doc = paperDoc({
 })
 const rows = (JSON.parse(readFileSync(join(fixture, 'de.rows.json'), 'utf8')) as { rows: Row[] }).rows
 const HEAD = `/api/v2/o/${catalog.path}`
+/** the paper's layer made again over another file (its version's digit changed: the file reads), served as our copy by its
+ *  digest: its head, and the newer document that names it */
+const remade = (() => {
+  const file = new Uint8Array(pdf)
+  const at = Buffer.from(pdf).indexOf('%PDF-') + 7
+  file[at] = file[at] === 0x35 ? 0x36 : 0x35
+  const sha256 = createHash('sha256').update(file).digest('hex')
+  const was = JSON.parse(new TextDecoder().decode(bytes(files.find((x) => x.endsWith('.head')) as string)))
+  const head = write('head', {
+    ...was,
+    original: { bytes: file.length, sha256, chunk: 65536, chunks: chunkDigests(file) },
+  })
+  const catalog = { path: `p/2600_00001v1/x/${head.digest}`, sha256: head.digest, bytes: head.bytes.length }
+  const d: Doc = { ...doc, rev: 2, layer: layerOf({ catalog, units, stale: false }) }
+  return { file, head, doc: d, copy: `/api/v2/o/arxiv/2600_00001v1/${sha256}.pdf` }
+})()
 
 /** our server and arXiv's over the paper's document `d`, every ask's path kept. `hold(match)` keeps back the answers of the
  *  paths that include `match` until `go`, each let go at its abort meanwhile, or, `deaf`, answered whatever was aborted (an
- *  answer already on its way); the signals they were asked with kept */
+ *  answer already on its way); the signals they were asked with kept. `tell(newer)`: a newer document, on the follows open and
+ *  every one after */
 function server(d: Doc = doc) {
   const paths: string[] = []
   const holds: { match: string; deaf: boolean; gate: Promise<void>; signals: (AbortSignal | null | undefined)[] }[] = []
-  const ranges = rangedServer(new Map([[ORIGINAL, { bytes: pdf, etag: '"s1"' }]]))
+  const ranges = rangedServer(
+    new Map([
+      [ORIGINAL, { bytes: pdf, etag: '"s1"' }],
+      [remade.copy, { bytes: remade.file, etag: '"s2"' }],
+    ]),
+  )
+  const follows: ReadableStreamDefaultController<Uint8Array>[] = []
+  const say = (c: ReadableStreamDefaultController<Uint8Array>) => {
+    try {
+      c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`))
+    } catch {
+      /* a follow let go */
+    }
+  }
+  const tell = (newer: Doc) => {
+    d = newer
+    for (const c of follows) say(c)
+  }
   const aborted = (signal: AbortSignal | null | undefined) =>
     new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
   const fetch: Host['fetch'] = async (url, init) => {
@@ -97,13 +146,18 @@ function server(d: Doc = doc) {
       await (h.deaf ? h.gate : Promise.race([h.gate, aborted(signal)]))
       if (!h.deaf && signal?.aborted) throw signal.reason
     }
-    if (path === ORIGINAL) return ranges.fetch(url, init)
+    if (path === ORIGINAL || path === remade.copy) return ranges.fetch(url, init)
     // (the follow: the document, the stream left open as our server's is)
     if (path.startsWith('/api/v2/papers/')) {
-      const event = new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`)
-      const body = new ReadableStream({ start: (c) => c.enqueue(event) })
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => {
+          follows.push(c)
+          say(c)
+        },
+      })
       return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
     }
+    if (path.endsWith(`/${remade.head.digest}`)) return new Response(new Uint8Array(remade.head.bytes))
     const file = files.find((name) => path.endsWith(`/${name.slice(0, 64)}`))
     return file ? new Response(bytes(file)) : new Response(null, { status: 404 })
   }
@@ -113,7 +167,7 @@ function server(d: Doc = doc) {
     holds.push(h)
     return { signals: h.signals as (AbortSignal | null | undefined)[], go }
   }
-  return { paths, fetch, hold }
+  return { paths, fetch, hold, tell }
 }
 type Server = ReturnType<typeof server>
 
@@ -211,15 +265,15 @@ afterEach(async () => {
 
 const prefs = { ...DEFAULTS, display: 'bilingual' as const, target: 'de' }
 /** a reader over `s` (the extension's where `translate` is given: its rows made here), a command given at once (the panes':
- *  held until they are made). Its hosts listening: one that, told of the end, gives a command and throws (`first`), and one after it, which
- *  keeps each telling: whether the state said the reader had ended */
-async function open(s: Server, translate?: Host['translate']) {
+ *  held until they are made), no host listening: its state read by none until a test reads it */
+async function unheard(s: Server, translate?: Host['translate']) {
   const { openReader } = await import('../src/reader.ts')
   const root = document.body.appendChild(document.createElement('div'))
   const r = openReader(root, {
     host: {
       fetch: s.fetch,
       original: () => ORIGINAL,
+      copy: (ref, sha256) => `/api/v2/o/arxiv/${ref.replace(/[./]/g, '_')}/${sha256}.pdf`,
       prefs: { read: async () => prefs, write: calls.write, watch: () => () => {} },
       ...(translate ? { translate } : {}),
     },
@@ -229,6 +283,12 @@ async function open(s: Server, translate?: Host['translate']) {
   })
   reader = r
   r.do({ do: 'zoomBy', factor: 2 })
+  return { r, root }
+}
+/** that reader, its hosts listening: one that, told of the end, gives a command and throws (`first`), and one after it, which
+ *  keeps each telling: whether the state said the reader had ended */
+async function open(s: Server, translate?: Host['translate']) {
+  const { r, root } = await unheard(s, translate)
   const first = vi.fn()
   r.subscribe(() => {
     if (!r.state().ended) return
@@ -268,7 +328,7 @@ it.each(['early', 'late', 'sheets', 'panes', 'worker', 'constructor', 'closed'] 
     if (stage === 'closed') r.close()
     const asked = s.paths.length
     release()
-    if (stage === 'worker') original().onerror?.(new Event('error'))
+    if (stage === 'worker') fail(original())
     await tick(65_000)
     head.go()
     await tick(60_000)
@@ -290,8 +350,8 @@ it.each(['opens', 'its worker fails after its first message'] as const)(
     const { r, told } = await open(server(), translate)
     await tick(10)
     if (how !== 'opens') {
-      original().onmessage?.(new MessageEvent('message'))
-      original().onerror?.(new Event('error'))
+      speak(original())
+      fail(original())
     }
     await tick(5000)
     expect([r.state().original.s, r.state().crashed, told.some((x) => x)]).toEqual(['open', false, false])
@@ -299,6 +359,59 @@ it.each(['opens', 'its worker fails after its first message'] as const)(
     r.close()
     await tick()
     expect(new Set(terminated)).toEqual(new Set(ports))
+  },
+)
+
+// The layer made again over another file once the reader has read (session/machine.ts `head`: the original opened again, our
+// copy of the new file by its digest), the new original's worker lost before its first message: once (its error, a throw of
+// its making) or in a row. The session's original worker has spoken, so this is no start that failed: the original failed as
+// the network fails it, read again a second on, the worker let go at once (none kept by failures in a row), and the original
+// opens once a worker starts; the reader never ends, and its hosts are told of no end
+it.each([
+  ['its error', 1],
+  ['a throw of its making', 1],
+  ['its error', 4],
+] as const)(
+  'the original made again once the reader has read, its worker lost (%s, %i in a row): read again, never the end',
+  async (how, times) => {
+    const s = server()
+    const { r, first, told } = await open(s)
+    await tick(10)
+    speak(original())
+    await tick(3000)
+    const before = r.state()
+    opens = false
+    if (how === 'a throw of its making') refusedWorker = 'axt-original'
+    s.tell(remade.doc)
+    const workers: number[] = []
+    for (let n = 0; n < times; n++) {
+      await tick(n ? 1000 : 50)
+      if (how === 'its error') fail(originals().at(-1) as Port)
+      await tick()
+      expect({ ended: !!r.state().ended, ...r.state().original }).toMatchObject({
+        ended: false,
+        s: 'failed',
+        why: 'network',
+      })
+      workers.push(Number(r.probe().workers))
+    }
+    opens = true
+    refusedWorker = ''
+    await tick(1000)
+    expect([before.original.s, r.state().original.s]).toEqual(['open', 'open'])
+    expect([first.mock.calls.length, told.some((x) => x), !!r.state().ended, r.state().crashed]).toEqual([
+      0,
+      false,
+      false,
+      false,
+    ])
+    // (the workers made between the first and the one that opens: those that failed, each ended)
+    const failed = originals().slice(1, -1)
+    expect([failed.length, failed.filter((p) => terminated.includes(p)).length]).toEqual([
+      how === 'its error' ? times : 0,
+      failed.length,
+    ])
+    expect(Math.max(...workers)).toBeLessThanOrEqual(1)
   },
 )
 
@@ -314,6 +427,34 @@ it.each(['while the panes are made', 'while the commands held are given'] as con
     expect(calls.zoom.mock.calls).toEqual([[2], [1.5], [3]])
   },
 )
+
+// (the last held being given, none is held: one given inside it is given at once, before it ends)
+it('a command given while the last held is being given is given inside it', async () => {
+  const { r } = await open(server())
+  const order: unknown[] = []
+  calls.zoom.mockImplementation((x) => void order.push(x))
+  calls.zoom.mockImplementationOnce(() => {
+    order.push('start')
+    r.do({ do: 'zoom', to: 3 })
+    order.push('end')
+  })
+  await tick(500)
+  expect(order).toEqual(['start', 3, 'end'])
+})
+
+// (one held that throws as it is given: those held after it are given with the next command)
+it('the commands held after one that threw are given with the next', async () => {
+  const { r } = await open(server())
+  r.do({ do: 'zoom', to: 1.5 })
+  calls.zoom.mockImplementationOnce(() => {
+    throw Error('a host')
+  })
+  await tick(500)
+  expect(calls.zoom.mock.calls).toEqual([[2]])
+  r.do({ do: 'zoom', to: 3 })
+  await tick()
+  expect(calls.zoom.mock.calls).toEqual([[2], [1.5], [3]])
+})
 
 it('a close while the commands held are given stops them: none is given after it', async () => {
   const { r } = await open(server())
@@ -382,4 +523,51 @@ it.each(['abort', 'late', 'ended'] as const)('rows read across a close are not w
   await tick(65_000)
   expect([r.state().rows, s.paths.length, told.length]).toEqual(before)
   expect(late).not.toHaveBeenCalled()
+})
+
+// A host that reads the state for the first time once a close is past sees what the reader held at the close: a head that comes
+// after it is not taken (its layer counts no unit)
+it('a head that comes after the close is not taken, the state first read after it', async () => {
+  const s = server()
+  const head = s.hold(HEAD, true)
+  const { r } = await unheard(s)
+  await tick(2000)
+  expect(head.signals).toHaveLength(1)
+  r.close()
+  head.go()
+  await tick(65_000)
+  expect(r.state().layer).toMatchObject({ s: 'ready', total: 0 })
+})
+
+// The target changed while the old target's rows are read: those rows, answered after it, are not the new target's (its count
+// stays at none, still waited on)
+it("the old target's rows answered after the target changed count nothing for the new one", async () => {
+  const data = new TextEncoder().encode(JSON.stringify({ format: 1, rows }))
+  const sha256 = createHash('sha256').update(data).digest('hex')
+  const at = { path: `r/2600_00001v1/de/t/${sha256}`, sha256, bytes: data.length }
+  const targets = {
+    de: runOf({ state: 'running', units, rows: [at], done: 15, total: 16 }),
+    fr: runOf({ state: 'running', units, rows: [], done: 0, total: 15 }),
+  }
+  const s = server({ ...doc, targets })
+  const response = Promise.withResolvers<Response>()
+  const fetch = s.fetch
+  let asked = false
+  s.fetch = async (url, i) => {
+    if (!url.includes(sha256)) return fetch(url, i)
+    asked = true
+    return response.promise
+  }
+  const { r } = await open(s)
+  await tick(2100)
+  expect(asked).toBe(true)
+  r.do({ do: 'set', prefs: { target: 'fr' } })
+  await tick(50)
+  const before = r.state().rows
+  response.resolve(new Response(data))
+  await tick(50)
+  expect([before, r.state().rows]).toMatchObject([
+    { target: 'fr', got: 0 },
+    { target: 'fr', got: 0, waits: true },
+  ])
 })

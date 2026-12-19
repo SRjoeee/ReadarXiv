@@ -730,19 +730,22 @@ describe('createController', () => {
   })
 
   // (a session that lives is asked again, a crash of its own and no page read included; one whose reader ended is not there to
-  // ask, and the page is loaded again: PDF-READER §11.3)
+  // ask, and the page is loaded again: PDF-READER §11.3. The end shows its card over pages the layer had laid before it too:
+  // nothing of them is left to read)
   it.each([
-    ['service', 0],
-    ['fetch failed', 0],
-    ['crashed', 0],
-    ['ended', 1],
+    ['service', 0, 0],
+    ['fetch failed', 0, 0],
+    ['crashed', 0, 0],
+    ['ended', 1, 0],
+    ['ended', 1, 1],
   ] as const)(
-    'a failure told as %s: its retry asks the session again, or loads the page again where the reader ended',
-    async (event, reloads) => {
+    'a failure told as %s (%i, %i page laid before it): its retry asks the session again, or loads the page again where the reader ended',
+    async (event, reloads, pages) => {
       const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined)
       const session = fakeSession()
       const controller = createController({
         open: async (host) => {
+          if (pages) host.emit(laid(pages))
           host.emit({ type: 'fail', event, text: '' })
           return session
         },

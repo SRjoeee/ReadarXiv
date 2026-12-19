@@ -682,6 +682,12 @@ const v2Route = {
         return m.switched
           ? json(200, { ...d, rev: 3, layer: { ...d.layer, catalog: twins[d.pv] } })
           : json(200, { ...d, rev: 2, prepare: { ...d.prepare, state: 'running', stage: 'compiling' } })
+      // (the layer made again over another file once the check says so (REHEAD): a newer catalog whose head names that file, the
+      // follow at a run's pace before it)
+      if (m?.kind === 'rehead')
+        return m.switched
+          ? json(200, { ...d, rev: 3, layer: { ...d.layer, catalog: REHEAD.catalog } })
+          : json(200, { ...d, rev: 2, prepare: { ...d.prepare, state: 'running', stage: 'compiling' } })
       // (a layer made again in a directory of its own once a part of the old one is asked: nothing runs before or after)
       if (m?.kind === 'moved') return json(200, m.switched ? movedDoc(d) : { ...d, rev: 2 })
       // (the proven source's paper prepared again over its file remade once our server's copy is asked: a layer of its own)
@@ -1061,6 +1067,40 @@ const LATE = { paper: '2600.00091v1', seg: '2600_00091v1', at: 3 }
   changed[LATE.at * 65536 + 100] = (changed[LATE.at * 65536 + 100] ?? 0) ^ 0x01
   Object.assign(LATE, { original, changed, head: h.digest, chunks: Math.ceil(original.length / 65536) })
 }
+/**
+ * s1-columns' layer made again over another file (docs/PDF-READER.md §11.5, the original made again once the reader has read):
+ * s1-columns' A with its version's digit changed (the file reads, its pages the same), its head s1-columns' with that file's
+ * facts (`catalog`, the document's under `modes[seg]` 'rehead' once switched), and our copy of that file at the address of its
+ * digest (`reheadRoute`), as a host that forms it (Host.copy) asks it once the new head is read
+ */
+const REHEAD = {}
+{
+  const f = fixtures['s1-columns']
+  const s1 = indexOf['s1-columns']
+  const file = Buffer.from(readFileSync(f.pdf))
+  const at = file.indexOf('%PDF-') + 7
+  file[at] = file[at] === 0x35 ? 0x36 : 0x35
+  const sha256 = createHash('sha256').update(file).digest('hex')
+  const head = JSON.parse(readFileSync(join(f.bundle, 'head.json'), 'utf8'))
+  const h = write('head', {
+    ...head,
+    original: { bytes: file.length, sha256, chunk: 65536, chunks: chunkDigests(file) },
+  })
+  twinObjects.set(`/api/v2/o/p/${s1.seg}/fx/${h.digest}`, Buffer.from(h.bytes))
+  Object.assign(REHEAD, {
+    file,
+    copy: `/api/v2/o/arxiv/${s1.seg}/${sha256}.pdf`,
+    catalog: { path: `p/${s1.seg}/fx/${h.digest}`, sha256: h.digest, bytes: h.bytes.length },
+  })
+}
+const reheadRoute = {
+  prefix: `/api/v2/o/arxiv/${indexOf['s1-columns'].seg}/`,
+  handle(req, res, url) {
+    if (url.pathname !== REHEAD.copy) return false
+    answerBytes(req, res, REHEAD.file, { type: 'application/pdf' })
+    return true
+  },
+}
 /** what each of LATE's origins serves (`right` or `changed`), and our server's copy's whole GET held after chunk 2 while
  *  `hold` is a promise (the check's to resolve) */
 const lateModes = { hidden: 'right', ours: 'right', hold: null }
@@ -1119,12 +1159,18 @@ const longCopyRoute = {
   },
 }
 /** PDF.js's worker script as a check asks it served (`workerFault`): answered 503, its connection cut, or served whole with a
- *  throw of its own a moment after it has started (each build's; none: as built) */
+ *  throw of its own a moment after it has started (each build's; none: as built). Asked with `fault=503`, answered 503
+ *  whatever the check (a worker the page made to fail: failOriginals) */
 let workerFault = null
 const workerRoute = {
   prefix: '/pdfjs/',
   handle(req, res, url) {
-    if (!workerFault || !url.pathname.endsWith('/pdf.worker.min.mjs')) return false
+    if (!url.pathname.endsWith('/pdf.worker.min.mjs')) return false
+    if (url.searchParams.get('fault') === '503') {
+      res.writeHead(503).end()
+      return true
+    }
+    if (!workerFault) return false
     if (workerFault === '503') res.writeHead(503).end()
     else if (workerFault === 'reset') res.destroy()
     else {
@@ -1141,6 +1187,7 @@ const server = await startServer({
   objects,
   routes: [
     workerRoute,
+    reheadRoute,
     longRoute,
     longCopyRoute,
     lateRoute,
@@ -6011,6 +6058,199 @@ for (const [fault, what] of [
       await context.close()
     }
   })
+/** the original's workers the page makes, numbered from 1 (`__originals`), those numbered in `fails` failing before their first
+ *  message: their script answered 503 (`503`) or their making throwing (`ctor`). Kept: the failed ones ended (`__ended`), and,
+ *  as each original's worker from the third on is made, the workers the reader held then (`__held`, its probe's) */
+const failOriginals = (page, fault, fails) =>
+  page.evaluate(
+    ([fault, fails]) => {
+      Object.assign(window, { __originals: 0, __ended: [], __held: [] })
+      window.Worker = class extends Worker {
+        constructor(url, o) {
+          const n = o?.name === 'axt-original' ? ++window.__originals : 0
+          if (n > 2) window.__held.push(window.__h.readers[0].reader.probe().workers)
+          const fail = fails.includes(n)
+          if (fail && fault === 'ctor') throw new Error('no worker')
+          super(fail ? `${url}?fault=503` : url, o)
+          this.failed = fail ? n : 0
+        }
+        terminate() {
+          if (this.failed) window.__ended.push(this.failed)
+          super.terminate()
+        }
+      }
+    },
+    [fault, fails],
+  )
+/** the first reader's host told of its end (`__ends`, each telling that says so) */
+const countEnds = (page) =>
+  page.evaluate(() => {
+    const { reader } = window.__h.readers[0]
+    window.__ends = 0
+    reader.subscribe(() => {
+      if (reader.state().ended) window.__ends++
+    })
+  })
+/** what a check of the original made again reads once it is open again: the ends told, the state's, the pages laid and left */
+const againRead = (page) =>
+  page.evaluate(() => {
+    const { reader } = window.__h.readers[0]
+    const s = reader.state()
+    return {
+      ends: window.__ends,
+      ended: !!s.ended,
+      crashed: s.crashed,
+      original: s.original,
+      layer: s.layer.s,
+      left: s.view.sides.left.pages,
+      laid: reader.probe().laidPages,
+      originals: window.__originals,
+      failedEnded: window.__ended,
+      held: window.__held,
+    }
+  })
+// (PDF-READER §11.5: the layer made again over another file once the reader has read (REHEAD, a newer head the follow brings):
+// the original opened again on our copy of the new file, its worker failing before its first message, once (its script answered
+// 503, its making throwing) or four times in a row. The session's original worker has spoken, so no start failed: the original
+// failed as the network fails it, read again a second on, its pages laid again once a worker starts, as many as before; never
+// the reader's end, its host told of none; each failed worker ended before the next is made, the reader holding none of them)
+for (const [host, fault, times] of [
+  ['web', '503', 1],
+  ['web', 'ctor', 1],
+  ['ext', '503', 1],
+  ['ext', 'ctor', 1],
+  ['ext', '503', 4],
+])
+  await check(
+    `reader: the original made again once the reader has read (a new head), its worker lost ${times === 1 ? 'once' : `${times} times in a row`} (${fault}), ${host}: read again and laid again, never the end`,
+    async () => {
+      const seg = indexOf['s1-columns'].seg
+      modes[seg] = { kind: 'rehead', switched: false }
+      const { page, context } = await newPage()
+      const pageErrors = []
+      page.on('pageerror', (e) => pageErrors.push(String(e)))
+      try {
+        const fails = Array.from({ length: times }, (_, i) => i + 2)
+        await failOriginals(page, fault, fails)
+        await page.evaluate((host) => window.__h.reader('s1-columns', { host, copy: true }), host)
+        await countEnds(page)
+        await readerLaid(page)
+        await waitFor(page, () => window.__h.readers[0].reader.probe().laidPages >= 2)
+        const before = await againRead(page)
+        modes[seg].switched = true
+        // (the original open on the worker made after the failed ones, and the pages laid again)
+        await waitFor(
+          page,
+          (n) => {
+            const r = window.__h.readers[0].reader
+            return window.__originals > n && r.state().original.s === 'open' && r.probe().laidPages >= 2
+          },
+          times + 1,
+          25_000,
+        ).catch(async (e) => {
+          throw new Error(`${e.message.split('\n')[0]}: ${JSON.stringify(await againRead(page))}`)
+        })
+        const st = await againRead(page)
+        assert(
+          !st.ends && !st.ended && !st.crashed && st.original.s === 'open' && st.layer === 'ready',
+          `the end told, or no original open: ${JSON.stringify(st)}`,
+        )
+        assert(
+          st.left === before.left && st.laid === before.laid,
+          `before ${JSON.stringify(before)}, after ${JSON.stringify(st)}`,
+        )
+        assert(
+          JSON.stringify(st.failedEnded) === JSON.stringify(fault === 'ctor' ? [] : fails) &&
+            st.held.every((n) => n <= 1),
+          `failed workers ended ${JSON.stringify(st.failedEnded)} of ${JSON.stringify(fails)}, the reader's held as each was made ${JSON.stringify(st.held)}`,
+        )
+        // (WebKit's driver gives the failed script's own load as a page error: the browser's, no throw of the reader's)
+        const thrown = pageErrors.filter((e) => !e.includes('fault=503'))
+        assert(!thrown.length, `page errors: ${JSON.stringify(thrown)}`)
+        return { originals: st.originals, laid: st.laid, held: st.held }
+      } finally {
+        delete modes[seg]
+        await context.close()
+      }
+    },
+  )
+// (PDF-READER §11.5: the proven source's chunk refused twice, the second time once the pages are laid (LATE: chunk 3 changed on
+// both origins, our copy's whole GET held after chunk 2 until then): the layer refused, and the original read again from every
+// origin as served, on its third worker, which fails before its first message (its script answered 503). The session's
+// original worker has spoken: read again a second on, the file as served on the left, its two pages; never the end)
+await check(
+  'reader: the original read again after a second mismatch once the pages are laid, its worker lost (503), web: read again as served, never the end',
+  async () => {
+    const release = Promise.withResolvers()
+    Object.assign(lateModes, { hidden: 'changed', ours: 'changed', hold: release.promise })
+    const { page, context } = await newPage()
+    const pageErrors = []
+    page.on('pageerror', (e) => pageErrors.push(String(e)))
+    try {
+      await failOriginals(page, '503', [3])
+      await page.evaluate(
+        ([paper, origins]) => window.__h.reader('s1-columns', { host: 'web', paper, origins }),
+        [LATE.paper, lateOrigins()],
+      )
+      await countEnds(page)
+      await readerLaid(page)
+      const before = await againRead(page)
+      release.resolve()
+      await waitFor(
+        page,
+        () => window.__originals > 3 && window.__h.readers[0].reader.state().original.s === 'open',
+        undefined,
+        25_000,
+      ).catch(async (e) => {
+        throw new Error(`${e.message.split('\n')[0]}: ${JSON.stringify(await againRead(page))}`)
+      })
+      await waitFor(page, () => window.__h.readers[0].reader.state().view.sides.left.pages === 2)
+      const st = await againRead(page)
+      assert(
+        !st.ends && !st.ended && !st.crashed && st.original.s === 'open' && !st.original.ours && st.layer === 'refused',
+        `the end told, or not read again as served: ${JSON.stringify(st)}`,
+      )
+      assert(before.laid >= 1 && st.left === 2, `before ${JSON.stringify(before)}, after ${JSON.stringify(st)}`)
+      assert(JSON.stringify(st.failedEnded) === '[3]', `failed workers ended ${JSON.stringify(st.failedEnded)}`)
+      const thrown = pageErrors.filter((e) => !e.includes('fault=503'))
+      assert(!thrown.length, `page errors: ${JSON.stringify(thrown)}`)
+      return { originals: st.originals, before: before.laid, left: st.left }
+    } finally {
+      release.resolve()
+      Object.assign(lateModes, { hidden: 'right', ours: 'right', hold: null })
+      await context.close()
+    }
+  },
+)
+// (PDF-READER §11.5: a state a host has read stays as read once the reader is closed: the sync's availability with it, which
+// the panes' release turns off)
+await check(
+  "reader: a host's state read before a close stays as read after it: the sync available stays so",
+  async () => {
+    const { page, context, errors } = await newPage()
+    try {
+      await page.evaluate(() => window.__h.reader('s1-columns', { host: 'ext' }))
+      await readerLaid(page)
+      await waitFor(page, () => window.__h.readers[0].reader.state().view.sync.available)
+      const read = await page.evaluate(async () => {
+        const { reader } = window.__h.readers[0]
+        const at = reader.state().view.sync.available
+        reader.close()
+        const now = reader.state().view.sync.available
+        await new Promise((f) => setTimeout(f, 300))
+        return [at, now, reader.state().view.sync.available]
+      })
+      assert(!errors.length, errors.join('; '))
+      assert(
+        read.every(Boolean),
+        `the sync available at the close, at once after it, 300 ms on: ${JSON.stringify(read)}`,
+      )
+      return { read }
+    } finally {
+      await context.close()
+    }
+  },
+)
 await check(
   'reader: close lets everything go, closed before PDF.js is in too; a second reader on the same page goes on',
   async () => {

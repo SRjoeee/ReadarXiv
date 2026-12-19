@@ -42,17 +42,33 @@ function fakeModules() {
   const modules = { lib: { version: '6.3.289', PDFWorker }, viewer: { TextLayerBuilder } } as unknown as PdfModules
   return { modules, made, TextLayerBuilder }
 }
+/** a Worker of the page's: its events (`message`, `error`) dispatched to its listeners and to its handler properties, as a
+ *  Worker's are */
+class Port extends EventTarget {
+  ended = false
+  onerror: ((e: Event) => void) | null = null
+  onmessage: ((e: MessageEvent) => void) | null = null
+  readonly url: string
+  readonly name: string
+  constructor(url: string, name: string) {
+    super()
+    this.url = url
+    this.name = name
+  }
+  override dispatchEvent(e: Event) {
+    const heard = super.dispatchEvent(e)
+    if (e.type === 'error') this.onerror?.(e)
+    else if (e.type === 'message') this.onmessage?.(e as MessageEvent)
+    return heard
+  }
+  terminate() {
+    this.ended = true
+  }
+}
 const fakeWorker = () => {
-  const ports: { url: string; name: string; ended: boolean }[] = []
+  const ports: Port[] = []
   const make = (url: string, name: string) => {
-    const p = {
-      url,
-      name,
-      ended: false,
-      terminate() {
-        p.ended = true
-      },
-    }
+    const p = new Port(url, name)
     ports.push(p)
     return p as unknown as Worker
   }
@@ -160,29 +176,38 @@ describe("the reader's PDF.js", () => {
     kit.destroy()
     expect([ended(), kit.workers]).toEqual([[true, true, true, true], 0])
   })
-  it("tells its reader of the original's worker lost before its first message, and of no other worker's error", async () => {
+  it("tells its reader of the original's worker lost before its first message, and of no other worker's error; started once one has spoken", async () => {
     const f = fakeModules(),
       w = fakeWorker()
-    const lost = vi.fn()
+    // (each telling: whether the worker lost had been ended by then)
+    const lost = vi.fn(() => (w.ports.at(-1) as Port).ended)
     const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make }, lost)
-    const last = () => w.ports.at(-1) as unknown as Worker
-    const fail = (p: Worker) => (p.onerror as ((e: Event) => void) | null)?.(new Event('error'))
-    // (the composed document's worker; one of the original's left to its document's destroy, now another's role; one that has
-    // spoken: none of them ends the reader)
+    const last = () => w.ports.at(-1) as Port
+    const fail = (p: Port) => p.dispatchEvent(new Event('error'))
+    const speak = (p: Port) => p.dispatchEvent(new MessageEvent('message'))
+    // (the composed document's worker, which speaks too; one of the original's left to its document's destroy, now another's
+    // role: neither is the reader's loss, and no original's worker has spoken)
     kit.options('composed')
+    speak(last())
     fail(last())
     kit.options('original')
     const left = last()
     kit.retire('original', new Promise(() => {}))
     kit.options('original')
     fail(left)
-    last().onmessage?.(new MessageEvent('message'))
+    expect([lost.mock.calls.length, kit.started]).toEqual([0, false])
+    // (one that has spoken: its error after its first message is a running worker's)
+    speak(last())
     fail(last())
-    expect(lost).not.toHaveBeenCalled()
+    expect([lost.mock.calls.length, kit.started]).toEqual([0, true])
+    // (its successor's error before its own first message is told once that worker is ended, the kit started still: the
+    // reader's to judge. Held then: the composed document's and the one left to its destroy; the role's next ask makes another)
     kit.release('original')
     kit.options('original')
     fail(last())
-    expect(lost).toHaveBeenCalledOnce()
+    expect([lost.mock.results.map((r) => r.value), kit.started, kit.workers]).toEqual([[true], true, 2])
+    kit.options('original')
+    expect([w.ports.length, kit.workers]).toEqual([5, 3])
   })
   it('a text layer cancelled drops its mappings, patched once a class', () => {
     const f = fakeModules()
