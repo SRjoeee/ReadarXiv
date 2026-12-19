@@ -1727,6 +1727,15 @@ export function openReader(
     } else if (c.do === 'heading') void goToHeading(c.id, c.focus)
   }
   const held: Command[] = []
+  /** the commands held, given in order once the panes are made, on one wait however many; one that throws leaves the rest to a
+   *  wait of their own, given then as they were before (each had its own) */
+  function giveHeld() {
+    try {
+      while (held.length) toPanes(held.shift() as Command)
+    } finally {
+      if (held.length) void ready.then(giveHeld)
+    }
+  }
   const reader: Reader = {
     state: stateOf,
     subscribe(f) {
@@ -1754,14 +1763,10 @@ export function openReader(
       }
       // (a command on the panes before they exist waits for them, and one given while any waits goes behind it: all are given
       // in the order asked, whoever asks, a pane's own callback while they are given included; one by one once the kit has
-      // come, and none to a reader closed since. Those held before the panes are made wait on `ready` once, the first for
-      // all; once they are, one held asks again, a command left after one that threw included. One given while the last
-      // held is being given finds none held, and is given at once, inside it)
+      // come, and none to a reader closed since. One given while the last held is being given finds none held, and is given
+      // at once, inside it)
       if (panes && !held.length) return toPanes(c)
-      if (held.push(c) === 1 || panes)
-        void ready.then(() => {
-          while (held.length) toPanes(held.shift() as Command)
-        })
+      if (held.push(c) === 1) void ready.then(giveHeld)
     },
     async export(form, x) {
       const h = head,

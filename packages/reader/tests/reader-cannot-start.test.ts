@@ -447,17 +447,15 @@ it('a command given while the last held is being given is given inside it', asyn
   expect(order).toEqual(['start', 3, 'end'])
 })
 
-// (one held that throws as it is given: those held after it are given with the next command)
-it('the commands held after one that threw are given with the next', async () => {
+// (one held that throws as it is given: those held after it are given still, in order, with none given since)
+it('the commands held after one that threw are given still', async () => {
   const { r } = await open(server())
   r.do({ do: 'zoom', to: 1.5 })
+  r.do({ do: 'zoom', to: 3 })
   calls.zoom.mockImplementationOnce(() => {
     throw Error('a host')
   })
   await tick(500)
-  expect(calls.zoom.mock.calls).toEqual([[2]])
-  r.do({ do: 'zoom', to: 3 })
-  await tick()
   expect(calls.zoom.mock.calls).toEqual([[2], [1.5], [3]])
 })
 
