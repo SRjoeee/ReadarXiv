@@ -48,6 +48,10 @@ export type Reading = {
   tokens: Tokens
   /** the label drawn anew in the target (U.label's relabel or head), its text; null where it stays the original's */
   labelDrawn: string | null
+  /** the label is the member's own laying's to take (lay/entry.ts, the one decision its reading follows too): carried to a
+   *  centred line's start, moved as a heading's number; else it stays where TeX set it (a name before the member, a label
+   *  the add-on keeps in its text's group) */
+  relabels: boolean
   /** a name leads the member (U.lead) */
   lead: boolean
   /** the CJK body face's size correction (B.faces), U.params' trackStart reads it */
@@ -148,6 +152,8 @@ function columnRoomOf(m: Placed): readonly [number, number] | undefined {
   if (side && (side[0] > c[0] + 0.01 || side[1] < c[1] - 0.01)) return undefined
   return c
 }
+/** a label on a row of its own (Label: no line of the member's, its own line's alignment): IEEEtran's "TABLE I" */
+export const labelOwnRow = (lb: Placed['label']): boolean => !!lb && lb.line === undefined && lb.align !== undefined
 /** the label as U.decor reads it: its parts' ink as its characters, the first and the last reaching its ink's own ends (decor
  *  reads every glyph of the label: a bracket before its name, "(a)", that no part names, is its ink's all the same) */
 function labelOf(m: Placed, drawn: string | null): (DecorLabel & { chars: NonNullable<DecorLabel['chars']> }) | null {
@@ -388,10 +394,10 @@ export function adapt(i: AdaptInput): Adapted {
   const kind = m.kind as string
   const fixed = m.fixed ?? 0
   const labelKept = !!m.label && !!(fixed & 4)
-  const relabels = !!m.label && !labelKept
+  // (the reading's decision, not read again here: a member's own label is not one a name stands before)
+  const relabels = i.reading.relabels
   // (a label on a line of its own is laid as a row of its own (entry.ts labelRowOf): no line of the member's starts at it)
-  const ownRow = !!m.label && m.label.line === undefined && m.label.align !== undefined
-  const label = ownRow ? null : labelOf(m, i.reading.labelDrawn)
+  const label = labelOwnRow(m.label) ? null : labelOf(m, i.reading.labelDrawn)
   // (a label drawn anew is the first line's: its rectangle starts at the label. But a label TeX hung beside its
   // text, every text line of the member starting at one x past the label's end and the label at the measure's start (the
   // caption package's `hang`, \hangindent its label box's width, the label and its separator: 2609.36054v2 p3's "Figure 1." at
@@ -617,7 +623,6 @@ export function adapt(i: AdaptInput): Adapted {
     label,
     firstX0,
     s,
-    relabels,
     lead: i.reading.lead,
     labelHides: before.labelHides,
     firstPage: rects[0]![0],
@@ -695,8 +700,10 @@ export function adapt(i: AdaptInput): Adapted {
     // (a cell of an m or a b column: its laid lines stood in its row where TeX stands them, X.stand, §18.92)
     ...(m.stand ? { stand: m.stand } : {}),
   } as FitParams
+  // (a numbered heading's number moved with its lines where it is the heading's own to take; one that stays where TeX set it
+  // (a name kept before it) keeps the heading on its first line, after it: X.numbered with no crop, no X.lastLines)
   const numberCropOf: NumberCrop | null =
-    decor.numbered && label ? numberCrop(label.chars, label.text, blocks[0]!) : null
+    decor.numbered && relabels && label ? numberCrop(label.chars, label.text, blocks[0]!) : null
   // (the row it starts on, shared with the member before: that member's last line, TeX's separation before its text)
   const b = i.before
   const bl = b?.lines.at(-1)

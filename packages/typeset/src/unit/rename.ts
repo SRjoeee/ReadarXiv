@@ -114,11 +114,6 @@ const ownName = (own: OwnNames | null, english: string) => {
   const w = own?.get?.(english)
   return typeof w === 'string' && w.trim() ? w.trim() : null
 }
-const unspaced = (s: string) =>
-  s.replace(
-    /(?<=[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}])/gu,
-    '',
-  )
 const has = (table: Readonly<Record<string, string>>, w: string) => Object.hasOwn(table, w) && !!table[w]
 
 /** a generated reference's name in the target, or null */
@@ -134,7 +129,7 @@ function refName(
   if (has(t.refs, english)) return t.refs[english]!
   const type = Object.hasOwn(n.types, english) ? n.types[english]! : null
   if (type && BABEL_TYPES.has(type) && labels?.[type] && (UNINFLECTED.has(n.to) || n.singular[type] === english))
-    return unspaced(labels[type]!)
+    return labels[type]!
   return (
     ownName(own, english) ??
     (UNINFLECTED.has(n.to) && type && Object.hasOwn(n.singular, type) ? ownName(own, n.singular[type]!) : null)
