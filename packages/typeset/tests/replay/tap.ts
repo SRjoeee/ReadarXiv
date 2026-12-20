@@ -39,6 +39,27 @@ export function ruledParams<T>(params: T, target: string): T {
   if (target === 'ko') o.keepAll = false
   return o as T
 }
+/** the labels of today's that the port holds otherwise, by target and name: today's word, then the port's. Today's rule set
+ *  (src/pdf-reader/engine/rules/layout-rules.json) is babel's [captions] word for word, the empty ones and the spaces a
+ *  locale file sets inside a word among them, a white space of any kind written U+0020 (babel's zh-Hant sets U+2000 in two
+ *  names), and stays so: its own test holds it to a table of babel's names (tests/pdf-reader/rules-layout.test.ts), it is
+ *  the reader the cut-over retires, and the tap is a record of what that reader resolved. The port's
+ *  labels are the words a reader writes (the lead's ruling of 2026-12-18, data/rules/types.ts): Korean's `abstract` and
+ *  `contents` without the space inside the word, Chinese's `preface` and `glossary` polyglossia's where babel names none. Of
+ *  the tap's eight targets these four cells are all that differ (zh-TW, whose every word of two characters or more moved, is
+ *  no target of the tap) */
+const RULED_LABELS: Readonly<Record<string, Readonly<Record<string, readonly [today: string, port: string]>>>> = {
+  ko: { abstract: ['\uc694 \uc57d', '\uc694\uc57d'], contents: ['\ucc28 \ub840', '\ucc28\ub840'] },
+  zh: { preface: ['', '\u524d\u8a00'], glossary: ['', '\u8bcd\u6c47\u8868'] },
+}
+/** today's labels (resolveRules') of target `target` as that ruling has them: a cell of RULED_LABELS that still holds today's
+ *  word reads the port's; every other cell, and such a cell holding another word, is compared as today wrote it, so a label
+ *  that moves for any other reason still differs */
+export function ruledLabels(labels: Readonly<Record<string, string>>, target: string): Record<string, string> {
+  const o = { ...labels }
+  for (const [name, [today, port]] of Object.entries(RULED_LABELS[target] ?? {})) if (o[name] === today) o[name] = port
+  return o
+}
 /** today's blocks (the tap's walked blocks) as today's walk offered their room: its borrow knob offered a block's room only
  *  where a block of the unit held a whole line of it at the original's pitch (statesOf's `most`), so a room under a line borrowed
  *  nothing. The owner's ruling of 2026-11-08 (borrowing bounded by TeX's facts, before shrinking) offers that room too (fit/
