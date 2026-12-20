@@ -1749,10 +1749,14 @@ nothing, and neither does a late error of a worker its role has let go.
 Once one of the original's workers has spoken, the reader has started (`Kit.started`), and a worker of the original made again
 after it (a newer head that names another file, `session/machine.ts` `head`; a second mismatch that reads the file as served; a
 retry) failing before its own first message, or a throw of its making, is the original's failure, never the end: the kit ends
-that worker before it tells the reader (`lost`), the wait for its document is ended (PDF.js would wait for ever), and the
-original fails as the network fails it (`original.failed`, `network`), read again a second on, on a new worker. So the pages
-read come back once a worker starts, and failures in a row hold no worker: each is ended before the next is made. Before, such
-a session was closed as a start that failed, the website left with its toolbar over nothing, the extension's session lost.
+that worker before it tells the ticket that asked for it, and that ticket alone (`Kit.options`' `lost`), the reader stops
+waiting for its document (PDF.js would wait for ever), and the original fails as the network fails it (`original.failed`,
+`network`), read again a second on, on a new worker. The loss lets the ticket go in the turn it is told, so a document of
+that ticket settling in the same turn, before or after the loss, is taken by none. The pages come back once the worker's
+script is served again and the file reads; while it is not, the original is read again a second after each failure (the
+extension's card the network's, with no Retry, since the session asks again by itself; the website's the original's, with its
+link to arXiv), and failures in a row hold no worker: each is ended before the next is made. Before, such a session was closed as a start that
+failed, the website left with its toolbar over nothing, the extension's session lost.
 
 Ended, the reader closes itself as its host's close would: from then on no object is read, no
 translation called for and nothing asked again later, whatever our server answers and however long its host keeps it, and its
@@ -1770,8 +1774,9 @@ open is PDF.js's, done when it is). The commands given before the panes are give
 queue: a command given while any waits goes behind it, whoever gives it, so one given while the panes are made, or in a pane's
 callback while those held are given, comes after them (each had come first: a third zoom given there was applied before the
 two held), and none is given to a reader closed since. Those held wait on `ready` once, however many (each had a wait of its
-own); one that throws as it is given leaves those after it to a wait of their own, given then, as they were before. One
-given while the last held is being given finds none held and is given at once, inside it.
+own); one that throws as it is given leaves those after it to a wait of their own, given then (the base's first wait took
+them all at once, and a throw lost those after it). One given while the last held is being given finds none held and is
+given at once, inside it.
 
 A close lets the objects' reads go with the rest (the head, the parts, the units, the rows' objects: `session/client.ts`
 `objectStore`, under the reader's signal): one under way is not asked once more after its bound, and a head answered after the
@@ -1802,8 +1807,11 @@ What the end and the close do not hold (each measured):
   document's worker failing before its first message (the translation's pages are then not drawn, the original read):
   neither ends the reader.
 - **A start failed is the first worker's alone while none has spoken.** A worker of the original made again before the first
-  one's `ready` (a head read first that names another file) failing before its own first message ends the reader as a start
-  that failed.
+  one's `ready` failing before its own first message ends the reader as a start that failed: the first worker's script not
+  answered yet, the original's first range refused twice (503), so that the original is read again a second on, on a second
+  worker, and that one's script answered 503 (measured 2026-12-20: the end once on both hosts, the extension's Retry loading
+  the page). A head read first that names another file does not do it: the original is opened again over another file only
+  once it has opened.
 - **A state first read after the close** is not the one at the close: its sync's availability is the panes' after their
   release.
 - **The kit is not asked again on the same page.** A browser asked again for a module whose address failed does not fetch it
@@ -1816,10 +1824,11 @@ What the end and the close do not hold (each measured):
 - **A throw of a host's own cleanup inside the close** (the function its `prefs.watch` returned) leaves the close half done:
   the end marked and the session's resources kept; where the kit was refused, nothing is told and what waits on the kit is
   rejected unheard. The extension's is a `Set`'s delete and the website's an empty function.
-- **The extension's card for the end** reads "Translation failed" (the end has no words of its own yet), stands in the right
-  half with the left empty (the display's mark never written, or taken away with the reader), and the toolbar stays live over
-  a closed reader, its commands landing nowhere. Where the panes were made in the original's display, a running session's failure card is in the hidden
-  right pane.
+- **The extension's card for the end** reads what failed before it: "Translation failed" where nothing had (the end has no
+  words of its own yet), the network's words where the original had failed as the network fails it ("Could not reach the
+  service"), with Retry either way; it stands in the right half with the left empty (the display's mark never written, or
+  taken away with the reader), and the toolbar stays live over a closed reader, its commands landing nowhere. Where the panes
+  were made in the original's display, a running session's failure card is in the hidden right pane.
 
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
