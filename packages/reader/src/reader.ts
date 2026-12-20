@@ -475,9 +475,7 @@ export function openReader(
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
   // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it)
-  /** the original's open under way, told that its worker was lost (kit.ts `lost`) */
-  let originalLost: ((e: unknown) => void) | null = null
-  const kitReady = loadKit(o.pdfjs ?? {}, (e) => originalLost?.(e))
+  const kitReady = loadKit(o.pdfjs ?? {})
   let syncAvailable = false
   /** a face lost this visit (faces.ts, served.ts `lost`): kept, told once whatever comes since */
   let facesLost = false
@@ -971,20 +969,18 @@ export function openReader(
       // (the first range out at once, before PDF.js is in: the open's first read takes it from the store; to the file's last
       // byte where the source knows a length shorter than a chunk, as the open asks it)
       source.read(0, source.bound ? Math.min(CHUNK, source.bound.total) : CHUNK).catch(() => {})
-      let task: ReturnType<typeof openRanged> | null = null,
-        workerLost = false
+      let task: ReturnType<typeof openRanged> | null = null
       void ready.then(async (k) => {
         if (!k || signal.aborted) return
+        // (this ticket's worker lost before its first message, let go already (kit.ts `options`), or its making thrown: no
+        // document comes, and PDF.js never ends its wait for one, so the loss is told here, to this ticket alone. Before any of
+        // the original's workers has spoken, the reader cannot start; after, the original failed as the network fails it, read
+        // again a second on. A ticket let go hears nothing more: its document settling in the turn that let it go is not taken)
+        const lost = (e: unknown) =>
+          !signal.aborted && (k.started ? emit({ i: 'original.failed', t, why: 'network' }) : cannotStart(e))
         try {
-          // (its worker lost ends the wait for the document, which PDF.js never ends)
-          const lost = new Promise<never>((_, fail) => {
-            originalLost = (e) => {
-              workerLost = true
-              fail(e)
-            }
-          })
-          task = openRanged(k.lib as never, source, { options: k.options('original') })
-          const doc = await Promise.race([task.promise, lost])
+          task = openRanged(k.lib as never, source, { options: k.options('original', lost) })
+          const doc = await task.promise
           if (signal.aborted) return
           opened = true
           // (the worker of an original let go before, still left to its destroy, ends now)
@@ -1000,11 +996,7 @@ export function openReader(
           await panes?.open(doc)
           composer?.setDocuments({ original: doc, composed: composed?.doc ?? null, groups: composed?.groups ?? null })
         } catch (e) {
-          // (no worker for the document: a throw of its constructor, or lost before its first message, let go already. Before
-          // any of the original's has spoken, the reader cannot start; after, the original failed as the network fails it,
-          // read again a second on)
-          const worker = !task || workerLost
-          if (worker && !k.started) return cannotStart(e)
+          if (!task) return lost(e)
           if (!signal.aborted)
             emit({
               i: 'original.failed',
@@ -1426,8 +1418,8 @@ export function openReader(
     tellFrame = 0
   /**
    * The reader cannot start, and that is its end (PDF-READER §11.5): PDF.js not loaded (its library or its viewer refused), the
-   * panes not made (a throw), or the original's worker lost before its first message (its script not served, a throw of its
-   * constructor). It can do nothing, so it closes itself as its host would. Those listening are told once, of a state that says
+   * panes not made (a throw), or the original's worker lost before any of the original's workers has spoken (its script not
+   * served, a throw of its constructor). It can do nothing, so it closes itself as its host would. Those listening are told once, of a state that says
    * so already (`ended`, with `crashed`): each by a reaction of its own to `ready`, kept before the close forgets them, so that a
    * throw of one is that host's own and keeps no other from hearing. A reader closed before is told nothing and marks nothing
    */

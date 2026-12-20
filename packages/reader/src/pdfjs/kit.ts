@@ -48,8 +48,11 @@ export interface Kit {
   readonly base: string
   /** PDF.js's viewer sheet, which the reader links into its root */
   readonly sheet: string
-  /** getDocument's options for a document of `role`: the measured ones and this reader's worker for it */
-  options(role: Role): Record<string, unknown>
+  /** getDocument's options for a document of `role`: the measured ones and this reader's worker for it. `lost` is told where
+   *  the original's worker made for them fails before its first message (its script not served, a throw as it starts), once
+   *  that worker is let go: no document opens on it, and PDF.js, given a port of the reader's, neither hears that failure nor
+   *  ends its wait for the document (`started` says whether one of the original's has spoken before) */
+  options(role: Role, lost?: (cause: unknown) => void): Record<string, unknown>
   /** the worker of `role` let go, once the documents on it are destroyed (a worker destroyed before its handshake reports
    *  "Worker was destroyed", as the website found): the next ask of that role makes a new one */
   release(role: Role): void
@@ -115,11 +118,8 @@ export function forgetCancelledText(builder: TextLayerBuilderClass): void {
   }
 }
 
-/** the reader's PDF.js: its modules loaded (once a page), its workers its own. `lost` is told where the original's worker
- *  fails before its first message (its script not served, a throw as it starts), each worker's, the first and every one made
- *  again (`started` says whether one has spoken before), once that worker is let go: no document opens on it, and PDF.js,
- *  given a port of the reader's, neither hears that failure nor ends its wait for the document */
-export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => void): Promise<Kit> {
+/** the reader's PDF.js: its modules loaded (once a page), its workers its own */
+export async function loadKit(o: KitOptions = {}): Promise<Kit> {
   const { lib, viewer } = await (o.load ?? loadModern)()
   forgetCancelledText(viewer.TextLayerBuilder as unknown as TextLayerBuilderClass)
   const version = lib.version
@@ -141,7 +141,7 @@ export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => voi
     // (a port given to PDF.js is the giver's to end: PDFWorker.destroy terminates only a worker it made)
     w.port.terminate()
   }
-  const workerOf = (role: Role) => {
+  const workerOf = (role: Role, lost?: (cause: unknown) => void) => {
     let w = workers.get(role)
     if (!w || w.pdf.destroyed) {
       const port = make(workerUrl, `axt-${role}`)
@@ -196,12 +196,13 @@ export async function loadKit(o: KitOptions = {}, lost?: (cause: unknown) => voi
     version,
     base,
     sheet: `${base}pdf_viewer.css`,
-    options: (role) => ({ ...assets, worker: workerOf(role) }),
+    options: (role, lost) => ({ ...assets, worker: workerOf(role, lost) }),
     release,
     retire(role, destroyed) {
       const w = workers.get(role)
       workers.delete(role)
-      if (!w) return
+      // (none held, let go already as it was lost: the destroy's refusal is nobody's)
+      if (!w) return void destroyed.catch(() => {})
       const set = retired.get(role) ?? new Set<Held>()
       retired.set(role, set)
       set.add(w)

@@ -193,37 +193,38 @@ describe("the reader's PDF.js", () => {
     }
     expect([unheard, kit.workers, w.ports.map((p) => p.ended)]).toEqual([[], 0, [true]])
   })
-  it("tells its reader of the original's worker lost before its first message, and of no other worker's error; started once one has spoken", async () => {
+  it("tells the original's ask of its worker lost before its first message, and of no other worker's error; started once one has spoken", async () => {
     const f = fakeModules(),
       w = fakeWorker()
     // (each telling: whether the worker lost had been ended by then)
     const lost = vi.fn(() => (w.ports.at(-1) as Port).ended)
-    const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make }, lost)
+    const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make })
     const last = () => w.ports.at(-1) as Port
     const fail = (p: Port) => p.dispatchEvent(new Event('error'))
     const speak = (p: Port) => p.dispatchEvent(new MessageEvent('message'))
-    // (the composed document's worker, which speaks too; one of the original's left to its document's destroy, now another's
-    // role: neither is the reader's loss, and no original's worker has spoken)
-    kit.options('composed')
+    // (the composed document's worker, which speaks too, though asked with a listener; one of the original's left to its
+    // document's destroy, now another's role: neither is the reader's loss, and no original's worker has spoken)
+    kit.options('composed', lost)
     speak(last())
     fail(last())
-    kit.options('original')
+    kit.options('original', lost)
     const left = last()
     kit.retire('original', new Promise(() => {}))
-    kit.options('original')
+    kit.options('original', lost)
     fail(left)
     expect([lost.mock.calls.length, kit.started]).toEqual([0, false])
     // (one that has spoken: its error after its first message is a running worker's)
     speak(last())
     fail(last())
     expect([lost.mock.calls.length, kit.started]).toEqual([0, true])
-    // (its successor's error before its own first message is told once that worker is ended, the kit started still: the
-    // reader's to judge. Held then: the composed document's and the one left to its destroy; the role's next ask makes another)
+    // (its successor's error before its own first message is told to the ask that made it, once that worker is ended, the kit
+    // started still: the reader's to judge. Held then: the composed document's and the one left to its destroy; the role's
+    // next ask makes another)
     kit.release('original')
-    kit.options('original')
+    kit.options('original', lost)
     fail(last())
     expect([lost.mock.results.map((r) => r.value), kit.started, kit.workers]).toEqual([[true], true, 2])
-    kit.options('original')
+    kit.options('original', lost)
     expect([w.ports.length, kit.workers]).toEqual([5, 3])
   })
   it('a text layer cancelled drops its mappings, patched once a class', () => {
