@@ -991,6 +991,8 @@ export function gateL1Pair(
     let reading: Reading = {
       tokens: c.tokens as never,
       labelDrawn: label?.drawn ?? null,
+      // (the entry's one decision: a label the member's own laying takes, never one a name stands before)
+      relabels: !!x.m.label && !((x.m.fixed ?? 0) & 4) && !x.leader,
       lead: !!(c.slot('U.lead', 'lead')?.lead ?? null),
       cjkSize: undefined as number | undefined,
       // (the regions today's tokens block to: U.breaks' referenced, as the tokens were made with)
@@ -1093,7 +1095,7 @@ export function gateL1Pair(
             names: ownNames,
           },
           refs: rules0.refs,
-          relabels: !!mm.label && !((mm.fixed ?? 0) & 4),
+          relabels: reading.relabels,
           lead: nameLead?.lead ?? null,
           shown: Number.POSITIVE_INFINITY,
         })
@@ -1130,6 +1132,7 @@ export function gateL1Pair(
       reading = {
         tokens: rd.tokens as never,
         labelDrawn: rd.labelDrawn,
+        relabels: reading.relabels,
         lead: rd.lead,
         cjkSize: rd.cjkSize,
         referenced: rd.referenced,

@@ -107,7 +107,6 @@ describe.skipIf(!hasTap)('U.decor: replayed on the tap', () => {
           label: dIn.label,
           firstX0: dIn.firstX0,
           s: dIn.s,
-          relabels: dIn.relabels,
           lead: dIn.lead,
           labelHides: before.labelHides,
           firstPage: bIn.rects[0]?.[0],
@@ -125,7 +124,10 @@ describe.skipIf(!hasTap)('U.decor: replayed on the tap', () => {
         if (bs.some((b) => b.shortSkips)) count.shortSkips++
         if (got.indented) count.indented++
         if (got.heading) count.heading++
-        if (got.numbered) count.numbered++
+        // (today's numbered moved the number with the lines: the heading's shape (U.decor's numbered) and a label its own to
+        // take (the adapter's crop))
+        const numbered = got.numbered && dIn.relabels
+        if (numbered) count.numbered++
         const byCell = bIn.byCell === undefined ? 'undefined' : bIn.byCell
         let d =
           firstDifference(before.rects, bIn.rects, 'rects') ??
@@ -136,6 +138,7 @@ describe.skipIf(!hasTap)('U.decor: replayed on the tap', () => {
               byCell,
               labelHides: before.labelHides,
               ...got,
+              numbered,
               blocks: bs,
             },
             { ...dOut, kept: undefined },
