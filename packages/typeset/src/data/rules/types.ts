@@ -1,7 +1,18 @@
 // The rule set's shapes (its fields: docs/PDF-READER.md §18.5). The data files beside this one are the source, edited here.
-// What they mirror: a language's labels are babel's [captions] (babel 26.12 in TeX Live's locale files: the \figurename,
-// \tablename, \abstractname, \refname and the rest \babelprovide prints; zh-TW's babel's zh-Hant's; empty where babel's is,
-// zh's preface and zh-TW's proof), its `latinPatterns` and `cyrillicPatterns` name hyph-utf8's patterns (Russian's rules,
+// What they mirror: a language's labels are babel's [captions] (the \figurename, \tablename, \abstractname, \refname and the
+// rest \babelprovide prints; zh-TW's babel's zh-Hant's), each the word as a reader writes it. Two versions of babel are
+// named for them. Babel 26.12 is the one the tables state, in the words of the test that holds the same names to babel's
+// (tests/pdf-reader/rules-layout.test.ts). Babel 26.3 is the one in the pinned TeX Live image, and the one the words of
+// zh-TW, zh and ko are checked in: its zh-Hant, zh-Hans and ko captions hold these words, a white space of any kind U+0020.
+// Two locale files set a space inside a word to widen a heading, and the word is held without it. zh-Hant's: every word of two
+// characters or more (babel's file notes them as spaces to be made unbreakable; the CJK package's zh-Hant.cpx ties the same
+// words' characters, with two ties in `\u76ee~~\u9304` and `\u6587~~\u737b` and one between the characters of the others;
+// Chinese writes no space between its characters). And ko's `abstract` and `contents`: one word each, which polyglossia's
+// gloss-korean.ldf and CJK's ko-Hang2.cpx write whole. Korean's names of two words keep their space as babel's file writes
+// them (CJK's ties the lists' and the bibliography's the same way; polyglossia closes up the references' name,
+// `\ucc38\uace0\ubb38\ud5cc`, and spaces the two lists alone). Where babel's is empty the word is polyglossia's
+// (gloss-chinese.ldf: zh's preface and glossary, zh-TW's proof, preface and glossary), so every target names all thirteen
+// (tests/unit/label-words.test.ts). Its `latinPatterns` and `cyrillicPatterns` name hyph-utf8's patterns (Russian's rules,
 // Khmelev's, where `ru`), and each language's left and right hyphenation minimums are babel's; the heads and references are
 // TeX Live's (heads.ts, refs.ts). The other fields are the rule set's own values.
 

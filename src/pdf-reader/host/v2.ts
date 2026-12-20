@@ -131,10 +131,14 @@ function noPaper(prefs: PrefStore): ChromeSession {
   }
 }
 
-/** a crash of the session told as a session that could not be opened is (the chrome's attach): the failure the chrome shows,
- *  once. The extension's own telling: the website shows a crash its own way */
-export const crashTold = (events: readonly SessionEvent[], s: ReaderState, before: ReaderState | null): SessionEvent[] =>
-  s.crashed && !before?.crashed ? [...events, { type: 'fail', event: 'crashed', text: 'the session crashed' }] : [...events]
+/** the reader's end (it could not start, PDF-READER §11.5) told as the chrome's `ended`, whose Retry loads the page again, a
+ *  crash before it or none; a crash of a session that lives told as a session that could not be opened is (the chrome's
+ *  attach): the failure the chrome shows, once. The extension's own telling: the website shows a crash its own way */
+export const crashTold = (events: readonly SessionEvent[], s: ReaderState, before: ReaderState | null): SessionEvent[] => {
+  if (s.ended && !before?.ended) return [...events, { type: 'fail', event: 'ended', text: 'the reader could not start' }]
+  if (s.crashed && !before?.crashed) return [...events, { type: 'fail', event: 'crashed', text: 'the session crashed' }]
+  return [...events]
+}
 
 /** the chrome's `open`: the reader package's session over the extension's Host (the package's openSession: the page's end, the
  *  probes, the commands); an address that names no paper opens none (S-R-20) */

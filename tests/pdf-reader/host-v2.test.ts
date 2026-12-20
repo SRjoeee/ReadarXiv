@@ -1,8 +1,9 @@
 // The extension as the reader package's host (AXT_READER 'v2'): host conformance as the host design A §5 names it,
 // for the members whose adapters are the extension's (fetch, prefs; translate in host-translate.test.ts), and the reader's
 // state told to the chrome as its events
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULTS, eventsOf, INITIAL, type ReaderState, reduce } from '@readarxiv/reader'
+import { createController, DEFAULTS, eventsOf, INITIAL, mountChrome, openSession, PARTS, type Reader, type ReaderState, reduce } from '@readarxiv/reader'
 import { DEFAULT_CONFIG } from '@/config/schema'
 import { crashTold, hostFetch, hostPrefs, surfaceStore, v2Open } from '@/pdf-reader/host/v2'
 
@@ -194,3 +195,66 @@ describe('the reader state told to the chrome', () => {
   })
 })
 
+// (through the extension's telling and the chrome's own card, its button pressed. original: the original read, then the kit
+// refused; offline: the original lost to the network, asked again by the session, no Retry while it is; twice: that, and a crash
+// of the session's own while it is asked again, the card still without a Retry, then the kit refused)
+describe('a reader that could not start, as the extension shows it', () => {
+  it.each(['original', 'offline', 'twice'] as const)('its failure card offers Retry, which loads the page again once: %s', async (mode) => {
+    const pdf = new Uint8Array(readFileSync('packages/reader/e2e/fixtures/s1-columns/arxiv.pdf'))
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => {})
+    const kit = Promise.withResolvers<never>()
+    const paper = '2600.00002v1'
+    let reader!: Reader
+    const open = openSession({
+      paper,
+      tell: crashTold,
+      watch: r => { reader = r },
+      pdfjs: { load: () => kit.promise },
+      host: {
+        original: () => `https://arxiv.org/pdf/${paper}`,
+        fetch: async url => {
+          if (!String(url).includes('/pdf/')) return new Promise<Response>(() => {})
+          if (mode !== 'original') throw new TypeError('network')
+          return new Response(pdf, { status: 206, headers: { 'content-range': `bytes 0-${pdf.length - 1}/${pdf.length}` } })
+        },
+        prefs: { read: async () => DEFAULTS, write: async () => {}, watch: () => () => {} },
+      },
+    })
+    const node = document.body.appendChild(document.createElement('div'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    const close = mountChrome(node, { controller: createController({ paper, defaults: DEFAULTS, open }), parts: PARTS })
+    const button = () => node.querySelector<HTMLButtonElement>('.card button')
+    const tick = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms)
+      for (let i = 0; i < 8; i++) {
+        await new Promise<void>(resolve => setImmediate(resolve))
+        await vi.advanceTimersByTimeAsync(0)
+      }
+    }
+    try {
+      await tick(0)
+      await tick(1300)
+      if (mode === 'original') expect(reader.state().original).toMatchObject({ loaded: pdf.length })
+      else expect(button()).toBeNull()
+      if (mode === 'twice') {
+        reader.do({ do: 'set', prefs: { get sync(): boolean { throw Error('step failed') } } })
+        await tick(20)
+        expect([reader.state().crashed, button()]).toEqual([true, null])
+        await tick(2000)
+        expect(reader.state().original.s).toBe('failed')
+      }
+      kit.reject(Error('no viewer'))
+      await tick(125_000)
+      expect(reload).not.toHaveBeenCalled()
+      button()?.click()
+      await tick(0)
+      expect(reload).toHaveBeenCalledOnce()
+    } finally {
+      window.dispatchEvent(new Event('pagehide'))
+      close()
+      node.remove()
+      vi.useRealTimers()
+      reload.mockRestore()
+    }
+  })
+})
