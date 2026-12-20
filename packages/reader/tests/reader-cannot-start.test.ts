@@ -51,17 +51,19 @@ class Port extends EventTarget {
 }
 const ports: Port[] = []
 const terminated: Port[] = []
-const calls = { zoom: vi.fn(), write: vi.fn(async () => {}) }
+const calls = { zoom: vi.fn(), write: vi.fn(async () => {}), open: vi.fn() }
 const unhandled: unknown[] = []
 const onReject = (e: unknown) => void unhandled.push(e)
 /** the viewer refused once `release` is called; what throws while the panes are made; the worker whose making throws; whether
- *  the documents open (a worker that never starts opens none); what the panes do as their first listener is put on */
+ *  the documents open (a worker that never starts opens none), or each is held until `settle`; what the panes do as their
+ *  first listener is put on */
 let refused = false
 let release: () => void
 let wait: Promise<void>
 let throws: 'sheets' | 'panes' | null = null
 let refusedWorker = ''
-let opens = true
+let opens: boolean | 'held' = true
+let settle: (() => void) | null = null
 let onPanes: (() => void) | null = null
 let reader: Reader | null = null
 /** the original's workers, in the order made; the first */
@@ -198,6 +200,7 @@ beforeEach(() => {
   throws = onPanes = null
   refusedWorker = ''
   opens = true
+  settle = null
   wait = new Promise<void>((resolve) => (release = resolve))
   vi.doMock('pdfjs-dist', () => ({ version: '6.3.289', PDFWorker }))
   vi.doMock('pdfjs-dist/web/pdf_viewer.mjs', async () => {
@@ -222,7 +225,8 @@ beforeEach(() => {
       const idle = (names: string) => Object.fromEntries(names.split(' ').map((name) => [name, () => null]))
       const stack = { pages: 0, element: document.createElement('div'), ...idle('near centre refresh dropKept') }
       return {
-        ...idle('setDisplay setSync setSwapped noLayer open drop dispose settle letAheadGo leftDrawing'),
+        ...idle('setDisplay setSync setSwapped noLayer drop dispose settle letAheadGo leftDrawing'),
+        open: calls.open,
         ...idle('pageElement reading originalOf'),
         on: () => {
           const f = onPanes
@@ -241,13 +245,19 @@ beforeEach(() => {
   vi.doMock('../src/compose/groups.ts', () => ({ groupsOf: () => ({ ready: Promise.resolve() }) }))
   vi.doMock('../src/bytes/ranged.ts', async (real) => ({
     ...(await real<object>()),
-    openRanged: () => ({
-      promise: opens
-        ? Promise.resolve({ numPages: 2, getMetadata: async () => null, getOutline: async () => null })
-        : new Promise(() => {}),
-      destroy: async () => {},
-      opened: true,
-    }),
+    // (each a document of its own; let go, one not settled is refused, as openRanged's own is)
+    openRanged: () => {
+      const doc = { numPages: 2, getMetadata: async () => null, getOutline: async () => null }
+      let refuse = (_: unknown) => {}
+      const promise =
+        opens === true
+          ? Promise.resolve(doc)
+          : new Promise((resolve, reject) => {
+              refuse = reject
+              if (opens === 'held') settle = () => resolve(doc)
+            })
+      return { promise, destroy: async () => refuse(new Error('the document was let go')), opened: true }
+    },
   }))
   vi.stubGlobal('Worker', Port)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -435,6 +445,51 @@ it.each([
       failed.length,
     ])
     expect(Math.max(...workers)).toBeLessThanOrEqual(1)
+  },
+)
+
+// The original's document settling in the very turn its ticket is let go: by the reader's close, or by its worker lost once
+// the reader has read (the original made again over a newer file, as above). The loss is told to its ticket at once, which
+// lets the ticket go, so a document settling beside it, before or after in that turn, is taken by none: never handed to the
+// panes; the original failed as the network fails it, read again a second on, and the next document is the one shown
+it.each([
+  ['the reader closed', 'before'],
+  ['its worker lost', 'before'],
+  ['its worker lost', 'after'],
+] as const)(
+  'a document that settles in the turn its ticket is let go is taken by none: %s, the document %s',
+  async (how, when) => {
+    const s = server()
+    const lost = how === 'its worker lost'
+    if (!lost) opens = 'held'
+    const { r, told } = await open(s)
+    const said = () => JSON.stringify({ original: r.state().original, made: originals().length, held: !!settle })
+    await tick(10)
+    speak(original())
+    if (lost) {
+      await tick(3000)
+      await until(() => r.state().original.s === 'open', said)
+      opens = 'held'
+      s.tell(remade.doc)
+    }
+    await until(() => !!settle && originals().length === (lost ? 2 : 1), said)
+    const taken = calls.open.mock.calls.length
+    const end = () => (lost ? fail(originals().at(-1) as Port) : r.close())
+    if (when === 'after') end()
+    settle?.()
+    if (when === 'before') end()
+    await tick()
+    expect(calls.open.mock.calls.length).toBe(taken)
+    if (!lost) return
+    expect({ ended: !!r.state().ended, ...r.state().original }).toMatchObject({
+      ended: false,
+      s: 'failed',
+      why: 'network',
+    })
+    opens = true
+    await tick(1000)
+    await until(() => r.state().original.s === 'open', said)
+    expect([calls.open.mock.calls.length, told.some((x) => x)]).toEqual([taken + 1, false])
   },
 )
 

@@ -176,6 +176,23 @@ describe("the reader's PDF.js", () => {
     kit.destroy()
     expect([ended(), kit.workers]).toEqual([[true, true, true, true], 0])
   })
+  it('a destroy that fails where the role holds no worker, its worker let go already as it was lost, leaves no rejection unheard', async () => {
+    const f = fakeModules(),
+      w = fakeWorker()
+    const kit = await loadKit({ load: async () => f.modules, makeWorker: w.make })
+    const unheard: unknown[] = []
+    const hear = (e: unknown) => void unheard.push(e)
+    process.on('unhandledRejection', hear)
+    try {
+      kit.options('original')
+      kit.release('original')
+      kit.retire('original', Promise.reject(new Error('destroy failed')))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    } finally {
+      process.off('unhandledRejection', hear)
+    }
+    expect([unheard, kit.workers, w.ports.map((p) => p.ended)]).toEqual([[], 0, [true]])
+  })
   it("tells its reader of the original's worker lost before its first message, and of no other worker's error; started once one has spoken", async () => {
     const f = fakeModules(),
       w = fakeWorker()
