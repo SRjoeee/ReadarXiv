@@ -43,6 +43,8 @@ const input = (m: Placed, o: Partial<AdaptInput> = {}): AdaptInput => ({
   reading: {
     tokens: [],
     labelDrawn: null,
+    // (the entry's decision for a member no name stands before)
+    relabels: !!m.label && !((m.fixed ?? 0) & 4),
     lead: false,
     cjkSize: undefined,
     referenced: new Set(),
