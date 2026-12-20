@@ -1755,8 +1755,8 @@ waiting for its document (PDF.js would wait for ever), and the original fails as
 that ticket settling in the same turn, before or after the loss, is taken by none. The pages come back once the worker's
 script is served again and the file reads; while it is not, the original is read again a second after each failure (the
 extension's card the network's, with no Retry, since the session asks again by itself; the website's the original's, with its
-link to arXiv), and failures in a row hold no worker: each is ended before the next is made. Before, such a session was closed as a start that
-failed, the website left with its toolbar over nothing, the extension's session lost.
+link to arXiv), and failures in a row hold no worker: each is ended before the next is made. Before, such a session was
+closed as a start that failed, the website left with its toolbar over nothing, the extension's session lost.
 
 Ended, the reader closes itself as its host's close would: from then on no object is read, no
 translation called for and nothing asked again later, whatever our server answers and however long its host keeps it, and its
