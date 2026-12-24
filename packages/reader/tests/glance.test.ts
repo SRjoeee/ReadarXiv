@@ -1371,17 +1371,15 @@ describe('the record of a page’s glance (note)', () => {
     const p = pane()
     const r = record()
     // (the page all ink, its one block's translation laid a hundred points under its own line: over ink no cover stands on)
-    const ink = vi
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockImplementation(
-        () =>
-          ({
-            drawImage() {},
-            getImageData: (_x: number, _y: number, w: number, h: number) => ({
-              data: new Uint8ClampedArray(w * h * 4),
-            }),
-          }) as never,
-      )
+    const ink = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      () =>
+        ({
+          drawImage() {},
+          getImageData: (_x: number, _y: number, w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4),
+          }),
+        }) as never,
+    )
     const low: Lay = (part, rows) => {
       const page = lay(part, rows)
       return {
