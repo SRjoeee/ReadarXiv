@@ -407,8 +407,11 @@ describe('a head or a name and its follower on one line: each the original’s s
     expect(at('1:') - at('Abbildung')).toBeCloseTo(45 + 2.5, 1)
   })
   it('sets the follower of a name the reader leaves the original’s after it, pinned by it, never over it (Devin on #624)', () => {
-    // (a one-line caption centred on its line, after the name: widened as far to either side, it ran over the name)
-    const one: Placed = { ...caption, align: 'c', lines: [[1, 0, 117, 200, 700, 707, 698, 72, 300, 0, 10]] }
+    // (a one-line caption centred on its line, after the name: widened as far to either side, it ran over the name. With no
+    // label on the name's line: with one, a member set centred stays the original's whole after a name kept, its label
+    // not carried off the name, run-in-names.test.ts)
+    const { label: _label, ...text } = caption
+    const one: Placed = { ...text, align: 'c', lines: [[1, 0, 117, 200, 700, 707, 698, 72, 300, 0, 10]] }
     const p = layPage(
       partOf([[name, one]]),
       rowsOf([[5, 'eine Beschriftung die we']]),

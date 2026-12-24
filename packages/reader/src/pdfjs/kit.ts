@@ -48,8 +48,11 @@ export interface Kit {
   readonly base: string
   /** PDF.js's viewer sheet, which the reader links into its root */
   readonly sheet: string
-  /** getDocument's options for a document of `role`: the measured ones and this reader's worker for it */
-  options(role: Role): Record<string, unknown>
+  /** getDocument's options for a document of `role`: the measured ones and this reader's worker for it. `lost` is told where
+   *  the original's worker made for them fails before its first message (its script not served, a throw as it starts), once
+   *  that worker is let go: no document opens on it, and PDF.js, given a port of the reader's, neither hears that failure nor
+   *  ends its wait for the document (`started` says whether one of the original's has spoken before) */
+  options(role: Role, lost?: (cause: unknown) => void): Record<string, unknown>
   /** the worker of `role` let go, once the documents on it are destroyed (a worker destroyed before its handshake reports
    *  "Worker was destroyed", as the website found): the next ask of that role makes a new one */
   release(role: Role): void
@@ -70,6 +73,8 @@ export interface Kit {
   destroy(): void
   /** the workers alive (the probe's) */
   readonly workers: number
+  /** a worker of the original's has spoken (its first message, PDF.js's `ready`): the reader has started */
+  readonly started: boolean
 }
 
 let modules: Promise<PdfModules> | null = null
@@ -126,6 +131,7 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
   const workers = new Map<Role, Held>()
   /** the workers left to their documents (retire), by role, until each ends */
   const retired = new Map<Role, Set<Held>>()
+  let started = false
   const end = (w: Held) => {
     try {
       w.pdf.destroy()
@@ -135,10 +141,26 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
     // (a port given to PDF.js is the giver's to end: PDFWorker.destroy terminates only a worker it made)
     w.port.terminate()
   }
-  const workerOf = (role: Role) => {
+  const workerOf = (role: Role, lost?: (cause: unknown) => void) => {
     let w = workers.get(role)
     if (!w || w.pdf.destroyed) {
       const port = make(workerUrl, `axt-${role}`)
+      // (its first message is PDF.js's `ready`: an error after it is a running worker's, which ends nothing, and one of a
+      // port this role has let go is not its successor's)
+      if (lost && role === 'original') {
+        // (a worker lost is let go before it is told: nothing will open on it, and one made again after it keeps none)
+        const failed = (e: Event) => {
+          if (workers.get(role)?.port !== port) return
+          release(role)
+          lost(e)
+        }
+        const spoke = () => {
+          started = true
+          port.removeEventListener('error', failed)
+        }
+        port.addEventListener('error', failed)
+        port.addEventListener('message', spoke, { once: true })
+      }
       w = {
         port,
         pdf: new lib.PDFWorker({ name: `axt-${role}`, port } as unknown as ConstructorParameters<
@@ -174,12 +196,13 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
     version,
     base,
     sheet: `${base}pdf_viewer.css`,
-    options: (role) => ({ ...assets, worker: workerOf(role) }),
+    options: (role, lost) => ({ ...assets, worker: workerOf(role, lost) }),
     release,
     retire(role, destroyed) {
       const w = workers.get(role)
       workers.delete(role)
-      if (!w) return
+      // (none held, let go already as it was lost: the destroy's refusal is nobody's)
+      if (!w) return void destroyed.catch(() => {})
       const set = retired.get(role) ?? new Set<Held>()
       retired.set(role, set)
       set.add(w)
@@ -197,6 +220,9 @@ export async function loadKit(o: KitOptions = {}): Promise<Kit> {
       let n = workers.size
       for (const set of retired.values()) n += set.size
       return n
+    },
+    get started() {
+      return started
     },
   }
 }

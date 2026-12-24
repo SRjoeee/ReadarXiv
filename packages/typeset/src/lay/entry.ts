@@ -30,7 +30,7 @@ import { ownNamesOf } from '../unit/rename.ts'
 import type { Layout, Tokens } from '../fit/types.ts'
 import type { Item, Laid, Metrics, OnLine, Page, Rows, Rules, Unlaid } from '../types.ts'
 import { inkLines } from '../emit/display.ts'
-import { adapt, rectOf, rowLinesOf, sharedPaper } from './adapt.ts'
+import { adapt, labelOwnRow, rectOf, rowLinesOf, sharedPaper } from './adapt.ts'
 import { cropInks, pageInks } from './clips.ts'
 import type { FlowMember } from './flow.ts'
 import { figuresOf } from './figures.ts'
@@ -481,10 +481,17 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
   // (the elements each member's reading keeps where they stand (U.elements' kept, in place): their ink and their links stay)
   const keptIn = new Map<number, Set<string>>()
   // (each member read, its faces asked and only then measured: the reading takes no width, B.cover asks Metrics' readiness
-  // first, so that a face not loaded is waited for and never measured)
+  // first, so that a face not loaded is waited for and never measured; `relabels`, its label its own laying's to take, as
+  // its adapter reads it)
   const read = new Map<
     number,
-    { rd: ReturnType<typeof readMember>; pieces: readonly V0Piece[]; tokens: Tokens; paras?: ParasStated }
+    {
+      rd: ReturnType<typeof readMember>
+      pieces: readonly V0Piece[]
+      tokens: Tokens
+      relabels: boolean
+      paras?: ParasStated
+    }
   >()
   // (each laid member's label on a line of its own: its relabel's row, labelRowOf)
   const labelRows = new Map<number, Laid['lines'][number]>()
@@ -550,11 +557,27 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       const led: { m: Placed; lead: Lead } | null = ld?.word ? ledBy(ld.name, m, ld.word, paper.designs) : null
       const mm = led ? led.m : ld ? keptBefore(ld.name, m) : m
       if (ld) {
+        if (!led && ld.word) state.set(ld.name.ord, 'name')
         setAs.set(m.ord, mm)
-        if (led) boundTo.set(ld.name.ord, m.ord)
-        else if (ld.word) state.set(ld.name.ord, 'name')
+        // (after a name kept, two members stay the original's whole with it, the cases a name kept is not followed by its
+        // member laid. One whose label the add-on folded into its text's group (LABEL_KEPT: never led, ledBy): the label
+        // would go off with that text and nothing draw it. One set centred or flush right whose label stands on its lines
+        // (none on a row of its own, labelOwnRow): a line set by its middle or by its end has no place after a prefix that
+        // stays)
+        const byWidth = !labelOwnRow(m.label) && (m.align === 'c' || m.align === 'r')
+        if (!led && m.label && ((m.fixed ?? 0) & LABEL_KEPT || byWidth)) {
+          state.set(m.ord, 'name')
+          continue
+        }
       }
-      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT)
+      // (its label its own laying's to take, the one decision its reading and its adapter follow (Reading.relabels): drawn
+      // anew by its reading, carried to a centred line's start or moved as a heading's number onto its last line (U.decor).
+      // Never after a name: led, the label is the lead's; kept, it stays the original's with the name, in its own group, what
+      // TeX set before the member's text whole as it stood. Drawn anew by the member's reading it stood apart from the name,
+      // after ink that stays between the two or short of a glyph its parts do not name; taken by its adapter, it was cut out
+      // of the original's and set away from the name, 17.93 pt under it on 2608.02661v1 p25's heading where a probe took the
+      // word's face away)
+      const relabels = !!mm.label && !((mm.fixed ?? 0) & LABEL_KEPT) && !ld
       // (its paragraph points cut into its row where a sentence start pairs with them, Placed.paras: unit/breaks.ts paraPieces;
       // a named unit's sentences in its own projection, named.ts)
       const row = typeof m.text === 'string' ? rows.get(m.text) : undefined
@@ -574,7 +597,8 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
         | { rd: ReturnType<typeof readMember>; tokens: Tokens; labelLine: Laid['lines'][number] | null }
         | { state: Unlaid }
         | { wait: Page['wait']['faces'] }
-        | { unserved: { inked: Set<number>; label: boolean } } => {
+        | { unserved: { inked: Set<number>; label: boolean } }
+        | { unled: true } => {
         let rd: ReturnType<typeof readMember>
         try {
           rd = readMember({
@@ -603,6 +627,11 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
         if (rd.unproven >= 0) return { state: 'unproven' as Unlaid }
         const c = cover(rd.tokens as never, metrics)
         if ('wait' in c) return { wait: c.wait }
+        // (a name's lead read first, its every piece in the face its token is set in, the word's as much as a mark's or the
+        // joint's: a character of it that no face will give, held by none or its slice lost, is the name's to keep, not the
+        // member's to stay the original's for)
+        const own = led ? (rd.tokens as readonly Token[]).filter((t) => t.label) : []
+        if ('why' in cover(own, metrics)) return { unled: true }
         // (what of its tokens the original's ink can stand for; none: the original's, its row not asked)
         const u = c.ok ? { inked: new Set<number>(), label: false } : unservedOf(rd.tokens, metrics)
         if (!c.ok && !u.inked.size && !u.label) return { unserved: u }
@@ -624,6 +653,14 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       let got = take(relabels, new Set())
       if ('unserved' in got && (got.unserved.inked.size || (got.unserved.label && relabels)))
         got = take(relabels && !got.unserved.label, got.unserved.inked)
+      // (the lead not served: the name kept for it, as one of no word, and the member read again after it)
+      if ('unled' in got) {
+        state.set(ld!.name.ord, 'served' as Unlaid)
+        leadFor.set(m.ord, { name: ld!.name, word: null })
+        k--
+        continue
+      }
+      if (led) boundTo.set(ld!.name.ord, m.ord)
       if ('wait' in got) {
         faces.push(...got.wait)
         continue
@@ -633,7 +670,7 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
         continue
       }
       if (got.labelLine) labelRows.set(m.ord, got.labelLine)
-      read.set(m.ord, { rd: got.rd, pieces, tokens: got.tokens, ...(paras ? { paras } : {}) })
+      read.set(m.ord, { rd: got.rd, pieces, tokens: got.tokens, relabels, ...(paras ? { paras } : {}) })
     }
   // (the figure texts, S.figures over the part, each at the size its own width needs: a face not loaded waited for as any)
   const fig = figuresOf(part, figs, rows, { paper, R, metrics, to: rules.target })
@@ -665,6 +702,7 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
       reading: {
         tokens,
         labelDrawn: rd.labelDrawn,
+        relabels: r.relabels,
         lead: rd.lead,
         cjkSize: rd.cjkSize,
         referenced: rd.referenced,

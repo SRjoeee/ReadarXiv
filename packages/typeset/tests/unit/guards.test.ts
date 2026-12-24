@@ -218,7 +218,14 @@ describe('lay/adapt: a label drawn anew, hung beside its text only where TeX hun
     patterns: {},
     rulesOf: () => undefined,
     lineskip: [1, 0],
-    reading: { tokens: [], labelDrawn: 'Abbildung 1.', lead: false, cjkSize: undefined, referenced: new Set() },
+    reading: {
+      tokens: [],
+      labelDrawn: 'Abbildung 1.',
+      relabels: !!m.label && !((m.fixed ?? 0) & 4),
+      lead: false,
+      cjkSize: undefined,
+      referenced: new Set(),
+    },
   })
   const firstBlock = (m: Placed) => {
     const got = adapt(input(m))
@@ -235,11 +242,12 @@ describe('lay/adapt: a label drawn anew, hung beside its text only where TeX hun
   })
 })
 
-describe('lay/lead: a name bound to the member after it, the joint TeX set between them (jointOf)', () => {
+describe('lay/lead: a name bound to the member after it, the joint TeX set between them (ledBy)', () => {
   it('takes the member’s label for the joint only where it stands on the name’s line', () => {
     // (amsthm's "Proof." bound to its text; the text's own label after the name: on the name's baseline it is the joint, drawn
-    // anew with the name; a label raised 3 pt over it (Label.ink: a raised mark on its own baseline) is no joint)
-    const name = member({ kind: 'name', lines: [line(700, 72, 100)] })
+    // anew with the name; a label raised 3 pt over it (Label.ink: a raised mark on its own baseline) is no joint, and none
+    // the lead may draw over)
+    const name = member({ kind: 'name', plain: 'Proof', lines: [line(700, 72, 100)] })
     const led = (base: number) =>
       member({
         ord: 1,
@@ -255,7 +263,20 @@ describe('lay/lead: a name bound to the member after it, the joint TeX set betwe
     const word = { text: 'Beweis', st: {} }
     const designs = { serif: 'times', sans: 'helvetica', mono: 'courier' } as PaperReading['designs']
     expect(ledBy(name, led(700), word, designs)!.lead.drawn).toBe('Beweis1')
-    expect(ledBy(name, led(703), word, designs)!.lead.drawn).toBe('Beweis')
+    // (the member's label then the name and the joint, one box of both, the joint's kind and style: a hanging member's text
+    // column is read from its end and its ink is lit with the member's first sentence, lay/adapt.ts and lay/lit.ts. A joint
+    // half a point off the name's baseline is on it still, the rule's own bound)
+    const label = (base: number) => ledBy(name, led(base), word, designs)!.m.label!
+    expect(label(700.5)).toEqual({
+      kind: 'number',
+      ink: [1, 72, 698, 110, 707.5, 700],
+      style: { role: 'serif', size: 10 },
+    })
+    expect(label(699.5).ink).toEqual([1, 72, 697.5, 110, 707, 700])
+    // (no joint, and the member's own label all the same: no lead is made, the name stays the original's and the label as it
+    // stands. Read as a member of no label, its lead was drawn and the label's group turned off with nothing in its place: the
+    // page's side, the number still shown, in run-in-names.test.ts)
+    for (const base of [703, 697]) expect(ledBy(name, led(base), word, designs)).toBeNull()
   })
 })
 

@@ -1257,7 +1257,8 @@ describe('Page.links: as drawn, moved with their pieces, else at A’s boxes', (
       ord: 1,
       kind: 'theorem',
       text: id,
-      join: [10, 1],
+      // (10 pt after the name and no glyph between the two: one there, Placed.join's second, and the name stays the original's)
+      join: [10],
       lines: [
         [1, 0, 110, 300, 700, 707, 698, 72, 300, 0, 10],
         [1, 0, 72, 200, 688, 695, 686, 72, 300, 0, 10],

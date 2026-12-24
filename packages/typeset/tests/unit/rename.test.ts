@@ -1,10 +1,11 @@
 // U.rename on synthetic references, the branches the tap's sample does not show (a citation's note, a conjunction in the
-// target's or the paper's own word, babel's name of a counter type and its letter-spacing dropped, a type's singular read
+// target's or the paper's own word, babel's name of a counter type as the rule set's table holds it, a type's singular read
 // in a target that does not inflect, a part with no word), and the paper's own names read from their rows (ownNamesOf). Each
 // expectation is what today's renameRefs and nameOfRow (engine 065c1d973) answered on the same case over today's
 // tex-names.json; the table here holds the entries of it the cases read, as they stand there.
 import type { Row } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
+import { LANGUAGES } from '../../src/data/rules/index.ts'
 import { ownNamesOf, refNamesOf, rename, type TexNamesData } from '../../src/unit/rename.ts'
 
 const NAMES: TexNamesData = {
@@ -82,8 +83,8 @@ describe('U.rename', () => {
     expect(of('pl', [ref('Figure 3'), ref('Figures 3 and 4')], { figure: 'Rysunek', table: 'Tabela' })).toEqual([
       [0, [[0, 6, 'Rysunek']]],
     ])
-    // (babel's zh-TW appendix name is letter-spaced; a reference's word is not)
-    expect(of('zh-TW', [ref('Appendix A')], { appendix: '\u9644 \u9304' })).toEqual([[0, [[0, 8, '\u9644\u9304']]]])
+    // (the rule set's own zh-TW table, its appendix name the word a reader writes: the reference reads it as it stands)
+    expect(of('zh-TW', [ref('Appendix A')], LANGUAGES['zh-TW']!.labels!)).toEqual([[0, [[0, 8, '\u9644\u9304']]]])
     expect(of('zh', [ref('Figures 3 and 4'), ref('Figure 3b')], { figure: '\u56fe' }, [['and', '\u548c']])).toEqual([
       [
         0,

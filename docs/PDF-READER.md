@@ -1772,6 +1772,21 @@ The engine's failure classes (`EngineError`: permanent, isolatable, the service'
 that the reasons are the popup's. The exact shapes are the plan's to fix; the boundary is this one.
 
 `retry()` on a reader whose session could not open loads the page again, as it first was: there is no session to resume.
+So it does on a reader that ended (§11.5: it could not start, and closed itself), which the chrome knows by an event of its
+own, `ended`, never by guessing from a crash. The end fails the chrome (`phase: 'failed'`) whatever the layer laid before it,
+since none of its pages is left to read, and takes back the card's marks of what the session asks again by itself, the
+original's and the service's (`reduce`, `selfAsks`): nothing is asked again after it, so the card has its button whatever the
+session told before, pages laid, the original lost to the network and asked again, or a crash of its own while it was. A crash of a
+session that lives (a throw of its step or of a handler) ends nothing and changes none of those marks: the session goes on
+asking as it said, its card shows no button while it does, and its Retry is the session's own retry. The extension tells the
+end (`crashTold`: `ended` where the reader's state first says so, whether or not a crash was told before it, else a crash
+once); the website tells a crash its own way, from `crashed`, which an ended reader has too. The controller tells a crash
+itself for any host whose attach is refused: no session came, and its retry is the reload, as it was.
+
+Not held here: a running session's own crash with no page to read offers a Retry that asks the session again, which mends
+what the session mends, an original that failed. One whose original's handler threw stays opening under the card, and that
+Retry does nothing; how such a failure is classed and worded is not settled. A crash's card is also taken away by the
+translation's events (the chrome keeps a crash in the service's slot, which they clear), on the base too.
 
 ### 11.4 Components
 
@@ -1803,6 +1818,99 @@ persisted closes the reader, and only that one: the package's one glue of a read
 closed for good). The glue tells the reader's state as the chrome's events (`eventsOf`), runs the chrome's commands, and
 takes from a host only what differs: its telling of some events (the website's arXiv HTML link, the extension's crash as a
 failure), what it watches, whether the chrome may hold the original, what goes at the page's end.
+
+A reader that cannot start ends there (`reader.ts` `cannotStart`). It cannot start where PDF.js is not loaded (`pdfjs/kit.ts`
+`loadKit` refused: its library or its viewer not served, the network, a 5xx, a blocker), where its panes are not made (a throw
+while its sheets and panes are made, once the kit is in), and where the original's worker fails before any of the original's
+workers has sent its first message (its script not served or cut off, a throw as it starts, a throw of its constructor).
+PDF.js's three files are loaded apart, and the worker's is the largest; given a port of the reader's, PDF.js neither hears that
+worker's failure nor ends its wait for the document, which stayed opening for ever while the session went on asking and, on
+the extension, translating. A worker's first message is PDF.js's `ready`: an error after it is a running worker's and ends
+nothing, and neither does a late error of a worker its role has let go.
+
+Once one of the original's workers has spoken, the reader has started (`Kit.started`), and a worker of the original made again
+after it (a newer head that names another file, `session/machine.ts` `head`; a second mismatch that reads the file as served; a
+retry) failing before its own first message, or a throw of its making, is the original's failure, never the end: the kit ends
+that worker before it tells the ticket that asked for it, and that ticket alone (`Kit.options`' `lost`), the reader stops
+waiting for its document (PDF.js would wait for ever), and the original fails as the network fails it (`original.failed`,
+`network`), read again a second on, on a new worker. The loss lets the ticket go in the turn it is told, so a document of
+that ticket settling in the same turn, before or after the loss, is taken by none. The pages come back once the worker's
+script is served again and the file reads; while it is not, the original is read again a second after each failure (the
+extension's card the network's, with no Retry, since the session asks again by itself; the website's the original's, with its
+link to arXiv), and failures in a row hold no worker: each is ended before the next is made. Before, such a session was
+closed as a start that failed, the website left with its toolbar over nothing, the extension's session lost.
+
+Ended, the reader closes itself as its host's close would: from then on no object is read, no
+translation called for and nothing asked again later, whatever our server answers and however long its host keeps it, and its
+state says so, `ended` with `crashed` (the website reads the crash, the extension the end, §11.3). Those listening then are told
+once, each by a reaction of its own once what waits on the kit (`ready`) has come, after the close and the mark: what a listener
+reads is the end, a listener that throws there throws its host's own error and keeps no other from being told, and a command
+given there finds a closed reader. The end is marked before the close and told without a frame of its own, so nothing told
+depends on what the close leaves. A reader closed before is told nothing and marks nothing: it did not fail, it was closed.
+The kit is asked once: asking again is the host's, by loading the page again (the website's "could not open" page, the
+extension's card, §11.3).
+
+A kit that comes is handed on as it always was: the refusal is taken by the `then` that makes the panes, and a throw while they
+are made inside it, so the panes are made in the kit's own turn and the original's document is asked for the turn after (its
+open is PDF.js's, done when it is). The commands given before the panes are given to them in the order given, from one
+queue: a command given while any waits goes behind it, whoever gives it, so one given while the panes are made, or in a pane's
+callback while those held are given, comes after them (each had come first: a third zoom given there was applied before the
+two held), and none is given to a reader closed since. Those held wait on `ready` once, however many (each had a wait of its
+own); one that throws as it is given leaves those after it to a wait of their own, given then (the base's first wait took
+them all at once, and a throw lost those after it). One given while the last held is being given finds none held and is
+given at once, inside it.
+
+A close lets the objects' reads go with the rest (the head, the parts, the units, the rows' objects: `session/client.ts`
+`objectStore`, under the reader's signal): one under way is not asked once more after its bound, and a head answered after the
+close is not taken, its first page's part not asked, with the panes made or not. Rows of our server's run read across a close
+are not taken when they come, and a read the close ended is no read that failed: no next document is waited for, on a signal
+already aborted and a session that tells no more. Before, a close left such a read to its 30 s and its one more ask, a head
+that came late had its first page's part read, and rows that came late were counted in a state no one was told of, the new
+target's when the target had changed while the old one's were read.
+
+A state a host has read stays as read once the reader is closed, the sync's availability with it, which the panes' release
+turns off. A state first read after the close is what the reader holds then: nothing that came after the close is in it (a
+head, rows), but it is not the one at the close, since the sync reads unavailable once the panes are let go.
+
+Measured on 2026-12-20 (`packages/reader/tests/reader-cannot-start.test.ts`; the harness in Chromium, WebKit and Firefox):
+either build's viewer answered 503 ends the reader, told once, nothing asked since (the website's host, watched 2 s past the
+end); the original's first worker script answered 503 or cut off ends it, told once, nothing asked or translated since (the
+extension's host with its rows made here, 125 s on its clock); that worker served whole and throwing 180 ms after it started
+leaves the original open and its 15 units translated. Two pages laid, a newer head over another file: the new worker answered
+503 or its making throwing, once on both hosts or four times in a row on the extension's, the original is read again and both
+pages laid again, never the end, no failed worker held as the next is made; the second mismatch's file read as served on a
+third worker answered 503 (the website's host): read again as served, its two pages, never the end.
+
+What the end and the close do not hold (each measured):
+
+- **What was under way before a late failure stays done.** A worker answered 503 once the session's gate had opened came after
+  the head, the units and a translation of 15 units were asked (measured 2026-12-19); nothing more is asked from the end on.
+- **A worker that never answers and never fails** is waited on, as before, the first or one made again; so is the composed
+  document's worker failing before its first message (the translation's pages are then not drawn, the original read):
+  neither ends the reader.
+- **A start failed is the first worker's alone while none has spoken.** A worker of the original made again before the first
+  one's `ready` failing before its own first message ends the reader as a start that failed: the first worker's script not
+  answered yet, the original's first range refused twice (503), so that the original is read again a second on, on a second
+  worker, and that one's script answered 503 (measured 2026-12-20: the end once on both hosts, the extension's Retry loading
+  the page). A head read first that names another file does not do it: the original is opened again over another file only
+  once it has opened.
+- **A state first read after the close** is not the one at the close: its sync's availability is the panes' after their
+  release.
+- **The kit is not asked again on the same page.** A browser asked again for a module whose address failed does not fetch it
+  again (measured in Chromium, 2026-12-19), so the Retry loads the page.
+- **The root is the host's again once the cleanup is done, not at the telling.** What the reader put in its root is taken
+  away after the session's releases, later than the telling. A reader opened on the same root inside the telling, or at once
+  after an ordinary close, has its new panes and the root's class taken away by the old reader's cleanup (the base does the
+  same after an ordinary close).
+- **A listener added after the close stays in the set**, never told.
+- **A throw of a host's own cleanup inside the close** (the function its `prefs.watch` returned) leaves the close half done:
+  the end marked and the session's resources kept; where the kit was refused, nothing is told and what waits on the kit is
+  rejected unheard. The extension's is a `Set`'s delete and the website's an empty function.
+- **The extension's card for the end** reads what failed before it: "Translation failed" where nothing had (the end has no
+  words of its own yet), the network's words where the original had failed as the network fails it ("Could not reach the
+  service"), with Retry either way; it stands in the right half with the left empty (the display's mark never written, or
+  taken away with the reader), and the toolbar stays live over a closed reader, its commands landing nowhere. Where the panes
+  were made in the original's display, a running session's failure card is in the hidden right pane.
 
 A settled paper is asked nothing until something says it moved: once the document says nothing runs, the follow waits for the
 reader's wake instead of asking again a minute later (design-performance-2026-11-13 Q9; the page shown again, the network back
@@ -2644,6 +2752,22 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
     once it is. Replayed on the same recorded visits (six papers, a returning reader on a 40 ms link, two repetitions, staging's
     engine with and without the hold): page 1 in place a median 68 ms sooner at 1x CPU (19 to 170 ms by paper) and 163 ms at 4x
     (48 to 511); page 2, which had been laid in the frames page 1's copy left free, a median 15 ms later at 1x and 224 ms at 4x.
+    The hold and the stall clock are a wait for a page near the view: a commit that goes far before it is in place holds
+    neither (the composer, on the stack's `near`), its drawing gone with its nearness (`stack.ts` `goFar`); its stall clock
+    runs again from its return if it comes back near still not in place. They had stayed: the next page waited the whole 2 s,
+    and the far page was counted a stall 30 s later and laid again. The hold goes at once, and the next lay is picked a
+    microtask later (as `askLay` asks the pump), once the stack has told the whole move: it tells a jump's nearness page by
+    page, and a pick made as the first page went far took a page of the old view the same jump was about to send far and
+    waited on its part, the page the reader came to queued behind it (a part of that old page held back 4.7 s kept the page
+    jumped to waiting 4.7 s). The drawing of a muted commit put in place lets no wait for faces go: that wait is for its
+    page's next lay. What the reader sees, on 1706.03762v7 at a phone's text fit, 1x CPU, nothing injected: a jump to page 7
+    600 ms after the translation was shown, page 7's translation standing in view a median 1,860 ms after the jump, now 81
+    (P90 1,866, now 105; Fast 4G, 10 runs an arm, a page being drawn at the jump in every run); at 40 Mbit/s nothing was
+    being drawn at the jump and both stand at 77 to 78 ms. The near pages are ready sooner too (the first translated page
+    near the view, in view or not): a scroll in the task a figure page commits put it in place a median 2,050 ms after the
+    scroll, now 85 to 89 (Fast 4G and 40 Mbit/s, 20 runs each). On a page of text the window is a few milliseconds at 1x.
+    The lab's reproduction of the harness's pinch reading drawing a page in the middle of a pinch matches the symptom of its
+    four red runs on CI at 4x and 6x in December 2026; those runs left no trace, so they cannot be attributed one by one.
   - **Failures.** A group the document does not hold: the unit is the original's. A render that throws: the page shows the
     original (`shownOriginal`) and is asked again on the next scroll or zoom.
 - **The highlight's data** (§17.8), made for the pointer alone: on its first want of a page (which comes only with the highlight
@@ -4221,7 +4345,7 @@ The edge cases, decided:
 
 - **`NAMES_SHARE` (a table's groups)** is a translation rule of today's reader (the rebuilt reader decides no group by what its cells say, §18.72). The workflow decides groups, and the rows a reader gets hold the decision (`state: 'kept'`), not the cells' translations. Making it a layout rule would mean rows that carry every kept cell's translation, for a threshold measured once.
 - **`authorsTranslated`** decides which units a target sends, so it is a translation rule and lives in `translate/kept.mjs`, apart from the TeX path's strategies (`scripts.mjs`, taken out of the engine with the compiled translation on 2026-11-04).
-- **Float labels and babel's names** (the names a language gives a figure, a table and each generated heading: Abstract, References, Contents, …, and whether to use them) are layout: one language's choice at draw time. Where each name stands is extraction: the layout marks wrap the name macros' text and the layout file locates each occurrence (D1a). The layer draws the target's word wherever TeX identified the heading: by its macro, by a style's literal through the definition it sits in, and after the paper's own `\selectlanguage`; the captions (which float labels are the target's: the reader's `CAPTIONS`, `layer-proto/reader.mjs`; a compile of the translation once read them, `captionsOf`, taken out with it on 2026-11-04) decide float labels alone (the ruling on D1a). A name TeX sets right before a unit on its first line (IEEEtran's run-in "Abstract—") is that unit's lead, flowed with its translation whatever its width, the original's joint and glue after it. A name's word is drawn in runs by script as a unit's words are: its CJK characters in the target's CJK face, every other (a Latin word, a digit, a space) in the Latin one (`layer2.mjs` `nameScriptRuns`): the CJK faces served hold no ASCII, so that one face for a word of two scripts was refused by the face check and the name left the original's (the figure labels' finding, #490). **The parked final's requirement:** if the TeX page program returns, it must name the same headings: rewrite a literal the marks wrap to its macro (`\abstractname`), and apply the target's captions again after the paper's own language switch. **Hyphenation** (which patterns a target uses, and their minimums) is layout; the pattern files are assets the host serves, and the algorithms are code.
+- **Float labels and babel's names** (the names a language gives a figure, a table and each generated heading: Abstract, References, Contents, …, and whether to use them) are layout: one language's choice at draw time. Where each name stands is extraction: the layout marks wrap the name macros' text and the layout file locates each occurrence (D1a). The layer draws the target's word wherever TeX identified the heading: by its macro, by a style's literal through the definition it sits in, and after the paper's own `\selectlanguage`; the captions (which float labels are the target's: the reader's `CAPTIONS`, `layer-proto/reader.mjs`; a compile of the translation once read them, `captionsOf`, taken out with it on 2026-11-04) decide float labels alone (the ruling on D1a). **The words** of the rebuilt typesetter's set (`packages/typeset/src/data/rules/`) are babel's `[captions]` as a reader writes them (2026-12-18): without the space two locale files set inside a word to widen a heading (Traditional Chinese's every word of two characters or more, which the CJK package's `zh-Hant.cpx` writes with ties; Korean's `abstract` and `contents`, one word each in polyglossia's `gloss-korean.ldf`; the space between two Korean words stays), and polyglossia's `gloss-chinese.ldf` where babel names none (Chinese's `preface` and `glossary`, Traditional Chinese's `proof`, `preface` and `glossary`), so no word of that set is empty (`packages/typeset/tests/unit/label-words.test.ts`). Today's reader's set (`rules/layout-rules.json`) stays babel's as written. A name TeX sets right before a unit on its first line (IEEEtran's run-in "Abstract—") is that unit's lead, flowed with its translation whatever its width, the original's joint and glue after it. A name's word is drawn in runs by script as a unit's words are: its CJK characters in the target's CJK face, every other (a Latin word, a digit, a space) in the Latin one (`layer2.mjs` `nameScriptRuns`): the CJK faces served hold no ASCII, so that one face for a word of two scripts was refused by the face check and the name left the original's (the figure labels' finding, #490). **The parked final's requirement:** if the TeX page program returns, it must name the same headings: rewrite a literal the marks wrap to its macro (`\abstractname`), and apply the target's captions again after the paper's own language switch. **Hyphenation** (which patterns a target uses, and their minimums) is layout; the pattern files are assets the host serves, and the algorithms are code.
 - **The font roles** (which CJK family and weights a script takes) are layout. The face catalog (files, licences, size corrections, coverage) and the Latin design table are facts about files and stay code. **Which face a run is set in is the role table's alone**, one rule in two tiers for every target to come (the maintainer's ruling of 2026-10-06; `packages/engine/src/fonts/font-roles.ts`, the typesetter's `breaker/faces.ts`): a script the paper's Western families are drawn for (Latin, Greek, Cyrillic, Vietnamese) takes the original's own family, from the cleanest source of its glyphs; a script no Western family covers well takes the Noto superfamily's design for it; no other module chooses a face. **A CJK script is drawn at Regular, and Bold for bold, beside every English family** (the maintainer's ruling of 2026-10-29, on crops of four papers, `research/babeldoc-typography-2026-10-29/weight/`): Light, and SemiBold for bold, beside Computer Modern and Garamond read lighter than the page they sit in and than BabelDOC's Source Han Serif Regular, by 9 % of the original's stroke on 2608.16117v1's six blocks (0.86 of it against Regular's 0.95, at the canvas's weight); the rule (`cjkFaces.light`) and the eight Light and SemiBold faces went (`RULES_SCHEMA` 6, §18.2; engines of schema 5 keep the last set published for it, §18.3). **A CJK italic run is the body's own face slanted** (the owner's ruling of 2026-10-19, Q17's row 3), in zh, zh-Hant, ja and ko alike: the same face, size correction and weight as the upright, sheared 13° about its baseline as it is drawn (an SVG skew, `layer-proto/fonts.mjs` `CJK_SLANT_DEG`, the one number; 10° was the other the owner saw). A bold italic run is the bold face sheared, no longer the bold upright. No file is fetched for it and no face is made: the run is measured in the upright's own font string, so its advance and every character's place are the upright's. **A CJK run's family list ends with the Latin face of its weight**, upright (`fonts.mjs` `roleFaceOf`, #47.14): the copy space the drawing appends to a run (`layer2.mjs` `lineRuns`, for copy and find) is Basic Latin, which every CJK slice leaves to the Latin faces (the web's font slices), so with the CJK face alone the device drew it and the canvas measured it in the device's own face (the web's `layer-fonts` e2e, rows 3 and 4, marked known); the CJK faces stay first, so every CJK character is theirs, and the CJK class holds no other character the Latin faces serve. The rule set's `cjkFaces.kai`, which no engine read after this ruling, went with the light designs at schema 6 (§18.2): the engines readers held before it, which draw emphasis in it, read schema 5 and keep their schema-5 set (§18.3), so no set of schema 6 names it.
   - **Measured** (Chromium, dpr 2, 44 px): the shear against the outlines sheared in the file, the Oblique 13 faces the owner judged, overlap 98.1 to 99.4 % of their ink (IoU), 0.1 to 0.8 % of the ink pixels more than a quarter apart, all at glyph edges (zh regular and bold, ja, ko).
   - **Row 2, kept for later versions** (no code): the Kai matched to the body by measurement. FandolKai (zh): its ideographs' mean ink box 0.828 × 0.848 em against the body's 0.890 × 0.910, a size factor of 1.074; ink per em² 0.135 against 0.183 (−26 %), made up by an SVG stroke at drawing time. AR PL KaitiM Big5 (bkai00mp, zh-Hant): 0.821 × 0.823 against Source Han Serif TC's 0.891 × 0.913, a factor of 1.098; ink 0.155 against 0.200 (−22 %). Its limits: Chinese only (ja and ko still get no italic); the factors are per font; the stroke only emulates weight; there is no bold Kai, so bold italic stays bold upright. The comparison page as the owner saw it, rows 1 to 4 in all four languages with their measures and licences, and its README, in the maintainer's archive of the study of 2026-10-19 (`index.html`, `README.md`), on his machine.
@@ -13083,6 +13207,170 @@ wrapper's callee passes (§18.73), was not asked of a direct call. Measured befo
   moves here, and LAYOUT's own rule (`layout/file.mjs`) raises it with any change to what the maker writes: none of the gate
   pack's papers moves. What else moves: the stored units of the 50 papers, the marked and the probe compiles of the papers
   above, and the key of each unit that moved (its hash): asked of the translator again.
+
+### 18.130 A run-in name is its member's lead only where what TeX set before the member's first object is known (the coordinator's ruling of 2026-12-18)
+
+A babel name the part binds to the member after it (`Placed.bound`: amsthm's "Proof.", IEEEtran's "Abstract—", a caption's
+"Figure 1:") is drawn anew as that member's lead (`lay/lead.ts` `ledBy`): the target's word, the joint TeX set after the name,
+the translation. Drawing it switches two groups off, the name's text and the member's label, and three things went with
+them or under the new line. Measured before the rule (the lab's 530 bundles: 1,820 run-in names, 1,818 bound to a member;
+zh, ja, ko, de and ru alike): 76 pairs.
+
+- 15 names whose own text ends with a stop ("Proof." one word of the class's, `Placed.tail`): the word stood without it,
+  German's "Beweis" for "Proof.".
+- 52 joints a slanted name's last glyph leans over: the stop's box begins 0.06 to 0.65 pt before the name's end, the label
+  was taken for no joint, and its group went off with nothing drawn for it.
+- 9 pairs with ink that stays between the name and the member's text: the lead was drawn over it or pushed past it, 31 to
+  66 pt from where the name stood.
+
+**What holds.** A threshold to pass, not a rule that every name is led: the name, its counter, the joint and the member's
+first object (a formula's crop as much as a letter) stand once each, in TeX's order. The word is drawn only where everything
+TeX set before that object is known to be the pair's and can be drawn as TeX set it: every piece in its colour, the glue
+between and after them TeX's, and the prefix whole at one size, the member's, as before the rule (the coordinator's rulings
+of 2026-12-18 and 2026-12-19: a tenth off in the lab's two pairs, listed below, against two names left untranslated or a
+size of its own for the word). A mark is set with the word only at the name's size or at the member's: one at the name's
+size changes size with the word, one at the member's keeps its size. Else the name stays the original's and with it all
+TeX set before the member's text: the name, its marks and the member's own label where they stand, each in its own group,
+no group off and no crop of any. The member is set after it (`keptBefore`), the original's prefix first, the translation
+second, its label never its laying's to take; in the two cases below where its laying could not leave its label where it
+stands, it stays the original's with the name. The choice to lead is made before the member is laid: a member led whose
+translation does not fit after the target's word is left the original's with its name as any member that does not fit
+is, where the name kept would have given it its line (the known limits below).
+
+- **The name's own marks** (`ledBy`). `Placed.tail` is drawn after the word, each mark in its own face. A counter that
+  ends with the tail carries it already ("Appendix S1."). A stop after a target's word that ends with one is drawn once
+  (Russian's "Рис." for "Figure."), whether it is the name's tail or a joint with no glue before it; an ellipsis and the
+  translation's own first mark are nobody's copies and stay. The name stays the original's where the tail is not the end of
+  its text or of its counter, where the text ends with a mark the part states no tail for (a part made before `tail`
+  states none, which is no statement that the original has no mark), and where the part states no text of the name's at all.
+- **The joint** (`jointOf`). The member's label is read first; a label that is no whole joint keeps the name the
+  original's, where it had gone off unseen. A joint is on the name's line (its page, its box's baseline the name's within
+  half a point, no line of its own, no label of the kind `mark`); its parts hold its every glyph (`partsHold`: "(1)", whose
+  parts are `1` and `)`, is not whole) and stand end to end in their order on that page, none more than a carry's 0.05 pt
+  after the one before it (the space of "Lemma 2:" is in no part; the lab's 244 pairs of parts stand -1.10 to 0.04 pt
+  apart); and it stands between the two: from the name's end on, or, punctuation alone, from after the name's start to
+  past its end; to the member's text at most (none of the lab's 1,750 labels ends past it). A numbered joint and one with
+  glue ("Appendix A:") are read as before.
+- **Colour and size** (`ledBy`, one statement for the word, the marks and the joint). Every piece drawn states its
+  colour, black as black: the pieces are set over the member's style, and a black name and its stop were drawn green
+  before green members (2608.01567v1 p8, p14 and p58, the three pages this statement changes). The prefix is drawn whole
+  at one size, the member's, at which its translation is set, and a mark is set with the word only at the name's size or at
+  the member's. One at the name's size changes size with the word, set with it as TeX set the two: 2608.22432v2 p6, "Proof"
+  at 10.0363 and its stop, the member's label, at the name's 10.04, before a member at 10.9091, is drawn "Beweis." at
+  10.9091, the stop with the word. One at the member's size keeps its size: 2608.12112v1 p1, "Abstract" at 9.9626 and its
+  stop at the member's 8.97, is set with the stop at 8.97 as it was, the word alone changing size (drawn so where nothing
+  scales the page further: a page its fill enlarges draws the word, the stop and the member enlarged alike). A mark at any
+  other size keeps the name (a 7 pt stop after a 10 pt name; the size a line states for itself where most of its glyphs are
+  at another than its member's, `Line`'s eleventh, is such another), and so does a member whose size is not above zero to
+  the hundredth, which a style may state: the glue has no em to be read in. A mark the word's own run draws (a counter's
+  tail, the stop a target's word ends with) is drawn in the name's colour, so one in another colour keeps the name. Black
+  is the page's black as any run of no colour has it: a word in CJK characters in the ink of the translation's CJK text,
+  #141414 (§11.8), its Latin marks and a Latin word in the PDF's black.
+- **The glue** (`ledBy`, `Lead.gap`). The glue TeX set after the lead, and between a name and a joint apart from it, is
+  drawn as wide as TeX set it: read in em of the size the lead is set at, the member's. It was read in em of the size the
+  member's first line states for itself (`Line`'s eleventh) and drawn at the member's: a quarter wide where that line's
+  glyphs are mostly small capitals, 7.97 under a style of 9.96 (2608.13497v1 p19 and p24, "Appendix A." before a heading:
+  3.42 pt for TeX's 2.74 between the name and its letter, 6.54 for 5.23 after it; the two pages this statement changes).
+  The member's size is taken to the hundredth of a point, as a line states its own and as the sizes above are compared:
+  the number read before wherever the first line is at its member's size, 1,816 of the lab's 1,818 pairs, so no other
+  page moves. This is the size the lead is drawn at wherever a member is drawn at its style's size; one drawn at a size
+  read off its lines (`read`'s `size:lines`) is none of the lab's 1,818 pairs. The style's size as the part states it
+  (9.9626 for a line's 9.96) is nearer TeX's glue, read two ways. Estimated over the lab's 1,818 pairs (each pair's glue
+  by how far the ratio of the style's size to the hundredth's is from one): 0.0013 pt at the median. Measured on the pages
+  laid both ways (the 1,224 lays of the bound pages of the 81 papers where the two can differ most, zh and de): 952 differ,
+  each in coordinates alone, and the largest difference of each of those pages is 0.001954 pt at the median and 0.005699
+  pt at most. Neither bounds a page not laid (the limits below).
+- **Ink between** (`ledBy`). The name stays where the member's first line is held (`Line` KEPT), where a held line of the
+  member's stands on that line's band between the name's start and the first object (a line that starts at the object is
+  not between: `run-in-names.test.ts`), where a stay beside the first line (`Room.stays`, line 0) crosses that stretch,
+  and, with no label, where the part flags a glyph's middle between the two (`Placed.join`'s second: the half point a stay
+  is stated clear of). A stay elsewhere on the line changes nothing.
+- **A piece no served face draws** (`lay/entry.ts`). The lead's pieces are read in the faces their own tokens select, in
+  the member's reading: the word, its counter, the name's marks and the joint alike. One that no served face will give (no
+  face holds the character, or its slice is lost) keeps the name, and the member is read again after it; a face still
+  loading is waited for. What keeps the name by the part's facts is decided first, so no face is asked, and no page
+  waits, for a word that is not to be drawn.
+- **The member's label after a name kept** (`lay/entry.ts`, `Reading.relabels`). It stays the original's in its own
+  group, where it stands: the member's reading does not draw it anew, as it does a label no name is bound before, and its
+  laying does not take it. Whether a label is its member's laying's to take is decided once, by the entry (a label, not
+  one the add-on keeps with its text, no name bound before it), and the reading and the adapter both follow it; the adapter
+  read it again without the name and took a label the entry had left. Drawn anew it stood apart from the name: after ink
+  that stays between the two, or short of a glyph its parts do not name. A member TeX set from its start (justified, flush
+  left) is laid after its label where the label stands. A heading of several lines so set keeps its number there too, on
+  its first line on the name's baseline, and its translation after it on that line, however few lines the translation
+  needs: its number was cut out of the original's and set before the translation's lines on the heading's last
+  (`unit/decor.ts`' numbered heading, `fit/numbered.ts`), 17.93 pt under the name on 2608.02661v1 p25 where a probe took the
+  word's face away. One set centred or flush right has no such place: a line set by its middle or by its end is placed by
+  its whole width, and its laying cut the label out of the original's and carried it to the translation's start
+  (`unit/decor.ts`' carried label), off the name it stood after and past ink that stays between the two (a hand-made stop
+  moved from 100 to 175 on a centred line; 2608.13497v1 p24's "B." 15.61 pt off "APPENDIX" under a short Chinese
+  translation once the word's face is taken away). Such a member, its label on one of its lines, stays the original's
+  whole with the name: the name, the label and the text where TeX set them. A label on a row of its own (`Label.align` and
+  no `line`, one test the entry and the adapter share) is carried by no laying, and its member is laid where its own text
+  can be; one that states a line and an alignment both is on its line to both. The cost is a line untranslated where its
+  translation was drawn with its label carried: French's word for "Figure" and for "Table" is the original's, so a name
+  bound before a centred caption whose label stands on its line ("Figure" then "1:") keeps the caption the original's
+  whole in French, where German lays it. None of the lab's 1,818 pairs is one in zh, ja, ko, de or ru: of its 149 members
+  set centred (none flush right, each an appendix's heading) 146 have a label, on a line of theirs, and each of them is
+  led; its 10 headings of several lines set from their start with a label on their line are led too; its bound "Table"s
+  are 3 captions, justified; and no reader's toggle leaves a bound name of the lab's, each under no toggle with its member.
+- **A label the add-on keeps with the member's text** (`Placed.fixed` 4, `lay/entry.ts`): the name kept, the member stays
+  the original's whole, since its label would go off with its text. With the member whose label would be carried, the two
+  cases in which keeping a name leaves its member not laid; none in the lab's bundles. Such a label is not its laying's to
+  take with no name bound before it either: a heading of several lines whose number the add-on keeps is laid on its first
+  line after the number, as above, where its translation went to its last lines and left the number alone (none of the lab's
+  headings has such a label). A member stays the original's for
+  reasons of its own as any member does (its row not in or refused, a character of its own text that no face serves, no
+  size that fits, a face awaited).
+
+**Measured after** (the same bundles, each page's bytes whole with its pass's records, before against after, five targets;
+every unit's row its own source): of 11,475 pages 67 differ in zh, ja, ko and ru and 68 in de, with no error and no wait
+in the 57,375 lays. 67 pairs draw their stop again and 9 keep the name with the member at its own place, in every target.
+59 pages hold one of the pairs; three more are the black names of 2608.01567v1; one more is the appendix's glue
+(2608.13497v1 p19; p24, its other page, holds one of the pairs); four are a kept name stated again on its member's later
+pages; the German one more (2312.17072v1 p2) is a paragraph continued from the page before at the size that
+page's fill gave it (§18.11): with the abstract's stop drawn again the fill's enlargement of page 1 is stopped a step
+earlier, and neither the abstract nor the paragraph grows; no size tie holds the two. Over the lab's stored rows
+(`lab/typeset/lay-bench.mjs` against the tree before): 6 of 2,595 pages differ, 1 of 145 and 0 of 209, each a stop drawn
+again after its word (one proof of one line takes a second for it); one of the six asks a face more, the Latin bold a bold
+"Abstract." sets its stop in, where its page's Chinese asked none. The member left whole where its label would be
+carried, and the size above zero, move none of these pages: none of the 57,375 lays differs from the tree before the two.
+Nor does the label's one decision, the entry's, that leaves a heading's number where TeX set it after a name kept: none
+of the 57,375 lays differs from the tree before it.
+
+**Known limits.** A member with nothing between it and its name, laid at the fit's last size exactly, that the target's
+longer word leaves `unfit` (Russian's 14 letters for "Proof"): both stay the original's, where the name kept would give the
+row its line. No pair of the lab's is so; a second lay of the page for it is not made (`run-in-names.test.ts`, expected to
+fail). These stand as before the rule, read on hand-made parts drawn by the tree before and by this one, none among the
+lab's 1,818 pairs unless said:
+
+- A name kept before a member of one line set flush right whose part states no room beside it (`Room.side`) is not kept
+  clear of: the line widens to its column, over the name. This is `keptBefore`'s, as before the rule; the rule widens what
+  reaches it, since it keeps names the tree before led (one whose text ends with a mark the part states no tail for, among
+  them), and such a member after one of those was led before and is drawn over its name now. None of the lab's 1,818
+  pairs: the 13 members that state no room are justified paragraphs of several lines. Stating a room for such a member in
+  the lay broke members set across columns; it goes with a run-in name's typesetting folded into the ordinary path. One
+  with a label on its line stays the original's whole now, as above; the limit is a member of no label's.
+- Ink no member owns nearer the member's text than the half point a stay is stated clear of is not seen where a joint
+  stands too (`Placed.join`'s second is then the label's own), and the lead is drawn through it.
+- Ink no member owns that ends within half an em before the name's start: a line starts that far after such ink
+  (`breaker/slots.ts`), so the lead begins up to half an em right of where the name stood. The lab's ten stays beside a
+  bound member's first line are nine between the two and one right of the text.
+- The word is drawn at the member's size where the name's is another, and a mark at the name's size with it: 2 pairs of
+  the lab's, 2608.12112v1 p1 ("Abstract" at 9.96 pt before its stop and a member at 8.97: the word alone changes size) and
+  2608.22432v2 p6 ("Proof." at 10.04 before a member at 10.91: the word and its stop). And in capitals before a member set
+  in capitals (`Style.upper`): none.
+- A part of a joint raised over the others within a label whose own baseline is the name's (the colon of "12:" 3 pt up) is
+  drawn on the line with them: `jointOf` reads the label's baseline, not each part's. As before the rule; none of the lab's
+  1,750 labels has a part off its baseline.
+- The glue's em is the member's size to the hundredth of a point. Against the size unrounded, a line whose fit stands
+  within that difference of its room is set one step of the fit's scale (2.5%) apart: found by bisecting a made-up face's
+  advance on a hand-made part, on no page of the lab's (the pages laid both ways differ in coordinates alone). And a
+  member drawn at a size read off its lines (`size:lines`) has its lead's glue read in em of its style's size: none of the
+  lab's 1,818 pairs.
+
+A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its member's
+label in the engine are not this section's.
 
 ## 19. The engine's contract
 
