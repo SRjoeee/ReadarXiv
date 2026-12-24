@@ -563,6 +563,14 @@ export function openReader(
       glanceHold?.letGo()
       rt.input({ i: 'panes.glanced', on: false })
     }
+    // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
+    // document is in and the original's first page drawn)
+    if (ask && s.doc?.layer) mark('glance.layer')
+    else if (!glancing && ask && panes && s.doc && s.panes.drawn) {
+      const why =
+        s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : !translationShown(s) && 'hidden'
+      if (why) mark(`glance.none.${why}`)
+    }
     if (
       glancing ||
       !ask ||
@@ -577,9 +585,11 @@ export function openReader(
     glancing = true
     const target = targetOf(s)
     glanceTarget = target
+    mark('glance.begun')
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
+        mark('glance.code')
         const h = holdServed(S)
         glanceHold = h
         const sv = h.it
@@ -598,6 +608,8 @@ export function openReader(
             if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: true })
             mark(`glance${n}`)
           },
+          // (the visit's record of each page's glance: the probe's moments `at.glance.p<n>.<step>`, glance.ts)
+          note: (step) => mark(`glance.${step}`),
         })
       })
       .catch(() => {})

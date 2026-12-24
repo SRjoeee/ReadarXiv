@@ -101,6 +101,8 @@ function pane(pages = 3) {
    *  again (`refresh`, which may give up a drawing on its way: no asking of the glance's) */
   const judged: number[] = []
   let refreshed = 0
+  /** who listens to the stack's events (the glance's record alone: none without it), told when the test says */
+  const heard: [string, (e: object) => void][] = []
   const stack = {
     inView: (n: number) => n === view,
     page: (n: number) => slots[n - 1] ?? null,
@@ -111,6 +113,11 @@ function pane(pages = 3) {
       for (let m = 1; m <= pages; m++) if (!n || m === n) cover(m)
     },
     refresh: () => void refreshed++,
+    on: (type: string, f: (e: object) => void) => {
+      const one: [string, (e: object) => void] = [type, f]
+      heard.push(one)
+      return () => void heard.splice(heard.indexOf(one), 1)
+    },
   } as unknown as Stack
   const over = (n: number) => [...(slots[n - 1] as HTMLElement).querySelectorAll<HTMLElement>('[data-axt-glance]')]
   return {
@@ -121,6 +128,10 @@ function pane(pages = 3) {
     viewport,
     judged,
     refreshed: () => refreshed,
+    heard,
+    tell(type: string, e: object) {
+      for (const [t, f] of [...heard]) if (t === type) f(e)
+    },
     slot: (n: number) => slots[n - 1] as HTMLElement,
     view(n: number) {
       view = n
@@ -1147,5 +1158,296 @@ describe('a glance’s asks of the host', () => {
     } finally {
       process.off('unhandledRejection', seen)
     }
+  })
+})
+
+describe('the record of a page’s glance (note)', () => {
+  /** the steps told, in their order */
+  const record = () => {
+    const steps: string[] = []
+    return {
+      steps,
+      note: (step: string) => void steps.push(step),
+      of: (n: number) => steps.filter((x) => x.startsWith(`p${n}.`)),
+    }
+  }
+  const refusal = (status: number, afterMs: number | null) =>
+    Object.assign(new Error(`glance: ${status}`), { afterMs, status })
+  /** the slots watched, their comings into view told when the test says */
+  let watchers: { els: Element[]; off: boolean; tell(el: Element, on: boolean): void }[] = []
+  beforeEach(() => {
+    watchers = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        els: Element[] = []
+        off = false
+        cb: (es: object[]) => void
+        constructor(cb: (es: object[]) => void) {
+          this.cb = cb
+          watchers.push(this)
+        }
+        observe(el: Element) {
+          this.els.push(el)
+        }
+        disconnect() {
+          this.off = true
+        }
+        tell(el: Element, on: boolean) {
+          this.cb([{ target: el, isIntersecting: on }])
+        }
+      },
+    )
+    return () => vi.unstubAllGlobals()
+  })
+
+  it('tells each step of a page as it comes, with its counts and no word of the page: its pixels in the slot, its read, its ask and the rows answered, its faces, its lay, its first drawing', async () => {
+    const p = pane()
+    const r = record()
+    p.view(1)
+    glance(deps(p, { note: r.note }))
+    expect(r.steps).toEqual([])
+    p.show(1, 'left')
+    expect(r.steps).toEqual(['p1.px.view'])
+    await settled()
+    expect(r.steps).toEqual([
+      'p1.px.view',
+      'p1.read.b1.u1',
+      'p1.ask1.u1',
+      'p1.ans1.ok1of1',
+      'p1.faces',
+      'p1.laid.m1',
+      'p1.shown.b1.x0',
+    ])
+    // (a page not in view when its pixels come says so; drawn again, it tells nothing again but what its drawing is)
+    p.show(2, 'left')
+    await settled()
+    expect(r.of(2)).toEqual([
+      'p2.px.near',
+      'p2.read.b1.u1',
+      'p2.ask1.u1',
+      'p2.ans1.ok1of1',
+      'p2.faces',
+      'p2.laid.m1',
+      'p2.shown.b1.x0',
+    ])
+    const told = r.steps.length
+    p.show(2, 'original')
+    expect(r.steps).toHaveLength(told)
+    expect(r.steps.join(' ')).not.toMatch(/line|page\.|texte/i)
+  })
+
+  it('says why a page drawn is not begun: one past the pages a glance is drawn for, one drawn once the glance is wanted no more, one with no original open', async () => {
+    const p = pane(4)
+    const r = record()
+    let wanted = true
+    let doc: object | null = FILE
+    glance(deps(p, { note: r.note, wanted: () => wanted, doc: () => doc as never }))
+    p.show(4, 'left')
+    wanted = false
+    p.show(2, 'left')
+    doc = null
+    p.show(3, 'left')
+    await settled()
+    expect(r.steps).toEqual(['p4.skip.cap', 'p2.skip.unwanted', 'p3.skip.nodoc'])
+    expect(FILE.getPage).not.toHaveBeenCalled()
+    // (and nothing said of a page whose pixels are not in its slot yet)
+    p.pixels(false)
+    p.show(1, 'left')
+    expect(r.of(1)).toEqual([])
+  })
+
+  it('tells a refusal by the status the host gives it and when it is asked again, an answer that leaves rows out by its count, and a page whose blocks are all answered already as asked nothing', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const r = record()
+      const asks: ((e?: unknown) => void)[][] = []
+      const ask: GlanceDeps['ask'] = (units) =>
+        new Promise((f, no) => asks.push([() => f([{ id: units[0]?.id, ok: false, by: 'mt' } as never]), no]))
+      glance(deps(p, { note: r.note, ask }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      p.show(3, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect([r.of(2).includes('p2.wait'), r.of(3).includes('p3.wait'), r.of(1).includes('p1.wait')]).toEqual([
+        true,
+        true,
+        false,
+      ])
+      asks[0]?.[1]?.(refusal(503, 1000))
+      await vi.advanceTimersByTimeAsync(1000)
+      asks[1]?.[1]?.(refusal(503, 1000))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.of(1)).toEqual([
+        'p1.px.near',
+        'p1.read.b1.u1',
+        'p1.ask1.u1',
+        'p1.err1.s503.after1000',
+        'p1.ask2.u1',
+        'p1.err2.s503.after1000',
+      ])
+      // (page 2: refused for good; page 3: the network's failure, then a row that is no translation)
+      asks[2]?.[1]?.(refusal(429, null))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.of(2).slice(-2)).toEqual(['p2.ask1.u1', 'p2.err1.s429.never'])
+      asks[3]?.[1]?.(new Error('failed to fetch'))
+      await vi.advanceTimersByTimeAsync(1000)
+      asks[4]?.[0]?.()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.of(3).slice(3, 7)).toEqual(['p3.ask1.u1', 'p3.err1.net.after1000', 'p3.ask2.u1', 'p3.ans2.ok0of1'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells an ask no answer came to in time as a timeout, and a page read again whose blocks are answered already as held', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane()
+      const r = record()
+      let calls = 0
+      const ask: GlanceDeps['ask'] = (units, _n, signal) =>
+        new Promise((f, no) => {
+          if (++calls > 1) return f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never))
+          signal.addEventListener('abort', () => no(signal.reason))
+        })
+      const other = fileOf('b')
+      let doc = FILE
+      glance(deps(p, { note: r.note, ask, doc: () => doc as never }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(r.of(1).slice(2)).toEqual(['p1.ask1.u1', 'p1.err1.timeout.after1000'])
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(r.of(1).slice(4)).toEqual(['p1.ask2.u1', 'p1.ans2.ok1of1', 'p1.faces', 'p1.laid.m1', 'p1.shown.b1.x0'])
+      // (the same file opened again: its page read anew, its one unit answered already)
+      r.steps.length = 0
+      doc = other
+      p.gone(1)
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.steps).toEqual([
+        'p1.px.near',
+        'p1.read.b1.u1',
+        'p1.ask.held',
+        'p1.faces',
+        'p1.laid.m1',
+        'p1.shown.b1.x0',
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says what kept a page read from being drawn: nothing read of it, its turn come when the glance was wanted no more, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
+    const steps = async (o: Partial<GlanceDeps>, before = (_p: ReturnType<typeof pane>) => {}) => {
+      const p = pane()
+      const r = record()
+      before(p)
+      glance(deps(p, { note: r.note, ...o }))
+      p.show(1, 'left')
+      await settled()
+      return r.steps.slice(1)
+    }
+    const waits: Lay = (part, rows) => ({ ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } })
+    const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
+    expect((await steps({ lay: Promise.resolve(waits) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
+    expect((await steps({ lay: Promise.resolve(none) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none'])
+    let wanted = true
+    const late: GlanceDeps['ask'] = async (units) => {
+      wanted = false
+      return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
+    }
+    expect((await steps({ ask: late, wanted: () => wanted })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.unwanted'])
+    const turned = await steps({}, (p) => {
+      p.viewport.rotation = 90
+    })
+    expect(turned.slice(-2)).toEqual(['p1.laid.m1', 'p1.draw.turned'])
+    read.name = true
+    expect(await steps({})).toEqual(['p1.read.b1.u0', 'p1.ask.held', 'p1.faces', 'p1.laid.m1', 'p1.shown.b1.x0'])
+  })
+
+  it('tells a page whose check takes every block out as drawn with none, by how many it took out', async () => {
+    const p = pane()
+    const r = record()
+    // (the page all ink, its one block's translation laid a hundred points under its own line: over ink no cover stands on)
+    const ink = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(
+        () =>
+          ({
+            drawImage() {},
+            getImageData: (_x: number, _y: number, w: number, h: number) => ({
+              data: new Uint8ClampedArray(w * h * 4),
+            }),
+          }) as never,
+      )
+    const low: Lay = (part, rows) => {
+      const page = lay(part, rows)
+      return {
+        ...page,
+        members: page.members.map((m) => ({ ...m, lines: m.lines.map((l) => [600, l[1], l[2], l[3]]) })),
+      } as Page
+    }
+    try {
+      glance(deps(p, { note: r.note, lay: Promise.resolve(low) }))
+      p.show(1, 'left')
+      await settled()
+      expect([r.steps.slice(-2), p.over(1).length]).toEqual([['p1.laid.m1', 'p1.draw.none.x1'], 0])
+    } finally {
+      ink.mockRestore()
+    }
+  })
+
+  it('tells the page of the layer shown in a slot, glanced or not, and no other content shown there', async () => {
+    const p = pane()
+    const r = record()
+    glance(deps(p, { note: r.note }))
+    p.tell('shown', { n: 2, key: 'left' })
+    p.tell('shown', { n: 2, key: 'original' })
+    expect(r.steps).toEqual([])
+    p.tell('shown', { n: 2, key: 'laid:7' })
+    p.tell('drawn', { n: 3, key: 'laid:8' })
+    expect(r.steps).toEqual(['p2.final'])
+  })
+
+  it('tells a page’s slot come into view and gone from it, the first three times, from the first asking of its cover: a page past the first ones too, and no going before a coming', async () => {
+    const p = pane(4)
+    const r = record()
+    glance(deps(p, { note: r.note }))
+    const w = watchers[0]
+    // (a slot is watched from the first asking of its cover, which the stack makes once the slot shows arXiv's page)
+    expect(w?.els).toEqual([])
+    p.show(2, 'left')
+    p.show(4, 'left')
+    expect(w?.els).toEqual([p.slot(2), p.slot(4)])
+    await settled()
+    r.steps.length = 0
+    w?.tell(p.slot(2), false)
+    expect(r.steps).toEqual([])
+    for (let i = 0; i < 4; i++) {
+      w?.tell(p.slot(2), true)
+      w?.tell(p.slot(2), true)
+      w?.tell(p.slot(2), false)
+    }
+    w?.tell(p.slot(4), true)
+    expect(r.steps).toEqual(['p2.in1', 'p2.out1', 'p2.in2', 'p2.out2', 'p2.in3', 'p2.out3', 'p4.in1'])
+    // (a slot watched once, however often its cover is asked)
+    p.stack.covers()
+    expect(w?.els).toHaveLength(2)
+  })
+
+  it('keeps nothing where the reader gives no note: no event of the stack listened to, no slot watched; and lets both go with the glance', async () => {
+    const p = pane()
+    const g = glance(deps(p))
+    p.show(1, 'left')
+    await settled()
+    expect([p.heard, watchers]).toEqual([[], []])
+    g.dispose()
+    const r = record()
+    const noted = glance(deps(p, { note: r.note }))
+    expect([p.heard.map(([t]) => t), watchers.length, watchers[0]?.off]).toEqual([['shown'], 1, false])
+    noted.dispose()
+    expect([p.heard, watchers[0]?.off]).toEqual([[], true])
   })
 })

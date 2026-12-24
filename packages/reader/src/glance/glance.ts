@@ -29,6 +29,16 @@
 // a page of the new opening with units to ask waits behind it, and has no glance where its final page comes first.
 // Everything a glance does in time hangs on one signal (`gone`): `dispose` gives up the ask on its way and ends the wait
 // to ask again, no clock of it left, and nothing of it is asked, laid or drawn from then on.
+//
+// What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
+// page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
+// into view and gone from it, the first three times); `.px.view` or `.px.near` (its pixels in the slot, the page begun), or
+// `.skip.cap`, `.skip.nodoc`, `.skip.unwanted` (drawn and not begun: past GLANCE_PAGES, no original, the glance wanted no
+// more); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit answered already), `.ask.gone` (not asked: the
+// glance wanted no more, its opening gone), `.wait` (behind another page's ask); `.ask<i>.u<units>` (sent),
+// `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>`; `.faces` (answered, its faces waited
+// for), `.laid.m<blocks>`, or `.nolay.unwanted`, `.nolay.faces<n>`, `.nolay.none`; `.shown.b<blocks>.x<taken out>` (first
+// drawn), or `.draw.none.x<taken out>`, `.draw.turned`; `.final` (a page of the layer shown in its slot, glanced or not).
 import type { Row, Unit } from '@readarxiv/format'
 import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -63,6 +73,8 @@ export interface GlanceDeps {
   /** a page's glance first drawn, a turn after the stack has put it in place: told only where the original it was drawn
    *  over is still the one open (the session takes the word back with that original: machine.ts `panes.glanced`) */
   told?(n: number): void
+  /** a step of a page's glance, for the reader's record of the visit (`p<n>.<step>`: the header's list); none: nothing kept */
+  note?(step: string): void
 }
 /** a page's glance: its page laid, and the blocks its self-check took out at its first drawing (none before it: every drawing
  *  of it after shows the same blocks) */
@@ -88,6 +100,29 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   /** the pages read and waiting to be asked, each with what lets it go on; whether an ask is on its way */
   const waiting = new Map<number, () => void>()
   let asking = false
+  const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
+  /** the slots watched for the record: each page's comings into view and goings from it, counted (the first three told) */
+  const watched = new Map<Element, { n: number; ins: number; in: boolean }>()
+  const seen =
+    d.note && typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((es) => {
+          for (const e of es) {
+            const w = watched.get(e.target)
+            if (!w || w.in === e.isIntersecting) continue
+            w.in = e.isIntersecting
+            if (w.in) w.ins++
+            if (w.ins <= 3) note(w.n, `${w.in ? 'in' : 'out'}${w.ins}`)
+          }
+        })
+      : null
+  const watch = (n: number) => {
+    const el = seen && d.stack.page(n)
+    if (!el || watched.has(el)) return
+    watched.set(el, { n, ins: 0, in: false })
+    seen.observe(el)
+  }
+  // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
+  const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
   const pass = () => {
     const [n] = [...waiting.keys()].sort((a, b) => Number(d.stack.inView(b)) - Number(d.stack.inView(a)) || a - b)
     if (asking || n === undefined) return
@@ -102,25 +137,39 @@ export function glance(d: GlanceDeps): { dispose(): void } {
    *  the host has answered all of it already */
   async function rowsOf(units: readonly Unit[], n: number, here: () => boolean): Promise<typeof rows> {
     const todo = () => units.filter((u) => !rows.has(u.id))
-    if (!here() || !todo().length) return rows
+    if (!here() || !todo().length) {
+      note(n, here() ? 'ask.held' : 'ask.gone')
+      return rows
+    }
+    if (asking) note(n, 'wait')
     await new Promise<void>((go) => {
       waiting.set(n, go)
       pass()
     })
     try {
       for (let first = true, asked = todo(); asked.length; first = false, asked = todo()) {
-        if (!here()) throw new Error('glance: not wanted')
+        const i = first ? 1 : 2
+        if (!here()) {
+          note(n, 'ask.gone')
+          throw new Error('glance: not wanted')
+        }
         // (given up with the glance, or where no answer has come in ASK_MS)
         const late = new AbortController()
         let timer = setTimeout(() => late.abort(), ASK_MS)
         try {
+          note(n, `ask${i}.u${asked.length}`)
           const got = await d.ask(asked, n, AbortSignal.any([gone.signal, late.signal]))
           for (const u of asked) rows.set(u.id, got.find((r) => r.id === u.id) ?? null)
+          note(n, `ans${i}.ok${asked.filter((u) => rows.get(u.id)?.ok).length}of${asked.length}`)
         } catch (e) {
           // (a refusal with no time said is for good; a wait longer than an answer's is no time to ask again at either:
           // the final page comes first)
           const said = (e as { afterMs?: unknown } | null)?.afterMs
           const after = said === undefined ? AGAIN_MS : typeof said === 'number' && said >= 0 ? said : Infinity
+          // (the record's: the status the host says its refusal had, else whether no answer came in time, or none at all)
+          const status = (e as { status?: unknown } | null)?.status
+          const what = typeof status === 'number' ? `s${status}` : late.signal.aborted ? 'timeout' : 'net'
+          note(n, `err${i}.${what}.${after === Infinity ? 'never' : `after${after}`}`)
           if (!first || !here() || after > ASK_MS) throw e
           // (the refused ask's limit stopped before the wait, and the wait over with the glance: one clock at most, none
           // left behind a glance taken off)
@@ -150,9 +199,21 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       pages = new Map()
       of = doc
     }
-    if (!pages.has(n) && drawn && n <= GLANCE_PAGES && doc && live()) {
+    watch(n)
+    // (a page drawn and not begun says why, once: past the pages a glance is drawn for, no original, wanted no more)
+    const off = pages.has(n) || !drawn ? null : n > GLANCE_PAGES ? 'cap' : !doc ? 'nodoc' : !live() ? 'unwanted' : ''
+    if (off) note(n, `skip.${off}`)
+    if (off === '' && doc) {
+      note(n, `px.${d.stack.inView(n) ? 'view' : 'near'}`)
       const mine = pages.set(n, null)
-      void layPage(d, doc, n, rowsOf, () => live() && d.doc() === doc).then(
+      void layPage(
+        d,
+        doc,
+        n,
+        rowsOf,
+        () => live() && d.doc() === doc,
+        (step) => note(n, step),
+      ).then(
         (l) => {
           mine.set(n, l)
           // (a page with nothing to draw has no word for the stack)
@@ -164,16 +225,23 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     const l = pages.get(n)
     if (!l) return null
     return (canvas, vp) => {
-      if (vp.rotation % 360 || !canvas.width) return null
+      if (vp.rotation % 360 || !canvas.width) {
+        note(n, 'draw.turned')
+        return null
+      }
       const first = !l.bad
       const laid = l.page.members.filter((m) => m.state === 'laid')
       l.bad ??= badOf(laid, l.blocks, canvas, vp)
       // (a page its check leaves no block of has no glance: nothing made or put over it, no fade, nothing told of a
       // translation to read; the check's word of it kept as of any page)
       const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
-      if (!page.members.length) return null
+      if (!page.members.length) {
+        note(n, `draw.none.x${l.bad.size}`)
+        return null
+      }
       const el = draw(page, l.blocks, canvas, vp, d)
       if (first) {
+        note(n, `shown.b${page.members.length}.x${l.bad.size}`)
         // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
         // original, with something of it to draw. Told a turn later: the stack is putting it in place, and nothing of its
         // own is to be asked from within that; never of an original let go by then)
@@ -190,6 +258,8 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   return {
     dispose() {
       gone.abort()
+      seen?.disconnect()
+      unshown?.()
       d.stack.coverOf = null
       d.stack.covers()
     },
@@ -204,13 +274,18 @@ async function layPage(
   n: number,
   rowsOf: (units: readonly Unit[], n: number, here: () => boolean) => Promise<ReadonlyMap<string, Row | null>>,
   live: () => boolean,
+  note: (step: string) => void,
 ): Promise<Laid1 | null> {
   const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
-  if (!blocks.length) return null
+  if (!blocks.length) {
+    note('read.none')
+    return null
+  }
   const part = partOf(n, blocks, lines)
   // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
   // the page's, taken where it is awaited)
   const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
+  note(`read.b${blocks.length}.u${units.length}`)
   const got = rowsOf(units, n, live)
   got.catch(() => {})
   const lay = await d.lay
@@ -229,10 +304,16 @@ async function layPage(
   const rows = await got.finally(() => {
     answered = true
   })
+  note('faces')
   if (live()) await faces(rows, live)
-  if (!live()) return null
+  if (!live()) {
+    note('nolay.unwanted')
+    return null
+  }
   const page = lay(part, from(rows))
-  return !page.wait.faces.length && page.members.some((m) => m.state === 'laid') ? { page, blocks } : null
+  const laid = page.members.filter((m) => m.state === 'laid').length
+  note(page.wait.faces.length ? `nolay.faces${page.wait.faces.length}` : laid ? `laid.m${laid}` : 'nolay.none')
+  return !page.wait.faces.length && laid ? { page, blocks } : null
 }
 
 /** the glance of `page` (the laid page's blocks the self-check lets stand): each a group of one SVG (its original covered in

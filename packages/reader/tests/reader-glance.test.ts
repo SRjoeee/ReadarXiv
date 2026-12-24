@@ -7,7 +7,7 @@ import type { PaperDoc as Doc } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
-import { paperDoc, prepareOf } from './helpers/doc.ts'
+import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
 
 /** each glance the reader made (what it was given, its disposes), and the panes' listeners; each source of the original's
  *  own word that it is refused, and what an opening of the original waits for (none: opened at once) */
@@ -21,6 +21,7 @@ const { seen } = vi.hoisted(() => ({
         wanted(): boolean
         ask(units: readonly object[], page: number, signal: AbortSignal): Promise<readonly object[]>
         lang(): string
+        note?(step: string): void
       }
       disposed: number
     }[],
@@ -86,6 +87,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
               return () => {}
             }
           if (name === 'reading') return () => null
+          if (name === 'containerOf') return () => document.createElement('div')
           if (name === 'near') return () => false
           if (name === 'pages') return 0
           if (name === 'left' || name === 'right') return stub(false)
@@ -123,6 +125,8 @@ function server() {
 const COLD = paperDoc({ prepare: prepareOf({ state: 'running', stage: 'compiling' }) })
 
 let reader: Reader | null = null
+/** the server of the reader last opened: a test tells it the paper's next document */
+let told: ReturnType<typeof server> | null = null
 async function pass(ms = 0) {
   await vi.advanceTimersByTimeAsync(ms)
   for (let i = 0; i < 200; i++) {
@@ -144,9 +148,10 @@ afterEach(async () => {
 })
 /** what the host's glance was asked, each ask as it came */
 const asks: [units: readonly object[], o: object][] = []
-/** a reader of the paper being prepared, its original open; `glance` whether its host gives one */
-async function opened(glance = true) {
+/** a reader of the paper being prepared (or of the document given), its original open; `glance` whether its host gives one */
+async function opened(glance = true, doc: Doc = COLD) {
   const s = server()
+  told = s
   const root = document.createElement('div')
   document.body.append(root)
   const r = openReader(root, {
@@ -175,7 +180,7 @@ async function opened(glance = true) {
   })
   reader = r
   await pass()
-  s.tell(COLD)
+  s.tell(doc)
   await pass(2000)
   expect(r.state().original.s).toBe('open')
   return r
@@ -304,6 +309,59 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     for (const n of [1, 3]) seen.glances[0]?.deps.told(n)
     await pass()
     expect(['at.glance1', 'at.glance2', 'at.glance3'].map((k) => k in r.probe())).toEqual([true, false, true])
+  })
+
+  it('keeps the visit’s record on the clock of its other moments: that the glance was begun and its code came, each step the glance notes of a page under `at.glance.p<n>.<step>`, a step’s first time alone', async () => {
+    const r = await opened()
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    await pass(40)
+    g?.deps.note?.('p2.in1')
+    const first = r.probe()['at.glance.p2.in1']
+    await pass(40)
+    g?.deps.note?.('p2.in1')
+    g?.deps.note?.('p2.err1.s503.after1000')
+    const at = r.probe()
+    expect(Object.keys(at).filter((k) => k.startsWith('at.glance'))).toEqual([
+      'at.glance.begun',
+      'at.glance.code',
+      'at.glance.p2.in1',
+      'at.glance.p2.err1.s503.after1000',
+    ])
+    expect(at['at.glance.p2.in1']).toBe(first)
+    expect(Number(at['at.glance.p2.err1.s503.after1000'])).toBeGreaterThan(Number(first))
+    expect(Number(at['at.glance.begun'])).toBeLessThanOrEqual(Number(at['at.glance.code']))
+    // (the layer's coming, as the reader has it: the moment after which no page of the glance is begun)
+    await pass(40)
+    told?.tell(
+      paperDoc({
+        rev: 2,
+        prepare: prepareOf({ state: 'done' }),
+        layer: layerOf({ catalog: { path: 'c', sha256: 'a'.repeat(64), bytes: 1 } }),
+      }),
+    )
+    await pass()
+    expect(Number(r.probe()['at.glance.layer'])).toBeGreaterThan(Number(at['at.glance.p2.err1.s503.after1000']))
+    expect('at.glance.none.prepare-done' in r.probe()).toBe(false)
+  })
+
+  it('says why a visit has none, once the original’s first page is drawn: the paper’s prepare is not running, and nothing where the host gives no glance', async () => {
+    const r = await opened(true, paperDoc({ prepare: prepareOf({ state: 'failed', why: 'internal' }) }))
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(0)
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual(['at.glance.none.prepare-failed'])
+    r.close()
+    reader = null
+    await pass()
+    seen.on.length = 0
+    const off = await opened(false, paperDoc({ prepare: prepareOf({ state: 'failed', why: 'internal' }) }))
+    drawn()
+    await pass()
+    expect(Object.keys(off.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
   })
 
   it('asks the host for the page the glance asks for, of this paper and in the visit’s target, the glance’s own signal handed on: the units as given, nothing of another page or another language', async () => {

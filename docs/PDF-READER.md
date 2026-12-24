@@ -1447,6 +1447,23 @@ reader today: no host is built with it on.
   was on its way and the left's copy was named again: the slot stayed empty until something else asked (seen in a
   browser with the left's drawing made to fail, and gone with `covers`). Where the same content is named the drawing
   goes on. That is the stack's rule for every caller, before the glance too; the glance is no longer one of them.
+- **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
+  What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
+  from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
+  `at.glance.layer` (the paper's document first seen with its layer: nothing of a page is begun after it),
+  `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, said once the original's first
+  page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
+  and out of view, the first three times); `px.view` / `px.near` (arXiv's pixels in its slot, the page begun, in view or
+  only near); `skip.cap` / `skip.nodoc` / `skip.unwanted` (not begun: past the third page, no original open, the glance
+  no longer wanted, the layer in); `read.b<blocks>.u<units>` / `read.none` (its text read); `wait` (another page's ask
+  on its way); `ask<i>.u<units>` (the ask gone, the first or the second); `ans<i>.ok<rows>of<units>` (answered, the
+  rows that are translations); `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and whether it is
+  asked again); `ask.held` / `ask.gone` (nothing to ask; given up, the glance no longer wanted or the original opened
+  again); `faces` (its rows in, the fonts waited for); `laid.m<blocks>` / `nolay.faces<n>` / `nolay.none` /
+  `nolay.unwanted` (laid, or not: fonts that did not come, no block laid, no longer wanted); `shown.b<blocks>.x<out>` /
+  `draw.none.x<out>` / `draw.turned` (first drawn with the blocks the check left and those it took out, or not drawn);
+  `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
+  reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
 
 ## 9. The extension around the reader
 
