@@ -419,6 +419,9 @@ export interface Stack {
   centre(): number
   /** the page the reader is at: of the slots in view, the one with the most of the view's height, or 0 */
   main(): number
+  /** whether slot n stands in the view now, by its box and the pane's own (`inView` is the observer's last word of it); a
+   *  page with no slot does not */
+  stands(n: number): boolean
   /** whether the scheduler is drawing a page view of slot n now (the original's or a laid page's) */
   drawing(n: number): boolean
   focus(n: number): void
@@ -1379,6 +1382,11 @@ export function createStack(o: StackOptions): Stack {
     if (GLANCE) for (const s of seen) tell('view', { n: s.n, on: false })
   }
 
+  /** the height of slot s in the view now; under 0: how far out of it */
+  const heightIn = (s: Slot) => {
+    const [r, view] = [s.div.getBoundingClientRect(), scroller.getBoundingClientRect()]
+    return Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
+  }
   const stack: Stack = {
     // (the covers' owner's, in a build with the glance alone: no one else asks them)
     ...((GLANCE
@@ -1388,18 +1396,18 @@ export function createStack(o: StackOptions): Stack {
             for (const s of n === undefined ? slots : slots.slice(n - 1, n)) cover(s)
           },
           main() {
-            const view = scroller.getBoundingClientRect()
             let at = 0,
               most = 0
             for (const s of slots) {
-              const r = s.div.getBoundingClientRect()
-              const h = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
+              const h = heightIn(s)
               if (h > most) [at, most] = [s.n, h]
             }
             return at
           },
+          // (edge to edge counts, as with the observer: it tells nothing more of a slot that comes further in from there)
+          stands: (n) => slots.slice(n - 1, n).some((s) => heightIn(s) >= 0),
         }
-      : {}) as Pick<Stack, 'coverOf' | 'covers' | 'main'>),
+      : {}) as Pick<Stack, 'coverOf' | 'covers' | 'main' | 'stands'>),
     element,
     get pages() {
       return slots.length

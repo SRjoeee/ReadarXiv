@@ -577,7 +577,7 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
     inView.cb([stack.page(1), stack.page(2)].map((target) => ({ target: target as HTMLElement, isIntersecting: true })))
     expect(told).toHaveLength(2)
   })
-  it('names the page the reader is at (`main`): the slot with the most of the view’s height in it where it stands now, whatever the observer has told yet (a pane back on screen at another place); 0 where none is', async () => {
+  it('names the page the reader is at (`main`): the slot with the most of the view’s height in it where it stands now, whatever the observer has told yet (a pane back on screen at another place); 0 where none is; and whether a slot stands in it at all (`stands`)', async () => {
     const { scroller } = made()
     await stack.layout(doc as never, 1)
     const [, inView] = Observer.all as [Observer, Observer]
@@ -603,6 +603,10 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
     at(slots[0] as HTMLElement, -900, -100)
     at(slots[1] as HTMLElement, -90, 710)
     expect(stack.main()).toBe(2)
+    // (`stands`, by the same boxes: the page told in view is not, the one not told is; one edge to edge with the view is)
+    expect([1, 2, 3].map((n) => stack.stands(n))).toEqual([false, true, false])
+    at(slots[0] as HTMLElement, -800, 0)
+    expect(stack.stands(1)).toBe(true)
     at(slots[1] as HTMLElement, -1700, -900)
     expect(stack.main()).toBe(0)
   })

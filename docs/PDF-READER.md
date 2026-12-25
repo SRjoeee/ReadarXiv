@@ -1432,7 +1432,9 @@ reader today: no host is built with it on.
   it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
   task ended, and is begun again once it has stayed in view again.
 - **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
-  first, then the others in their order; an ask on its way is never given up for it. Nor is a page that is ready held
+  first, then the others in their order; an ask on its way is never given up for it. As it would be asked, a page is
+  looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the
+  pane is back on screen at another place, and a page of the place left is passed over until that word ends its wait. Nor is a page that is ready held
   back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
   reader's, the reader's waits one answer more (a window of 800×900 on a 4G line, the page's top in the middle of the
   view: its glance 2.9 s after it came, 1.9 s with its top at the view's). What a page lacks is read at its turn: a block
@@ -1451,7 +1453,9 @@ reader today: no host is built with it on.
   15 s). A page refused for good keeps arXiv's page. A refusal of every page (the visitor's allowance of the hour spent,
   every glance's of the day, no leave to ask) lets go the pages that wait and begins none until its time, never where it
   names none; the pages drawn stand. An ask that failed with nothing said (the network, no answer in 20 s) is the
-  page's, asked again a second later.
+  page's, asked again a second later. The
+  count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
+  held once the glance goes on.
 - **A page of an opening is in one state**: not begun, worked on by one task, laid, or with nothing to draw. A task
   writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
   task), and a page laid is named to the stack whatever else is so.

@@ -114,6 +114,7 @@ function pane(pages = 3) {
     pages,
     inView,
     main: () => at ?? (view ? (view[0] ?? 0) : 1),
+    stands: (n: number) => (at === null ? inView(n) : n === at),
     page: (n: number) => slots[n - 1] ?? null,
     viewport: () => viewport,
     coverOf: null,
@@ -1137,6 +1138,68 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('asks nothing for a page the stack tells in view still and that stands there no more, however long the stack takes to tell it: its reader gone on to a page not drawn yet, that page is the first asked, as soon as it is drawn, with no stay asked of it', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(8)
+      const h = host()
+      for (const n of [1, 2]) p.show(n, 'left')
+      p.view(1, 2)
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
+      await vi.advanceTimersByTimeAsync(300)
+      g.run(false)
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(2000)
+      p.moved(7)
+      g.run(true)
+      // (page 2 has stayed its time by the stack's word, and more)
+      await vi.advanceTimersByTimeAsync(1250)
+      expect(h.pages()).toEqual([1])
+      p.show(7, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 7])
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(h.pages()).toEqual([1, 7])
+      p.view(7)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect([h.pages(), p.over(7).length]).toEqual([[1, 7], 1])
+      // (back where they were: page 2 as any page come into view)
+      p.view(2)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.pages()).toEqual([1, 7, 2])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks nothing for the pages scrolled past, though the glance is told again to go on while they pass (the reader’s word of the page they are at): their stay is counted from their coming into view alone', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(6)
+      const h = host()
+      for (let n = 1; n <= 6; n++) p.show(n, 'left')
+      p.view(1)
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      for (const n of [2, 3, 4, 5]) {
+        p.view(n)
+        await vi.advanceTimersByTimeAsync(47)
+        g.run(true)
+        await vi.advanceTimersByTimeAsync(171)
+      }
+      p.view(6)
+      await vi.advanceTimersByTimeAsync(299)
+      expect(h.pages()).toEqual([1])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 6])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('tells of a page once its reader has it before them, not where it was drawn out of their sight: at the return to the pane, and at the scroll to a page drawn while they were elsewhere', async () => {
     vi.useFakeTimers()
     try {
@@ -1487,7 +1550,68 @@ describe('a glance’s asks of the host', () => {
       expect(h.pages()).toHaveLength(7)
       expect(p.over(1)).toHaveLength(0)
       // (the record's word of the page drawn in the new opening: its asks of the visit spent)
-      expect(steps.at(-1)).toBe('p1.skip.spent')
+      expect(steps.at(-1)).toBe('p1.ask.spent')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('counts a page’s asks of the visit through every stop: refused three times, stopped, gone on and refused three times more, it is asked no seventh time', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(1)
+      const h = host()
+      const g = glance(deps(p, { ask: h.ask }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      for (let i = 1; i <= 6; i++) {
+        expect(h.pages()).toHaveLength(i)
+        h.all.at(-1)?.refuse(busy(1000))
+        if (i === 3) {
+          await vi.advanceTimersByTimeAsync(400)
+          g.run(false)
+          await vi.advanceTimersByTimeAsync(2000)
+          g.run(true)
+        }
+        await vi.advanceTimersByTimeAsync(1000)
+      }
+      g.run(false)
+      g.run(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect([h.pages().length, p.over(1).length]).toEqual([6, 0])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('draws a page its sixth ask answers, the last it has, though the glance was stopped as the answer came: laid from what is held once the glance goes on, no seventh sent; of another file opened in its place, whose blocks are others, it asks nothing and draws nothing', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(1)
+      const h = host()
+      let doc = FILE
+      const steps: string[] = []
+      const g = glance(deps(p, { ask: h.ask, doc: () => doc as never, note: (x) => void steps.push(x) }))
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      for (let i = 1; i <= 5; i++) {
+        h.all.at(-1)?.refuse(busy(1000))
+        await vi.advanceTimersByTimeAsync(1000)
+      }
+      g.run(false)
+      h.all.at(-1)?.answer()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect([h.pages().length, p.over(1).length]).toEqual([6, 0])
+      g.run(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect([h.pages().length, p.over(1).length]).toEqual([6, 1])
+      doc = fileOf('b')
+      read.unit = 'v'
+      p.gone(1)
+      p.show(1, 'left')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect([h.pages().length, p.over(1).length]).toEqual([6, 0])
+      expect(steps.at(-1)).toBe('p1.ask.spent')
     } finally {
       vi.useRealTimers()
     }

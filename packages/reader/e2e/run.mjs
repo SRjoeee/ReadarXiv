@@ -18433,7 +18433,7 @@ for (const [where, page0, phone] of [
   ["an upright phone's, the original until its reader asks for the translation", PHONE, true],
 ])
   await check(
-    `glance: a cold open in ${where}: page 1's before the layer and page 2's as it is scrolled to, each asked once; the final pages take their place with no step back to arXiv's, and none comes again over a final page as its reader looks at the original and returns (s7-long, our own stand-in faces, the host's translations its own; order and content alone, no time)`,
+    `glance: a cold open in ${where}: page 1's before the layer and page 2's as the wheel turns to it, each asked once; both pages' final ones take their place with no step back to arXiv's, and none comes again over a final page as its reader looks at the original and returns (s7-long, our own stand-in faces, the host's translations its own; order and content alone, no time)`,
     async () => {
       const seg = indexOf['s7-long'].seg
       const cold = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
@@ -18456,13 +18456,29 @@ for (const [where, page0, phone] of [
           waitFor(page, ([p, want]) => window.__glance.went[p]?.at(-1) === want, [n, x]).catch(async () => {
             throw new Error(`page ${n} not ${x}: ${JSON.stringify(await seen())}`)
           })
-        /** the right pane scrolled until page `n`'s top is at its own */
-        const turnTo = (n) =>
-          page.evaluate((k) => {
-            const pane = document.querySelector('#right')
-            const at = pane.querySelector(`.axt-slot[data-page-number="${k}"]`).getBoundingClientRect().top
-            pane.scrollTop += at - pane.getBoundingClientRect().top
-          }, n)
+        /** the right pane turned by the wheel until page `n`'s top is at its own */
+        const turnTo = async (n) => {
+          const off = () =>
+            page.evaluate((k) => {
+              const pane = document.querySelector('#right')
+              const box = pane.getBoundingClientRect()
+              const { top } = pane.querySelector(`.axt-slot[data-page-number="${k}"]`).getBoundingClientRect()
+              return { by: top - box.top, x: box.left + box.width / 2, y: box.top + box.height / 2 }
+            }, n)
+          const { by, x, y } = await off()
+          await page.mouse.move(x, y)
+          await page.mouse.wheel(0, by)
+          const until = Date.now() + 15_000
+          while (Math.abs((await off()).by) > 2) {
+            assert(Date.now() < until, `the wheel left page ${n} at ${(await off()).by}`)
+            await page.waitForTimeout(50)
+          }
+        }
+        /** pages 1 and 2 asked once each, and no page twice */
+        const once = (asks) => {
+          const each = [1, 2].map((n) => asks.filter((x) => x === n).length)
+          assert(each.every((k) => k === 1) && new Set(asks).size === asks.length, `not each page once: ${asks}`)
+        }
         // (the translation's pane out of the original's display as the website's sheet takes it out, web/src/v2/reader.css: at no
         // width, its slots still near, so that arXiv's pages take their final pages' place there)
         await page.addStyleTag({
@@ -18488,10 +18504,14 @@ for (const [where, page0, phone] of [
         await shows(2, 'G')
         cold.prepareMs = 0
         await shows(2, 'F')
+        await turnTo(1)
+        await shows(1, 'F')
+        await turnTo(2)
+        await shows(2, 'F')
         const first = await seen()
-        assert(new Set(first.asks).size === first.asks.length, `a page asked twice: ${first.asks}`)
+        once(first.asks)
         assert(
-          [1, 2].every((n) => /^O?GF?$/.test(first.went[n].join(''))),
+          [1, 2].every((n) => /^O?GF$/.test(first.went[n].join(''))),
           `a step back: ${JSON.stringify(first.went)}`,
         )
         await press('original')
@@ -18510,6 +18530,7 @@ for (const [where, page0, phone] of [
         const { went, asks } = await seen()
         assert(went[2]?.at(-1) === 'F', `page 2 not final at the return: ${JSON.stringify(went)}`)
         assert(!Object.values(went).flat().includes('G'), `a glance over a page read: ${JSON.stringify(went)}`)
+        once(asks)
         assert(asks.length === first.asks.length, `asked after the layer: ${asks}`)
         const other = errors.filter((e) => !/status of 404/.test(e))
         await context.close()

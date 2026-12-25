@@ -63,8 +63,8 @@
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
 // into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
-// `.skip.nodoc`, `.skip.spent` (so and not begun: no original, its asks of the visit spent); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
-// answered already), `.ask.gone` (not asked: its opening gone), `.wait` (behind another page's
+// `.skip.nodoc` (so and not begun: no original); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
+// answered already), `.ask.gone`, `.ask.spent` (not asked: its opening gone, its asks of the visit spent), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped`, `.ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
 // where every page is refused; `.faces` (answered, its faces waited for), `.laid.m<blocks>`, or `.nolay.stopped`,
@@ -183,7 +183,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
    * The place, where it is free, is the page's the reader is at first, then the others' in their order. A page refused waits
    * for its moment, and so does any page refused before while the reader's own waits for its moment (what refuses the two is
    * mostly one engine's state: the reader's page is the first asked when it ends, and the server is sent one page's asks
-   * meanwhile, not each page's)
+   * meanwhile, not each page's). A page the stack tells in view still and that stands there no more is passed over: the
+   * stack's word of it is on its way, late where a pane is back on screen at another place
    */
   const step = () => {
     clock.clear(alarm)
@@ -197,7 +198,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
     const early = (n: number) => (notYet.get(n) ?? 0) > now
     const [next] = [...pages]
       .flatMap(([n, at]) => ('task' in at && at.task.turn ? [{ n, task: at.task }] : []))
-      .filter(({ n }) => !early(n) && !(early(main) && notYet.has(n)))
+      .filter(({ n }) => !early(n) && !(early(main) && notYet.has(n)) && d.stack.stands(n))
       .sort((a, b) => Number(b.n === main) - Number(a.n === main) || a.n - b.n)
     if (next && !asking) {
       asking = new AbortController()
@@ -269,6 +270,11 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
           break
         }
         const i = (asks.get(n) ?? 0) + 1
+        // (its asks spent and an answer lacking still: the page is left; what is held needs none, whichever ask brought it)
+        if (i > PAGE_ASKS) {
+          note(n, 'ask.spent')
+          throw new Error('glance: asks spent')
+        }
         asks.set(n, i)
         const timer = clock.later(() => late.abort(), ASK_MS)
         try {
@@ -330,9 +336,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
     }
     const at = pages.get(n)
     if (!at && drawn && ready(n)) {
-      // (a page drawn, ready and not begun says why: no original, its asks spent)
+      // (a page drawn, ready and not begun says why: no original)
       if (!doc) note(n, 'skip.nodoc')
-      else if ((asks.get(n) ?? 0) >= PAGE_ASKS) note(n, 'skip.spent')
       else {
         note(n, 'px.view')
         begin(n, doc)
