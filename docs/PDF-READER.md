@@ -1391,9 +1391,10 @@ While a paper no reader opened before is being prepared, the right pane has no p
 two. The glance puts something to read there: the page the reader has in view, whichever page of the paper it is, once
 the pane has drawn arXiv's page, is read off that page's own text, its blocks sent to the host's server (`Host.glance`; never a third party asked from the browser),
 laid by the reader's own typesetter and drawn over the page: each laid block's lines covered in white, its translation over
-them, its formulas cut from the page's drawing. A block with a formula the page's text gives in part only (its sign, its
-bracket or its letter set in the text's own face, left among the words) stays the original's: half a formula translated
-with the words reads as another formula (`read.ts`, "a formula read in part"). A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
+them, its formulas cut from the page's drawing. PDF.js tells a formula by its faces, and its digits, brackets,
+signs and upright names are often set in the text's own: a formula takes what beside it is its own, and a block with one
+that is still cut (at a sign, at a bracket, across a fraction's levels) stays the original's, since half a formula
+translated with the words reads as another formula (`read.ts`, "a formula, whole"). A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
 arXiv's page where the layer leaves the page as it is. The code is `packages/reader/src/glance/`; nothing of it runs for a
 reader today: no host is built with it on.
