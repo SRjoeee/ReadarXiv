@@ -222,6 +222,10 @@ export interface StackEvents {
   /** the layout stands at a new scale */
   scale: { scale: number }
   near: { n: number; on: boolean }
+  /** slot n come into the view, or gone from it: each change of `inView(n)`, told once every slot of the same word of the
+   *  observer has its own (a slot drawn while it was near and scrolled into the view has no other event: nothing of it is
+   *  drawn then) */
+  view: { n: number; on: boolean }
   /** every page's own size is known */
   sized: { pages: number }
   /** a content swapped in */
@@ -554,14 +558,17 @@ export function createStack(o: StackOptions): Stack {
   }
   function inViewEntries(entries: IntersectionObserverEntry[]) {
     if (!entries.length) return
+    const turned: Slot[] = []
     for (const e of entries) {
       const s = slotOf(e.target)
       if (!s) continue
+      if (s.inView !== e.isIntersecting) turned.push(s)
       s.inView = e.isIntersecting
       if (s.inView && waiting.delete(s))
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
     areaSoon()
+    for (const s of turned) tell('view', { n: s.n, on: s.inView })
   }
   const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
 
@@ -1352,12 +1359,14 @@ export function createStack(o: StackOptions): Stack {
   }
   function clear() {
     letAllGo()
+    const seen = slots.filter((s) => s.inView)
     for (const s of slots) {
       near.unobserve(s.div)
       inView.unobserve(s.div)
       s.div.remove()
     }
     slots = []
+    for (const s of seen) tell('view', { n: s.n, on: false })
   }
 
   const stack: Stack = {
@@ -1417,6 +1426,7 @@ export function createStack(o: StackOptions): Stack {
       if (scroller.clientHeight) {
         const top = scroller.scrollTop,
           bottom = top + scroller.clientHeight
+        const seen: Slot[] = []
         for (const sl of slots) {
           const y = sl.div.offsetTop
           if (y >= bottom) break
@@ -1424,7 +1434,9 @@ export function createStack(o: StackOptions): Stack {
           sl.near = true
           sl.inView = true
           want(sl)
+          seen.push(sl)
         }
+        for (const sl of seen) tell('view', { n: sl.n, on: true })
       }
       // (a stack out of the display draws nothing, and its sizes are read at once)
       if (!scroller.clientWidth) {

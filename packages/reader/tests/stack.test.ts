@@ -508,6 +508,77 @@ describe("a drawing in the scheduler's turn for a slot's content (a link preview
   })
 })
 
+describe("a slot's coming into the view and going from it (the stack's `view`)", () => {
+  let stack: Stack
+  afterEach(() => {
+    stack.dispose()
+    vi.unstubAllGlobals()
+  })
+  const made = () => {
+    PageView.all = []
+    Observer.all = []
+    vi.stubGlobal('IntersectionObserver', Observer)
+    const scroller = document.createElement('div')
+    document.body.append(scroller)
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock: handClock(),
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 0,
+    })
+    stack.contentOf = () => view('original')
+    /** each change told, with what the listener finds of both slots as it is told */
+    const told: string[] = []
+    stack.on('view', ({ n, on }) => told.push(`${n} ${on} [${stack.inView(1)} ${stack.inView(2)}]`))
+    return { scroller, told }
+  }
+  it('is told at each change of `inView`, once every slot of the same word of the observer has its own, and not where nothing changed: a page drawn while it was near and scrolled into the view is told, though nothing of it is drawn then; the slots a layout lets go are told gone', async () => {
+    const { told } = made()
+    let drawn = 0
+    stack.on('drawn', () => drawn++)
+    await stack.layout(doc as never, 1)
+    const [near, inView] = Observer.all as [Observer, Observer]
+    const slots = [stack.page(1), stack.page(2)] as HTMLElement[]
+    near.cb(slots.map((target) => ({ target, isIntersecting: true })))
+    inView.cb(slots.map((target, i) => ({ target, isIntersecting: i === 0 })))
+    expect(told).toEqual(['1 true [true false]'])
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      const busy = PageView.all.filter((v) => v.task)
+      if (!busy.length) break
+      for (const v of busy) v.task?.done(true)
+    }
+    expect([stack.showing(1), stack.showing(2), drawn]).toEqual(['original', 'original', 2])
+    // (the reader scrolls on: the first page out and the second in, one word of the observer)
+    inView.cb(slots.map((target, i) => ({ target, isIntersecting: i === 1 })))
+    expect(told.slice(1)).toEqual(['1 false [false true]', '2 true [false true]'])
+    await settle()
+    expect(drawn).toBe(2)
+    // (the same word again: nothing told)
+    inView.cb([{ target: slots[1] as HTMLElement, isIntersecting: true }])
+    expect(told).toHaveLength(3)
+    await stack.layout(doc as never, 1)
+    expect(told.slice(3)).toEqual(['2 false [false false]'])
+  })
+  it('is told of the slots a layout finds in the first view, which the observer’s first word then tells nothing more of', async () => {
+    const { scroller, told } = made()
+    Object.defineProperty(scroller, 'clientHeight', { value: 800 })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500)
+    try {
+      await stack.layout(doc as never, 1)
+    } finally {
+      height.mockRestore()
+    }
+    expect(told).toEqual(['1 true [true true]', '2 true [true true]'])
+    const [, inView] = Observer.all as [Observer, Observer]
+    inView.cb([stack.page(1), stack.page(2)].map((target) => ({ target: target as HTMLElement, isIntersecting: true })))
+    expect(told).toHaveLength(2)
+  })
+})
+
 describe("a slot's cover (Stack.coverOf): what its owner lays over the original's page before a layer's page takes its place", () => {
   let stack: Stack
   /** what each page shows; the left's canvases (a page it has drawn); the frames asked of the clock */

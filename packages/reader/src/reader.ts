@@ -129,7 +129,9 @@ export interface Host {
     o: { signal: AbortSignal; context?: PaperContext },
   ): AsyncIterable<Result>
   /** the glance's translations (prototype, glance/glance.ts): a cold open's first pages, their blocks of arXiv's text as units,
-   *  translated by the host's server, never a third party asked from the browser. None: no glance: its own chunk is never
+   *  translated by the host's server, never a third party asked from the browser. A refusal is thrown as the glance's
+   *  `GlanceRefusal` (glance/glance.ts): when its like may be asked again and what it refuses, the server's own statement,
+   *  which the reader acts on; any other throw is the network's. None: no glance: its own chunk is never
    *  asked and no translation is asked for it (what the main chunk gained for it runs and changes nothing drawn; the chunks
    *  it shares with the layer are asked when the layer asks them). A host's build that defines `__AXT_GLANCE__` false has
    *  no module of the glance's own and begins none, whatever is given here */
