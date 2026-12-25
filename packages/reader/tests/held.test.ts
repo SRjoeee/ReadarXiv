@@ -1,7 +1,7 @@
-// The served faces' holders (held.ts, reader.ts): the glance while it stands and the layer's code while it is loaded. The
+// The served faces' holders (reader.ts `keeper`): the glance while it stands and the layer's code while it is loaded. The
 // faces a reader reads text in stay in the document until the last of the two lets go, whatever the order they come and go in.
 import { describe, expect, it } from 'vitest'
-import { keeper } from '../src/held.ts'
+import { keeper } from '../src/reader.ts'
 
 /** the faces of a visit: each set made numbered, and the sets let go, in order */
 function faces() {

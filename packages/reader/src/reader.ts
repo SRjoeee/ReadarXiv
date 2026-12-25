@@ -33,7 +33,6 @@ import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
 import { GLANCE } from './glance/built.ts'
-import { keeper } from './held.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
 import { type Kit, loadKit, type PdfBuild } from './pdfjs/kit.ts'
@@ -367,6 +366,31 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
+/** one thing and those who hold it (the served faces, `servedHeld`): made at the first hold, kept while anyone holds it, let go
+ *  when the last holder does and not before, made anew at a hold after that. `end`: what lets the thing go, called once for each
+ *  one made. Used where GLANCE is; here and in no file of its own, which a build without the glance would name among its files */
+export function keeper<T>(end: (it: T) => void) {
+  let now: { it: T; holders: number } | null = null
+  return {
+    /** the thing held (made by `make` where no one holds it), and this holder's letting go of it (once) */
+    hold(make: () => T): { it: T; letGo(): void } {
+      now ??= { it: make(), holders: 0 }
+      const mine = now
+      mine.holders++
+      let holding = true
+      return {
+        it: mine.it,
+        letGo() {
+          if (!holding) return
+          holding = false
+          if (--mine.holders) return
+          now = null
+          end(mine.it)
+        },
+      }
+    },
+  }
+}
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
  *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
 function originCounts(list: readonly ProvenSource[]): Record<string, number | string | null> {
@@ -512,7 +536,7 @@ export function openReader(
     previews: import('./preview/previews.ts').Previews | null = null
   /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the
    *  code. Held by whoever shows text in them, the glance from its start until it is taken off and the layer's code while it
-   *  is loaded (`servedHeld`, held.ts): they leave the document, and their classes with them, when the last of the two lets go
+   *  is loaded (`servedHeld`): they leave the document, and their classes with them, when the last of the two lets go
    *  and not before. A glance still read keeps its faces when the layer's code is let go under it (the layer refused), and the
    *  code loaded again finds them as they were */
   let served: import('./compose/served.ts').Served | null = null
