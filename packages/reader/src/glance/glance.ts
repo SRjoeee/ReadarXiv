@@ -10,8 +10,8 @@
 // Work is begun for a page in view alone, whichever page of the paper it is, and for none ahead of the reader: the visit's
 // first page at the reader's (the stack's `main`) at once, any other once it has stayed in view `stayMs` without a break (a
 // page scrolled past is read and asked nothing). A page begun that leaves the view keeps an ask on its way and what comes
-// of it; one not asked yet when its turn comes is let go unasked, its task ended, and begun again when it has stayed in view
-// again.
+// of it; one not asked yet that is out of view when its turn comes, or back in it for less than `stayMs`, is let go unasked,
+// its task ended, and begun again when it has stayed in view again.
 //
 // A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
 // the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
@@ -33,17 +33,27 @@
 // refusal means is the host's to say (GlanceRefusal), never read off its words. One of the page for a while (the server
 // busy) is asked again at the time the host says, with no act of the reader's, while the page is in view and the glance
 // wanted: the page waits out of the one place, which the ask of a page not asked yet takes meanwhile (a page asked before
-// waits behind the reader's own), and a page out of view when its time comes is let go as any other. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however
+// waits behind the reader's own), and a page out of view when its time comes is let go as any other. What a page lacks is
+// read at its turn: a block another page was answered for meanwhile is not asked again, and a page that lacks nothing asks
+// nothing. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however
 // often the reader comes back to it. One of the page for good
 // leaves arXiv's page; one of every page (the visitor's allowance spent, no leave to ask) ends every page's wait and begins
 // none until its time, never where it names none; the pages drawn stand. An ask that failed with nothing said (the
 // network's failure, no answer in ASK_MS) is the page's, asked again a second later. An answer that leaves units out is an
 // answer: those units are not asked again in the visit, their blocks stay arXiv's, and a page may so have a few blocks of
-// its glance, or none. An ask of the opening before, on its way when the original is opened again, keeps the one place
+// its glance, or none.
+//
+// An original opened again leaves of the opening before the asks counted, a refusal of every page (it is the visitor's, not
+// the file's) and the answers by their content. Its pages that waited are let go, and a wait one of them was told is
+// dropped: the page of the new opening asks when it has stayed, and is told by the server itself if that is busy still (an ask
+// refused before an engine is charged nothing, and is one of the page's six). An ask of it on its way keeps the one place
 // until it is answered or its ASK_MS are over (a host that gives it up with its signal): a page of the new opening with
-// units to ask waits behind it, and has no glance where its final page comes first.
-// Everything a glance does in time hangs on one signal (`gone`): `dispose` gives up the ask on its way and stops every
-// clock of it, and nothing of it is asked, laid or drawn from then on.
+// units to ask waits behind it, has what it brings of the same content, and has no glance where its final page comes first.
+//
+// With the layer in (`rest`) every clock of the glance is stopped and none is started: a refusal's may be hours. What is
+// drawn stands until its final page takes its place, and an ask on its way is left to end by itself, not given up (its
+// server gives back what it holds as it ends). `dispose` gives that up too (`gone`), and nothing is asked, laid or drawn
+// from then on.
 //
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
@@ -61,6 +71,7 @@ import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
+import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
 import { type Block, blocksOfPage, partOf } from './read.ts'
 
@@ -124,9 +135,10 @@ const LET_GO = Symbol('let go')
 
 type R = [x0: number, y0: number, x1: number, y1: number]
 
-/** the glances of a visit, drawn for the pages the reader has in view; `dispose` takes them all off (another target, the
- *  original held, the reader closed) */
-export function glance(d: GlanceDeps): { dispose(): void } {
+/** the glances of a visit, drawn for the pages the reader has in view; `rest` ends their work and leaves what is drawn (the
+ *  layer in: no clock is left, the pages waiting are let go, an ask on its way ends by itself and is not used); `dispose`
+ *  takes them all off (another target, the original held, the reader closed) */
+export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
    *  own text, and none read from one document is put over another. Nothing but the page read says two openings show the
    *  same page: PDF.js's fingerprint is a file's first ID, or its first bytes, and two files of other pages may share it
@@ -136,34 +148,29 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
    *  (format's unitId), so a block read again from another opening is asked again only where its words are others */
   const rows = new Map<string, Row | null>()
-  /** the visit's, whatever the opening: the asks sent of each page; the pages refused for a while, each until its time;
-   *  and whether every page is (a refusal of them all: until its time, or for the visit) */
+  /** the visit's, whatever the opening: the asks sent of each page, and whether every page is refused (until its time, or
+   *  for the visit) */
   const asks = new Map<number, number>()
-  const notYet = new Set<number>()
   let stopped = false
-  /** the glance's end: what its asks, its lays and its drawings hang on, and its clocks, each stopped with it */
+  /** the pages of this opening refused for a while: each its clock until its time, 0 from then on */
+  const notYet = new Map<number, number>()
+  /** the glance's end: what its asks, its lays and its drawings hang on; and its clocks */
   const gone = new AbortController()
-  const clocks = new Set<ReturnType<typeof setTimeout>>()
-  const later = (f: () => void, ms: number) => {
-    const t = setTimeout(
-      () => {
-        clocks.delete(t)
-        f()
-      },
-      Math.min(ms, 2 ** 31 - 1),
-    )
-    clocks.add(t)
-  }
-  gone.signal.addEventListener('abort', () => {
-    for (const t of clocks) clearTimeout(t)
-    clocks.clear()
-  })
+  const clock = ownedClock()
+  const later = (f: () => void, ms: number) => clock.later(f, Math.min(ms, 2 ** 31 - 1))
   const live = () => !gone.signal.aborted && d.wanted()
   /** the pages read and waiting to be asked, each with what lets it go on (`go`) or lets it go unasked (`drop`); whether
    *  an ask is on its way */
   const waiting = new Map<number, { go(): void; drop(): void }>()
   let asking = false
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
+  /** page n waiting its turn let go unasked, its task ended */
+  const letGo = (n: number, why: string) => {
+    note(n, `ask.${why}`)
+    const w = waiting.get(n)
+    waiting.delete(n)
+    w?.drop()
+  }
   /** each page's comings into view, counted (the record's: the first three told with their goings), from the pages in view
    *  as the glance begins */
   const ins = new Map<number, number>()
@@ -195,22 +202,18 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
   const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
   /** the one place given to a page that waits, if it is free: the page the reader is at first, then the others in view in
-   *  their order. A page whose time has not come waits on, and so does a page asked before while the reader's own waits
+   *  their order. A page whose time has not come waits on, and so does a page refused before while the reader's own waits
    *  for its time (what refuses the two is mostly one engine's state: the reader's page is the first asked when it ends,
    *  and the server is sent one page's asks meanwhile, not each page's); one whose time has come out of view is let go
    *  unasked, and every page is where they are all refused */
   const pass = () => {
     if (asking) return
-    for (const [n, w] of [...waiting]) {
-      if (!stopped && (notYet.has(n) || (d.shown() && d.stack.inView(n)))) continue
-      note(n, stopped ? 'ask.stopped' : 'ask.away')
-      waiting.delete(n)
-      w.drop()
-    }
+    for (const n of [...waiting.keys()])
+      if (stopped || !(notYet.get(n) || (d.shown() && stay.get(n) === true))) letGo(n, stopped ? 'stopped' : 'away')
     const main = d.stack.main()
-    const behind = notYet.has(main)
+    const behind = !!notYet.get(main)
     const [n] = [...waiting.keys()]
-      .filter((m) => !notYet.has(m) && !(behind && asks.get(m)))
+      .filter((m) => !notYet.get(m) && !(behind && notYet.has(m)))
       .sort((a, b) => Number(b === main) - Number(a === main) || a - b)
     if (n === undefined) return
     asking = true
@@ -227,7 +230,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     const all = r.scope === 'all'
     const what = typeof r.status === 'number' ? `s${r.status}` : late ? 'timeout' : 'net'
     note(n, `err${i}.${what}.${after === null ? 'never' : `after${after}`}${all ? '.all' : ''}`)
-    if (!here()) return e
+    if (!(all ? live() : here())) return e
     if (all) {
       // (every page's: those that wait are let go and none is begun until its time, this page among them)
       stopped = true
@@ -239,11 +242,11 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       return LET_GO
     }
     if (after === null || i >= PAGE_ASKS) return e
-    notYet.add(n)
-    later(() => {
-      notYet.delete(n)
+    const until = later(() => {
+      notYet.set(n, 0)
       pass()
     }, after)
+    notYet.set(n, until)
     return true
   }
   /** the host's rows with page n's units in: those it has not answered asked of it at the page's turn, and again while it
@@ -257,7 +260,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       note(n, here() ? 'ask.held' : 'ask.gone')
       return rows
     }
-    for (let asked = todo(); asked.length; asked = todo()) {
+    while (todo().length) {
       if (asking) note(n, 'wait')
       await new Promise<void>((go, drop) => {
         waiting.set(n, { go, drop: () => drop(LET_GO) })
@@ -268,11 +271,17 @@ export function glance(d: GlanceDeps): { dispose(): void } {
           note(n, 'ask.gone')
           throw new Error('glance: not wanted')
         }
+        // (read at its turn: what it lacked as it began to wait may have been answered for another page since)
+        const asked = todo()
+        if (!asked.length) {
+          note(n, 'ask.held')
+          break
+        }
         const i = (asks.get(n) ?? 0) + 1
         asks.set(n, i)
         // (given up with the glance, or where no answer has come in ASK_MS)
         const late = new AbortController()
-        const timer = setTimeout(() => late.abort(), ASK_MS)
+        const timer = later(() => late.abort(), ASK_MS)
         try {
           note(n, `ask${i}.u${asked.length}`)
           const got = await d.ask(asked, n, AbortSignal.any([gone.signal, late.signal]))
@@ -282,7 +291,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
           const then = refused(e, n, i, late.signal.aborted, here)
           if (then !== true) throw then
         } finally {
-          clearTimeout(timer)
+          clock.clear(timer)
         }
       } finally {
         asking = false
@@ -329,9 +338,13 @@ export function glance(d: GlanceDeps): { dispose(): void } {
     const doc = d.doc()
     if (doc !== of) {
       // (another opening, or none: the pages of the one before are no page of this one; what was still asked for them
-      // writes no page, tells nothing, and takes no turn of its own)
+      // writes no page, tells nothing, and takes no turn of its own: those that waited are let go, and what refused one
+      // of them for a while was said of that ask, no word of this opening's page)
       pages = new Map()
       of = doc
+      for (const id of notYet.values()) clock.clear(id)
+      notYet.clear()
+      for (const m of [...waiting.keys()]) letGo(m, 'gone')
     }
     const at = pages.get(n)
     if (!at && drawn && stay.get(n) === true && d.shown()) {
@@ -377,8 +390,14 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   // into view and goes from it)
   for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
   const unview = d.stack.on('view', ({ n, on }) => seen(n, on))
+  const rest = () => {
+    clock.dispose()
+    for (const n of [...waiting.keys()]) letGo(n, 'gone')
+  }
   return {
+    rest,
     dispose() {
+      rest()
       gone.abort()
       unview()
       unshown?.()

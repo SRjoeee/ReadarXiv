@@ -27,6 +27,7 @@ const { seen } = vi.hoisted(() => ({
         lang(): string
         note?(step: string): void
       }
+      rested: number
       disposed: number
     }[],
     on: [] as [string, (e: object) => void][],
@@ -106,9 +107,9 @@ vi.mock('../src/panes/panes.ts', async (real) => {
 })
 vi.mock('../src/glance/glance.ts', () => ({
   glance: (deps: (typeof seen.glances)[number]['deps']) => {
-    const mine = { deps, disposed: 0 }
+    const mine = { deps, rested: 0, disposed: 0 }
     seen.glances.push(mine)
-    return { dispose: () => void mine.disposed++ }
+    return { rest: () => void mine.rested++, dispose: () => void mine.disposed++ }
   },
 }))
 vi.mock('../src/compose/served.ts', () => ({ createServed: () => ({ faces: { dispose: () => {} } }) }))
@@ -549,6 +550,28 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       }
     },
   )
+
+  it('is told to rest once the layer is in, and not before: its work ended, no clock of it left, and nothing of it taken off', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(1)
+    choose(r, 'original')
+    choose(r, 'bilingual')
+    await pass()
+    expect(g?.rested).toBe(0)
+    told?.tell(
+      paperDoc({
+        rev: 2,
+        prepare: prepareOf({ state: 'done' }),
+        layer: layerOf({ catalog: { path: 'c', sha256: 'a'.repeat(64), bytes: 1 } }),
+      }),
+    )
+    await pass()
+    expect(g?.rested).toBeGreaterThan(0)
+    expect([g?.disposed, r.state().view.glance]).toEqual([0, true])
+  })
 
   it('is taken off where the reader closes', async () => {
     const r = await opened()

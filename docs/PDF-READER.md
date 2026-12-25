@@ -1415,10 +1415,16 @@ reader today: no host is built with it on.
   read and asked nothing and a visit is charged for the pages its reader stopped at. A page partly in view is in view.
   The stack tells a slot's coming into the view and going from it (`view`): a page drawn while it was near has no other
   event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
-  it (the page is laid, and its glance is there when the reader comes back); one not asked yet when its turn comes is
-  let go unasked, its task ended, and is begun again once it has stayed in view again.
+  it (the page is laid, and its glance is there when the reader comes back); one not asked yet that is out of view when
+  its turn comes, or back in it for less than those 300 ms, is let go unasked, its task ended, and is begun again once it
+  has stayed in view again.
 - **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
-  first, then the others in their order; an ask on its way is never given up for it. An answer that leaves units out is an answer: those units are not asked
+  first, then the others in their order; an ask on its way is never given up for it. Nor is a page that is ready held
+  back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
+  reader's, the reader's waits one answer more (a window of 800×900 on a 4G line, the page's top in the middle of the
+  view: its glance 2.9 s after it came, 1.9 s with its top at the view's). What a page lacks is read at its turn: a block
+  another page was answered for meanwhile is not asked again, and a page that lacks nothing by then asks nothing and is
+  charged nothing. An answer that leaves units out is an answer: those units are not asked
   again in the visit, their blocks stay arXiv's, and a page may have a few blocks of its glance, or none.
 - **What a refusal means is the host's to say**, never read off its words (`GlanceRefusal`: when its like may be asked
   again, and whether it refuses the page or every page of the visit). A page refused for a while (the server busy) is
@@ -1449,9 +1455,13 @@ reader today: no host is built with it on.
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
   answer is kept by its unit's content). Known: where no layer is in yet and the page has something to draw, the same
-  file opened again fades its pages in once more. Known: an ask of the opening before, on its way at that moment, keeps
+  file opened again fades its pages in once more. The pages of the opening before that waited are let go, and a wait one
+  of them was told is dropped with its clock: it was said of that ask, and a page of the new opening asks once it has
+  stayed and is told by the server itself if that is busy still (an ask refused before an engine is charged nothing, and
+  counts among the page's six). What is of the visitor and not of the file is kept: the asks counted, a refusal of
+  every page, the answers by their content. Known: an ask of the opening before, on its way at that moment, keeps
   the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
-  it; where the page's final layout comes first, the page has no glance.
+  it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
 - **A hold** (the paper cannot be had, the target is not one the reader sets, the host's own for now: §8) shows the
   original, but not where `view.glance` is true: a reader who has read a translation keeps the pane, whatever page is in
   view when the hold comes. Known: where the original is opened again while a hold stands, the glance's word goes with
@@ -1470,12 +1480,16 @@ reader today: no host is built with it on.
   switch offers no translation (§8), so a reader at the original as the refusal comes has no way back to the glance, as one
   who goes there after it has none.
 - Once the layer is in, no page of it not drawn yet is read, asked or laid, and each cover that stands goes out over its final
-  page.
+  page. The pages waiting are let go and no clock of the glance is left (a refusal's was seen to stand 56 minutes and 16
+  hours); an ask on its way ends by itself, unused: given up, it could leave its slot of the server's gate held.
 - **Known limits.** A page turned has no glance. A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
   no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
+  Decided and left so (2026-12-26): a phone held sideways as the paper opens and turned upright before its first glance is
+  drawn (about a second) has the glance taken off for that visit, as a hold shows the original there; and a paper refused
+  while its reader looks at the original greys the way back to the glance (above).
 - **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
   (`refresh`): a `refresh` of a near slot chooses its content anew, and gives up a drawing on its way where the content
   named now is another than that drawing's. So it did where the left's drawing of a page had failed, the page's own view

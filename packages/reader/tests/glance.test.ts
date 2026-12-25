@@ -1019,6 +1019,212 @@ describe('a glance’s asks of the host', () => {
     },
   )
 
+  it.each([
+    ['its turn', null],
+    ['a refusal’s time', 5000],
+  ])(
+    'counts a page’s stay anew when it comes back into view: gone a second while it waited for %s and back a millisecond before it, it is not asked then, and is once it has stayed its time again; an ask on its way is never given up for a page gone',
+    async (_, afterMs) => {
+      vi.useFakeTimers()
+      try {
+        const p = pane(3)
+        const h = host()
+        for (const n of [1, 2, 3]) p.show(n, 'left')
+        p.view(1, 2)
+        glance(deps(p, { ask: h.ask, stayMs: 300 }))
+        await vi.advanceTimersByTimeAsync(350)
+        expect(h.pages()).toEqual([1])
+        if (afterMs !== null) {
+          h.all[0]?.answer()
+          await vi.advanceTimersByTimeAsync(0)
+          h.all[1]?.refuse(busy(afterMs))
+          await vi.advanceTimersByTimeAsync(afterMs - 1001)
+        }
+        const before = h.pages()
+        p.view(1)
+        await vi.advanceTimersByTimeAsync(1000)
+        p.view(1, 2)
+        await vi.advanceTimersByTimeAsync(1)
+        if (afterMs === null) {
+          expect(h.all[0]?.signal.aborted).toBe(false)
+          h.all[0]?.answer()
+        }
+        await vi.advanceTimersByTimeAsync(298)
+        expect(h.pages()).toEqual(before)
+        await vi.advanceTimersByTimeAsync(1)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(h.pages()).toEqual([...before, 2])
+        h.all.at(-1)?.answer()
+        await vi.advanceTimersByTimeAsync(0)
+        expect([p.over(1).length, p.over(2).length]).toEqual([1, 1])
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('asks a block two pages share once: what a page lacks is read again at its turn, the block the page before it was answered for left out; a page that lacks nothing by then asks nothing, takes no ask of its six and is drawn', async () => {
+    const p = pane(3)
+    const h = host()
+    const steps: string[] = []
+    read.second = true
+    // (pages 1 and 2 have a block of their own and one they share, page 3 is page 1 again)
+    const file = { ...fileOf('a'), getPage: async (n: number) => ({ pageNumber: n === 2 ? 4 : 3 }) }
+    glance(deps(p, { ask: h.ask, note: (x) => steps.push(x), doc: () => file as never }))
+    for (const n of [1, 2, 3]) p.show(n, 'left')
+    await settled()
+    expect(h.all.map((a) => a.ids)).toEqual([['u3', 'u2']])
+    h.all[0]?.answer()
+    await settled()
+    expect(h.all.map((a) => a.ids)).toEqual([['u3', 'u2'], ['u4']])
+    h.all[1]?.answer()
+    await settled()
+    expect(h.pages()).toEqual([1, 2])
+    expect(steps.filter((x) => x.startsWith('p3.')).slice(-4)).toEqual([
+      'p3.ask.held',
+      'p3.faces',
+      'p3.laid.m1',
+      'p3.shown.b1.x0',
+    ])
+  })
+
+  it('asks once for the same content opened again while its ask is on its way: the page of the new opening waits its turn, has the rows that ask brought, and is drawn; the page of the opening before is not', async () => {
+    const p = pane(2)
+    const h = host()
+    let file = FILE
+    const steps: string[] = []
+    const told: number[] = []
+    glance(
+      deps(p, {
+        ask: h.ask,
+        doc: () => file as never,
+        note: (x) => steps.push(x),
+        told: (n) => told.push(n),
+      }),
+    )
+    p.show(1, 'left')
+    await settled()
+    file = fileOf('b')
+    p.show(1, 'left')
+    await settled()
+    h.all[0]?.answer()
+    await settled()
+    expect(h.all.map((a) => a.ids)).toEqual([['u1']])
+    expect([p.over(1).length, told]).toEqual([1, [1]])
+    expect(steps).toContain('p1.ask.held')
+  })
+
+  it('holds nothing of the opening before against the one open now: its page refused for a while keeps no page of the new one waiting, nor does its clock wake one; its page that waited its turn is told let go; the page’s asks are counted on over both, and a refusal of every page, though to an ask of the opening before, holds for both', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(2)
+      const h = host()
+      let file = FILE
+      const steps: string[] = []
+      glance(deps(p, { ask: h.ask, stayMs: 300, doc: () => file as never, note: (x) => steps.push(x) }))
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.refuse(busy(7000))
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.pages()).toEqual([1, 2])
+      const reopen = (id: string) => {
+        p.view()
+        p.gone(1)
+        p.gone(2)
+        file = fileOf(id)
+        read.unit = id
+        p.view(1, 2)
+        p.show(1, 'left')
+        p.show(2, 'left')
+      }
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      reopen('v')
+      await vi.advanceTimersByTimeAsync(299)
+      expect(h.pages()).toEqual([1, 2])
+      await vi.advanceTimersByTimeAsync(1)
+      await vi.advanceTimersByTimeAsync(0)
+      // (asked by its own state, its second ask of the visit; 7 s of the page before stand for nothing)
+      expect(h.all.slice(2).map((a) => [a.page, a.ids])).toEqual([[1, ['v1']]])
+      expect(steps).toContain('p1.ask2.u1')
+      // (refused itself for 9 s: the clock of the page before, due after 6.7 s more, does not wake it)
+      h.all[2]?.refuse(busy(9000))
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[3]?.answer()
+      await vi.advanceTimersByTimeAsync(8999)
+      expect(h.pages()).toEqual([1, 2, 1, 2])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 2, 1, 2, 1])
+      // (opened a third time while that ask is on its way: every page refused by its answer is every page of the visit)
+      reopen('w')
+      await vi.advanceTimersByTimeAsync(300)
+      h.all[4]?.refuse(Object.assign(new Error('glance: 429'), { afterMs: 20_000, scope: 'all' }))
+      await vi.advanceTimersByTimeAsync(19_999)
+      expect(h.pages()).toEqual([1, 2, 1, 2, 1])
+      await vi.advanceTimersByTimeAsync(1)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.all.slice(5).map((a) => a.ids)).toEqual([['w1']])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ends the task of a page that waited its turn when the original is opened again: let go at once, told, its place no one’s', async () => {
+    const p = pane(2)
+    const h = host()
+    let file = FILE
+    const steps: string[] = []
+    glance(deps(p, { ask: h.ask, doc: () => file as never, note: (x) => steps.push(x) }))
+    p.show(1, 'left')
+    p.show(2, 'left')
+    await settled()
+    file = fileOf('b')
+    p.show(1, 'left')
+    expect(steps).toContain('p2.ask.gone')
+    h.all[0]?.refuse()
+    await settled()
+    // (the first file's page 2 takes no turn: the one ask is this opening's page 1's)
+    expect(h.all.slice(1).map((a) => a.page)).toEqual([1])
+  })
+
+  it('leaves no timer once it is to rest (the layer in), whatever waited: a stay, a page’s time however long, every page’s, the limit of the ask on its way, which is not given up; what is drawn stands, and nothing is asked or begun after', async () => {
+    vi.useFakeTimers()
+    try {
+      const HOURS = 16 * 3_600_000
+      for (const refusal of [null, busy(HOURS), Object.assign(busy(HOURS), { scope: 'all' })]) {
+        const p = pane(4)
+        const h = host()
+        const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
+        for (const n of [1, 2, 3]) p.show(n, 'left')
+        p.view(1, 2)
+        await vi.advanceTimersByTimeAsync(0)
+        h.all[0]?.answer()
+        await vi.advanceTimersByTimeAsync(300)
+        if (refusal) h.all[1]?.refuse(refusal)
+        await vi.advanceTimersByTimeAsync(0)
+        p.view(1, 2, 3)
+        await vi.advanceTimersByTimeAsync(100)
+        expect(vi.getTimerCount()).toBeGreaterThan(0)
+        const asked = h.pages()
+        g.rest()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(vi.getTimerCount()).toBe(0)
+        expect(h.all.some((a) => a.signal.aborted)).toBe(false)
+        p.view(1, 2, 3, 4)
+        p.show(4, 'left')
+        h.all[1]?.answer()
+        await vi.advanceTimersByTimeAsync(HOURS + 1000)
+        expect([h.pages(), vi.getTimerCount(), p.over(1).length]).toEqual([asked, 0, 1])
+        g.dispose()
+        await vi.advanceTimersByTimeAsync(0)
+        expect([vi.getTimerCount(), p.over(1).length]).toEqual([0, 0])
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('asks a unit once whatever the host answers for it: one it answers none for stays the original’s and is not asked again', async () => {
     const p = pane()
     read.second = true

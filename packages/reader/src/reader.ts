@@ -562,7 +562,7 @@ export function openReader(
    *  alone (`glanceSeen`: none of its pages is begun or asked meanwhile), and has it again as they come back */
   let glancing = false
   let glanceTarget: string | null = null
-  let glance: { dispose(): void } | null = null
+  let glance: { rest(): void; dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
   let glanceSeen = false
   function glanceSoon(s: State) {
@@ -580,6 +580,7 @@ export function openReader(
     if (glance && glanceSeen && !was) panes?.right.covers()
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
+    if (s.doc?.layer) glance?.rest()
     if (ask && s.doc?.layer) mark('glance.layer')
     else if (!glancing && ask && panes && s.doc && s.panes.drawn) {
       const why =
