@@ -50,6 +50,9 @@
 // until it is answered or its ASK_MS are over (a host that gives it up with its signal): a page of the new opening with
 // units to ask waits behind it, has what it brings of the same content, and has no glance where its final page comes first.
 //
+// A pane out of sight, whatever put it there, is no end of the glance: none of its pages is begun or asked, and once it is
+// back on screen (`look`) the pages in view are taken anew, the one at the reader's at once.
+//
 // With the layer in (`rest`) every clock of the glance is stopped and none is started: a refusal's may be hours. What is
 // drawn stands until its final page takes its place, and an ask on its way is left to end by itself, not given up (its
 // server gives back what it holds as it ends). `dispose` gives that up too (`gone`), and nothing is asked, laid or drawn
@@ -112,21 +115,22 @@ export interface GlanceDeps {
   wanted(): boolean
   /** whether the pane is on screen: none of its pages is begun or asked while its reader looks at the original alone. The
    *  stack's `inView` does not say it: an IntersectionObserver tells nothing more once its root has no box (Chromium's
-   *  and WebKit's), so the pages in view as the pane went stay so. The owner judges the covers again (Stack.covers)
-   *  as the pane comes back: the pages let go meanwhile are begun then */
+   *  and WebKit's), so the pages in view as the pane went stay so. The owner has the pages looked at anew (`look`) once
+   *  the pane is back on screen: the pages let go meanwhile are begun then */
   shown(): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
-  /** a page's glance first drawn, a turn after the stack has put it in place: told only where the original it was drawn
-   *  over is still the one open (the session takes the word back with that original: machine.ts `panes.glanced`) */
+  /** a page's glance first before its reader, a turn after the stack has it so (drawn while the pane is out of sight or the
+   *  page out of view, it is told as they have it in view): told only where the original it was drawn over is still the one
+   *  open (the session takes the word back with that original: machine.ts `panes.glanced`) */
   told?(n: number): void
   /** a step of a page's glance, for the reader's record of the visit (`p<n>.<step>`: the header's list); none: nothing kept */
   note?(step: string): void
 }
-/** a page's glance: its page laid, and the blocks its self-check took out at its first drawing (none before it: every drawing
- *  of it after shows the same blocks) */
-type Laid1 = { page: Page; blocks: Block[]; bad?: Set<number> }
+/** a page's glance: its page laid, the blocks its self-check took out at its first drawing (none before it: every drawing
+ *  of it after shows the same blocks), and, once drawn, whether its reader has had it before them (told) */
+type Laid1 = { page: Page; blocks: Block[]; bad?: Set<number>; told?: boolean }
 /** a page of an opening: worked on by `task` (read, asked, laid: a page begun again is another task's), laid, or read with
  *  nothing of it to draw (no block, no lay, refused for good). No entry: not begun, or let go to be begun again */
 type At = { task: object } | { laid: Laid1 } | { none: true }
@@ -135,10 +139,11 @@ const LET_GO = Symbol('let go')
 
 type R = [x0: number, y0: number, x1: number, y1: number]
 
-/** the glances of a visit, drawn for the pages the reader has in view; `rest` ends their work and leaves what is drawn (the
+/** the glances of a visit, drawn for the pages the reader has in view; `look` takes those pages anew, as the pane is back on
+ *  screen; `rest` ends their work and leaves what is drawn (the
  *  layer in: no clock is left, the pages waiting are let go, an ask on its way ends by itself and is not used); `dispose`
- *  takes them all off (another target, the original held, the reader closed) */
-export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
+ *  takes them all off (another target, the reader closed) */
+export function glance(d: GlanceDeps): { look(): void; rest(): void; dispose(): void } {
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
    *  own text, and none read from one document is put over another. Nothing but the page read says two openings show the
    *  same page: PDF.js's fingerprint is a file's first ID, or its first bytes, and two files of other pages may share it
@@ -175,7 +180,8 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
    *  as the glance begins */
   const ins = new Map<number, number>()
   /** the pages in view: one that has stayed long enough to be begun (true), or the stay it is in (its own mark, gone with
-   *  the page's going from the view); and whether the visit's first page at the reader's is still to come */
+   *  the page's going from the view); and whether the first page at the reader's, of the visit or since the pane is back on
+   *  screen, is still to come */
   const stay = new Map<number, true | object>()
   let first = true
   const seen = (n: number, on: boolean) => {
@@ -183,7 +189,9 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
     ins.set(n, i)
     if (i && i <= 3) note(n, `${on ? 'in' : 'out'}${i}`)
     stay.delete(n)
-    if (!on) return
+    if (on) stays(n)
+  }
+  const stays = (n: number) => {
     const stayed = () => {
       stay.set(n, true)
       // (its cover judged again, which begins it: a page drawn before it came into view, or let go while it was away, has
@@ -198,6 +206,16 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
       stay.set(n, mine)
       later(() => stay.get(n) === mine && stayed(), d.stayMs)
     } else stayed()
+  }
+  const look = () => {
+    first = true
+    for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) stays(n)
+  }
+  /** page n's glance `l` stands in its slot, over the original `doc`: told where its reader has it before them, once */
+  const stands = (n: number, l: Laid1, doc: PDFDocumentProxy | null) => {
+    if (l.told || !d.shown() || !d.stack.inView(n)) return
+    l.told = true
+    queueMicrotask(() => d.doc() === doc && d.told?.(n))
   }
   // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
   const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
@@ -359,6 +377,7 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
     }
     if (!at || !('laid' in at)) return null
     const l = at.laid
+    if (l.told === false) stands(n, l, doc)
     return (canvas, vp) => {
       if (vp.rotation % 360 || !canvas.width) {
         note(n, 'draw.turned')
@@ -381,7 +400,8 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
         // original, with something of it to draw. Told a turn later: the stack is putting it in place, and nothing of its
         // own is to be asked from within that; never of an original let go by then)
         el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
-        queueMicrotask(() => d.doc() === doc && d.told?.(n))
+        l.told = false
+        stands(n, l, doc)
       }
       return el
     }
@@ -395,6 +415,7 @@ export function glance(d: GlanceDeps): { rest(): void; dispose(): void } {
     for (const n of [...waiting.keys()]) letGo(n, 'gone')
   }
   return {
+    look,
     rest,
     dispose() {
       rest()

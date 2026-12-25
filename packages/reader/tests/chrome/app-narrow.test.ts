@@ -96,6 +96,21 @@ async function mounted(o: { fingers?: false } = {}) {
 }
 
 describe('the narrow window: one rule, from the document area and the pointer (PDF-READER §5)', () => {
+  it('is told as the page is put on screen, before any observer’s word, by the width the area is laid out at (a build with the glance: one begun side by side in a phone’s window asks before its width is known)', async () => {
+    const width = (w: number) =>
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: w } as DOMRect)
+    for (const [w, narrow] of [
+      [390, true],
+      [1280, false],
+    ] as const) {
+      const rect = width(w)
+      const { m, told } = await mounted()
+      rect.mockRestore()
+      expect(told()).toBe(narrow)
+      await m.unmount()
+    }
+  })
+
   it('under a fine pointer the document area is narrow under 840 px, as before (734 and 839 narrow, 840 not)', async () => {
     const { m, area, told } = await mounted()
     const seen: Record<number, unknown> = {}

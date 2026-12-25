@@ -340,6 +340,8 @@ interface Slot {
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
   cover?: { el: HTMLElement; out: Animation | null } | null
+  /** its reader has had the page of the layer in view here: no cover of it again */
+  final?: boolean
 }
 /** a read of a slot's drawing of content `key` waiting for it: served with the drawing whole, or null where it will not be */
 interface Reader {
@@ -571,7 +573,11 @@ export function createStack(o: StackOptions): Stack {
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
     areaSoon()
-    if (GLANCE) for (const s of turned) tell('view', { n: s.n, on: s.inView })
+    if (GLANCE)
+      for (const s of turned) {
+        cover(s)
+        tell('view', { n: s.n, on: s.inView })
+      }
   }
   const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
 
@@ -960,9 +966,10 @@ export function createStack(o: StackOptions): Stack {
   function cover(s: Slot) {
     const d = s.shown
     const c = d?.content
+    if (c && isView(c) && !c.own && s.inView) s.final = true
     const base = !!c && (c.kind === 'left' || (isView(c) && c.own && !c.last))
     const px = base ? (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) : null
-    const make = base ? stack.coverOf?.(s.n, !!px) : null
+    const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (!has) {
       const el = px && make?.(px as HTMLCanvasElement, viewportAt(s.n) as PageViewport)
@@ -1385,10 +1392,9 @@ export function createStack(o: StackOptions): Stack {
             let at = 0,
               most = 0
             for (const s of slots) {
-              if (!s.inView) continue
               const r = s.div.getBoundingClientRect()
               const h = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
-              if (!at || h > most) [at, most] = [s.n, h]
+              if (h > most) [at, most] = [s.n, h]
             }
             return at
           },

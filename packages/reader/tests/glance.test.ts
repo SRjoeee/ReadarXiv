@@ -99,6 +99,8 @@ function pane(pages = 3) {
    *  at the first) */
   let view: number[] | null = null
   const inView = (n: number) => !view || view.includes(n)
+  /** the page the reader is at where the pages in view are not told yet (a pane back on screen at another place) */
+  let at: number | null = null
   /** each asking of the covers alone (`covers`: the page, 0 for every page), and how often a slot's content was asked
    *  again (`refresh`, which may give up a drawing on its way: no asking of the glance's) */
   const judged: number[] = []
@@ -111,7 +113,7 @@ function pane(pages = 3) {
   const stack = {
     pages,
     inView,
-    main: () => (view ? (view[0] ?? 0) : 1),
+    main: () => at ?? (view ? (view[0] ?? 0) : 1),
     page: (n: number) => slots[n - 1] ?? null,
     viewport: () => viewport,
     coverOf: null,
@@ -139,7 +141,12 @@ function pane(pages = 3) {
     tell,
     slot: (n: number) => slots[n - 1] as HTMLElement,
     /** the pages in view from now, each page that comes into it or goes from it told (the stack's `view`) */
+    /** the reader at page n, the pages in view as they were told before */
+    moved(n: number) {
+      at = n
+    },
     view(...ns: number[]) {
+      at = null
       const was = slots.map((_, i) => inView(i + 1))
       view = ns
       for (let i = 0; i < slots.length; i++) if (was[i] !== inView(i + 1)) tell('view', { n: i + 1, on: inView(i + 1) })
@@ -623,7 +630,7 @@ describe('a page’s glance, its slot’s cover', () => {
     let shown = true
     let answer = () => {}
     const asked: number[] = []
-    glance(
+    const g = glance(
       deps(p, {
         wanted: () => !layer,
         shown: () => shown,
@@ -643,7 +650,7 @@ describe('a page’s glance, its slot’s cover', () => {
     answer()
     await settled()
     shown = true
-    p.stack.covers()
+    g.look()
     await settled()
     expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 0, 0])
     expect(asked).toEqual([1, 2])
@@ -671,7 +678,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)).toHaveLength(0)
   })
 
-  it('goes at once, every page’s, where the reader asks another language or the original is held over it (dispose): none named from then on, nothing told', async () => {
+  it('goes at once, every page’s, where the reader asks another language or closes (dispose): none named from then on, nothing told', async () => {
     const p = pane()
     const told: number[] = []
     const g = glance(deps(p, { told: (n) => told.push(n) }))
@@ -851,7 +858,7 @@ describe('a glance’s asks of the host', () => {
       for (const n of [1, 2, 3, 4]) p.show(n, 'left')
       p.view(1, 2)
       let shown = true
-      glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
       await vi.advanceTimersByTimeAsync(0)
       h.all[0]?.refuse(busy(1500))
       await vi.advanceTimersByTimeAsync(300)
@@ -864,12 +871,15 @@ describe('a glance’s asks of the host', () => {
       await vi.advanceTimersByTimeAsync(60_000)
       expect(h.pages()).toEqual([1, 2])
       expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 1, 0])
-      // (back: the reader has the covers judged again, reader.ts `glanceSoon`)
+      // (back: the pages in view looked at anew, reader.ts; the page the reader is at at once, any other once it has stayed)
       shown = true
-      p.stack.covers()
+      g.look()
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1, 2, 1])
       h.all[2]?.answer()
+      await vi.advanceTimersByTimeAsync(299)
+      expect(h.pages()).toEqual([1, 2, 1])
+      await vi.advanceTimersByTimeAsync(1)
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1, 2, 1, 3])
       h.all[3]?.answer()
@@ -1062,6 +1072,122 @@ describe('a glance’s asks of the host', () => {
       }
     },
   )
+
+  it('leaves a page that waits its first turn unasked while its pane is out of sight, though the ask before it is answered there: nothing charged for it until its reader is back, and it is drawn then', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(2)
+      const h = host()
+      let shown = true
+      p.show(1, 'left')
+      p.show(2, 'left')
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.pages()).toEqual([1])
+      shown = false
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(h.pages()).toEqual([1])
+      shown = true
+      g.look()
+      await vi.advanceTimersByTimeAsync(300)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 2])
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect([p.over(1).length, p.over(2).length]).toEqual([1, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks first, as its pane is back on screen, for the page its reader is at then: where they went on meanwhile the pages of the place they left are asked nothing, though the stack says those in view still; the page they are at is asked at once as it is told in view, the one beside it when it has stayed', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(8)
+      const h = host()
+      let shown = true
+      for (const n of [1, 2, 7, 8]) p.show(n, 'left')
+      p.view(1, 2)
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      await vi.advanceTimersByTimeAsync(300)
+      shown = false
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(2000)
+      p.moved(7)
+      shown = true
+      g.look()
+      await vi.advanceTimersByTimeAsync(20)
+      expect(h.pages()).toEqual([1])
+      p.view(7, 8)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 7])
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(299)
+      expect(h.pages()).toEqual([1, 7])
+      await vi.advanceTimersByTimeAsync(1)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 7, 8])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells of a page once its reader has it before them, not where it was drawn out of their sight: at the return to the pane, and at the scroll to a page drawn while they were elsewhere', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(3)
+      const h = host()
+      const told: number[] = []
+      let shown = true
+      for (const n of [1, 2, 3]) p.show(n, 'left')
+      p.view(1)
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown, told: (n) => told.push(n) }))
+      await vi.advanceTimersByTimeAsync(0)
+      shown = false
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect([p.over(1).length, told]).toEqual([1, []])
+      shown = true
+      g.look()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(told).toEqual([1])
+      p.view(2)
+      await vi.advanceTimersByTimeAsync(300)
+      p.view(3)
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect([p.over(2).length, told]).toEqual([1, [1]])
+      p.view(2)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(told).toEqual([1, 2])
+      expect(p.over(2)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks for the changed block alone where the file opened in place of the one read differs in one: the ask on its way brings the others, none sent twice; and nothing of the file before stands over the one open', async () => {
+    const p = pane(1)
+    const h = host()
+    read.second = true
+    let file = fileOf('a')
+    glance(deps(p, { ask: h.ask, doc: () => file as never }))
+    p.show(1, 'left')
+    await settled()
+    file = fileOf('b')
+    read.unit = 'w'
+    p.show(1, 'left')
+    await settled()
+    expect(h.all.map((a) => a.ids)).toEqual([['u1', 'u2']])
+    h.all[0]?.answer()
+    await settled()
+    expect(p.over(1)).toHaveLength(0)
+    expect(h.all.map((a) => a.ids)).toEqual([['u1', 'u2'], ['w1']])
+    h.all[1]?.answer()
+    await settled()
+    expect(p.over(1)).toHaveLength(1)
+  })
 
   it('asks a block two pages share once: what a page lacks is read again at its turn, the block the page before it was answered for left out; a page that lacks nothing by then asks nothing, takes no ask of its six and is drawn', async () => {
     const p = pane(3)

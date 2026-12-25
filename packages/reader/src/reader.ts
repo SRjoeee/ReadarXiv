@@ -50,7 +50,6 @@ import {
   lookSaid,
   type ObjectAt,
   type OriginalWhy,
-  originalHeld,
   type PaperRef,
   type Prefs,
   type Ref,
@@ -234,12 +233,12 @@ export interface ReaderState {
     outline: readonly OutlineEntry[]
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
-    /** the visit's glance has drawn a page in this opening of the original (glance/glance.ts), and that word is not taken
-     *  back yet (the original no longer open, the translation hidden, another language asked): a translation was there to
-     *  read on the right before any page was laid. No word of the page in view now, which may have no glance (far from the
+    /** a page of the visit's glance has been before the reader in this opening of the original (glance/glance.ts), and that
+     *  word is not taken back yet (the original no longer open, another language asked): a translation was there to read on
+     *  the right before any page was laid. No word of the page in view now, which may have no glance (far from the
      *  page drawn, or its final page in place), nor of how much of a page is translated. A live reader's word: nothing is
      *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
-     *  it is drawn; absent where it gives none */
+     *  it is so; absent where it gives none */
     glance?: boolean
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
@@ -577,12 +576,12 @@ export function openReader(
    *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
    *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
-   *  final page never queues behind them) and the typesetter; taken off for good, its hold of the faces with it, where the
-   *  target changes, the original is held or the reader closes; a reader who looks at the original puts it out of sight
-   *  alone (`glanceSeen`: none of its pages is begun or asked meanwhile), and has it again as they come back */
+   *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, its hold
+   *  of the faces with it, and nowhere else: whatever puts its pane out of sight (the reader looks at the original, a rule
+   *  holds it) is one thing, `glanceSeen` false, none of its pages begun or asked, and it goes on as it is seen again */
   let glancing = false
   let glanceTarget: string | null = null
-  let glance: { rest(): void; dispose(): void } | null = null
+  let glance: { look(): void; rest(): void; dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
   let glanceSeen = false
   function glanceSoon(s: State) {
@@ -590,16 +589,12 @@ export function openReader(
     // and the glance's chunk, asked below, is to be no part of a build without it)
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
     const ask = host.glance
-    if (glanceTarget !== null && (targetOf(s) !== glanceTarget || originalHeld(s))) {
+    if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
       glanceTarget = null
       glance?.dispose()
       glanceHold?.letGo()
       rt.input({ i: 'panes.glanced', on: false })
     }
-    // (its pane on screen again: the pages let go meanwhile begun)
-    const was = glanceSeen
-    glanceSeen = translationShown(s)
-    if (glance && glanceSeen && !was) panes?.right.covers()
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
     if (s.doc?.layer) glance?.rest()
@@ -1714,6 +1709,17 @@ export function openReader(
       composer?.setClasses(s.prefs.value.classes)
       highlight?.setOn(s.prefs.value.highlight.on)
       panes?.noLayer(s.layer.s === 'refused')
+      // (the glance's pane out of sight, or in it again: its pages looked at anew once the panes have their pages back at the
+      // reader's place, two frames after a display's change, panes.ts `relayout`)
+      if (GLANCE && !translationShown(s)) glanceSeen = false
+      else if (GLANCE && !glanceSeen)
+        clock.frame(() =>
+          clock.frame(() => {
+            if (glanceSeen || !translationShown(rt.state)) return
+            glanceSeen = true
+            glance?.look()
+          }),
+        )
     })
     paintBand(s.prefs.value)
     tellSoon()

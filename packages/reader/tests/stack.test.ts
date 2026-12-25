@@ -577,7 +577,7 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
     inView.cb([stack.page(1), stack.page(2)].map((target) => ({ target: target as HTMLElement, isIntersecting: true })))
     expect(told).toHaveLength(2)
   })
-  it('names the page the reader is at (`main`): of the slots in view, the one with the most of the view’s height in it, whatever their order; 0 where none is in view', async () => {
+  it('names the page the reader is at (`main`): the slot with the most of the view’s height in it where it stands now, whatever the observer has told yet (a pane back on screen at another place); 0 where none is', async () => {
     const { scroller } = made()
     await stack.layout(doc as never, 1)
     const [, inView] = Observer.all as [Observer, Observer]
@@ -587,6 +587,7 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
         ({ top, bottom, left: 0, right: 600, width: 600, height: bottom - top }) as DOMRect
     }
     at(scroller, 0, 800)
+    for (const s of slots) at(s, 0, 0)
     expect(stack.main()).toBe(0)
     // (the foot of page 1 at the top of the view, most of the view page 2's)
     at(slots[0] as HTMLElement, -700, 100)
@@ -597,9 +598,12 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
     at(slots[0] as HTMLElement, -300, 500)
     at(slots[1] as HTMLElement, 510, 1310)
     expect(stack.main()).toBe(1)
-    inView.cb([{ target: slots[0] as HTMLElement, isIntersecting: false }])
-    expect(stack.main()).toBe(2)
+    // (page 1 told in view still, and page 2 not yet: a pane come back where its reader went meanwhile)
     inView.cb([{ target: slots[1] as HTMLElement, isIntersecting: false }])
+    at(slots[0] as HTMLElement, -900, -100)
+    at(slots[1] as HTMLElement, -90, 710)
+    expect(stack.main()).toBe(2)
+    at(slots[1] as HTMLElement, -1700, -900)
     expect(stack.main()).toBe(0)
   })
 })
@@ -1019,11 +1023,12 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   })
 
   // Known, and kept: the one step back with no failure behind it, where the layer's document is replaced by a newer one
-  // (another catalog over the same original). The composer takes its pages back at once, as it does with no cover's owner,
+  // (another catalog over the same original), of a page whose final page its reader has not had in view (one they had has no
+  // cover again: below). The composer takes its pages back at once, as it does with no cover's owner,
   // and lays them again over the newer document; a page that had a cover shows the original under it meanwhile (final page,
   // glance, final page: never the original bare), a page that never had one shows the original as it always did. The rule
   // that a page only goes forward (the original, the glance, the final page) is of one document, and does not count this.
-  it("known and kept, one step back where the layer's document is replaced: a page that showed its final page has the original under its cover again, whole in the task the page is taken back, until the next document's page takes its place; a page with no cover shows the original bare", async () => {
+  it("known and kept, one step back where the layer's document is replaced: a page whose final page was put in place out of its reader's view has the original under its cover again, whole in the task the page is taken back, until the next document's page takes its place; a page with no cover shows the original bare", async () => {
     near(1, 2)
     leftDraws(1)
     leftDraws(2)
@@ -1050,6 +1055,45 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     await settle()
     expect(coverOf(1)).toBeNull()
   })
+
+  it.each([
+    ['in view as it came', true],
+    ['put in place out of view and scrolled to', false],
+  ])(
+    "is never made again over a page whose laid page its reader has had before them (%s): not as the page is taken back (its reader looks at the original and comes back, the layer's document replaced), nor far and back; the page beside it, laid and not yet looked at, has its cover back",
+    async (_, first) => {
+      has.add(2)
+      near(1, 2)
+      leftDraws(1)
+      leftDraws(2)
+      const inView = (on: boolean) =>
+        (Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: on }])
+      if (first) inView(true)
+      content = () => laid('laid:A')
+      stack.refresh()
+      await drawAll()
+      if (!first) inView(true)
+      for (const f of fades) f.end()
+      await settle()
+      expect([coverOf(1), coverOf(2)]).toEqual([null, null])
+      const n = made.length
+      content = leftOf
+      stack.refresh()
+      expect([stack.showing(1), coverOf(1)]).toEqual(['left', null])
+      expect([made.length, coverOf(2)]).toEqual([n + 1, made[n]])
+      inView(false)
+      near(2)
+      near(1, 2)
+      stack.covers()
+      expect([stack.showing(1), coverOf(1)]).toEqual(['left', null])
+      // (its laid page back in its slot, nothing fades over it)
+      const before = fades.length
+      content = (m) => (m === 1 ? laid('laid:A') : leftOf())
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), fades.length]).toEqual(['laid:A', before])
+    },
+  )
 
   it("goes at once with the slot's drawing where the page is far, and is made again in the task the page's pixels are back in the slot: never over a slot with no page under it", async () => {
     leftDraws(1)
