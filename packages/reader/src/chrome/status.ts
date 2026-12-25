@@ -336,22 +336,18 @@ export const refusedNow = (state: ReaderState): boolean => notNowBare(state) && 
 /** the bilingual version not to be had now, whatever the cause, with nothing of it laid */
 const notNowBare = (state: ReaderState): boolean =>
   state.available && state.unavailable !== null && !LASTING.has(state.unavailable.why) && state.layer.laid === 0
-/** whether the host's build is made with the glance (reader.ts); one that says nothing keeps the rule of a build without */
-declare const __AXT_GLANCE__: boolean | undefined
 /**
  * The original held on screen by the host's rules (parts.tsx; ReaderController `hold`): a refusal for now with nothing laid,
  * where `refusal` is `original`: the limit of new papers, our server's fault with its time; never a wait the session goes on from
  * by itself (the queue, the rate, the network: the display the reader chose stands, as in the first-time wait). In a narrow
  * window where `narrow` is `shown`, until the reader chooses a display, while the paper is made (prepared, or translated after a
- * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor); in a build with the
- * glance, not to be had now alone: while the paper is made the pane on screen is the one the glance is drawn in. Neither rule
- * given (the extension's): never
+ * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor). Neither rule given
+ * (the extension's): never
  */
 export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal'>): boolean {
   if (state.noPaper) return false
   if (rules.refusal === 'original' && refusedNow(state)) return true
   if (rules.narrow !== 'shown' || !state.narrow || state.chose) return false
-  if (typeof __AXT_GLANCE__ !== 'undefined' && __AXT_GLANCE__) return notNowBare(state)
   return (
     state.preparing !== null ||
     state.phase === 'preparing' ||

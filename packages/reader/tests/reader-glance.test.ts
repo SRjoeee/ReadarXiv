@@ -6,6 +6,8 @@
 // glance's module and what it is given stood in for.
 import type { PaperDoc as Doc } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { INITIAL } from '../src/chrome/model.ts'
+import { heldOf } from '../src/chrome/status.ts'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
 import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
@@ -478,6 +480,34 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     choose(r, 'bilingual')
     await pass()
     expect(seen.glances).toHaveLength(1)
+  })
+
+  it('is not begun in a narrow window until its reader chooses the translation (the host’s hold while the paper is made, docs/PDF-READER.md §5; built with the glance): no glance and not one ask however long they stay, one begun as they choose, and kept as they look at the original and come back', async () => {
+    vi.stubGlobal('__AXT_GLANCE__', true)
+    try {
+      const making = { ...INITIAL, available: true, phase: 'preparing' as const, preparing: { progress: null } }
+      const held = (chose: boolean) =>
+        heldOf({ ...making, narrow: true, chose }, { narrow: 'shown', refusal: 'original' })
+      const r = await opened()
+      r.do({ do: 'hold', on: held(false) })
+      drawn()
+      await pass(60_000)
+      expect([r.state().view.display, r.state().view.glance]).toEqual(['original', false])
+      expect([seen.glances.length, asks.length]).toEqual([0, 0])
+      choose(r, 'translation')
+      r.do({ do: 'hold', on: held(true) })
+      await pass()
+      expect([r.state().view.display, seen.glances.length]).toEqual(['translation', 1])
+      seen.glances[0]?.deps.told(1)
+      for (const display of ['original', 'translation'] as const) {
+        choose(r, display)
+        await pass()
+        expect([r.state().view.display, r.state().view.glance]).toEqual([display, true])
+      }
+      expect([seen.glances.length, seen.glances[0]?.disposed]).toEqual([1, 0])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it.each([

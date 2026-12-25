@@ -309,15 +309,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   where a window that showed the paper side by side was narrowed while reading (a page opened narrow, or widened again,
   says nothing); while the paper is made there (prepared, translated after its prepare this visit, or refused for now
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
-  display (the website's `displayFor`), a hold never written. **In a build made with the glance** (`__AXT_GLANCE__` true, a
-  prototype) the hold is for a refusal alone: while the paper is made the translation's pane is on screen from the start,
-  the switch at the translation, because that is the pane the glance is drawn in (arXiv's page, the glance over it, the
-  final page, each in the same place). The hold kept a phone from ever having a glance: none is begun while the original is
-  shown (the owner on his phone, 2026-12-25; measured in WebKit and Chromium at 390 × 844, not one ask in a visit). The
-  price: where no glance comes (its allowance spent, its engine busy) the switch says the translation over arXiv's page
-  until the final page is in, the capsule saying what is under way. In a build without it the rule is as above, unchanged.
-  A reader who looks at the original meanwhile, at any width, puts the glance out of sight and does not end it: nothing is
-  asked while it is, and it is there again as they come back. The widths are to be checked by reading at them while
+  display (the website's `displayFor`), a hold never written. A cold open's glance (§8.2, a prototype behind a
+  switch) begins in such a window once the reader chooses the translation, and nothing is asked for it before (the owner,
+  2026-12-26: the tap is enough, this rule stays as it is). The widths are to be checked by reading at them while
   building.
 - **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own iPhone, which
   sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a fine pointer
@@ -1407,8 +1401,7 @@ reader today: no host is built with it on.
     visit asks no file and no translation for it, and whatever the host gives is not used. What the reader's main code
     gained for it is in the build and draws nothing.
   - *The build says `true`, or says nothing* (a host that takes the reader as it is, the tests): the glance is the
-    host's to give. A build that says `true` also shows a narrow window the translation's pane while the paper is made,
-    where the host's rule is `shown` (§5); one that says nothing keeps that rule. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
+    host's to give. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
     gives none has none, and its module is never asked.
   - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
     page of the glance is drawn), and the view has no such key where it gives none: a host with no glance is told
@@ -1464,19 +1457,19 @@ reader today: no host is built with it on.
   view when the hold comes. Known: where the original is opened again while a hold stands, the glance's word goes with
   the original, the display falls to the original, the glance is taken off, and the visit has none again.
 - **It is taken off for good** where the reader asks another language or closes, and where a hold shows the original
-  (above: before a page of it is drawn): every cover
-  goes at once, the ask on its way is given up, no timer of it is left, and none is begun again in that visit.
+  (above: before a page of it is drawn): every cover goes at once, the ask on its way is given up, no timer of it is left,
+  and none is begun again in that visit.
 - **A reader who looks at the original keeps it**, at every width: while the translation's pane is out of sight none
   of its pages is begun or asked, whatever waited (a turn, a stay, a refusal's time); an answer on its way as they
   went is kept and its page laid. The glance is told so by the reader (`GlanceDeps.shown`), not by the stack: once the
   pane has no box the browser's observer says nothing more, and the pages in view as it went stay so (Chromium and
-  WebKit: before the glance was told, the page waiting its turn and those refused for a while were asked out of sight). Back at the translation they have what they left, or the final page that came
-  meanwhile, never arXiv's page where they had read a translation. It was taken off for good there, which a reader of two
-  panes seldom met; with a phone's reader at the translation from the start (§5), one look at the original left them
-  arXiv's page until the final one. Known: while the paper is refused the switch offers no translation (§8), so a
-  reader at the original as the refusal comes has no way back to the glance, as one who goes there after it has none.
-- Once the
-  layer is in, no page of it not drawn yet is read, asked or laid, and each cover that stands goes out over its final
+  WebKit: before the glance was told, the page waiting its turn and those refused for a while were asked out of sight).
+  Back at the translation they have what they left, or the final page that came meanwhile, never arXiv's page where they
+  had read a translation. It was taken off for good there until 2026-12-26: in a window of one pane, where a look at the
+  original is a tap away and back (§5), that left arXiv's page until the final one. Known: while the paper is refused the
+  switch offers no translation (§8), so a reader at the original as the refusal comes has no way back to the glance, as one
+  who goes there after it has none.
+- Once the layer is in, no page of it not drawn yet is read, asked or laid, and each cover that stands goes out over its final
   page.
 - **Known limits.** A page turned has no glance. A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
