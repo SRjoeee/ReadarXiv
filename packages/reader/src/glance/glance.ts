@@ -1,11 +1,17 @@
-// The glance (prototype, behind Host.glance, off where the host gives none): while a cold open waits for its layer, the right
-// pane's first pages show arXiv's page with its blocks laid again in the translation, as the final page will be, so that the
-// reader reads a page and not a blank. Each of the first GLANCE_PAGES pages, once the right pane has drawn it, is read off its
-// own text (read.ts), its blocks sent to the host's glance (our server, never a third party from the browser), laid by the
-// reader's own typesetter, and drawn in an overlay of its slot: each laid block's lines covered in white, its translation drawn,
-// its formulas cut from the page's drawing. Before it is drawn it checks itself (badOf): a block whose lines would fall on
-// another block's, or over ink of the page that still shows (a figure's words translated over its drawing), stays the
-// original's.
+// The glance (prototype, behind Host.glance, off where the host gives none): while a cold open waits for its layer, the page
+// the reader is at in the right pane shows arXiv's page with its blocks laid again in the translation, as the final page will
+// be, so that the reader reads a page and not a blank. A page, once the right pane has drawn it and the reader has it in view,
+// is read off its own text (read.ts), its blocks sent to the host's glance (our server, never a third party from the browser),
+// laid by the reader's own typesetter, and drawn in an overlay of its slot: each laid block's lines covered in white, its
+// translation drawn, its formulas cut from the page's drawing. Before it is drawn it checks itself (badOf): a block whose
+// lines would fall on another block's, or over ink of the page that still shows (a figure's words translated over its
+// drawing), stays the original's.
+//
+// Work is begun for a page in view alone, whichever page of the paper it is, and for none ahead of the reader: the visit's
+// first page at the reader's (the stack's `main`) at once, any other once it has stayed in view `stayMs` without a break (a
+// page scrolled past is read and asked nothing). A page begun that leaves the view keeps an ask on its way and what comes
+// of it; one not asked yet when its turn comes is let go unasked, its task ended, and begun again when it has stayed in view
+// again.
 //
 // A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
 // the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
@@ -22,13 +28,13 @@
 // Whose a page is is said by the document of its opening, the glance itself (one target's), its number and its task: a task
 // writes the page only while the page is still its own, and a page laid is named to the stack whatever else is so.
 //
-// A reader has one ask of its glance on its way at a time: of the pages read and waiting for their turn, the one in view
-// first, then the others in their order (no ask on its way is given up for a page in view read after it left). What a
+// A reader has one ask of its glance on its way at a time: of the pages read and waiting for their turn in view, the one
+// the reader is at first, then the others in their order (no ask on its way is given up for a page read after it). What a
 // refusal means is the host's to say (GlanceRefusal), never read off its words. One of the page for a while (the server
 // busy) is asked again at the time the host says, with no act of the reader's, while the page is in view and the glance
 // wanted: the page waits out of the one place, which another page's ask takes meanwhile, and a page out of view when its
-// time comes is let go unasked, to be begun again when it is back in view (the stack's `view`). A page is asked PAGE_ASKS
-// times a visit at most, whatever the opening and however often the reader comes back to it. One of the page for good
+// time comes is let go as any other. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however
+// often the reader comes back to it. One of the page for good
 // leaves arXiv's page; one of every page (the visitor's allowance spent, no leave to ask) ends every page's wait and begins
 // none until its time, never where it names none; the pages drawn stand. An ask that failed with nothing said (the
 // network's failure, no answer in ASK_MS) is the page's, asked again a second later. An answer that leaves units out is an
@@ -41,9 +47,9 @@
 //
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
-// into view and gone from it, the first three times); `.px.view` or `.px.near` (its pixels in the slot, the page begun), or
-// `.skip.cap`, `.skip.nodoc`, `.skip.unwanted`, `.skip.spent` (drawn and not begun: past GLANCE_PAGES, no original, the
-// glance wanted no more, its asks of the visit spent); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
+// into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
+// `.skip.nodoc`, `.skip.unwanted`, `.skip.spent` (so and not begun: no original, the glance wanted no more, its asks of the
+// visit spent); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
 // answered already), `.ask.gone` (not asked: the glance wanted no more, its opening gone), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped` (let go unasked at its turn: out of view, every page refused); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
@@ -58,8 +64,6 @@ import type { Served } from '../compose/served.ts'
 import type { Stack } from '../stack/stack.ts'
 import { type Block, blocksOfPage, partOf } from './read.ts'
 
-/** the pages a glance is drawn for, at most: the first ones, which a cold open's reader reads first */
-const GLANCE_PAGES = 3
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
 /** a page whose ask failed with nothing said is asked again this long after */
@@ -95,6 +99,9 @@ export interface GlanceDeps {
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
    *  page's never wait behind them) */
   wanted(): boolean
+  /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
+   *  at once): a page scrolled past costs nothing */
+  stayMs: number
   /** a page's glance first drawn, a turn after the stack has put it in place: told only where the original it was drawn
    *  over is still the one open (the session takes the word back with that original: machine.ts `panes.glanced`) */
   told?(n: number): void
@@ -112,7 +119,7 @@ const LET_GO = Symbol('let go')
 
 type R = [x0: number, y0: number, x1: number, y1: number]
 
-/** the glances of a visit, drawn as the right pane draws its first pages; `dispose` takes them all off (another target, the
+/** the glances of a visit, drawn for the pages the reader has in view; `dispose` takes them all off (another target, the
  *  translation hidden, the reader closed) */
 export function glance(d: GlanceDeps): { dispose(): void } {
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
@@ -155,33 +162,48 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   /** each page's comings into view, counted (the record's: the first three told with their goings), from the pages in view
    *  as the glance begins */
   const ins = new Map<number, number>()
+  /** the pages in view: one that has stayed long enough to be begun (true), or the stay it is in (its own mark, gone with
+   *  the page's going from the view); and whether the visit's first page at the reader's is still to come */
+  const stay = new Map<number, true | object>()
+  let first = true
   const seen = (n: number, on: boolean) => {
     const i = (ins.get(n) ?? 0) + Number(on)
     ins.set(n, i)
     if (i && i <= 3) note(n, `${on ? 'in' : 'out'}${i}`)
+    stay.delete(n)
+    if (!on) return
+    const stayed = () => {
+      stay.set(n, true)
+      // (its cover judged again, which begins it: a page drawn before it came into view, or let go while it was away, has
+      // no drawing to be begun at)
+      d.stack.covers(n)
+    }
+    if (first && d.stack.main() === n) {
+      first = false
+      stayed()
+    } else if (d.stayMs > 0) {
+      const mine = {}
+      stay.set(n, mine)
+      later(() => stay.get(n) === mine && stayed(), d.stayMs)
+    } else stayed()
   }
-  for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
-  const unview = d.stack.on('view', ({ n, on }) => {
-    seen(n, on)
-    // (a page back in view: its cover judged again, which begins a page let go while it was away)
-    if (on) d.stack.covers(n)
-  })
   // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
   const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
-  /** the one place given to a page that waits, if it is free: the page in view first, then the others in their order. A
-   *  page whose time has not come waits on; one asked before whose time has come out of view is let go unasked, and every
-   *  page is where they are all refused */
+  /** the one place given to a page that waits, if it is free: the page the reader is at first, then the others in view in
+   *  their order. A page whose time has not come waits on; one whose time has come out of view is let go unasked, and
+   *  every page is where they are all refused */
   const pass = () => {
     if (asking) return
     for (const [n, w] of [...waiting]) {
-      if (!stopped && (notYet.has(n) || !asks.get(n) || d.stack.inView(n))) continue
+      if (!stopped && (notYet.has(n) || d.stack.inView(n))) continue
       note(n, stopped ? 'ask.stopped' : 'ask.away')
       waiting.delete(n)
       w.drop()
     }
+    const main = d.stack.main()
     const [n] = [...waiting.keys()]
       .filter((m) => !notYet.has(m))
-      .sort((a, b) => Number(d.stack.inView(b)) - Number(d.stack.inView(a)) || a - b)
+      .sort((a, b) => Number(b === main) - Number(a === main) || a - b)
     if (n === undefined) return
     asking = true
     waiting.get(n)?.go()
@@ -286,7 +308,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       },
       (e) => {
         if (!own()) return
-        // (let go unasked: begun again when the stack next asks for its cover with the page in view)
+        // (let go unasked: begun again once it has stayed in view again)
         if (e === LET_GO) mine.delete(n)
         else mine.set(n, { none: true })
       },
@@ -304,22 +326,13 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       of = doc
     }
     const at = pages.get(n)
-    if (!at && drawn) {
-      // (a page drawn and not begun says why: past the pages a glance is drawn for, no original, wanted no more, its asks
-      // spent. One refused for a while is begun again only in view, and none while every page is refused: no word)
-      const off =
-        n > GLANCE_PAGES
-          ? 'cap'
-          : !doc
-            ? 'nodoc'
-            : !live()
-              ? 'unwanted'
-              : (asks.get(n) ?? 0) >= PAGE_ASKS
-                ? 'spent'
-                : ''
+    if (!at && drawn && stay.get(n) === true) {
+      // (a page drawn, in view long enough and not begun says why: no original, wanted no more, its asks spent; none is
+      // begun while every page is refused: no word)
+      const off = !doc ? 'nodoc' : !live() ? 'unwanted' : (asks.get(n) ?? 0) >= PAGE_ASKS ? 'spent' : ''
       if (off) note(n, `skip.${off}`)
-      else if (doc && !stopped && (!asks.get(n) || d.stack.inView(n))) {
-        note(n, `px.${d.stack.inView(n) ? 'view' : 'near'}`)
+      else if (doc && !stopped) {
+        note(n, 'px.view')
         begin(n, doc)
       }
     }
@@ -352,10 +365,10 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       return el
     }
   }
-  // (the pages the pane drew before the glance's code came, each asked for once, the one in view read first: its ask is
-  // the first where its read is the first to end)
-  for (let n = 1; n <= GLANCE_PAGES; n++) if (d.stack.inView(n)) d.stack.covers(n)
-  for (let n = 1; n <= GLANCE_PAGES; n++) if (!d.stack.inView(n)) d.stack.covers(n)
+  // (the pages in view as the glance's code comes, the pane's drawing of them done or not, then each page as it comes
+  // into view and goes from it)
+  for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
+  const unview = d.stack.on('view', ({ n, on }) => seen(n, on))
   return {
     dispose() {
       gone.abort()

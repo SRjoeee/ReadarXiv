@@ -577,6 +577,31 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
     inView.cb([stack.page(1), stack.page(2)].map((target) => ({ target: target as HTMLElement, isIntersecting: true })))
     expect(told).toHaveLength(2)
   })
+  it('names the page the reader is at (`main`): of the slots in view, the one with the most of the view’s height in it, whatever their order; 0 where none is in view', async () => {
+    const { scroller } = made()
+    await stack.layout(doc as never, 1)
+    const [, inView] = Observer.all as [Observer, Observer]
+    const slots = [stack.page(1), stack.page(2)] as HTMLElement[]
+    const at = (el: HTMLElement, top: number, bottom: number) => {
+      el.getBoundingClientRect = () =>
+        ({ top, bottom, left: 0, right: 600, width: 600, height: bottom - top }) as DOMRect
+    }
+    at(scroller, 0, 800)
+    expect(stack.main()).toBe(0)
+    // (the foot of page 1 at the top of the view, most of the view page 2's)
+    at(slots[0] as HTMLElement, -700, 100)
+    at(slots[1] as HTMLElement, 110, 910)
+    inView.cb(slots.map((target) => ({ target, isIntersecting: true })))
+    expect(stack.main()).toBe(2)
+    // (scrolled back: most of it page 1's)
+    at(slots[0] as HTMLElement, -300, 500)
+    at(slots[1] as HTMLElement, 510, 1310)
+    expect(stack.main()).toBe(1)
+    inView.cb([{ target: slots[0] as HTMLElement, isIntersecting: false }])
+    expect(stack.main()).toBe(2)
+    inView.cb([{ target: slots[1] as HTMLElement, isIntersecting: false }])
+    expect(stack.main()).toBe(0)
+  })
 })
 
 describe("a slot's cover (Stack.coverOf): what its owner lays over the original's page before a layer's page takes its place", () => {
@@ -1194,6 +1219,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
           stack,
           doc: () => pdf as never,
           wanted: () => true,
+          stayMs: 0,
           lang: () => 'zh',
           lay: Promise.resolve((() => one) as never),
           served: { faces: { ready: async () => {} } } as never,
@@ -1253,6 +1279,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       stack,
       doc: () => pdf as never,
       wanted: () => true,
+      stayMs: 0,
       lang: () => 'zh',
       lay: Promise.resolve((() => one) as never),
       served: { faces: { ready: async () => {} } } as never,
@@ -1263,6 +1290,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       },
     })
     const over = () => stack.page(1)?.querySelectorAll('[data-axt-glance]').length
+    // (the reader at page 1: a glance is begun for a page in view alone)
+    ;(Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: true }])
     leftDraws(1)
     for (let i = 0; i < 5; i++) await settle()
     expect([over(), told, s.panes.glanced, M.displayOf(s)]).toEqual([1, [1], true, 'bilingual'])

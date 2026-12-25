@@ -414,6 +414,8 @@ export interface Stack {
   inView(n: number): boolean
   /** the page in the middle of the view (its slots in view), or 0 */
   centre(): number
+  /** the page the reader is at: of the slots in view, the one with the most of the view's height, or 0 */
+  main(): number
   /** whether the scheduler is drawing a page view of slot n now (the original's or a laid page's) */
   drawing(n: number): boolean
   focus(n: number): void
@@ -1631,6 +1633,18 @@ export function createStack(o: StackOptions): Stack {
     centre() {
       const seen = slots.filter((s) => s.inView)
       return seen.length ? (seen[Math.floor((seen.length - 1) / 2)] as Slot).n : 0
+    },
+    main() {
+      const view = scroller.getBoundingClientRect()
+      let at = 0,
+        most = 0
+      for (const s of slots) {
+        if (!s.inView) continue
+        const r = s.div.getBoundingClientRect()
+        const h = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
+        if (!at || h > most) [at, most] = [s.n, h]
+      }
+      return at
     },
     drawing(n) {
       const s = slots[n - 1]

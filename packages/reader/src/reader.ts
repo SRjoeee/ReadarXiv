@@ -128,7 +128,7 @@ export interface Host {
     target: string,
     o: { signal: AbortSignal; context?: PaperContext },
   ): AsyncIterable<Result>
-  /** the glance's translations (prototype, glance/glance.ts): a cold open's first pages, their blocks of arXiv's text as units,
+  /** the glance's translations (prototype, glance/glance.ts): a cold open's pages in view, their blocks of arXiv's text as units,
    *  translated by the host's server, never a third party asked from the browser. A refusal is thrown as the glance's
    *  `GlanceRefusal` (glance/glance.ts): when its like may be asked again and what it refuses, the server's own statement,
    *  which the reader acts on; any other throw is the network's. None: no glance: its own chunk is never
@@ -291,6 +291,9 @@ const PAPER = /^((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))(?:v(\d+))
 const BAND_VARS = ['--axt-hl-color', '--axt-hl-mix'] as const
 /** how long a new reading place stands before its units are asked first (a scroll's pages passed over ask nothing) */
 const NEAR_MS = 150
+/** how long a page stays in view before its glance is begun (glance/glance.ts `stayMs`; the visit's first page at the
+ *  reader's is begun at once): long enough that a page scrolled past asks nothing, short beside the answer's own time */
+const GLANCE_STAY_MS = 300
 /** whether the host's build is made with the glance (prototype). A build that defines it false has no module of the
  *  glance's own: `glanceSoon` returns at its first line, and the bundler drops the rest of it, the import of the glance's
  *  chunk and what that chunk alone made a file of (the website built with its switch off has the files of a build before
@@ -607,6 +610,7 @@ export function openReader(
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
+          stayMs: GLANCE_STAY_MS,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {
             // (nothing told of a glance since taken off)
