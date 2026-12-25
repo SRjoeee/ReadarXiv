@@ -424,18 +424,16 @@ async function layPage(
     get: (id: string) => rows.get(id) ?? undefined,
     done: true,
   })
-  /** the faces a lay over `rows` waits for, asked while `wanted` */
-  const faces = (rows: ReadonlyMap<string, Row | null>, wanted: () => boolean) =>
-    layAhead(lay, part, from(rows), (fs, w) => d.served.faces.ready(fs, w), wanted)
-  // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
-  let answered = false
+  /** the faces a lay over `rows` waits for, asked while its work goes on */
+  const faces = (rows: ReadonlyMap<string, Row | null>) =>
+    layAhead(lay, part, from(rows), (fs, wanted) => d.served.faces.ready(fs, wanted), live)
+  // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for; wanted still
+  // once it is in, since the lay below may wait for the same ones)
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
-  void faces(new Map(own), () => !answered && live())
-  const rows = await got.finally(() => {
-    answered = true
-  })
+  void faces(new Map(own))
+  const rows = await got
   note('faces')
-  if (live()) await faces(rows, live)
+  await faces(rows)
   if (!live()) {
     note('nolay.stopped')
     throw LET_GO

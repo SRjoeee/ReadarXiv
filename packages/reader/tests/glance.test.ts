@@ -1895,6 +1895,57 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('is drawn where every block of it is answered already, its faces still to come: the ask of them ahead, for its own words, gives up none the lay then waits for (each face read once for all who ask it meanwhile, and let go where none wants it as its turn comes, however soon: served.ts `loadSlice`)', async () => {
+    const ticks = async (n: number) => {
+      for (let i = 0; i < n; i++) await null
+    }
+    for (let turn = 0; turn < 12; turn++) {
+      const p = pane(1)
+      const h = host()
+      let faces = new Set<string>()
+      const loading = new Map<string, { wants: (() => boolean)[]; done: Promise<void> }>()
+      const ready = async (items: Iterable<string | readonly [string, string]>, wanted = () => true) => {
+        await Promise.all(
+          [...items].map(([face]) => {
+            const under = loading.get(face as string)
+            under?.wants.push(wanted)
+            if (under) return under.done
+            const mine = { wants: [wanted], done: Promise.resolve() }
+            mine.done = ticks(turn).then(async () => {
+              const want = mine.wants
+              mine.wants = []
+              if (want.some((w) => w())) faces.add(face as string)
+              await ticks(4)
+              loading.delete(face as string)
+            })
+            loading.set(face as string, mine)
+            return mine.done
+          }),
+        )
+      }
+      const waits: Lay = (part, rows) => ({
+        ...lay(part, rows),
+        wait: { rows: [], faces: faces.has('400 100px f') ? [] : [['400 100px f', 'texte']] },
+      })
+      let file = FILE
+      p.show(1, 'left')
+      const served = { faces: { ready, classOf: () => 'f' } } as never
+      const g = glance(deps(p, { ask: h.ask, doc: () => file as never, lay: Promise.resolve(waits), served }))
+      await settled()
+      h.all[0]?.answer()
+      await settled()
+      expect(p.over(1)).toHaveLength(1)
+      // (the same file opened again: read anew, nothing to ask, its faces asked again)
+      faces = new Set()
+      file = fileOf('a')
+      p.gone(1)
+      p.show(1, 'left')
+      await settled()
+      expect([turn, h.pages(), p.over(1).length]).toEqual([turn, [1], 1])
+      g.dispose()
+    }
+  })
+
   it('goes on with a page being read as it is stopped and goes on again: read once, asked once and drawn', async () => {
     const p = pane(1)
     const h = host()
