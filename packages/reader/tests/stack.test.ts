@@ -899,6 +899,29 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect([made.length, fades.length, coverOf(1)]).toEqual([0, 0, null])
   })
 
+  it.each([
+    ['its final page came', () => laid('laid:1'), 'laid:1'],
+    ["the page was said arXiv's to stay", () => ({ ...view('original'), last: true }) as PageContent, 'original'],
+  ])(
+    'does not stand where %s while the page was not near, at its return: gone by the end of one fade, and never back',
+    async (_, then, key) => {
+      leftDraws(1)
+      expect(coverOf(1)).toBe(made[0])
+      near()
+      content = then
+      stack.refresh()
+      near(1)
+      await drawAll()
+      for (const f of fades) if (f.live) f.end()
+      await settle()
+      expect([stack.showing(1), coverOf(1)]).toEqual([key, null])
+      stack.refresh()
+      stack.covers()
+      await drawAll()
+      expect([stack.showing(1), coverOf(1)]).toEqual([key, null])
+    },
+  )
+
   it("is judged by its owner's word changed while the page is held far for the focus in it, whichever the page: the second page's cover is back, as the first's, in the task the page is near again", async () => {
     has.add(2)
     near(2)
@@ -1219,6 +1242,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
           stack,
           doc: () => pdf as never,
           wanted: () => true,
+          shown: () => true,
           stayMs: 0,
           lang: () => 'zh',
           lay: Promise.resolve((() => one) as never),
@@ -1279,6 +1303,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       stack,
       doc: () => pdf as never,
       wanted: () => true,
+      shown: () => true,
       stayMs: 0,
       lang: () => 'zh',
       lay: Promise.resolve((() => one) as never),

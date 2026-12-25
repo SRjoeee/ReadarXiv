@@ -99,6 +99,11 @@ export interface GlanceDeps {
   /** whether a glance not drawn yet is still to be: not once the layer is in (its faces' demands let go, so that the final
    *  page's never wait behind them) */
   wanted(): boolean
+  /** whether the pane is on screen: none of its pages is begun or asked while its reader looks at the original alone. The
+   *  stack's `inView` does not say it: an IntersectionObserver tells nothing more once its root has no box (Chromium's
+   *  and WebKit's), so the pages in view as the pane went stay so. The owner judges the covers again (Stack.covers)
+   *  as the pane comes back: the pages let go meanwhile are begun then */
+  shown(): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -120,7 +125,7 @@ const LET_GO = Symbol('let go')
 type R = [x0: number, y0: number, x1: number, y1: number]
 
 /** the glances of a visit, drawn for the pages the reader has in view; `dispose` takes them all off (another target, the
- *  translation hidden, the reader closed) */
+ *  original held, the reader closed) */
 export function glance(d: GlanceDeps): { dispose(): void } {
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
    *  own text, and none read from one document is put over another. Nothing but the page read says two openings show the
@@ -197,7 +202,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   const pass = () => {
     if (asking) return
     for (const [n, w] of [...waiting]) {
-      if (!stopped && (notYet.has(n) || d.stack.inView(n))) continue
+      if (!stopped && (notYet.has(n) || (d.shown() && d.stack.inView(n)))) continue
       note(n, stopped ? 'ask.stopped' : 'ask.away')
       waiting.delete(n)
       w.drop()
@@ -329,7 +334,7 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       of = doc
     }
     const at = pages.get(n)
-    if (!at && drawn && stay.get(n) === true) {
+    if (!at && drawn && stay.get(n) === true && d.shown()) {
       // (a page drawn, in view long enough and not begun says why: no original, wanted no more, its asks spent; none is
       // begun while every page is refused: no word)
       const off = !doc ? 'nodoc' : !live() ? 'unwanted' : (asks.get(n) ?? 0) >= PAGE_ASKS ? 'spent' : ''

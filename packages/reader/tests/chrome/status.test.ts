@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LOCALE_CODES, LOCALES, O, R, S, setLocale } from '@readarxiv/ui'
 import { INITIAL, type ReaderState } from '../../src/chrome/model.ts'
 import { plain, textOf, withCount } from '../../src/chrome/capsule-words.ts'
@@ -637,5 +637,30 @@ describe("the original held by the host's rules (status.ts heldOf; L11's second 
     expect(heldOf(at({ ...narrow, phase: 'ready', made: true }), rules)).toBe(false)
     expect(heldOf(at({ phase: 'preparing', preparing: { progress: null } }), rules)).toBe(false)
     expect(heldOf(at({ ...narrow, phase: 'translating', made: true, chose: true }), rules)).toBe(false)
+  })
+  describe('in a build with the glance (`__AXT_GLANCE__`), whose pages are drawn in the pane of the translation', () => {
+    const rules = { narrow: 'shown' as const, refusal: 'original' as const }
+    const making = [
+      { phase: 'preparing' as const, preparing: { progress: null } },
+      { phase: 'loading' as const, preparing: { progress: 0.2 } },
+      { phase: 'translating' as const, made: true },
+    ]
+    afterEach(() => vi.unstubAllGlobals())
+    it.each([
+      [true, false],
+      [false, true],
+    ])('built with it %s: a narrow window holds the original while the paper is made: %s', (built, held) => {
+      vi.stubGlobal('__AXT_GLANCE__', built)
+      for (const over of making) expect(heldOf(at({ narrow: true, ...over }), rules)).toBe(held)
+    })
+    it('holds it as before where the bilingual version is not to be had now, until the reader chooses, and never for a wide window waiting its turn', () => {
+      vi.stubGlobal('__AXT_GLANCE__', true)
+      for (const why of ['busy', 'refused', 'unreachable'] as const) {
+        const over = { phase: 'ready' as const, unavailable: { why, retryAt: null } }
+        expect(heldOf(at({ narrow: true, ...over }), rules)).toBe(true)
+        expect(heldOf(at({ narrow: true, chose: true, ...over }), { narrow: 'shown' })).toBe(false)
+      }
+      expect(heldOf(at({ phase: 'ready', ...busy }), rules)).toBe(false)
+    })
   })
 })

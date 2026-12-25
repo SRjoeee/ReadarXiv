@@ -163,6 +163,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
   wanted: () => true,
+  shown: () => true,
   // (no stay asked of a page in view, but in the tests of the stay itself)
   stayMs: 0,
   ...o,
@@ -616,6 +617,38 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)).toEqual([el])
   })
 
+  it('is not drawn over a final page put in place while its pane was out of sight, its answer come before that page or after it, nor begun for one at the return', async () => {
+    const p = pane()
+    let layer = false
+    let shown = true
+    let answer = () => {}
+    const asked: number[] = []
+    glance(
+      deps(p, {
+        wanted: () => !layer,
+        shown: () => shown,
+        ask: (units, n) => {
+          asked.push(n)
+          const rows = units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
+          return n === 1 ? Promise.resolve(rows) : new Promise((f) => (answer = () => f(rows)))
+        },
+      }),
+    )
+    for (const n of [1, 2, 3]) p.show(n, 'left')
+    await settled()
+    expect([p.over(1).length, p.over(2).length, asked]).toEqual([1, 0, [1, 2]])
+    shown = false
+    layer = true
+    for (const n of [1, 2, 3]) p.show(n, `laid:${n}`)
+    answer()
+    await settled()
+    shown = true
+    p.stack.covers()
+    await settled()
+    expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 0, 0])
+    expect(asked).toEqual([1, 2])
+  })
+
   it('is never drawn over a final page that came before its answer', async () => {
     const p = pane()
     let answer: () => void = () => {}
@@ -638,7 +671,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)).toHaveLength(0)
   })
 
-  it('goes at once, every page’s, where the reader asks another language or hides the translation (dispose): none named from then on, nothing told', async () => {
+  it('goes at once, every page’s, where the reader asks another language or the original is held over it (dispose): none named from then on, nothing told', async () => {
     const p = pane()
     const told: number[] = []
     const g = glance(deps(p, { told: (n) => told.push(n) }))
@@ -805,6 +838,43 @@ describe('a glance’s asks of the host', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([2, 4, 3, 1])
       expect(FILE.getPage.mock.calls.filter(([n]) => n === 1)).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks nothing while its pane is out of sight (the reader looks at the original; the stack says its pages in view still, since a browser tells nothing of a pane with no box), whatever waits as it goes, a turn, a stay or a refusal’s time; the answer that was on its way is kept and drawn, and what was let go is begun again at the return, nothing answered asked twice', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(4)
+      const h = host()
+      for (const n of [1, 2, 3, 4]) p.show(n, 'left')
+      p.view(1, 2)
+      let shown = true
+      glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.refuse(busy(1500))
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.pages()).toEqual([1, 2])
+      // (page 3 in view 100 ms: page 1 waits for its time, page 2's answer is on its way, page 3 stays)
+      p.view(1, 2, 3)
+      await vi.advanceTimersByTimeAsync(100)
+      shown = false
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(h.pages()).toEqual([1, 2])
+      expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 1, 0])
+      // (back: the reader has the covers judged again, reader.ts `glanceSoon`)
+      shown = true
+      p.stack.covers()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 2, 1])
+      h.all[2]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([1, 2, 1, 3])
+      h.all[3]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([1, 1, 1])
     } finally {
       vi.useRealTimers()
     }

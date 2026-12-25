@@ -50,6 +50,7 @@ import {
   lookSaid,
   type ObjectAt,
   type OriginalWhy,
+  originalHeld,
   type PaperRef,
   type Prefs,
   type Ref,
@@ -557,20 +558,26 @@ export function openReader(
    *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
    *  final page never queues behind them) and the typesetter; taken off for good, its hold of the faces with it, where the
-   *  target changes, the translation is hidden or the reader closes */
+   *  target changes, the original is held or the reader closes; a reader who looks at the original puts it out of sight
+   *  alone (`glanceSeen`: none of its pages is begun or asked meanwhile), and has it again as they come back */
   let glancing = false
   let glanceTarget: string | null = null
   let glance: { dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
+  let glanceSeen = false
   function glanceSoon(s: State) {
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
     const ask = host.glance
-    if (glanceTarget !== null && (targetOf(s) !== glanceTarget || !translationShown(s))) {
+    if (glanceTarget !== null && (targetOf(s) !== glanceTarget || originalHeld(s))) {
       glanceTarget = null
       glance?.dispose()
       glanceHold?.letGo()
       rt.input({ i: 'panes.glanced', on: false })
     }
+    // (its pane on screen again: the pages let go meanwhile begun)
+    const was = glanceSeen
+    glanceSeen = translationShown(s)
+    if (glance && glanceSeen && !was) panes?.right.covers()
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
     if (ask && s.doc?.layer) mark('glance.layer')
@@ -610,6 +617,7 @@ export function openReader(
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
           wanted: () => glanceTarget === target && !rt.state.doc?.layer,
+          shown: () => glanceSeen,
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {

@@ -251,7 +251,7 @@ export interface State {
   html: HtmlRegion
   /** `glanced`: a page of the visit's glance has been drawn in this opening of the original, and the word is not taken back
    *  yet (glance/glance.ts): told by the reader at a page's first drawing over the original open, taken back by the reader
-   *  where the glance is taken off (another target, the translation hidden), and here, by `settle`, the moment that original
+   *  where the glance is taken off (another target, the original held), and here, by `settle`, the moment that original
    *  is no longer open (opened again, not to be had: its pages' covers went with its slots' pages), none taken while none is
    *  open. No word of what is in view now: it stays true with the page drawn far and no cover standing (a cover goes with
    *  its slot's drawing: stack.ts `coverOf`), and once the final pages have taken every cover's place. A live session's
@@ -364,6 +364,9 @@ export function holdOf(s: State): 'paper' | 'target' | null {
  *  back, what is shown only moves on; the original opened again, its glance comes in anew, and where the original is held
  *  by then the visit has none again: reader.ts `glanceSoon`) */
 export const displayOf = (s: State): Display => ((holdOf(s) || s.held) && !s.panes.glanced ? 'original' : chosenOf(s))
+/** whether the original is shown whatever display is chosen: held, with no page of a glance drawn (displayOf) */
+export const originalHeld = (s: State): boolean =>
+  displayOf({ ...s, visit: { ...s.visit, display: 'translation' } }) === 'original'
 /** whether a composed translation is to be shown: the display shows the translation and the reader sets the target (what is
  *  read ahead for laying it waits on this: a visit that shows the original asks none of it) */
 export const translationShown = (s: State): boolean => displayOf(s) !== 'original' && supported(s, targetOf(s))
