@@ -39,6 +39,7 @@
 //   reaching one finds it put back at once.
 import { type Part, type Placed, type Row, toggleKind } from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { GLANCE } from '../glance/built.ts'
 import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Clock } from '../stack/clock.ts'
@@ -536,6 +537,7 @@ export function createComposer(o: ComposerOptions): Composer {
     // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
     // another try may mend those; and never once the composer has ended, its layer's word with it)
     const c0 = originalOf(n, settledOriginal(n))
+    if (!GLANCE) return c0
     const P = recs.get(n)
     return c0 && !disposed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
   }
@@ -1472,7 +1474,7 @@ export function createComposer(o: ComposerOptions): Composer {
       pages.clear()
       listeners.clear()
       // (its word that a page is arXiv's for good ended with it: each such page asked again, once it hears the stack no more)
-      for (const [n, P] of recs) if (P.nothing) stack.refresh(n)
+      if (GLANCE) for (const [n, P] of recs) if (P.nothing) stack.refresh(n)
     },
   }
 }

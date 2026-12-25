@@ -270,7 +270,7 @@ describe('the visit’s glance', () => {
     // (a first state with none says nothing, the chrome's having none)
     expect(eventsOf(null, base).filter((e) => e.type === 'glance')).toEqual([])
     expect(eventsOf(null, on)).toContainEqual({ type: 'glance', on: true })
-    expect(INITIAL.glance).toBe(false)
+    expect(INITIAL.glance).toBeFalsy()
     expect(reduce(INITIAL, { type: 'glance', on: true }).glance).toBe(true)
     expect(reduce(INITIAL, { type: 'glance', on: false })).toBe(INITIAL)
     const stands = reduce(INITIAL, { type: 'glance', on: true })

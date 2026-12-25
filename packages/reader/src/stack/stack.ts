@@ -41,6 +41,7 @@
 //   never a page the other pane still shows).
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PDFPageView } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import { GLANCE } from '../glance/built.ts'
 import { onOf } from '../listeners.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Clock } from './clock.ts'
@@ -338,7 +339,7 @@ interface Slot {
   /** the reads of its drawing waiting for it to be whole (stack.read) */
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
-  cover: { el: HTMLElement; out: Animation | null } | null
+  cover?: { el: HTMLElement; out: Animation | null } | null
 }
 /** a read of a slot's drawing of content `key` waiting for it: served with the drawing whole, or null where it will not be */
 interface Reader {
@@ -564,13 +565,13 @@ export function createStack(o: StackOptions): Stack {
     for (const e of entries) {
       const s = slotOf(e.target)
       if (!s) continue
-      if (s.inView !== e.isIntersecting) turned.push(s)
+      if (GLANCE && s.inView !== e.isIntersecting) turned.push(s)
       s.inView = e.isIntersecting
       if (s.inView && waiting.delete(s))
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
     areaSoon()
-    for (const s of turned) tell('view', { n: s.n, on: s.inView })
+    if (GLANCE) for (const s of turned) tell('view', { n: s.n, on: s.inView })
   }
   const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
 
@@ -841,7 +842,7 @@ export function createStack(o: StackOptions): Stack {
   /** a drawing's end: its canvas released, its holder out, its overlay's work aborted */
   function release(d: Drawing | null, s?: Slot) {
     if (!d) return
-    if (s?.shown === d) uncover(s)
+    if (GLANCE && s?.shown === d) uncover(s)
     d.ac.abort()
     if (d.ahead) {
       const told = d.ahead
@@ -937,7 +938,7 @@ export function createStack(o: StackOptions): Stack {
       // (its owner's word of it now, whether it is the page's last, and its cover judged by the word where it is another:
       // here for whoever asks, a refresh as a page back near whose drawing was kept while it was far, for the focus in it,
       // and its word changed meanwhile)
-      if (isView(c) && isView(s.shown.content) && s.shown.content.last !== c.last) {
+      if (GLANCE && isView(c) && isView(s.shown.content) && s.shown.content.last !== c.last) {
         s.shown.content.last = c.last
         cover(s)
       }
@@ -947,7 +948,7 @@ export function createStack(o: StackOptions): Stack {
     }
     if (!s.next) s.next = drawingOf(s, c)
     // (one of the same content on its way: its owner's word of it now, the word the cover is judged by when it is put in place)
-    else if (isView(c) && isView(s.next.content)) s.next.content.last = c.last
+    else if (GLANCE && isView(c) && isView(s.next.content)) s.next.content.last = c.last
     const d = s.next
     if (!d) return
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
@@ -1010,7 +1011,7 @@ export function createStack(o: StackOptions): Stack {
       keepFocus(s, focus)
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
-    cover(s)
+    if (GLANCE) cover(s)
     if (!d.view) {
       if (d.copy) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
       return
@@ -1361,17 +1362,38 @@ export function createStack(o: StackOptions): Stack {
   }
   function clear() {
     letAllGo()
-    const seen = slots.filter((s) => s.inView)
+    const seen = GLANCE ? slots.filter((s) => s.inView) : []
     for (const s of slots) {
       near.unobserve(s.div)
       inView.unobserve(s.div)
       s.div.remove()
     }
     slots = []
-    for (const s of seen) tell('view', { n: s.n, on: false })
+    if (GLANCE) for (const s of seen) tell('view', { n: s.n, on: false })
   }
 
   const stack: Stack = {
+    // (the covers' owner's, in a build with the glance alone: no one else asks them)
+    ...((GLANCE
+      ? {
+          coverOf: null,
+          covers(n) {
+            for (const s of n === undefined ? slots : slots.slice(n - 1, n)) cover(s)
+          },
+          main() {
+            const view = scroller.getBoundingClientRect()
+            let at = 0,
+              most = 0
+            for (const s of slots) {
+              if (!s.inView) continue
+              const r = s.div.getBoundingClientRect()
+              const h = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
+              if (!at || h > most) [at, most] = [s.n, h]
+            }
+            return at
+          },
+        }
+      : {}) as Pick<Stack, 'coverOf' | 'covers' | 'main'>),
     element,
     get pages() {
       return slots.length
@@ -1414,7 +1436,6 @@ export function createStack(o: StackOptions): Stack {
           kept: 0,
           keptAt: 0,
           readers: new Set<Reader>(),
-          cover: null,
         }
       })
       for (const sl of slots) size(sl)
@@ -1436,9 +1457,9 @@ export function createStack(o: StackOptions): Stack {
           sl.near = true
           sl.inView = true
           want(sl)
-          seen.push(sl)
+          if (GLANCE) seen.push(sl)
         }
-        for (const sl of seen) tell('view', { n: sl.n, on: true })
+        if (GLANCE) for (const sl of seen) tell('view', { n: sl.n, on: true })
       }
       // (a stack out of the display draws nothing, and its sizes are read at once)
       if (!scroller.clientWidth) {
@@ -1499,15 +1520,10 @@ export function createStack(o: StackOptions): Stack {
       else redraw()
       againSoon()
     },
-    coverOf: null,
     refresh(n) {
-      for (const s of n === undefined ? slots : slots.slice(n - 1, n)) {
-        want(s)
-        cover(s)
-      }
-    },
-    covers(n) {
-      for (const s of n === undefined ? slots : slots.slice(n - 1, n)) cover(s)
+      if (n === undefined) for (const s of slots) want(s)
+      else if (slots[n - 1]) want(slots[n - 1] as Slot)
+      if (GLANCE) stack.covers(n)
     },
     leftDrawn(n, ok) {
       const s = slots[n - 1]
@@ -1530,7 +1546,7 @@ export function createStack(o: StackOptions): Stack {
         if (s.shown !== d || disposed) return
         if (copyLeft(s, d)) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
         else for (const c of LOADING) s.div.classList.remove(c)
-        cover(s)
+        if (GLANCE) cover(s)
       })
     },
     ahead(n, signal) {
@@ -1633,18 +1649,6 @@ export function createStack(o: StackOptions): Stack {
     centre() {
       const seen = slots.filter((s) => s.inView)
       return seen.length ? (seen[Math.floor((seen.length - 1) / 2)] as Slot).n : 0
-    },
-    main() {
-      const view = scroller.getBoundingClientRect()
-      let at = 0,
-        most = 0
-      for (const s of slots) {
-        if (!s.inView) continue
-        const r = s.div.getBoundingClientRect()
-        const h = Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
-        if (!at || h > most) [at, most] = [s.n, h]
-      }
-      return at
     },
     drawing(n) {
       const s = slots[n - 1]

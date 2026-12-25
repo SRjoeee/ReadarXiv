@@ -28,6 +28,7 @@
 // asked of our server while the tab is hidden, and that time is not counted. A head that cannot draw ends the look before a unit
 // goes to the service; a head over another original than the left shows puts our copy of it on the left before the layer is used.
 import { type FailureReason, FORMATS, fold, type Head, type PaperDoc, type Ref } from '@readarxiv/format'
+import { GLANCE } from '../glance/built.ts'
 import type { Prefs } from '../prefs.ts'
 
 export type { Prefs }
@@ -363,7 +364,8 @@ export function holdOf(s: State): 'paper' | 'target' | null {
  *  its pane, whatever page is in view when the hold comes; within one opening of the original, and until that word is taken
  *  back, what is shown only moves on; the original opened again, its glance comes in anew, and where the original is held
  *  by then the visit has none again: reader.ts `glanceSoon`) */
-export const displayOf = (s: State): Display => ((holdOf(s) || s.held) && !s.panes.glanced ? 'original' : chosenOf(s))
+export const displayOf = (s: State): Display =>
+  (holdOf(s) || s.held) && !(GLANCE && s.panes.glanced) ? 'original' : chosenOf(s)
 /** whether the original is shown whatever display is chosen: held, with no page of a glance drawn (displayOf) */
 export const originalHeld = (s: State): boolean =>
   displayOf({ ...s, visit: { ...s.visit, display: 'translation' } }) === 'original'
@@ -723,6 +725,7 @@ const askedAgain = (r: RowsRegion): RowsRegion =>
 function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
   const s: State = { ...s0 }
   const effects: Effect[] = []
+  if (GLANCE && x.i === 'panes.glanced') s.panes = { ...s.panes, glanced: x.on }
   switch (x.i) {
     case 'env.visible':
       s.visible = x.on
@@ -984,9 +987,6 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
     case 'panes.laid':
       s.panes = { ...s.panes, laid: x.laid, total: x.total }
       break
-    case 'panes.glanced':
-      s.panes = { ...s.panes, glanced: x.on }
-      break
     case 'cmd.set': {
       const patch = { ...x.prefs }
       // (a translated display asked while the original is held: nothing, not written either)
@@ -1069,7 +1069,7 @@ function settle(s0: State): State {
   }
   // (a glance's word of a translation to read is of the opening of the original its pages were drawn over: gone with it,
   // whatever is told late)
-  if (s.panes.glanced && s.original.s !== 'open') s.panes = { ...s.panes, glanced: false }
+  if (GLANCE && s.panes.glanced && s.original.s !== 'open') s.panes = { ...s.panes, glanced: false }
   // 2. engaged: a translated display chosen in a visible document, once
   if (!s.engaged && s.visible && chosenOf(s) !== 'original') s.engaged = true
   const lasting = s.layer.s === 'refused' && LASTING.has(s.layer.why)

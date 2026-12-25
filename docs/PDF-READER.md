@@ -1398,15 +1398,16 @@ reader today: no host is built with it on.
 
 - **The switch has three positions**, a build's constant `__AXT_GLANCE__` and the host's `Host.glance` together.
   - *The build says `false`* (the website's build with its switch off): the build has no module of the glance's own, a
-    visit asks no file and no translation for it, and whatever the host gives is not used. What the reader's main code
-    gained for it is in the build and draws nothing.
+    visit asks no file and no translation for it, and whatever the host gives is not used. Every line the reader's other
+    files have for it stands behind one constant, `GLANCE` (`glance/built.ts`), so the build's files are byte for byte
+    those of a reader the glance was never written into. These guards go with the switch: a search for `GLANCE` finds
+    them all.
   - *The build says `true`, or says nothing* (a host that takes the reader as it is, the tests): the glance is the
     host's to give. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
     gives none has none, and its module is never asked.
   - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
     page of the glance is drawn), and the view has no such key where it gives none: a host with no glance is told
-    nothing it was not told before. A build that says `false` under a host that gives one still tells the key, always
-    false.
+    nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
 - **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown, and the original's first
   page is drawn (nothing of the glance is asked before that page: the original comes first).
 - **Work is begun for a page in view alone, and for none ahead of the reader.** The visit's first page at the reader's

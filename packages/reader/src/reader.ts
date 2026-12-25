@@ -32,6 +32,7 @@ import type { Highlight } from './compose/highlight.ts'
 import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
+import { GLANCE } from './glance/built.ts'
 import { keeper } from './held.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
@@ -134,8 +135,8 @@ export interface Host {
    *  `GlanceRefusal` (glance/glance.ts): when its like may be asked again and what it refuses, the server's own statement,
    *  which the reader acts on; any other throw is the network's. None: no glance: its own chunk is never
    *  asked and no translation is asked for it (what the main chunk gained for it runs and changes nothing drawn; the chunks
-   *  it shares with the layer are asked when the layer asks them). A host's build that defines `__AXT_GLANCE__` false has
-   *  no module of the glance's own and begins none, whatever is given here */
+   *  it shares with the layer are asked when the layer asks them). A host's build without the glance (glance/built.ts
+   *  `GLANCE`) has nothing of it, whatever is given here */
   glance?(
     units: readonly Unit[],
     o: { paper: string; page: number; target: string; signal: AbortSignal },
@@ -295,12 +296,7 @@ const NEAR_MS = 150
 /** how long a page stays in view before its glance is begun (glance/glance.ts `stayMs`; the visit's first page at the
  *  reader's is begun at once): long enough that a page scrolled past asks nothing, short beside the answer's own time */
 const GLANCE_STAY_MS = 300
-/** whether the host's build is made with the glance (prototype). A build that defines it false has no module of the
- *  glance's own: `glanceSoon` returns at its first line, and the bundler drops the rest of it, the import of the glance's
- *  chunk and what that chunk alone made a file of (the website built with its switch off has the files of a build before
- *  the glance, by their names, and a visit of it asks nothing for the glance). What the reader's other code gained for it
- *  stays in such a build, runs, and draws nothing: the stack's cover rule with no owner, the session's flag never set.
- *  A build that defines none (a host that takes the reader as it is, the tests) has the glance its host gives */
+/** what the build gives glance/built.ts's `GLANCE`, read here at the glance's import alone (`glanceSoon`) */
 declare const __AXT_GLANCE__: boolean | undefined
 /** the probe's crops cut for a detail canvas: how many, and the last one's page, ms, pixels and its sources' pixels (§11.8) */
 const detailProbe = (c: Composer | null): Record<string, number> => ({
@@ -524,8 +520,14 @@ export function openReader(
     s.faces.dispose()
     if (served === s) served = null
   })
+  const narrowNow = () => documentReads > 0
+  const lostNow = () => {
+    if (facesLost) return
+    facesLost = true
+    tellSoon()
+  }
   const holdServed = (S: typeof import('./compose/served.ts')) => {
-    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost, narrow }))
+    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost: lostNow, narrow: narrowNow }))
     served = h.it
     return h
   }
@@ -547,12 +549,6 @@ export function openReader(
     documentReads += d
     if (documentReads === 0) waves?.widen?.()
   })
-  const narrow = () => documentReads > 0
-  const lost = () => {
-    if (facesLost) return
-    facesLost = true
-    tellSoon()
-  }
   /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
    *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
    *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
@@ -566,6 +562,8 @@ export function openReader(
   let glanceHold: { letGo(): void } | null = null
   let glanceSeen = false
   function glanceSoon(s: State) {
+    // (GLANCE once more, as the build gives it: the bundler takes in a file's imports before it knows another file's constant,
+    // and the glance's chunk, asked below, is to be no part of a build without it)
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
     const ask = host.glance
     if (glanceTarget !== null && (targetOf(s) !== glanceTarget || originalHeld(s))) {
@@ -1212,10 +1210,16 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (!k || signal.aborted || !panes) return
+          const narrow = () => documentReads > 0
+          const lost = () => {
+            if (facesLost) return
+            facesLost = true
+            tellSoon()
+          }
           if (S) {
-            const h = holdServed(S)
-            hold = h
-            faces = h.it.faces
+            if (GLANCE) hold = holdServed(S)
+            else served = S.createServed({ fetch: host.fetch, root, lost, narrow })
+            faces = (served as import('./compose/served.ts').Served).faces
             warmSoon(rt.state)
             warmFirst()
           } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
@@ -1290,11 +1294,12 @@ export function openReader(
         highlight?.dispose()
         // (the faces out of the document with the code that added them, faces.ts's promise; the served ones with the last
         // that holds them, a glance still read before the code: servedHeld)
-        if (hold) hold.letGo()
+        if (GLANCE && hold) hold.letGo()
         else faces?.dispose()
         composer = null
         highlight = null
         faces = null
+        if (!GLANCE) served = null
         typesetCode = null
         warmed = ''
       }
@@ -1626,7 +1631,7 @@ export function openReader(
   }
   const onState = (s: State) => {
     warmSoon(s)
-    glanceSoon(s)
+    if (GLANCE) glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
     if (s.layer.s === 'ready' && s.layer.head && wanted(s).length) contentsFor(s.layer.head, wanted(s))
@@ -1818,7 +1823,7 @@ export function openReader(
         outline,
         back: jumps.depth > 0,
         // (a fact of a host that gives a glance alone: no key of the view where it gives none)
-        ...(host.glance ? { glance: !!s.panes.glanced } : {}),
+        ...(GLANCE && host.glance ? { glance: !!s.panes.glanced } : {}),
       },
       reconnecting: wait.reconnecting,
       network: wait.network,
@@ -1953,8 +1958,10 @@ export function openReader(
     close() {
       if (closed) return
       closed = true
-      glance?.dispose()
-      glanceHold?.letGo()
+      if (GLANCE) {
+        glance?.dispose()
+        glanceHold?.letGo()
+      }
       unstate()
       reads.abort()
       unwatch()
