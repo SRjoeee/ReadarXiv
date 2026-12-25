@@ -232,6 +232,80 @@ describe('a block’s unit', () => {
     expect(script?.unit.content.filter((c) => c.t === 'el')).toEqual([{ t: 'el', id: '1', kind: 'math', src: '2' }])
   })
 
+  // A formula read in part (its sign, its bracket or its letter set in the text's own face and left among the words) would be
+  // translated in halves: the block stays the original's. Each case is the smallest line that shows it.
+  describe('with a formula read in part', () => {
+    const [MATH, ROMAN] = ['CMMI10', 'CMR10']
+    /** the block of a line of these pieces, each set where the one before it ends: a string in the text's face, or a piece
+     *  with its face, its size and how far it stands over the line, or how far it is moved back over the piece before it */
+    type Piece = string | [s: string, face: string, size?: number, up?: number, back?: number]
+    const blockOf = (...pieces: Piece[]) => {
+      let x = 72
+      return unitOf(
+        pieces.map((p): Item => {
+          const [s, face, size = 10, up = 0, back = 0] = typeof p === 'string' ? ([p, ROMAN] as const) : p
+          const item: Item = [s, x - back, 600 + up, size, face]
+          x += s.length * size * 0.5 - back
+          return item
+        }),
+      )
+    }
+    const formulas = (b: Awaited<ReturnType<typeof blockOf>>) =>
+      b?.unit.content.flatMap((c) => (c.t === 'el' && 'src' in c ? [c.src] : []))
+
+    it('stays the original’s where the formula ends or begins with a sign between two parts', async () => {
+      expect(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.')).toBeUndefined()
+      expect(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.')).toBeUndefined()
+      // (a sign that may open a formula cuts none: a minus before a letter)
+      expect(formulas(await blockOf('We take the value ', ['−x', MATH], ' and write no more of it.'))).toEqual(['−x'])
+    })
+
+    it('stays the original’s where one side of the formula touches a bracket alone; a pair about it is the text’s', async () => {
+      expect(await blockOf('We take the function ', ['f', MATH], '(the one above) and write no more.')).toBeUndefined()
+      expect(await blockOf('We take the case (as', ['x', MATH], ') and write no more of it here.')).toBeUndefined()
+      expect(await blockOf('We take the case (', ['i', MATH], ') and write no more of it here.')).toBeDefined()
+    })
+
+    it('stays the original’s where a sign of mathematics is left among the words', async () => {
+      expect(await blockOf('We take the value 2 ∈ the set as it is given to us.')).toBeUndefined()
+      // (a keyboard's sign only beside a formula: a program's text has them too)
+      expect(await blockOf('We take the option --size=large as it is given to us.')).toBeDefined()
+      expect(await blockOf('We take ', ['x', MATH], ' and the size = large of it, as given to us.')).toBeUndefined()
+    })
+
+    it('stays the original’s where two runs are printed one over the other, but for an accent on its letter', async () => {
+      expect(
+        await blockOf('We take the value 721', ['C', ROMAN, 10, 0, 5], ' as it is given to us here.'),
+      ).toBeUndefined()
+      expect(
+        await blockOf('We take the paper of Mu', ['˜', ROMAN], ['noz', ROMAN, 10, 0, 5], ' as it is given.'),
+      ).toBeDefined()
+    })
+
+    it('stays the original’s where another line stands in one of its own, a fraction’s level; not beside a line on its baseline, a figure’s axis', async () => {
+      const words: Item = ['We take the ratio of the two values as it is given', 72, 300, 10]
+      const beside = async (item: Item) => {
+        const { blocks } = await read([item, ...para(PROSE, 700), words], 2)
+        return blocks.some((b) => b.lines[0]?.base === 300)
+      }
+      expect(await beside(['dt', 320, 296, 10])).toBe(false)
+      expect(await beside(['25 50', 320, 300, 10])).toBe(true)
+    })
+
+    it('is not begun by a display’s number: the paragraph under it is read without it', async () => {
+      const { blocks } = await read([...para(PROSE, 700), ['(6)', 72, 600, 10], ...para(PROSE, 588)], 2)
+      expect(blocks.map((b) => b.lines[0]?.base)).toEqual([700, 588])
+    })
+
+    it('cuts a script over the line whole, and what is as large as the line at the line’s own band', async () => {
+      const top = async (size: number, up: number) =>
+        (await blockOf('We take the value ', ['x', MATH], ['n', MATH, size, up], ' as it is given to us here.'))
+          ?.els[0]?.[1].ink[0]?.[4]
+      expect(await top(7, 6)).toBeCloseTo(600 + 6 + 0.76 * 7)
+      expect(await top(10, 6)).toBeCloseTo(600 + 0.9 * 10)
+    })
+  })
+
   it('joins a word broken at a line’s end, its hyphen dropped, and sets a blank between two lines otherwise', async () => {
     const b = await unitOf(
       [['The page is read again after its trans-', 72, 600, 10]],
