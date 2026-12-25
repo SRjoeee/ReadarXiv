@@ -1085,6 +1085,36 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('asks the page the reader is at first among the pages refused for a while: another page in view, though its own time comes first, is asked nothing until the reader’s page has been asked again, then takes its turn', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(4)
+      const h = host()
+      for (const n of [3, 4]) p.show(n, 'left')
+      p.view(3, 4)
+      glance(deps(p, { ask: h.ask }))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([3])
+      // (one engine busy for both: each told the same moment, the page asked second from a little later)
+      h.all[0]?.refuse(busy(4_000))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([3, 4])
+      h.all[1]?.refuse(busy(3_990))
+      await vi.advanceTimersByTimeAsync(3_990)
+      expect(h.pages()).toEqual([3, 4])
+      await vi.advanceTimersByTimeAsync(10)
+      expect(h.pages()).toEqual([3, 4, 3])
+      h.all[2]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([3, 4, 3, 4])
+      h.all[3]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      expect([p.over(3).length, p.over(4).length]).toEqual([1, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('lets a page refused go unasked where it is out of view when its time comes, the one place the page in view’s; back in view it is read and asked again, its asks of the visit counted on: going away and coming back gives it no more of them', async () => {
     vi.useFakeTimers()
     try {
@@ -1485,7 +1515,8 @@ describe('the record of a page’s glance (note)', () => {
         true,
         false,
       ])
-      // (the first page refused for a while: the second is asked meanwhile, and the third; each page's time then comes in turn)
+      // (the first page refused for a while: the second is asked meanwhile, and the third. The first page's time comes, and
+      // it is refused again: the third, asked before, waits behind it until it has been asked a third time)
       asks[0]?.[1]?.(refusal(503, 1000))
       await vi.advanceTimersByTimeAsync(0)
       asks[1]?.[1]?.(refusal(413, null))
@@ -1494,9 +1525,13 @@ describe('the record of a page’s glance (note)', () => {
       await vi.advanceTimersByTimeAsync(1000)
       asks[3]?.[1]?.(refusal(503, 1000))
       await vi.advanceTimersByTimeAsync(0)
+      expect(asks).toHaveLength(4)
+      await vi.advanceTimersByTimeAsync(1000)
       asks[4]?.[0]?.()
       await vi.advanceTimersByTimeAsync(0)
-      expect(r.of(1)).toEqual([
+      asks[5]?.[0]?.()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.of(1).slice(0, 9)).toEqual([
         'p1.px.view',
         'p1.read.b1.u1',
         'p1.ask1.u1',
@@ -1504,7 +1539,8 @@ describe('the record of a page’s glance (note)', () => {
         'p1.wait',
         'p1.ask2.u1',
         'p1.err2.s503.after1000',
-        'p1.wait',
+        'p1.ask3.u1',
+        'p1.ans3.ok0of1',
       ])
       // (page 2: refused for good; page 3: the network's failure, then a row that is no translation)
       expect(r.of(2).slice(-2)).toEqual(['p2.ask1.u1', 'p2.err1.s413.never'])

@@ -32,8 +32,8 @@
 // the reader is at first, then the others in their order (no ask on its way is given up for a page read after it). What a
 // refusal means is the host's to say (GlanceRefusal), never read off its words. One of the page for a while (the server
 // busy) is asked again at the time the host says, with no act of the reader's, while the page is in view and the glance
-// wanted: the page waits out of the one place, which another page's ask takes meanwhile, and a page out of view when its
-// time comes is let go as any other. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however
+// wanted: the page waits out of the one place, which the ask of a page not asked yet takes meanwhile (a page asked before
+// waits behind the reader's own), and a page out of view when its time comes is let go as any other. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however
 // often the reader comes back to it. One of the page for good
 // leaves arXiv's page; one of every page (the visitor's allowance spent, no leave to ask) ends every page's wait and begins
 // none until its time, never where it names none; the pages drawn stand. An ask that failed with nothing said (the
@@ -190,8 +190,10 @@ export function glance(d: GlanceDeps): { dispose(): void } {
   // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
   const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
   /** the one place given to a page that waits, if it is free: the page the reader is at first, then the others in view in
-   *  their order. A page whose time has not come waits on; one whose time has come out of view is let go unasked, and
-   *  every page is where they are all refused */
+   *  their order. A page whose time has not come waits on, and so does a page asked before while the reader's own waits
+   *  for its time (what refuses the two is mostly one engine's state: the reader's page is the first asked when it ends,
+   *  and the server is sent one page's asks meanwhile, not each page's); one whose time has come out of view is let go
+   *  unasked, and every page is where they are all refused */
   const pass = () => {
     if (asking) return
     for (const [n, w] of [...waiting]) {
@@ -201,8 +203,9 @@ export function glance(d: GlanceDeps): { dispose(): void } {
       w.drop()
     }
     const main = d.stack.main()
+    const behind = notYet.has(main)
     const [n] = [...waiting.keys()]
-      .filter((m) => !notYet.has(m))
+      .filter((m) => !notYet.has(m) && !(behind && asks.get(m)))
       .sort((a, b) => Number(b === main) - Number(a === main) || a - b)
     if (n === undefined) return
     asking = true

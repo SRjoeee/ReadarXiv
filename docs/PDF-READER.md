@@ -1421,8 +1421,11 @@ reader today: no host is built with it on.
 - **What a refusal means is the host's to say**, never read off its words (`GlanceRefusal`: when its like may be asked
   again, and whether it refuses the page or every page of the visit). A page refused for a while (the server busy) is
   asked again at the time the host says, with no act of the reader's, while the page is in view and no layer is in; it
-  waits out of the one place, which another page's ask takes meanwhile. A page out of view when its time comes is let go
-  unasked as any other. A page is asked six times a visit at most, whatever the opening of the
+  waits out of the one place, which the ask of a page not asked yet takes meanwhile. A page asked before waits behind
+  the reader's own while that one waits for its time: what refuses the two is mostly one engine's state, so the page
+  being read is the first asked when it ends (two pages told the same moment were asked in the order their clocks
+  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page
+  out of view when its time comes is let go unasked as any other. A page is asked six times a visit at most, whatever the opening of the
   original and however often the reader comes back to it: the longest wait the website's server makes of itself is a
   slot of its engines' gate that no request gives back, 15 s, and it says when to come by doubling (0, 1, 2, 4, 8,
   15 s). A page refused for good keeps arXiv's page. A refusal of every page (the visitor's allowance of the hour spent,
