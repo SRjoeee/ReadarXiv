@@ -1408,17 +1408,29 @@ reader today: no host is built with it on.
   - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
     page of the glance is before the reader), and the view has no such key where it gives none: a host with no glance is told
     nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
-- **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown, and the original's first
-  page is drawn (nothing of the glance is asked before that page: the original comes first).
-- **Work is begun for a page in view alone, and for none ahead of the reader.** The visit's first page at the reader's
-  (the stack's `main`: of the slots in view, the one with the most of the view's height) is begun at once; any other
-  once it has stayed in view 300 ms without a break (`GLANCE_STAY_MS`, the reader's to tune), so a page scrolled past is
+- **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown in a document in the
+  foreground, and the original's first page is drawn (nothing of the glance is asked before that page: the original comes
+  first).
+- **It goes on, or it is stopped, and nothing else.** It goes on while three things hold at once: the document is in the
+  foreground, the right pane shows the translation, and no layer is in. `reader.ts` `glanceMay` joins them into the one word
+  the glance is told (`run`). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
+  ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
+  server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
+  the reader is at then.
+  - *A time is a moment, not a timer*: when a page has stayed long enough, when a page refused may be asked again, when any
+    page may be. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
+    time runs on through a look at the original, a tab left and a layer that came and was withdrawn, and the page is asked
+    once it is out, not before (until 2026-12-26 a layer's coming ended the clock for good: a page of the paper prepared
+    again had no glance, or spent its six asks in 0.7 s under a wait of 2.7 s).
+  - *A stop is no failure*: a page whose work it ended is begun again, with the rows answered meanwhile.
+- **Work is begun for a page in view alone, and for none ahead of the reader.** The page at the reader's as the
+  glance goes on (the stack's `main`: the slot with the most of the view's height) is begun at once; any other once it has
+  stayed in view 300 ms without a break (`GLANCE_STAY_MS`, the reader's to tune), so a page scrolled past is
   read and asked nothing and a visit is charged for the pages its reader stopped at. A page partly in view is in view.
   The stack tells a slot's coming into the view and going from it (`view`): a page drawn while it was near has no other
   event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
-  it (the page is laid, and its glance is there when the reader comes back); one not asked yet that is out of view when
-  its turn comes, or back in it for less than those 300 ms, is let go unasked, its task ended, and is begun again once it
-  has stayed in view again.
+  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
+  task ended, and is begun again once it has stayed in view again.
 - **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
   first, then the others in their order; an ask on its way is never given up for it. Nor is a page that is ready held
   back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
@@ -1429,12 +1441,11 @@ reader today: no host is built with it on.
   again in the visit, their blocks stay arXiv's, and a page may have a few blocks of its glance, or none.
 - **What a refusal means is the host's to say**, never read off its words (`GlanceRefusal`: when its like may be asked
   again, and whether it refuses the page or every page of the visit). A page refused for a while (the server busy) is
-  asked again at the time the host says, with no act of the reader's, while the page is in view and no layer is in; it
+  asked again at the time the host says, with no act of the reader's, while the page is in view; it
   waits out of the one place, which the ask of a page not asked yet takes meanwhile. A page asked before waits behind
   the reader's own while that one waits for its time: what refuses the two is mostly one engine's state, so the page
   being read is the first asked when it ends (two pages told the same moment were asked in the order their clocks
-  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page
-  out of view when its time comes is let go unasked as any other. A page is asked six times a visit at most, whatever the opening of the
+  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page is asked six times a visit at most, whatever the opening of the
   original and however often the reader comes back to it: the longest wait the website's server makes of itself is a
   slot of its engines' gate that no request gives back, 15 s, and it says when to come by doubling (0, 1, 2, 4, 8,
   15 s). A page refused for good keeps arXiv's page. A refusal of every page (the visitor's allowance of the hour spent,
@@ -1445,9 +1456,10 @@ reader today: no host is built with it on.
   writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
   task), and a page laid is named to the stack whatever else is so.
 - **`view.glance` says a page of the glance has been before the reader in this opening of the original, and that the word
-  is not taken back yet** (the session's rule, `machine.ts` `panes.glanced`). A page drawn while its pane is out of sight,
-  or while the page is out of view, is told once the reader has it in view: the word lifts a hold (below), and a page nobody
-  read would so move a narrow window to the translation with no act of its reader's. It is taken back in the step the
+  is not taken back yet** (the session's rule, `machine.ts` `panes.glanced`). It is told of the page the
+  reader is at alone, drawn, while the glance goes on: the word lifts a hold (below), and a page nobody read (one drawn in a
+  tab left, one whose blank foot alone shows) would so move a narrow window to the translation with no act of its reader's.
+  A page drawn elsewhere is told as the reader comes to it. It is taken back in the step the
   original is no longer open (opened again, or not to be had) and where the glance ends (below), and is not true again
   before a page over the original open then is before the reader. It is no word of the page in view, nor of how
   much is translated: with the first page's glance drawn and a page far from it in view no cover stands, and it is true;
@@ -1467,16 +1479,14 @@ reader today: no host is built with it on.
   it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
 - **It ends in two cases alone: the reader asks another language, or closes.** Every cover goes at once, the ask on its
   way is given up, no timer of it is left, and none is begun again in that visit. Whatever else puts the translation's pane
-  out of sight is one thing, whoever did it: the reader looks at the original (§5), a hold shows it (the paper cannot be
-  had, the target is not one the reader sets, the host's own for now: §8), the window grows narrow. While the pane is out
-  of sight none of its pages is begun or asked, whatever waited (a turn, a stay, a refusal's time); an answer on its way as
-  it went is kept and its page laid. Once it is in sight again the glance goes on: the readers have what they left, or the
-  final page that came meanwhile, never arXiv's page where they had read a translation.
-  - *Whether it is in sight* is told by the reader (`GlanceDeps.shown`), not by the stack: once the pane has no box the
-    browser's observer says nothing more, and the pages in view as it went stay so (Chromium and WebKit).
-  - *Back in sight, the pages are looked at anew* (`look`), two frames after the display's change, when the panes have put
-    the pages back at the reader's place: the page at the reader's at once, the others once they have stayed 300 ms. Asked
-    sooner, the page of the place before was asked first, and charged (seen in both browsers' upright phone windows).
+  out of sight only stops it (above), whoever did it: the reader looks at the original (§5), a hold shows it (the paper
+  cannot be had, the target is not one the reader sets, the host's own for now: §8), the window grows narrow. In sight again,
+  the readers have what they left, or the final page that came meanwhile, never arXiv's page where they had read a
+  translation.
+  - *It goes on two frames after the display's change*, when the panes have put the pages back at the reader's place. Asked
+    sooner, the page of the place before was asked first, and charged (seen in both browsers' upright phone windows). The
+    pane's own observer cannot say it: once the pane has no box it says nothing more, and the pages in view as it went stay so
+    (Chromium and WebKit).
   - *The window's width is told before the visit begins* (`App.tsx`: the one the observer of the width will tell), so that
     a narrow window, which shows the original of a cold paper until its reader asks for the translation, asks nothing
     before.
@@ -1491,9 +1501,6 @@ reader today: no host is built with it on.
   there for the moment before the final page is drawn again, as it does with no glance, and a cover over it would step the
   reader back from the final page to the glance. A final page that came while the pane was out of sight is not one they have
   had: back in sight, the glance gives way to it as anywhere.
-- Once the layer is in, no page of it not drawn yet is read, asked or laid, and each cover that stands goes out over its final
-  page. The pages waiting are let go and no clock of the glance is left (a refusal's was seen to stand 56 minutes and 16
-  hours); an ask on its way ends by itself, unused: given up, it could leave its slot of the server's gate held.
 - **Known limits.** A page turned has no glance. A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
@@ -1515,19 +1522,18 @@ reader today: no host is built with it on.
 - **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
   What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
   from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
-  `at.glance.layer` (the paper's document first seen with its layer: nothing of a page is begun after it),
-  `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, said once the original's first
+  `at.glance.layer` (the paper's document first seen with its layer: nothing of a page is begun while it is in),
+  `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, the translation or the document out of
+  sight the second, said once the original's first
   page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
   and out of view, the first three times); `px.view` (arXiv's pixels in its slot and the page in view long enough: the
-  page begun); `skip.nodoc` / `skip.unwanted` / `skip.spent` (so and not begun: no original
-  open, the glance no longer wanted, the layer in, its six asks of the visit spent); `read.b<blocks>.u<units>` /
+  page begun); `skip.nodoc` / `skip.spent` (so and not begun: no original open, its six asks of the visit spent); `read.b<blocks>.u<units>` /
   `read.none` (its text read); `wait` (another page's ask on its way); `ask<i>.u<units>` (its i-th ask of the visit
   gone); `ans<i>.ok<rows>of<units>` (answered, the rows that are translations);
   `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again), with `.all`
-  where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the glance no longer wanted or the
-  original opened again); `ask.away` / `ask.stopped` (let go unasked at its turn: out of view then, every
-  page refused); `faces` (its rows in, the fonts waited for); `laid.m<blocks>` / `nolay.faces<n>` / `nolay.none` /
-  `nolay.unwanted` (laid, or not: fonts that did not come, no block laid, no longer wanted); `shown.b<blocks>.x<out>` /
+  where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
+  `ask.away` / `ask.stopped` / `ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `faces` (its rows in, the fonts waited for); `laid.m<blocks>` / `nolay.faces<n>` / `nolay.none` /
+  `nolay.stopped` (laid, or not: fonts that did not come, no block laid, the glance stopped meanwhile); `shown.b<blocks>.x<out>` /
   `draw.none.x<out>` / `draw.turned` (first drawn with the blocks the check left and those it took out, or not drawn);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.

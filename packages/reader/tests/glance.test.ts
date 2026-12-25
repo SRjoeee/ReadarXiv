@@ -6,7 +6,7 @@
 // the layer) or where its owner names none. The page's read is a block of one line, its lay a line of text.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
-import { type GlanceDeps, glance } from '../src/glance/glance.ts'
+import { type GlanceDeps, glance as glanceOf } from '../src/glance/glance.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
@@ -169,12 +169,16 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   lay: Promise.resolve(lay),
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
-  wanted: () => true,
-  shown: () => true,
   // (no stay asked of a page in view, but in the tests of the stay itself)
   stayMs: 0,
   ...o,
 })
+/** a visit's glance, going on from its coming, as where its three conditions hold then (reader.ts `glanceMay`) */
+const glance = (d: GlanceDeps) => {
+  const g = glanceOf(d)
+  g.run(true)
+  return g
+}
 /** every task queued so far run */
 const settled = () => new Promise((f) => setTimeout(f))
 
@@ -450,6 +454,7 @@ describe('a page’s glance, its slot’s cover', () => {
     let file: typeof FILE | null = FILE
     const ask = vi.fn(deps(p).ask)
     const told: number[] = []
+    p.view(2)
     glance(deps(p, { ask, doc: () => file as never, told: (n) => told.push(n) }))
     p.show(2, 'left')
     await settled()
@@ -495,14 +500,13 @@ describe('a page’s glance, its slot’s cover', () => {
   it('is gone from a document opened in place of the one it was read from once the layer is in (its head proved the original another file: our copy opened, PDF.js’s fingerprint the same): no page of the opening before over it, none read or begun, nothing told', async () => {
     const p = pane()
     let file = FILE
-    let wanted = true
     const told: number[] = []
-    glance(deps(p, { doc: () => file as never, wanted: () => wanted, told: (n) => told.push(n) }))
+    const g = glance(deps(p, { doc: () => file as never, told: (n) => told.push(n) }))
     p.show(1, 'left')
     p.show(2, 'left')
     await settled()
-    expect([p.over(1).length, p.over(2).length, told]).toEqual([1, 1, [1, 2]])
-    wanted = false
+    expect([p.over(1).length, p.over(2).length, told]).toEqual([1, 1, [1]])
+    g.run(false)
     file = fileOf('a')
     p.show(1, 'left')
     p.show(2, 'left')
@@ -510,7 +514,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
     expect(file.getPage).not.toHaveBeenCalled()
-    expect(told).toEqual([1, 2])
+    expect(told).toEqual([1])
   })
 
   it('checks each of its three pages by that page’s own pixels: a page all ink has no glance, the pages beside it theirs', async () => {
@@ -527,11 +531,16 @@ describe('a page’s glance, its slot’s cover', () => {
       } as never
     })
     const told: number[] = []
-    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
+    const g = glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     for (const n of [1, 2, 3]) p.show(n, 'left')
     ;(p.slot(2).querySelector('canvas') as HTMLCanvasElement).dataset.ink = '1'
     await settled()
     expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([1, 0, 1])
+    for (const n of [2, 3]) {
+      p.moved(n)
+      g.run(true)
+    }
+    await settled()
     expect(told).toEqual([1, 3])
     spy.mockRestore()
   })
@@ -626,14 +635,10 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('is not drawn over a final page put in place while its pane was out of sight, its answer come before that page or after it, nor begun for one at the return', async () => {
     const p = pane()
-    let layer = false
-    let shown = true
     let answer = () => {}
     const asked: number[] = []
     const g = glance(
       deps(p, {
-        wanted: () => !layer,
-        shown: () => shown,
         ask: (units, n) => {
           asked.push(n)
           const rows = units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
@@ -644,13 +649,12 @@ describe('a page’s glance, its slot’s cover', () => {
     for (const n of [1, 2, 3]) p.show(n, 'left')
     await settled()
     expect([p.over(1).length, p.over(2).length, asked]).toEqual([1, 0, [1, 2]])
-    shown = false
-    layer = true
+    g.run(false)
     for (const n of [1, 2, 3]) p.show(n, `laid:${n}`)
     answer()
     await settled()
-    shown = true
-    g.look()
+    // (the layer withdrawn, say: the glance goes on)
+    g.run(true)
     await settled()
     expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 0, 0])
     expect(asked).toEqual([1, 2])
@@ -737,20 +741,24 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(asks).toHaveLength(asked)
   })
 
-  it('asks the stack for its covers alone, never for what a slot shows: at its coming the pages in view, each once; a page come into view, that page; when a page is laid, that page; at its going, every page', async () => {
+  it('asks the stack for its covers alone, never for what a slot shows: the pages in view not begun, a page laid, and at its going every page', async () => {
     const p = pane(4)
     p.view(2)
     const g = glance(deps(p))
-    expect(p.judged).toEqual([2])
+    expect([...new Set(p.judged)]).toEqual([2])
     // (a page drawn out of view is not the glance's yet: nothing asked of the stack for it until the reader has it in view)
     p.show(1, 'left')
-    expect(p.judged).toEqual([2])
+    expect([...new Set(p.judged)]).toEqual([2])
     p.view(1)
-    expect(p.judged).toEqual([2, 1])
+    expect([...new Set(p.judged)]).toEqual([2, 1])
     await settled()
-    expect([p.judged, p.over(1).length]).toEqual([[2, 1, 1], 1])
+    // (while it is ready and not begun, at each judging; once it is laid, no more)
+    expect([[...new Set(p.judged)], p.over(1).length]).toEqual([[2, 1], 1])
+    p.judged.length = 0
+    g.run(true)
+    expect(p.judged).toEqual([])
     g.dispose()
-    expect([p.judged, p.over(1).length]).toEqual([[2, 1, 1, 0], 0])
+    expect([p.judged, p.over(1).length]).toEqual([[0], 0])
     // (a `refresh` chooses the slot's content anew, and gives up the page's own view on its way where it names the left's
     // copy again: stack.test.ts)
     expect(p.refreshed()).toBe(0)
@@ -758,6 +766,7 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('has no word for the stack of a page with nothing to draw: one whose ask is refused for good, one no block of is laid', async () => {
     const p = pane()
+    p.view(1)
     const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
     const refuse = async () => {
       throw Object.assign(new Error('glance: 413'), { afterMs: null })
@@ -773,22 +782,21 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.refreshed()).toBe(0)
   })
 
-  it('is drawn for whichever page of the paper the reader has in view, the fifty-seventh as the first; for no page out of view, and for none once it is no longer wanted', async () => {
+  it('is drawn for whichever page of the paper the reader has in view, the fifty-seventh as the first; for no page out of view, and for none once it is stopped', async () => {
     const p = pane(60)
-    let wanted = true
     p.view(57)
-    glance(deps(p, { wanted: () => wanted }))
+    const g = glance(deps(p))
     p.show(57, 'left')
     p.show(58, 'left')
     await settled()
     expect([p.over(57).length, p.over(58).length]).toEqual([1, 0])
     expect(FILE.getPage.mock.calls).toEqual([[57]])
-    wanted = false
+    g.run(false)
     p.view(1)
     p.show(1, 'left')
     await settled()
     expect(p.over(1)).toHaveLength(0)
-    // (and nothing read of the page out of view, nor of the page drawn once it is no longer wanted: no work of the
+    // (and nothing read of the page out of view, nor of the page drawn once it is stopped: no work of the
     // glance's ahead of the reader, nor ahead of the final page's)
     expect(FILE.getPage.mock.calls).toEqual([[57]])
   })
@@ -850,15 +858,14 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('asks nothing while its pane is out of sight (the reader looks at the original; the stack says its pages in view still, since a browser tells nothing of a pane with no box), whatever waits as it goes, a turn, a stay or a refusal’s time; the answer that was on its way is kept and drawn, and what was let go is begun again at the return, nothing answered asked twice', async () => {
+  it('asks nothing while its pane is out of sight (the reader looks at the original; the stack says its pages in view still, since a browser tells nothing of a pane with no box), whatever waits as it goes, a turn, a stay or a refusal’s time; the answer that was on its way is kept, and every page is begun again at the return, nothing answered asked twice', async () => {
     vi.useFakeTimers()
     try {
       const p = pane(4)
       const h = host()
       for (const n of [1, 2, 3, 4]) p.show(n, 'left')
       p.view(1, 2)
-      let shown = true
-      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
       await vi.advanceTimersByTimeAsync(0)
       h.all[0]?.refuse(busy(1500))
       await vi.advanceTimersByTimeAsync(300)
@@ -866,14 +873,13 @@ describe('a glance’s asks of the host', () => {
       // (page 3 in view 100 ms: page 1 waits for its time, page 2's answer is on its way, page 3 stays)
       p.view(1, 2, 3)
       await vi.advanceTimersByTimeAsync(100)
-      shown = false
+      g.run(false)
       h.all[1]?.answer()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(h.pages()).toEqual([1, 2])
-      expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 1, 0])
-      // (back: the pages in view looked at anew, reader.ts; the page the reader is at at once, any other once it has stayed)
-      shown = true
-      g.look()
+      expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([0, 0, 0])
+      // (back: the page the reader is at at once, any other once it has stayed)
+      g.run(true)
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1, 2, 1])
       h.all[2]?.answer()
@@ -958,6 +964,7 @@ describe('a glance’s asks of the host', () => {
     // (another file opened while page 1's ask is on its way and page 2 waits its turn: its first page drawn)
     file = fileOf('b')
     read.unit = 'v'
+    p.gone(2)
     p.show(1, 'left')
     await settled()
     expect(h.pages()).toEqual([1])
@@ -977,7 +984,7 @@ describe('a glance’s asks of the host', () => {
     expect(h.all.slice(2).map((a) => [a.page, a.ids])).toEqual([[2, ['v2']]])
     h.all[2]?.answer()
     await settled()
-    expect([p.over(2).length, told]).toEqual([1, [1, 2]])
+    expect([p.over(2).length, told]).toEqual([1, [1]])
   })
 
   it.each([
@@ -989,6 +996,7 @@ describe('a glance’s asks of the host', () => {
       const p = pane()
       const h = host()
       const told: number[] = []
+      const steps: string[] = []
       /** the first file's page 2, read once the test says */
       let late = () => {}
       let file: object = {
@@ -999,7 +1007,7 @@ describe('a glance’s asks of the host', () => {
             else f({ pageNumber: n })
           }),
       }
-      glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
+      glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n), note: (x) => steps.push(x) }))
       p.show(1, 'left')
       p.show(2, 'left')
       await settled()
@@ -1025,7 +1033,9 @@ describe('a glance’s asks of the host', () => {
       ])
       h.all[1]?.answer()
       await settled()
-      expect([p.over(2).length, told]).toEqual([1, [2]])
+      expect(p.over(2)).toHaveLength(1)
+      // (the late page's own task ended, not left waiting)
+      expect(steps.filter((x) => x === 'p2.ask.gone')).toHaveLength(1)
     },
   )
 
@@ -1078,18 +1088,16 @@ describe('a glance’s asks of the host', () => {
     try {
       const p = pane(2)
       const h = host()
-      let shown = true
       p.show(1, 'left')
       p.show(2, 'left')
-      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
       await vi.advanceTimersByTimeAsync(300)
       expect(h.pages()).toEqual([1])
-      shown = false
+      g.run(false)
       h.all[0]?.answer()
       await vi.advanceTimersByTimeAsync(5000)
       expect(h.pages()).toEqual([1])
-      shown = true
-      g.look()
+      g.run(true)
       await vi.advanceTimersByTimeAsync(300)
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1, 2])
@@ -1101,27 +1109,23 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('asks first, as its pane is back on screen, for the page its reader is at then: where they went on meanwhile the pages of the place they left are asked nothing, though the stack says those in view still; the page they are at is asked at once as it is told in view, the one beside it when it has stayed', async () => {
+  it('asks first, as its pane is back on screen, for the page its reader is at then: where they went on meanwhile the pages of the place they left are asked nothing, though the stack says those in view still; the page they are at is asked at once, the one beside it when it has stayed', async () => {
     vi.useFakeTimers()
     try {
       const p = pane(8)
       const h = host()
-      let shown = true
       for (const n of [1, 2, 7, 8]) p.show(n, 'left')
       p.view(1, 2)
-      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
       await vi.advanceTimersByTimeAsync(300)
-      shown = false
+      g.run(false)
       h.all[0]?.answer()
       await vi.advanceTimersByTimeAsync(2000)
       p.moved(7)
-      shown = true
-      g.look()
+      g.run(true)
       await vi.advanceTimersByTimeAsync(20)
-      expect(h.pages()).toEqual([1])
-      p.view(7, 8)
-      await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1, 7])
+      p.view(7, 8)
       h.all[1]?.answer()
       await vi.advanceTimersByTimeAsync(299)
       expect(h.pages()).toEqual([1, 7])
@@ -1139,19 +1143,17 @@ describe('a glance’s asks of the host', () => {
       const p = pane(3)
       const h = host()
       const told: number[] = []
-      let shown = true
       for (const n of [1, 2, 3]) p.show(n, 'left')
       p.view(1)
-      const g = glance(deps(p, { ask: h.ask, stayMs: 300, shown: () => shown, told: (n) => told.push(n) }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, told: (n) => told.push(n) }))
       await vi.advanceTimersByTimeAsync(0)
-      shown = false
+      g.run(false)
       h.all[0]?.answer()
       await vi.advanceTimersByTimeAsync(1000)
-      expect([p.over(1).length, told]).toEqual([1, []])
-      shown = true
-      g.look()
+      expect([p.over(1).length, told]).toEqual([0, []])
+      g.run(true)
       await vi.advanceTimersByTimeAsync(0)
-      expect(told).toEqual([1])
+      expect([p.over(1).length, told]).toEqual([1, [1]])
       p.view(2)
       await vi.advanceTimersByTimeAsync(300)
       p.view(3)
@@ -1314,7 +1316,7 @@ describe('a glance’s asks of the host', () => {
     expect(h.all.slice(1).map((a) => a.page)).toEqual([1])
   })
 
-  it('leaves no timer once it is to rest (the layer in), whatever waited: a stay, a page’s time however long, every page’s, the limit of the ask on its way, which is not given up; what is drawn stands, and nothing is asked or begun after', async () => {
+  it('leaves no timer once it is stopped (the layer in), whatever waited: a stay, a page’s time however long, every page’s, but the ask’s on its way, its own limit, until it is answered; what is drawn stands, and nothing is asked or begun after', async () => {
     vi.useFakeTimers()
     try {
       const HOURS = 16 * 3_600_000
@@ -1333,13 +1335,13 @@ describe('a glance’s asks of the host', () => {
         await vi.advanceTimersByTimeAsync(100)
         expect(vi.getTimerCount()).toBeGreaterThan(0)
         const asked = h.pages()
-        g.rest()
+        g.run(false)
         await vi.advanceTimersByTimeAsync(0)
-        expect(vi.getTimerCount()).toBe(0)
+        expect(vi.getTimerCount()).toBe(h.all.length - (refusal ? 2 : 1))
         expect(h.all.some((a) => a.signal.aborted)).toBe(false)
         p.view(1, 2, 3, 4)
         p.show(4, 'left')
-        h.all[1]?.answer()
+        h.all.at(-1)?.answer()
         await vi.advanceTimersByTimeAsync(HOURS + 1000)
         expect([h.pages(), vi.getTimerCount(), p.over(1).length]).toEqual([asked, 0, 1])
         g.dispose()
@@ -1413,7 +1415,7 @@ describe('a glance’s asks of the host', () => {
     const p = pane()
     const h = host()
     const told: number[] = []
-    glance(deps(p, { ask: h.ask, told: (n) => told.push(n) }))
+    const g = glance(deps(p, { ask: h.ask, told: (n) => told.push(n) }))
     p.show(1, 'left')
     p.show(2, 'left')
     await settled()
@@ -1422,7 +1424,11 @@ describe('a glance’s asks of the host', () => {
     expect(h.pages()).toEqual([1, 2])
     h.all[1]?.answer()
     await settled()
-    expect([p.over(1).length, p.over(2).length, told]).toEqual([0, 1, [2]])
+    expect([p.over(1).length, p.over(2).length, told]).toEqual([0, 1, []])
+    p.moved(2)
+    g.run(true)
+    await settled()
+    expect(told).toEqual([2])
     expect(h.pages()).toEqual([1, 2])
   })
 
@@ -1699,18 +1705,17 @@ describe('a glance’s asks of the host', () => {
     expect(p.over(1)).toHaveLength(0)
   })
 
-  it('asks nothing more once the glance is no longer wanted (the layer in): not the page refused then, not the page waiting its turn, not a page drawn after', async () => {
+  it('asks nothing more once the glance is stopped (the layer in): not the page refused then, not the page waiting its turn, not a page drawn after', async () => {
     vi.useFakeTimers()
     try {
       const p = pane()
       const h = host()
-      let wanted = true
-      glance(deps(p, { ask: h.ask, wanted: () => wanted }))
+      const g = glance(deps(p, { ask: h.ask }))
       p.show(1, 'left')
       p.show(2, 'left')
       await vi.advanceTimersByTimeAsync(0)
       expect(h.pages()).toEqual([1])
-      wanted = false
+      g.run(false)
       p.show(3, 'left')
       h.all[0]?.refuse(busy(1000))
       await vi.advanceTimersByTimeAsync(60_000)
@@ -1725,7 +1730,6 @@ describe('a glance’s asks of the host', () => {
     try {
       const p = pane(6)
       const h = host()
-      let wanted = true
       let read5: () => void = () => {}
       const doc = {
         fingerprints: ['a', null],
@@ -1735,7 +1739,7 @@ describe('a glance’s asks of the host', () => {
       }
       for (let n = 1; n <= 6; n++) p.show(n, 'left')
       p.view(1, 2, 3, 4, 5)
-      glance(deps(p, { ask: h.ask, wanted: () => wanted, stayMs: 300, doc: () => doc as never }))
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, doc: () => doc as never }))
       await vi.advanceTimersByTimeAsync(0)
       h.all[0]?.answer()
       await vi.advanceTimersByTimeAsync(300)
@@ -1747,7 +1751,7 @@ describe('a glance’s asks of the host', () => {
       await vi.advanceTimersByTimeAsync(100)
       // (the layer in: page 2 waits to be asked again, page 3's ask is on its way, page 4 waits its turn, page 5 is being
       // read, page 6 is in its stay)
-      wanted = false
+      g.run(false)
       read5()
       h.all[2]?.answer()
       await vi.advanceTimersByTimeAsync(60_000)
@@ -1757,6 +1761,152 @@ describe('a glance’s asks of the host', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('begins again each page the layer’s coming stopped, once the layer is withdrawn: one whose ask was on its way, its answer kept and not asked for twice, and one not begun then, once it has stayed its time', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(4)
+      const h = host()
+      for (const n of [1, 2, 3, 4]) p.show(n, 'left')
+      p.view(1)
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
+      await vi.advanceTimersByTimeAsync(0)
+      g.run(false)
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(0)
+      // (another page come to the reader's meanwhile: what comes into view then is no more forgotten)
+      p.view(1, 2)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect([h.pages(), p.over(1).length]).toEqual([[1], 0])
+      g.run(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect([h.pages(), p.over(1).length]).toEqual([[1], 1])
+      await vi.advanceTimersByTimeAsync(299)
+      expect(h.pages()).toEqual([1])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 2])
+      p.view(3)
+      h.all[1]?.answer()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(h.pages()).toEqual([1, 2, 3])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['the page', busy(2700)],
+    ['every page', Object.assign(busy(2700), { scope: 'all' })],
+  ])(
+    'waits out the time the host said for %s whatever stops it and goes on meanwhile, and asks once then: never sooner, not at each going on, and at once where the time ran out while it was stopped',
+    async (_, refusal) => {
+      vi.useFakeTimers()
+      try {
+        for (const late of [false, true]) {
+          const p = pane(2)
+          const h = host()
+          p.show(1, 'left')
+          p.view(1)
+          const g = glance(deps(p, { ask: h.ask, stayMs: 300 }))
+          await vi.advanceTimersByTimeAsync(0)
+          h.all[0]?.refuse(refusal)
+          for (let i = 0; i < 5; i++) {
+            await vi.advanceTimersByTimeAsync(250)
+            g.run(false)
+            await vi.advanceTimersByTimeAsync(250)
+            expect(vi.getTimerCount()).toBe(0)
+            if (!late || i < 4) g.run(true)
+          }
+          await vi.advanceTimersByTimeAsync(199)
+          expect(h.pages()).toEqual([1])
+          await vi.advanceTimersByTimeAsync(1)
+          if (late) {
+            await vi.advanceTimersByTimeAsync(5000)
+            expect(h.pages()).toEqual([1])
+            g.run(true)
+            await vi.advanceTimersByTimeAsync(0)
+          }
+          expect(h.pages()).toEqual([1, 1])
+          h.all[1]?.answer()
+          await vi.advanceTimersByTimeAsync(0)
+          expect(p.over(1)).toHaveLength(1)
+          g.dispose()
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('keeps the time said for a page refused while it is stopped, its ask on its way as it stopped', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(1)
+      const h = host()
+      p.show(1, 'left')
+      const g = glance(deps(p, { ask: h.ask }))
+      await vi.advanceTimersByTimeAsync(0)
+      g.run(false)
+      h.all[0]?.refuse(busy(2700))
+      await vi.advanceTimersByTimeAsync(700)
+      g.run(true)
+      await vi.advanceTimersByTimeAsync(1999)
+      expect(h.pages()).toEqual([1])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(h.pages()).toEqual([1, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells of the page the reader is at alone: one drawn whose foot shows at the view’s edge is not told, and is once the reader is at it, with nothing else happened', async () => {
+    const p = pane(2)
+    const told: number[] = []
+    p.view(2, 1)
+    p.show(1, 'left')
+    const g = glance(deps(p, { told: (n) => told.push(n) }))
+    await settled()
+    expect([p.over(1).length, told]).toEqual([1, []])
+    p.moved(1)
+    g.run(true)
+    await settled()
+    expect(told).toEqual([1])
+    g.run(true)
+    await settled()
+    expect(told).toEqual([1])
+  })
+
+  it('begins the page the reader is at as soon as it is drawn once the glance goes on, though the stack tells it in view only after', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(8)
+      const h = host()
+      p.view(1)
+      p.moved(7)
+      glance(deps(p, { ask: h.ask, stayMs: 300 }))
+      p.view(7)
+      await vi.advanceTimersByTimeAsync(50)
+      p.show(7, 'left')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.pages()).toEqual([7])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('goes on with a page being read as it is stopped and goes on again: read once, asked once and drawn', async () => {
+    const p = pane(1)
+    const h = host()
+    p.show(1, 'left')
+    const g = glance(deps(p, { ask: h.ask }))
+    g.run(false)
+    g.run(true)
+    await settled()
+    expect([h.pages(), FILE.getPage.mock.calls.length]).toEqual([[1], 1])
+    h.all[0]?.answer()
+    await settled()
+    expect(p.over(1)).toHaveLength(1)
   })
 
   it('leaves no timer behind once it is disposed: neither the ask’s limit nor a wait to ask again', async () => {
@@ -1878,20 +2028,20 @@ describe('the record of a page’s glance (note)', () => {
     expect(r.steps.join(' ')).not.toMatch(/line|page\.|texte/i)
   })
 
-  it('says why a page drawn and in view is not begun: one drawn once the glance is wanted no more, one with no original open; and nothing of a page drawn out of view', async () => {
+  it('says why a page drawn and in view is not begun: one with no original open; and nothing of a page drawn out of view, nor of one drawn while the glance is stopped', async () => {
     const p = pane(4)
     const r = record()
-    let wanted = true
     let doc: object | null = FILE
     p.view(2, 3, 1)
-    glance(deps(p, { note: r.note, wanted: () => wanted, doc: () => doc as never }))
+    const g = glance(deps(p, { note: r.note, doc: () => doc as never }))
     p.show(4, 'left')
-    wanted = false
+    g.run(false)
     p.show(2, 'left')
     doc = null
+    g.run(true)
     p.show(3, 'left')
     await settled()
-    expect(r.steps).toEqual(['p2.skip.unwanted', 'p3.skip.nodoc'])
+    expect(r.steps).toEqual(['p2.skip.nodoc', 'p3.skip.nodoc'])
     expect(FILE.getPage).not.toHaveBeenCalled()
     // (and nothing said of a page whose pixels are not in its slot yet)
     p.pixels(false)
@@ -1990,12 +2140,14 @@ describe('the record of a page’s glance (note)', () => {
     }
   })
 
-  it('says what kept a page read from being drawn: nothing read of it, its turn come when the glance was wanted no more, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
+  it('says what kept a page read from being drawn: nothing read of it, the glance stopped as its answer came, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
+    let stop = () => {}
     const steps = async (o: Partial<GlanceDeps>, before = (_p: ReturnType<typeof pane>) => {}) => {
       const p = pane()
       const r = record()
       before(p)
-      glance(deps(p, { note: r.note, ...o }))
+      const g = glance(deps(p, { note: r.note, ...o }))
+      stop = () => g.run(false)
       p.show(1, 'left')
       await settled()
       return r.steps.slice(1)
@@ -2004,12 +2156,11 @@ describe('the record of a page’s glance (note)', () => {
     const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
     expect((await steps({ lay: Promise.resolve(waits) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
     expect((await steps({ lay: Promise.resolve(none) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none'])
-    let wanted = true
     const late: GlanceDeps['ask'] = async (units) => {
-      wanted = false
+      stop()
       return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
     }
-    expect((await steps({ ask: late, wanted: () => wanted })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.unwanted'])
+    expect((await steps({ ask: late })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.stopped'])
     const turned = await steps({}, (p) => {
       p.viewport.rotation = 90
     })

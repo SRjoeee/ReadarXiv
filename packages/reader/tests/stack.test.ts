@@ -1281,18 +1281,19 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
         }),
       }
       const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
-      const begin = () =>
-        glance({
+      const begin = () => {
+        const g = glance({
           stack,
           doc: () => pdf as never,
-          wanted: () => true,
-          shown: () => true,
           stayMs: 0,
           lang: () => 'zh',
           lay: Promise.resolve((() => one) as never),
           served: { faces: { ready: async () => {} } } as never,
           ask: async (units) => units as never,
         })
+        g.run(true)
+        return g
+      }
       has.clear()
       leftDraws(1)
       let g = when === 'its coming' ? null : begin()
@@ -1343,11 +1344,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     }
     const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
     const told: number[] = []
+    // (happy-dom lays nothing out: the page the reader is at)
+    Object.assign(stack, { main: () => 1 })
     const g = glance({
       stack,
       doc: () => pdf as never,
-      wanted: () => true,
-      shown: () => true,
       stayMs: 0,
       lang: () => 'zh',
       lay: Promise.resolve((() => one) as never),
@@ -1358,6 +1359,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
         feed({ i: 'panes.glanced', on: true })
       },
     })
+    g.run(true)
     const over = () => stack.page(1)?.querySelectorAll('[data-axt-glance]').length
     // (the reader at page 1: a glance is begun for a page in view alone)
     ;(Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: true }])

@@ -577,13 +577,19 @@ export function openReader(
    *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
    *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, its hold
-   *  of the faces with it, and nowhere else: whatever puts its pane out of sight (the reader looks at the original, a rule
-   *  holds it) is one thing, `glanceSeen` false, none of its pages begun or asked, and it goes on as it is seen again */
+   *  of the faces with it, and nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
   let glancing = false
   let glanceTarget: string | null = null
-  let glance: { look(): void; rest(): void; dispose(): void } | null = null
+  let glance: { run(on: boolean): void; dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
-  let glanceSeen = false
+  let glanceRuns = false
+  /** the one word of whether the glance goes on: the document in the foreground, the translation shown, no layer in */
+  const glanceMay = (s: State) => s.visible && translationShown(s) && !s.doc?.layer
+  const glanceGoes = (on: boolean) => {
+    // (kept for the glance's coming where its code is not in yet)
+    glanceRuns = on
+    glance?.run(on)
+  }
   function glanceSoon(s: State) {
     // (GLANCE once more, as the build gives it: the bundler takes in a file's imports before it knows another file's constant,
     // and the glance's chunk, asked below, is to be no part of a build without it)
@@ -597,24 +603,10 @@ export function openReader(
     }
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
-    if (s.doc?.layer) glance?.rest()
     if (ask && s.doc?.layer) mark('glance.layer')
-    else if (!glancing && ask && panes && s.doc && s.panes.drawn) {
-      const why =
-        s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : !translationShown(s) && 'hidden'
-      if (why) mark(`glance.none.${why}`)
-    }
-    if (
-      glancing ||
-      !ask ||
-      !panes ||
-      !s.doc ||
-      s.doc.layer ||
-      s.doc.prepare.state !== 'running' ||
-      !s.panes.drawn ||
-      !translationShown(s)
-    )
-      return
+    if (glancing || !ask || !panes || !s.doc || s.doc.layer || !s.panes.drawn) return
+    const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay(s) ? '' : 'hidden'
+    if (why) return mark(`glance.none.${why}`)
     glancing = true
     const target = targetOf(s)
     glanceTarget = target
@@ -634,8 +626,6 @@ export function openReader(
           served: sv,
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
-          wanted: () => glanceTarget === target && !rt.state.doc?.layer,
-          shown: () => glanceSeen,
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {
@@ -646,6 +636,7 @@ export function openReader(
           // (the visit's record of each page's glance: the probe's moments `at.glance.p<n>.<step>`, glance.ts)
           note: (step) => mark(`glance.${step}`),
         })
+        glance.run(glanceRuns)
       })
       .catch(() => {})
   }
@@ -706,6 +697,8 @@ export function openReader(
     })
     // (the rows made here, the reading place)
     panes.on('page', () => nearSoon())
+    // (the page the reader is at may be another: the glance judges anew)
+    if (GLANCE) panes.on('page', ({ side }) => side === 'right' && glance?.run(glanceRuns))
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
       if (spendFrame || jumps.depth <= 0) return
@@ -1709,17 +1702,11 @@ export function openReader(
       composer?.setClasses(s.prefs.value.classes)
       highlight?.setOn(s.prefs.value.highlight.on)
       panes?.noLayer(s.layer.s === 'refused')
-      // (the glance's pane out of sight, or in it again: its pages looked at anew once the panes have their pages back at the
-      // reader's place, two frames after a display's change, panes.ts `relayout`)
-      if (GLANCE && !translationShown(s)) glanceSeen = false
-      else if (GLANCE && !glanceSeen)
-        clock.frame(() =>
-          clock.frame(() => {
-            if (glanceSeen || !translationShown(rt.state)) return
-            glanceSeen = true
-            glance?.look()
-          }),
-        )
+      // (the glance stopped at once, and on again once the panes have their pages back at the reader's place, two frames after
+      // a display's change, panes.ts `relayout`)
+      if (GLANCE && !glanceMay(s)) glanceGoes(false)
+      else if (GLANCE && !glanceRuns)
+        clock.frame(() => clock.frame(() => !glanceRuns && glanceMay(rt.state) && glanceGoes(true)))
     })
     paintBand(s.prefs.value)
     tellSoon()
