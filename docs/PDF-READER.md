@@ -1401,7 +1401,7 @@ reader today: no host is built with it on.
     visit asks no file and no translation for it, and whatever the host gives is not used. Every line the reader's other
     files have for it stands behind one constant, `GLANCE` (`glance/built.ts`), so the build's files are byte for byte
     those of a reader the glance was never written into. These guards go with the switch: a search for `GLANCE` finds
-    them all.
+    them all. The extension's build is held to it by `scripts/check-output.mjs` (no file of the package names the glance).
   - *The build says `true`, or says nothing* (a host that takes the reader as it is, the tests): the glance is the
     host's to give. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
     gives none has none, and its module is never asked.
@@ -1502,6 +1502,10 @@ reader today: no host is built with it on.
   Decided and left so (2026-12-26): while the paper is refused the switch offers no translation (§8), so a reader at the
   original as the refusal comes has no way back to the glance, nor has one who was at the translation then and goes to the
   original after.
+- **Held in a browser** by two checks of the reader's harness (`packages/reader/e2e/run.mjs`, "glance: a cold open in …"), on a
+  desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
+  in their place with no step back, none again over a page read, nothing asked on the phone before the tap. They hold order and
+  content, no time, with stand-in faces: the site's own, and how soon a page has its glance, are measured apart.
 - **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
   (`refresh`): a `refresh` of a near slot chooses its content anew, and gives up a drawing on its way where the content
   named now is another than that drawing's. So it did where the left's drawing of a page had failed, the page's own view
