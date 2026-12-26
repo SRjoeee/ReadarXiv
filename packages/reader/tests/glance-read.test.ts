@@ -1010,7 +1010,7 @@ describe('a block’s class', () => {
       1,
     )
     expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
-    // (a note that gives no name's address is the page's, a caption the figure's)
+    // (whatever small print it ends with; a caption is the figure's)
     const said = await classes(
       [
         ...para(PROSE, 640),
@@ -1022,7 +1022,13 @@ describe('a block’s class', () => {
       ],
       1,
     )
-    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, false, true, false])
+    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false, true, false])
+    // (a heading there, its letters small capitals, is the text's)
+    const heads = await classes(
+      [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],
+      1,
+    )
+    expect(heads).toContainEqual(['I. INTRO', []])
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {

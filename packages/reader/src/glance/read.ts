@@ -383,10 +383,6 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | 
   ]
 }
 
-/** what a note of the first page has that gives its authors' addresses, which the final page leaves; not one that says they
- *  wrote it in equal parts, nor whose copy it is */
-const ADDRESS =
-  /@|\b(Universit|Institut|Departe?ment|Laborator|School of|College|Facult|Academy|affiliated)|\b(is|are) with\b/
 /** a text's citations by name and year, both in brackets or the year alone, after its name: a bibliography has none */
 const CITED =
   /\([^()\d]*\p{L}[^()]*\b(1[89]|20)\d\d[a-z]?[^()]*\)|(\p{L}{2}|\bal\.),?\s\((1[89]|20)\d\d[a-z]?[^()]*\)/gu
@@ -514,8 +510,7 @@ export function blocksOfPage(
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
     const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
     const of = end ? ['inkheads'] : []
-    if (n === 1 && small && at < 0.35 * Math.max(...bases) && ADDRESS.test(text) && !CAPTION.test(text.trim()))
-      of.push('author')
+    if (n === 1 && small && !heading && at < 0.35 * Math.max(...bases) && !CAPTION.test(text.trim())) of.push('author')
     if (b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
