@@ -119,7 +119,8 @@ async function linesOf(page: PDFPageProxy, glyphs: Glyphs): Promise<L[]> {
     if (!('str' in it) || !it.str) continue
     const [a = 0, b = 0, c = 0, d = 0, x0 = 0, base = 0] = it.transform as number[]
     if (Math.abs(b) > 1e-3 || Math.abs(c) >= 0.5 * d || a <= 0) continue
-    const font = bareFontName(page.commonObjs.has(it.fontName) ? (page.commonObjs.get(it.fontName).name ?? '') : '')
+    const known = page.commonObjs.has(it.fontName)
+    const font = bareFontName(known ? (page.commonObjs.get(it.fontName).name ?? '') : '')
     const face = readFontName(font)
     const r: Run = {
       s: it.str,
@@ -129,7 +130,8 @@ async function linesOf(page: PDFPageProxy, glyphs: Glyphs): Promise<L[]> {
       size: Math.abs(d) || a,
       font,
       bold: face.bold,
-      math: face.fam === 'math',
+      // (a face not in yet may be mathematics)
+      math: !known || face.fam === 'math',
     }
     if (inked(r)) {
       r.at = placesOf(r, glyphs)
@@ -439,9 +441,11 @@ function inkOf(page: number, l: L, from: number, to: number, glyphs: Glyphs): In
 export async function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
-): Promise<{ blocks: Block[]; lines: L[]; glyphs: number }> {
+): Promise<{ blocks: Block[]; lines: L[]; lacks: 'list' | 'face' | undefined }> {
   // (at once: the page is drawn as it is asked, and may be let go while its text comes)
-  const glyphs = indexed(glyphsOf(page, ops))
+  const drawn = glyphsOf(page, ops)
+  const lacks = typeof drawn === 'string' ? drawn : undefined
+  const glyphs = indexed(typeof drawn === 'string' ? [] : drawn)
   const n = page.pageNumber
   const lines = await linesOf(page, glyphs)
   const blocks = blocksOf(lines)
@@ -509,7 +513,7 @@ export async function blocksOfPage(
     const kind = heading || ((b[0] as L).size > 11.5 && b.length <= 3) ? 'heading' : 'para'
     out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els })
   }
-  return { blocks: out, lines, glyphs: glyphs.all.length }
+  return { blocks: out, lines, lacks }
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */

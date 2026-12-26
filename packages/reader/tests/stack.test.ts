@@ -1277,7 +1277,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       const pdf = {
         getPage: async (n: number) => ({
           pageNumber: n,
-          commonObjs: { has: () => false },
+          commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
           getTextContent: () =>
             new Promise((f) => {
               read = () => f({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} })
@@ -1343,7 +1343,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     const pdf = {
       getPage: async (n: number) => ({
         pageNumber: n,
-        commonObjs: { has: () => false },
+        commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
         getTextContent: async () => ({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} }),
       }),
     }

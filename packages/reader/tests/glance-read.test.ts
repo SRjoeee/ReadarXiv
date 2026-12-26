@@ -644,6 +644,19 @@ describe('a block’s unit', () => {
       expect(await kept(page(items, 2))).toBe(1)
       const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
       expect(await kept(undrawn)).toBe(0)
+      // (nor where a face is not in yet: PDF.js throws for it)
+      const late = {
+        ...page(items, 2),
+        commonObjs: {
+          has: (name: string) => name !== MATH,
+          get: (name: string) => {
+            if (name === MATH) throw new Error('not resolved yet')
+            return { name }
+          },
+        },
+      } as unknown as PDFPageProxy
+      expect(await kept(late)).toBe(0)
+      expect(await kept({ ...late, ...page(para(PROSE, 600), 2), commonObjs: late.commonObjs } as PDFPageProxy)).toBe(1)
       // (words alone need no place of a glyph)
       expect(await kept({ ...page(para(PROSE, 600), 2), _intentStates: new Map() } as unknown as PDFPageProxy)).toBe(1)
     })

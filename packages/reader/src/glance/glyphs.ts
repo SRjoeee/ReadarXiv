@@ -7,7 +7,9 @@ import type { OPS, PDFPageProxy } from 'pdfjs-dist'
  *  `lean`, how far right it goes for its height where the page slants an upright face */
 export type Glyph = { s: string; x0: number; x1: number; y: number; size: number; lean: number }
 type Matrix = readonly number[]
-type List = { fnArray: number[]; argsArray: never[]; lastChunk: boolean }
+type List = { fnArray: number[]; argsArray: unknown[]; lastChunk: boolean }
+/** a step of the list, by what stands beside it, which its name tells: a method's type, for its argument to be told so */
+type Step = { of(args: unknown): unknown }['of']
 type Drawn = { unicode: string; width: number; isSpace: boolean } | number
 const ONE: Matrix = [1, 0, 0, 1, 0, 0]
 const by = ([a = 1, b = 0, c = 0, d = 1, e = 0, f = 0]: Matrix, [p = 1, q = 0, r = 0, s = 1, t = 0, u = 0]: Matrix) => [
@@ -52,11 +54,13 @@ function drawnList(page: PDFPageProxy): List | undefined {
 }
 
 /** the upright glyphs of a page that is drawn, in the order they were; a turned, a mirrored or a vertical one is left out, and
- *  so is what comes after the WALKED steps */
-export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] {
-  const { fnArray, argsArray } = drawnList(page) ?? { fnArray: [], argsArray: [] }
+ *  so is what comes after the WALKED steps. Else what is not there: the `list`, or a `face` of it not in yet */
+export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | 'list' | 'face' {
+  const list = drawnList(page)
+  if (!list) return 'list'
   const out: Glyph[] = []
   let s = { ...START }
+  let late = false
   const saved: (typeof s)[] = []
   const save = () => saved.push({ ...s })
   const restore = () => {
@@ -71,12 +75,14 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] {
     s.y = s.lineY += y
   }
   const font = (name: string, size: number) => {
+    late ||= !page.commonObjs.has(name)
+    if (late) return
     const face = page.commonObjs.get(name)
     s.size = size
     s.em = size * (face.fontMatrix?.[0] ?? 0.001)
     s.upright = size > 0 && !face.vertical
   }
-  const on: Record<number, (a: never) => unknown> = {
+  const on: Record<number, Step> = {
     [ops.save]: save,
     [ops.restore]: restore,
     [ops.transform]: (m: Matrix) => (s.at = by(s.at, m)),
@@ -117,11 +123,14 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] {
       }
     },
   }
+  // (by its place in both arrays, and nothing read of a step that moves no text: a page of figures has half a million)
+  const { fnArray, argsArray } = list
   let steps = 0
-  for (const [i, args] of argsArray.entries()) {
+  for (let i = 0; i < fnArray.length; i++) {
     const step = on[fnArray[i] ?? -1]
     if (!step) continue
-    step(args)
+    step(argsArray[i])
+    if (late) return 'face'
     if (++steps + out.length >= WALKED) break
   }
   return out

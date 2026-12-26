@@ -63,7 +63,7 @@
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
 // into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
-// `.skip.nodoc` (so and not begun: no original); `.read.nolist` (no list of its drawing to read its glyphs off); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
+// `.skip.nodoc` (so and not begun: no original); `.read.nolist` (no list of its drawing to read its glyphs off), `.read.noface` (one of its faces not in yet); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
 // answered already), `.ask.gone`, `.ask.spent` (not asked: its opening gone, its asks of the visit spent), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped`, `.ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
@@ -413,8 +413,8 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const { blocks, lines, glyphs } = await blocksOfPage(await doc.getPage(n), d.ops)
-  if (!glyphs) note('read.nolist')
+  const { blocks, lines, lacks } = await blocksOfPage(await doc.getPage(n), d.ops)
+  if (lacks) note(`read.no${lacks}`)
   if (!blocks.length) {
     note('read.none')
     return null
