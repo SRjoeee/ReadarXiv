@@ -91,10 +91,12 @@ function diff(a: unknown, b: unknown, at = ''): string | null {
     // (a shape's fill colour (PDF-READER §18.112: a frame a reader sees) and a stroke's own colour, width, cap, dash and
     // whether it is painted opaque and Normal (§18.128: a frame's stroked rules), the values the walk adds since the copy,
     // passed over on the walk's side alone; every other value of a shape held as before. And a page's boxes whose paint the
-    // walk cannot draw again as it is (`unrepaintable`: a rule of a line is never one of them), stated since the copy too)
+    // walk cannot draw again as it is (`unrepaintable`: a rule of a line is never one of them), and its glyphs
+    // not set level by their boxes (`offLevel`, §18.132), stated since the copy too)
     const ADDED = new Set(['colour', 'strokeColour', 'width', 'cap', 'dashed', 'strokeOpaque'])
+    const PAGE = new Set(['unrepaintable', 'offLevel'])
     const added = (o: object, other: object) => (k: string) =>
-      !(((ADDED.has(k) && 'segs' in o) || (k === 'unrepaintable' && 'boxes' in o && 'glyphs' in o)) && !(k in other))
+      !(((ADDED.has(k) && 'segs' in o) || (PAGE.has(k) && 'boxes' in o && 'glyphs' in o)) && !(k in other))
     const ka = Object.keys(a).filter(added(a, b)), kb = Object.keys(b)
     if (ka.join() !== kb.join()) return `${at}: keys ${ka.join()} against ${kb.join()}`
     for (const k of ka) {

@@ -17725,12 +17725,15 @@ piece set any, and it stays where it is. An independent review laid grounds unde
 (`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
 it.
 
-A piece's marks bracket a glyph set turned in the same way, and one test says what they may bracket (`doc.ts` `isPieceInk`: a
-path, an image, a glyph set turned, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!" turned over: the sign stood where
-arXiv set it, over other words, or was cut off; it moves with its formula now. The ink of both is as tall as the glyphs'
-own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`), not their face's band: a crop as tall as the band
-held the feet of the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by nothing and
-given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
+A piece's marks bracket a glyph not set level in the same way, turned or mirrored, and one test says what they may bracket
+(`doc.ts` `isPieceInk`: a path, an image, a glyph not set level, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!"
+turned over: the sign stood where arXiv set it, over other words, or was cut off; it moves with its formula now. PDF.js places such a
+glyph as a box, its face's band. The reading states by that box what the box does not say (`ink.ts` `OffLevel`): the glyph's show and
+place, by which the wrap hides it, and its own ink. 2509.02485v2's reversed arrows, a `\reflectbox` over a letter, were
+drawn with their letters and left on the page as well. The ink of a glyph not level, and of a word a shading fills, is as tall as the
+glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`): a crop as tall as the band held the feet of
+the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
+nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
 
 **A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
 sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its

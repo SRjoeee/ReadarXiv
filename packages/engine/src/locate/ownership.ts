@@ -360,9 +360,6 @@ export function groupsOf(
       if ((pieces.get(id) as { kind?: string } | undefined)?.kind === 'display' || keptEl.has(id)) continue
       for (const [ap, ai] of l) {
         groups[ap - 1]!.boxes[ai] = `${mem.ord}.${ap}.e`
-        // (a glyph set turned that a level unit's element holds as its box: hidden as the glyph it is)
-        const j = inkA.pages[ap - 1]!.turned?.findIndex((t) => t.box === ai) ?? -1
-        if (j >= 0) groups[ap - 1]!.turned[j] = `${mem.ord}.${ap}.e`
         if (mem.figure) figureGroups.add(`${mem.ord}.${ap}.e`)
       }
     }

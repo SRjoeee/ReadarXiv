@@ -410,6 +410,7 @@ function docPageOf(
     kinds: unread ? [] : Array.from(ink.paths ?? []),
     boxAt: unread ? [] : Array.from(ink.boxAt),
     turned: unread ? [] : turned,
+    ...(ink.offLevel?.size && !unread ? { offLevel: ink.offLevel } : {}),
     points: unread
       ? []
       : ink.points.map((x) => ({

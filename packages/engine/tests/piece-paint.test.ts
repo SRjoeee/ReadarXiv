@@ -19,7 +19,7 @@ import { followsOf } from '../src/marks/marks.ts'
 import { ownOf } from '../src/own/own.ts'
 import { readPdf } from '../src/read.ts'
 import { alignOf } from '../src/remove.ts'
-import { paintedOf, planOf, wrapOf } from '../src/wrap.ts'
+import { wrap, wrapPageOf } from '../src/wrap/wrap.ts'
 
 const OPTIONS = { verbosity: 0, useSystemFonts: false, isEvalSupported: false, fontExtraProperties: true }
 const deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b, { level: 6 }))
@@ -123,25 +123,24 @@ async function made(piece: string, { first = '', closed = false, after = '' } = 
   const task = pdfjs.getDocument({ ...OPTIONS, data: bytesA.slice() })
   const facts = alignOf(pdfjs.OPS as never, (await (await (await task.promise).getPage(1)).getOperatorList()) as never)
   await task.destroy()
-  const paths = [...(a.paths ?? [])]
-  const plan = planOf(
-    a.glyphs as never,
-    a.glyphs.map(() => null),
-    paths,
-    paths.map((_, i) => (partners.includes(i) ? '0.1.e' : null)),
-    facts as never,
-  )
-  const wrapped = (await wrapOf(bytesA, new Map([[1, { facts, ...plan, painted: paintedOf(paths) } as never]]), {
-    PL: PL as never,
-    deflate,
-    inflate,
-  })) as unknown as { pages: Map<number, { ok: boolean; why?: string }>; groups: Map<string, unknown> }
+  const none = (l: ArrayLike<unknown>) => Array.from(l, () => null)
+  const groups = {
+    glyphs: none(a.glyphs),
+    boxes: Array.from(a.paths ?? [], (_, i) => (partners.includes(i) ? '0.1.e' : null)),
+    turned: none(a.turned ?? []),
+  }
+  const wrapped = (await wrap(
+    bytesA,
+    { groups: [groups], figureGroups: new Set() } as never,
+    [wrapPageOf({ ...A.pages[0]!, extra: facts } as never)],
+    { PL: PL as never, deflate, inflate },
+  )) as unknown as { pages: Map<number, { ok: boolean; why?: string }>; groups: Set<string>; lost: Set<string> }
   return {
     lost: own.units.get(0)?.unhidden ?? null,
     ink: partners.map((i) => (i < 0 ? null : box(i))),
     page: wrapped.pages?.get(1),
     hidden: wrapped.groups?.has('0.1.e') ?? false,
-    lostGroups: [...plan.lost],
+    lostGroups: [...(wrapped.lost ?? [])],
   }
 }
 
@@ -205,57 +204,75 @@ describe('a shading painted into no glyph is no piece’s ink', () => {
   })
 })
 
-describe('a glyph set turned is its piece’s ink', () => {
-  it('a turned sign before a piece’s level letters: both are the piece’s, the page wrapped', async () => {
-    const r = await made(`BT /F1 10 Tf 0 1 -1 0 130 700 Tm (X) Tj 1 0 0 1 132 698 Tm (W) Tj ET `, { closed: true })
-    expect(r.ink).toHaveLength(1)
-    expect(r.ink[0]).not.toBeNull()
-  })
+describe('a glyph not set level is its piece’s ink', () => {
+  for (const [how, m] of [
+    ['turned', '0 1 -1 0'],
+    ['mirrored (a reversed arrow over a letter, 2509.02485v2)', '-1 0 0 1'],
+  ])
+    it(`a sign ${how} before a piece’s level letters: both are the piece’s, and hidden with it`, async () => {
+      const r = await made(`BT /F1 10 Tf ${m} 130 700 Tm (X) Tj 1 0 0 1 132 698 Tm (W) Tj ET `, { closed: true })
+      expect(r.ink).toHaveLength(1)
+      expect(r.ink[0]).not.toBeNull()
+      expect(r).toMatchObject({ page: { ok: true }, hidden: true, lostGroups: [] })
+    })
 })
 
 describe('a piece’s painted ink is as tall as its glyphs’ own', () => {
-  // (a "!" turned over and raised over a word, 2608.17790v1's Koszul dual: its box its face's band, the feet of the line above in it)
-  const sign = {
-    ...{ u: '!', code: 33, base: 'CMR7', n: 0, k: 0, at: 0, box: 0, ox: 104, oy: 210, ex: 101, ey: 210, ux: -1, uy: 0 },
-    ...{ size: 10, ascent: 0.7, descent: -0.9, form: false, up: 0.7, down: 0 },
+  const { OPS } = pdfjs
+  const near = (got: ArrayLike<number>, want: number[]) =>
+    expect(Array.from(got, (v) => Math.round(v * 1e4) / 1e4)).toEqual(want)
+  /** a page of one "n" of size 10, its outline 0.05 to 0.45 across and 0 to `up` up, its face's band 0.9 up and 0.4 down */
+  const inkOf = (ops: [number, unknown][], up = 0.6) => {
+    const font = { loadedName: 'f', name: 'F', ascent: 0.9, descent: -0.4, fontMatrix: [0.001, 0, 0, 0.001, 0, 0] }
+    const path = { path: new Float32Array([0, 0.05, 0, 1, 0.45, 0, 1, 0.45, up, 4]) }
+    const objs = { has: () => true, get: (id: string) => (id.includes('_path_') ? path : font) }
+    const list = { fnArray: ops.map((x) => x[0]), argsArray: ops.map((x) => x[1]) }
+    return pageInk(OPS as never, list as never, objs as never, { rotate: 0, indices: true, turned: true })
   }
-  const near = (got: number[], want: number[]) => expect(got.map((v) => Math.round(v * 1e4) / 1e4)).toEqual(want)
-  it('a glyph set turned: its outline up and down, not its face’s band', () => {
-    near(inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [sign] }, 0), [101, 203, 104, 210])
-  })
-  it('what a clip left of the band bounds it; a glyph read without its outline, a path and an image keep their boxes', () => {
-    near(inkBoxOf({ boxes: [101, 205, 104, 219], kinds: [-4], turned: [sign] }, 0), [101, 205, 104, 210])
-    const { up: _, down: __, ...bare } = sign
-    near(inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [bare] }, 0), [101, 203, 104, 219])
-    near(inkBoxOf({ boxes: [0, 0, 1, 1, 5, 5, 9, 9], kinds: [-4, 3], turned: [sign] }, 1), [5, 5, 9, 9])
-  })
-  it('an outline past its face’s band is held whole', () => {
-    near(
-      inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [{ ...sign, up: 0.9 }] }, 0),
-      [101, 201, 104, 210],
+  const n = [[{ unicode: 'n', fontChar: 'n', width: 500 }]]
+  const set = (m: number[], before: [number, unknown][] = [], up?: number) => {
+    const ink = inkOf(
+      [
+        ...before,
+        [OPS.transform!, m],
+        [OPS.beginText!, null],
+        [OPS.setFont!, ['f', 10]],
+        [OPS.showText!, n],
+        [OPS.endText!, null],
+      ],
+      up,
     )
+    expect([...(ink.paths ?? [])]).toEqual([-4])
+    return inkBoxOf(ink, 0)
+  }
+  // (2608.17790v1's Koszul dual, a "!" turned over and raised over a word: its box its face's band, the feet of the line above in it)
+  it('a glyph set turned or mirrored: its advance across, its outline up and down, not its face’s band', () => {
+    near(set([-1, 0, 0, -1, 104, 210]), [99, 204, 104, 210])
+    near(set([-1, 0, 0, 1, 104, 210]), [99, 210, 104, 216])
+  })
+  it('no more of it than its clip shows, and an outline past its face’s band whole', () => {
+    const clip: [number, unknown][] = [
+      [OPS.clip!, null],
+      [OPS.constructPath!, [OPS.endPath, [null], new Float32Array([90, 206, 110, 230])]],
+    ]
+    near(set([-1, 0, 0, -1, 104, 210], clip), [99, 206, 104, 210])
+    near(set([-1, 0, 0, -1, 104, 210], [], 1.2), [99, 198, 104, 210])
+  })
+  it('a path, an image, a glyph read without its own ink: their boxes', () => {
+    expect(inkBoxOf({ boxes: [0, 0, 1, 1, 5, 5, 9, 9] }, 1)).toEqual([5, 5, 9, 9])
   })
   it('a word filled by a shading: its glyphs’ outlines, not their face’s band', () => {
-    const { OPS } = pdfjs
-    const font = { loadedName: 'f', name: 'F', ascent: 0.9, descent: -0.4, fontMatrix: [0.001, 0, 0, 0.001, 0, 0] }
-    // (an outline 0.05 to 0.45 across, 0 to 0.6 up)
-    const path = { path: new Float32Array([0, 0.05, 0, 1, 0.45, 0, 1, 0.45, 0.6, 4]) }
-    const objs = { has: () => true, get: (id: string) => (id.includes('_path_') ? path : font) }
-    const list = {
-      fnArray: [
-        OPS.beginText,
-        OPS.setFont,
-        OPS.setTextRenderingMode,
-        OPS.moveText,
-        OPS.showText,
-        OPS.endText,
-        OPS.shadingFill,
-      ],
-      argsArray: [null, ['f', 10], [7], [100, 200], [[{ unicode: 'n', fontChar: 'n', width: 500 }]], null, ['s']],
-    }
-    const ink = pageInk(OPS as never, list as never, objs as never, { rotate: 0, indices: true })
+    const ink = inkOf([
+      [OPS.beginText!, null],
+      [OPS.setFont!, ['f', 10]],
+      [OPS.setTextRenderingMode!, [7]],
+      [OPS.moveText!, [100, 200]],
+      [OPS.showText!, n],
+      [OPS.endText!, null],
+      [OPS.shadingFill!, ['s']],
+    ])
     expect([...(ink.paths ?? [])]).toEqual([-6])
-    near([...ink.boxes], [100.5, 200, 104.5, 206])
+    near(ink.boxes, [100, 200, 105, 206])
   })
 })
 

@@ -2,7 +2,8 @@
 // them (the wrap's options: indices, every painted glyph), each with the character code and the font PDF.js read it by, its
 // painted boxes (rules, images) in stream order with their kinds, and the page's points. Made by read.ts from a PDF, or by a
 // test by hand: align, locate and the wrap's plan read nothing else of a PDF.
-import { GLYPH_FILL, type NoReading } from './ink.ts'
+import type { Box4 } from './ink-args.ts'
+import { GLYPH_FILL, type NoReading, type OffLevel } from './ink.ts'
 
 export interface DocGlyph {
   /** its Unicode, as PDF.js reads it */
@@ -100,6 +101,8 @@ export interface DocPage {
   glyphs: DocGlyph[]
   /** the glyphs set turned, in stream order (none where the page was read without `turned`) */
   turned?: DocTurned[]
+  /** the glyphs not set level by their box, turned or mirrored (none where the page was read without `turned`) */
+  offLevel?: ReadonlyMap<number, OffLevel>
   /** every painted box, x0, y0, x1, y1 a box, in stream order */
   boxes: number[]
   /** each box's kind (pageInk's `paths`): a path by its constructPath's index (≥ 0), an image -3, an annotation -1, a
@@ -133,24 +136,7 @@ export const isGround = (kind: number): boolean => kind === -2
  *  set turned, glyphs filled by a shading) */
 export const isPieceInk = (kind: number): boolean =>
   isPath(kind) || isImage(kind) || kind === -4 || glyphFillOf(kind) !== null
-/** a painted box's ink on its page: the box itself, and for a glyph set turned, whose box is its face's band, its own ink up and
- *  down as a level glyph's is read (its `up` and `down`), never past what a clip left of the band. The line above stands in the
- *  band of a turned "!" raised over a word, and a crop as tall as the band holds the feet of its letters */
-export function inkBoxOf(pg: Pick<DocPage, 'boxes' | 'kinds' | 'turned'>, b: number): [number, number, number, number] {
-  const box = pg.boxes.slice(4 * b, 4 * b + 4) as [number, number, number, number]
-  const t = pg.kinds[b] === -4 ? pg.turned?.find((x) => x.box === b) : undefined
-  if (!t || t.up === undefined || t.down === undefined || !(t.up > t.down)) return box
-  const [lo, hi] = [t.down * t.size, t.up * t.size],
-    xs = [t.ox, t.ex].flatMap((x) => [x - t.uy * lo, x - t.uy * hi]),
-    ys = [t.oy, t.ey].flatMap((y) => [y + t.ux * lo, y + t.ux * hi])
-  const own: typeof box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
-  // (an outline past its face's band: the box says nothing of where a clip stands beyond it)
-  if (t.up > t.ascent || t.down < t.descent) return own
-  const cut: typeof box = [
-    Math.max(own[0], box[0]),
-    Math.max(own[1], box[1]),
-    Math.min(own[2], box[2]),
-    Math.min(own[3], box[3]),
-  ]
-  return cut[0] < cut[2] && cut[1] < cut[3] ? cut : box
-}
+/** a painted box's ink on its page: the box itself, and for a glyph not set level, whose box is its face's band, its own. The line
+ *  above stands in the band of a turned "!" raised over a word, and a crop as tall as the band holds the feet of its letters */
+export const inkBoxOf = (pg: Pick<DocPage, 'boxes' | 'offLevel'>, b: number): Box4 =>
+  pg.offLevel?.get(b)?.ink ?? (pg.boxes.slice(4 * b, 4 * b + 4) as Box4)
