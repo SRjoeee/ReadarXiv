@@ -1408,7 +1408,7 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **A translation never waits for it.** The covers are white as the translation is drawn, and take the painting when it is
   there. They take it in their own pixels (`source-atop`), so a cover on white changes in no pixel (none in 1,541 pages). It is begun
   as the answer comes: begun with the ask, on a page whose drawing takes seconds it held up the original's own frame by 750 ms (two visits of six)
-  and the translation by 71. Of 75 glances on a 4G link it was there in the first frame of all, and of the 40 heaviest pages of 1,541 on 36;
+  and the translation by 71. Of 45 glances on a 4G link it was there in the first frame of all, and of the 40 heaviest pages of 1,541 on 36;
   the others had it after 24 ms, 58 ms, 1.6 s and 2.2 s. Where it cannot be painted the covers stay white.
 - **It asks the worker for nothing.** The list is asked for by the flags of the one that is held; by others PDF.js makes a new
   list, its pictures decoded again (30 of 30 pages in two panes, before). The steps left out are known by their places in the list,
