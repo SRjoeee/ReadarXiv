@@ -1472,7 +1472,10 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
-arXiv's page where the layer leaves the page as it is. The code is `packages/reader/src/glance/`; nothing of it runs for a
+arXiv's page where the layer leaves the page as it is. Its text is rendered as the final pages' is (§11.8's fixed probe): one
+answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited and in before its glance is
+drawn, which the layer's code takes as it is. Decided by the layer's code alone, a glance on macOS's Chromium stood at 81-86 % of
+its final page's ink, and darkened where it stood as the layer came. The code is `packages/reader/src/glance/`; nothing of it runs for a
 reader today: no host is built with it on.
 
 - **The switch has three positions**, a build's constant `__AXT_GLANCE__` and the host's `Host.glance` together.

@@ -6,6 +6,8 @@
 // the layer) or where its owner names none. The page's read is a block of one line, its lay a line of text.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
+import { createServed } from '../src/compose/served.ts'
+import { ATTRIBUTE, decidedFor } from '../src/compose/text-rendering.ts'
 import { type GlanceDeps, glance as glanceOf } from '../src/glance/glance.ts'
 import type { Prefs } from '../src/prefs.ts'
 import type { Stack } from '../src/stack/stack.ts'
@@ -184,6 +186,7 @@ const FILE = fileOf('a')
 /** the fades of the test, each ended when the test says */
 let fades: (() => void)[] = []
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
+  root: document.createElement('div'),
   stack: p.stack,
   doc: () => FILE as never,
   ops: {} as never,
@@ -890,6 +893,61 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
     expect(asks).toHaveLength(asked)
+  })
+
+  it('is drawn once the reader’s way of rendering its text is decided, by the one probe, asked while the answer comes: no cover stands in one weight and turns to another when the layer’s code decides (Chromium on macOS: 82 % of the final page’s ink, until the final came)', async () => {
+    const root = document.createElement('div')
+    // (a document that lays the probe out alike under both renderings, its advances fractional: Chromium's on macOS)
+    const made = document.createElementNS.bind(document)
+    const laidOut = vi.spyOn(document, 'createElementNS').mockImplementation(((ns: string, name: string) =>
+      Object.assign(made(ns, name), {
+        getNumberOfChars(this: Element) {
+          return (this.textContent ?? '').length
+        },
+        getStartPositionOfChar: (i: number) => ({ x: i * 4.3, y: 0 }),
+      })) as never)
+    let face = () => {}
+    const held = new Promise<void>((f) => {
+      face = f
+    })
+    const served = createServed({
+      root,
+      fetch: async (u: string) => {
+        if (u === '/static-fonts/index.json')
+          return Response.json({ schema: 1, fonts: '6', faces: { 'cmun-serif-regular': { group: 'cmun-serif' } } })
+        if (u.startsWith('/static-fonts/cmun-serif.json'))
+          return Response.json({
+            schema: 1,
+            group: 'cmun-serif',
+            slices: [[0x20, 0x7e]],
+            faces: { 'cmun-serif-regular': [{ path: 'static-fonts/0000000000000001.woff2' }] },
+          })
+        await held
+        return new Response(new Uint8Array([1]))
+      },
+      platform: {
+        measure: (_f, t) => ({ width: t.length * 50, ascent: 70, descent: 20, right: t.length * 50 }),
+        face: async () => ({ add() {}, remove() {} }),
+      },
+    })
+    try {
+      const p = pane()
+      const g = glance(deps(p, { root, served }))
+      p.show(1, 'left')
+      await vi.waitFor(() => expect(p.judged.length).toBeGreaterThan(0))
+      await settled()
+      expect([p.over(1).length, root.getAttribute(ATTRIBUTE)]).toEqual([0, null])
+      face()
+      await vi.waitFor(() => expect(p.over(1)).toHaveLength(1))
+      expect(root.getAttribute(ATTRIBUTE)).toBe('auto')
+      // (the layer's code has the same answer, probing nothing anew)
+      const probed = vi.spyOn(served.faces, 'probeFace')
+      expect(await decidedFor(root, served.faces)).toBe('auto')
+      expect(probed).not.toHaveBeenCalled()
+      g.dispose()
+    } finally {
+      laidOut.mockRestore()
+    }
   })
 
   it('asks the stack for its covers alone, never for what a slot shows: the pages in view not begun, a page laid, and at its going every page', async () => {

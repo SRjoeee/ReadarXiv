@@ -77,6 +77,7 @@ import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
+import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
 import type { Box } from './glyphs.ts'
@@ -105,6 +106,8 @@ export interface GlanceRefusal {
   status?: number
 }
 export interface GlanceDeps {
+  /** the reader's root, which says how its translations' text is rendered */
+  root: HTMLElement
   /** the right pane's slots */
   stack: Stack
   /** the original, once open */
@@ -468,12 +471,13 @@ async function layPage(
   const faces = (rows: ReadonlyMap<string, Row | null>) =>
     layAhead(lay, part, from(rows), (fs, wanted) => d.served.faces.ready(fs, wanted), live)
   // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for; wanted still
-  // once it is in, since the lay below may wait for the same ones)
+  // once it is in, since the lay below may wait for the same ones), and how the reader's text is drawn, the final pages' too)
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
   void faces(new Map(own))
+  const rendered = decidedFor(d.root, d.served.faces)
   const rows = await got
   note('faces')
-  await faces(rows)
+  await Promise.all([faces(rows), rendered])
   if (!live()) {
     note('nolay.stopped')
     throw LET_GO

@@ -1299,6 +1299,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
       const begin = () => {
         const g = glance({
+          root: document.createElement('div'),
           stack,
           doc: () => pdf as never,
           ops: TITLE_OPS as never,
@@ -1358,6 +1359,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     // (happy-dom lays nothing out: the page the reader is at)
     Object.assign(stack, { main: () => 1 })
     const g = glance({
+      root: document.createElement('div'),
       stack,
       doc: () => pdf as never,
       ops: TITLE_OPS as never,

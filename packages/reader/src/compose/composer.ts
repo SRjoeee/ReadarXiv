@@ -73,7 +73,7 @@ import {
   uprightOf,
 } from './paint.ts'
 import { canvasMeasure, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
-import { ATTRIBUTE, decideOnce, renderingOf } from './text-rendering.ts'
+import { ATTRIBUTE, decidedFor, decideOnce, renderingOf } from './text-rendering.ts'
 
 /** a page view's box rounding as PDF.js set it on the page box it drew (--scale-round-x, -y; where it set none, its sheet's
  *  1 px): the crops' canvas is floored to it, as that box is (paint.ts cropGrid) */
@@ -415,7 +415,9 @@ export function createComposer(o: ComposerOptions): Composer {
    *  made (so that no page is laid out under one rendering and then restyled, and every page is drawn under the same one) */
   let rendering: Promise<unknown> | null = null
   const renderingOnce = () =>
-    (rendering ??= o.root ? decideOnce(o.root, faces, () => !disposed).catch(() => null) : Promise.resolve(null))
+    (rendering ??= o.root
+      ? (GLANCE ? decidedFor(o.root, faces) : decideOnce(o.root, faces, () => !disposed)).catch(() => null)
+      : Promise.resolve(null))
 
   // ---------------------------------------------------------------- the rows a lay reads: a unit of a kind the toggles hide
   // reads as no translation (it stays the original's), whatever was translated
@@ -1468,7 +1470,8 @@ export function createComposer(o: ComposerOptions): Composer {
       if (holding) clock.clear(holding.timer)
       for (const P of recs.values()) clock.clear(P.clock)
       marks.dispose()
-      o.root?.removeAttribute(ATTRIBUTE)
+      // (with a glance, the reader's to take off as it closes: a glance may stand after the layer's code)
+      if (!GLANCE) o.root?.removeAttribute(ATTRIBUTE)
       o.settle?.(null)
       commits.clear()
       pages.clear()

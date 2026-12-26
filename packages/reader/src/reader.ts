@@ -622,6 +622,7 @@ export function openReader(
         const p = panes
         T.warmTypeset(sv, target)
         glance = G.glance({
+          root,
           stack: p.right,
           doc: () => p.doc,
           ops: k.lib.OPS,
@@ -2004,6 +2005,7 @@ export function openReader(
         for (const [el, kept] of had) for (const c of [...el.children]) if (!kept.has(c)) c.remove()
         root.classList.remove('axt-reader')
         for (const a of ['data-axt-pdf-mode', 'data-axt-narrow', 'data-axt-swapped']) root.removeAttribute(a)
+        if (GLANCE) root.removeAttribute('data-axt-layer-text')
         for (const k of BAND_VARS) root.style.removeProperty(k)
       })
       listeners.clear()

@@ -19,7 +19,7 @@ import type { Groups } from '../src/compose/groups.ts'
 import type { Lay, Laid, Page, Rows } from '../src/compose/page.ts'
 import { cropsAway, detailBoxOf, holeOf } from '../src/compose/paint.ts'
 import { createServed, type Served } from '../src/compose/served.ts'
-import { PROBE_TEXT } from '../src/compose/text-rendering.ts'
+import { ATTRIBUTE, decidedFor, PROBE_TEXT } from '../src/compose/text-rendering.ts'
 import { BACKOFF_MS } from '../src/session/machine.ts'
 import type { Kit } from '../src/pdfjs/kit.ts'
 import type { Clock } from '../src/stack/clock.ts'
@@ -647,6 +647,20 @@ describe("the overlay's text rendering, decided once a reader (text-rendering.ts
     await settle()
     expect(w.faces.probes).toEqual([PROBE_TEXT])
     w.composer.dispose()
+  })
+
+  it('is the answer a glance had in the same faces before it: probed no second time, and left on the root as the code goes, the glance drawn by it standing still', async () => {
+    const root = document.createElement('div')
+    const w = world({ root })
+    await decidedFor(root, w.faces)
+    expect(w.faces.probes).toEqual([PROBE_TEXT])
+    root.setAttribute(ATTRIBUTE, 'auto')
+    w.stack.setNear([1])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    expect(w.faces.probes).toEqual([PROBE_TEXT])
+    w.composer.dispose()
+    expect(root.getAttribute(ATTRIBUTE)).toBe('auto')
   })
 })
 
