@@ -1439,11 +1439,14 @@ before, 61 since, 19 not parted of 1,104. A heading's size is told against the p
 
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
-bibliography is not asked for by default, whether its name is on the page or not (`listed`); nor are the first page's notes; a line alone at the
+bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
+among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). Nor are the
+first page's notes of its authors' addresses; its other notes are, as on the final page. A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
 never asked for. In doubt a block stays English, which nothing takes back. Measured on the final pages of 524 papers (683 pages), by
-their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 3,516 since;
-a listing's 1,160, 10 since; prose left English for it, 0.08 %. On 47 other papers, which the rule was not made on: 502,863 and 14,393, prose 0.2 %. Known: with
+their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
+a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
+0.03 %. Known: with
 the tables' or the figures' toggle off, half of their text is told (a table's long sentences read as prose); a listing set in the text's own face
 (an algorithm) is still asked for.
 

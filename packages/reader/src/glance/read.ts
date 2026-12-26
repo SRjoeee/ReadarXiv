@@ -383,21 +383,46 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | 
   ]
 }
 
-/** a text's citations by name and year, in brackets: a bibliography has none */
-const CITED = /\([^()\d]*\p{L}[^()]*\b(1[89]|20)\d\d[a-z]?[^()]*\)/gu
-/** whether each block is of a bibliography, which may begin on another page. An entry has a year, and a stop, a comma or a digit
- *  to every 14 characters (the median entry one to six, a paragraph one to 38); one may be cut in pieces that have not, or stand
- *  in a paragraph. So: a block is where more than four tenths of those from two up to two down are entries, itself among them, and
- *  no fewer than two */
+/** what a note of the first page has that gives its authors' addresses, which the final page leaves; not one that says they
+ *  wrote it in equal parts, nor whose copy it is */
+const ADDRESS =
+  /@|\b(Universit|Institut|Departe?ment|Laborator|School of|College|Facult|Academy|affiliated)|\b(is|are) with\b/
+/** a text's citations by name and year, both in brackets or the year alone, after its name: a bibliography has none */
+const CITED =
+  /\([^()\d]*\p{L}[^()]*\b(1[89]|20)\d\d[a-z]?[^()]*\)|(\p{L}{2}|\bal\.),?\s\((1[89]|20)\d\d[a-z]?[^()]*\)/gu
+/** whether each block is of a bibliography, which may begin on another page. Where the page has its name, it is what stands under
+ *  the name to the next heading. Where it has none, it is told by its entries. An entry has a year, and a stop, a comma or a
+ *  digit to every 17 characters (the median entry one to six, a paragraph one to 38); one may be cut in pieces that have not.
+ *  So: a block is where more than four tenths of those from three up to three down are entries of its size, itself among them,
+ *  and no fewer than two; a piece, where an entry is on both its sides. A heading parts one side from the other, and the page's
+ *  head and foot are no block of either */
 function listed(blocks: Block[]): boolean[] {
-  const entry = blocks.map((b) => {
-    const t = textOf(b.lines).replace(CITED, '')
-    return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.07 * t.length
+  const entry = blocks.map(({ lines }) => {
+    const t = textOf(lines).replace(CITED, '')
+    return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.06 * t.length
   })
-  return entry.map((_, i) => {
-    const near = entry.slice(Math.max(0, i - 2), i + 3)
-    return near.filter(Boolean).length > Math.max(1, 0.4 * near.length)
+  const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
+  blocks.forEach((b, i) => {
+    if (b.of.includes('inkheads')) return
+    // (a short entry has a heading's number)
+    if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
+    else if (b.unit.kind === 'heading' && !entry[i]) parts.push({ named: false, at: [] })
+    else parts.at(-1)?.at.push(i)
   })
+  const under = parts.filter((p) => p.named && p.at.some((i) => entry[i]))
+  const is = new Set(under.flatMap((p) => p.at))
+  const size = (i: number) => (blocks[i] as Block).lines[0]?.size ?? 0
+  if (!under.length)
+    for (const { at } of parts)
+      at.forEach((i, k) => {
+        const [over, below] = [at.slice(Math.max(0, k - 3), k), at.slice(k + 1, k + 4)]
+        const like = (side: number[]) =>
+          side.filter((j) => entry[j] && Math.abs(size(j) - size(i)) < 0.05 * size(i)).length
+        const n = like([...over, i, ...below])
+        const among = entry[i] || [over, below].every((side) => !side.length || like(side))
+        if (among && n > Math.max(1, 0.4 * (over.length + 1 + below.length))) is.add(i)
+      })
+  return blocks.map((_, i) => is.has(i))
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
@@ -489,7 +514,8 @@ export function blocksOfPage(
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
     const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
     const of = end ? ['inkheads'] : []
-    if (n === 1 && small && at < 0.35 * Math.max(...bases)) of.push('author')
+    if (n === 1 && small && at < 0.35 * Math.max(...bases) && ADDRESS.test(text) && !CAPTION.test(text.trim()))
+      of.push('author')
     if (b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'

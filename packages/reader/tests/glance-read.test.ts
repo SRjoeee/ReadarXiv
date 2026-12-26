@@ -942,6 +942,49 @@ describe('a block’s class', () => {
     )
   })
 
+  it('is a bibliography’s for all that stands under its name, to the next heading: an entry of full names, with few marks, too; and for nothing over the name', async () => {
+    const full = (base: number): Item[] => [
+      ['Ada Reader, Benjamin Writer, Charlotte Printer and David Binder. A', 72, base, 10],
+      ['title of a paper with no mark in it. In a book, 2024', 82, base - 12, 10],
+    ]
+    const cites = 'It was read by them all in 2019, 2020, 2021, 2022; 1, 2, 3, 4, 5, 6 and 7 of it: so'
+    const got = await classes([
+      ...para(PROSE, 740),
+      ...para(cites, 670),
+      ['References', 72, 600, 12, 'CMBX12'],
+      ...[580, 550, 520, 490].flatMap(full),
+      ['A Proofs of it all', 72, 450, 12, 'CMBX12'],
+      ...para(PROSE, 430),
+      ...para(PROSE, 360),
+    ])
+    expect(got.map(([, of]) => of.includes('reference'))).toEqual([
+      ...[false, false, false],
+      ...[true, true, true, true],
+      ...[false, false, false],
+    ])
+    // (the name in a list of contents is over no entry)
+    const none = await classes([['References', 72, 600, 12, 'CMBX12'], ...para(PROSE, 580), ...para(PROSE, 500)])
+    expect(none.flatMap(([, of]) => of)).not.toContain('reference')
+  })
+
+  it('is no bibliography’s for what stands beside one: the page’s head with its year, what a heading parts from it, a paragraph set at another size', async () => {
+    const list = [1, 2, 3, 4].flatMap((n) => entry(n, 560 - 30 * n))
+    const large = para(PROSE, 595).map(([t, x, y]): Item => [t, x, y, 12])
+    const of = async (items: Item[]) => (await classes(items)).map(([, k]) => k.includes('reference'))
+    expect(await of([wide('Published as a paper of 2026, no. 12', 760), ...large, ...list])).toEqual([
+      ...[false, false],
+      ...[true, true, true, true],
+    ])
+    expect(await of([...para(PROSE, 700), ['B Another part of it', 72, 560, 12, 'CMBX12'], ...list])).toEqual([
+      ...[false, false],
+      ...[true, true, true, true],
+    ])
+    // (a citation whose year alone is in brackets)
+    const said = 'By Reader (2007), 3.7.1, and Writer et al. (2023), 2.3, it is so; as in 1, 2, 3, 4 and 5'
+    const prose = [700, 630, 560].flatMap((y) => para(said, y))
+    expect((await classes(prose)).flatMap(([, of]) => of)).not.toContain('reference')
+  })
+
   it('is the page’s head or foot for a line alone at either end, a note’s on the first page, a table’s or a figure’s where it is narrow or small and no caption', async () => {
     const got = await classes([
       wide('A running head of the paper', 760),
@@ -967,6 +1010,19 @@ describe('a block’s class', () => {
       1,
     )
     expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
+    // (a note that gives no name's address is the page's, a caption the figure's)
+    const said = await classes(
+      [
+        ...para(PROSE, 640),
+        ...para(PROSE, 570),
+        ['Both of them wrote the half of it', 72, 200, 8, 'CMR8', 300],
+        ['Figure 1: the page as it is read', 72, 150, 8, 'CMR8', 300],
+        ['Mail to reader@press.org as a rule', 72, 90, 8, 'CMR8', 300],
+        wide('A foot of the page', 60),
+      ],
+      1,
+    )
+    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, false, true, false])
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {
