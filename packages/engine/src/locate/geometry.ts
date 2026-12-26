@@ -702,6 +702,9 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // hand-made list, `\noindent\textbullet\ The …`, read "• •")
       else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(`${mem.unit}|${id}`))
         el.keep = 1
+      // (a symbol the instrument states sets nothing of its own (`empty`): TeX let no mark stand between a macro and the sign
+      // after it, and the macro's ink, read to the text after it, holds the sign: 2509.03767v1's `\Ri$\sim$3.9`, its ∼ drawn twice)
+      else if (!ink.length && stated === 'symbol' && emptyPiece.has(`${mem.unit}|${id}`)) el.text = ''
       mem.elements.push([id, el])
     }
     // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'

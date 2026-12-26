@@ -282,6 +282,7 @@ function frameElements(w: Work, mem: Member, p: number, ux: number, uy: number, 
       if (emptyPiece.has(key)) el.text = ''
       else if (outsidePiece.has(key)) el.keep = 1
     } else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(key)) el.keep = 1
+    else if (!ink.length && stated === 'symbol' && emptyPiece.has(key)) el.text = ''
     mem.elements.push([id, el])
   }
 }

@@ -646,6 +646,9 @@ export const AUTHOR_KINDS = new Set(['author', 'affiliation'])
  *  as its ink, no symbol's drawing (2610.10069v1 p20's `$\vs^*$`, read as "*" on the baseline, its bold s lost) */
 export function classed(el: El, c: PieceClass | undefined, asInk = false): El {
   if (!c) return el
+  // (a symbol TeX set nothing of its own for, El.text '': its sign is in the ink of the piece before it, or there is none; to
+  // draw it from its source would set it twice)
+  if (c.cls === 'symbol' && !el.ink.length && el.text === '') return { ink: el.ink, kind: 'zero' }
   const out: El = { ...el, kind: asInk && c.cls === 'symbol' ? 'other' : c.cls }
   if (c.unknown) out.unknown = 1
   // (the source's copy text, but where locate states the page's: a URL's, its glyphs' text, which its break points count in)
