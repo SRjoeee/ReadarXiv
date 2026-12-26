@@ -441,6 +441,34 @@ describe('a block’s unit', () => {
         expect(formulas(await blockOf(`We take the ${word} `, ['x', MATH], ' as it is given.')), word).toEqual(['x'])
     })
 
+    it('holds the letter its script is of, set in the text’s own face, a little off it too: A₃ₙ, a_i, S₈', async () => {
+      for (const letter of ['A', 'a', 'I', 'S'])
+        expect(formulas(await blockOf(`We take ${letter}`, ['8', MATH, 7, -2], ' as it is given.')), letter).toEqual([
+          `${letter}8`,
+        ])
+      expect(formulas(await blockOf('We take S', ['8', MATH, 7, -2, -2], ' as it is given to us.'))).toEqual(['S 8'])
+      // (a mark raised before a word that is one letter, a footnote's; and that word before a sign)
+      expect(formulas(await blockOf('We take ', ['1', MATH, 7, 4], 'A detailed account of what it is.'))).toEqual(['1'])
+      expect(formulas(await blockOf('It is a ', ['∼', MATH], '60 of what was given.'))).toEqual(['∼60'])
+    })
+
+    it('goes on past a sign to all that is no word: digits, a letter, a bracket; the sign before a word is the sentence’s', async () => {
+      expect(formulas(await blockOf('We take ', ['x', MATH], ' = 1/2/3 of what was given.'))).toEqual(['x = 1/2/3'])
+      expect(formulas(await blockOf('A map ', ['f', MATH], ' : ', ['X → Y', MATH], ' is given to us.'))).toEqual([
+        'f : X → Y',
+      ])
+      const b = await blockOf('We take ', ['x', MATH], ' = const as it is given to us here.')
+      expect(b?.unit.content.slice(0, 3).map((c) => ('s' in c ? c.s.slice(0, 9) : c.t))).toEqual([
+        'We take ',
+        'el',
+        ' = const ',
+      ])
+      // (a sign that is a formula's own, off the word before it; one that says no part follows)
+      expect(formulas(await blockOf('A gap of +', ['x', MATH], ' is what was given to us.'))).toEqual(['+x'])
+      expect(formulas(await blockOf('An angle of ', ['30◦', MATH], ' is what was given.'))).toEqual(['30◦'])
+      expect(formulas(await blockOf('It goes to ', ['∆', MATH], ' [18] as it was given.'))).toEqual(['∆'])
+    })
+
     it('holds a sign or a letter of mathematics set in the text’s own face; a keyboard’s sign alone is the text’s', async () => {
       expect(formulas(await blockOf('We take the angle θ as it is given to us.'))).toEqual(['θ'])
       expect(formulas(await blockOf('We take the value 2 ∈ N as it is given to us.'))).toEqual(['2 ∈ N'])

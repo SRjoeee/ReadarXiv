@@ -160,24 +160,16 @@ const CAPTION = /^(fig(ure)?|table|algorithm)\s*\.?\s*\d/i
 const STOP = new Set(
   'the of a an in for with to is are we this that on by from as be which our it can has have'.split(' '),
 )
-// ---- a formula, whole. PDF.js tells a formula by its faces, and a formula's digits, brackets, signs and upright names are
+// ---- a formula, whole. A page tells a formula by its faces, and a formula's digits, brackets, signs and upright names are
 // often set in the text's own: what is left of it among the words is translated with them, and the rest moves away from it (a
-// reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes what beside it is its own, and a
-// block with one that is still not whole stays the original's
-/** the signs that stand between two parts of a formula, and those that may open one (−1, √x, ≥ 4) */
-const JOINING = '=·/∈←↔⇒⊂⊆∪∩≈≃≅≡≺≻∝∘⊗⊕:×'
-const OPENING = '+<>≤≥≪≫≲≳→±∓−∑∫∏√∇∂∼~'
-/** a formula with a sign at either end, whose other part may be beside it; and one that is cut there for certain */
-const SIGNED = new RegExp(`^[${JOINING}${OPENING}]|[${JOINING}${OPENING}]$`, 'u')
-const CUT = new RegExp(`^[${JOINING}]|[${JOINING}${OPENING}]$`, 'u')
-/** a sign or a letter of mathematics no text face sets, a bar or a dot set apart from its letter: a formula's wherever it is */
+// reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes all that stands at it but a word
+// of prose and a stop, and a block with one that is still not whole stays the original's
+/** a function's name; a word of prose, any other; a sign, which stands between two parts of a formula; a letter or a sign no
+ *  text face sets, a formula's wherever it is */
+const NAME = /^(ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
+const WORD = /^\p{L}[\p{L}\p{M}'’-]/u
+const MARK = /^([^\P{Sm}|~∥∞∗⋆⊤⊥∅∇∂∆↑↓]|[·*/])$/u
 const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙\p{Co}]/u
-/** a formula goes on through what stands between two of its parts: digits, operators, brackets, blanks */
-const BETWEEN = /^[\s0-9()[\]=+\-−,.<>|/^_]*$/
-/** an upright name of a formula's: a function's, or one letter that is no word */
-const NAME =
-  /^([b-zB-HJ-Z]|ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
-const WORD = /^\p{L}{2}/u
 /** a name's letter after its accent, which a text face sets apart (Poincar´e, Mu˜noz): one letter alone under a hat or a tilde
  *  is a formula's */
 const ACCENTED = /^([´`¨ˇ˝¸˛˘˚]|[ˆ˜¯˙]\p{L})\p{L}/u
@@ -188,29 +180,39 @@ function lone(t: string): string {
   const less = t.replace(/[^()[\]{}]|[([{][)\]}]/g, '')
   return less === t ? t : lone(less)
 }
-const whole = (src: string) => !lone(src) && (src.length === 1 || !CUT.test(src) || /\d[×+]$/.test(src))
+const whole = (src: string) =>
+  !lone(src) && (src.length === 1 || !(MARK.test(src.slice(-1)) || /^[=×·/∈→]/.test(src)) || /\d[×+]$/.test(src))
 /** whether run r is set back over the run before it: a letter under its hat, the lower of two indices, a fraction's lower level */
 const setBack = (p: Run, r: Run) =>
   p.x1 - r.x0 > 0.25 * r.size && /[\p{L}\d(]/u.test(r.s) && !ACCENTED.test(p.s.slice(-1) + r.s)
-/** the formula run i of a line is of, by its first run and its last: it goes on to the next run
- *  of mathematics through what may stand between, then takes the run at either side while that is its own */
+/** the formula run i of a line is of, by its first run and its last: it goes on to the next run of mathematics where no letter
+ *  stands between, then takes the run at either side while that is its own */
 function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
   let [from, to] = [i, i]
-  const touch = (p?: Run, q?: Run) => p && q && q.x0 - p.x1 < 0.12 * size
+  const small = (r: Run) => r.size < 0.8 * size
+  const word = (r?: Run) => r !== undefined && !r.math && WORD.test(r.s) && !NAME.test(r.s)
   for (;;) {
     const src = join(runs.slice(from, to + 1)).trim()
     const far = runs.findIndex((r, j) => j > to && r.math)
-    const next = runs.findIndex((r, j) => j > to && inked(r))
-    const prev = runs.findLastIndex((r, j) => j < from && inked(r))
-    const [p, q] = [runs[prev], runs[next]]
-    // (a sign; what closes its bracket; a digit, a bracket or a name that touches it or stands at its sign; a function's name)
-    const own = (r: Run, bracket: RegExp, part: RegExp, near?: boolean) =>
-      /^[=<>+]$/.test(r.s) ||
-      (bracket.test(lone(src)) && !WORD.test(r.s)) ||
-      ((near || SIGNED.test(src) || WORD.test(r.s)) && (part.test(r.s) || NAME.test(r.s)))
-    if (far > 0 && far - to <= 6 && BETWEEN.test(join(runs.slice(to + 1, far)))) to = far
-    else if (q && own(q, /[([{]$/, /^[\d([{|]/, touch(runs[to], q))) to = next
-    else if (p && own(p, /^[)\]}]/, /^[\d)\]]/, touch(p, runs[from]))) from = prev
+    const after = runs.slice(to + 1).filter(inked)
+    const before = runs.slice(0, from).filter(inked).reverse()
+    // (a function's name; what closes its bracket; a sign, and what is past one, but no word; what touches it; its script, or its script's letter)
+    const own = ([r, past]: Run[], e: Run, closes: RegExp, at: RegExp) => {
+      if (!r || word(r)) return false
+      const gap = (p: Run, q: Run) => (Math.max(p.x0, q.x0) - Math.min(p.x1, q.x1)) / size
+      const near = gap(r, e) < 0.12
+      if (NAME.test(r.s) || closes.test(lone(src))) return true
+      if (MARK.test(r.s)) return !past || !word(past) || (near && gap(r, past) > 0.12)
+      if (!at.test(r.s)) return false
+      // (a script is of the letter before it, a little off it too; a, A and I alone past a sign or a raised mark are words)
+      const [left, right] = r.x0 < e.x0 ? [r, e] : [e, r]
+      if (/^[aAI]$/.test(r.s) && (r === left ? !near && !small(e) : small(e))) return false
+      return near || MARK.test(e.s) || (gap(r, e) < 0.25 && small(right) && !small(left))
+    }
+    const [s, e] = [runs[from] as Run, runs[to] as Run]
+    if (far > 0 && far - to <= 6 && !/\p{L}/u.test(join(runs.slice(to + 1, far)))) to = far
+    else if (own(after, e, /[([{]$/, /^[\p{L}\d([{|]/u)) to = runs.indexOf(after[0] as Run)
+    else if (own(before, s, /^[)\]}]/, /^[\p{L}\d)\]|]/u)) from = runs.indexOf(before[0] as Run)
     else return [from, to]
   }
 }
