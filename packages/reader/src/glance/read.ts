@@ -159,10 +159,10 @@ const boldOf = (l: L) => {
   const text = l.runs.filter((r) => !r.math)
   return count(text.filter((r) => r.bold)) > 0.6 * count(text)
 }
-/** a display's number, alone on its line: no paragraph's first line */
-const EQUATION_NUMBER = /^\s*\(\d+[a-z]?\)\s*$/
+/** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
+const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
 /** blocks: lines that follow one another on the page, each under the one before it at a pitch near their size, of one size
- *  and weight, over half the narrower's width */
+ *  and weight, over half the narrower's width. A line with no word of prose begins none, and is one's on its left edge alone */
 function blocksOf(lines: L[]): L[][] {
   const blocks: L[][] = []
   for (const l of lines) {
@@ -176,7 +176,8 @@ function blocksOf(lines: L[]): L[][] {
       pitch < 1.55 * Math.max(l.size, last.size) &&
       Math.abs(last.size - l.size) < 0.13 * l.size &&
       boldOf(last) === boldOf(l) &&
-      !EQUATION_NUMBER.test(textOf([last])) &&
+      worded(b[0] as L) &&
+      (worded(l) || !l.runs.some((r) => r.math) || Math.abs(l.x0 - last.x0) < 0.3 * l.size) &&
       Math.min(last.x1, l.x1) - Math.max(last.x0, l.x0) > 0.5 * Math.min(last.x1 - last.x0, l.x1 - l.x0)
     )
       b.push(l)
@@ -467,9 +468,7 @@ export async function blocksOfPage(
         if (s) content.push({ t: 'text', s })
         s = ''
         const ink = inkOf(n, l, i, last, glyphs)
-        // (a line that is one sign, a display's sum or bracket, has no baseline to tell where that sign hangs)
-        const alone = !l.runs.some((r, j) => inked(r) && (j < i || j > last))
-        boxed &&= ink !== undefined && !(alone && (/[\p{Cc}\p{Co}]/u.test(src) || count(l.runs) < 2))
+        boxed &&= ink !== undefined
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
         els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])

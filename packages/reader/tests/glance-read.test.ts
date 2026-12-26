@@ -218,6 +218,48 @@ describe('a heading by its weight alone', () => {
   })
 })
 
+// Which lines are one paragraph's (read.ts blocksOf). Each line is stated by its two ends and its baseline, as the page has it.
+describe('a paragraph', () => {
+  type Line = [s: string, x0: number, x1: number, base: number, face?: string, size?: number]
+  /** the first words of every line of each block that is drawn, on a later page */
+  const parts = async (...lines: Line[]) => {
+    const items = lines.map(([s, x0, x1, base, face = 'CMR10', size = 10]): Item => [s, x0, base, size, face, x1 - x0])
+    const { blocks } = await read(items, 2)
+    return blocks.map((b) => b.lines.map((l) => l.runs.map((r) => r.s).join('')))
+  }
+  const [A, B, C] = [
+    'Previous studies have looked at how',
+    'natural language is used to ask a',
+    'system for what it holds, and these',
+  ] as const
+
+  it('has no line of a display, nor its number, nor a piece of one: what stands off its left edge with no word of prose; the text on either side is a paragraph of its own', async () => {
+    for (const [piece, x0, x1, face] of [
+      ['Zt', 200, 214, 'CMEX10'],
+      ['P', 200, 210, 'CMEX10'],
+      ['\uf8f1\uf8f2', 200, 210, 'CMEX10'],
+      ['µ = d + 1.', 160, 220, 'CMMI10'],
+    ] as const)
+      expect(await parts([A, 72, 300, 600], [piece, x0, x1, 587, face], [B, 72, 300, 574]), piece).toEqual([[A], [B]])
+    expect(
+      await parts(
+        [A, 72, 300, 600],
+        ['x = 0', 90, 120, 588, 'CMMI10'],
+        ['(A38)', 270, 300, 587],
+        [B, 72, 300, 574],
+        [C, 72, 300, 562],
+      ),
+    ).toEqual([[A], [B, C]])
+  })
+
+  it('has a line that is all formula, or a year, where that stands on its left edge', async () => {
+    const formula: Line = ['ξ = 0.', 72, 100, 576, 'CMMI10']
+    expect(await parts([A, 72, 300, 600], [B, 72, 300, 588], formula)).toEqual([[A, B, 'ξ = 0.']])
+    const year: Line = ['102 (2007).', 90, 140, 588]
+    expect(await parts([A, 72, 300, 600], year)).toEqual([[A, '102 (2007).']])
+  })
+})
+
 // What a block's unit is (read.ts blocksOfPage): its words in the page's order, each formula an element where it stands,
 // with the ink the glance cuts from the page for it. The unit's id is of its kind and content, which is what the host is
 // asked for and what an answer is kept by.
@@ -234,7 +276,7 @@ describe('a block’s unit', () => {
     const b = await unitOf([
       ['We take the value ', 72, 600, 10],
       ['x', 162, 600, 10, 'CMMI10'],
-      [' as given, and write no more of it here.', 167, 600, 10],
+      [' as given, and write no more of it here.', 167, 600, 10, 'CMR10', 295],
     ])
     expect(b?.unit.kind).toBe('para')
     expect(b?.unit.content).toEqual([
@@ -509,7 +551,7 @@ describe('a block’s unit', () => {
       expect(blocks[0]?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(72 + 6 * 5 - 0.8)
     })
 
-    it('stays the original’s where a sign alone hangs from its line, or is said as a blank', async () => {
+    it('stays the original’s where a sign that hangs from its line is said as a blank', async () => {
       const block = async (line: Item[]) => {
         const { blocks } = await read([...para(PROSE, 700), ...line, ...para(PROSE, 588)], 2)
         return blocks.some((b) => b.lines.some((l) => l.runs.some((r) => r.s.startsWith('We may'))))
@@ -520,15 +562,6 @@ describe('a block’s unit', () => {
       ]
       expect(await block([words, ['P', 215, 600, 10, 'CMEX10'], rest])).toBe(true)
       expect(await block([words, ['\r', 215, 608, 10, 'CMEX10'], rest])).toBe(false)
-      const alone = async (sign: string) => {
-        const { blocks } = await read(
-          [words, [sign, 72, 588, 10, 'CMEX10'], ['which is given to us here', 72, 576, 10]],
-          2,
-        )
-        return blocks.some((b) => b.lines.some((l) => l.base === 588))
-      }
-      expect(await alone('P')).toBe(false)
-      expect(await alone('\uf8f1\uf8f2')).toBe(false)
     })
 
     it('stays the original’s where the page’s glyphs are not found: one that stands otherwise than its text, or none', async () => {
@@ -596,7 +629,7 @@ describe('a block’s unit', () => {
     const b = await unitOf(
       [['The page is read again after its trans-', 72, 600, 10]],
       [
-        ['lation has come back, and its lines', 72, 588, 10],
+        ['lation has come back, and its lines', 72, 588, 10, 'CMR10', 195],
         ['are set once more.', 72, 576, 10],
       ],
     )
