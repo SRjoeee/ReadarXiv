@@ -36,10 +36,10 @@ const blank = () => {
   return context as CanvasRenderingContext2D
 }
 
-// (the ink the browser measures is no part of this: none)
+// (how far the ink the browser measures goes is no part of this: a letter has some, a blank none)
 beforeAll(() => {
-  const none = { actualBoundingBoxLeft: 0, actualBoundingBoxRight: 0, actualBoundingBoxAscent: 0, actualBoundingBoxDescent: 0 }
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => none } as never)
+  const box = (to: number) => ({ actualBoundingBoxLeft: 0, actualBoundingBoxRight: to, actualBoundingBoxAscent: to, actualBoundingBoxDescent: 0 })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: (said: string) => box(said.trim() ? 50 : 0) } as never)
 })
 
 it.each([
