@@ -432,6 +432,15 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case ', ['x', MATH], ' = 3 of what was given.'))).toEqual(['x = 3'])
     })
 
+    it('holds the number after its comma, a blank between them or not, and the number after a sign a symbol font says by no character; a word after the comma is the sentence’s', async () => {
+      const interval = blockOf('It is bounded to [', ['−', MATH], '1', [',', MATH], ' 1] as it is given to us.')
+      expect(formulas(await interval)).toEqual(['−1, 1'])
+      expect(formulas(await blockOf('We take ', ['n = 2,', MATH], ' 3 as they are given to us.'))).toEqual(['n = 2, 3'])
+      expect(formulas(await blockOf('We take ', ['x,', MATH], ' a value that is given to us.'))).toEqual(['x,'])
+      const less = blockOf('The elements with 0 < ', ['\uf061', MATH], ' ', ['\uf03c', MATH], ' 0.5 are given to us.')
+      expect(formulas(await less)).toEqual(['0 < \uf061 \uf03c 0.5'])
+    })
+
     it('is a formula’s own part alone where a blank stands before the next, and a sign alone is whole', async () => {
       expect(formulas(await blockOf('We take the value ', ['x', MATH], ' 3 times as it is given.'))).toEqual(['x'])
       expect(formulas(await blockOf('We take the mark ', ['+', MATH], ' as it is given to us.'))).toEqual(['+'])

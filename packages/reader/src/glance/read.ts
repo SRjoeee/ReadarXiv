@@ -188,10 +188,10 @@ const STOP = new Set(
 // reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes all that stands at it but a word
 // of prose and a stop, and a block with one that is still not whole stays the original's
 /** a function's name; a word of prose, any other; a sign, which stands between two parts of a formula; a letter or a sign no
- *  text face sets, a formula's wherever it is */
+ *  text face sets, a formula's wherever it is (<, =, >, ≤ and ≥ by the codes a symbol font of an office's has for them too) */
 const NAME = /^(ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
 const WORD = /^\p{L}[\p{L}\p{M}'’-]/u
-const MARK = /^([^\P{Sm}|~∥∞∗⋆⊤⊥∅∇∂∆↑↓]|[·*/])$/u
+const MARK = /^([^\P{Sm}|~∥∞∗⋆⊤⊥∅∇∂∆↑↓]|[·*/\uf03c-\uf03e\uf0a3\uf0b3])$/u
 const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙\p{Co}]/u
 /** a name's letter after its accent, which a text face sets apart (Poincar´e, Mu˜noz): one letter alone under a hat or a tilde
  *  is a formula's */
@@ -229,10 +229,12 @@ function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
       if (NAME.test(r.s) || closes.test(lone(src))) return true
       if (MARK.test(r.s)) return !past || !word(past) || (near && gap(r, past) > 0.12)
       if (!at.test(r.s)) return false
-      // (a script is of the letter before it, a little off it too; a, A and I alone past a sign or a raised mark are words)
+      // (a number is its own past its comma, (0, 1); a script is of the letter before it, a little off it too; a, A and I
+      // alone past a sign or a raised mark are words)
       const [left, right] = r.x0 < e.x0 ? [r, e] : [e, r]
       if (/^[aAI]$/.test(r.s) && (r === left ? !near && !small(e) : small(e))) return false
-      return near || MARK.test(e.s) || (gap(r, e) < 0.25 && small(right) && !small(left))
+      const listed = /,$/.test(e.s) && /^\d/.test(r.s)
+      return near || listed || MARK.test(e.s) || (gap(r, e) < 0.25 && small(right) && !small(left))
     }
     const [s, e] = [runs[from] as Run, runs[to] as Run]
     if (far > 0 && far - to <= 6 && !/\p{L}/u.test(join(runs.slice(to + 1, far)))) to = far
