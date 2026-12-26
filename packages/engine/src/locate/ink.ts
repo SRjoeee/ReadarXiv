@@ -30,7 +30,7 @@ import {
   unitSize,
 } from './facts.ts'
 import { identifiersIn } from '../source/latex-front.ts'
-import { type FigurePage, figureGroup, figureUnitsOf, SPACE_GAP } from './figure-text.ts'
+import { figureGroup, figureUnitsOf, SPACE_GAP } from './figure-text.ts'
 import {
   statedClassOf as classOf,
   claimInk,
@@ -255,13 +255,11 @@ export function inkOf(o: InkInput): {
     pageOf(pg.view, o.raws[i] ?? null, pg.glyphs, carried[i]!, turnedOwned[i]!, (j) => formOf(i, j), turnedForm[i]!),
   )
   // (taken: a raw page is held from here by its TodayPage alone, which this step lets go at its end; and each page's shapes,
-  // which only its figure texts read, once they are: the rest of locate, the wrap and the bundle run without them; its fills
-  // stay till its lines are read, a ground under a word of one read there, §18.131)
+  // which only its figure texts read, once they are: the rest of locate, the wrap and the bundle run without them)
   if (o.take) o.raws.fill(null)
   const shapesRead = o.take
     ? (p: number) => {
-        const { shapes } = pages[p]! as FigurePage
-        ;(pages[p] as { shapes: unknown }).shapes = new Map([...(shapes ?? [])].filter(([, s]) => s.fill))
+        ;(pages[p] as { shapes: unknown }).shapes = new Map()
       }
     : null
   const own: { glyphs: (string | null)[][]; boxes: (string | null)[][] } = {
@@ -377,7 +375,6 @@ export function inkOf(o: InkInput): {
     kept: { double: 0, torn: 0, today: 0, code: 0, formula: 0, script: 0, decoration: 0, inked: 0 },
   }
   const texts = figureLinesOf(pages, fig, (p, g) => figOwn[p - 1]?.[g] != null, o.fixed ?? null, textFaces, work)
-  if (o.take) for (const pg of pages) (pg as { shapes: unknown }).shapes = new Map()
   // (each text by its first run; the runs it takes after its first, and those wholly a doubled copy of a text's glyphs: no
   // figure text of their own. Of two runs each the other's copy, the first's text stands, the second's is its copy)
   const textAt = new Map<number, FigureText>()

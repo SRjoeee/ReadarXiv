@@ -13297,20 +13297,27 @@ line reading (`locate/figure-lines.ts`) gathered the pieces again, saw a line of
 piece was sent alone, in its own place. 2612.05429v3 p1's strip, "130B+ MoE parameters; ② Real-time 1080p on consumer GPUs;
 ③ …", was seven texts, its circled numbers and "1080p" none's; its translations were drawn over each other and over them.
 
-A line of words alone in several runs is one text (`phraseOf`) where the file sets them as one: its runs drawn one after
-another, each beginning where the text before it ends (`SPACE_GAP`), the space glyphs the file types between them counted. No
-width is judged: a gap no space fills parts two texts, a table's two column heads ("Filters", "Size": 1804.02767v1 p2), a value
-set to its box's edge ("+8.25 pp": 2611.03178v1 p3), two labels under two icons (2608.05615v2 p4). So a file that types no
-spaces at all keeps its pieces as they were. A piece of no word goes with the sentence as an element, its circle with it, or as
-its word's text where it touches one (a stop in another colour).
+A line of words alone in several runs is one text (`phraseOf`) on one condition (`whole`): the file draws its runs one after
+another, and nothing of it stays behind.
 
-Joining moves the words, so one condition stands before every such text (`whole`): nothing of it may stay behind. No reason
-keeps it the original's (a label of several texts must not go English whole for having been joined); each of its glyphs stands on
-the line's baseline, or is held by a decoration with it (a script goes with its base: 2608.03319v1 p8); no glyph that no line
-took stands in its band (`strayed`, which `torn` reads for a formula); and no fill, image or shading meets some of its glyphs and
-not all, but one an element carries (a white word on a red ground, a bar through one word: 2608.05615v2 p1, 2312.15136v1 p6).
-Where it does not hold, the pieces are what they were. The grounds are read off the pages' shapes: locate lets
-a page's lines go once its figure texts are read, as before, and its fills once the line reading is made.
+One after another is read three ways. From the left, each run is the next the file draws: a row whose right half is drawn first
+keeps its pieces, whose styles would else change places. Each run begins where the text before it ends (`CROWD_PAD`), the space
+glyphs the file types between them counted: over the 71 texts joined by hand the joints lie from -0.063 to 0.028 em, and the next
+candidate's stand at 0.099, so two labels an eighth of an em apart are two. A gap no space fills parts two texts: a table's two
+heads ("Filters", "Size": 1804.02767v1 p2), a value set to its box's edge ("+8.25 pp": 2611.03178v1 p3), two labels under two
+icons (2608.05615v2 p4); a file that types no spaces at all keeps its pieces as they were. And no line of the page starts, within
+`COLUMN_REACH` over or under, where a run after the first does: such a run heads a column, and two TikZ nodes may touch.
+
+Nothing stays behind: nothing keeps the text the original's (a label of several texts must not go English whole for having been
+joined); each of its glyphs stands on the line's baseline, or is held by a decoration with it (a script goes with its base:
+2608.03319v1 p8); and in the line's rectangle, from its first ink to its last over the band a translation is drawn in, its
+descenders with it, the page has no box and no glyph of no line but what the text's own elements carry, and what spans the whole
+line (a frame, a ground, a rule under it all). A box is its extent, whatever its path does inside it: an arrow or a dot between two
+words, a rule or a ground under one, a leader down from one (2608.05615v2 p1, 2312.15136v1 p6). So a gridline whose box crosses a line
+keeps it in its pieces, and the pages' shapes go as soon as the figure texts are read, as before.
+
+A piece of no word goes with the sentence as an element, its circle with it, or as its word's text where it touches one (a stop in
+another colour). Where the condition does not hold, the pieces are what they were.
 
 Where the line stands moves with it too. A run read its anchor against the ink beside it, and beside a joined line's first run that
 ink is the next one: 2608.18685v1 p4's boxed title, centred, came out against its box's right side. The line is centred where the
@@ -13318,24 +13325,27 @@ path that holds its runs alone has it in its middle; set from its start where it
 else on its middle. Its free room is its first run's before it and its last run's after it, by their places and not by the order
 they were drawn in.
 
-A box's centred rows of one face in several colours are one label on the same condition, where the text goes on at every break
-(`goesOn`: a hyphen, or a row that opens in lower case). A row that opens with a digit is no proof of a sentence: "… grew by /
-12% in 2025." stays two.
+A box's centred rows of one face in several colours are one label on the same condition, a box of the page spanning every row or
+none, where a row changes its colour inside it: a word of a sentence set in its own. Rows each of one colour, the change at their
+breaks alone, are each a label ("precision" over "recall"), and a label broken over two lines in two colours stays two with them.
 
-Measured over 381 papers against the build before: 64 texts joined, in 22 papers on 30 pages, none newly kept the original's, and
-every one looked at on its page. Every other paper but those the abstract's title moves is the same byte for byte. Two other ways
-were tried and refused: joining every glyph first and asking only then whether a word is there, and a rule for numbers between
-words. Of six rows an independent review collected (scripts left behind, white words off their ground, a label drawn twice) they
-broke six and five. `packages/engine/tests/figure-rows.test.ts` holds the six, the strip's figure's two, and the rows found since,
-cut out of their pages.
+Measured over 381 papers against the build before: 67 texts joined, in 20 papers on 28 pages, none newly kept the original's, and
+every changed one looked at on its page. Four sentences stay in their pieces for the condition's sake: a gridline's box over one
+(2608.24677v1 p5), a dashed line's end in one (2608.06701v1 p10), bars' tops among one's descenders (2610.35877v1 p15), and one
+whose second run starts under a word two lines up (2608.21615v1 p6). A column whose figures stand off its head's start, or centred
+under it, is not seen. `packages/engine/tests/figure-rows.test.ts` holds the rows found, cut out of their pages, and the hand-made
+ones of an independent review.
 
 **The abstract's title.** LaTeX's classes set it by `\abstractname`, and TeX's marks name it. A class that writes the word
 itself, or sets it in a box, names nothing: "Abstract" was then a unit of its own, sent alone and answered with the adjective.
 The page tells it (`locate/abstract-titles.ts`, phase 4b): for each abstract's text, the one text right before it, on its first
 line or nearest over it, whose whole text is the word, with a stop or a colon or without, is its name, drawn in the target's
-word (`names`), its mark kept, and on the abstract's own line its lead (§18.130). None is read in a drawing the paper includes, a table's
-cell, a running head or a list of contents, and each abstract is asked for itself, so a paper of two has two. Of 38 titles the marks missed in 363 papers, 32 are named so, none that is no title, and none
-of the 256 the marks name is lost; the other six stand before no text TeX told an abstract's. The marks' table
+word (`names`), its mark kept, and on the abstract's own line its lead (§18.130). Only a text the source does not
+state is read so: a paragraph, a list's item or the first word of an abstract is what the source says it is, though it be the one
+word over an abstract ("Classes of paintings: Concrete, Abstract"), and so a title the author sets by hand in the body stays the
+paragraph it is. None is read in a drawing the paper includes, and each abstract is asked for itself, so a paper of two has two.
+Of 38 titles the marks missed in 363 papers, 32 are named so, none that is no title, and none of the 256 the marks name is lost;
+the other six stand before no text TeX told an abstract's. The marks' table
 of commands stays: this reads what it does not tell. The other names (References, Contents) are not read so.
 
 **What it moves.** Both are read after TeX, outside the files the stored instrument is keyed by (`compiled.ts`, `plan.ts` and

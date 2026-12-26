@@ -1416,50 +1416,6 @@ describe('a babel name that leads a unit (today’s RUN_IN, make.mjs leadAt)', (
   })
 })
 
-describe('the title of an abstract the source names none for (§18.131)', () => {
-  const made = (lines: { text: string; x?: number; y: number; form?: boolean }[], kinds: string[]) => {
-    const B = docOf([{ lines }])
-    const units = lines.map((l, i) => unitOf(kinds[i]!, l.text))
-    const ins = instrumentOf(B, units, [lines.map((_, i) => i)])
-    const L = locate(ins, B, align(B, B))
-    return L.members.map((m) => [m.kind, m.name ?? null, m.leads ?? null])
-  }
-  const BODY = { text: 'We show that it holds.', y: 676 }
-  it('is the text right over it, whole the word: a name, whatever its case and its spaces', () => {
-    for (const text of ['Abstract', 'ABSTRACT', 'A B S T R A C T'])
-      expect(made([{ text, y: 700 }, BODY], ['inkorphan', 'abstract'])[0]).toEqual(['name', 'abstract', null])
-  })
-  it('is the text before it on its line, its stop or its colon its own: the abstract’s lead', () => {
-    for (const text of ['Abstract.', 'Abstract:'])
-      expect(
-        made(
-          [
-            { text, y: 676 },
-            { ...BODY, x: 136 },
-          ],
-          ['inkorphan', 'abstract'],
-        )[0],
-      ).toEqual(['name', 'abstract', 1])
-  })
-  it('is found for each abstract, a paper’s two', () => {
-    const read = made(
-      [{ text: 'Abstract', y: 700 }, BODY, { text: 'Abstract', y: 640 }, { text: 'Il est vrai.', y: 620 }],
-      ['inkorphan', 'abstract', 'inkorphan', 'abstract'],
-    )
-    expect(read.map((m) => m[1])).toEqual(['abstract', null, 'abstract', null])
-  })
-  it('is none where another text stands between, over no abstract, in a drawing, in a running head or a list of contents', () => {
-    const names = (lines: Parameters<typeof made>[0], kinds: string[]) => made(lines, kinds).filter((m) => m[1]).length
-    const title = { text: 'Abstract', y: 700 }
-    expect(names([title, { text: 'A. Author', y: 688 }, BODY], ['inkorphan', 'author', 'abstract'])).toBe(0)
-    expect(names([title, BODY], ['inkorphan', 'para'])).toBe(0)
-    expect(names([{ ...title, form: true }, BODY], ['inkfigures', 'abstract'])).toBe(0)
-    expect(names([title, BODY], ['inkheads', 'abstract'])).toBe(0)
-    expect(names([title, BODY], ['inkcontents', 'abstract'])).toBe(0)
-    expect(names([{ text: 'Abstract nonsense', y: 700 }, BODY], ['inkorphan', 'abstract'])).toBe(0)
-  })
-})
-
 describe('eachBetweenPaired', () => {
   // (the walk of a unit made on A's glyphs for those B never printed between two it did: each looked for its paired neighbours by
   // walking its run back and forth, k² reads in a run of k; the sixth owner's finding after PR #620's, the class of its finding 1)

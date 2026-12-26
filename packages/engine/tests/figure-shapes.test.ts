@@ -1,6 +1,5 @@
 // The figure texts' reading of a page's paths (today/figure-text.mjs figureUnitsOf): a page's `shapes` are read while its own
-// figure texts are, and never after, so that a reader may let them go page by page (`done`, locate's ink step: lane mem-back;
-// it keeps the fills alone till the line reading is made, ink.test.ts).
+// figure texts are, and never after, so that a reader may let them go page by page (`done`, locate's ink step: lane mem-back).
 import { describe, expect, it } from 'vitest'
 import { containersOf, type FigureGlyph, figureUnitsOf, type TodayShape } from '../src/locate/figure-text.ts'
 import { figureLinesOf } from '../src/locate/figure-lines.ts'

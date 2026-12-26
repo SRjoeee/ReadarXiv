@@ -1,6 +1,7 @@
 // Rows of real figures (PDF-READER §18.131), cut out of their pages with the ink that stands on them (fixtures/figure-rows.json:
 // each its page's glyphs, boxes and paths inside a frame round the row, to a thousandth of a point): a sentence set in several
-// colours is one text, and what a joined row could leave behind or run together keeps its pieces.
+// colours is one text, and what a joined row could leave behind or run together keeps its pieces. The rows of no paper were drawn
+// to try it, by PyMuPDF, by Chromium's print of an SVG and by TikZ, on a page of 1804.02767v1.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { DocGlyph } from '../src/doc.ts'
@@ -27,11 +28,11 @@ const ROWS = JSON.parse(readFileSync(new URL('./fixtures/figure-rows.json', impo
 function readingOf(name: string) {
   const row = ROWS[name]!
   const glyphs = pageGlyphsOf(
-    row.glyphs.map(([u, f, size, x0, x1, y, top, bottom, ix0, ix1, fill, blank, , fid, pid], k) => {
+    row.glyphs.map(([u, f, size, x0, x1, y, top, bottom, ix0, ix1, fill, blank, , fid, pid, n], k) => {
       const font = row.faces[f as number]!
       const form = (fid as number) >= 0
       const at = { size, x0, x1, y, top, bottom, ix0, ix1, fill, pid, fid: form ? fid : undefined }
-      return { ...at, u, font, base: font, code: 0, n: f, k, form, blank: !!blank } as unknown as DocGlyph
+      return { ...at, u, font, base: font, code: 0, n, k, form, blank: !!blank } as unknown as DocGlyph
     }),
   )
   const page = {
@@ -41,8 +42,8 @@ function readingOf(name: string) {
     shapes: new Map(row.shapes),
     paths: row.paths,
     boxAt: row.glyphs.map((g) => g[12] as number),
-    view: [0, 0, 612, 792],
-    figures: new Map([...new Set(glyphs.map((g) => `${g.fid ?? 0}:${g.pid ?? 0}`))].map((f) => [f, [0, 0, 612, 792]])),
+    view: [0, 0, 1100, 792],
+    figures: new Map([...new Set(glyphs.map((g) => `${g.fid ?? 0}:${g.pid ?? 0}`))].map((f) => [f, [0, 0, 1100, 792]])),
     pictures: [],
     points: [],
   } as unknown as FigurePage & TodayPage
@@ -71,7 +72,7 @@ describe('a sentence set in several colours is one text', () => {
       '130B+ MoE parameters; <2> Real-time <1080p> on consumer GPUs; <3> Real-time Avatar, Editing, and Gaming.',
     ])
   })
-  it('over the rows of its box, each row going on from the one before it (2612.05429v3 p1, the grey box)', () => {
+  it('over the rows of its box, its colour changed inside a row (2612.05429v3 p1, the grey box)', () => {
     expect(read('box')).toEqual([
       '\'Use this blazer, swap / her mic for a / sunflower, and cover / the frame in thin, / lightly cracked ice."',
     ])
@@ -103,7 +104,7 @@ describe('a row that would leave something behind, or run two texts together, ke
     ['fused', 'a symbol and its subscript after a label (2608.03079v2 p7)', ['Fused Score']],
     ['raw', 'subscripts of the symbols in the row (2608.03319v1 p8, y 517)', ['consumes:', 'indices (v']],
     ['skipped', 'the same, the words after them (2608.03319v1 p8, y 471)', ['consumes:', '(indices not required)']],
-    ['ground', 'a white word on a ground of its own (2608.05615v2 p1, y 467)', ['right lower', 'New']],
+    ['ground', 'a white word on a ground of its own (2608.05615v2 p1, y 467)', ['New', 'right lower']],
     ['toned', 'a ground that ends between two words (2608.05615v2 p1, y 518)', ['Decreased', 'prominence', 'of']],
     ['struck', 'a bar through one word (2312.15136v1 p6)', ['Hf', ', Be}']],
     ['doubled', 'labels drawn twice (2608.00368v1 p3)', ['[crowded] Router', '[crowded] Router', 'Gate']],
@@ -113,6 +114,21 @@ describe('a row that would leave something behind, or run two texts together, ke
       'the heads of a table’s columns, no space typed between them (1804.02767v1 p2)',
       ['Type', 'Convolutional', 'Filters', 'Size'],
     ],
+    ['under', 'a rule drawn under one word', ['Input', 'Output']],
+    ['arrow', 'an arrow in the space between two words', ['Input', 'Output']],
+    ['arrow2', 'the same, two spaces wide', ['Input', 'Output']],
+    ['icon', 'a dot in the space between two words', ['Input', 'Output']],
+    ['labels', 'a leader down from each word', ['Input', 'Output']],
+    ['reverse', 'the right word drawn before the left one', ['Output', 'Input']],
+    ['tight', 'two labels an eighth of an em apart, no space typed', ['Input', 'Output']],
+    ['metrics', 'two labels in a box, each its colour', ['precision', 'recall']],
+    ['loss', 'the same, each of two words', ['training loss', 'test loss']],
+    ['svg', 'two heads of columns 0.05 em apart, printed by Chromium', ['West', 'East']],
+    ['tikz1', 'two nodes of TikZ a point apart, a number under each', ['West', 'East']],
+    ['tikz0', 'the same, touching', ['West', 'East']],
+    ['heads24', 'two heads a typed space apart, a number two lines under each', ['West', 'East']],
+    ['heads33', 'the same, nearly three lines under', ['West', 'East']],
+    ['ruled', 'the same over a rule', ['West', 'East']],
   ]
   it.each(kept)('%s: %s', (name, _what, texts) => {
     expect(read(name)).toEqual(texts)

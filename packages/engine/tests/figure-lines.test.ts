@@ -2,7 +2,7 @@
 // and the relation reading of a crowded text's ink (the owner's reformulation of 2026-11-10 of the no-touch rule).
 import { describe, expect, it } from 'vitest'
 import type { DocGlyph } from '../src/doc.ts'
-import { copyRunsOf, figureLinesOf, setApart } from '../src/locate/figure-lines.ts'
+import { copyRunsOf, type FigureText, figureLinesOf, setApart, textOf } from '../src/locate/figure-lines.ts'
 import type { TodayFigures, TodayMet, TodayShape } from '../src/locate/figure-text.ts'
 import type { TodayPage } from '../src/locate/ledger.ts'
 import { pageGlyphsOf } from './helpers/doc.ts'
@@ -100,6 +100,9 @@ function pageOf(
   return { page, fig, glyphs }
 }
 const MONO = new Set(['LMMono10-Regular'])
+/** a text's words in its order */
+const said = (t: FigureText, page: TodayPage) =>
+  t.order.map((o) => (o.t === 'text' ? textOf(o.glyphs, page.glyphs as never) : o.t)).join('')
 const rect = (x0: number, y0: number, x1: number, y1: number, o: Partial<TodayShape> = {}): TodayShape => ({
   segs: [x0, y0, x1, y0, x1, y0, x1, y1, x1, y1, x0, y1, x0, y1, x0, y0],
   stroke: true,
@@ -173,8 +176,9 @@ describe('figure-lines: F0, a figure’s line of words and a run of one pitch', 
         { text: '/tmp/f.py', font: 'LMMono10-Regular' },
       ],
     ])
-    const [t] = figureLinesOf([page], fig, () => false, null)
-    expect(t).toMatchObject({ ks: [0, 1], els: [], why: null })
+    const texts = figureLinesOf([page], fig, () => false, null)
+    expect(texts).toMatchObject([{ ks: [0, 1], els: [], why: null }])
+    expect(said(texts[0]!, page)).toBe('Action: Write /tmp/f.py')
   })
   it('joins a chip to the words beside it across its ground, two boxed labels never', () => {
     // (a chip's fill holds its text with room round it: the gap from the word before to its text past the run gap, to its fill
@@ -249,8 +253,9 @@ describe('figure-lines: F0, a figure’s line of words and a run of one pitch', 
         { text: ': The user wants to implement the', font: 'ArialMT' },
       ],
     ])
-    const [said] = figureLinesOf([label.page], label.fig, () => false, MONO)
-    expect(said).toMatchObject({ ks: [0, 1], els: [], why: null })
+    const texts = figureLinesOf([label.page], label.fig, () => false, MONO)
+    expect(texts).toMatchObject([{ ks: [0, 1], els: [], why: null }])
+    expect(said(texts[0]!, label.page)).toBe('Thought: The user wants to implement the')
     const twice = pageOf([
       [
         { text: 'PARAMETER', font: 'Copperplate' },
@@ -2089,7 +2094,7 @@ describe('figure-lines: a line’s runs of words are one text only where that te
         { text: 'Our ', font: T },
         { text: 'Agentic System', font: B },
       ],
-      [{ text: 'k', font: T, x: 90, dy: 5.5, size: 6, run: false }],
+      [{ text: 'k', font: T, x: 90, dy: 8, size: 6, run: false }],
     ])
     expect(ks(p)).toEqual([])
   })
@@ -2102,19 +2107,48 @@ describe('figure-lines: a line’s runs of words are one text only where that te
     expect(p.glyphs.at(-1)!.y).toBe(700)
     expect(ks(p)).toEqual([])
   })
-  it('joins a node’s rows of two colours only where the text goes on at each break', () => {
-    const node = (second: string) => {
-      const p = pageOf([[{ text: 'the shared mask', font: T, x: 100 }], [{ text: second, font: T, x: 110 }]])
-      const on = (y: number) => p.glyphs.filter((g) => g.y === y)
-      const mid = (gs: Glyph[]) => (gs[0]!.x0 + gs.at(-1)!.x1) / 2
-      const by = mid(on(700)) - mid(on(686))
-      for (const g of on(686))
-        Object.assign(g, { x0: g.x0 + by, x1: g.x1 + by, ix0: g.ix0 + by, ix1: g.ix1 + by, fill: 255 })
-      p.fig.holds = [{ p: 1, b: 0, ks: [0, 1], shape: rect(60, 670, 240, 715) }]
+  describe('a node’s rows of several colours', () => {
+    const RED = 255
+    /** two centred rows in a box, each its runs' words and fills; a ground under the second row's words `on` */
+    const node = (rows: [string, number][][], on?: string) => {
+      const p = pageOf(rows.map((r) => r.map(([text]) => ({ text, font: T }))))
+      let at = 0
+      rows.forEach((r, n) => {
+        const gs = p.glyphs.filter((g) => g.y === 700 - 14 * n)
+        const by = 150 - (gs[0]!.x0 + gs.at(-1)!.x1) / 2
+        for (const g of gs) Object.assign(g, { x0: g.x0 + by, x1: g.x1 + by, ix0: g.ix0 + by, ix1: g.ix1 + by })
+        for (const [text, fill] of r) {
+          const run = p.glyphs.slice(at, at + text.length)
+          at += text.length
+          for (const g of run) Object.assign(g, { fill })
+          if (text.trim() === on)
+            Object.assign(p.page, { boxes: [run[0]!.x0 - 1, 683, run.at(-1)!.x1 + 1, 695], paths: [0] })
+        }
+      })
+      p.fig.units.forEach((u) => {
+        u.x = p.glyphs[[...p.fig.glyphs[0]!].find(([, k]) => k === u.k)![0]]!.x0
+      })
+      p.fig.holds = [{ p: 1, b: 9, ks: p.fig.units.map((u) => u.k), shape: rect(40, 670, 260, 715) }]
       return ks(p)
     }
-    expect(node('is then set')).toEqual([[[0, 1], null]])
-    expect(node('Gate output')).toEqual([])
-    expect(node('12% in all')).toEqual([])
+    const SECOND: [string, number][] = [
+      ['is ', 0],
+      ['then set', RED],
+    ]
+    it('are one text where a row changes its colour inside it', () => {
+      expect(node([[['the shared mask', 0]], SECOND])).toEqual([[[0, 1, 2], null]])
+    })
+    it('are each their own where the colour changes at their breaks alone, whatever letter a row begins with', () => {
+      expect(node([[['the shared mask', 0]], [['is then set', RED]]])).toEqual([])
+    })
+    it('are each their own where a ground stands under a part of one, or under one of them', () => {
+      expect(node([[['the shared mask', 0]], SECOND], 'then set')).toEqual([])
+      const first: [string, number][] = [
+        ['a ', 0],
+        ['mask', RED],
+      ]
+      expect(node([first, [['is then set', 0]]])).toEqual([[[0, 1, 2], null]])
+      expect(node([first, [['is then set', 0]]], 'is then set')).toEqual([[[0, 1], null]])
+    })
   })
 })
