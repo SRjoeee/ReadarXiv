@@ -1390,16 +1390,30 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
 While a paper no reader opened before is being prepared, the right pane has no page of the layer to show for a minute or
 two. The glance puts something to read there: the page the reader has in view, whichever page of the paper it is, once
 the pane has drawn arXiv's page, is read off that page's own text, its blocks sent to the host's server (`Host.glance`; never a third party asked from the browser),
-laid by the reader's own typesetter and drawn over the page: each laid block's lines covered in white, its translation over
-them, its formulas cut from the page's drawing. PDF.js tells a formula by its faces, and its digits, brackets,
-signs and upright names are often set in the text's own: a formula takes what beside it is its own, and a block with one
-that is still cut (at a sign, at a bracket, across a fraction's levels) stays the original's, since half a formula
-translated with the words reads as another formula (`read.ts`, "a formula, whole"). A formula's picture is cut where its
-glyphs stand, and PDF.js's text states a place at an item's two ends alone, an item often a whole line: a place told by
-the widths of the letters between was more than a tenth of a letter off at one character in three next to an end already
-(713,714 places of 1,302 pages), and "224 × 224" was drawn "24 × 224". So the places are read off the list PDF.js drew the
-page from (`glyphs.ts`; 3.97 million glyphs, 99.94 % found where MuPDF has them, the median 0.0003 pt off), and a formula
-with a glyph of its own out of its box, or another's in it, leaves its block the original's. A block is a paragraph of the page's (2026-12-26): a line begins another
+laid by the reader's own typesetter and drawn over the page: every laid block's lines covered in white, the translations over
+the white, their formulas cut from the page's drawing. The white is one path under every translation (each block's own over the
+one before cut that one's last line), and is made wider than a line's band only as far as the line beside it that stays arXiv's.
+
+**The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
+faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it
+(`getTextContent`), the worker parses the page a second time, and the next page's drawing waited behind a page with a
+large figure (210 and 224 ms on a machine slowed four times, 42 and 40 ms since). The places are the drawing's own (3.97 million glyphs, 99.94 % found
+where MuPDF has them, the median 0.0003 pt off); PDF.js's text states a place at an item's two ends alone, and by the widths
+of the letters between "224 × 224" was drawn "24 × 224". The list is a private part of PDF.js, so what the letters are and where they stand
+is held to the engine's own reading of the same page (`tests/pdf-reader/glance-one-list.test.ts`): an upgrade that moves it is
+seen there. A page whose list is not there (never drawn whole, or let go) has no glance and stays arXiv's; its record says
+`read.nolist`, and there is no second way of reading it.
+
+**A formula is all that stands at it but a word of prose.** PDF.js tells a formula by its faces, and its digits, brackets,
+signs and upright names are often set in the text's own. So from a run of mathematics a formula goes on to each side: over a
+function's name, a sign and what is past it, what closes its bracket, what touches it, a script and its letter; a word of
+two letters or more ends it. One word is the formula's: the one a script stands under (MoS₂, CO₂, GLₙ), since the translation
+moves the word and would leave the script behind. A mark raised at a word is a note's or a citation's as a rule, and takes
+none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
+the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
+"Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
+across a fraction's levels), with a glyph of its own out of its box or another's in it, stays the original's: half a formula
+translated with the words reads as another formula. A block is a paragraph of the page's (2026-12-26): a line begins another
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
 word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
 marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph
