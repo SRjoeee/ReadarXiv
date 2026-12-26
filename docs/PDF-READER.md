@@ -1398,7 +1398,9 @@ each brings the white round its ink, and where two lines stand close one wiped t
 that is not white stays arXiv's (2026-12-26): the white would show as a patch on a table's coloured row, a box or a highlight. The check that
 reads the page's pixels before anything is drawn (`badOf`) tells it, by the pixels under each word and by no rectangle or picture of the page's:
 a line's ground is a colour where more than a fifth of its words' width has no white, or none just over the letters nor just under
-them, and one such line keeps the whole block (1,099 of 17,232 blocks over 1,457 pages, 0.7 % of the body's text). It draws no other colour. Known: a Russian page is set small, its
+them, and one such line keeps the whole block (1,099 of 17,232 blocks over 1,457 pages, 0.7 % of the body's text). It draws no other colour. The check reads the
+page's canvas once, whole (2026-12-26): PDF.js draws on the GPU, and each read of such a canvas waits for it, 665 ms on one page read word by word.
+Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their

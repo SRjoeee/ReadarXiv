@@ -389,20 +389,21 @@ describe('a page’s glance, its slot’s cover', () => {
   })
 
   /** the page dark from 150 to 300 from its top while `dark` (under the translation `low` lays, and under no line of the
-   *  page's own), or of the grey `ground` tells for a height; the reads of its pixels counted */
+   *  page's own), or of the grey `ground` tells for a height; the reads of its own canvas counted, a copy's aside */
   function inked(ground?: (y: number) => number) {
     const page = { dark: true, reads: 0, restore: () => spy.mockRestore() }
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      () =>
-        ({
-          drawImage() {},
-          getImageData: (_x: number, y: number, w: number, h: number) => {
-            page.reads++
-            const grey = (row: number) => (ground ? ground(row) : page.dark && row > 150 && row < 300 ? 0 : 255)
-            return { data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => grey(y + Math.floor(i / 4 / w))) }
-          },
-        }) as never,
-    )
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+    ) {
+      return {
+        drawImage() {},
+        getImageData: (_x: number, y: number, w: number, h: number) => {
+          if (this.parentElement) page.reads++
+          const grey = (row: number) => (ground ? ground(row) : page.dark && row > 150 && row < 300 ? 0 : 255)
+          return { data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => grey(y + Math.floor(i / 4 / w))) }
+        },
+      } as never
+    })
     return page
   }
   /** the first block's translation laid a hundred points under its own line: over ink no cover of the block stands on; a
@@ -440,6 +441,18 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)[0]?.textContent).toBe('suite')
     expect(page.reads).toBe(reads)
     page.restore()
+  })
+
+  it("reads the canvas of a page once, however many words and lines its check looks at: it may be the GPU's, which each read waits for", async () => {
+    Object.assign(read, { second: true, more: [688, 676] })
+    const p = pane()
+    const page = inked(() => 255)
+    glance(deps(p, { lay: Promise.resolve(lay) }))
+    p.show(1, 'left')
+    await settled()
+    page.restore()
+    expect(p.over(1)).toHaveLength(1)
+    expect(page.reads).toBe(1)
   })
 
   it('leaves the original where it stands on a ground that is not white, which its cover would show as a white patch: the whole block, though one line of it alone does', async () => {

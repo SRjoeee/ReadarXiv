@@ -563,10 +563,14 @@ const SHOWN_MAX = 13.3
  *  band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
 function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
   const bad = new Set<number>()
-  const cx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!cx) return bad
-  const k = canvas.width / vp.width
-  const perPoint = canvas.width / ((vp.viewBox[2] as number) - (vp.viewBox[0] as number))
+  // (read once: the canvas may be the GPU's, and each read of it waits for the GPU)
+  const { width } = canvas
+  const data = canvas.getContext('2d')?.getImageData(0, 0, width, canvas.height).data
+  if (!data) return bad
+  /** where a pixel stands in them, one past the page's side nowhere: read as dark, as one over its head or under its foot */
+  const at = (x: number, y: number) => (x < 0 || x >= width ? Number.NaN : 4 * (y * width + x))
+  const k = width / vp.width
+  const perPoint = width / ((vp.viewBox[2] as number) - (vp.viewBox[0] as number))
   /** a box of the page in the canvas's pixels */
   const px = ([x0, y0, x1, y1]: Box): Box => {
     const [a, b] = vp.convertToViewportPoint(x0, y1)
@@ -591,11 +595,10 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
       if (!r.at.length) continue
       const [x0, y0, x1, y1] = px([r.ink[0], r.ink[1] - 0.7, r.ink[2], r.ink[3] + 0.7]).map(Math.round) as Box
       const [w, h] = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)]
-      const data = cx.getImageData(x0, y0, w, h).data
       for (let x = 0; x < w; x += 3, seen++) {
         let white = 0
         const lit = (y: number) => {
-          const o = 4 * (y * w + x)
+          const o = at(x0 + x, y0 + y)
           return Math.min(data[o] as number, data[o + 1] as number, data[o + 2] as number) > 247
         }
         for (let y = 0; y < h; y++) if (lit(y)) white++
@@ -615,14 +618,14 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
     /** the page's dark pixels in a box that no cover stands on */
     const shown = ([x0, y0, x1, y1]: Box) => {
       const [x, y, w, h] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)]
-      if (w <= 0 || h <= 0) return 0
-      const data = cx.getImageData(x, y, w, h).data
+      // (the covers that meet the box, and no other's sides asked of each pixel)
+      const near = covers.filter((r) => r[0] <= x + w && r[2] >= x && r[1] <= y + h && r[3] >= y)
       let dark = 0
       for (let j = 0; j < h; j++)
         for (let i = 0; i < w; i++) {
-          const o = (j * w + i) * 4
+          const o = at(x + i, y + j)
           if ((data[o] as number) + (data[o + 1] as number) + (data[o + 2] as number) > 420) continue
-          if (!covers.some((r) => x + i >= r[0] && x + i <= r[2] && y + j >= r[1] && y + j <= r[3])) dark++
+          if (!near.some((r) => x + i >= r[0] && x + i <= r[2] && y + j >= r[1] && y + j <= r[3])) dark++
         }
       return dark
     }
