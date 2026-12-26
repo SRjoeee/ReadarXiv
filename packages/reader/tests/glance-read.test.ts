@@ -19,8 +19,8 @@ type Item = [
   letters?: number[],
   slant?: number,
 ]
-type Glyph = { unicode: string; width: number; isSpace: boolean }
-/** a page of these items, each as wide as it says, or as its letters at half its size a letter; drawn, its glyphs the items'
+type Glyph = { unicode: string; originalCharCode: number; width: number; isSpace: boolean }
+/** a page drawn with these items, each as wide as it says, or as its letters at half its size a letter; its glyphs the items'
  *  letters, each an equal part of its item, or as wide as `letters` says */
 const page = (items: Item[], n: number) => {
   const wide = ([s, , , size, , width = s.length * size * 0.5]: Item) => width
@@ -37,17 +37,18 @@ const page = (items: Item[], n: number) => {
     const width = (k: number) => ((letters?.[k] ?? wide(item) / s.length) / size) * 1000
     op(
       OPS.showText,
-      [...s].map((unicode, k): Glyph => ({ unicode, width: width(k), isSpace: unicode === ' ' })),
+      [...s].map(
+        (unicode, k): Glyph => ({
+          unicode,
+          originalCharCode: unicode.charCodeAt(0),
+          width: width(k),
+          isSpace: unicode === ' ',
+        }),
+      ),
     )
   }
   return {
     pageNumber: n,
-    getTextContent: async () => ({
-      items: items.map((item) => {
-        const [str, x, base, size, face = 'CMR10', , , slant = 0] = item
-        return { str, transform: [size, 0, slant * size, size, x, base], width: wide(item), fontName: face }
-      }),
-    }),
     commonObjs: { has: () => true, get: (name: string) => ({ name }) },
     _intentStates: new Map([
       ['', { displayReadyCapability: {}, operatorList: { fnArray, argsArray, lastChunk: true } }],
@@ -61,7 +62,7 @@ const PROSE = 'We study the problem of reading a paper in a language that is not
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
 async function read(items: Item[], n = 1) {
-  const { blocks, lines } = await blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n), OPS)
+  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n), OPS)
   const members = partOf(n, blocks, lines).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
@@ -601,64 +602,48 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the angle \uf071 as it is given to us.'))).toEqual(['\uf071'])
     })
 
-    it('is found beside a ligature, one glyph for the letters the text says', async () => {
-      const items: Item[] = [['We ﬁx θ as it is given to us here.', 72, 600, 10]]
-      const drawn = page(items, 2)
-      const said = {
-        ...drawn,
-        getTextContent: async () => ({
-          items: [
-            {
-              str: 'We fix θ as it is given to us here.',
-              transform: [10, 0, 0, 10, 72, 600],
-              width: 170,
-              fontName: 'CMR10',
-            },
-          ],
-        }),
-      }
-      const { blocks } = await blocksOfPage(said as unknown as PDFPageProxy, OPS)
-      expect(blocks[0]?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(72 + 6 * 5 - 0.8)
+    it('is found beside a ligature, one glyph for the letters it is read as', async () => {
+      const b = await unitOf([['We ﬁx θ as it is given to us here.', 72, 600, 10]], [])
+      expect(b?.unit.content[0]).toEqual(text('We fix '))
+      expect(b?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(72 + 6 * 5 - 0.8)
     })
 
-    it('stays the original’s where a sign that hangs from its line is said as a blank', async () => {
-      const block = async (line: Item[]) => {
-        const { blocks } = await read([...para(PROSE, 700), ...line, ...para(PROSE, 588)], 2)
-        return blocks.some((b) => b.lines.some((l) => l.runs.some((r) => r.s.startsWith('We may'))))
-      }
+    it('is a sign that hangs from its line too, though its code is a blank’s: TeX’s large bars and brackets', async () => {
       const [words, rest]: [Item, Item] = [
         ['We may write the sum of the', 72, 600, 10],
         ['values as they are.', 230, 600, 10],
       ]
-      expect(await block([words, ['P', 215, 600, 10, 'CMEX10'], rest])).toBe(true)
-      expect(await block([words, ['\r', 215, 608, 10, 'CMEX10'], rest])).toBe(false)
+      for (const [sign, base] of [
+        ['P', 600],
+        ['\r', 608],
+      ] as const) {
+        const b = await unitOf([words, [sign, 215, base, 10, 'CMEX10'], rest])
+        const [, x0 = 0, y0 = 0, x1 = 0, y1 = 0] = b?.els[0]?.[1].ink[0] ?? []
+        expect([x0 < 215, x1 > 220, y0 < 598, y1 > base], sign).toEqual([true, true, true, true])
+      }
     })
 
-    it('stays the original’s where the page’s glyphs are not found: one that stands otherwise than its text, or none', async () => {
+    it('is what is set in a face not in yet, which may be mathematics; and there is no block where the page is not drawn', async () => {
       const items: Item[] = [
         ['We take the value ', 72, 600, 10],
-        ['x', 162, 600, 10, MATH],
-        [' as it is given to us here.', 167, 600, 10],
+        ['xy', 162, 600, 10, 'Late'],
+        [' as it is given to us here.', 172, 600, 10],
       ]
-      const kept = async (p: PDFPageProxy) => (await blocksOfPage(p, OPS)).blocks.length
-      expect(await kept(page(items, 2))).toBe(1)
-      const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
-      expect(await kept(undrawn)).toBe(0)
-      // (nor where a face is not in yet: PDF.js throws for it)
       const late = {
         ...page(items, 2),
         commonObjs: {
-          has: (name: string) => name !== MATH,
+          has: (name: string) => name !== 'Late',
           get: (name: string) => {
-            if (name === MATH) throw new Error('not resolved yet')
+            if (name === 'Late') throw new Error('not resolved yet')
             return { name }
           },
         },
       } as unknown as PDFPageProxy
-      expect(await kept(late)).toBe(0)
-      expect(await kept({ ...late, ...page(para(PROSE, 600), 2), commonObjs: late.commonObjs } as PDFPageProxy)).toBe(1)
-      // (words alone need no place of a glyph)
-      expect(await kept({ ...page(para(PROSE, 600), 2), _intentStates: new Map() } as unknown as PDFPageProxy)).toBe(1)
+      const { blocks, lacks } = blocksOfPage(late, OPS)
+      expect(blocks[0]?.els[0]?.[1].copy).toBe('xy')
+      expect(lacks).toBe('face')
+      const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
+      expect(blocksOfPage(undrawn, OPS)).toEqual({ blocks: [], lines: [], lacks: 'list' })
     })
 
     it('is where the page sets it, whatever widths the letters before it in their run have (224 × 224)', async () => {
@@ -719,6 +704,25 @@ describe('a block’s unit', () => {
     expect(b?.unit.content).toEqual([
       text('The page is read again after its translation has come back, and its lines are set once more.'),
     ])
+  })
+
+  it('has a blank where the page sets one, however narrow, and where two words stand a tenth of their size apart', async () => {
+    const said = async (gap: number) => {
+      const b = await unitOf(
+        [
+          ['We read it as it is', 72, 600, 10],
+          ['given to us here.', 167 + gap, 600, 10],
+        ],
+        [],
+      )
+      return b?.unit.content
+    }
+    expect(await said(1.1)).toEqual([text('We read it as it is given to us here.')])
+    expect(await said(0.9)).toEqual([text('We read it as it isgiven to us here.')])
+    const words = 'We read it as it is'
+    const thin = Array.from(words, (c) => (c === ' ' ? 0.3 : 5))
+    const b = await unitOf([[words, 72, 600, 10, 'CMR10', 76.5, thin]], [])
+    expect(b?.unit.content).toEqual([text(words)])
   })
 
   it('is none for a block under 12 letters that is no heading, nor for one more than 45 % formula; with 12 letters, or a formula that is a lesser part of it, it is one', async () => {

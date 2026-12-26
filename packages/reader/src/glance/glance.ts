@@ -413,7 +413,7 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const { blocks, lines, lacks } = await blocksOfPage(await doc.getPage(n), d.ops)
+  const { blocks, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
   if (lacks) note(`read.no${lacks}`)
   if (!blocks.length) {
     note('read.none')

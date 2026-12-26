@@ -22,7 +22,7 @@ const read = vi.hoisted(() => ({
   lacks: undefined as 'list' | 'face' | undefined,
 }))
 vi.mock('../src/glance/read.ts', () => ({
-  blocksOfPage: async (page: { pageNumber?: number }) => ({
+  blocksOfPage: (page: { pageNumber?: number }) => ({
     blocks: [
       {
         ...(read.name

@@ -1267,29 +1267,41 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     document.body.classList.remove('axt-reader')
   })
 
+  /** a page of the original as PDF.js holds it once drawn, one title on it */
+  const TITLE_OPS = { beginText: 1, setFont: 2, setTextMatrix: 3, showText: 4 }
+  const titled = (n: number) => {
+    const letters = [...'A sufficiently large title on the first page']
+    const shown = letters.map((unicode) => ({ unicode, width: 400, isSpace: unicode === ' ' }))
+    const operatorList = {
+      fnArray: [1, 2, 3, 4],
+      argsArray: [null, ['b', 16], [[1, 0, 0, 1, 72, 660]], [shown]],
+      lastChunk: true,
+    }
+    return {
+      pageNumber: n,
+      commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
+      _intentStates: new Map([['', { displayReadyCapability: {}, operatorList }]]),
+    }
+  }
+
   it.each(['a page of it laid', 'its coming', 'its going'] as const)(
     "is judged alone at its owner's word of it, the glance's (glance/glance.ts: %s): the page's own view on its way where the left's drawing of the page failed is drawn and put in place, never given up for that word",
     async (when) => {
       const { glance } = await import('../src/glance/glance.ts')
-      /** the page's text, read once the test says */
+      /** the page, had once the test says */
       let read = () => {}
-      const item = { str: 'A sufficiently large title on the first page', width: 288, fontName: 'b' }
       const pdf = {
-        getPage: async (n: number) => ({
-          pageNumber: n,
-          commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
-          getTextContent: () =>
-            new Promise((f) => {
-              read = () => f({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} })
-            }),
-        }),
+        getPage: (n: number) =>
+          new Promise((f) => {
+            read = () => f(titled(n))
+          }),
       }
       const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
       const begin = () => {
         const g = glance({
           stack,
           doc: () => pdf as never,
-          ops: {} as never,
+          ops: TITLE_OPS as never,
           stayMs: 0,
           lang: () => 'zh',
           lay: Promise.resolve((() => one) as never),
@@ -1339,14 +1351,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     }
     const t = [...M.resources(s)].find(([, spec]) => spec.slot === 'original')?.[0] as string
     feed({ i: 'original.opened', t, pages: 2, bytes: 1 })
-    const item = { str: 'A sufficiently large title on the first page', width: 288, fontName: 'b' }
-    const pdf = {
-      getPage: async (n: number) => ({
-        pageNumber: n,
-        commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
-        getTextContent: async () => ({ items: [{ ...item, transform: [16, 0, 0, 16, 72, 660] }], styles: {} }),
-      }),
-    }
+    const pdf = { getPage: async (n: number) => titled(n) }
     const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
     const told: number[] = []
     // (happy-dom lays nothing out: the page the reader is at)
@@ -1354,7 +1359,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     const g = glance({
       stack,
       doc: () => pdf as never,
-      ops: {} as never,
+      ops: TITLE_OPS as never,
       stayMs: 0,
       lang: () => 'zh',
       lay: Promise.resolve((() => one) as never),

@@ -52,13 +52,12 @@ const glyphs = async (content: string, form?: string) => {
   const page = await pageOf(content, form)
   await draw(page).promise
   const all = told(page)
-  if (typeof all === 'string') throw new Error(`no ${all}`)
+  if (!all) throw new Error('no list')
   return all
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS)
-  if (typeof all === 'string') return all
-  return all.map((g) => [g.s, ...[g.x0, g.x1, g.y, g.size].map((v) => Math.round(v * 1000) / 1000)])
+  return all?.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
 }
 
 describe('a page’s glyphs, off the list it was drawn from', () => {
@@ -73,7 +72,6 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
   it('stand apart by the page’s character and word spacing and its horizontal scale, and over the line by its rise', async () => {
     expect(await glyphs('BT /F 10 Tf 1 Tc 2 Tw 100 700 Td (a b) Tj ET')).toEqual([
       ['a', 100, 105, 700, 10],
-      [' ', 106, 108.5, 700, 10],
       ['b', 111.5, 116.5, 700, 10],
     ])
     expect(await glyphs('BT /F 10 Tf 50 Tz 1 Tc 100 700 Td (ab) Tj 100 Tz 0 Tc 4 Ts (c) Tj ET')).toEqual([
@@ -121,7 +119,7 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(await glyphs('BT /F 10 Tf 0 1 -1 0 100 700 Tm (a) Tj -1 0 0 1 100 700 Tm (b) Tj ET')).toEqual([])
     const page = await pageOf('BT /F 10 Tf 1 0 .25 1 100 700 Tm (a) Tj ET')
     await draw(page).promise
-    expect(glyphsOf(page, OPS)).toMatchObject([{ s: 'a', x0: 100, x1: 105, y: 700, lean: 0.25 }])
+    expect(glyphsOf(page, OPS)).toMatchObject([{ s: 'a', x0: 100, x1: 105, base: 700, lean: 0.25 }])
   })
 
   it('are the same whatever scale the page is drawn at, and drawn again', async () => {
@@ -135,23 +133,47 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
 
   it('are none of a page not drawn, of one whose drawing was given up, and of one let go; and keep no page from being let go', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
-    expect(told(page)).toBe('list')
+    expect(told(page)).toBeUndefined()
     const given = draw(page)
     given.cancel()
     await given.promise.catch(() => {})
     page.cleanup()
-    expect(told(page)).toBe('list')
+    expect(told(page)).toBeUndefined()
     await draw(page).promise
     expect(told(page)).toHaveLength(2)
     expect(page.cleanup()).toBe(true)
-    expect(told(page)).toBe('list')
+    expect(told(page)).toBeUndefined()
   })
 
-  it('are none where a face of the page is not in yet', async () => {
+  it('stand where they do where their face is not in yet, its name none and mathematics for all that is known', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page).promise
     const late = { _intentStates: page._intentStates, commonObjs: { has: () => false } }
-    expect(told(late as unknown as typeof page)).toBe('face')
+    expect(glyphsOf(late as unknown as typeof page, OPS)).toMatchObject([
+      { s: 'a', x0: 100, font: '', math: true },
+      { s: 'b', x0: 105, font: '', math: true },
+    ])
+  })
+
+  it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; a blank the page says is one is none', async () => {
+    const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
+    await draw(page).promise
+    const list = [...page._intentStates.values()][0].operatorList
+    const show = list.argsArray[list.fnArray.indexOf(OPS.showText)][0]
+    const first = (unicode: string, originalCharCode: number) => {
+      show[0] = { ...show[0], unicode, originalCharCode }
+      return glyphsOf(page, OPS)?.[0]
+    }
+    expect(first('\ufb01', 28)?.s).toBe('fi')
+    expect(first('\u00b5', 22)?.s).toBe('\u03bc')
+    expect(first('\r', 13)?.s).toBe('\ue000')
+    expect(first('a', 97)).toMatchObject({ s: 'a', apart: false })
+    expect(first('\t', 3)).toMatchObject({ s: 'b', apart: true })
+  })
+
+  it('are read behind a figure of a hundred thousand steps that no text needs', async () => {
+    const figure = 'q 1 0 0 1 5 5 cm 0 0 m 9 9 l S 1 1 m 2 2 l S Q '.repeat(30_000)
+    expect(await glyphs(`${figure}BT /F 10 Tf 100 700 Td (a) Tj ET`)).toEqual([['a', 100, 105, 700, 10]])
   })
 
   it('are read no further than 25,000 steps and glyphs, counted as they are read', async () => {

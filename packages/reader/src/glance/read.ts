@@ -1,26 +1,16 @@
-// The glance's page read (prototype, behind Host.glance; docs/route notes in the PR): arXiv's page as PDF.js gives its text
-// (each item's place, size and font, in the page's own order), cut into lines and blocks, each block a unit of the page's own
+// The glance's page read (prototype, behind Host.glance; docs/route notes in the PR): the glyphs of arXiv's page as PDF.js drew
+// them (glyphs.ts), in the page's own order, cut into words, lines and blocks, each block a unit of the page's own
 // (its formulas' runs its elements, their ink cut from the page), placed as a part states a member, so that the reader's own
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
-import { bareFontName, NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
+import { NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Glyph, glyphsOf } from './glyphs.ts'
 
-/** a run: one item of the page's text as PDF.js gives it, its place, size and face; `math` a formula's (a math face's, or a
- *  script's: set smaller than its line); `at` the glyph of each of its characters, none where they are not found */
-type Run = {
-  s: string
-  x0: number
-  x1: number
-  base: number
-  size: number
-  font: string
-  bold: boolean
-  math: boolean
-  at?: Glyph[]
-}
+/** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
+ *  blank's none). A script, set smaller than its line, is of mathematics too */
+type Run = Omit<Glyph, 'lean'> & { at: Glyph[] }
 export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
@@ -41,132 +31,83 @@ const median = (v: number[], d: number) =>
   v.length ? (v.sort((a, b) => a - b)[Math.floor(v.length / 2)] as number) : d
 const textOf = (b: L[]) => b.map((l) => l.runs.map((r) => r.s).join('')).join(' ')
 
-/** the page's glyphs, and those of each baseline by its whole number; `said`, those its text items say */
-type Glyphs = { all: Glyph[]; rows: Map<number, number[]>; said: Set<Glyph> }
-function indexed(all: Glyph[]): Glyphs {
-  const rows = new Map<number, number[]>()
-  for (const [i, g] of all.entries()) {
-    const row = rows.get(Math.round(g.y))
-    if (row) row.push(i)
-    else rows.set(Math.round(g.y), [i])
-  }
-  return { all, rows, said: new Set() }
-}
-/** the glyphs whose baseline is between two heights, by their place in the page's order */
-const between = ({ rows }: Glyphs, y0: number, y1: number) =>
-  Array.from({ length: Math.round(y1) - Math.round(y0) + 1 }, (_, i) => rows.get(Math.round(y0) + i) ?? []).flat()
-/** the glyph of each character of a run, drawn from where the run begins: they say what the run says, blanks aside (PDF.js
- *  puts them in and leaves them out), or there is none */
-function placesOf(r: Run, glyphs: Glyphs): Glyph[] | undefined {
-  const { all } = glyphs
-  for (const first of between(glyphs, r.base - 0.5, r.base + 0.5)) {
-    const { x0, y } = all[first] as Glyph
-    if (Math.abs(x0 - r.x0) > 0.5 || Math.abs(y - r.base) > 0.5) continue
-    const at: Glyph[] = []
-    let k = r.s.search(/\S/)
-    for (let i = first; i < all.length; i++) {
-      const g = all[i] as Glyph
-      if (!g.s.trim()) continue
-      // (a ligature is its letters in the run)
-      const s = r.s.startsWith(g.s, k) ? g.s : g.s.normalize('NFKC')
-      if (!r.s.startsWith(s, k)) break
-      for (const end = k + s.length; k < end; k++) at[k] = g
-      while (r.s[k]?.trim() === '') k++
-      if (k === r.s.length) return at
-    }
-  }
-  return undefined
-}
+/** things in groups: a thing begins one, or goes on with the group before it */
+const cut = <T>(all: T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
+  all.reduce<T[][]>((groups, x, i) => {
+    const b = groups[groups.length - 1]
+    if (b && goesOn(b, x, i)) b.push(x)
+    else groups.push([x])
+    return groups
+  }, [])
 
-/** whether a line has a large sign that PDF.js's text gives as a blank: TeX's large bars, angles and braces have the codes of a
- *  tab and a return, and hang from over the line */
-const mute = (l: L, glyphs: Glyphs) =>
-  between(glyphs, l.base + 0.5 * l.size, l.base + l.size)
-    .map((i) => glyphs.all[i] as Glyph)
-    .some((g) => /^[\t-\r]$/.test(g.s) && g.x1 > l.x0 - l.size && g.x0 < l.x1 + l.size)
-
-/** the page's lines, in the order PDF.js reads them off the page (TeX's own: a column after the one before it, a script
- *  beside its base), upright text alone (a turned run stays the original's). An item goes on with the line before it while
- *  it stands within that line's height of the baseline of one of its items (a line may begin with a large bracket, a sum or a
- *  root, set from its top) and no further right of its ink than a word's gap; nothing is sorted and no item is cut, so what the page keeps apart stays apart. A line's size and baseline are those
- *  most of its text is set at */
-async function linesOf(page: PDFPageProxy, glyphs: Glyphs): Promise<L[]> {
-  const tc = await page.getTextContent()
-  const lines: L[] = []
+/** a line of these runs: its size and baseline those most of its text is set at, its words, numbers and signs apart, a blank
+ *  where the page sets one or two stand a tenth of their size apart (TeX sets no glyph for one) */
+function lineOf(all: Run[]): L {
+  const words = all.filter((r) => !r.math)
+  const text = words.length ? words : all
+  const size = most(text, (r) => r.size) ?? 0
+  const base =
+    most(
+      text.filter((r) => r.size === size),
+      (r) => r.base,
+    ) ?? 0
+  const runs = all.flatMap((r, i) => {
+    const math = r.math || r.size < 0.8 * size
+    let end = 0
+    const parts = (math ? [r.s] : (r.s.match(/\p{L}[\p{L}\p{M}'’-]*|\d+([.,]\d+)*%?|./gu) ?? [])).map((s) => {
+      const at = r.at.slice(end, end + s.length)
+      end += s.length
+      return { ...r, s, math: math || SIGN.test(s), at, x0: at[0]?.x0 ?? r.x0, x1: at[at.length - 1]?.x1 ?? r.x1 }
+    })
+    const last = all[i - 1]
+    return last && (r.apart || r.x0 - last.x1 > 0.102 * last.size)
+      ? [{ ...r, s: ' ', math: false, at: [], x1: r.x0 }, ...parts]
+      : parts
+  })
+  // (what is set back over the one before it, and that, are a formula's)
+  const ink = runs.filter(inked)
+  ink.forEach((r, i) => {
+    const p = ink[i - 1]
+    if (p && setBack(p, r)) p.math = r.math = true
+  })
+  return { runs, x0: Math.min(...all.map((r) => r.x0)), x1: Math.max(...all.map((r) => r.x1)), base, size }
+}
+/** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
+ *  upright text alone. A run goes on with the line before it while it stands within that line's height of the baseline of one
+ *  of its runs (a line may begin with a large bracket, a sum or a root, set from its top) and no further right of its ink than
+ *  a word's gap; nothing is sorted, so what the page keeps apart stays apart */
+function linesOf(glyphs: Glyph[]): L[] {
+  const runs = cut(glyphs, (b, g) => {
+    const p = b[b.length - 1] as Glyph
+    const gap = (g.x0 - p.x1) / p.size
+    const face = g.font === p.font && Math.abs(g.size - p.size) < 0.01
+    return face && !g.apart && Math.abs(g.base - p.base) < 0.25 * p.size && gap > -0.2 && gap <= 0.102
+  }).map((b) => ({
+    ...(b[0] as Glyph),
+    s: b.map((g) => g.s).join(''),
+    x1: (b[b.length - 1] as Glyph).x1,
+    at: b.flatMap((g) => (g.s.length > 1 ? Array<Glyph>(g.s.length).fill(g) : g)),
+  }))
+  // (a new line: a line's height off the baseline, a column's gap to the right, back to the left and under it, or back
+  // further than a fraction is wide: a line's large bracket at its start is hardly under the line before)
+  const lines = cut(runs, (b, r) => {
+    const top = Math.max(...b.map((c) => c.size))
+    const em = Math.max(top, r.size)
+    const right = r.x0 - Math.max(...b.map((c) => c.x1))
+    const under = right < -em && (b[0] as Run).base - r.base > 0.5 * em
+    const level = b.some((c) => Math.abs(r.base - c.base) <= 0.9 * em)
+    return level && !under && right <= Math.max(1.4 * top, 9) && right >= -8 * r.size
+  }).map(lineOf)
+  // (a line printed again where it stands, a figure drawn twice for its weight: read once)
   const seen = new Set<string>()
-  let cur: Run[] = []
-  let top = 0
-  let end = 0
-  const flush = () => {
-    const k = cur.filter(inked)
-    const text = k.filter((r) => !r.math)
-    const size = most(text.length ? text : k, (r) => r.size) ?? 0
-    const base =
-      most(
-        (text.length ? text : k).filter((r) => r.size === size),
-        (r) => r.base,
-      ) ?? 0
-    for (const r of cur) r.math ||= r.size < 0.8 * size
-    const l: L = { runs: cur, x0: Math.min(...k.map((r) => r.x0)), x1: end, base, size }
-    // (a line printed again where it stands, a figure drawn twice for its weight: read once)
-    const at = `${l.x0.toFixed(1)} ${base.toFixed(1)} ${textOf([l])}`
-    if (k.length && !seen.has(at)) lines.push(l)
-    seen.add(at)
-    cur = []
-    top = 0
-  }
-  for (const it of tc.items) {
-    if (!('str' in it) || !it.str) continue
-    const [a = 0, b = 0, c = 0, d = 0, x0 = 0, base = 0] = it.transform as number[]
-    if (Math.abs(b) > 1e-3 || Math.abs(c) >= 0.5 * d || a <= 0) continue
-    const known = page.commonObjs.has(it.fontName)
-    const font = bareFontName(known ? (page.commonObjs.get(it.fontName).name ?? '') : '')
-    const face = readFontName(font)
-    const r: Run = {
-      s: it.str,
-      x0,
-      x1: x0 + it.width,
-      base,
-      size: Math.abs(d) || a,
-      font,
-      bold: face.bold,
-      // (a face not in yet may be mathematics)
-      math: !known || face.fam === 'math',
-    }
-    if (inked(r)) {
-      r.at = placesOf(r, glyphs)
-      for (const g of r.at ?? []) if (g) glyphs.said.add(g)
-      const first = cur.find(inked)
-      const em = Math.max(top, r.size)
-      // (a new line: a line's height off the baseline, a column's gap to the right, back to the left and under it, or back
-      // further than a fraction is wide: a line's large bracket at its start is hardly under the line before)
-      if (
-        first &&
-        (cur.every((c) => !inked(c) || Math.abs(base - c.base) > 0.9 * em) ||
-          x0 - end > Math.max(1.4 * top, 9) ||
-          x0 < end - 8 * r.size ||
-          (x0 < end - em && first.base - base > 0.5 * em))
-      )
-        flush()
-      top = Math.max(top, r.size)
-      end = cur.some(inked) ? Math.max(end, r.x1) : r.x1
-    }
-    cur.push(r)
-  }
-  flush()
-  return lines
+  return lines.filter((l) => {
+    const at = `${l.x0.toFixed(1)} ${l.base.toFixed(1)} ${textOf([l])}`
+    return !seen.has(at) && seen.add(at)
+  })
 }
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
-/** the lines in blocks: a line begins one, or goes on with the block before it */
-const cut = (lines: L[], goesOn: (b: L[], l: L, i: number) => boolean) =>
-  lines.reduce<L[][]>((blocks, l, i) => {
-    const b = blocks[blocks.length - 1]
-    if (b && goesOn(b, l, i)) b.push(l)
-    else blocks.push([l])
-    return blocks
-  }, [])
 /** blocks: a paragraph's lines each. Lines that follow one another on the page, one under the other at a pitch near their size
  *  and of one size, are a stretch, whose right edge is its longest line's; in it a paragraph begins where the line before had
  *  room for this one's first word, or where the left edge is not the paragraph's own, the second line's (the first is set in, or
@@ -251,28 +192,6 @@ const whole = (src: string) => !lone(src) && (src.length === 1 || !CUT.test(src)
 /** whether run r is set back over the run before it: a letter under its hat, the lower of two indices, a fraction's lower level */
 const setBack = (p: Run, r: Run) =>
   p.x1 - r.x0 > 0.25 * r.size && /[\p{L}\d(]/u.test(r.s) && !ACCENTED.test(p.s.slice(-1) + r.s)
-/** a line with its words, its numbers and its signs apart, each where its glyphs stand; what is set back and what it is set
- *  over are a formula's. None where the line has a formula and the glyphs of one of its runs are not found */
-function apart(l: L): L | undefined {
-  const runs = l.runs.flatMap((r) => {
-    const { at } = r
-    if (!at) return { ...r, math: inked(r) && (r.math || SIGN.test(r.s)) }
-    let end = 0
-    return (r.math ? [r.s] : (r.s.match(/\s+|\p{L}[\p{L}\p{M}'’-]*|\d+([.,]\d+)*%?|./gu) ?? [])).map((s) => {
-      // (a word's glyphs stand from left to right, and a blank has none)
-      const of = at.slice(end, end + s.length)
-      end += s.length
-      const [first, last] = [of.find((g) => g), of.findLast((g) => g)]
-      return { ...r, s, x0: first?.x0 ?? 0, x1: last?.x1 ?? 0, at: of, math: !!first && (r.math || SIGN.test(s)) }
-    })
-  })
-  const ink = runs.filter(inked)
-  ink.forEach((r, i) => {
-    const p = ink[i - 1]
-    if (p && setBack(p, r)) p.math = r.math = true
-  })
-  return ink.every((r) => r.at) || !ink.some((r) => r.math) ? { ...l, runs } : undefined
-}
 /** the formula run i of a line is of, by its first run and its last: it goes on to the next run
  *  of mathematics through what may stand between, then takes the run at either side while that is its own */
 function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
@@ -391,33 +310,34 @@ const over = (g: Glyph) =>
 /** the ink of a formula of line l, its runs from one to another: one box, by the places of its glyphs, from under its lowest to
  *  over its highest; to its sides a letter leans out of its own width, into the blank beside it. None where a glyph of another's
  *  stands in the box or one of its own out of it: they are set over one another, and no box is the formula's alone */
-function inkOf(page: number, l: L, from: number, to: number, glyphs: Glyphs): Ink | undefined {
-  const own = l.runs.slice(from, to + 1).flatMap((r) => r.at ?? [])
+function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | undefined {
+  const own = l.runs.slice(from, to + 1).flatMap((r) => r.at)
   const x0 = Math.min(...own.map((g) => g.x0))
   const x1 = Math.max(...own.map((g) => g.x1 + g.lean * over(g)))
   // (a root, a sum or a large bracket is set from its top and hangs, as far under the line's middle as its top is over it)
-  const hangs = (g: Glyph) => g.size > 0.8 * l.size && g.y - l.base > 0.5 * l.size && !/^[\p{Ll}\d.,]/u.test(g.s)
-  const low = Math.min(...own.map((g) => (hangs(g) ? 2 * l.base + 0.5 * l.size - g.y : g.y - under(g))))
-  const high = Math.max(...own.map((g) => (hangs(g) ? g.y : g.y + over(g))))
+  const hangs = (g: Glyph) => g.size > 0.8 * l.size && g.base - l.base > 0.5 * l.size && !/^[\p{Ll}\d.,]/u.test(g.s)
+  const low = Math.min(...own.map((g) => (hangs(g) ? 2 * l.base + 0.5 * l.size - g.base : g.base - under(g))))
+  const high = Math.max(...own.map((g) => (hangs(g) ? g.base : g.base + over(g))))
   // (a line's own glyphs lean over one another a little; another line's in the blank beside the formula is in its box)
-  const line = new Set(l.runs.flatMap((r) => r.at ?? []))
-  const others = between(glyphs, low - l.size, high + l.size)
-    .map((i) => glyphs.all[i] as Glyph)
-    .filter((g) => glyphs.said.has(g) && !own.includes(g))
+  const line = new Set(l.runs.flatMap((r) => r.at))
+  const others = lines
+    .filter((m) => Math.abs(m.base - l.base) < 3 * l.size)
+    .flatMap((m) => m.runs.flatMap((r) => r.at))
+    .filter((g) => !own.includes(g))
     .filter((g) => Math.min(g.x1, x1) - Math.max(g.x0, x0) > (line.has(g) ? 0.05 : -0.08) * l.size)
-  const above = (g: Glyph) => g.y > l.base + 0.5 * l.size
-  const roof = Math.min(...others.filter(above).map((g) => g.y - under(g)))
-  const floor = Math.max(...others.filter((g) => !above(g)).map((g) => g.y + over(g)))
+  const above = (g: Glyph) => g.base > l.base + 0.5 * l.size
+  const roof = Math.min(...others.filter(above).map((g) => g.base - under(g)))
+  const floor = Math.max(...others.filter((g) => !above(g)).map((g) => g.base + over(g)))
   // (two that touch, by the most their signs may have, are parted in the middle)
   if (
     high - roof > 0.06 * l.size ||
     floor - low > 0.06 * l.size ||
-    others.some((g) => above(g) && g.y < l.base + 0.85 * l.size)
+    others.some((g) => above(g) && g.base < l.base + 0.85 * l.size)
   )
     return undefined
   // (where there is room, a tail's under a letter, and a bar's or a hat's over it)
-  const tail = Math.min(...own.map((g) => (hangs(g) ? low - 0.12 * g.size : g.y - 0.28 * g.size)))
-  const tip = Math.max(high, ...own.map((g) => g.y + (hangs(g) ? 0.05 : 0.95) * g.size))
+  const tail = Math.min(...own.map((g) => (hangs(g) ? low - 0.12 * g.size : g.base - 0.28 * g.size)))
+  const tip = Math.max(high, ...own.map((g) => g.base + (hangs(g) ? 0.05 : 0.95) * g.size))
   const y0 = Math.max(tail, Math.min((floor + low) / 2, floor + 0.05 * l.size))
   const y1 = Math.min(tip, Math.max((roof + high) / 2, roof - 0.05 * l.size))
   const lean = (blank: number) => Math.max(0, Math.min(0.08 * l.size, blank / 2))
@@ -438,16 +358,14 @@ function inkOf(page: number, l: L, from: number, to: number, glyphs: Glyphs): In
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
  *  heading with its number ("1 Introduction") is a unit, as on the final page */
-export async function blocksOfPage(
+export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
-): Promise<{ blocks: Block[]; lines: L[]; lacks: 'list' | 'face' | undefined }> {
-  // (at once: the page is drawn as it is asked, and may be let go while its text comes)
+): { blocks: Block[]; lines: L[]; lacks: 'list' | 'face' | undefined } {
   const drawn = glyphsOf(page, ops)
-  const lacks = typeof drawn === 'string' ? drawn : undefined
-  const glyphs = indexed(typeof drawn === 'string' ? [] : drawn)
+  const lacks = !drawn ? 'list' : drawn.some((g) => !g.font) ? 'face' : undefined
   const n = page.pageNumber
-  const lines = await linesOf(page, glyphs)
+  const lines = linesOf(drawn ?? [])
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const out: Block[] = []
@@ -458,7 +376,7 @@ export async function blocksOfPage(
     if (
       kept(b[0] as L, text, c) ||
       (letters(text) < 12 && !heading) ||
-      count(all.filter((r) => r.math)) > 0.45 * count(all)
+      count(all.filter((r) => r.math)) > 0.45 * text.length
     )
       continue
     const name = heading ? nameOf(b, text) : undefined
@@ -466,14 +384,11 @@ export async function blocksOfPage(
       out.push({ name, lines: b, els: [] })
       continue
     }
-    if (b.some((l) => mute(l, glyphs))) continue
-    const own = b.map(apart)
-    if (!own.every((l) => l !== undefined)) continue
     const content: Unit['content'][number][] = []
     const els: El[] = []
     let s = ''
     let boxed = true
-    own.forEach((l, li) => {
+    b.forEach((l, li) => {
       // (a formula that has taken one before it, for its bracket's pair, stands for both)
       const at = new Map<number, number>()
       let end = -1
@@ -492,7 +407,7 @@ export async function blocksOfPage(
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
-        const ink = inkOf(n, l, i, last, glyphs)
+        const ink = inkOf(n, l, i, last, lines)
         boxed &&= ink !== undefined
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
