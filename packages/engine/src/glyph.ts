@@ -6,6 +6,7 @@
 // copies a page glyph's own fields alone, and so none of its coordinates). A Doc a test builds by hand holds plain glyphs, which
 // every reader takes alike.
 import type { DocGlyph } from './doc.ts'
+import type { NoReading } from './ink.ts'
 
 /** a glyph of a page read by readPdf: its coordinates in `c` from `i` */
 export class PageGlyph implements DocGlyph {
@@ -24,7 +25,7 @@ export class PageGlyph implements DocGlyph {
   pid: number | undefined
   clipped: true | undefined
   unseen: true | undefined
-  nu?: true
+  nu?: NoReading
   along?: number
   constructor(
     c: Float64Array,
@@ -46,7 +47,7 @@ export class PageGlyph implements DocGlyph {
     this.pid = g.pid
     this.clipped = g.clipped
     this.unseen = g.unseen
-    if (g.nu) this.nu = true
+    if (g.nu) this.nu = g.nu
     if (g.along !== undefined) this.along = g.along
   }
   get x0(): number {

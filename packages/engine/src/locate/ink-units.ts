@@ -81,7 +81,7 @@
 //      (its region, pageInk's `regions`) is one block whatever its lines' places, its number with it (CHANGED).
 // Pure arithmetic; an original module (no port statement).
 import type { KnownElKind } from '@readarxiv/format'
-import type { InkRegion } from '../ink.ts'
+import type { InkRegion, NoReading } from '../ink.ts'
 import { unitClass } from './content-classes.ts'
 import { accentTexts } from './accents.ts'
 import { latin1 } from '../bounded-reads.ts'
@@ -108,6 +108,7 @@ export interface InkGlyph {
   blank?: boolean
   fill?: number
   form?: boolean
+  nu?: NoReading | undefined
 }
 /** a paragraph's end as the compile marks it (pageInk's `paraEnds`, carried by locate: its place on B, `b`) */
 export interface ParaEnd extends TodayPoint {
@@ -519,12 +520,14 @@ function wordsOf(
   for (const g of order) {
     const x = G[g]!,
       f = famOf(fams, x.font)
-    const fam: Fam = f === 'math' ? 'math' : f === 'mono' ? 'mono' : scripts.has(g) ? 'math' : 'text'
+    const fam: Fam =
+      f === 'math' ? 'math' : f === 'mono' ? 'mono' : scripts.has(g) || (x.nu && !joined.has(g)) ? 'math' : 'text'
     if (!cur || (prev !== null && x.x0 - G[prev]!.x1 > WORD_GAP * Math.max(x.size, G[prev]!.size)) || cur.fam !== fam) {
       cur = { gs: [], ts: [], text: '', fam }
       out.push(cur)
     }
-    const t = joined.get(g) ?? x.u
+    // (a glyph whose Unicode is no reading of it is kept as the page sets it, and its character said nowhere: U+FFFD)
+    const t = joined.get(g) ?? (x.nu ? '\uFFFD' : x.u)
     cur.gs.push(g)
     cur.ts.push(t)
     cur.text += t

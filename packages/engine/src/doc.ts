@@ -2,7 +2,7 @@
 // them (the wrap's options: indices, every painted glyph), each with the character code and the font PDF.js read it by, its
 // painted boxes (rules, images) in stream order with their kinds, and the page's points. Made by read.ts from a PDF, or by a
 // test by hand: align, locate and the wrap's plan read nothing else of a PDF.
-import { GLYPH_FILL } from './ink.ts'
+import { GLYPH_FILL, type NoReading } from './ink.ts'
 
 export interface DocGlyph {
   /** its Unicode, as PDF.js reads it */
@@ -34,9 +34,8 @@ export interface DocGlyph {
   pid?: number | undefined
   clipped?: true | undefined
   unseen?: true | undefined
-  /** its Unicode is no reading of it: no character of its font's own map, or none Unicode stands for; read
-   *  where the document was read `mapped` */
-  nu?: true | undefined
+  /** its Unicode is no reading of it (read.ts noReadingOf); read where the document was read `mapped` */
+  nu?: NoReading | undefined
   /** its size along the line (PDF.js's text item's: its transform's x scale), where it differs from `size`, the size up it:
    *  a font expanded by pdfTeX's font expansion, a horizontal scale */
   along?: number | undefined
@@ -78,6 +77,8 @@ export interface DocTurned {
    *  isInk's reading of a level glyph), and how far its ink reaches across its line; absent, a page read without them */
   up?: number
   down?: number
+  /** its Unicode is no reading of it, as a level glyph's (DocGlyph.nu) */
+  nu?: NoReading
 }
 
 /** the points pageInk keeps apart from the marks' (`points`): TeX's paragraphs' (`q<n>`) and their ends (`qe<n><code>`, with the

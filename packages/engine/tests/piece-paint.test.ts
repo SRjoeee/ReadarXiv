@@ -61,13 +61,31 @@ async function pdfOf(content: string): Promise<Uint8Array> {
       BitsPerComponent: 8,
     }),
   )
+  // (Fi a font whose codes 128 and 167 are signs of its own, named for what they show; 65 an A)
+  const icons = ctx.register(
+    ctx.obj({
+      Type: 'Font',
+      Subtype: 'Type1',
+      BaseFont: 'Helvetica',
+      Encoding: { Type: 'Encoding', Differences: [65, 'A', 128, 'globe', 167, 'github'] },
+    }),
+  )
   page.node.set(
     PL.PDFName.of('Resources'),
-    ctx.obj({ Font: { F1: font }, XObject: { Fm: fm, Im: im }, Shading: { GR: shading } }),
+    ctx.obj({ Font: { F1: font, Fi: icons }, XObject: { Fm: fm, Im: im }, Shading: { GR: shading } }),
   )
   page.node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(content)))
   return new Uint8Array(await doc.save({ useObjectStreams: false }))
 }
+
+const read = async (bytes: Uint8Array) =>
+  readPdf(pdfjs as never, bytes, {
+    options: OPTIONS,
+    turned: true,
+    mapped: true,
+    forms: true,
+    extra: () => null,
+  } as never)
 
 const para = (pieces: unknown[]) => ({ file: null, kind: 'para', start: 0, end: 0, pieces })
 const UNITS = [
@@ -85,14 +103,6 @@ async function made(piece: string, { first = '', closed = false, after = '' } = 
     const m = (name: string) => (marked ? at(name) : '')
     return `${first}${m('0s')}${say(72, 'Ours')}${m('p0.1a')}${piece}${closed ? m('p0.1b') : ''}${say(152, ', next.')}${m('0e')}${after}`
   }
-  const read = async (bytes: Uint8Array) =>
-    readPdf(pdfjs as never, bytes, {
-      options: OPTIONS,
-      turned: true,
-      mapped: true,
-      forms: true,
-      extra: () => null,
-    } as never)
   const bytesA = await pdfOf(body(false))
   const [A, B] = [await read(bytesA), await read(await pdfOf(body(true)))]
   const b = B.pages[0]!.raw!,
@@ -198,5 +208,31 @@ describe('a glyph set turned is its piece’s ink', () => {
     const r = await made(`BT /F1 10 Tf 0 1 -1 0 130 700 Tm (X) Tj 1 0 0 1 132 698 Tm (W) Tj ET `, { closed: true })
     expect(r.ink).toHaveLength(1)
     expect(r.ink[0]).not.toBeNull()
+  })
+})
+
+describe('what a font says of a glyph’s own code, read from the page', () => {
+  const shown = async (content: string) => {
+    const pg = (await read(await pdfOf(content))).doc.pages[0]!
+    return [...pg.glyphs, ...(pg.turned ?? [])].map((g) => [g.u, g.nu])
+  }
+  it('two signs their font names for what they show are no letters of its text, level or turned; its A is one', async () => {
+    const text = '(A\\200\\247) Tj'
+    const want = [
+      ['A', undefined],
+      ['\u0080', 'other'],
+      ['§', 'other'],
+    ]
+    expect(await shown(`BT /Fi 10 Tf 1 0 0 1 72 700 Tm ${text} ET`)).toEqual(want)
+    expect(await shown(`BT /Fi 10 Tf 0 1 -1 0 72 700 Tm ${text} ET`)).toEqual(want)
+  })
+  it('a word shown twice as written is read twice alike (PDF.js gives both shows one list of glyphs)', async () => {
+    const twice = await shown(`${say(72, 'Agent')}${say(152, 'Agent')}`)
+    expect(twice).toEqual([...'AgentAgent'].map((u) => [u, undefined]))
+    const icon = 'BT /Fi 10 Tf 1 0 0 1 72 600 Tm (\\247) Tj ET '
+    expect(await shown(icon + icon)).toEqual([
+      ['§', 'other'],
+      ['§', 'other'],
+    ])
   })
 })

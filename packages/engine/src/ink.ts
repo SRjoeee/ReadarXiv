@@ -43,6 +43,9 @@ export interface InkObjects {
   get(objId: string): unknown
   has?(objId: string): boolean
 }
+/** why a glyph's Unicode is no reading of it (read.ts noReadingOf, which alone tells): it is known to be another, or nothing is
+ *  known */
+export type NoReading = 'other' | 'unsaid'
 /** a glyph as PDF.js's canvas places it: its character, its advance across (x0, x1) and baseline, size and the font's
  *  PostScript name (its subset tag kept: the font table strips it); `top` and `bottom` its own ink up and down, `ix0` and
  *  `ix1` across, where PDF.js gives its outline (outlineBox), else its font's declared ascent and descent and its advance */
@@ -76,6 +79,8 @@ export interface Glyph {
   unseen?: true
   fid?: number
   pid?: number
+  /** its Unicode is no reading of it (set by read.ts, where the document is read `mapped`) */
+  nu?: NoReading
 }
 /** a point of the marked compile (`/axt-<name> ri`): its name, and the glyphs and boxes the page showed before it */
 export interface InkPoint {
@@ -190,6 +195,7 @@ export interface TurnedGlyph {
   unseen?: true
   fid?: number
   pid?: number
+  nu?: NoReading
 }
 /** a figure's painted path as its lines (pageInk's `turned`): its segments on the page (x0, y0, x1, y1 stride 4), whether it
  *  strokes and fills, its half line width on the page, whether its fill is a tiling pattern's (`pattern`) and whether it covers

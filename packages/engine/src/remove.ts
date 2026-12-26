@@ -700,7 +700,7 @@ export const vOf = (x: Operand | undefined) =>
 /** a form nested deeper than this is not walked: the page is refused */
 const FORM_DEPTH = 12
 /** a glyph name that names a code, not a character (a generator's own numbering): its Unicode is not read from it */
-const CODE_NAME = /^(?:g|G|glyph|cid|index|c|C)\d+$/
+export const CODE_NAME = /^(?:g|G|glyph|cid|index|c|C)\d+$/
 /** the operators a page's walk may visit, its forms' as often as they are painted (openRemover's `walkMax`), of those it
  *  keeps (WALK_OPS): past it the page is refused. Forms that paint each other ten times over, eight deep, are 10^8
  *  paints; the heaviest of the 2,793 pages of the 124 papers in data/corpus visits 66,344 (2608.27728 page 15) */

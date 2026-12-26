@@ -26,7 +26,7 @@ import {
   urlCopyOf,
 } from '../src/locate/facts.ts'
 import { locate, urlBreaks } from './helpers/locate.ts'
-import { mappedOf, unmapped } from '../src/read.ts'
+import { noReadingOf } from '../src/read.ts'
 import { docOf, type PageSpec } from './helpers/doc.ts'
 
 const g = (u: string, x = 72, y = 700, o: Partial<DocGlyph> = {}): DocGlyph => {
@@ -1174,18 +1174,73 @@ describe('forced breaks with no point on B, placed by TeX’s points around them
 })
 
 describe('a glyph whose Unicode is no reading of it (A17, today’s nu)', () => {
-  it('reads a font’s own map and tells a glyph it gives no character of, or one no Unicode stands for', () => {
-    const map = mappedOf({ toUnicode: { _map: [undefined, 'a', 'ﬁ', '∑'] } })
-    expect(map && [...map].sort()).toEqual(['a', 'f', 'i', 'ﬁ', '∑'].sort())
-    expect(unmapped('a', map)).toBe(false)
-    expect(unmapped('Í', map)).toBe(true)
-    expect(unmapped('', null)).toBe(true)
-    expect(unmapped(' ', map)).toBe(false)
-    expect(mappedOf({ toUnicode: { firstChar: 0, lastChar: 255 } })).toBeNull()
+  const map = (...said: [number, string][]) => {
+    const _map: string[] = []
+    for (const [code, u] of said) _map[code] = u
+    return { _map }
+  }
+  it('a character the font’s own map gives its code is a reading, as written or as its text layer writes it', () => {
+    const font = { toUnicode: map([1, 'a'], [2, 'ﬁ'], [3, '∑']) }
+    expect(['a', 'ﬁ', 'fi', '∑'].map((u, i) => noReadingOf(font, [1, 2, 2, 3][i]!, u))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect(noReadingOf(font, 9, ' ')).toBeUndefined()
+    // (another code's character is no evidence for this one)
+    expect(noReadingOf(font, 1, '∑')).toBe('other')
+  })
+  it('a name that says what the glyph is, no character: the two icons of 2612.29408v1’s first page', () => {
+    // (FontAwesome's globe and mark at codes 128 and 167, which PDF.js reads as a control and "§" by the codes themselves; the
+    // second though another code of its font were a "§")
+    const names: string[] = []
+    names[128] = 'globe'
+    names[167] = 'github'
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '\u0080')).toBe('other')
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '€')).toBe('other')
+    expect(noReadingOf({ toUnicode: map([9, '§']), differences: names }, 167, '§')).toBe('other')
+  })
+  it('a name that is a number of its producer’s own says nothing, for or against: 2608.09169v1’s Type 3 fonts', () => {
+    // (pages 6 and 8: 25 full stops, 2 l, 2 a, named s46, s108 and s97 at those codes, no map, each right as read. dvips names
+    // its glyphs so too, `a33` an arrow of cmsy, and matplotlib by their places in the font, `uni00000044` an a)
+    const names: string[] = []
+    for (const c of [46, 97, 108]) names[c] = `s${c}`
+    names[33] = 'a33'
+    names[98] = 'uni00000045'
+    const font = { toUnicode: map(), differences: names }
+    for (const u of [...'.'.repeat(25), 'l', 'l', 'a', 'a', '!', 'b'])
+      expect(noReadingOf(font, u.charCodeAt(0), u)).toBe('unsaid')
+    // (nor does a simple font's code of no entry and no name)
+    expect(noReadingOf({ toUnicode: map([1, 'a']) }, 2, 'b')).toBe('unsaid')
+  })
+  it('a name that is the character bears it out, and what is read of a glyph’s number, or of no character, is no reading', () => {
+    const names: string[] = []
+    names[65] = 'A'
+    names[1] = names[2] = 'g36'
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 65, 'A')).toBeUndefined()
+    // (g36, which PDF.js reads as character 36; a map of the file's own says what it is)
+    expect(noReadingOf({ toUnicode: map([1, '$']), differences: names }, 1, '$')).toBe('other')
+    expect(noReadingOf({ toUnicode: map([1, 'C']), differences: names }, 1, 'C')).toBeUndefined()
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 2, '\u0002')).toBe('other')
+    // (a composite font's codes are its glyphs' numbers)
+    expect(noReadingOf({ toUnicode: {}, composite: true }, 36, '$')).toBe('other')
+    expect(noReadingOf({ toUnicode: map([1, 'a']), composite: true }, 97, 'a')).toBe('other')
+    // (a simple font read by its own encoding, and one that is not here to ask)
+    expect(noReadingOf({ toUnicode: {} }, 65, 'A')).toBeUndefined()
+    expect(noReadingOf(null, 65, 'A')).toBeUndefined()
+    expect(noReadingOf({ toUnicode: map([1, '\uE001']) }, 1, '\uE001')).toBe('other')
+  })
+  it('its advance is a fixed pitch’s all the same: the pitch is read of every glyph', () => {
+    const glyphs = docOf([{ lines: ['iiiimmmm iiiimmmm'] }]).pages[0]!.glyphs
+    const plain = fixedFacesOf(glyphs)
+    for (const g of glyphs) g.nu = 'unsaid'
+    expect(fixedFacesOf(glyphs)).toEqual(plain)
+    expect(plain.size).toBe(1)
   })
   it('states no text of an element one of whose glyphs is nu: the typesetter crops it (TEX:420)', () => {
     const B = docOf([{ lines: ['see 12 here'] }])
-    B.pages[0]!.glyphs[5]!.nu = true
+    B.pages[0]!.glyphs[5]!.nu = 'unsaid'
     const content: Piece[] = [text('see '), { t: 'el', id: '1', kind: 'ref', src: '\\ref{a}' }, text(' here')]
     const u: InstrumentUnit = { id: unitId('para', content), kind: 'para', content }
     const ins = instrument(B, [u], (_, _n, j) => (j >= 4 && j <= 5 ? [0, ROLE.element, 1] : [0, ROLE.text, -1]))

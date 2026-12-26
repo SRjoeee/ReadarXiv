@@ -65,7 +65,7 @@ describe('a page glyph', () => {
   const list = [
     plain('a'),
     plain('b', 78.25, 700.5, { fill: 0xff, fid: 2, pid: 1, clipped: true }),
-    plain('c', -0, 650, { nu: true, along: 9.5, form: true, unseen: true }),
+    plain('c', -0, 650, { nu: 'other', along: 9.5, form: true, unseen: true }),
   ]
   const page = pageGlyphsOf(list)
   it('reads every field as the glyph it was made of', () => {
