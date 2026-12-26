@@ -41,10 +41,18 @@ const cut = <T>(all: T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
   }, [])
 
 /** a line of these runs: its size and baseline those most of its text is set at, its words, numbers and signs apart, a blank
- *  where the page sets one or two stand a tenth of their size apart (TeX sets no glyph for one) */
+ *  where the page sets one or two stand a tenth of their size apart (TeX sets no glyph for one). A script has no say in the
+ *  size, though it be the line's one word in the text's face (L_BCE): smaller than the letter it stands at, off its baseline */
 function lineOf(all: Run[]): L {
-  const words = all.filter((r) => !r.math)
-  const text = words.length ? words : all
+  let of = all[0] as Run
+  const full = all.filter((r, i) => {
+    const small = r.size < 0.8 * of.size && r.size > 0.45 * of.size && Math.abs(r.base - of.base) > 0.03 * of.size
+    if (small && r.x0 - (all[i - 1] as Run).x1 < 0.25 * of.size) return false
+    of = r
+    return true
+  })
+  const words = full.filter((r) => !r.math)
+  const text = words.length ? words : full
   const size = most(text, (r) => r.size) ?? 0
   const base =
     most(
@@ -393,13 +401,14 @@ export function blocksOfPage(
     let s = ''
     let boxed = true
     b.forEach((l, li) => {
-      // (a formula that has taken one before it, for its bracket's pair, stands for both)
+      // (a formula that has taken one before it, or a part of one, for its bracket's pair, stands for both)
       const at = new Map<number, number>()
-      let end = -1
+      let [begin, end] = [0, -1]
       l.runs.forEach((r, i) => {
         if (!r.math || i <= end) return
         const [from, to] = formulaAt(l, i)
-        at.set(from, to)
+        begin = from > end ? from : Math.min(from, begin)
+        at.set(begin, to)
         end = to
       })
       for (let i = 0; i < l.runs.length; i++) {

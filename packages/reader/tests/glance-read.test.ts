@@ -385,17 +385,16 @@ describe('a block’s unit', () => {
     /** the block of a line of these pieces, each set where the one before it ends: a string in the text's face, or a piece
      *  with its face, its size and how far it stands over the line, or how far it is moved back over the piece before it */
     type Piece = string | [s: string, face: string, size?: number, up?: number, back?: number]
-    const blockOf = (...pieces: Piece[]) => {
+    const lineOf = (...pieces: Piece[]) => {
       let x = 72
-      return unitOf(
-        pieces.map((p): Item => {
-          const [s, face, size = 10, up = 0, back = 0] = typeof p === 'string' ? ([p, ROMAN] as const) : p
-          const item: Item = [s, x - back, 600 + up, size, face]
-          x += s.length * size * 0.5 - back
-          return item
-        }),
-      )
+      return pieces.map((p): Item => {
+        const [s, face, size = 10, up = 0, back = 0] = typeof p === 'string' ? ([p, ROMAN] as const) : p
+        const item: Item = [s, x - back, 600 + up, size, face]
+        x += s.length * size * 0.5 - back
+        return item
+      })
     }
+    const blockOf = (...pieces: Piece[]) => unitOf(lineOf(...pieces))
     const formulas = (b: Awaited<ReturnType<typeof blockOf>>) =>
       b?.unit.content.flatMap((c) => (c.t === 'el' && 'src' in c ? [c.src] : []))
 
@@ -461,6 +460,43 @@ describe('a block’s unit', () => {
         const b = await blockOf('This is of our models', [mark, MATH, 7, 4], ' as they were given.')
         expect(formulas(b)).toEqual([mark])
       }
+    })
+
+    it('has no script for its line’s size, though the scripts be all of it that is in the text’s own face: L_BCE + λL_CR is a display, and none of it is asked', async () => {
+      const wordsOf = async (...pieces: Piece[]) => {
+        const { blocks } = await read([...para(PROSE, 700), ...lineOf(...pieces), ...para(PROSE, 560)], 2)
+        const said = blocks.flatMap((b) => ('unit' in b ? b.unit.content : []))
+        return said.flatMap((c) => (c.t === 'text' ? [c.s] : [])).filter((s) => !PROSE.startsWith(s.slice(0, 9)))
+      }
+      const [L, sub] = [['L', MATH, 9] as Piece, (s: string): Piece => [s, ROMAN, 6, -1]]
+      const loss = [L, sub('semi'), ' = ', L, sub('BCE(20k)'), ' + ', L, sub('CR(20k)'), ' + ', L, sub('CR(2M)')]
+      expect(await wordsOf(...loss)).toEqual([])
+      expect(await wordsOf('We take the loss ', L, sub('semi'), ' as given.')).toEqual([
+        'We take the loss ',
+        ' as given.',
+      ])
+      // (small capitals are on the baseline of their large one, a line beside a dropped capital far smaller: words both)
+      expect(await wordsOf('A', ['BSTRACT OF THE WORK', ROMAN, 7])).toEqual(['ABSTRACT OF THE WORK'])
+      expect(await wordsOf(['R', ROMAN, 30], ['ELATION extraction', ROMAN, 10, 13])).toEqual(['RELATION extraction'])
+    })
+
+    it('is one with the formula it begins in: none of its letters is left among the words', async () => {
+      const [P, sigma] = [['P', MATH, 7, -2] as Piece, ['σ ⊗ F', MATH] as Piece]
+      const open: Piece = ['(', ROMAN, 10, 0, -1.5]
+      const line = blockOf(
+        'Hence we have sign',
+        P,
+        open,
+        sigma,
+        P,
+        ') = sign',
+        P,
+        open,
+        ['q', MATH],
+        P,
+        ') = 0 as given.',
+      )
+      expect(formulas(await line)).toEqual(['signP (σ ⊗ FP) = signP (qP) = 0'])
     })
 
     it('goes on past a sign to all that is no word: digits, a letter, a bracket; the sign before a word is the sentence’s', async () => {
