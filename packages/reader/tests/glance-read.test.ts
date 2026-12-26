@@ -467,6 +467,28 @@ describe('a block’s unit', () => {
       expect(await blockOf('We may write f', ['x', MATH, 10, 0, 0.4], ' for it, and no more of it here.')).toBeDefined()
     })
 
+    it('holds a letter of a symbol face that is said by no character of any language, slanted by the page or not: as far to its right as it leans', async () => {
+      const angle = (slant: number) =>
+        unitOf([
+          ['We take the angle ', 72, 600, 10],
+          ['\uf071', 162, 600, 10, 'SymbolMT', 5, [5], slant],
+          ['el', 167, 598, 7],
+          [' as it is given to us here.', 174, 600, 10],
+        ])
+      expect(formulas(await angle(0))).toEqual(['\uf071el'])
+      expect(formulas(await angle(0.33))).toEqual(['\uf071el'])
+      const last = (slant: number) =>
+        unitOf([
+          ['We take the angle ', 72, 600, 10],
+          ['\uf071', 162, 600, 10, 'SymbolMT', 5, [5], slant],
+          ['as it is given to us here.', 171, 600, 10],
+        ])
+      const right = async (slant: number) => (await last(slant))?.els[0]?.[1].ink[0]?.[3] ?? 0
+      expect((await right(0.33)) - (await right(0))).toBeGreaterThan(1)
+      // (in a face of the text's own too, by itself)
+      expect(formulas(await blockOf('We take the angle \uf071 as it is given to us.'))).toEqual(['\uf071'])
+    })
+
     it('is found beside a ligature, one glyph for the letters the text says', async () => {
       const items: Item[] = [['We ﬁx θ as it is given to us here.', 72, 600, 10]]
       const drawn = page(items, 2)

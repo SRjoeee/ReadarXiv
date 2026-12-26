@@ -199,7 +199,7 @@ const OPENING = '+<>≤≥≪≫≲≳→±∓−∑∫∏√∇∂∼~'
 const SIGNED = new RegExp(`^[${JOINING}${OPENING}]|[${JOINING}${OPENING}]$`, 'u')
 const CUT = new RegExp(`^[${JOINING}]|[${JOINING}${OPENING}]$`, 'u')
 /** a sign or a letter of mathematics no text face sets, a bar or a dot set apart from its letter: a formula's wherever it is */
-const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙]/u
+const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙\p{Co}]/u
 /** a formula goes on through what stands between two of its parts: digits, operators, brackets, blanks */
 const BETWEEN = /^[\s0-9()[\]=+\-−,.<>|/^_]*$/
 /** an upright name of a formula's: a function's, or one letter that is no word */
