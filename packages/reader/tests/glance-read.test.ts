@@ -7,7 +7,7 @@ import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Box } from '../src/glance/glyphs.ts'
-import { blocksOfPage, partOf } from '../src/glance/read.ts'
+import { blocksOfPage, legible, partOf } from '../src/glance/read.ts'
 
 /** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black) */
 type Item = [
@@ -984,6 +984,17 @@ describe('a block on a colour', () => {
     expect((await read(white)).members.map((m) => m.style.fill)).toEqual([0xffffff])
     const some = para(PROSE, 600).map((x, i): Item => (i === 1 ? coloured(PROSE, 72, 588, '#0a64c8') : x))
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
+  })
+
+  it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {
+    const said = async (...fills: string[]) =>
+      (await read(fills.map((fill, i) => coloured(PROSE, 72, 600 - 12 * i, fill)))).blocks.map(legible)
+    const all = (fill: string) => said(fill, fill, fill, fill, fill)
+    // (21, 4.0 and 3.03 to 1; 2.96, 1.28 and 1)
+    for (const fill of ['#000000', '#ff0000', '#949494']) expect([fill, await all(fill)]).toEqual([fill, [true]])
+    for (const fill of ['#969696', '#ffe099', '#ffffff']) expect([fill, await all(fill)]).toEqual([fill, [false]])
+    expect(await said('#000000', '#ffe099', '#000000', '#ffe099', '#000000')).toEqual([true])
+    expect(await said('#ffe099', '#000000', '#ffe099', '#000000', '#ffe099')).toEqual([false])
   })
 
   it('stays the original’s where white letters stand among others: a number’s disc, dark under its digit alone', async () => {

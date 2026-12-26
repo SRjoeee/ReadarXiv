@@ -50,6 +50,16 @@ function most<T>(rs: Run[], of: (r: Run) => T): T | undefined {
   for (const r of rs) n.set(of(r), (n.get(of(r)) ?? 0) + count([r]))
   return [...n].sort((p, q) => q[1] - p[1])[0]?.[0]
 }
+/** the colour a block is set in, the one the most of its characters have */
+const fillOf = (b: Block) => most(b.lines.flatMap((l) => l.runs).filter(inked), (r) => r.fill) ?? '#000000'
+/** whether a block's colour can be read on white: at 3 to 1 or more, the least contrast WCAG 2.2 has for any text (1.4.3, the
+ *  large text's; relative luminance as it defines it). Under it a colour was chosen for a ground of its own */
+export function legible(b: Block): boolean {
+  const [r = 0, g = 0, bl = 0] = [1, 3, 5]
+    .map((i) => Number.parseInt(fillOf(b).slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05) >= 3
+}
 const median = (v: number[], d: number) =>
   v.length ? (v.sort((a, b) => a - b)[Math.floor(v.length / 2)] as number) : d
 const textOf = (b: L[]) => b.map((l) => l.runs.map((r) => r.s).join('')).join(' ')
@@ -548,7 +558,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
         (r) => r.font,
       ) ?? ''
     const face = readFontName(design)
-    const fill = Number.parseInt((most(lines.flatMap((l) => l.runs).filter(inked), (r) => r.fill) ?? '#0').slice(1), 16)
+    const fill = Number.parseInt(fillOf(b).slice(1), 16)
     const centred =
       lines.length <= 3 &&
       lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&

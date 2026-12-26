@@ -29,7 +29,7 @@ const paper = (content: string, form = '') =>
   pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R >> /XObject << /X 8 0 R >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R >> /XObject << /X 8 0 R >> /ExtGState << /None << /ca 0 >> /Half << /ca .5 >> >> >> >>',
     { dict: '', data: content },
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 100 /Widths [600 200 200 200] /Encoding << /Differences [97 /a /space /nbspace /d] >> /CharProcs << /a 7 0 R /space 9 0 R /nbspace 10 0 R /d 9 0 R >> /Resources << >> >>',
@@ -55,7 +55,7 @@ const blank = () => {
         : key === 'measureText'
           ? () => ({ width: 1 })
           : /^get(Current)?Transform$/.test(String(key)) || key === 'currentTransform'
-            ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
+            ? () => new DOMMatrix()
             : () => undefined,
   })
   return context as CanvasRenderingContext2D
@@ -191,6 +191,14 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(all.texts.size).toBe(4)
   })
 
+  it('are those painted in their fill for a reader to see, and no other: not one stroked alone, set aside to clip by, or wholly transparent; each such stays in the page painted without its text', async () => {
+    const said = async (as: string) => (await glyphs(`q ${as} BT /F 10 Tf 100 700 Td (a) Tj ET Q`)).length
+    const modes = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map((mode) => said(`${mode} Tr`)))
+    // (filled and stroked too, 2: a face made bold by its own outline)
+    expect(modes).toEqual([1, 0, 1, 0, 0, 0, 0, 0])
+    expect(await Promise.all(['/None gs', '/Half gs', '/None gs /Half gs'].map(said))).toEqual([0, 1, 1])
+  })
+
   it('come with the rules dvips draws, each a picture of one dot stretched', async () => {
     const rule = 'q 50 0 0 0.4 100 690 cm BI /W 1 /H 1 /BPC 1 /IM true /D [1 0] ID \x80 EI Q'
     expect((await boxes(`${rule} BT /F 10 Tf 100 700 Td (a) Tj ET`)).bars).toEqual([[100, 690, 150, 690.4]])
@@ -292,8 +300,11 @@ describe('a page painted again without its text', () => {
     context.canvas = canvas
     context.fillText = (s: string) => painted.push(s)
     const made = vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas)
-    await bareOf(page, all.texts)
+    const used: number[] = []
+    await bareOf(page, all.texts, new AbortController().signal, (c) => used.push(c.width))
     made.mockRestore()
+    // (given once, whole, and emptied then)
+    expect([used, canvas.width]).toEqual([[1200], 0])
     return { painted: painted.join(''), first, after: lists() - first }
   }
 
@@ -305,8 +316,11 @@ describe('a page painted again without its text', () => {
     expect(await again('BT /F 10 Tf 100 700 Td (ab) Tj ET', mode)).toEqual({ painted: '', first: 1, after: 0 })
   })
 
-  it('keeps the text that was not read: a turned word’s, which no cover makes way for', async () => {
-    const { painted } = await again('BT /F 10 Tf 100 700 Td (ab) Tj 0 1 -1 0 300 300 Tm (cd) Tj ET', 0)
+  it.each([
+    ['a turned word’s, which no cover makes way for', '0 1 -1 0 300 300 Tm (cd) Tj'],
+    ['a word’s the page fills with nothing to see', '/None gs (cd) Tj'],
+  ])('keeps the text that was not read: %s', async (_, unread) => {
+    const { painted } = await again(`BT /F 10 Tf 100 700 Td (ab) Tj ${unread} ET`, 0)
     expect(painted).toBe('cd')
   })
 })

@@ -829,6 +829,36 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(coverOf(1)).toBeNull()
   })
 
+  it('has a signal of its own, told at its end alone, whatever ended it: its page far, its owner gone, or a final page, once it has faded', async () => {
+    const signals: AbortSignal[] = []
+    const covers: Stack['coverOf'] = () => (_canvas, _vp, signal) => {
+      signals.push(signal)
+      return document.createElement('i')
+    }
+    stack.coverOf = covers
+    const told = () => signals.map((s) => s.aborted)
+    leftDraws(1)
+    // (its page drawn anew under it: it stands)
+    leftDraws(1)
+    expect(told()).toEqual([false])
+    near()
+    expect(told()).toEqual([true])
+    near(1)
+    leftDraws(1)
+    expect(told()).toEqual([true, false])
+    stack.coverOf = null
+    stack.covers()
+    expect(told()).toEqual([true, true])
+    stack.coverOf = covers
+    stack.covers()
+    content = () => laid('laid:1')
+    stack.refresh(1)
+    await drawAll()
+    expect(told()).toEqual([true, true, false])
+    fades[0]?.end()
+    expect(told()).toEqual([true, true, true])
+  })
+
   it('stands whole again where the page that took its place is taken back while it fades, and is made again at once where it had gone', async () => {
     leftDraws(1)
     content = () => laid('laid:1')

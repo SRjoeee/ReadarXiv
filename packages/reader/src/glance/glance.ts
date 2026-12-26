@@ -70,10 +70,11 @@
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
 // where every page is refused; `.faces` (answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
 // `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (first drawn), or `.draw.turned`,
-// `.draw.nocanvas`; `.ground` (the page without its text in its covers, at each drawing), or `.noground`; `.final` (a page of
+// `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
+// cover went first); `.final` (a page of
 // the layer shown in its slot, glanced or not).
 import type { Row, Unit } from '@readarxiv/format'
-import type { OPS, PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
+import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
@@ -82,7 +83,7 @@ import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, onto } from './glyphs.ts'
-import { between, type Block, blocksOfPage, type L, partOf, widened } from './read.ts'
+import { between, type Block, blocksOfPage, type L, legible, partOf, widened } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
@@ -133,14 +134,18 @@ export interface GlanceDeps {
   /** a step of a page's glance, for the reader's record of the visit (`p<n>.<step>`: the header's list); none: nothing kept */
   note?(step: string): void
 }
-/** a page's glance: its page laid, of the blocks its self-check lets stand; where those cover their originals (`covers`), and
- *  the page without its text, painted anew at each call but the first (`bare`: that one begun as the answer came; null: it
- *  could not be painted); once drawn, whether its reader has had it before them (told); `again`: in the place of the page's glance by other
- *  settings */
+/** blocks laid, and where they cover their originals */
+type Layer = { members: Laid[]; covers: Box[] }
+/** a page's glance: its page laid, of the blocks its self-check lets stand: those that can be read on white (`now`), and the
+ *  others, which wait for their ground (`late`); the original, and the steps of its text (`gone`), which that ground is
+ *  painted without; once drawn, whether its reader has had it before them (told); `again`: in the place of the page's glance
+ *  by other settings */
 type Laid1 = {
   page: Page
-  covers: Box[]
-  bare(): Promise<HTMLCanvasElement | null>
+  now: Layer
+  late: Layer
+  original: PDFPageProxy
+  gone: ReadonlySet<number>
   told?: boolean
   again?: boolean
 }
@@ -152,6 +157,8 @@ type At = { task: Task } | { laid: Laid1 } | { none: true }
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
+/** a translation comes over its original in this fade */
+const FADE: [Keyframe[], number] = [[{ opacity: 0 }, { opacity: 1 }], 240]
 
 /** the glances of a visit, drawn for the pages the reader has in view. `run` is the one signal they go by, stopped until it is
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and
@@ -371,22 +378,28 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
     }
     const l = at && 'laid' in at ? at.laid : before.get(n)
     if (!l) return null
-    return (canvas, vp) => {
+    return (canvas, vp, signal) => {
       if (vp.rotation % 360 || !canvas.width) {
         note(n, 'draw.turned')
         return null
       }
-      const el = draw(l, canvas, vp, d, (x) => note(n, x))
-      if (!el) return null
-      if (l.told === undefined) {
-        note(n, `shown.b${l.page.members.length}`)
-        // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
-        // original, with something of it to draw)
-        if (!l.again) el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
-        l.told = false
-        queueMicrotask(step)
+      // (the stack's own task: whatever fails of a glance here, a device out of room for a canvas first, is no cover, and the
+      // stack goes on to the page's final one)
+      try {
+        const el = draw(l, canvas, vp, d, (x) => note(n, x), signal)
+        if (l.told === undefined) {
+          note(n, `shown.b${l.page.members.length}`)
+          // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
+          // original, with something of it to draw)
+          if (!l.again) el.animate(...FADE)
+          l.told = false
+          queueMicrotask(step)
+        }
+        return el
+      } catch {
+        note(n, 'draw.failed')
+        return null
       }
-      return el
     }
   }
   // (the pages in view as the glance's code comes, then each page as it comes into view and goes from it)
@@ -477,10 +490,6 @@ async function layPage(
   void decidedFor(d.root, d.served.faces)
   const rows = await got
   note('faces')
-  // (begun once the answer is in, and never waited for: on a page whose drawing takes seconds, one begun with the ask held up the
-  // original's own frame, and the answer)
-  const bared = () => bareOf(original, gone).catch(() => null)
-  let first: ReturnType<typeof bared> | null = bared()
   await faces(rows)
   if (!live()) {
     note('nolay.stopped')
@@ -495,26 +504,26 @@ async function layPage(
       : `${members.length ? `laid.m${members.length}` : 'nolay.none'}.x${laid.length - members.length}`,
   )
   if (!members.length) return null
-  const over = members.map((m) => blocks[m.ord] as Block)
-  const stay = inkBeside(lines, over)
-  const bare = () => {
-    const page = first ?? bared()
-    first = null
-    return page
-  }
-  return { page: { ...page, members }, covers: over.flatMap((b) => coversOf(b, stay)), bare }
+  const blockOf = (m: Laid) => blocks[m.ord] as Block
+  const stay = inkBeside(lines, members.map(blockOf))
+  const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
+  const now = layer(members.filter((m) => legible(blockOf(m))))
+  const late = layer(members.filter((m) => !legible(blockOf(m))))
+  return { page: { ...page, members }, now, late, original, gone }
 }
 
 /** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
  *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
- *  stands on. White it stays where that could not be */
+ *  stands on, but one in a colour white does not show, whose original stands until then. Where that could not be painted, the
+ *  covers stay white and those originals stay. That page is this drawing's own, given up with it (`signal`) */
 function draw(
   l: Laid1,
   canvas: HTMLCanvasElement,
   vp: PageViewport,
   d: GlanceDeps,
   note: (step: string) => void,
-): HTMLElement | null {
+  signal: AbortSignal,
+): HTMLElement {
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -522,36 +531,53 @@ function draw(
   const [x0, y0, x1, y1] = vp.viewBox as Box
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
+  const layer = ({ members, covers }: Layer) =>
+    [
+      underOf(covers, vp),
+      svgOf({ ...l.page, members }, vp, d.served.faces, d.lang()),
+      cropsOf(l.page.page, members, canvas, vp),
+    ] as const
+  const now = layer(l.now)
+  const late = l.late.members.length ? [layer(l.late)] : []
+  el.append(...now)
+  void bareOf(l.original, l.gone, signal, (page) => {
+    for (const [under] of [now, ...late]) {
+      // (in the covers' own pixels: where the page is white under its text, none of them changes)
+      const ctx = under.getContext('2d') as CanvasRenderingContext2D
+      ctx.globalCompositeOperation = 'source-atop'
+      ctx.drawImage(page, 0, 0)
+    }
+    for (const [under, ...over] of late) {
+      // (under every translation, as the other covers are)
+      now[0].after(under)
+      el.append(...over)
+      for (const x of [under, ...over]) x.animate(...FADE)
+    }
+  }).then(
+    () => note('ground'),
+    () => note('noground'),
+  )
+  return el
+}
+
+/** these covers in white, on a canvas of the page's place: where the crops lie and dimmed with the page as they are, but with no
+ *  blend of theirs */
+function underOf(covers: Box[], vp: PageViewport): HTMLCanvasElement {
   const own = vp.clone({ scale: BARE_SCALE })
   const under = document.createElement('canvas')
   under.width = own.width
   under.height = own.height
-  // (where the crops lie and dimmed with the page as they are, but in the page's place: no blend)
   under.className = 'axt-crops'
   under.style.mixBlendMode = 'normal'
   under.style.setProperty('--axt-crops-w', `calc(var(--total-scale-factor) * ${under.width / BARE_SCALE}px)`)
   under.style.setProperty('--axt-crops-h', `calc(var(--total-scale-factor) * ${under.height / BARE_SCALE}px)`)
-  const ctx = under.getContext('2d')
-  // (a device out of room for one: nothing would cover the original)
-  if (!ctx) {
-    note('draw.nocanvas')
-    return null
-  }
+  const ctx = under.getContext('2d') as CanvasRenderingContext2D
   ctx.fillStyle = '#fff'
   // (one path: no edge between two boxes that meet)
   ctx.beginPath()
-  for (const [a, b, c, e] of l.covers.map((box) => onto(own, box))) ctx.rect(a, b, c - a, e - b)
+  for (const [a, b, c, e] of covers.map((box) => onto(own, box))) ctx.rect(a, b, c - a, e - b)
   ctx.fill()
-  void l.bare().then((page) => {
-    note(page ? 'ground' : 'noground')
-    if (!page) return
-    // (in the covers' own pixels: where the page is white under its text, none of them changes)
-    ctx.globalCompositeOperation = 'source-atop'
-    ctx.drawImage(page, 0, 0)
-    page.width = 0
-  })
-  el.append(under, svgOf(l.page, vp, d.served.faces, d.lang()), cropsOf(l.page.page, l.page.members, canvas, vp))
-  return el
+  return under
 }
 
 /** what the translation of block `b` is drawn over: the ink of each of its lines, down to the next line's (the leading between

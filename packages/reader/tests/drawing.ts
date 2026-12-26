@@ -37,6 +37,8 @@ export function drawing() {
   } as never)
   return {
     counted,
+    /** the canvas behind one of the document's, its context the one it draws with */
+    of,
     /** a canvas's pixel at x, y: red, green, blue, and how much of it there is */
     at: (c: HTMLCanvasElement, x: number, y: number) => {
       const one = of(c)

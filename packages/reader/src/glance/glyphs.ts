@@ -59,6 +59,7 @@ const START = {
   lead: 0,
   rise: 0,
   mode: 0,
+  alpha: 1,
   fill: '#000000',
 }
 
@@ -134,18 +135,31 @@ export const onto = (vp: PageViewport, [x0, y0, x1, y1]: Box) =>
 /** the pixels a point of a page painted without its text, whatever the screen's */
 export const BARE_SCALE = 2
 /** a page that is drawn, painted once more without the steps `gone` of its list (glyphsOf): its lines, its pictures and its
- *  colours. It asks for the list by the flags of the key it is held by (64 no annotation, 16 their forms apart): by others the
- *  worker makes a list of its own, its pictures decoded again. Nothing of it is read back. null where the list is gone */
-export async function bareOf(page: PDFPageProxy, gone: ReadonlySet<number>): Promise<HTMLCanvasElement | null> {
+ *  colours, given to `use` once they are, and emptied after it, whatever came of them. It asks for the list by the flags of the
+ *  key it is held by (64 no annotation, 16 their forms apart): by others the worker makes a list of its own, its pictures
+ *  decoded again. Nothing of it is read back. It throws where the page could not be painted: its list gone, or the painting
+ *  given up (`signal`) */
+export async function bareOf(
+  page: PDFPageProxy,
+  gone: ReadonlySet<number>,
+  signal: AbortSignal,
+  use: (page: HTMLCanvasElement) => void,
+): Promise<void> {
   const list = drawnList(page)
-  if (!list) return null
+  if (!list) throw new Error('glance: list gone')
   const viewport = page.getViewport({ scale: BARE_SCALE })
   const canvas = document.createElement('canvas')
   canvas.width = viewport.width
   canvas.height = viewport.height
   const annotationMode = list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1
-  await page.render({ canvas, viewport, annotationMode, operationsFilter: (i) => !gone.has(i) }).promise
-  return canvas
+  const task = page.render({ canvas, viewport, annotationMode, operationsFilter: (i) => !gone.has(i) })
+  signal.addEventListener('abort', () => task.cancel())
+  try {
+    await task.promise
+    use(canvas)
+  } finally {
+    canvas.width = 0
+  }
 }
 
 /** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
@@ -155,8 +169,10 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
 }
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of. A turned, a mirrored or a vertical one is left out, and one the page does
- *  not draw (mode 3: a picture of it stands there), and what comes after the WALKED steps. Else what is not there: the `list`, or
+ *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints in its fill for a reader to see, as a
+ *  translation is painted (modes 0 and 2, the second a face made bold by its own outline; not wholly transparent): one stroked
+ *  alone, set aside to clip by, or drawn by nothing over a picture of it is none, and stays in the page as it is. A turned, a
+ *  mirrored or a vertical one is left out, and what comes after the WALKED steps. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet) */
 export function glyphsOf(
   page: PDFPageProxy,
@@ -222,8 +238,10 @@ export function glyphsOf(
     [ops.nextLine]: () => move(0, s.lead),
     [ops.setLeading]: ([v]: [number]) => (s.lead = -v),
     [ops.setFont]: ([name, size]: [string, number]) => font(name, size),
-    [ops.setGState]: ([states]: [[string, [string, number]][]]) => {
-      for (const g of states) if (g[0] === 'Font') font(...g[1])
+    [ops.setGState]: ([states]: [[string, unknown][]]) => {
+      for (const [key, value] of states)
+        if (key === 'Font') font(...(value as [string, number]))
+        else if (key === 'ca') s.alpha = value as number
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
@@ -233,7 +251,8 @@ export function glyphsOf(
     [ops.setTextRenderingMode]: ([v]: [number]) => (s.mode = v),
     [ops.showText]: ([glyphs]: [Drawn[]], i) => {
       const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(s.at, s.text)
-      const upright = s.upright && s.mode !== 3 && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
+      const upright =
+        s.upright && [0, 2].includes(s.mode) && s.alpha > 0 && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
       const base = d * (s.y + s.rise) + f
       const at = c * (s.y + s.rise) + e
       for (const g of glyphs) {

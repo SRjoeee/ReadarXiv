@@ -169,7 +169,7 @@ export interface ViewContent {
   last?: boolean
 }
 /** what an owner lays over the original's page a slot shows (a glance), made over the page's pixels; null: nothing to draw */
-export type Cover = (pixels: HTMLCanvasElement, viewport: PageViewport) => HTMLElement | null
+export type Cover = (pixels: HTMLCanvasElement, viewport: PageViewport, signal: AbortSignal) => HTMLElement | null
 /** the left pane's own drawing of the page, copied (no second render), while it waits for its layer; `fallback` drawn where the
  *  left's drawing of it fails */
 interface LeftContent {
@@ -339,7 +339,7 @@ interface Slot {
   /** the reads of its drawing waiting for it to be whole (stack.read) */
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
-  cover?: { el: HTMLElement; out: Animation | null } | null
+  cover?: { el: HTMLElement; out: Animation | null; ac: AbortController } | null
   /** its reader has had the page of the layer in view here: no cover of it again */
   final?: boolean
 }
@@ -975,10 +975,11 @@ export function createStack(o: StackOptions): Stack {
     const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (!has) {
-      const el = px && make?.(px as HTMLCanvasElement, viewportAt(s.n) as PageViewport)
+      const ac = new AbortController()
+      const el = px && make?.(px as HTMLCanvasElement, viewportAt(s.n) as PageViewport, ac.signal)
       if (!el) return
       s.div.prepend(el)
-      s.cover = { el, out: null }
+      s.cover = { el, out: null, ac }
     } else if (make) {
       has.out?.cancel()
       has.out = null
@@ -993,7 +994,9 @@ export function createStack(o: StackOptions): Stack {
       has.out.onfinish = () => s.cover === has && uncover(s)
     }
   }
+  /** a cover's end, the one there is: out of its slot, what is still being made of it given up (its signal) */
   function uncover(s: Slot) {
+    s.cover?.ac.abort()
     s.cover?.el.remove()
     s.cover = null
   }

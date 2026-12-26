@@ -1407,15 +1407,23 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 
 - **A translation never waits for it.** The covers are white as the translation is drawn, and take the painting when it is
   there. They take it in their own pixels (`source-atop`), so a cover on white changes in no pixel (none in 1,541 pages). It is begun
-  as the answer comes: begun with the ask, on a page whose drawing takes seconds it held up the original's own frame by 750 ms (two visits of six)
+  as the translation is drawn: begun with the ask, on a page whose drawing takes seconds it held up the original's own frame by 750 ms (two visits of six)
   and the translation by 71. Of 45 glances on a 4G link it was there in the first frame of all, and of the 40 heaviest pages of 1,541 on 36;
   the others had it after 24 ms, 58 ms, 1.6 s and 2.2 s. Where it cannot be painted the covers stay white.
+- **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
+  a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
+  there, and comes on it in the glance's own fade; without a ground it stays arXiv's. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
+  any text (1.4.3). 124 of 22,696 blocks, on 55 of 1,609 pages.
 - **It asks the worker for nothing.** The list is asked for by the flags of the one that is held; by others PDF.js makes a new
   list, its pictures decoded again (30 of 30 pages in two panes, before). The steps left out are known by their places in the list,
   and a page's list is the same each time it is made (1,609 pages, by either pane's flags).
 - **Nothing of it is read back**: no pixel of a page is read for the glance.
-- **It is the drawing's, not the page's.** What was laid is kept for the visit; the canvas (7.8 MB a page) goes with the page's drawing as its slot is far, and is painted
-  again when the page is back, its translation there in the first frame.
+- **It is the drawing's, not the page's.** What was laid is kept for the visit; the painting is begun by the drawing that needs it, and given
+  up with it by the one signal of its slot's cover (`stack.ts` `uncover`): the page far, its final page in, another language, the reader closed. Its canvas (7.8 MB)
+  is emptied as soon as the covers have it, or as it is given up. Kept with what was laid, a painting its page was scrolled away from was held for the visit
+  (six of them, 44 MiB). The page back, it is painted again, its translation there in the first frame.
+- **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
+  formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
 
 A translation takes its original's colour, the one most of its words have. A block that mixes white letters with others stays
 arXiv's: the white ones stand on a dark mark of their own, a number's disc. Known: a rule of the page that crosses a cover shows under the
@@ -1423,6 +1431,10 @@ translation (48 blocks of 37 pages by more than 3 square points: a table's colum
 underline stays where its word was; the outline of letters a page draws both as text and as paths stays (one page).
 Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
+
+**A letter is one the page paints in its fill, for a reader to see** (`glyphs.ts` `glyphsOf`): that is how a translation is painted. A text
+stroked alone, set aside to clip by, or wholly transparent (the text under a scan's picture) is not read, and stays where it is in the page painted
+without its text. Of 1,609 pages 8 have any; 17 have text filled and stroked, all in one colour, a face made bold, and it is read.
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
 faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it
@@ -1614,8 +1626,9 @@ reader today: no host is built with it on.
   Decided and left so (2026-12-26): while the paper is refused the switch offers no translation (§8), so a reader at the
   original as the refusal comes has no way back to the glance, nor has one who was at the translation then and goes to the
   original after.
-- **Held in a browser** by two checks of the reader's harness (`packages/reader/e2e/run.mjs`, "glance: a cold open in …"), on a
-  desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
+- **Held in a browser** by three checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
+  a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
+  where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
   in their place with no step back, none again over a page read, nothing asked on the phone before the tap. They hold order and
   content, no time, with stand-in faces: the site's own, and how soon a page has its glance, are measured apart.
 - **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
@@ -1639,8 +1652,8 @@ reader today: no host is built with it on.
   where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
   `ask.away` / `ask.stopped` / `ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
-  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.nocanvas` (first drawn, or not: the page turned, no canvas to be had);
-  `ground` / `noground` (the page without its text in the covers, at each drawing; or not to be painted: white);
+  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (first drawn, or not: the page turned, or the drawing failed, for want of a canvas above all);
+  `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
 
