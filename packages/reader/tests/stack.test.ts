@@ -1302,7 +1302,13 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   const TITLE_OPS = { beginText: 1, setFont: 2, setTextMatrix: 3, showText: 4 }
   const titled = (n: number) => {
     const letters = [...'A sufficiently large title on the first page']
-    const shown = letters.map((unicode) => ({ unicode, width: 400, isSpace: unicode === ' ' }))
+    const shown = letters.map((unicode) => ({
+      unicode,
+      fontChar: unicode,
+      width: 400,
+      isSpace: unicode === ' ',
+      isInFont: true,
+    }))
     const operatorList = {
       fnArray: [1, 2, 3, 4],
       argsArray: [null, ['b', 16], [[1, 0, 0, 1, 72, 660]], [shown]],
