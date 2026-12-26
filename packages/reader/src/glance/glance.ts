@@ -538,7 +538,10 @@ function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageVie
         const [sx, sy] = P(a, dd),
           [ex, ey] = P(cc, b),
           [tx, ty] = P(it.x, y + (dd - base) * it.k)
-        if (ex > sx && ey > sy) ctx.drawImage(src, sx, sy, ex - sx, ey - sy, tx, ty, (ex - sx) * it.k, (ey - sy) * it.k)
+        if (ex <= sx || ey <= sy) continue
+        // (each crop brings the white round its ink: of two that meet, where lines are set close, the ink of both stays)
+        ctx.globalCompositeOperation = 'darken'
+        ctx.drawImage(src, sx, sy, ex - sx, ey - sy, tx, ty, (ex - sx) * it.k, (ey - sy) * it.k)
       }
   return c
 }

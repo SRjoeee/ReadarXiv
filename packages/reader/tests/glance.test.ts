@@ -654,6 +654,34 @@ describe('a page’s glance, its slot’s cover', () => {
     spy.mockRestore()
   })
 
+  it('lays one formula’s picture on another’s and neither’s white wipes the other’s ink, where two lines set close have one each', async () => {
+    const p = pane()
+    /** how each picture is laid on what is there */
+    const laid: unknown[] = []
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+      const cx = {
+        globalCompositeOperation: 'source-over',
+        drawImage: () => void laid.push(cx.globalCompositeOperation),
+        getImageData: (_x: number, _y: number, w: number, h: number) => ({
+          data: new Uint8ClampedArray(w * h * 4).fill(255),
+        }),
+      }
+      return cx as never
+    })
+    const two: Lay = (part, rows) => {
+      const page = lay(part, rows)
+      const item = { src: [1, 100, 640, 200, 660, 645], x: 150, k: 1 }
+      const lines = [700, 690].map((y) => [y, 72, 300, [item]])
+      return { ...page, members: [{ ...page.members[0], lines }] } as unknown as Page
+    }
+    glance(deps(p, { lay: Promise.resolve(two) }))
+    p.show(1, 'left')
+    await settled()
+    // (the darker of the two at each point)
+    expect(laid).toEqual(['darken', 'darken'])
+    spy.mockRestore()
+  })
+
   it('takes nothing from a page of the opening before whose read ends late, after the document open now has its own page drawn: no ask for the other file’s blocks, the page drawn left as it is', async () => {
     const p = pane()
     /** the first file's page 1, read when the test says */

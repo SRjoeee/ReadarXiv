@@ -1394,7 +1394,10 @@ laid by the reader's own typesetter and drawn over the page: every laid block's 
 the white, their formulas cut from the page's drawing. The white is one path under every translation (each block's own over the
 one before cut that one's last line), and is made wider than a line's band only as far as the line beside it that stays arXiv's. It goes up to the line's tallest
 letters: a heading in small capitals begins with one a quarter taller, whose top showed over the white (77 such headings of
-241 over 1,457 pages; none since, and no line that stays arXiv's is covered more).
+241 over 1,457 pages; none since, and no line that stays arXiv's is covered more). The crops of a page are laid each darkening the one under it, for
+each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula. Known: the
+white is white on a coloured or a dark ground too (1,001 of 16,977 blocks over 1,373 pages); and a Russian page is set small, its
+translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
 faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it
