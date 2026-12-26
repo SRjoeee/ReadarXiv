@@ -13296,7 +13296,8 @@ label in the engine are not this section's.
 A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
 dimmed page's mirror in §4.3). Darken keeps the darker of the two at every pixel, so it carries an ink darker than what lies
 under it and nothing else: a white formula on a coloured title bar, once its member was laid, was erased from where TeX set it
-and drawn nowhere. The translated title stood beside a gap ("内容奖励" with no `R_fact`), a tick's disc stood with no tick.
+and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
+disc without its tick (2611.33915v1 p5).
 
 - **The rule** (`lay/member.ts` `layOnce`, `lay/clips.ts` WHITE): an ink the blend cannot carry is not moved. A member whose
   finished layout draws a crop whose stated ink is `0xffffff` is not laid: its state is `unproven`, as a member's with an
