@@ -18,7 +18,7 @@
 //   page's characters) ← Placed.join kept
 // - `shortSkips`: the displays TeX set with its short skip ← F.shortSkips
 // - `lineInfo`: the reading's per-line facts (each rectangle's line index in the file)
-import type { KnownKind } from '@readarxiv/format'
+import type { Box, KnownKind } from '@readarxiv/format'
 import { median, type Rect, rectKey } from '../util.ts'
 import type { Block } from './blocks.ts'
 
@@ -35,7 +35,7 @@ const INK_UNITS = new Set(INK_UNIT_KINDS)
 
 /** a label's character as the rule reads it */
 export type DecorChar = { ch: string; x0: number; x1: number; page: number; yb: number; size: number }
-export type DecorLabel = { x1: number; text: string; chars?: readonly DecorChar[]; drawn?: string }
+export type DecorLabel = { x1: number; text: string; chars?: readonly DecorChar[]; drawn?: string; fill?: number }
 /** a display TeX set with its short skip under line `line` of the file */
 export type ShortSkip = { page: number; x0: number; x1: number; top: number; bottom: number; line: number }
 /** the shared row after the unit where something of the page stays (keptAfter) */
@@ -193,8 +193,8 @@ export function decorAfter(blocks: DecorBlock[], i: DecorAfterInput): DecorAfter
 }
 
 /** a crop token as the breaker sets it before the unit's first line */
-type LabelCrop = {
-  crop: { mode: 'crop'; page: number; crop: [number, number, number, number]; baseline: number; text: string }
+export type LabelCrop = {
+  crop: { mode: 'crop'; page: number; crop: Box; baseline: number; text: string; fill?: number }
   cw: number
   glue: false
   w100: 0
@@ -224,6 +224,7 @@ export function carriedCrop(
     ] as [number, number, number, number],
     baseline: ownBaselines.length ? median(ownBaselines) : b0.B[0]!,
     text: label.text,
+    fill: label.fill,
   }
   return { crop, cw: x1 - x0, glue: false, w100: 0 }
 }

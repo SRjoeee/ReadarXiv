@@ -11,6 +11,11 @@
 import type { Box, Ink, Part } from '@readarxiv/format'
 import type { Item, Laid } from '../types.ts'
 
+/** the ink a crop cannot carry: white, which the reader's `darken` (paint.ts, styles.ts) loses on any page under it. A crop states
+ *  its ink's colour (`fill`: its element's or label's stated one, El.style, Label.style), and a member whose layout draws one of
+ *  white ink stays the original's whole, `unproven`, as one whose element has no ink found (docs/PDF-READER.md §18.131) */
+export const WHITE = 0xffffff
+
 type Stated = { ord: number; piece: string; ink: Ink }
 
 /** every piece's ink the part states: its elements', its label's and its counter's (its flows' members': a frame's are its

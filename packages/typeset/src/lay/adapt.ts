@@ -179,6 +179,7 @@ function labelOf(m: Placed, drawn: string | null): (DecorLabel & { chars: NonNul
   return {
     x1: Math.max(...chars.map((c) => c.x1)),
     text: parts.map(([t]) => t).join(''),
+    fill: lb.style?.fill,
     chars,
     ...(drawn !== null ? { drawn } : {}),
   }
@@ -702,8 +703,7 @@ export function adapt(i: AdaptInput): Adapted {
   } as FitParams
   // (a numbered heading's number moved with its lines where it is the heading's own to take; one that stays where TeX set it
   // (a name kept before it) keeps the heading on its first line, after it: X.numbered with no crop, no X.lastLines)
-  const numberCropOf: NumberCrop | null =
-    decor.numbered && relabels && label ? numberCrop(label.chars, label.text, blocks[0]!) : null
+  const numberCropOf: NumberCrop | null = decor.numbered && relabels && label ? numberCrop(label, blocks[0]!) : null
   // (the row it starts on, shared with the member before: that member's last line, TeX's separation before its text)
   const b = i.before
   const bl = b?.lines.at(-1)
@@ -774,6 +774,7 @@ export function adapt(i: AdaptInput): Adapted {
       page: p,
       ...box,
       text: trail[1].copy ?? '',
+      fill: trail[1].style?.fill,
       k: TRAIL_K,
       // (its segment's box on the baseline the crop is set by: B.break's cropExtent reads its extent over and under it, which
       // TeX's \lineskip rule reads; a box with no baseline gave the line no extent at all, and the rule never opened it: §18.86)
@@ -840,6 +841,7 @@ export function adapt(i: AdaptInput): Adapted {
           page: p,
           ...box,
           text: endEl[1].copy ?? '',
+          fill: endEl[1].style?.fill,
           k: END_K,
           // (on its line's baseline, as the trail's: §18.86)
           gap: { box: { x0, x1, bottom: y0, top: y1, baseline: box.baseline } },

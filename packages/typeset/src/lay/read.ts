@@ -610,6 +610,9 @@ export function readMember(i: ReadInput): ReadOut {
     ...(i.inked?.size ? { inked: i.inked } : {}),
   })
   const res = el.resolutions
+  // (each crop's ink colour, its element's as the part states it, a nested unit's mark too: lay/clips.ts WHITE)
+  for (const [k, r] of res)
+    if (r.mode === 'crop') r.fill = els.get(String((pieces[k] as { k?: number }).k))?.style?.fill
   // U.breaks: TeX's forced breaks and the paragraphs it opened, paired with the row in its order; the kept lines in runs, each
   // kept resolution's region
   const kept = new Map<number, string[]>()

@@ -36,6 +36,8 @@ export type Res = {
   crop?: readonly number[]
   baseline?: number
   parts?: readonly unknown[]
+  /** a crop's ink colour, as the part states its element's (El.style; lay/clips.ts WHITE) */
+  fill?: number
   /** a URL's crop: where TeX's url package may break it (El.breaks: x on the page, the copy text's UTF-16 code units before) */
   breaks?: readonly (readonly [number, number])[]
   /** a mark's crop (lay/read.ts readingsOf's `mark`): glued to what precedes it, as TeX sets a mark, no glue between */

@@ -31,7 +31,7 @@ import type { Layout, Tokens } from '../fit/types.ts'
 import type { Item, Laid, Metrics, OnLine, Page, Rows, Rules, Unlaid } from '../types.ts'
 import { inkLines } from '../emit/display.ts'
 import { adapt, labelOwnRow, rectOf, rowLinesOf, sharedPaper } from './adapt.ts'
-import { cropInks, pageInks } from './clips.ts'
+import { WHITE, cropInks, pageInks } from './clips.ts'
 import type { FlowMember } from './flow.ts'
 import { figuresOf } from './figures.ts'
 import { keptBefore, type Lead, ledBy, type NameWord } from './lead.ts'
@@ -229,6 +229,7 @@ export function nameOf(
   if (set.lead) return { lead: { text: set.lead.text, st: set.lead.st } }
   const d = set.drawn
   if (!d) return { why: set.rec.why === 'unfit' ? 'unfit' : set.rec.why === 'served' ? ('served' as Unlaid) : 'name' }
+  if (lb?.style.fill === WHITE) return { why: 'unproven' as Unlaid }
   const items: Item[] = []
   let x = d.x
   const x0 = lb ? d.x - before : d.x
