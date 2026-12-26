@@ -587,23 +587,19 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
     }
   })
   /** whether the page has a colour under a line, not white: under more than a fifth of its words' width, told by columns of
-   *  pixels, one in three, from just under a word's ink to just over it: with no white, or none at either end (white letters;
-   *  a table's rule is at one of them) */
+   *  pixels, one in three, by the whole pixel over a word's ink and the one under it: neither is white (a table's rule is at one of
+   *  them; between the two stand the letters, whose grey edges leave small type next to no white at one pixel a point) */
   const coloured = (l: L) => {
     let [columns, seen] = [0, 0]
     for (const r of l.runs) {
       if (!r.at.length) continue
-      const [x0, y0, x1, y1] = px([r.ink[0], r.ink[1] - 0.7, r.ink[2], r.ink[3] + 0.7]).map(Math.round) as Box
-      const [w, h] = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)]
-      for (let x = 0; x < w; x += 3, seen++) {
-        let white = 0
-        const lit = (y: number) => {
-          const o = at(x0 + x, y0 + y)
-          return Math.min(data[o] as number, data[o + 1] as number, data[o + 2] as number) > 247
-        }
-        for (let y = 0; y < h; y++) if (lit(y)) white++
-        if (white <= 0.1 * h || !(lit(0) || lit(h - 1))) columns++
+      const [x0, y0, x1, y1] = px([r.ink[0], r.ink[1] - 0.7, r.ink[2], r.ink[3] + 0.7])
+      const lit = (x: number, y: number) => {
+        const o = at(x, y)
+        return Math.min(data[o] as number, data[o + 1] as number, data[o + 2] as number) > 247
       }
+      for (let x = Math.round(x0); x < Math.round(x1); x += 3, seen++)
+        if (!(lit(x, Math.floor(y0)) || lit(x, Math.ceil(y1) - 1))) columns++
     }
     return columns > 0.2 * seen
   }

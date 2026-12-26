@@ -486,6 +486,18 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(await drawn(250, 60, 130)).toBe('textesuite')
   })
 
+  it('covers a line on white whose ink ends partway through a pixel at its head and at its foot, on a screen of one pixel a point: the grey of the letters’ own edges is no ground', async () => {
+    // (the block's second line: its ink from 97.6 to 106.7 from the page's top, the pixels 97 and 106 part ink, part paper)
+    read.more = [687.5]
+    const page = inked((row) => (row === 97 || row === 106 ? 200 : row > 97 && row < 106 ? 90 : 255))
+    const p = pane()
+    glance(deps(p))
+    p.show(1, 'left')
+    await settled()
+    page.restore()
+    expect(p.over(1)[0]?.textContent).toBe('texte')
+  })
+
   it('leaves the original where the ink of a line that stays the original’s stands in a line’s own box: no white could cover the one and leave the other whole', async () => {
     const page = inked(() => 255)
     const drawn = async (...beside: number[]) => {

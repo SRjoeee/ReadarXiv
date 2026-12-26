@@ -1397,8 +1397,11 @@ beside it that stays arXiv's. A block whose white would stand over such a line's
 each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula. Text on a ground
 that is not white stays arXiv's (2026-12-26): the white would show as a patch on a table's coloured row, a box or a highlight. The check that
 reads the page's pixels before anything is drawn (`badOf`) tells it, by the pixels under each word and by no rectangle or picture of the page's:
-a line's ground is a colour where more than a fifth of its words' width has no white, or none just over the letters nor just under
-them, and one such line keeps the whole block (1,099 of 17,232 blocks over 1,457 pages, 0.7 % of the body's text). It draws no other colour. The check reads the
+a line's ground is a colour where, over more than a fifth of its words' width, neither the whole pixel over the letters nor the one
+under them is white, and one such line keeps the whole block. Over and under the letters, and by whole pixels, because on a screen of
+one pixel a point the letters' own grey edges leave small type next to no white between the two: against the same 1,457 pages drawn
+without their text, 0.084, 0.019, 0.035, 0.011 and 0.005 % of the characters stand on white and stay English at 1, 1.25, 1.5, 2 and 3
+pixels a point (3.02 % at 1 before), and 9, 12, 10, 10 and 8 of the 1,068 blocks on a colour are drawn over all the same. It draws no other colour. The check reads the
 page's canvas once, whole (2026-12-26): PDF.js draws on the GPU, and each read of such a canvas waits for it, 665 ms on one page read word by word.
 Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
