@@ -77,20 +77,20 @@ const glyphs = async (content: string, form?: string) => {
   if (typeof all === 'string') throw new Error(`no ${all}`)
   return all
 }
-/** the ink of a page's glyphs */
+/** the ink of a page's glyphs, and its level lines */
 const boxes = async (content: string, form?: string) => {
   const page = await pageOf(content, form)
   await draw(page).promise
   const all = glyphsOf(page, OPS)
   if (typeof all === 'string') throw new Error(`no ${all}`)
   const close = (b: number[]) => b.map((v) => Math.round(v * 1000) / 1000)
-  return { ink: all.map((g) => close(g.ink)) }
+  return { ink: all.glyphs.map((g) => close(g.ink)), bars: all.bars.map(close) }
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS)
   return typeof all === 'string'
     ? all
-    : all.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
+    : all.glyphs.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
 }
 
 describe('a page’s glyphs, off the list it was drawn from', () => {
@@ -174,6 +174,16 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     ])
   })
 
+  it('come with the level lines the page draws, where they stand; not a path that is none, one it only clips by, one it turns', async () => {
+    const text = 'BT /F 10 Tf 100 700 Td (a) Tj ET'
+    const bars = async (path: string) => (await boxes(`${path} ${text}`)).bars
+    expect(await bars('q 2 0 0 2 10 20 cm 10 50 m 30 50 l S Q')).toHaveLength(1)
+    expect((await bars('q 2 0 0 2 10 20 cm 10 50 20 1 re f Q'))[0]).toEqual([30, 120, 70, 122])
+    expect(await bars('10 50 m 30 70 l S')).toEqual([])
+    expect(await bars('10 50 20 1 re W n')).toEqual([])
+    expect(await bars('q 0 1 -1 0 0 0 cm 10 50 20 1 re f Q')).toEqual([])
+  })
+
   it('are the same whatever scale the page is drawn at, and drawn again', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page, 0.25).promise
@@ -212,7 +222,7 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     const first = (unicode: string, isInFont = true) => {
       show[0] = { ...show[0], unicode, fontChar: `${unicode}${isInFont}`, isInFont }
       const all = glyphsOf(page, OPS)
-      return typeof all === 'string' ? undefined : all[0]
+      return typeof all === 'string' ? undefined : all.glyphs[0]
     }
     const { commonObjs } = page
     const face = commonObjs.get(list.argsArray[list.fnArray.indexOf(OPS.setFont)][0])

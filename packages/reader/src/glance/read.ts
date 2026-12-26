@@ -356,12 +356,18 @@ function kept(at: L, t: string, c: Ctx): boolean {
   )
 }
 
-/** the ink of a formula of line l, its runs from one to another: one box, a hair wider where there is room. None where
- *  another's ink stands in it: they are set over one another, and no box is the formula's alone */
-function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | undefined {
+/** the ink of a formula of line l, its runs from one to another, and of the page's `bars` over them and under them, nearest
+ *  first: one box, a hair wider where there is room. None where another's ink stands in it: they are set over one another,
+ *  and no box is the formula's alone */
+function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: Box[]): Ink | undefined {
   const own = l.runs.slice(from, to + 1).filter(inked)
-  const box = round(own.map((r) => r.ink))
+  const letters = round(own.map((r) => r.ink))
   const near = 0.12 * l.size
+  const off = (b: Box, c: Box) => between(b, c)[1]
+  const box = bars
+    .filter((b) => b[0] > letters[0] - near && b[2] < letters[2] + near && off(letters, b) < l.size)
+    .sort((b, c) => off(letters, b) - off(letters, c))
+    .reduce((all, b) => (off(all, b) < 2 * near ? round([all, b]) : all), letters)
   const others = lines
     .filter((m) => Math.max(...between(box, m.ink)) < l.size)
     .flatMap((m) => m.runs.filter((r) => inked(r) && !own.includes(r)).flatMap((r) => r.at.map((g) => g.ink)))
@@ -421,7 +427,7 @@ export function blocksOfPage(
   const drawn = glyphsOf(page, ops)
   if (typeof drawn === 'string') return { blocks: [], lines: [], lacks: drawn }
   const n = page.pageNumber
-  const lines = linesOf(drawn)
+  const lines = linesOf(drawn.glyphs)
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const bases = lines.map((l) => l.base)
@@ -470,7 +476,7 @@ export function blocksOfPage(
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
-        const ink = inkOf(n, l, i, last, lines)
+        const ink = inkOf(n, l, i, last, lines, drawn.bars)
         boxed &&= ink !== undefined
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])

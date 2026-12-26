@@ -121,14 +121,21 @@ function drawnList(page: PDFPageProxy): List | undefined {
   return [...(states?.values() ?? [])].find((s) => s.displayReadyCapability && s.operatorList?.lastChunk)?.operatorList
 }
 
-/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside; a turned, a mirrored or a vertical one
- *  is left out, and so is what comes after the WALKED steps. Else what is not there: the `list`, or a `face` of it (let go with
- *  the page, as the list is, or not in yet) */
-export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | 'list' | 'face' {
+/** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
+const level = ([fn, , box]: [number, unknown, number[] | null], ops: typeof OPS) => {
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box ?? []
+  return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
+}
+
+/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`); a turned,
+ *  a mirrored or a vertical one is left out, and so is what comes after the WALKED steps. Else what is not there: the `list`,
+ *  or a `face` of it (let go with the page, as the list is, or not in yet) */
+export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]; bars: Box[] } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
+  const bars: Box[] = []
   let s = { ...START }
   let apart = false
   const states: (typeof s)[] = []
@@ -166,6 +173,10 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | 'list' 
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
+    [ops.constructPath]: ([, , [x0, y0, x1, y1]]: [number, unknown, Box]) => {
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = s.at
+      if (!b && !c) bars.push([a * x0 + e, Math.min(d * y0, d * y1) + f, a * x1 + e, Math.max(d * y0, d * y1) + f])
+    },
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),
@@ -230,17 +241,17 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | 'list' 
   let [held, saved, walked] = [0, 0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
-    if (!on[op]) continue
+    if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as never, ops))) continue
     if (op === ops.restore && saved) {
       held = saves[--saved] ?? 0
       continue
     }
     if (op === ops.save) saves[saved++] = held
     wait[held++] = i
-    if (op !== ops.showText) continue
+    if (op !== ops.showText && op !== ops.constructPath) continue
     for (const j of wait.slice(0, held)) on[fnArray[j] ?? -1]?.(argsArray[j])
     walked += held
     held = saved = 0
   }
-  return faces ? out : 'face'
+  return faces ? { glyphs: out, bars } : 'face'
 }

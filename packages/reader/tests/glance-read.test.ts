@@ -6,6 +6,7 @@ import { type Placed, unitId } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Box } from '../src/glance/glyphs.ts'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
 
 /** (`slant`: how far the page leans an upright face to the right for its height) */
@@ -46,7 +47,7 @@ beforeAll(() => {
 })
 /** a page drawn with these items, each as wide as it says, or as its letters at half its size a letter; its glyphs the items'
  *  letters, each an equal part of its item, or as wide as `letters` says */
-const page = (items: Item[], n: number) => {
+const page = (items: Item[], n: number, bars: Box[] = []) => {
   const wide = ([s, , , size, , width = s.length * size * 0.5]: Item) => width
   const [fnArray, argsArray]: [number[], unknown[][]] = [[], []]
   const op = (fn: number, ...args: unknown[]) => {
@@ -72,6 +73,7 @@ const page = (items: Item[], n: number) => {
       ),
     )
   }
+  for (const box of bars) op(OPS.constructPath, OPS.stroke, [null], box)
   return {
     pageNumber: n,
     commonObjs: { has: () => true, get: (name: string) => ({ name, loadedName: name }) },
@@ -86,8 +88,8 @@ const para = (text: string, top: number): Item[] =>
 const PROSE = 'We study the problem of reading a paper in a language that is not its own, and'
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
-async function read(items: Item[], n = 1) {
-  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n), OPS)
+async function read(items: Item[], n = 1, bars: Box[] = []) {
+  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS)
   const members = partOf(n, blocks, lines).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
@@ -737,6 +739,31 @@ describe('a block’s unit', () => {
         2,
       )
       expect(blocks.map((b) => b.lines[0]?.base)).toEqual([720])
+    })
+
+    it('holds the lines the page draws over it and under it, one over another too, and none that is as near to other words', async () => {
+      const items: Item[] = [
+        ...para(PROSE, 720),
+        ['We may write', 40, 600, 10],
+        ['x', 102, 600, 10, MATH],
+        ['for it, and no more of it here.', 120, 600, 10],
+      ]
+      const box = async (...bars: Box[]) =>
+        (await read(items, 2, bars)).blocks.find((b) => b.lines.some((l) => l.base === 600))?.els[0]?.[1].ink[0]
+      const [foot, top] = [600 - 0.2 - 1.2, 600 + 4.6 + 1.2]
+      expect(await box()).toEqual(close(2, 101, foot, 108.2, top, 600))
+      expect(await box([102, 606, 107, 606.4])).toEqual(close(2, 101, foot, 108.2, 606.4 + 1.2, 600))
+      // (the second of two bars is near the first, whichever is drawn before)
+      const [one, two]: [Box, Box] = [
+        [102, 606, 107, 606.4],
+        [102, 608, 107, 608.4],
+      ]
+      expect((await box(two, one))?.[4]).toBeCloseTo(608.4 + 1.2)
+      expect((await box(two))?.[4]).toBeCloseTo(top)
+      expect((await box([102, 597, 107, 597.4]))?.[2]).toBeCloseTo(597 - 1.2)
+      // (a rule under the words too, a path that is no level line)
+      expect((await box([40, 606, 200, 606.4]))?.[4]).toBeCloseTo(top)
+      expect((await box([102, 605, 107, 609]))?.[4]).toBeCloseTo(top)
     })
 
     it('is in the way of no root of the line below, which hangs from its baseline; nor of a letter of its own line that leans on it', async () => {
