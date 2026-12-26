@@ -1408,8 +1408,9 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **A translation never waits for it.** The covers are white as the translation is drawn, and take the painting when it is
   there. They take it in their own pixels (`source-atop`), so a cover on white changes in no pixel (none in 1,541 pages). It is begun
   as the translation is drawn: begun with the ask, on a page whose drawing takes seconds it held up the original's own frame by 750 ms (two visits of six)
-  and the translation by 71. Of 45 glances on a 4G link it was there in the first frame of all, and of the 40 heaviest pages of 1,541 on 36;
-  the others had it after 24 ms, 58 ms, 1.6 s and 2.2 s. Where it cannot be painted the covers stay white.
+  and the translation by 71. On a 4G link it comes in the first frames of the glance's 240 ms fade: 20 ms after its start at the median
+  of 26 glances, 32 at the most. Of the 40 heaviest pages of 1,541, 27 ms at the median and within 100 ms on 33; two, their
+  own drawing seconds long, had it after 2.1 and 5.2 s. Where it cannot be painted the covers stay white.
 - **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
   a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
   there, and comes on it in the glance's own fade; without a ground it stays arXiv's. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
