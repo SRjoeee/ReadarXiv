@@ -2248,7 +2248,8 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     const textOf = (m: (typeof made)[number]) =>
       L.units[m.unit]!.content.map((p) => (p.t === 'text' ? p.s : '')).join('')
     expect(made.find((m) => /University/.test(textOf(m)))!.kind).toBe('inknames')
-    expect(made.find((m) => /ABSTRACT/.test(textOf(m)))!.kind).not.toBe('inknames')
+    // (the one text right before the abstract's: its title, a name's (§18.131))
+    expect(made.find((m) => /abstract/i.test(textOf(m)))).toMatchObject({ kind: 'name', name: 'abstract' })
   })
 
   it('leaves what a class prints from the author data away from the block the text it is (acmart’s reference format)', () => {
@@ -2520,8 +2521,8 @@ describe('carry: B’s marks onto A’s stream', () => {
 })
 
 describe("locate takes A's raw pages (lane mem-back)", () => {
-  // (each page's figure paths, `shapes`, are read by its figure texts alone, and the raw pages by the ink step alone: locate lets
-  // a page's shapes go once its figure texts are read, and every raw page once the ink units are made, so that the rest of locate,
+  // (the pages' figure paths, `shapes`, are read by the figure texts alone, and the raw pages by the ink step alone: locate lets the
+  // shapes go once the figure texts are read, and every raw page once the ink units are made, so that the rest of locate,
   // the wrap and the bundle run without them: 61 MiB of shapes and 61 of raw glyphs on 2609.19644v1)
   it('lets each raw page go once its ink is made, and makes what it made with them held', () => {
     const { B, A } = pair({
@@ -2539,6 +2540,40 @@ describe("locate takes A's raw pages (lane mem-back)", () => {
     expect(taken.units).toEqual(held.units)
     expect(taken.members).toEqual(held.members)
     expect(taken.groups).toEqual(held.groups)
+  })
+  it('reads a figure line against its grounds before they go: a word on a ground of its own is joined to none (§18.131)', () => {
+    const A = docOf([
+      {
+        lines: [
+          'a paragraph whose word',
+          { text: 'some new right word', y: 640, form: true, font: 'ABCDEF+Helvetica' },
+          { text: 'continues on its last line', y: 600 },
+        ],
+      },
+    ])
+    const at = 'a paragraph whose word'.length
+    const word = A.pages[0]!.glyphs.slice(at + 5, at + 8)
+    for (const g of word) Object.assign(g, { fill: 0xffffff })
+    const { B, ins } = finalOf(A, [unitOf('para', 'a paragraph whose word continues on its last line')])
+    const [x0, x1, y0, y1] = [word[0]!.x0 - 1, word[2]!.x1 + 1, 637, 650]
+    const segs = Float32Array.from([x0, y0, x1, y0, x1, y0, x1, y1, x1, y1, x0, y1, x0, y1, x0, y0])
+    const textsOf = (ground: boolean, take: boolean) => {
+      const raws = rawOf(A).map((r) =>
+        Object.assign(
+          r,
+          ground && {
+            boxes: [x0, y0, x1, y1],
+            paths: [0],
+            boxAt: r.glyphs.map((_, i) => (i < at + 5 ? 0 : 1)),
+            shapes: new Map([[0, { segs, stroke: false, fill: true, hw: 0 }]]),
+          },
+        ),
+      )
+      const L = locate(ins, A, align(B, A), { pages: raws, take })
+      return L.units.filter((u) => u.kind === 'inkfigures').length
+    }
+    expect([textsOf(false, true), textsOf(false, false)]).toEqual([1, 1])
+    expect([textsOf(true, false), textsOf(true, true)]).toEqual([3, 3])
   })
 })
 

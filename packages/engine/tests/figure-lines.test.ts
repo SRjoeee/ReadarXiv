@@ -166,14 +166,15 @@ describe('figure-lines: F0, a figure’s line of words and a run of one pitch', 
     expect(t!.order.map((o) => o.t)).toEqual(['text', 'el', 'text'])
     expect(t!.claimed).toEqual([0])
   })
-  it('reads no line where Rule 1 keeps nothing (no faces of one pitch given): today’s runs stand', () => {
+  it('reads a line’s runs one text where Rule 1 keeps nothing (no faces of one pitch given), its words set one after another (§18.131)', () => {
     const { page, fig } = pageOf([
       [
         { text: 'Action: Write ', font: 'LMSans10-Bold' },
         { text: '/tmp/f.py', font: 'LMMono10-Regular' },
       ],
     ])
-    expect(figureLinesOf([page], fig, () => false, null)).toEqual([])
+    const [t] = figureLinesOf([page], fig, () => false, null)
+    expect(t).toMatchObject({ ks: [0, 1], els: [], why: null })
   })
   it('joins a chip to the words beside it across its ground, two boxed labels never', () => {
     // (a chip's fill holds its text with room round it: the gap from the word before to its text past the run gap, to its fill
@@ -239,16 +240,17 @@ describe('figure-lines: F0, a figure’s line of words and a run of one pitch', 
     const banded = figureLinesOf([band.page], band.fig, () => false, MONO)
     expect(banded.map((t) => t.ks)).toEqual([[1, 2]])
   })
-  it('joins no runs in no face of one pitch: a bold label and its colon, a doubled copy, a script, F3’s or as they were (f0e)', () => {
-    // (2608.06701v1 p1's "Thought" and ": The user…" abut; so do 2610.21924v1's doubled "PARAMETER" (each glyph twice, 0.4 pt
-    // apart) and 2610.20507v1's "log" and its "10": F0 joins a run of one pitch to its line alone)
+  it('joins runs in no face of one pitch where each begins at the one before’s end, a bold label and its colon (§18.131); no doubled copy (f0e)', () => {
+    // (2608.06701v1 p1's "Thought" and ": The user…" abut: one sentence. 2610.21924v1's doubled "PARAMETER", each glyph twice, 0.4 pt
+    // apart, is no text after another)
     const label = pageOf([
       [
         { text: 'Thought', font: 'Arial-BoldMT' },
         { text: ': The user wants to implement the', font: 'ArialMT' },
       ],
     ])
-    expect(figureLinesOf([label.page], label.fig, () => false, MONO)).toEqual([])
+    const [said] = figureLinesOf([label.page], label.fig, () => false, MONO)
+    expect(said).toMatchObject({ ks: [0, 1], els: [], why: null })
     const twice = pageOf([
       [
         { text: 'PARAMETER', font: 'Copperplate' },
@@ -2036,5 +2038,83 @@ describe('figure-lines: ink between two of a figure text’s own words on its li
     fig.met.set(0, { items: [boxMet(0, rect(104, 700, 116, 708, { fill: true, stroke: false }))], under: null })
     const [t] = figureLinesOf([page], fig, () => false, null)
     expect([t!.why, t!.els]).toEqual([null, []])
+  })
+})
+
+describe('figure-lines: a line’s runs of words are one text only where that text is whole (§18.131)', () => {
+  const T = 'Times',
+    B = 'Times-Bold'
+  /** "Our" and "Agentic System", a word space the file types between them */
+  const phrase = () =>
+    pageOf([
+      [
+        { text: 'Our ', font: T },
+        { text: 'Agentic System', font: B },
+      ],
+    ])
+  const ks = (p: { page: TodayPage; fig: TodayFigures }) =>
+    figureLinesOf([p.page], p.fig, () => false, null).map((t) => [t.ks, t.why])
+  it('joins them where nothing of the text would stay behind (the premise)', () => {
+    expect(ks(phrase())).toEqual([[[0, 1], null]])
+  })
+  it('keeps its runs where a decoration holds a word of it: never the whole line the original’s for the join', () => {
+    const p = phrase()
+    const g = p.glyphs.filter((x) => x.font === B && x.x0 < p.glyphs.at(-6)!.x0 && !x.blank)
+    p.fig.met.set(1, { items: [boxMet(0, rect(g[0]!.x0 - 0.5, 696, g.at(-1)!.x1 + 0.5, 709))], under: null })
+    expect(ks(p).every(([k]) => (k as number[]).length === 1)).toBe(true)
+  })
+  it('keeps its runs where a hat in one stands over a letter of the other', () => {
+    const p = pageOf([
+      [
+        { text: 'Our ', font: T },
+        { text: 'xˆ to', font: B },
+      ],
+    ])
+    const [x, hat] = [p.glyphs[4]!, p.glyphs[5]!]
+    Object.assign(hat, {
+      x0: x.x1 - 0.1,
+      x1: x.x1,
+      ix0: x.ix0,
+      ix1: x.ix1,
+      bottom: x.top,
+      top: x.top + 2,
+      font: 'CMR10',
+    })
+    expect(setApart({ order: [{ t: 'text', glyphs: [4, 5] }], els: [] }, p.glyphs as never)).toBe(true)
+    expect(ks(p)).toEqual([])
+  })
+  it('keeps its runs where a glyph no line took stands under it', () => {
+    const p = pageOf([
+      [
+        { text: 'Our ', font: T },
+        { text: 'Agentic System', font: B },
+      ],
+      [{ text: 'k', font: T, x: 90, dy: 5.5, size: 6, run: false }],
+    ])
+    expect(ks(p)).toEqual([])
+  })
+  it('keeps two runs another run is drawn between: labels of two rows side by side, each drawn whole', () => {
+    const p = pageOf([
+      [{ text: 'Our ', font: T }],
+      [{ text: 'Team', font: T }],
+      [{ text: 'Agentic System', font: B, x: 92, dy: 28 }],
+    ])
+    expect(p.glyphs.at(-1)!.y).toBe(700)
+    expect(ks(p)).toEqual([])
+  })
+  it('joins a node’s rows of two colours only where the text goes on at each break', () => {
+    const node = (second: string) => {
+      const p = pageOf([[{ text: 'the shared mask', font: T, x: 100 }], [{ text: second, font: T, x: 110 }]])
+      const on = (y: number) => p.glyphs.filter((g) => g.y === y)
+      const mid = (gs: Glyph[]) => (gs[0]!.x0 + gs.at(-1)!.x1) / 2
+      const by = mid(on(700)) - mid(on(686))
+      for (const g of on(686))
+        Object.assign(g, { x0: g.x0 + by, x1: g.x1 + by, ix0: g.ix0 + by, ix1: g.ix1 + by, fill: 255 })
+      p.fig.holds = [{ p: 1, b: 0, ks: [0, 1], shape: rect(60, 670, 240, 715) }]
+      return ks(p)
+    }
+    expect(node('is then set')).toEqual([[[0, 1], null]])
+    expect(node('Gate output')).toEqual([])
+    expect(node('12% in all')).toEqual([])
   })
 })

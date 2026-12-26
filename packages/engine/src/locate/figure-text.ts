@@ -439,7 +439,7 @@ const CROWD_PAD = 0.04
 const SUBSET_TAG = /^[A-Z]{6}\+/
 /** two runs of one figure, one size and one direction share an edge (a column's start, end or middle) where theirs lie on one
  *  line within this share of their size (a legend's entries, an axis's labels set against it) */
-const ALIGN_TOL = 0.08
+export const ALIGN_TOL = 0.08
 /** a level unit's column: the text lines within this many of its sizes above and below its baseline (columnAnchorOf) */
 const COLUMN_REACH = 3
 /** a unit's room, the free line before and after its box that a longer translation may take: at most this many of its sizes a

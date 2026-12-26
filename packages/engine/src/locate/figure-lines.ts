@@ -14,6 +14,9 @@ import {
   RUN_DY,
   RUN_GAP,
   SPACE_GAP,
+  ALIGN_TOL,
+  type Anchor,
+  type FigurePage,
   type TodayFigures,
   type TodayMet,
   type TodayShape,
@@ -77,6 +80,8 @@ export interface FigureText {
   /** held with its label (§18.61): its `why` `decoration` for a word a decoration holds in another line of its label, or in
    *  another text of its printed line, none of its own */
   withLabel?: true
+  /** where a line of several runs of words stands in its room (phraseOf); absent, its first run's */
+  anchor?: Anchor
   /** a closed shape round all of it: its room's edges over and under its baseline (PDF units up and down from it); for a text
    *  the container step makes of a path's rows, `side`, the path's inside across (its edges at every row, page x: acrossIn) */
   container: { over: number; under: number; side?: [number, number] } | null
@@ -601,6 +606,30 @@ function linesOf(
         return x === null ? u : u === null ? x : Math.min(u, x)
       }, null)
     const taken = new Set<number>()
+    // (one text of runs the figure reading cut apart moves them together, so it is made only where nothing would stay behind or be
+    // left without its place (§18.131): nothing keeps it the original's (judge, setApart, a decorated word); every glyph of it on
+    // its line's baseline, or held by a decoration with it (a circled digit; a script goes with its base, not with the row); no
+    // glyph no line took in its line's band, within a word space of it (torn's fact, of the whole line); and no fill, image or
+    // shading that meets some of its glyphs and not all (a ground under one word, a bar through it), but one an element carries.
+    // Else its runs stay the texts they were)
+    const whole = (ft: FigureText, l: Line, others: readonly Line[]) => {
+      const gs = ft.order.flatMap((o) => (o.t === 'text' ? o.glyphs : o.t === 'el' ? ft.els[o.i]!.glyphs : []))
+      const carried = new Set(ft.els.flatMap((e) => e.boxes))
+      const held = new Set(ft.els.flatMap((e) => (e.boxes.length ? e.glyphs : [])))
+      if (ft.why || ft.els.some((e) => e.kind === 'cite') || setApart(ft, glyphs)) return false
+      if (gs.some((g) => l.gs.includes(g) && !held.has(g) && Math.abs(glyphs[g]!.y - l.y) > RUN_DY * l.size))
+        return false
+      const edge = SPACE_GAP * l.size
+      if (strayed(l.x0 - edge, l.x1 + edge, l, glyphs, loose, others)) return false
+      const { shapes, unseen, paths } = pages[p - 1]! as FigurePage
+      for (let b = 0; 4 * b < boxes.length; b++) {
+        const shape = shapes?.get(b)
+        if (carried.has(b) || unseen?.has(b) || !(shape ? shape.fill : (paths?.[b] ?? 0) < -1)) continue
+        const n = gs.filter((g) => meets(glyphs[g]!, boxes, b, shape ?? null)).length
+        if (n && n < gs.length) return false
+      }
+      return true
+    }
     // ---- F3's container step: the lines a closed path holds alone (figure-text.ts containersOf), two or more, a node's label
     // (below), every one a line of words: one text, its lines top to bottom, centred, its room the path's inside (roomIn)
     for (const h of fig.holds ?? []) {
@@ -656,7 +685,7 @@ function linesOf(
       const legend = legendOf(h.shape, F, boxes)
       // (one text of the rows `sub` of the hold, set as `align`, its room the path's inside; the lines they hold taken; where its
       // first row opens an item, its marker its label)
-      const textOfRows = (sub: number[], align: 'l' | 'c' | 'r') => {
+      const textOfRows = (sub: number[], align: 'l' | 'c' | 'r', trial = false) => {
         const rs = sub.map((n) => rows[n]!)
         const label = opens[sub[0]!]!
         const ft: FigureText = {
@@ -675,7 +704,7 @@ function linesOf(
         }
         rs.forEach((r, n) => {
           if (n) ft.order.push({ t: 'br', end: endOf(glyphs, rs[n - 1]!.read.gs, r.read.gs, sourceOf, true) })
-          const read = signsApart(r.read, r.l.free, glyphs)
+          const read = signsApart(r.read, r.l.free, glyphs, trial)
           if (n === 0 && label.length) piecesInto(ft, { ...read, marker: label }, true)
           else piecesInto(ft, read, false)
         })
@@ -685,6 +714,7 @@ function linesOf(
         const mine = idx.filter((i) => lines[i]!.ks.every((k) => ft.ks.includes(k)))
         const others = [...lines.filter((_, i) => !mine.includes(i)), ...rs.map((r) => r.l)]
         if (!ft.why && rs.some((r) => torn(ft, r.l, glyphs, loose, others))) ft.why = 'crowded'
+        if (trial && !rs.every((r) => whole(ft, r.l, others))) return
         // (its room the path's inside: over and under its baseline, and across, at its rows (§18.36))
         if (!ft.container) {
           ft.container = roomIn(
@@ -703,10 +733,24 @@ function linesOf(
       }
       // (centred: the rows' centres one and their left edges not: rows of one length show no alignment, centred or flush)
       const centred = spread((l) => (l.x0 + l.x1) / 2) <= tol && spread((l) => l.x0) > tol
-      if (stacked && F.every((f) => sameFace(F[0]!, f)) && !legend && centred && opens.every((m) => !m.length)) {
+      const goesOn = (k: number) =>
+        endOf(glyphs, rows[k]!.read.gs, rows[k + 1]!.read.gs, sourceOf, true) !== 'space' ||
+        /^\p{Ll}/u.test(textOf(rows[k + 1]!.read.gs, glyphs).replace(/^[\p{P}\p{Z}]+/u, ''))
+      // (rows of several colours, a word of a sentence set in its own: one label where the text goes on at every break and is whole;
+      // else each row stays as it was)
+      const oneFill = F.every((f) => f.fill === F[0]!.fill)
+      if (
+        stacked &&
+        F.every((f) => sameFace(F[0]!, { ...f, fill: F[0]!.fill })) &&
+        !legend &&
+        centred &&
+        opens.every((m) => !m.length) &&
+        (oneFill || rows.slice(1).every((_, k) => goesOn(k)))
+      ) {
         textOfRows(
           rows.map((_, n) => n),
           'c',
+          !oneFill,
         )
         continue
       }
@@ -737,9 +781,6 @@ function linesOf(
           !ledApart(a, b)
         )
       }
-      const goesOn = (k: number) =>
-        endOf(glyphs, rows[k]!.read.gs, rows[k + 1]!.read.gs, sourceOf, true) !== 'space' ||
-        /^\p{Ll}/u.test(textOf(rows[k + 1]!.read.gs, glyphs).replace(/^[\p{P}\p{Z}]+/u, ''))
       // (a blank line the rows show: a step between two rows of one face larger than the rows' own leading (their
       // smallest step, within the tolerance) and no push (at the leading their ink would have come no closer than the rows at
       // the leading do: a taller row set apart is no blank line) is how the path ends a paragraph, and the rows show where each
@@ -856,9 +897,45 @@ function linesOf(
       out.push(ft)
       for (const i of para.of) taken.add(i)
     }
+    // (a line of words alone in several runs, cut where the colour or the face changes: one text where the file sets them as one,
+    // its runs drawn one after another, each beginning where the text before it ends, the spaces the file types between them
+    // counted, and where that text is whole. A gap no space fills parts two texts: a table's columns, a value set to its box's
+    // edge (1804.02767v1 p2's "Filters" and "Size", 2611.03178v1 p3's "+8.25 pp"))
+    const spaces = glyphs.filter((g) => g.blank && !g.unseen && (g.form || (g.pid ?? 0) > 0))
+    const phraseOf = (l: Line, read: Read): FigureText | null => {
+      if (read.kind !== 'plain' || read.marker.length || l.ks.length === 1) return null
+      if (Math.max(...l.ks) - Math.min(...l.ks) !== l.ks.length - 1) return null
+      const on = spaces.filter((s) => Math.abs(s.y - l.y) <= RUN_DY * l.size)
+      const joined = read.gs.every((g, i) => {
+        if (!i) return true
+        const [a, b] = [glyphs[read.gs[i - 1]!]!, glyphs[g]!]
+        const end = on.reduce((x, s) => (s.x0 > a.x0 && s.x0 < b.x0 ? Math.max(x, s.x1) : x), a.x1)
+        return Math.abs(b.x0 - end) < SPACE_GAP * l.size
+      })
+      if (!joined) return null
+      const ft = textOfRead(l, { ...signsApart(read, l.free, glyphs, true), kind: 'mixed' })!
+      judge(ft, itemsOf(l.ks), glyphs)
+      if (!whole(ft, l, lines)) return null
+      // (where it stands in a translation of another length: in the middle where the path that holds its runs alone has it, as
+      // nodesOf reads one run; else from the start its first run is set from, or to the end its last run is set to; else in its
+      // middle. What a run read against the next run of its line tells nothing of the line)
+      const ks = [...l.ks].sort((a, b) => fig.units[a]!.x! - fig.units[b]!.x!)
+      const box = fig.holds?.find((h) => h.p === p && h.ks.length === ks.length && h.ks.every((k) => ks.includes(k)))?.b
+      const inMiddle =
+        box !== undefined && Math.abs(l.x0 + l.x1 - boxes[4 * box]! - boxes[4 * box + 2]!) <= 2 * ALIGN_TOL * l.size
+      const first = fig.units[ks[0]!]!.anchor === 'start'
+      const last = fig.units[ks.at(-1)!]!.anchor === 'end'
+      const anchor = inMiddle ? 'centre' : first ? 'start' : last ? 'end' : 'centre'
+      return Object.assign(ft, { ks, page: p, under: underOf(ks), anchor })
+    }
     // ---- each other line: F0's, F1's or an item's text; a line of code or of formulas kept whole; else its runs as they were
     lines.forEach((l, i) => {
       if (taken.has(i)) return
+      const phrase = phraseOf(l, reads[i]!)
+      if (phrase) {
+        out.push(phrase)
+        return
+      }
       const ft = textOfRead(l, reads[i]!)
       // (a tone under a text kept whole, a line of code or a run wholly of one pitch (Rule 1), is nothing to it: the text is the
       // original's, its tones with it)
@@ -1299,7 +1376,22 @@ const inkless = (g: G) => !(g.top > g.bottom)
  * the page does not state (`inkless`: 2608.06701v1 p10's colour warning sign, its box on its baseline) cannot be an element,
  * which is ink carried: it stays page ink where it stands, out of the text and of its glyphs, as no run's glyph is
  */
-function signsApart(read: Read, free: ReadonlySet<number>, glyphs: readonly G[]): Read {
+function signsApart(read: Read, free: ReadonlySet<number>, glyphs: readonly G[], alone = false): Read {
+  // (`alone`, §18.131: a glyph no run holds is ink carried whatever it spells (a circled digit), but one that goes on from a run's
+  // glyph with no word space, on its baseline at its size, is its word's (a stop in another colour))
+  const at = new Map(read.gs.map((g, i) => [g, i]))
+  const goes = (a: G, b: G) =>
+    Math.abs(a.y - b.y) <= RUN_DY * b.size &&
+    Math.abs(a.size - b.size) <= 0.01 * b.size &&
+    b.x0 - a.x1 < SPACE_GAP * b.size
+  const abuts = (g: number) =>
+    [-1, 1].some((d) => {
+      for (let i = at.get(g)! + d; ; i += d) {
+        const [a, b] = [read.gs[i - d]!, read.gs[i]]
+        if (b === undefined || !(d > 0 ? goes(glyphs[a]!, glyphs[b]!) : goes(glyphs[b]!, glyphs[a]!))) return false
+        if (!free.has(b)) return true
+      }
+    })
   const pieces: Read['pieces'] = []
   for (const st of read.pieces) {
     if (st.r !== 'T') {
@@ -1309,7 +1401,7 @@ function signsApart(read: Read, free: ReadonlySet<number>, glyphs: readonly G[])
     let cur: Read['pieces'][number] | null = null
     for (const g of st.gs) {
       const x = glyphs[g]!
-      const sign = free.has(g) && !/[\p{L}\p{N}]/u.test(x.u)
+      const sign = free.has(g) && (alone ? !abuts(g) : !/[\p{L}\p{N}]/u.test(x.u))
       // (one whose ink the page does not state, its box of no height: no element can carry it; page ink where it stands)
       if (sign && inkless(x)) continue
       const prev = cur?.gs.at(-1)
@@ -1327,7 +1419,7 @@ function signsApart(read: Read, free: ReadonlySet<number>, glyphs: readonly G[])
 /**
  * A line's figure text where it is one this reading makes: a line of code or of formulas, kept whole; a line of words with a run
  * of one pitch or a formula in it (F0, F1: each an element); an item, its marker its label (F3). Else null: one run alone with
- * nothing to join, or runs of words alone, as figureUnitsOf made them
+ * nothing to join, or runs of words alone, as figureUnitsOf made them (linesOf's phraseOf joins those the file sets as one)
  */
 function textOfRead(l: Line, read: Read): FigureText | null {
   const base = {
@@ -1674,18 +1766,39 @@ function torn(
   lines: readonly Line[],
 ): boolean {
   if (!loose.length) return false
-  const reach = BAND_EM * l.size
   return ft.els.some((e) => {
     if (e.kind !== 'math') return false
     const x0 = Math.min(...e.glyphs.map((g) => glyphs[g]!.ix0 ?? glyphs[g]!.x0)),
       x1 = Math.max(...e.glyphs.map((g) => glyphs[g]!.ix1 ?? glyphs[g]!.x1))
-    return loose.some((g) => {
-      const x = glyphs[g]!
-      if (!real(x) || (x.ix1 ?? x.x1) <= x0 || (x.ix0 ?? x.x0) >= x1) return false
-      if (!(x.bottom < l.y + reach && x.top > l.y - reach)) return false
-      return !lines.some((m) => m !== l && Math.abs(m.y - x.y) <= RUN_DY * Math.max(m.size, x.size))
-    })
+    return strayed(x0, x1, l, glyphs, loose, lines)
   })
+}
+/** whether a glyph no line took stands across x0 to x1 in a line's band, on no other line's baseline (torn) */
+function strayed(
+  x0: number,
+  x1: number,
+  l: Line,
+  glyphs: readonly G[],
+  loose: readonly number[],
+  lines: readonly Line[],
+) {
+  const reach = BAND_EM * l.size
+  return loose.some((g) => {
+    const x = glyphs[g]!
+    if (!real(x) || (x.ix1 ?? x.x1) <= x0 || (x.ix0 ?? x.x0) >= x1) return false
+    if (!(x.bottom < l.y + reach && x.top > l.y - reach)) return false
+    return !lines.some((m) => m !== l && Math.abs(m.y - x.y) <= RUN_DY * Math.max(m.size, x.size))
+  })
+}
+/** whether a box of a page meets a glyph's ink on the glyph's middle across: a fill under it, a bar through it; by its path's
+ *  inside where its lines are known */
+function meets(g: G, boxes: readonly number[], b: number, shape: TodayShape | null): boolean {
+  const x = ((g.ix0 ?? g.x0) + (g.ix1 ?? g.x1)) / 2
+  const [x0, y0, x1, y1] = [boxes[4 * b]!, boxes[4 * b + 1]!, boxes[4 * b + 2]!, boxes[4 * b + 3]!]
+  const low = Math.max(g.bottom, Math.min(y0, y1)),
+    high = Math.min(g.top, Math.max(y0, y1))
+  if (!(x > Math.min(x0, x1) && x < Math.max(x0, x1) && low < high)) return false
+  return !shape || interiorOf(shape.segs, x, (low + high) / 2)
 }
 
 /**

@@ -30,7 +30,7 @@ import {
   unitSize,
 } from './facts.ts'
 import { identifiersIn } from '../source/latex-front.ts'
-import { figureGroup, figureUnitsOf, SPACE_GAP } from './figure-text.ts'
+import { type FigurePage, figureGroup, figureUnitsOf, SPACE_GAP } from './figure-text.ts'
 import {
   statedClassOf as classOf,
   claimInk,
@@ -255,11 +255,13 @@ export function inkOf(o: InkInput): {
     pageOf(pg.view, o.raws[i] ?? null, pg.glyphs, carried[i]!, turnedOwned[i]!, (j) => formOf(i, j), turnedForm[i]!),
   )
   // (taken: a raw page is held from here by its TodayPage alone, which this step lets go at its end; and each page's shapes,
-  // which only its figure texts read, once they are: the rest of locate, the wrap and the bundle run without them)
+  // which only its figure texts read, once they are: the rest of locate, the wrap and the bundle run without them; its fills
+  // stay till its lines are read, a ground under a word of one read there, §18.131)
   if (o.take) o.raws.fill(null)
   const shapesRead = o.take
     ? (p: number) => {
-        ;(pages[p] as { shapes: unknown }).shapes = new Map()
+        const { shapes } = pages[p]! as FigurePage
+        ;(pages[p] as { shapes: unknown }).shapes = new Map([...(shapes ?? [])].filter(([, s]) => s.fill))
       }
     : null
   const own: { glyphs: (string | null)[][]; boxes: (string | null)[][] } = {
@@ -375,6 +377,7 @@ export function inkOf(o: InkInput): {
     kept: { double: 0, torn: 0, today: 0, code: 0, formula: 0, script: 0, decoration: 0, inked: 0 },
   }
   const texts = figureLinesOf(pages, fig, (p, g) => figOwn[p - 1]?.[g] != null, o.fixed ?? null, textFaces, work)
+  if (o.take) for (const pg of pages) (pg as { shapes: unknown }).shapes = new Map()
   // (each text by its first run; the runs it takes after its first, and those wholly a doubled copy of a text's glyphs: no
   // figure text of their own. Of two runs each the other's copy, the first's text stands, the second's is its copy)
   const textAt = new Map<number, FigureText>()
@@ -851,6 +854,7 @@ function figureTextOf(
   }
   const f0 = fig.units[t.ks[0]!]!
   const fz = fig.units[t.ks.at(-1)!]!
+  const anchor = t.anchor ?? f0.anchor
   const all = t.order.flatMap((o) => (o.t === 'text' ? o.glyphs : o.t === 'el' ? t.els[o.i]!.glyphs : []))
   const x1 = Math.max(...all.map((g) => G[g]!.x1))
   const x0 = G[all[0]!]!.x0
@@ -869,7 +873,7 @@ function figureTextOf(
         x: x0,
         ...(Number.isFinite(f0.y) ? { y: f0.y } : {}),
         length: x1 - x0,
-        ...(f0.anchor ? { anchor: f0.anchor } : {}),
+        ...(anchor ? { anchor } : {}),
         ...(Number.isFinite(f0.before) ? { before: f0.before } : {}),
         ...(Number.isFinite(fz.after) ? { after: fz.after } : {}),
         ...(typeof f0.under === 'number' && Number.isFinite(f0.under) ? { under: f0.under } : {}),
@@ -895,8 +899,8 @@ function figureTextOf(
       figure: { set, ...(t.para ? { para: t.para.by } : {}), ...room },
       ...(t.para
         ? { align: t.para.justified ? ('j' as const) : (t.para.align ?? ('l' as const)) }
-        : f0.anchor
-          ? { align: ALIGN_OF[f0.anchor as keyof typeof ALIGN_OF] }
+        : anchor
+          ? { align: ALIGN_OF[anchor as keyof typeof ALIGN_OF] }
           : {}),
       ...(t.why
         ? {
