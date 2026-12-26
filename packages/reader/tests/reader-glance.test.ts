@@ -167,7 +167,7 @@ async function pass(ms = 0) {
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = 0
   seen.gate = null
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
 afterEach(async () => {
   reader?.close()
@@ -386,7 +386,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       'at.glance.p2.err1.s503.after1000',
     ])
     expect(at['at.glance.p2.in1']).toBe(first)
-    expect(Number(at['at.glance.p2.err1.s503.after1000'])).toBeGreaterThan(Number(first))
+    expect(Number(at['at.glance.p2.err1.s503.after1000'])).toBe(Number(first) + 40)
     expect(Number(at['at.glance.begun'])).toBeLessThanOrEqual(Number(at['at.glance.code']))
     // (the layer's coming, as the reader has it: the moment after which no page of the glance is begun)
     await pass(40)
