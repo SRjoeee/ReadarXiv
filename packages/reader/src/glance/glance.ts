@@ -474,10 +474,10 @@ async function layPage(
   // once it is in, since the lay below may wait for the same ones), and how the reader's text is drawn, the final pages' too)
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
   void faces(new Map(own))
-  const rendered = decidedFor(d.root, d.served.faces)
+  void decidedFor(d.root, d.served.faces)
   const rows = await got
   note('faces')
-  await Promise.all([faces(rows), rendered])
+  await faces(rows)
   if (!live()) {
     note('nolay.stopped')
     throw LET_GO

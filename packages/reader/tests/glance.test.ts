@@ -934,44 +934,40 @@ describe('a page’s glance, its slot’s cover', () => {
     return { root, served, laidOut, face: () => face() }
   }
 
-  it('is drawn once the reader’s way of rendering its text is decided, by the one probe, asked while the answer comes: no cover stands in one weight and turns to another when the layer’s code decides (Chromium on macOS: 82 % of the final page’s ink, until the final came)', async () => {
+  it('asks for the reader’s way of rendering its text while the answer comes, the one probe the layer’s code has too, and never waits for it: drawn while the probe’s face is still on its way', async () => {
     const { root, served, laidOut, face } = probing()
     try {
       const p = pane()
       const g = glance(deps(p, { root, served }))
       p.show(1, 'left')
-      await vi.waitFor(() => expect(p.judged.length).toBeGreaterThan(0))
-      await settled()
-      expect([p.over(1).length, root.getAttribute(ATTRIBUTE)]).toEqual([0, null])
-      face()
       await vi.waitFor(() => expect(p.over(1)).toHaveLength(1))
-      expect(root.getAttribute(ATTRIBUTE)).toBe('auto')
-      // (the layer's code has the same answer, probing nothing anew)
+      expect(root.getAttribute(ATTRIBUTE)).toBeNull()
       const probed = vi.spyOn(served.faces, 'probeFace')
+      face()
       expect(await decidedFor(root, served.faces)).toBe('auto')
-      expect(probed).not.toHaveBeenCalled()
+      expect([root.getAttribute(ATTRIBUTE), probed.mock.calls]).toEqual(['auto', []])
       g.dispose()
     } finally {
       laidOut.mockRestore()
     }
   })
 
-  it('writes nothing of the way its text is drawn on a reader closed while the probe’s face is on its way, and hangs nothing there', async () => {
+  it('writes nothing of the way its text is drawn on a reader closed while the probe’s face is on its way, hangs nothing there, and leaves a next reader’s word on the same root', async () => {
     const { root, served, laidOut, face } = probing()
     try {
       const p = pane()
       const g = glance(deps(p, { root, served }))
       p.show(1, 'left')
-      await vi.waitFor(() => expect(p.judged.length).toBeGreaterThan(0))
-      await settled()
-      // (as the reader closes: the glance, its hold of the faces, then what the reader put on the root)
+      await vi.waitFor(() => expect(p.over(1)).toHaveLength(1))
+      // (as the reader closes: the glance, its hold of the faces, then what the reader put on the root; and another opened there)
       g.dispose()
       served.faces.dispose()
-      root.removeAttribute(ATTRIBUTE)
+      root.replaceChildren()
+      root.setAttribute(ATTRIBUTE, 'auto')
       const hung = vi.spyOn(root, 'append')
       face()
       expect(await decidedFor(root, served.faces)).toBeNull()
-      expect([root.outerHTML, hung.mock.calls]).toEqual(['<div></div>', []])
+      expect([root.getAttribute(ATTRIBUTE), root.innerHTML, hung.mock.calls]).toEqual(['auto', '', []])
     } finally {
       laidOut.mockRestore()
     }
