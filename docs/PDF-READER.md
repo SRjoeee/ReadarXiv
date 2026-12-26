@@ -212,8 +212,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   (2026-11-12) every inline formula of a translated paragraph was a blank gap, the display equations, the canvas's own, still
   there. Lightened, a crop's ink comes out as the canvas's own does (`#c00000`: rgb(255 163 163) both) and its paper lies on
   its equal, no box; only a channel the filter takes under the ground's 29 is lifted to it (`#00ffff`: rgb(0 113 113) on the
-  canvas, rgb(29 113 113) in a crop, luma 89 and 95). The highlight's bands keep their colours, screened over the dark page
-  as they are multiplied over a white one. Off, the pages stay white in the dark chrome.
+  canvas, rgb(29 113 113) in a crop, luma 89 and 95). White ink neither blend carries: its member is not laid (§18.131). The
+  highlight's bands keep their colours, screened over the dark page as they are multiplied over a white one. Off, the pages
+  stay white in the dark chrome.
 - **Where the marks are read** (the website's v2 page on staging, 2026-11-12: the translation drawn black on the dimmed
   page): the appearance is the page's, written by the chrome on `<html>` (`data-theme`, `data-axt-dim`:
   chrome/appearance.ts); the reader's root, the element that carries `.axt-reader`, is the element a host gives `openReader`
@@ -13289,6 +13290,41 @@ lab's 1,818 pairs unless said:
 
 A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its member's
 label in the engine are not this section's.
+
+### 18.131 A member whose crop is of white ink stays the original's whole (the coordinator's ruling of 2026-12-27)
+
+A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
+dimmed page's mirror in §4.3). Darken keeps the darker of the two at every pixel, so it carries an ink darker than what lies
+under it and nothing else: a white formula on a coloured title bar, once its member was laid, was erased from where TeX set it
+and drawn nowhere. The translated title stood beside a gap ("内容奖励" with no `R_fact`), a tick's disc stood with no tick.
+
+- **The rule** (`lay/member.ts` `layOnce`, `lay/clips.ts` WHITE): an ink the blend cannot carry is not moved. A member whose
+  finished layout draws a crop whose stated ink is `0xffffff` is not laid: its state is `unproven`, as a member's with an
+  element whose ink the part does not find, with nothing of its own switched off and nothing drawn. It stays the original's,
+  English with its formulas ("missing acceptable, wrong never").
+- **What states the ink's colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. The
+  crop carries it from where it is made (`Res.fill` for an element's, a nested unit's mark too; the carried label's, a numbered
+  heading's number, the trail's and the end mark's). No pixel is read, and no shade near white is bounded: the ink is white or
+  the member is laid. A part that states no colour is laid as before.
+- **Why after the layout, not with the element that has no ink** (`unit/elements.ts` `crops`, decided as the row is read): only
+  the layout says which crops are drawn. A piece the row leaves out, or draws as text, is none; a label is cut only where its
+  member's laying takes it, which the reading does not know. One condition over the layout's crops covers every kind of them. The
+  one crop no layout holds, the label standing after a name babel wrote (`lay/entry.ts` `nameOf`), has the same test there.
+- **Never half a member.** The refusal is the member's: its text, its elements and its label stay together, on every page it
+  stands on (each page lays the member whole and reads the same colours). A member that follows on the refused one's row, a table
+  cell beside it, a line's other members and the ties of size meet it as they meet any member not laid; a cell across columns
+  leaves its group of cells the original's, as for any other reason.
+- **Not refused**: a white label that stays where TeX set it (its member justified, laid after it); a white element whose piece
+  is drawn as text or is in no row; ink of any other colour, however light.
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 16 members of 5 papers on 9 pages, 17
+  crops, all `figure` text, go from laid to the original's; every other member's whole output, and every other crop's place, clip
+  and order (229,315), is the same.
+- **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
+  it stands.
+- **Known limits.** The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of
+  which white is the lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or
+  lost as before; among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by
+  another blend was weighed the same day and left (77 lines for 17 places).
 
 ## 19. The engine's contract
 
