@@ -509,7 +509,7 @@ describe('a block’s unit', () => {
       expect(blocks[0]?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(72 + 6 * 5 - 0.8)
     })
 
-    it('stays the original’s where a sign alone hangs from its line', async () => {
+    it('stays the original’s where a sign alone hangs from its line, or is said as a blank', async () => {
       const block = async (line: Item[]) => {
         const { blocks } = await read([...para(PROSE, 700), ...line, ...para(PROSE, 588)], 2)
         return blocks.some((b) => b.lines.some((l) => l.runs.some((r) => r.s.startsWith('We may'))))
@@ -519,6 +519,7 @@ describe('a block’s unit', () => {
         ['values as they are.', 230, 600, 10],
       ]
       expect(await block([words, ['P', 215, 600, 10, 'CMEX10'], rest])).toBe(true)
+      expect(await block([words, ['\r', 215, 608, 10, 'CMEX10'], rest])).toBe(false)
       const alone = async (sign: string) => {
         const { blocks } = await read(
           [words, [sign, 72, 588, 10, 'CMEX10'], ['which is given to us here', 72, 576, 10]],

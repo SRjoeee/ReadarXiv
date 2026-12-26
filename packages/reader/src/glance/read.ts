@@ -78,6 +78,13 @@ function placesOf(r: Run, glyphs: Glyphs): Glyph[] | undefined {
   return undefined
 }
 
+/** whether a line has a large sign that PDF.js's text gives as a blank: TeX's large bars, angles and braces have the codes of a
+ *  tab and a return, and hang from over the line */
+const mute = (l: L, glyphs: Glyphs) =>
+  between(glyphs, l.base + 0.5 * l.size, l.base + l.size)
+    .map((i) => glyphs.all[i] as Glyph)
+    .some((g) => /^[\t-\r]$/.test(g.s) && g.x1 > l.x0 - l.size && g.x0 < l.x1 + l.size)
+
 /** the page's lines, in the order PDF.js reads them off the page (TeX's own: a column after the one before it, a script
  *  beside its base), upright text alone (a turned run stays the original's). An item goes on with the line before it while
  *  it stands within that line's height of the baseline of one of its items (a line may begin with a large bracket, a sum or a
@@ -433,6 +440,7 @@ export async function blocksOfPage(
       out.push({ name, lines: b, els: [] })
       continue
     }
+    if (b.some((l) => mute(l, glyphs))) continue
     const own = b.map(apart)
     if (!own.every((l) => l !== undefined)) continue
     const content: Unit['content'][number][] = []
