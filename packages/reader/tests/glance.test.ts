@@ -895,9 +895,10 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(asks).toHaveLength(asked)
   })
 
-  it('is drawn once the reader’s way of rendering its text is decided, by the one probe, asked while the answer comes: no cover stands in one weight and turns to another when the layer’s code decides (Chromium on macOS: 82 % of the final page’s ink, until the final came)', async () => {
+  /** a reader's root, its served faces, the probe's own held until `face`, in a document that lays the probe out alike under
+   *  both renderings, its advances fractional: Chromium's on macOS */
+  const probing = () => {
     const root = document.createElement('div')
-    // (a document that lays the probe out alike under both renderings, its advances fractional: Chromium's on macOS)
     const made = document.createElementNS.bind(document)
     const laidOut = vi.spyOn(document, 'createElementNS').mockImplementation(((ns: string, name: string) =>
       Object.assign(made(ns, name), {
@@ -930,6 +931,11 @@ describe('a page’s glance, its slot’s cover', () => {
         face: async () => ({ add() {}, remove() {} }),
       },
     })
+    return { root, served, laidOut, face: () => face() }
+  }
+
+  it('is drawn once the reader’s way of rendering its text is decided, by the one probe, asked while the answer comes: no cover stands in one weight and turns to another when the layer’s code decides (Chromium on macOS: 82 % of the final page’s ink, until the final came)', async () => {
+    const { root, served, laidOut, face } = probing()
     try {
       const p = pane()
       const g = glance(deps(p, { root, served }))
@@ -945,6 +951,27 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(await decidedFor(root, served.faces)).toBe('auto')
       expect(probed).not.toHaveBeenCalled()
       g.dispose()
+    } finally {
+      laidOut.mockRestore()
+    }
+  })
+
+  it('writes nothing of the way its text is drawn on a reader closed while the probe’s face is on its way, and hangs nothing there', async () => {
+    const { root, served, laidOut, face } = probing()
+    try {
+      const p = pane()
+      const g = glance(deps(p, { root, served }))
+      p.show(1, 'left')
+      await vi.waitFor(() => expect(p.judged.length).toBeGreaterThan(0))
+      await settled()
+      // (as the reader closes: the glance, its hold of the faces, then what the reader put on the root)
+      g.dispose()
+      served.faces.dispose()
+      root.removeAttribute(ATTRIBUTE)
+      const hung = vi.spyOn(root, 'append')
+      face()
+      expect(await decidedFor(root, served.faces)).toBeNull()
+      expect([root.outerHTML, hung.mock.calls]).toEqual(['<div></div>', []])
     } finally {
       laidOut.mockRestore()
     }
