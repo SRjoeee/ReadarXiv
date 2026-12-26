@@ -82,10 +82,12 @@ function drawnList(page: PDFPageProxy): List | undefined {
 }
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside; a turned, a mirrored or a vertical one
- *  is left out, and so is what comes after the WALKED steps. None where there is no list */
-export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | undefined {
+ *  is left out, and so is what comes after the WALKED steps. Else what is not there: the `list`, or a `face` of it (let go with
+ *  the page, as the list is, or not in yet) */
+export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | 'list' | 'face' {
   const list = drawnList(page)
-  if (!list) return undefined
+  if (!list) return 'list'
+  let faces = true
   const out: Glyph[] = []
   let s = { ...START }
   let apart = false
@@ -103,7 +105,8 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | undefin
     s.y = s.lineY += y
   }
   const font = (id: string, size: number) => {
-    const face = page.commonObjs.has(id) ? page.commonObjs.get(id) : {}
+    faces &&= page.commonObjs.has(id)
+    const face = faces ? page.commonObjs.get(id) : {}
     s.size = size
     s.em = size * (face.fontMatrix?.[0] ?? 0.001)
     s.upright = size > 0 && !face.vertical
@@ -187,5 +190,5 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): Glyph[] | undefin
     walked += held
     held = saved = 0
   }
-  return out
+  return faces ? out : 'face'
 }

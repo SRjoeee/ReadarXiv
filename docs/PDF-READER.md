@@ -1404,7 +1404,9 @@ is held to the engine's own reading of the same page (`tests/pdf-reader/glance-o
 seen there. The list goes with the page: a reader who jumps far as a page is begun leaves it with no list to read (5 of 810
 reads in the reader itself, by wheel, finger and keys). Such a page is let go, never held as one with nothing to draw, and is begun again
 once it is drawn and has stayed again. Its record says `read.nolist`, and there is no second way of reading it: were the list never
-there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's.
+there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's. A face the page
+no longer has (`read.noface`) is the same thing: the page is let go and begun again, where before its blocks of words alone were
+laid and the rest stayed English for the visit.
 
 **A formula is all that stands at it but a word of prose.** PDF.js tells a formula by its faces, and its digits, brackets,
 signs and upright names are often set in the text's own. So from a run of mathematics a formula goes on to each side: over a

@@ -2223,56 +2223,49 @@ describe('the record of a page’s glance (note)', () => {
       of: (n: number) => steps.filter((x) => x.startsWith(`p${n}.`)),
     }
   }
-  it('begins a page again that was let go as it was begun, its list gone with it: it has its glance once it is drawn and has stayed again', async () => {
-    const p = pane()
-    const r = record()
-    p.view(1)
-    glance(deps(p, { note: r.note }))
-    // (the reader's jump: the page is begun and gone far in one task, and is read after)
-    read.lacks = 'list'
-    p.show(1, 'left')
-    p.gone(1)
-    await settled()
-    expect(r.steps).toEqual(['p1.px.view', 'p1.read.nolist'])
-    read.lacks = undefined
-    p.show(1, 'left')
-    await settled()
-    expect(p.over(1)).toHaveLength(1)
-  })
-  it('reads a page whose list is never there (a PDF.js that keeps it elsewhere) once a drawing and once a coming of its reader’s, never by itself, and says so in the record', async () => {
-    const p = pane(2)
-    const r = record()
-    const reads = () => r.of(1).filter((x) => x === 'p1.read.nolist').length
-    read.lacks = 'list'
-    p.view(1)
-    glance(deps(p, { note: r.note }))
-    p.show(1, 'left')
-    await settled()
-    expect(reads()).toBe(1)
-    // (the page stays, and time goes by)
-    await new Promise((f) => setTimeout(f, 60))
-    expect(reads()).toBe(1)
-    p.show(1, 'left')
-    await settled()
-    expect(reads()).toBe(2)
-    p.view(2)
-    p.view(1)
-    await settled()
-    await new Promise((f) => setTimeout(f, 60))
-    expect(reads()).toBe(3)
-    expect(p.over(1)).toHaveLength(0)
-  })
   it.each(['list', 'face'] as const)(
-    'tells of a page read without the places of its letters what was not there: %s',
+    'begins a page again that was let go as it was begun, its %s gone with it: it has its glance once it is drawn and has stayed again',
     async (lacks) => {
       const p = pane()
       const r = record()
+      p.view(1)
+      glance(deps(p, { note: r.note }))
+      // (the reader's jump: the page is begun and gone far in one task, and is read after)
+      read.lacks = lacks
+      p.show(1, 'left')
+      p.gone(1)
+      await settled()
+      expect(r.steps).toEqual(['p1.px.view', `p1.read.no${lacks}`])
+      read.lacks = undefined
+      p.show(1, 'left')
+      await settled()
+      expect(p.over(1)).toHaveLength(1)
+    },
+  )
+  it.each(['list', 'face'] as const)(
+    'reads a page whose %s is never there once a drawing and once a coming of its reader’s, never by itself, and says so in the record',
+    async (lacks) => {
+      const p = pane(2)
+      const r = record()
+      const reads = () => r.of(1).filter((x) => x === `p1.read.no${lacks}`).length
       read.lacks = lacks
       p.view(1)
       glance(deps(p, { note: r.note }))
       p.show(1, 'left')
       await settled()
-      expect(r.steps.slice(0, 2)).toEqual(['p1.px.view', `p1.read.no${lacks}`])
+      expect(reads()).toBe(1)
+      // (the page stays, and time goes by)
+      await new Promise((f) => setTimeout(f, 60))
+      expect(reads()).toBe(1)
+      p.show(1, 'left')
+      await settled()
+      expect(reads()).toBe(2)
+      p.view(2)
+      p.view(1)
+      await settled()
+      await new Promise((f) => setTimeout(f, 60))
+      expect(reads()).toBe(3)
+      expect(p.over(1)).toHaveLength(0)
     },
   )
   const refusal = (status: number, afterMs: number | null) =>

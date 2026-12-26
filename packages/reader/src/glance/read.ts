@@ -404,11 +404,11 @@ function listed(blocks: Block[]): boolean[] {
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
-): { blocks: Block[]; lines: L[]; lacks: 'list' | 'face' | undefined } {
+): { blocks: Block[]; lines: L[]; lacks?: 'list' | 'face' } {
   const drawn = glyphsOf(page, ops)
-  const lacks = !drawn ? 'list' : drawn.some((g) => !g.font) ? 'face' : undefined
+  if (typeof drawn === 'string') return { blocks: [], lines: [], lacks: drawn }
   const n = page.pageNumber
-  const lines = linesOf(drawn ?? [])
+  const lines = linesOf(drawn)
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const bases = lines.map((l) => l.base)
@@ -487,7 +487,7 @@ export function blocksOfPage(
   listed(out).forEach((is, i) => {
     if (is) out[i]?.of.push('reference')
   })
-  return { blocks: out, lines, lacks }
+  return { blocks: out, lines }
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */

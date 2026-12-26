@@ -64,7 +64,7 @@
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
 // into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
 // `.skip.nodoc` (so and not begun: no original); `.read.nolist` (no list of its drawing to read its glyphs off: the page went
-// as it was begun, and is begun again), `.read.noface` (one of its faces not in yet); `.read.b<blocks>.u<units>` or
+// as it was begun, and is begun again), `.read.noface` (a face of it not there: begun again as well); `.read.b<blocks>.u<units>` or
 // `.read.none`; `.ask.held` (every unit answered already), `.ask.gone`, `.ask.spent` (not asked: its opening gone, its asks of the visit spent), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped`, `.ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
@@ -418,11 +418,14 @@ async function layPage(
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
   const { blocks: all, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
+  // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
+  // once drawn)
+  if (lacks) {
+    note(`read.no${lacks}`)
+    throw LET_GO
+  }
   // (what the reader's settings leave the original's on the final page is so here: a translation never goes back to English)
   const blocks = all.filter((b) => b.of.every((kind) => kindShown(kind, d.classes())))
-  if (lacks) note(`read.no${lacks}`)
-  // (the page went as it was begun, and its list with it: no page with nothing to draw, but one to be begun again once drawn)
-  if (lacks === 'list') throw LET_GO
   if (!blocks.length) {
     note('read.none')
     return null

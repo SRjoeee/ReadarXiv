@@ -725,7 +725,7 @@ describe('a block’s unit', () => {
       }
     })
 
-    it('is what is set in a face not in yet, which may be mathematics; and there is no block where the page is not drawn', async () => {
+    it('is none of a page a face of which is not there, for it may be of mathematics; nor of a page that is not drawn', async () => {
       const items: Item[] = [
         ['We take the value ', 72, 600, 10],
         ['xy', 162, 600, 10, 'Late'],
@@ -741,9 +741,7 @@ describe('a block’s unit', () => {
           },
         },
       } as unknown as PDFPageProxy
-      const { blocks, lacks } = blocksOfPage(late, OPS)
-      expect(blocks[0]?.els[0]?.[1].copy).toBe('xy')
-      expect(lacks).toBe('face')
+      expect(blocksOfPage(late, OPS)).toEqual({ blocks: [], lines: [], lacks: 'face' })
       const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
       expect(blocksOfPage(undrawn, OPS)).toEqual({ blocks: [], lines: [], lacks: 'list' })
     })

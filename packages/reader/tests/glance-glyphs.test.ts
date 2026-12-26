@@ -52,12 +52,14 @@ const glyphs = async (content: string, form?: string) => {
   const page = await pageOf(content, form)
   await draw(page).promise
   const all = told(page)
-  if (!all) throw new Error('no list')
+  if (typeof all === 'string') throw new Error(`no ${all}`)
   return all
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS)
-  return all?.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
+  return typeof all === 'string'
+    ? all
+    : all.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
 }
 
 describe('a page’s glyphs, off the list it was drawn from', () => {
@@ -133,26 +135,23 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
 
   it('are none of a page not drawn, of one whose drawing was given up, and of one let go; and keep no page from being let go', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
-    expect(told(page)).toBeUndefined()
+    expect(told(page)).toBe('list')
     const given = draw(page)
     given.cancel()
     await given.promise.catch(() => {})
     page.cleanup()
-    expect(told(page)).toBeUndefined()
+    expect(told(page)).toBe('list')
     await draw(page).promise
     expect(told(page)).toHaveLength(2)
     expect(page.cleanup()).toBe(true)
-    expect(told(page)).toBeUndefined()
+    expect(told(page)).toBe('list')
   })
 
-  it('stand where they do where their face is not in yet, its name none and mathematics for all that is known', async () => {
+  it('are none where a face of theirs is not there', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page).promise
     const late = { _intentStates: page._intentStates, commonObjs: { has: () => false } }
-    expect(glyphsOf(late as unknown as typeof page, OPS)).toMatchObject([
-      { s: 'a', x0: 100, font: '', math: true },
-      { s: 'b', x0: 105, font: '', math: true },
-    ])
+    expect(glyphsOf(late as unknown as typeof page, OPS)).toBe('face')
   })
 
   it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; a blank the page says is one is none', async () => {
@@ -162,7 +161,8 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     const show = list.argsArray[list.fnArray.indexOf(OPS.showText)][0]
     const first = (unicode: string, originalCharCode: number) => {
       show[0] = { ...show[0], unicode, originalCharCode }
-      return glyphsOf(page, OPS)?.[0]
+      const all = glyphsOf(page, OPS)
+      return typeof all === 'string' ? undefined : all[0]
     }
     expect(first('\ufb01', 28)?.s).toBe('fi')
     expect(first('\u00b5', 22)?.s).toBe('\u03bc')

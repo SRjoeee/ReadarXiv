@@ -49,7 +49,8 @@ it.each([
     await page.render({ canvas: null, canvasContext: blank(), viewport: page.getViewport({ scale: 1 }) }).promise
     const { glyphs } = pageInk(OPS, await page.getOperatorList(), page.commonObjs, { rotate: page.rotate })
     const theirs = glyphs.filter(g => g.u.trim()).map(g => place(g.x0, g.x1, g.y, g.size))
-    expect(glyphsOf(page, OPS)?.map(g => place(g.x0, g.x1, g.base, g.size))).toEqual(theirs)
+    const ours = glyphsOf(page, OPS)
+    expect(typeof ours === 'string' ? ours : ours.map(g => place(g.x0, g.x1, g.base, g.size))).toEqual(theirs)
     letters += theirs.length
   }
   expect(letters).toBeGreaterThan(least)
