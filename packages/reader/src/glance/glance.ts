@@ -77,7 +77,7 @@ import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
-import { type Block, blocksOfPage, partOf } from './read.ts'
+import { type Block, blocksOfPage, type L, partOf } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
@@ -126,7 +126,7 @@ export interface GlanceDeps {
 }
 /** a page's glance: its page laid, the blocks its self-check took out at its first drawing (none before it: every drawing
  *  of it after shows the same blocks), and, once drawn, whether its reader has had it before them (told) */
-type Laid1 = { page: Page; blocks: Block[]; bad?: Set<number>; told?: boolean }
+type Laid1 = { page: Page; blocks: Block[]; lines: L[]; bad?: Set<number>; told?: boolean }
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
 /** a page of an opening: worked on by `task` (read, asked, laid), laid, or read with nothing of it to draw (no block, no lay,
@@ -354,7 +354,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
       }
       const first = !l.bad
       const laid = l.page.members.filter((m) => m.state === 'laid')
-      l.bad ??= badOf(laid, l.blocks, canvas, vp)
+      l.bad ??= badOf(laid, l, canvas, vp)
       // (a page its check leaves no block of has no glance: nothing made or put over it, no fade, nothing told of a
       // translation to read; the check's word of it kept as of any page)
       const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
@@ -362,7 +362,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
         note(n, `draw.none.x${l.bad.size}`)
         return null
       }
-      const el = draw(page, l.blocks, canvas, vp, d)
+      const el = draw(page, l, canvas, vp, d)
       if (first) {
         note(n, `shown.b${page.members.length}.x${l.bad.size}`)
         // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
@@ -449,12 +449,12 @@ async function layPage(
   const page = lay(part, from(rows))
   const laid = page.members.filter((m) => m.state === 'laid').length
   note(page.wait.faces.length ? `nolay.faces${page.wait.faces.length}` : laid ? `laid.m${laid}` : 'nolay.none')
-  return !page.wait.faces.length && laid ? { page, blocks } : null
+  return !page.wait.faces.length && laid ? { page, blocks, lines } : null
 }
 
-/** the glance of `page` (the laid page's blocks the self-check lets stand): each a group of one SVG (its original covered in
- *  white, its translation over it) and its formulas' crops on a canvas */
-function draw(page: Page, blocks: Block[], canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps): HTMLElement {
+/** the glance of `page` (the laid page's blocks the self-check lets stand): one SVG, their originals covered in white
+ *  and their translations over it, and their formulas' crops on a canvas */
+function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps): HTMLElement {
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -463,33 +463,41 @@ function draw(page: Page, blocks: Block[], canvas: HTMLCanvasElement, vp: PageVi
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
   const svg = svgOf(page, vp, d.served.faces, d.lang())
-  for (const g of svg.querySelectorAll<SVGGElement>('g[data-axt-ord]')) {
-    // (one white path of the block's covers, under its text: boxes drawn the same way round, so that their union is filled)
-    const cover = document.createElementNS(svg.namespaceURI, 'path')
-    const boxes = coversOf(blocks[Number(g.dataset.axtOrd)] as Block).filter(([a, b, c, e]) => c > a && e > b)
-    cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
-    cover.setAttribute('fill', '#fff')
-    g.prepend(cover)
-  }
+  // (one white path under every text, so that no block's cover stands on another's translation: boxes drawn the same way round,
+  // so that their union is filled)
+  const cover = document.createElementNS(svg.namespaceURI, 'path')
+  const drawn = new Set(page.members.map((m) => m.ord))
+  const boxes = coversOf(of, (ord) => drawn.has(ord)).filter(([a, b, c, e]) => c > a && e > b)
+  cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
+  cover.setAttribute('fill', '#fff')
+  svg.prepend(cover)
   el.append(svg, cropsOf(page.page, page.members, canvas, vp))
   return el
 }
 
-/** what a block's translation is drawn over: each line's band down to the next line's (the leading between two lines is the
- *  block's too: a script set off its line stands there) and its elements' ink, a hair wider (page points, y up) */
-const coversOf = (b: Block): R[] =>
-  [
+/** what the translations of the blocks `of` keeps are drawn over: each line's band down to the next line's (the leading between
+ *  two lines is the block's too: a script set off its line stands there) and each element's ink, a hair wider (page points, y
+ *  up). A band is no wider where a line that stays the original's begins, over it or under it */
+function coversOf({ blocks, lines }: Pick<Laid1, 'blocks' | 'lines'>, of: (ord: number) => boolean): R[] {
+  const own = blocks.filter((_, i) => of(i))
+  const gone = new Set(own.flatMap((b) => b.lines))
+  const stay = lines.filter((l) => !gone.has(l))
+  return own.flatMap((b) => [
     ...b.lines.map((l, i): R => {
       const next = b.lines[i + 1]
-      return [
-        l.x0,
+      const beside = stay.filter((k) => k.x0 < l.x1 && k.x1 > l.x0)
+      const [foot, head] = [
         Math.min(l.base - 0.26 * l.size, next ? next.base + 0.8 * next.size : Infinity),
-        l.x1,
         l.base + 0.8 * l.size,
       ]
+      const under = beside.filter((k) => k.base < l.base).map((k) => foot - k.base - 0.75 * k.size)
+      const over = beside.filter((k) => k.base > l.base).map((k) => k.base - 0.25 * k.size - head)
+      const wider = (room: number[]) => Math.max(0, Math.min(0.7, ...room))
+      return [l.x0 - 0.7, foot - wider(under), l.x1 + 0.7, head + wider(over)]
     }),
-    ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1], i[2], i[3], i[4]])),
-  ].map(([cx0, cy0, cx1, cy1]) => [cx0 - 0.7, cy0 - 0.7, cx1 + 0.7, cy1 + 0.7])
+    ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1] - 0.7, i[2] - 0.7, i[3] + 0.7, i[4] + 0.7])),
+  ])
+}
 
 /** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
  *  pixels: the final page's crops' class, so the sheet's (styles.ts `axt-crops`: over the page darkening it, and on dimmed
@@ -525,7 +533,7 @@ const SHOWN_MAX = 13.3
  *  it (the original showing through, a figure's drawing under its label). A block that goes uncovers its original, so the
  *  blocks that stay are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by
  *  the pixels of its band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
-function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
+function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
   const bad = new Set<number>()
   const cx = canvas.getContext('2d', { willReadFrequently: true })
   if (!cx) return bad
@@ -544,13 +552,13 @@ function badOf(laid: Laid[], blocks: Block[], canvas: HTMLCanvasElement, vp: Pag
       n: m.lines.reduce((n, [, , , items]) => n + items.reduce((c, it) => c + ('s' in it ? it.s.length : 0), 0), 0),
       // (a line's band: its glyphs' body, the accents and the descenders aside)
       lines: m.lines.map(([y, x0, x1]) => px([x0, y - 0.08 * size, x1, y + 0.67 * size])),
-      covers: coversOf(blocks[m.ord] as Block).map(px),
     }
   })
   for (let was = -1; was < bad.size; ) {
     was = bad.size
     const kept = all.filter((b) => !bad.has(b.ord))
-    const covers = kept.flatMap((b) => b.covers)
+    const drawn = new Set(kept.map((b) => b.ord))
+    const covers = coversOf(of, (ord) => drawn.has(ord)).map(px)
     /** the page's dark pixels in a box that no cover stands on */
     const shown = ([x0, y0, x1, y1]: R) => {
       const [x, y, w, h] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)]

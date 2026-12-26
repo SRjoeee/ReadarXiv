@@ -13,13 +13,15 @@ import { READER_CSS as SHEET } from '../src/styles.ts'
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `inverted`: with an element whose ink is a
  *  box turned inside out (its right edge left of its left one); `second`: a second block under it; `lacks`: what of
- *  the page's drawing was not there to read its letters' places off */
+ *  the page's drawing was not there to read its letters' places off; `beside`: the baselines (of 10 pt) of lines of the page
+ *  that are of no block, as wide as its block */
 const read = vi.hoisted(() => ({
   name: false,
   inverted: false,
   second: false,
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
+  beside: [] as number[],
 }))
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: (page: { pageNumber?: number }) => ({
@@ -48,7 +50,7 @@ vi.mock('../src/glance/read.ts', () => ({
         : []),
     ],
     lacks: read.lacks,
-    lines: [],
+    lines: read.beside.map((base) => ({ runs: [], x0: 72, x1: 300, base, size: 10 })),
   }),
   partOf: (page: number) => ({ page }),
 }))
@@ -195,6 +197,7 @@ const settled = () => new Promise((f) => setTimeout(f))
 beforeEach(() => {
   read.name = read.inverted = read.second = false
   read.lacks = undefined
+  read.beside = []
   read.unit = 'u'
   FILE.getPage.mockClear()
   fades = []
@@ -231,21 +234,41 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(el.style.getPropertyValue('--axt-frame-w')).toBe('calc(var(--total-scale-factor) * 612px)')
   })
 
-  it('covers each block’s original in white under its translation: one path, first in the block’s group, of its lines’ bands and its elements’ ink; a box turned inside out is left out', async () => {
+  it('covers the blocks’ originals in white under every translation: one path, first in the drawing, of their lines’ bands and their elements’ ink; a box turned inside out is left out', async () => {
     read.inverted = true
     const p = pane()
     glance(deps(p))
     p.show(1, 'left')
     await settled()
-    const g = p.over(1)[0]?.querySelector('g[data-axt-ord]')
-    const white = g?.firstElementChild
+    const svg = p.over(1)[0]?.querySelector('svg')
+    const white = svg?.firstElementChild
     expect([white?.tagName.toLowerCase(), white?.getAttribute('fill')]).toEqual(['path', '#fff'])
-    expect(g?.querySelectorAll('path')).toHaveLength(1)
+    expect(svg?.querySelectorAll('path')).toHaveLength(1)
     // (the line's band a hair wider, from the page's top: 72..300 across, the baseline at 700 of a 10 pt line)
     const d = white?.getAttribute('d') ?? ''
     expect(d.match(/M/g)).toHaveLength(1)
     const [x0, y0, x1, y1] = (d.match(/-?[\d.]+/g) ?? []).map(Number)
     expect([x0, y0, x1, y1].map((v) => Math.round((v as number) * 10) / 10)).toEqual([71.3, 83.3, 300.7, 95.3])
+  })
+
+  it('covers no line that stays the original’s: a line’s band is made wider only as far as the line over it and the one under it, and is never less than the band', async () => {
+    /** the cover of the block's line (72..300 across, its baseline 92 from the page's top), from its top to its bottom */
+    const cover = async (...beside: number[]) => {
+      read.beside = beside
+      const p = pane()
+      glance(deps(p))
+      p.show(1, 'left')
+      await settled()
+      const d = p.over(1)[0]?.querySelector('path')?.getAttribute('d') ?? ''
+      const [, y0, , y1] = (d.match(/-?[\d.]+/g) ?? []).map(Number)
+      return [y0, y1].map((v) => Math.round((v as number) * 10) / 10)
+    }
+    // (a line apart from it on either side binds nothing)
+    expect(await cover(712, 688)).toEqual([83.3, 95.3])
+    // (lines set close: the upper one's descenders end 8.3 over the baseline, the lower one's letters begin 2.9 under it)
+    expect(await cover(710.8, 689.6)).toEqual([83.7, 94.9])
+    // (closer than their letters are tall: its own are covered whole)
+    expect(await cover(708, 692)).toEqual([84, 94.6])
   })
 
   it('is not drawn over a page turned, nor over a canvas of no pixels, and its check reads nothing of either: drawn whole, in its one fade, once the page’s pixels are there', async () => {
