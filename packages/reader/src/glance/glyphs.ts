@@ -3,7 +3,7 @@
 // page's text (getTextContent) states a place at an item's two ends alone, and has the worker parse the page anew: a page of a
 // large figure held the next page's drawing up by 170 ms.
 import { bareFontName, readFontName } from '@readarxiv/text'
-import type { OPS, PDFPageProxy } from 'pdfjs-dist'
+import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
  *  `ink`, the box of its ink; `apart`, whether the page sets a blank before it; its face's name, whether that is bold, and
@@ -19,13 +19,15 @@ export type Glyph = {
   font: string
   bold: boolean
   math: boolean
+  /** the colour it is drawn in, `#rrggbb` */
+  fill: string
 }
 type Matrix = readonly number[]
 export type Box = [x0: number, y0: number, x1: number, y1: number]
 type Path = [fn: number, unknown, box: Box | null]
 type List = { fnArray: number[]; argsArray: unknown[]; lastChunk: boolean }
 /** a step of the list, by what stands beside it, which its name tells: a method's type, for its argument to be told so */
-type Step = { of(args: unknown): unknown }['of']
+type Step = { of(args: unknown, i: number): unknown }['of']
 type Drawn =
   | { unicode: string; fontChar: string; operatorListId?: string; width: number; isSpace: boolean; isInFont: boolean }
   | number
@@ -56,6 +58,8 @@ const START = {
   wide: 1,
   lead: 0,
   rise: 0,
+  mode: 0,
+  fill: '#000000',
 }
 
 const inks = new WeakMap<object, Map<string, Box | null>>()
@@ -116,9 +120,32 @@ const WALKED = 25_000
  *  main thread 158 to 942 ms at a quarter of its speed and put the next page's drawing off by up to 267 ms, where this list
  *  is read in 4 to 10. At an upgrade of PDF.js: that the field is there and so made (glance-glyphs.test.ts draws a page with
  *  the real one), and that showText and showType3Text still move the pen as `glyphsOf` does */
-function drawnList(page: PDFPageProxy): List | undefined {
+function drawnList(page: PDFPageProxy): (List & { flags: number }) | undefined {
   const states: Map<string, { displayReadyCapability?: unknown; operatorList?: List }> | undefined = page._intentStates
-  return [...(states?.values() ?? [])].find((s) => s.displayReadyCapability && s.operatorList?.lastChunk)?.operatorList
+  for (const [key, { displayReadyCapability, operatorList }] of states ?? [])
+    if (displayReadyCapability && operatorList?.lastChunk) return { ...operatorList, flags: Number.parseInt(key, 10) }
+  return undefined
+}
+
+/** a box of the page in the pixels of a drawing of it */
+export const onto = (vp: PageViewport, [x0, y0, x1, y1]: Box) =>
+  [...vp.convertToViewportPoint(x0, y1), ...vp.convertToViewportPoint(x1, y0)] as Box
+
+/** the pixels a point of a page painted without its text, whatever the screen's */
+export const BARE_SCALE = 2
+/** a page that is drawn, painted once more without the steps `gone` of its list (glyphsOf): its lines, its pictures and its
+ *  colours. It asks for the list by the flags of the key it is held by (64 no annotation, 16 their forms apart): by others the
+ *  worker makes a list of its own, its pictures decoded again. Nothing of it is read back. null where the list is gone */
+export async function bareOf(page: PDFPageProxy, gone: ReadonlySet<number>): Promise<HTMLCanvasElement | null> {
+  const list = drawnList(page)
+  if (!list) return null
+  const viewport = page.getViewport({ scale: BARE_SCALE })
+  const canvas = document.createElement('canvas')
+  canvas.width = viewport.width
+  canvas.height = viewport.height
+  const annotationMode = list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1
+  await page.render({ canvas, viewport, annotationMode, operationsFilter: (i) => !gone.has(i) }).promise
+  return canvas
 }
 
 /** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
@@ -127,15 +154,20 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
   return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
 }
 
-/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`); a turned,
- *  a mirrored or a vertical one is left out, and so is what comes after the WALKED steps. Else what is not there: the `list`,
- *  or a `face` of it (let go with the page, as the list is, or not in yet) */
-export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]; bars: Box[] } | 'list' | 'face' {
+/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
+ *  steps in the list; `texts`, the steps the glyphs are of. A turned, a mirrored or a vertical one is left out, and one the page does
+ *  not draw (mode 3: a picture of it stands there), and what comes after the WALKED steps. Else what is not there: the `list`, or
+ *  a `face` of it (let go with the page, as the list is, or not in yet) */
+export function glyphsOf(
+  page: PDFPageProxy,
+  ops: typeof OPS,
+): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
-  const bars: Box[] = []
+  const bars = new Map<number, Box>()
+  const texts = new Set<number>()
   let s = { ...START }
   let apart = false
   const states: (typeof s)[] = []
@@ -164,6 +196,10 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
     // (a face of pictures, set at a size of one or less, states its size in its box alone)
     s.tall = face.isType3Font && size <= 1 ? Math.abs((face.bbox[3] - face.bbox[1]) * face.fontMatrix[3]) || 1 : 1
   }
+  const bar = ([x0, y0, x1, y1]: Box, i: number) => {
+    const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = s.at
+    if (!b && !c) bars.set(i, [a * x0 + e, Math.min(d * y0, d * y1) + f, a * x1 + e, Math.max(d * y0, d * y1) + f])
+  }
   const on: Record<number, Step> = {
     [ops.save]: save,
     [ops.restore]: restore,
@@ -173,10 +209,9 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
-    [ops.constructPath]: ([, , [x0, y0, x1, y1]]: [number, unknown, Box]) => {
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = s.at
-      if (!b && !c) bars.push([a * x0 + e, Math.min(d * y0, d * y1) + f, a * x1 + e, Math.max(d * y0, d * y1) + f])
-    },
+    [ops.constructPath]: ([, , box]: [number, unknown, Box], i) => bar(box, i),
+    // (a rule of dvips's: a picture of one dot, stretched)
+    [ops.paintSolidColorImageMask]: (_, i) => bar([0, 0, 1, 1], i),
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),
@@ -190,13 +225,15 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
     [ops.setGState]: ([states]: [[string, [string, number]][]]) => {
       for (const g of states) if (g[0] === 'Font') font(...g[1])
     },
+    [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
     [ops.setTextRise]: ([v]: [number]) => (s.rise = v),
-    [ops.showText]: ([glyphs]: [Drawn[]]) => {
+    [ops.setTextRenderingMode]: ([v]: [number]) => (s.mode = v),
+    [ops.showText]: ([glyphs]: [Drawn[]], i) => {
       const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(s.at, s.text)
-      const upright = s.upright && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
+      const upright = s.upright && s.mode !== 3 && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
       const base = d * (s.y + s.rise) + f
       const at = c * (s.y + s.rise) + e
       for (const g of glyphs) {
@@ -207,6 +244,7 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
           const said = upright ? told(g.unicode, ink) : ''
           const inked = said !== ''
           if (inked) {
+            texts.add(i)
             // (a slanted page's ink goes to the right with its height)
             const [x0, y0, x1, y1] = ink ?? [0, 0, 0, 0]
             const [low, high] = [y0 * d * s.size, y1 * d * s.size]
@@ -224,6 +262,7 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
                 base + high,
               ],
               apart,
+              fill: s.fill,
               ...s.face,
             })
           }
@@ -248,10 +287,10 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
     }
     if (op === ops.save) saves[saved++] = held
     wait[held++] = i
-    if (op !== ops.showText && op !== ops.constructPath) continue
-    for (const j of wait.slice(0, held)) on[fnArray[j] ?? -1]?.(argsArray[j])
+    if (op !== ops.showText && op !== ops.constructPath && op !== ops.paintSolidColorImageMask) continue
+    for (const j of wait.slice(0, held)) on[fnArray[j] ?? -1]?.(argsArray[j], j)
     walked += held
     held = saved = 0
   }
-  return faces ? { glyphs: out, bars } : 'face'
+  return faces ? { glyphs: out, bars, texts } : 'face'
 }

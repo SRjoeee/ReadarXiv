@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Box } from '../src/glance/glyphs.ts'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
 
-/** (`slant`: how far the page leans an upright face to the right for its height) */
+/** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black) */
 type Item = [
   s: string,
   x: number,
@@ -19,6 +19,7 @@ type Item = [
   width?: number,
   letters?: number[],
   slant?: number,
+  fill?: string,
 ]
 type Glyph = { unicode: string; fontChar: string; width: number; isSpace: boolean; isInFont: boolean }
 /** a letter's ink under and over its baseline, in its size: the browser's measure, stood in for (the glyphs of a face say their
@@ -55,7 +56,8 @@ const page = (items: Item[], n: number, bars: Box[] = []) => {
     argsArray.push(args)
   }
   for (const item of items) {
-    const [s, x, base, size, face = 'CMR10', , letters, slant = 0] = item
+    const [s, x, base, size, face = 'CMR10', , letters, slant = 0, fill = '#000000'] = item
+    op(OPS.setFillRGBColor, fill)
     op(OPS.beginText)
     op(OPS.setFont, face, size)
     op(OPS.setTextMatrix, [1, 0, slant, 1, x, base])
@@ -764,6 +766,16 @@ describe('a block’s unit', () => {
       // (a rule under the words too, a path that is no level line)
       expect((await box([40, 606, 200, 606.4]))?.[4]).toBeCloseTo(top)
       expect((await box([102, 605, 107, 609]))?.[4]).toBeCloseTo(top)
+      // (what the page is painted again without: its words, and the lines that are the formula's; a table's rule is the page's)
+      const [bar, rule]: [Box, Box] = [
+        [102, 606, 107, 606.4],
+        [40, 560, 300, 560.4],
+      ]
+      const drawn = page(items, 2, [bar, rule])
+      const { fnArray } = [...drawn._intentStates.values()][0].operatorList as { fnArray: number[] }
+      const steps = (fn: number) => fnArray.flatMap((x, i) => (x === fn ? [i] : []))
+      const [first] = steps(OPS.constructPath)
+      expect([...blocksOfPage(drawn, OPS).gone].sort((a, b) => a - b)).toEqual([...steps(OPS.showText), first])
     })
 
     it('is in the way of no root of the line below, which hangs from its baseline; nor of a letter of its own line that leans on it', async () => {
@@ -842,9 +854,9 @@ describe('a block’s unit', () => {
           },
         },
       } as unknown as PDFPageProxy
-      expect(blocksOfPage(late, OPS)).toEqual({ blocks: [], lines: [], lacks: 'face' })
+      expect(blocksOfPage(late, OPS)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'face' })
       const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
-      expect(blocksOfPage(undrawn, OPS)).toEqual({ blocks: [], lines: [], lacks: 'list' })
+      expect(blocksOfPage(undrawn, OPS)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'list' })
     })
 
     it('is where the page sets it, whatever widths the letters before it in their run have (224 × 224)', async () => {
@@ -954,6 +966,33 @@ describe('a block’s unit', () => {
 })
 
 // What a block may be of the final page's (read.ts `Block.of`), by which the reader's settings leave it the original's.
+describe('a block on a colour', () => {
+  const coloured = (text: string, x: number, base: number, fill: string): Item => [
+    text,
+    x,
+    base,
+    10,
+    'CMR10',
+    undefined,
+    undefined,
+    0,
+    fill,
+  ]
+
+  it('is set in its original’s colour, the one most of its words have', async () => {
+    const white = Array.from({ length: 5 }, (_, i) => coloured(PROSE, 72, 600 - 12 * i, '#ffffff'))
+    expect((await read(white)).members.map((m) => m.style.fill)).toEqual([0xffffff])
+    const some = para(PROSE, 600).map((x, i): Item => (i === 1 ? coloured(PROSE, 72, 588, '#0a64c8') : x))
+    expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
+  })
+
+  it('stays the original’s where white letters stand among others: a number’s disc, dark under its digit alone', async () => {
+    const disc = (fill: string) => [coloured('2', 62, 600, fill), ...para(PROSE, 600)]
+    expect((await read(disc('#000000'))).blocks).toHaveLength(1)
+    expect((await read(disc('#ffffff'))).blocks).toEqual([])
+  })
+})
+
 describe('a block’s class', () => {
   /** each unit's first letters and its classes, on a later page, or the first */
   const classes = async (items: Item[], n = 2) =>

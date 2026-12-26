@@ -20,7 +20,7 @@ type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 export type Block = { lines: L[]; els: El[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
 
 /** the one box round these */
-export const round = (all: readonly Box[]) =>
+const round = (all: readonly Box[]) =>
   all.reduce<Box>(
     (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
     [Infinity, Infinity, -Infinity, -Infinity],
@@ -419,13 +419,14 @@ function listed(blocks: Block[]): boolean[] {
  *  not read whole and the first page's front matter stay the original's. A heading that is a name alone ("Abstract",
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
- *  heading with its number ("1 Introduction") is a unit, as on the final page */
+ *  heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of the page's list it is
+ *  painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
-): { blocks: Block[]; lines: L[]; lacks?: 'list' | 'face' } {
+): { blocks: Block[]; lines: L[]; gone: ReadonlySet<number>; lacks?: 'list' | 'face' } {
   const drawn = glyphsOf(page, ops)
-  if (typeof drawn === 'string') return { blocks: [], lines: [], lacks: drawn }
+  if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
   const lines = linesOf(drawn.glyphs)
   const blocks = blocksOf(lines)
@@ -476,8 +477,11 @@ export function blocksOfPage(
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
-        const ink = inkOf(n, l, i, last, lines, drawn.bars)
+        const ink = inkOf(n, l, i, last, lines, [...drawn.bars.values()])
         boxed &&= ink !== undefined
+        // (its bars go with it)
+        for (const [k, b] of drawn.bars)
+          if (ink && b[0] >= ink[1] && b[1] >= ink[2] && b[2] <= ink[3] && b[3] <= ink[4]) drawn.texts.add(k)
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
         els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])
@@ -493,7 +497,9 @@ export function blocksOfPage(
       !boxed ||
       letters(words) < (heading ? 3 : 12) ||
       !srcs.every(whole) ||
-      b.some((l) => lines.some((m) => levels(l, m)))
+      b.some((l) => lines.some((m) => levels(l, m))) ||
+      // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it)
+      new Set(b.flatMap((l) => l.runs.filter(inked).map((r) => r.fill === '#ffffff'))).size > 1
     )
       continue
     if (s) content.push({ t: 'text', s })
@@ -512,7 +518,7 @@ export function blocksOfPage(
   listed(out).forEach((is, i) => {
     if (is) out[i]?.of.push('reference')
   })
-  return { blocks: out, lines }
+  return { blocks: out, lines, gone: drawn.texts }
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */
@@ -542,6 +548,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
         (r) => r.font,
       ) ?? ''
     const face = readFontName(design)
+    const fill = Number.parseInt((most(lines.flatMap((l) => l.runs).filter(inked), (r) => r.fill) ?? '#0').slice(1), 16)
     const centred =
       lines.length <= 3 &&
       lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&
@@ -552,6 +559,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       ...(face.bold ? { bold: 1 as const } : {}),
       ...(face.italic ? { slant: 1 as const } : {}),
       ...(design ? { design } : {}),
+      ...(fill ? { fill } : {}),
     }
     // (a name's room is its column's: the lines right under it that it stands over, the text it heads)
     const head = lines[0] as L

@@ -4,7 +4,7 @@
 // simplest: over arXiv's page with its pixels (the contents `left`, the left pane's copy, and `original`, the page's own view)
 // the cover its owner names is made once and kept, and it is taken off at once over anything else (`laid:<tick>`, a page of
 // the layer) or where its owner names none. The page's read is a block of one line, its lay a line of text.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
 import { createServed } from '../src/compose/served.ts'
 import { ATTRIBUTE, decidedFor } from '../src/compose/text-rendering.ts'
@@ -12,6 +12,7 @@ import { type GlanceDeps, glance as glanceOf } from '../src/glance/glance.ts'
 import type { Prefs } from '../src/prefs.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
+import { drawing } from './drawing.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
@@ -34,8 +35,8 @@ const line = (base: number) => {
 }
 vi.mock('../src/glance/read.ts', async (real) => ({
   ...(await real<object>()),
-  blocksOfPage: (page: { pageNumber?: number }) => ({
-    blocks: [
+  blocksOfPage: (page: { pageNumber?: number }) => {
+    const blocks = [
       {
         ...(read.name
           ? { name: 'abstract' }
@@ -60,11 +61,10 @@ vi.mock('../src/glance/read.ts', async (real) => ({
             },
           ]
         : []),
-    ],
-    lacks: read.lacks,
-    lines: read.beside.map(line),
-  }),
-  partOf: (page: number) => ({ page }),
+    ]
+    return { blocks, lacks: read.lacks, lines: [...blocks.flatMap((b) => b.lines), ...read.beside.map(line)] }
+  },
+  partOf: (page: number, blocks: { lines: { base: number }[] }[]) => ({ page, base: blocks[0]?.lines[0]?.base }),
 }))
 
 const lay: Lay = (part) =>
@@ -72,21 +72,63 @@ const lay: Lay = (part) =>
     page: part.page,
     wait: { rows: [], faces: [] },
     members: [
-      { ord: 0, state: 'laid', lines: [[700, 72, 300, [{ s: 'texte', face: '400 100px f', size: 10, x: 72 }]]] },
+      {
+        ord: 0,
+        state: 'laid',
+        // (on its first block's first line, whichever the settings leave first)
+        lines: [
+          [(part as { base?: number }).base ?? 700, 72, 300, [{ s: 'texte', face: '400 100px f', size: 10, x: 72 }]],
+        ],
+      },
     ],
     links: [],
   }) as unknown as Page
 
+/** a page's place on a drawing of `scale` pixels a point */
+const viewportAt = (scale: number) => ({
+  viewBox: [0, 0, 612, 792],
+  rotation: 0,
+  width: 612 * scale,
+  height: 792 * scale,
+  convertToViewportPoint: (x: number, y: number) => [x * scale, (792 - y) * scale],
+  clone: ({ scale }: { scale: number }) => viewportAt(scale),
+})
+type Viewport = ReturnType<typeof viewportAt>
+/** what the pages have under their text: a colour from one height to another, from the page's top, on white; `wait`: painted when
+ *  the test says (`painted`, one a painting), `fails`: never; the paintings begun, by page */
+const ground = {
+  bands: [] as { of?: number; from: number; to: number; is: string }[],
+  wait: false,
+  fails: false,
+  painted: [] as (() => void)[],
+  begun: [] as number[],
+}
+/** page n of a file as PDF.js has one that is drawn: its list held, and painted again when it is asked */
+const drawnPage = (pageNumber: number) => ({
+  pageNumber,
+  getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
+  _intentStates: new Map([['0_', { displayReadyCapability: {}, operatorList: { lastChunk: true } }]]),
+  render: ({ canvas, viewport }: { canvas: HTMLCanvasElement; viewport: Viewport }) => ({
+    promise: (async () => {
+      ground.begun.push(pageNumber)
+      if (ground.wait) await new Promise<void>((f) => ground.painted.push(f))
+      if (ground.fails) throw new Error('not painted')
+      const cx = canvas.getContext('2d') as CanvasRenderingContext2D
+      const k = viewport.width / 612
+      cx.fillStyle = '#fff'
+      cx.fillRect(0, 0, viewport.width, viewport.height)
+      for (const { of, from, to, is } of ground.bands) {
+        cx.fillStyle = is
+        if (!of || of === pageNumber) cx.fillRect(0, from * k, viewport.width, (to - from) * k)
+      }
+    })(),
+  }),
+})
 /** a pane of `pages` slots, each showing the content the test says, its cover the stack's rule at its simplest */
 function pane(pages = 3) {
   const slots = Array.from({ length: pages }, () => document.createElement('div'))
   const keys = new Map<number, string>()
-  const viewport = {
-    viewBox: [0, 0, 612, 792],
-    rotation: 0,
-    width: 612,
-    convertToViewportPoint: (x: number, y: number) => [x, 792 - y],
-  }
+  const viewport = viewportAt(1)
   /** whether the pixels of the page a slot shows are in it (a test takes them out: the page being drawn again) */
   let pixels = true
   function cover(n: number) {
@@ -181,7 +223,7 @@ function pane(pages = 3) {
 }
 
 /** the original open: a document of a file (PDF.js's fingerprint of it `id`), each page of it asked for told */
-const fileOf = (id: string) => ({ fingerprints: [id, null], getPage: vi.fn(async (n: number) => ({ pageNumber: n })) })
+const fileOf = (id: string) => ({ fingerprints: [id, null], getPage: vi.fn(async (n: number) => drawnPage(n)) })
 const FILE = fileOf('a')
 /** the fades of the test, each ended when the test says */
 let fades: (() => void)[] = []
@@ -208,7 +250,19 @@ const glance = (d: GlanceDeps) => {
 /** every task queued so far run */
 const settled = () => new Promise((f) => setTimeout(f))
 
+let sees: ReturnType<typeof drawing>
+/** the canvas a glance covers its originals with, and the one its formulas are cut onto */
+const under = (el?: HTMLElement) => el?.querySelector(':scope > canvas') as HTMLCanvasElement
+const crops = (el?: HTMLElement) => el?.querySelector(':scope > svg ~ canvas') as HTMLCanvasElement
+/** the pixel of a glance's cover at a point of the page, from its top (its height 792): two pixels a point */
+const cover = (el: HTMLElement | undefined, x: number, y: number) => sees.at(under(el), 2 * x, 2 * y)
+const WHITE = [255, 255, 255, 255]
+const NONE = [0, 0, 0, 0]
+
+afterEach(() => sees.end())
 beforeEach(() => {
+  sees = drawing()
+  Object.assign(ground, { bands: [], wait: false, fails: false, painted: [], begun: [] })
   read.name = read.second = false
   read.formula = undefined
   read.lacks = undefined
@@ -250,46 +304,165 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(el.style.getPropertyValue('--axt-frame-w')).toBe('calc(var(--total-scale-factor) * 612px)')
   })
 
-  /** the white boxes of the first page's glance, from the page's top (its height 792) */
-  const covers = async () => {
+  /** the first page's glance, and where its cover stands down the page at `x` and across it at `y` (each a stretch, in
+   *  points from the page's top or its left) */
+  const covered = async () => {
     const p = pane()
     glance(deps(p))
     p.show(1, 'left')
     await settled()
-    const svg = p.over(1)[0]?.querySelector('svg')
-    const white = svg?.firstElementChild
-    expect([white?.tagName.toLowerCase(), white?.getAttribute('fill')]).toEqual(['path', '#fff'])
-    expect(svg?.querySelectorAll('path')).toHaveLength(1)
-    const boxes = (white?.getAttribute('d') ?? '').split('Z').slice(0, -1)
-    return boxes.map((d) => (d.match(/-?[\d.]+/g) ?? []).slice(0, 4).map(Number))
+    const el = p.over(1)[0]
+    const stretches = (n: number, at: (i: number) => number[]) => {
+      const out: number[][] = []
+      let from = -1
+      for (let i = 0; i <= 2 * n; i++) {
+        const is = i < 2 * n && (at(i / 2)[3] as number) > 127
+        if (is && from < 0) from = i
+        if (!is && from >= 0) {
+          out.push([from / 2, i / 2])
+          from = -1
+        }
+      }
+      return out
+    }
+    return {
+      el,
+      down: (x: number) => stretches(792, (y) => cover(el, x, y)),
+      across: (y: number) => stretches(612, (x) => cover(el, x, y)),
+    }
   }
-  const close = (...box: number[]) => box.map((v) => expect.closeTo(v))
+  /** (to the half pixel a side falls in) */
+  const near = (...at: number[]) => at.map((v) => expect.closeTo(v, 0))
 
-  it('covers the blocks’ originals in white under every translation: one path, first in the drawing, of their lines’ ink, each down to the next, and their formulas’, a hair wider', async () => {
-    read.more = [688]
-    read.formula = [100, 690, 150, 712]
-    expect(await covers()).toEqual([
-      // (72..300 across; its ink from 706.9 down to the next line's, at 694.9)
-      close(71.3, 792 - 706.9 - 0.7, 300.7, 792 - 694.9 + 0.7),
-      close(71.3, 792 - 694.9 - 0.7, 300.7, 792 - 685.8 + 0.7),
-      close(99.3, 792 - 712 - 0.7, 150.7, 792 - 690 + 0.7),
-    ])
+  it('covers the blocks’ originals in white under every translation: one canvas, first in the glance, of their lines’ ink, each down to the next, and their formulas’, a hair wider', async () => {
+    read.more = [680]
+    read.formula = [320, 690, 350, 712]
+    const { el, down, across } = await covered()
+    expect([...(el?.children ?? [])].map((x) => x.tagName.toLowerCase())).toEqual(['canvas', 'svg', 'canvas'])
+    expect(el?.querySelectorAll('svg path')).toHaveLength(0)
+    // (72..300 across; its ink from 706.9 down to the next line's foot, at 677.8, the leading between the two with it)
+    expect(down(100)).toEqual([near(792 - 706.9 - 1.5, 792 - 677.8 + 1.5)])
+    expect(across(90)).toEqual([near(72 - 1.5, 300 + 1.5), near(320 - 1.5, 350 + 1.5)])
+    expect(down(330)).toEqual([near(792 - 712 - 1.5, 792 - 690 + 1.5)])
+    expect(cover(el, 100, 90)).toEqual(WHITE)
+    // (it lies on the page as the crops do, at any zoom, and in the page's place: no blend of the crops')
+    expect([under(el).className, under(el).style.mixBlendMode]).toEqual(['axt-crops', 'normal'])
+    expect(under(el).style.getPropertyValue('--axt-crops-w')).toBe('calc(var(--total-scale-factor) * 612px)')
+    expect([under(el).width, under(el).height]).toEqual([1224, 1584])
   })
 
   it('covers no ink of a line that stays the original’s: wider half way to it at the most, and never less than its own ink', async () => {
-    const cover = async (...beside: number[]) => {
+    const at = async (...beside: number[]) => {
       read.beside = beside
-      return (await covers())[0]
+      return (await covered()).down(100)
     }
     const [top, foot] = [792 - 706.9, 792 - 697.8]
     // (a line apart from it on either side binds nothing)
-    expect(await cover(712, 688)).toEqual(close(71.3, top - 0.7, 300.7, foot + 0.7))
+    expect(await at(714, 686)).toEqual([near(top - 1.5, foot + 1.5)])
     // (lines set close: 0.9 of a point free on either side)
-    expect(await cover(710, 690)).toEqual(close(71.3, top - 0.45, 300.7, foot + 0.45))
-    expect(await cover(708, 692)).toEqual(close(71.3, top, 300.7, foot))
+    expect(await at(710, 690)).toEqual([near(top - 0.45, foot + 0.45)])
   })
 
-  it('is not drawn over a page turned, nor over a canvas of no pixels, and its check reads nothing of either: drawn whole, in its one fade, once the page’s pixels are there', async () => {
+  describe('what its originals’ places show', () => {
+    /** page 1 with a band of colour under its first line, its second block on white; a glance of it, shown */
+    const shown = async (o: Partial<GlanceDeps> = {}, p = pane()) => {
+      read.second = true
+      ground.bands = [{ from: 60, to: 130, is: '#0a64c8' }]
+      const steps: string[] = []
+      const both: Lay = (part, rows) => {
+        const { members, ...page } = lay(part, rows)
+        const second = [[400, 72, 300, [{ s: 'suite', face: '400 100px f', size: 10, x: 72 }]]]
+        return { ...page, members: [members[0], { ...members[0], ord: 1, lines: second }] } as unknown as Page
+      }
+      glance(deps(p, { lay: Promise.resolve(both), note: (x) => steps.push(x), ...o }))
+      p.show(1, 'left')
+      await settled()
+      return { p, steps, el: p.over(1)[0] as HTMLElement }
+    }
+    const COLOUR = [10, 100, 200, 255]
+
+    it('is the page without its text: a block on a colour is translated on it, and nothing of the page is read back', async () => {
+      const { el } = await shown()
+      expect(el.textContent).toBe('textesuite')
+      expect(cover(el, 100, 90)).toEqual(COLOUR)
+      expect(cover(el, 100, 390)).toEqual(WHITE)
+      // (nor is a point beside the covers touched, on the colour as it is)
+      expect(cover(el, 400, 90)).toEqual(NONE)
+      expect(sees.counted.reads).toBe(0)
+    })
+
+    it('is white until that page is painted, the translation never kept waiting; painted, the colours come and no pixel of what stands on white changes', async () => {
+      ground.wait = true
+      const { el, steps } = await shown()
+      expect(el.textContent).toBe('textesuite')
+      expect(steps.at(-1)).toBe('p1.shown.b2')
+      expect([cover(el, 100, 90), cover(el, 100, 390)]).toEqual([WHITE, WHITE])
+      /** the second block's cover and the page round it, its edges with it */
+      const patch = () =>
+        Array.from({ length: 900 }, (_, i) => cover(el, 60 + (i % 30), 380 + Math.floor(i / 30) / 1.5))
+      const was = patch()
+      ground.painted[0]?.()
+      await settled()
+      expect(cover(el, 100, 90)).toEqual(COLOUR)
+      expect(patch()).toEqual(was)
+      expect(new Set(was.map((x) => x[3])).size).toBeGreaterThan(1)
+      expect(steps.at(-1)).toBe('p1.ground')
+    })
+
+    it('is painted from the answer on: nothing of it is begun while the page is asked, its original just drawn', async () => {
+      let answer = () => {}
+      const { p } = await shown({
+        ask: (units) =>
+          new Promise((f) => {
+            answer = () => f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never))
+          }),
+      })
+      expect(ground.begun).toEqual([])
+      answer()
+      await settled()
+      expect(ground.begun).toEqual([1])
+      expect(cover(p.over(1)[0], 100, 90)).toEqual(COLOUR)
+    })
+
+    it('stays white where that page cannot be painted, and says so: the translation stands, nothing is read or asked again', async () => {
+      ground.fails = true
+      const ask = vi.fn(deps(pane()).ask)
+      const { p, el, steps } = await shown({ ask })
+      expect(p.over(1)).toEqual([el])
+      expect([cover(el, 100, 90), cover(el, 100, 390)]).toEqual([WHITE, WHITE])
+      expect(steps.at(-1)).toBe('p1.noground')
+      expect([ask.mock.calls.length, FILE.getPage.mock.calls.length, ground.begun.length]).toEqual([1, 1, 1])
+    })
+
+    it('comes back with the page: gone far and back, the translation is there in the task its page is, on white, and its colours once they are painted anew; nothing read or asked again', async () => {
+      const ask = vi.fn(deps(pane()).ask)
+      const { p, el } = await shown({ ask })
+      ground.wait = true
+      p.gone(1)
+      expect(p.over(1)).toHaveLength(0)
+      p.show(1, 'left')
+      const back = p.over(1)[0]
+      expect(back).not.toBe(el)
+      expect(back?.textContent).toBe('textesuite')
+      expect([cover(back, 100, 90), cover(back, 100, 390)]).toEqual([WHITE, WHITE])
+      ground.painted[0]?.()
+      await settled()
+      expect(cover(back, 100, 90)).toEqual(COLOUR)
+      expect(fades).toHaveLength(1)
+      expect([ask.mock.calls.length, FILE.getPage.mock.calls.length, ground.begun]).toEqual([1, 1, [1, 1]])
+    })
+
+    it('is each page’s own', async () => {
+      const p = pane()
+      await shown({}, p)
+      ground.bands = [{ of: 2, from: 60, to: 130, is: '#c80a0a' }]
+      for (const n of [2, 3]) p.show(n, 'left')
+      await settled()
+      expect([1, 2, 3].map((n) => cover(p.over(n)[0], 100, 90))).toEqual([COLOUR, [200, 10, 10, 255], WHITE])
+    })
+  })
+
+  it('is not drawn over a page turned, nor over a canvas of no pixels: drawn whole, in its one fade, once the page’s pixels are there', async () => {
     const p = pane(2)
     glance(deps(p))
     p.viewport.rotation = 90
@@ -311,14 +484,27 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(fades).toHaveLength(2)
   })
 
+  it('leaves arXiv’s page where the device gives no canvas to cover it with, and says so; drawn at the next asking that has one', async () => {
+    const p = pane()
+    const steps: string[] = []
+    glance(deps(p, { note: (x) => steps.push(x) }))
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValueOnce(null)
+    ground.wait = true
+    p.show(1, 'left')
+    await settled()
+    expect([p.over(1).length, steps.at(-1), fades.length]).toEqual([0, 'p1.draw.nocanvas', 0])
+    p.stack.covers(1)
+    expect([p.over(1)[0]?.textContent, fades.length]).toEqual(['texte', 1])
+  })
+
   it('cuts its formulas onto the canvas the final page’s are cut onto: the sheet’s blend and its dimmed pages’, none of its own', async () => {
     const p = pane()
     glance(deps(p))
     p.show(1, 'left')
     await settled()
-    const crops = p.over(1)[0]?.querySelector<HTMLCanvasElement>(':scope > canvas')
-    expect(crops?.className).toBe('axt-crops')
-    expect(crops?.getAttribute('style')).toBeNull()
+    const cut = crops(p.over(1)[0])
+    expect(cut.className).toBe('axt-crops')
+    expect(cut.getAttribute('style')).toBeNull()
     // (and the sheet's rules for it, light and dimmed: styles.ts)
     expect(SHEET).toMatch(/\.axt-over > canvas\.axt-crops \{[^}]*mix-blend-mode: darken/)
     expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ filter: invert/)
@@ -342,7 +528,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)).toHaveLength(1)
   })
 
-  it('names the same page at each asking after: drawn again as it was first drawn, the blocks its check took out then left out, with no fade and nothing told again; named still while its page is drawn again', async () => {
+  it('names the same page at each asking after: drawn again as it was first drawn, with no fade and nothing told again; named still while its page is drawn again', async () => {
     const p = pane()
     const told: number[] = []
     /** the pages asked of the host, the lays run */
@@ -369,16 +555,10 @@ describe('a page’s glance, its slot’s cover', () => {
     // (its final page in place, then taken back: the stack asks for it again, over the pixels of then)
     p.show(1, 'laid:7')
     expect(p.over(1)).toHaveLength(0)
-    // (the self-check reads the page's pixels through a context of its own: asked once a page, at its first drawing)
-    const contexts = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
     p.show(1, 'original')
     expect(p.over(1)).toHaveLength(1)
     expect(p.over(1)[0]).not.toBe(first)
     expect(p.over(1)[0]?.textContent).toBe('texte')
-    expect(
-      contexts.mock.calls.filter(([, o]) => (o as { willReadFrequently?: boolean } | undefined)?.willReadFrequently),
-    ).toEqual([])
-    contexts.mockRestore()
     expect([told, fades.length]).toEqual([[1], 1])
     expect(p.stack.coverOf?.(1, false)).not.toBeNull()
     // (and where its slot's drawing went with the page far, back with it: the page it laid, in the task the stack asks. Nothing
@@ -391,25 +571,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
   })
 
-  /** the page dark from 150 to 300 from its top while `dark` (under the translation `low` lays, and under no line of the
-   *  page's own), or of the grey `ground` tells for a height; the reads of its own canvas counted, a copy's aside */
-  function inked(ground?: (y: number) => number) {
-    const page = { dark: true, reads: 0, restore: () => spy.mockRestore() }
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
-      this: HTMLCanvasElement,
-    ) {
-      return {
-        drawImage() {},
-        getImageData: (_x: number, y: number, w: number, h: number) => {
-          if (this.parentElement) page.reads++
-          const grey = (row: number) => (ground ? ground(row) : page.dark && row > 150 && row < 300 ? 0 : 255)
-          return { data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => grey(y + Math.floor(i / 4 / w))) }
-        },
-      } as never
-    })
-    return page
-  }
-  /** the first block's translation laid a hundred points under its own line: over ink no cover of the block stands on; a
+  /** the first block's translation laid a hundred points under its own line, where a line of the page may stand (`beside`); a
    *  second block's (where the page has one) on its own line */
   const low: Lay = (part, rows) => {
     const page = lay(part, rows)
@@ -425,84 +587,26 @@ describe('a page’s glance, its slot’s cover', () => {
     } as Page
   }
 
-  it('leaves out a block its check takes out (its translation would stand over ink of the page that still shows), at its first drawing and at each one after, whatever the pixels then: the blocks that stand are drawn, read once', async () => {
-    read.second = true
+  it('leaves out a block its check takes out (its translation would stand on a line that stays the original’s), at its first drawing and at each one after: the blocks that stand are drawn, and its own original is not covered', async () => {
+    Object.assign(read, { second: true, beside: [600] })
     const p = pane()
-    const page = inked()
     const told: number[] = []
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
-    expect(p.over(1)).toHaveLength(1)
-    expect(p.over(1)[0]?.textContent).toBe('suite')
-    expect([told, fades.length]).toEqual([[1], 1])
-    const reads = page.reads
-    page.dark = false
-    p.show(1, 'laid:1')
-    p.show(1, 'original')
-    expect(p.over(1)).toHaveLength(1)
-    expect(p.over(1)[0]?.textContent).toBe('suite')
-    expect(page.reads).toBe(reads)
-    page.restore()
-  })
-
-  it("reads the canvas of a page once, however many words and lines its check looks at: it may be the GPU's, which each read waits for", async () => {
-    Object.assign(read, { second: true, more: [688, 676] })
-    const p = pane()
-    const page = inked(() => 255)
-    glance(deps(p, { lay: Promise.resolve(lay) }))
-    p.show(1, 'left')
-    await settled()
-    page.restore()
-    expect(p.over(1)).toHaveLength(1)
-    expect(page.reads).toBe(1)
-  })
-
-  it('leaves the original where it stands on a ground that is not white, which its cover would show as a white patch: the whole block, though one line of it alone does', async () => {
-    Object.assign(read, { second: true, more: [688, 676] })
-    /** what stands of the page's two blocks, the page of this grey at each height, from its top */
-    const drawn = async (grey: number | ((row: number) => number), from = 0, to = 0) => {
-      const page = inked((y) => (typeof grey === 'function' ? grey(y) : y > from && y < to ? grey : 255))
-      const p = pane()
-      const both: Lay = (part, rows) => {
-        const { members, ...page } = lay(part, rows)
-        const [m] = members
-        const second = [[400, 72, 300, [{ s: 'suite', face: '400 100px f', size: 10, x: 72 }]]]
-        return { ...page, members: [m, { ...m, ord: 1, lines: second }] } as unknown as Page
+    for (const again of [false, true]) {
+      if (again) {
+        p.show(1, 'laid:1')
+        p.show(1, 'original')
       }
-      glance(deps(p, { lay: Promise.resolve(both) }))
-      p.show(1, 'left')
-      await settled()
-      page.restore()
-      return p.over(1)[0]?.textContent
+      const el = p.over(1)[0]
+      expect(el?.textContent).toBe('suite')
+      expect([cover(el, 100, 90), cover(el, 100, 390)]).toEqual([NONE, WHITE])
+      expect([told, fades.length]).toEqual([[1], 1])
     }
-    expect(await drawn(255, 0, 0)).toBe('textesuite')
-    expect(await drawn(240, 60, 130)).toBe('suite')
-    // (the last of the first block's three lines, its ink from 109.1 down)
-    expect(await drawn(240, 104, 130)).toBe('suite')
-    expect(await drawn(240, 300, 500)).toBe('texte')
-    // (white letters on a colour, a bar of white through the line's middle: a column is its ground at both its ends)
-    expect(await drawn((row) => (row > 80 && row < 96 && Math.abs(row - 90) > 3 ? 60 : 255))).toBe('suite')
-    // (a table's rule over its letters, or under them, is no ground; nor is white as a scan or a picture's edge has it)
-    expect(await drawn(0, 83, 86)).toBe('textesuite')
-    expect(await drawn(0, 92, 96)).toBe('textesuite')
-    expect(await drawn(250, 60, 130)).toBe('textesuite')
-  })
-
-  it('covers a line on white whose ink ends partway through a pixel at its head and at its foot, on a screen of one pixel a point: the grey of the letters’ own edges is no ground', async () => {
-    // (the block's second line: its ink from 97.6 to 106.7 from the page's top, the pixels 97 and 106 part ink, part paper)
-    read.more = [687.5]
-    const page = inked((row) => (row === 97 || row === 106 ? 200 : row > 97 && row < 106 ? 90 : 255))
-    const p = pane()
-    glance(deps(p))
-    p.show(1, 'left')
-    await settled()
-    page.restore()
-    expect(p.over(1)[0]?.textContent).toBe('texte')
   })
 
   it('leaves the original where the ink of a line that stays the original’s stands in a line’s own box: no white could cover the one and leave the other whole', async () => {
-    const page = inked(() => 255)
     const drawn = async (...beside: number[]) => {
       read.beside = beside
       const p = pane()
@@ -514,34 +618,25 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(await drawn(710, 690)).toBe(1)
     expect(await drawn(708)).toBe(0)
     expect(await drawn(692)).toBe(0)
-    page.restore()
   })
 
-  it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after, its check not run again', async () => {
+  it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after', async () => {
+    read.beside = [600]
     const p = pane()
-    const page = inked()
     const told: number[] = []
     const made = vi.spyOn(document, 'createElement')
     glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
-    expect(p.over(1)).toHaveLength(0)
-    expect(p.slot(1).querySelector('.axt-over, .axt-crops')).toBeNull()
-    expect([told, fades.length]).toEqual([[], 0])
-    expect(page.reads).toBeGreaterThan(0)
-    // (asked again, over other pixels: the check's word of the page kept, nothing made)
-    const reads = page.reads
-    page.dark = false
     p.stack.covers(1)
     p.show(1, 'original')
     await settled()
     expect(p.over(1)).toHaveLength(0)
-    expect(page.reads).toBe(reads)
-    // (nothing of a glance made at either asking: no overlay, no canvas for its crops)
+    expect(p.slot(1).querySelector('.axt-over, .axt-crops')).toBeNull()
+    // (nothing of a glance made at any asking: no overlay, no canvas of its covers or its crops)
     expect(made.mock.results.filter((r) => /axt-(over|crops)/.test((r.value as Element).className))).toEqual([])
     expect([told, fades.length]).toEqual([[], 0])
     made.mockRestore()
-    page.restore()
   })
 
   it('is of one opening of the original: a page is read anew from each document opened, and none read from one is put over another, whatever PDF.js says of the two files; blocks read again are not asked again, and each opening’s first drawing of a page is told as a first one (the session takes the word back with the original: nothing of that is the glance’s to say)', async () => {
@@ -643,46 +738,8 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(told).toEqual([1])
   })
 
-  it('checks each of its three pages by that page’s own pixels: a page all ink has no glance, the pages beside it theirs', async () => {
-    const p = pane()
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
-      this: HTMLCanvasElement,
-    ) {
-      const fill = this.dataset.ink ? 0 : 255
-      return {
-        drawImage() {},
-        getImageData: (_x: number, _y: number, w: number, h: number) => ({
-          data: new Uint8ClampedArray(w * h * 4).fill(fill),
-        }),
-      } as never
-    })
-    const told: number[] = []
-    const g = glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
-    for (const n of [1, 2, 3]) p.show(n, 'left')
-    ;(p.slot(2).querySelector('canvas') as HTMLCanvasElement).dataset.ink = '1'
-    await settled()
-    expect([1, 2, 3].map((n) => p.over(n).length)).toEqual([1, 0, 1])
-    for (const n of [2, 3]) {
-      p.moved(n)
-      g.run(true)
-    }
-    await settled()
-    expect(told).toEqual([1, 3])
-    spy.mockRestore()
-  })
-
   it('cuts a formula from where the page’s own drawing has it to where its item is laid, in the canvas’s pixels and at the item’s scale, onto a canvas of the slot’s own size; an item cut from another page is left out', async () => {
     const p = pane()
-    const drawn: number[][] = []
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      () =>
-        ({
-          drawImage: (_src: unknown, ...at: number[]) => void drawn.push(at),
-          getImageData: (_x: number, _y: number, w: number, h: number) => ({
-            data: new Uint8ClampedArray(w * h * 4).fill(255),
-          }),
-        }) as never,
-    )
     // (the line at 700: a word, a formula of this page set at half its size, one cut from page 2)
     const formulas: Lay = (part, rows) => {
       const page = lay(part, rows)
@@ -697,30 +754,36 @@ describe('a page’s glance, its slot’s cover', () => {
     glance(deps(p, { lay: Promise.resolve(formulas) }))
     p.show(1, 'left')
     // (the slot's canvas at two pixels a point, taller than wide)
-    Object.assign(p.slot(1).querySelector('canvas') as HTMLCanvasElement, { width: 1224, height: 1584 })
+    const page = Object.assign(p.slot(1).querySelector('canvas') as HTMLCanvasElement, { width: 1224, height: 1584 })
+    const ink = page.getContext('2d') as CanvasRenderingContext2D
+    // (the box 100..200 by 640..660 of the page, y up: 200 by 40 pixels at (200, 264))
+    ink.fillStyle = '#c80a0a'
+    ink.fillRect(200, 264, 200, 40)
     await settled()
-    const crops = p.over(1)[0]?.querySelector<HTMLCanvasElement>('canvas.axt-crops')
-    expect([crops?.width, crops?.height]).toEqual([1224, 1584])
-    // (from the box 100..200 by 640..660 of the page, y up: 200 by 40 pixels at (200, 264); to x 72 → 150 and the line's
-    // baseline less the formula's own rise at half size: 100 by 20 pixels at (300, 169))
-    expect(drawn).toEqual([[200, 264, 200, 40, 300, 169, 100, 20]])
-    spy.mockRestore()
+    const cut = crops(p.over(1)[0])
+    expect([cut.width, cut.height]).toEqual([1224, 1584])
+    // (to x 72 → 150 and the line's baseline less the formula's own rise at half size: 100 by 20 pixels at (300, 169); none at
+    // 250, where the other page's would be)
+    const INK = [200, 10, 10, 255]
+    for (const [x, y] of [
+      [301, 170],
+      [398, 170],
+      [301, 187],
+      [398, 187],
+    ] as const)
+      expect(sees.at(cut, x, y)).toEqual(INK)
+    for (const [x, y] of [
+      [298, 178],
+      [401, 178],
+      [350, 167],
+      [350, 190],
+      [510, 178],
+    ] as const)
+      expect(sees.at(cut, x, y)).toEqual(NONE)
   })
 
   it('lays one formula’s picture on another’s and neither’s white wipes the other’s ink, where two lines set close have one each', async () => {
     const p = pane()
-    /** how each picture is laid on what is there */
-    const laid: unknown[] = []
-    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
-      const cx = {
-        globalCompositeOperation: 'source-over',
-        drawImage: () => void laid.push(cx.globalCompositeOperation),
-        getImageData: (_x: number, _y: number, w: number, h: number) => ({
-          data: new Uint8ClampedArray(w * h * 4).fill(255),
-        }),
-      }
-      return cx as never
-    })
     const two: Lay = (part, rows) => {
       const page = lay(part, rows)
       const item = { src: [1, 100, 640, 200, 660, 645], x: 150, k: 1 }
@@ -729,10 +792,18 @@ describe('a page’s glance, its slot’s cover', () => {
     }
     glance(deps(p, { lay: Promise.resolve(two) }))
     p.show(1, 'left')
+    // (the picture 132..152 from the page's top: ink in its first five rows and in its last five)
+    const ink = p.slot(1).querySelector('canvas')?.getContext('2d') as CanvasRenderingContext2D
+    ink.fillStyle = '#fff'
+    ink.fillRect(100, 132, 100, 20)
+    ink.fillStyle = '#000'
+    ink.fillRect(100, 132, 100, 5)
+    ink.fillRect(100, 147, 100, 5)
     await settled()
-    // (the darker of the two at each point)
-    expect(laid).toEqual(['darken', 'darken'])
-    spy.mockRestore()
+    const cut = crops(p.over(1)[0])
+    // (the two laid ten apart, from 77 and from 87: the first one's last rows lie on the second's white, the second's first
+    // rows on the first one's)
+    expect([79, 84, 89, 94, 99, 104].map((y) => sees.at(cut, 200, y)[0])).toEqual([0, 255, 0, 0, 255, 0])
   })
 
   it('takes nothing from a page of the opening before whose read ends late, after the document open now has its own page drawn: no ask for the other file’s blocks, the page drawn left as it is', async () => {
@@ -1491,7 +1562,7 @@ describe('a glance’s asks of the host', () => {
     const steps: string[] = []
     read.second = true
     // (pages 1 and 2 have a block of their own and one they share, page 3 is page 1 again)
-    const file = { ...fileOf('a'), getPage: async (n: number) => ({ pageNumber: n === 2 ? 4 : 3 }) }
+    const file = { ...fileOf('a'), getPage: async (n: number) => drawnPage(n === 2 ? 4 : 3) }
     glance(deps(p, { ask: h.ask, note: (x) => steps.push(x), doc: () => file as never }))
     for (const n of [1, 2, 3]) p.show(n, 'left')
     await settled()
@@ -1502,11 +1573,12 @@ describe('a glance’s asks of the host', () => {
     h.all[1]?.answer()
     await settled()
     expect(h.pages()).toEqual([1, 2])
-    expect(steps.filter((x) => x.startsWith('p3.')).slice(-4)).toEqual([
+    expect(steps.filter((x) => x.startsWith('p3.')).slice(-5)).toEqual([
       'p3.ask.held',
       'p3.faces',
-      'p3.laid.m1',
-      'p3.shown.b1.x0',
+      'p3.laid.m1.x0',
+      'p3.shown.b1',
+      'p3.ground',
     ])
   })
 
@@ -2544,8 +2616,9 @@ describe('the record of a page’s glance (note)', () => {
       'p1.ask1.u1',
       'p1.ans1.ok1of1',
       'p1.faces',
-      'p1.laid.m1',
-      'p1.shown.b1.x0',
+      'p1.laid.m1.x0',
+      'p1.shown.b1',
+      'p1.ground',
     ])
     // (a page out of view when its pixels come is not begun, and nothing is said of it; come into view, with no drawing of
     // it then, it is; drawn again, it tells nothing again but what its drawing is)
@@ -2560,8 +2633,9 @@ describe('the record of a page’s glance (note)', () => {
       'p2.ask1.u1',
       'p2.ans1.ok1of1',
       'p2.faces',
-      'p2.laid.m1',
-      'p2.shown.b1.x0',
+      'p2.laid.m1.x0',
+      'p2.shown.b1',
+      'p2.ground',
     ])
     const told = r.steps.length
     p.show(2, 'original')
@@ -2661,7 +2735,14 @@ describe('the record of a page’s glance (note)', () => {
       await vi.advanceTimersByTimeAsync(20_000)
       expect(r.of(1).slice(2)).toEqual(['p1.ask1.u1', 'p1.err1.timeout.after1000'])
       await vi.advanceTimersByTimeAsync(1_000)
-      expect(r.of(1).slice(4)).toEqual(['p1.ask2.u1', 'p1.ans2.ok1of1', 'p1.faces', 'p1.laid.m1', 'p1.shown.b1.x0'])
+      expect(r.of(1).slice(4)).toEqual([
+        'p1.ask2.u1',
+        'p1.ans2.ok1of1',
+        'p1.faces',
+        'p1.laid.m1.x0',
+        'p1.shown.b1',
+        'p1.ground',
+      ])
       // (the same file opened again: its page read anew, its one unit answered already)
       r.steps.length = 0
       doc = other
@@ -2673,8 +2754,9 @@ describe('the record of a page’s glance (note)', () => {
         'p1.read.b1.u1',
         'p1.ask.held',
         'p1.faces',
-        'p1.laid.m1',
-        'p1.shown.b1.x0',
+        'p1.laid.m1.x0',
+        'p1.shown.b1',
+        'p1.ground',
       ])
     } finally {
       vi.useRealTimers()
@@ -2696,7 +2778,7 @@ describe('the record of a page’s glance (note)', () => {
     const waits: Lay = (part, rows) => ({ ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } })
     const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
     expect((await steps({ lay: Promise.resolve(waits) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
-    expect((await steps({ lay: Promise.resolve(none) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none'])
+    expect((await steps({ lay: Promise.resolve(none) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none.x0'])
     const late: GlanceDeps['ask'] = async (units) => {
       stop()
       return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
@@ -2705,24 +2787,23 @@ describe('the record of a page’s glance (note)', () => {
     const turned = await steps({}, (p) => {
       p.viewport.rotation = 90
     })
-    expect(turned.slice(-2)).toEqual(['p1.laid.m1', 'p1.draw.turned'])
+    expect(turned.slice(-2)).toEqual(['p1.laid.m1.x0', 'p1.draw.turned'])
     read.name = true
-    expect(await steps({})).toEqual(['p1.read.b1.u0', 'p1.ask.held', 'p1.faces', 'p1.laid.m1', 'p1.shown.b1.x0'])
+    expect(await steps({})).toEqual([
+      'p1.read.b1.u0',
+      'p1.ask.held',
+      'p1.faces',
+      'p1.laid.m1.x0',
+      'p1.shown.b1',
+      'p1.ground',
+    ])
   })
 
-  it('tells a page whose check takes every block out as drawn with none, by how many it took out', async () => {
+  it('tells a page whose check takes every block out as laid with none, by how many it took out', async () => {
     const p = pane()
     const r = record()
-    // (the page all ink, its one block's translation laid a hundred points under its own line: over ink no cover stands on)
-    const ink = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      () =>
-        ({
-          drawImage() {},
-          getImageData: (_x: number, _y: number, w: number, h: number) => ({
-            data: new Uint8ClampedArray(w * h * 4),
-          }),
-        }) as never,
-    )
+    // (its one block's translation laid a hundred points under its own line, on a line of the page of no block)
+    read.beside = [600]
     const low: Lay = (part, rows) => {
       const page = lay(part, rows)
       return {
@@ -2730,14 +2811,10 @@ describe('the record of a page’s glance (note)', () => {
         members: page.members.map((m) => ({ ...m, lines: m.lines.map((l) => [600, l[1], l[2], l[3]]) })),
       } as Page
     }
-    try {
-      glance(deps(p, { note: r.note, lay: Promise.resolve(low) }))
-      p.show(1, 'left')
-      await settled()
-      expect([r.steps.slice(-2), p.over(1).length]).toEqual([['p1.laid.m1', 'p1.draw.none.x1'], 0])
-    } finally {
-      ink.mockRestore()
-    }
+    glance(deps(p, { note: r.note, lay: Promise.resolve(low) }))
+    p.show(1, 'left')
+    await settled()
+    expect([r.steps.slice(-2), p.over(1).length]).toEqual([['p1.faces', 'p1.nolay.none.x1'], 0])
   })
 
   it('tells the page of the layer shown in a slot, glanced or not, and no other content shown there', async () => {

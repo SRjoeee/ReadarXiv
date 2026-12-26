@@ -2,10 +2,10 @@
 // the reader is at in the right pane shows arXiv's page with its blocks laid again in the translation, as the final page will
 // be, so that the reader reads a page and not a blank. A page, once the right pane has drawn it and the reader has it in view,
 // is read off its own text (read.ts), its blocks sent to the host's glance (our server, never a third party from the browser),
-// laid by the reader's own typesetter, and drawn in an overlay of its slot: each laid block's lines covered in white, its
-// translation drawn, its formulas cut from the page's drawing. Before it is drawn it checks itself (badOf): a block whose
-// lines would fall on another block's, or over ink of the page that still shows (a figure's words translated over its
-// drawing), stays the original's.
+// laid by the reader's own typesetter, and drawn in an overlay of its slot: each laid block's lines covered by the
+// page without its text (white until that is painted), its translation drawn, its formulas cut from the page's drawing. Before it
+// is drawn it checks itself (standing): a block whose lines would fall on another block's, or on a line that stays the
+// original's, stays the original's.
 //
 // The glance goes on or is stopped, and nothing else. It goes on while three things hold at once: the document is in the
 // foreground, the right pane shows the translation, and no layer is in (reader.ts `glanceMay` joins them, the one word this
@@ -68,9 +68,10 @@
 // `.read.none`; `.ask.held` (every unit answered already), `.ask.gone`, `.ask.spent` (not asked: its opening gone, its asks of the visit spent), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped`, `.ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
-// where every page is refused; `.faces` (answered, its faces waited for), `.laid.m<blocks>`, or `.nolay.stopped`,
-// `.nolay.faces<n>`, `.nolay.none`; `.shown.b<blocks>.x<taken out>` (first drawn), or `.draw.none.x<taken out>`,
-// `.draw.turned`; `.final` (a page of the layer shown in its slot, glanced or not).
+// where every page is refused; `.faces` (answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
+// `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (first drawn), or `.draw.turned`,
+// `.draw.nocanvas`; `.ground` (the page without its text in its covers, at each drawing), or `.noground`; `.final` (a page of
+// the layer shown in its slot, glanced or not).
 import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
@@ -80,7 +81,7 @@ import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
-import type { Box } from './glyphs.ts'
+import { BARE_SCALE, type Box, bareOf, onto } from './glyphs.ts'
 import { between, type Block, blocksOfPage, type L, partOf, widened } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
@@ -132,10 +133,17 @@ export interface GlanceDeps {
   /** a step of a page's glance, for the reader's record of the visit (`p<n>.<step>`: the header's list); none: nothing kept */
   note?(step: string): void
 }
-/** a page's glance: its page laid, the blocks its self-check took out at its first drawing (none before it: every drawing
- *  of it after shows the same blocks), and, once drawn, whether its reader has had it before them (told); `again`: in the
- *  place of the page's glance by other settings */
-type Laid1 = { page: Page; blocks: Block[]; lines: L[]; bad?: Set<number>; told?: boolean; again?: boolean }
+/** a page's glance: its page laid, of the blocks its self-check lets stand; where those cover their originals (`covers`), and
+ *  the page without its text, painted anew at each call but the first (`bare`: that one begun as the answer came; null: it
+ *  could not be painted); once drawn, whether its reader has had it before them (told); `again`: in the place of the page's glance by other
+ *  settings */
+type Laid1 = {
+  page: Page
+  covers: Box[]
+  bare(): Promise<HTMLCanvasElement | null>
+  told?: boolean
+  again?: boolean
+}
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
 /** a page of an opening: worked on by `task` (read, asked, laid), laid, or read with nothing of it to draw (no block, no lay,
@@ -368,19 +376,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         note(n, 'draw.turned')
         return null
       }
-      const first = !l.bad
-      const laid = l.page.members.filter((m) => m.state === 'laid')
-      l.bad ??= badOf(laid, l, canvas, vp)
-      // (a page its check leaves no block of has no glance: nothing made or put over it, no fade, nothing told of a
-      // translation to read; the check's word of it kept as of any page)
-      const page = { ...l.page, members: laid.filter((m) => !l.bad?.has(m.ord)) }
-      if (!page.members.length) {
-        note(n, `draw.none.x${l.bad.size}`)
-        return null
-      }
-      const el = draw(page, l, canvas, vp, d)
-      if (first) {
-        note(n, `shown.b${page.members.length}.x${l.bad.size}`)
+      const el = draw(l, canvas, vp, d, (x) => note(n, x))
+      if (!el) return null
+      if (l.told === undefined) {
+        note(n, `shown.b${l.page.members.length}`)
         // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
         // original, with something of it to draw)
         if (!l.again) el.animate([{ opacity: 0 }, { opacity: 1 }], 240)
@@ -441,7 +440,8 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const { blocks: all, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
+  const original = await doc.getPage(n)
+  const { blocks: all, lines, gone, lacks } = blocksOfPage(original, d.ops)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
   // once drawn)
   if (lacks) {
@@ -477,20 +477,44 @@ async function layPage(
   void decidedFor(d.root, d.served.faces)
   const rows = await got
   note('faces')
+  // (begun once the answer is in, and never waited for: on a page whose drawing takes seconds, one begun with the ask held up the
+  // original's own frame, and the answer)
+  const bared = () => bareOf(original, gone).catch(() => null)
+  let first: ReturnType<typeof bared> | null = bared()
   await faces(rows)
   if (!live()) {
     note('nolay.stopped')
     throw LET_GO
   }
   const page = lay(part, from(rows))
-  const laid = page.members.filter((m) => m.state === 'laid').length
-  note(page.wait.faces.length ? `nolay.faces${page.wait.faces.length}` : laid ? `laid.m${laid}` : 'nolay.none')
-  return !page.wait.faces.length && laid ? { page, blocks, lines } : null
+  const laid = page.members.filter((m) => m.state === 'laid')
+  const members = page.wait.faces.length ? [] : standing(laid, blocks, lines)
+  note(
+    page.wait.faces.length
+      ? `nolay.faces${page.wait.faces.length}`
+      : `${members.length ? `laid.m${members.length}` : 'nolay.none'}.x${laid.length - members.length}`,
+  )
+  if (!members.length) return null
+  const over = members.map((m) => blocks[m.ord] as Block)
+  const stay = inkBeside(lines, over)
+  const bare = () => {
+    const page = first ?? bared()
+    first = null
+    return page
+  }
+  return { page: { ...page, members }, covers: over.flatMap((b) => coversOf(b, stay)), bare }
 }
 
-/** the glance of `page` (the laid page's blocks the self-check lets stand): one SVG, their originals covered in white
- *  and their translations over it, and their formulas' crops on a canvas */
-function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport, d: GlanceDeps): HTMLElement {
+/** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
+ *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
+ *  stands on. White it stays where that could not be */
+function draw(
+  l: Laid1,
+  canvas: HTMLCanvasElement,
+  vp: PageViewport,
+  d: GlanceDeps,
+  note: (step: string) => void,
+): HTMLElement | null {
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -498,17 +522,35 @@ function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport
   const [x0, y0, x1, y1] = vp.viewBox as Box
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
-  const svg = svgOf(page, vp, d.served.faces, d.lang())
-  // (one white path under every text, so that no block's cover stands on another's translation: boxes drawn the same way round,
-  // so that their union is filled)
-  const cover = document.createElementNS(svg.namespaceURI, 'path')
-  const own = page.members.map((m) => of.blocks[m.ord] as Block)
-  const stay = inkBeside(of.lines, own)
-  const boxes = own.flatMap((b) => coversOf(b, stay))
-  cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
-  cover.setAttribute('fill', '#fff')
-  svg.prepend(cover)
-  el.append(svg, cropsOf(page.page, page.members, canvas, vp))
+  const own = vp.clone({ scale: BARE_SCALE })
+  const under = document.createElement('canvas')
+  under.width = own.width
+  under.height = own.height
+  // (where the crops lie and dimmed with the page as they are, but in the page's place: no blend)
+  under.className = 'axt-crops'
+  under.style.mixBlendMode = 'normal'
+  under.style.setProperty('--axt-crops-w', `calc(var(--total-scale-factor) * ${under.width / BARE_SCALE}px)`)
+  under.style.setProperty('--axt-crops-h', `calc(var(--total-scale-factor) * ${under.height / BARE_SCALE}px)`)
+  const ctx = under.getContext('2d')
+  // (a device out of room for one: nothing would cover the original)
+  if (!ctx) {
+    note('draw.nocanvas')
+    return null
+  }
+  ctx.fillStyle = '#fff'
+  // (one path: no edge between two boxes that meet)
+  ctx.beginPath()
+  for (const [a, b, c, e] of l.covers.map((box) => onto(own, box))) ctx.rect(a, b, c - a, e - b)
+  ctx.fill()
+  void l.bare().then((page) => {
+    note(page ? 'ground' : 'noground')
+    if (!page) return
+    // (in the covers' own pixels: where the page is white under its text, none of them changes)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.drawImage(page, 0, 0)
+    page.width = 0
+  })
+  el.append(under, svgOf(l.page, vp, d.served.faces, d.lang()), cropsOf(l.page.page, l.page.members, canvas, vp))
   return el
 }
 
@@ -519,7 +561,7 @@ const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
   [
     ...b.lines.map(({ ink: [x0, y0, x1, y1] }, i): Box => [x0, Math.min(y0, b.lines[i + 1]?.ink[3] ?? y0), x1, y1]),
     ...b.els.flatMap(([, e]) => e.ink.map((i): Box => [i[1], i[2], i[3], i[4]])),
-  ].map((box) => widened(box, stay, 0.7))
+  ].map((box) => widened(box, stay, 1.5))
 /** the ink of the lines that stay the original's where the blocks `own` are drawn */
 function inkBeside(lines: L[], own: Block[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
@@ -555,89 +597,36 @@ function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageVie
 
 const meet = (a: Box, b: Box) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-/** the page's dark pixels a line may stand over, at most, in square points (the third sample's bound) */
-const SHOWN_MAX = 13.3
-
-/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block with a line on
- *  a ground that is not white, which its cover would show as a white patch; a block whose cover would stand over the ink of
- *  a line that stays the original's; a block whose line would stand over another block's (the one of fewer characters
- *  goes), or over the page's ink where no block that stays covers it (the original showing through, a figure's drawing
- *  under its label). A block that goes uncovers its original, so the blocks that stay
- *  are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by the pixels of its
- *  band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
-function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
-  const bad = new Set<number>()
-  // (read once: the canvas may be the GPU's, and each read of it waits for the GPU)
-  const { width } = canvas
-  const data = canvas.getContext('2d')?.getImageData(0, 0, width, canvas.height).data
-  if (!data) return bad
-  /** where a pixel stands in them, one past the page's side nowhere: read as dark, as one over its head or under its foot */
-  const at = (x: number, y: number) => (x < 0 || x >= width ? Number.NaN : 4 * (y * width + x))
-  const k = width / vp.width
-  const perPoint = width / ((vp.viewBox[2] as number) - (vp.viewBox[0] as number))
-  /** a box of the page in the canvas's pixels */
-  const px = ([x0, y0, x1, y1]: Box): Box => {
-    const [a, b] = vp.convertToViewportPoint(x0, y1)
-    const [c, d] = vp.convertToViewportPoint(x1, y0)
-    return [a * k, b * k, c * k, d * k]
-  }
-  const all = laid.map((m) => {
+/** whether one of the lines stands over one of the others */
+const falls = (lines: Box[], others: Box[]) =>
+  lines.some((p) => others.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q))))
+/** the blocks that may be drawn, by the laid page alone: none whose cover would stand over the ink of a line that stays the
+ *  original's, none with a line that would stand over that ink, or over another block's (the one of fewer characters goes). A
+ *  block that goes uncovers its original, so the blocks that stay are read again until none goes */
+function standing(laid: Laid[], blocks: Block[], lines: L[]): Laid[] {
+  let kept = laid.map((m) => {
     const size = m.fit?.size ?? 10
     return {
-      ord: m.ord,
+      m,
+      own: blocks[m.ord] as Block,
       n: m.lines.reduce((n, [, , , items]) => n + items.reduce((c, it) => c + ('s' in it ? it.s.length : 0), 0), 0),
       // (a line's band: its glyphs' body, the accents and the descenders aside)
-      lines: m.lines.map(([y, x0, x1]) => px([x0, y - 0.08 * size, x1, y + 0.67 * size])),
+      lines: m.lines.map(([y, x0, x1]): Box => [x0, y - 0.08 * size, x1, y + 0.67 * size]),
     }
   })
-  /** whether the page has a colour under a line, not white: under more than a fifth of its words' width, told by columns of
-   *  pixels, one in three, by the whole pixel over a word's ink and the one under it: neither is white (a table's rule is at one of
-   *  them; between the two stand the letters, whose grey edges leave small type next to no white at one pixel a point) */
-  const coloured = (l: L) => {
-    let [columns, seen] = [0, 0]
-    for (const r of l.runs) {
-      if (!r.at.length) continue
-      const [x0, y0, x1, y1] = px([r.ink[0], r.ink[1] - 0.7, r.ink[2], r.ink[3] + 0.7])
-      const lit = (x: number, y: number) => {
-        const o = at(x, y)
-        return Math.min(data[o] as number, data[o + 1] as number, data[o + 2] as number) > 247
-      }
-      for (let x = Math.round(x0); x < Math.round(x1); x += 3, seen++)
-        if (!(lit(x, Math.floor(y0)) || lit(x, Math.ceil(y1) - 1))) columns++
-    }
-    return columns > 0.2 * seen
+  for (let was = -1; was !== kept.length; ) {
+    was = kept.length
+    const all = kept
+    const stay = inkBeside(
+      lines,
+      all.map((b) => b.own),
+    )
+    kept = all.filter(
+      (b) =>
+        !coversOf(b.own, stay).some((c) => stay.some((s) => Math.max(...between(c, s)) < -0.2)) &&
+        !falls(b.lines, stay) &&
+        !all.some((o) => (o.n > b.n || (o.n === b.n && o.m.ord < b.m.ord)) && falls(b.lines, o.lines)),
+    )
   }
-  for (const m of laid) if ((of.blocks[m.ord] as Block).lines.some(coloured)) bad.add(m.ord)
-  for (let was = -1; was < bad.size; ) {
-    was = bad.size
-    const kept = all.filter((b) => !bad.has(b.ord))
-    const own = kept.map((b) => of.blocks[b.ord] as Block)
-    const stay = inkBeside(of.lines, own)
-    const boxes = own.map((b) => coversOf(b, stay))
-    const covers = boxes.flat().map(px)
-    /** the page's dark pixels in a box that no cover stands on */
-    const shown = ([x0, y0, x1, y1]: Box) => {
-      const [x, y, w, h] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)]
-      // (the covers that meet the box, and no other's sides asked of each pixel)
-      const near = covers.filter((r) => r[0] <= x + w && r[2] >= x && r[1] <= y + h && r[3] >= y)
-      let dark = 0
-      for (let j = 0; j < h; j++)
-        for (let i = 0; i < w; i++) {
-          const o = at(x + i, y + j)
-          if ((data[o] as number) + (data[o + 1] as number) + (data[o + 2] as number) > 420) continue
-          if (!near.some((r) => x + i >= r[0] && x + i <= r[2] && y + j >= r[1] && y + j <= r[3])) dark++
-        }
-      return dark
-    }
-    for (const [i, b] of kept.entries()) {
-      const over = boxes[i]?.some((c) => stay.some((s) => Math.max(...between(c, s)) < -0.2))
-      const under = kept.some(
-        (o) =>
-          (o.n > b.n || (o.n === b.n && o.ord < b.ord)) &&
-          b.lines.some((p) => o.lines.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q)))),
-      )
-      if (over || under || b.lines.some((r) => shown(r) > SHOWN_MAX * perPoint ** 2)) bad.add(b.ord)
-    }
-  }
-  return bad
+  return kept.map((b) => b.m)
 }

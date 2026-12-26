@@ -2,7 +2,7 @@
 // here, drawn on a context that draws nothing. Every letter of its face is a half of its size wide, a blank a quarter.
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { glyphsOf } from '../src/glance/glyphs.ts'
+import { bareOf, glyphsOf } from '../src/glance/glyphs.ts'
 import { pdf } from './export/pdf-build.ts'
 
 /** the fonts the glance's own canvas is set to, and what it tells of every character but a blank: ink from 0.05 left of where the letter
@@ -84,7 +84,7 @@ const boxes = async (content: string, form?: string) => {
   const all = glyphsOf(page, OPS)
   if (typeof all === 'string') throw new Error(`no ${all}`)
   const close = (b: number[]) => b.map((v) => Math.round(v * 1000) / 1000)
-  return { ink: all.glyphs.map((g) => close(g.ink)), bars: all.bars.map(close) }
+  return { ink: all.glyphs.map((g) => close(g.ink)), bars: [...all.bars.values()].map(close) }
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS)
@@ -174,6 +174,28 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     ])
   })
 
+  it('have the colour the page sets them in, taken back where the page takes its state back; and are none where the page does not draw them (a scan’s text, laid under its picture)', async () => {
+    const page = await pageOf(
+      'BT /F 10 Tf 100 700 Td (a) Tj 1 0 0 rg (b) Tj ET q 1 1 1 rg BT 100 600 Td (c) Tj ET Q BT 100 500 Td (d) Tj 3 Tr (e) Tj ET',
+    )
+    await draw(page).promise
+    const all = glyphsOf(page, OPS)
+    if (typeof all === 'string') throw new Error(`no ${all}`)
+    expect(all.glyphs.map((g) => [g.s, g.fill])).toEqual([
+      ['a', '#000000'],
+      ['b', '#ff0000'],
+      ['c', '#ffffff'],
+      ['d', '#ff0000'],
+    ])
+    // (each told by its own step of the list: what is painted again leaves these out and keeps the last)
+    expect(all.texts.size).toBe(4)
+  })
+
+  it('come with the rules dvips draws, each a picture of one dot stretched', async () => {
+    const rule = 'q 50 0 0 0.4 100 690 cm BI /W 1 /H 1 /BPC 1 /IM true /D [1 0] ID \x80 EI Q'
+    expect((await boxes(`${rule} BT /F 10 Tf 100 700 Td (a) Tj ET`)).bars).toEqual([[100, 690, 150, 690.4]])
+  })
+
   it('come with the level lines the page draws, where they stand; not a path that is none, one it only clips by, one it turns', async () => {
     const text = 'BT /F 10 Tf 100 700 Td (a) Tj ET'
     const bars = async (path: string) => (await boxes(`${path} ${text}`)).bars
@@ -245,5 +267,46 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     const n = (await glyphs(words)).length
     expect(n).toBeGreaterThan(22_000)
     expect(n).toBeLessThan(25_000)
+  })
+})
+
+describe('a page painted again without its text', () => {
+  /** the page drawn by `annotationMode`, then painted without the text that was read: the letters painted then, and the lists
+   *  asked of the worker for each of the two */
+  const again = async (content: string, annotationMode: number) => {
+    const page = await pageOf(content)
+    const asked = vi.spyOn(page._transport.messageHandler, 'sendWithStream')
+    await page.render({
+      canvas: null,
+      canvasContext: blank(),
+      viewport: page.getViewport({ scale: 1 }),
+      annotationMode,
+    }).promise
+    const lists = () => asked.mock.calls.filter(([what]) => what === 'GetOperatorList').length
+    const first = lists()
+    const all = glyphsOf(page, OPS)
+    if (typeof all === 'string') throw new Error(`no ${all}`)
+    const painted: string[] = []
+    const context = blank() as unknown as Record<string, unknown>
+    const canvas = Object.assign(document.createElement('canvas'), { getContext: () => context })
+    context.canvas = canvas
+    context.fillText = (s: string) => painted.push(s)
+    const made = vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas)
+    await bareOf(page, all.texts)
+    made.mockRestore()
+    return { painted: painted.join(''), first, after: lists() - first }
+  }
+
+  it.each([
+    ['the left pane’s (its forms apart)', 2],
+    ['the right pane’s own, its links with it', 1],
+    ['the right pane’s own', 0],
+  ])('asks no list of the worker, by whichever drawing brought the one there is: %s', async (_, mode) => {
+    expect(await again('BT /F 10 Tf 100 700 Td (ab) Tj ET', mode)).toEqual({ painted: '', first: 1, after: 0 })
+  })
+
+  it('keeps the text that was not read: a turned word’s, which no cover makes way for', async () => {
+    const { painted } = await again('BT /F 10 Tf 100 700 Td (ab) Tj 0 1 -1 0 300 300 Tm (cd) Tj ET', 0)
+    expect(painted).toBe('cd')
   })
 })

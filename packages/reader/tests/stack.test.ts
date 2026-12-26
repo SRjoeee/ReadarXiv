@@ -9,6 +9,7 @@ import type { Clock } from '../src/stack/clock.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
 import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
 import { READER_CSS } from '../src/styles.ts'
+import { drawing } from './drawing.ts'
 
 const INITIAL = 0,
   RUNNING = 1,
@@ -1339,6 +1340,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     const { glance } = await import('../src/glance/glance.ts')
     const M = await import('../src/session/machine.ts')
     const { DEFAULTS } = await import('../src/prefs.ts')
+    const canvases = drawing()
     // (the session, its original open, as the reader feeds it: reader.ts `glanceSoon`)
     let s = M.init({
       paper: { id: '2600.00001', version: 1 },
@@ -1392,6 +1394,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     for (let i = 0; i < 5; i++) await settle()
     expect([over(), told, s.panes.glanced]).toEqual([1, [1], true])
     g.dispose()
+    canvases.end()
   })
 
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
