@@ -1,25 +1,47 @@
 // Where a page's glyphs stand (glance/glyphs.ts), off the list the real PDF.js drew the page from: a page of a PDF written
 // here, drawn on a context that draws nothing. Every letter of its face is a half of its size wide, a blank a quarter.
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { glyphsOf } from '../src/glance/glyphs.ts'
 import { pdf } from './export/pdf-build.ts'
 
-/** a PDF of one page of these drawing commands: its face /F, a Type 3 face /T whose letter `a` is 600 of its thousand wide,
- *  and a form /X, `form` in a space of twice the page's size */
+/** the fonts the glance's own canvas is set to, and what it tells of every character but a blank: ink from 0.05 left of where the letter
+ *  begins to 0.45 right of it, from 0.2 under the baseline to 0.7 over it */
+const fonts = new Set<string>()
+const INK = {
+  actualBoundingBoxLeft: 5,
+  actualBoundingBoxRight: 45,
+  actualBoundingBoxAscent: 70,
+  actualBoundingBoxDescent: 20,
+}
+beforeAll(() => {
+  function measureText(this: { font: string }, said: string) {
+    fonts.add(this.font)
+    return said === ' ' ? { ...INK, actualBoundingBoxAscent: 0, actualBoundingBoxDescent: 0 } : INK
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ font: '', measureText } as never)
+})
+
+/** a PDF of one page of these drawing commands: its face /F, a Type 3 face /T whose letter `a` is 600 of its thousand wide
+ *  and whose two blanks, 200 wide, are drawn by nothing (one states a box, one a path of no points), nor is its `d`,
+ *  a Type 3 face /U whose space has its y down, and a form /X, `form` in a space of twice the page's size */
 const paper = (content: string, form = '') =>
   pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R >> /XObject << /X 8 0 R >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R >> /XObject << /X 8 0 R >> >> >>',
     { dict: '', data: content },
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
-    '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 97 /Widths [600] /Encoding << /Differences [97 /a] >> /CharProcs << /a 7 0 R >> /Resources << >> >>',
+    '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 100 /Widths [600 200 200 200] /Encoding << /Differences [97 /a /space /nbspace /d] >> /CharProcs << /a 7 0 R /space 9 0 R /nbspace 10 0 R /d 9 0 R >> /Resources << >> >>',
     { dict: '', data: '600 0 0 0 500 500 d1 0 0 500 500 re f' },
     {
       dict: '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Matrix [2 0 0 2 10 20] /Resources << /Font << /F 5 0 R >> >>',
       data: form,
     },
+    { dict: '', data: '200 0 0 0 200 500 d1' },
+    { dict: '', data: '200 0 0 0 0 0 d1 f' },
+    '<< /Type /Font /Subtype /Type3 /FontBBox [0 -1000 1000 0] /FontMatrix [.001 0 0 -.001 0 0] /FirstChar 97 /LastChar 97 /Widths [600] /Encoding << /Differences [97 /a] >> /CharProcs << /a 12 0 R >> /Resources << >> >>',
+    { dict: '', data: '600 0 0 -500 500 0 d1 0 -500 500 500 re f' },
   ])
 
 /** a canvas's context that draws nothing */
@@ -54,6 +76,15 @@ const glyphs = async (content: string, form?: string) => {
   const all = told(page)
   if (typeof all === 'string') throw new Error(`no ${all}`)
   return all
+}
+/** the ink of a page's glyphs */
+const boxes = async (content: string, form?: string) => {
+  const page = await pageOf(content, form)
+  await draw(page).promise
+  const all = glyphsOf(page, OPS)
+  if (typeof all === 'string') throw new Error(`no ${all}`)
+  const close = (b: number[]) => b.map((v) => Math.round(v * 1000) / 1000)
+  return { ink: all.map((g) => close(g.ink)) }
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS)
@@ -117,11 +148,30 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     ])
   })
 
-  it('leave out what is turned or mirrored, and tell how far a slanted letter leans', async () => {
+  it('leave out what is turned or mirrored', async () => {
     expect(await glyphs('BT /F 10 Tf 0 1 -1 0 100 700 Tm (a) Tj -1 0 0 1 100 700 Tm (b) Tj ET')).toEqual([])
-    const page = await pageOf('BT /F 10 Tf 1 0 .25 1 100 700 Tm (a) Tj ET')
-    await draw(page).promise
-    expect(glyphsOf(page, OPS)).toMatchObject([{ s: 'a', x0: 100, x1: 105, base: 700, lean: 0.25 }])
+  })
+
+  it('have the ink the browser measures in the face PDF.js draws them in, at their size, where they stand; as far over as the page slants them', async () => {
+    expect((await boxes('BT /F 10 Tf 100 700 Td (ab) Tj ET')).ink).toEqual([
+      [99.5, 698, 104.5, 707],
+      [104.5, 698, 109.5, 707],
+    ])
+    expect([...fonts]).toEqual(['normal normal 100px "Helvetica", sans-serif'])
+    expect((await boxes('BT /F 10 Tf 50 Tz 1 0 .25 1 100 700 Tm (a) Tj ET')).ink).toEqual([[99.25, 698, 104, 707]])
+    expect((await boxes('/X Do', 'BT /F 10 Tf 40 50 Td (a) Tj ET')).ink).toEqual([[89, 116, 99, 134]])
+  })
+
+  it('have the box a glyph drawn as a picture states (Type 3); one that draws nothing is a blank where it stands for one, a letter whose ink the page draws beside it else', async () => {
+    expect((await boxes('BT /T 10 Tf 100 700 Td (d) Tj ET')).ink).toEqual([[100, 700, 102, 705]])
+    expect((await boxes('BT /T 10 Tf 100 700 Td (a) Tj ET')).ink).toEqual([[100, 700, 105, 705]])
+    expect((await boxes('BT /U 10 Tf 100 700 Td (a) Tj ET')).ink).toEqual([[100, 700, 105, 705]])
+    expect(await glyphs('BT /U 1 Tf 10 0 0 10 100 700 Tm (a) Tj ET')).toEqual([['a', 100, 106, 700, 10]])
+    expect(await glyphs('BT /T 10 Tf 100 700 Td (abaca) Tj ET')).toEqual([
+      ['a', 100, 106, 700, 10],
+      ['a', 108, 114, 700, 10],
+      ['a', 116, 122, 700, 10],
+    ])
   })
 
   it('are the same whatever scale the page is drawn at, and drawn again', async () => {
@@ -154,21 +204,25 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(glyphsOf(late as unknown as typeof page, OPS)).toBe('face')
   })
 
-  it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; a blank the page says is one is none', async () => {
+  it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; one with no ink is none', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page).promise
     const list = [...page._intentStates.values()][0].operatorList
     const show = list.argsArray[list.fnArray.indexOf(OPS.showText)][0]
-    const first = (unicode: string, originalCharCode: number) => {
-      show[0] = { ...show[0], unicode, originalCharCode }
+    const first = (unicode: string, isInFont = true) => {
+      show[0] = { ...show[0], unicode, fontChar: `${unicode}${isInFont}`, isInFont }
       const all = glyphsOf(page, OPS)
       return typeof all === 'string' ? undefined : all[0]
     }
-    expect(first('\ufb01', 28)?.s).toBe('fi')
-    expect(first('\u00b5', 22)?.s).toBe('\u03bc')
-    expect(first('\r', 13)?.s).toBe('\ue000')
-    expect(first('a', 97)).toMatchObject({ s: 'a', apart: false })
-    expect(first('\t', 3)).toMatchObject({ s: 'b', apart: true })
+    const { commonObjs } = page
+    const face = commonObjs.get(list.argsArray[list.fnArray.indexOf(OPS.setFont)][0])
+    // (a face that is not in the file draws whatever it has; one that is, no glyph it has not)
+    vi.spyOn(commonObjs, 'get').mockReturnValue({ ...face, missingFile: false })
+    expect(first('\ufb01')?.s).toBe('fi')
+    expect(first('\u00b5')?.s).toBe('\u03bc')
+    expect(first('\r')?.s).toBe('\ue000')
+    expect(first('a')).toMatchObject({ s: 'a', apart: false })
+    expect(first('\t', false)).toMatchObject({ s: 'b', apart: true })
   })
 
   it('are read behind a figure of a hundred thousand steps that no text needs', async () => {

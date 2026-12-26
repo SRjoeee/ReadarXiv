@@ -79,7 +79,8 @@ import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
-import { type Block, blocksOfPage, type L, partOf } from './read.ts'
+import type { Box } from './glyphs.ts'
+import { between, type Block, blocksOfPage, type L, partOf, widened } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
@@ -140,8 +141,6 @@ type At = { task: Task } | { laid: Laid1 } | { none: true }
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
-
-type R = [x0: number, y0: number, x1: number, y1: number]
 
 /** the glances of a visit, drawn for the pages the reader has in view. `run` is the one signal they go by, stopped until it is
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and
@@ -492,15 +491,16 @@ function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
   el.style.zIndex = '1'
-  const [x0, y0, x1, y1] = vp.viewBox as R
+  const [x0, y0, x1, y1] = vp.viewBox as Box
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
   const svg = svgOf(page, vp, d.served.faces, d.lang())
   // (one white path under every text, so that no block's cover stands on another's translation: boxes drawn the same way round,
   // so that their union is filled)
   const cover = document.createElementNS(svg.namespaceURI, 'path')
-  const drawn = new Set(page.members.map((m) => m.ord))
-  const boxes = coversOf(of, (ord) => drawn.has(ord)).filter(([a, b, c, e]) => c > a && e > b)
+  const own = page.members.map((m) => of.blocks[m.ord] as Block)
+  const stay = inkBeside(of.lines, own)
+  const boxes = own.flatMap((b) => coversOf(b, stay))
   cover.setAttribute('d', boxes.map(([a, b, c, e]) => `M${a - x0} ${y1 - e}H${c - x0}V${y1 - b}H${a - x0}Z`).join(''))
   cover.setAttribute('fill', '#fff')
   svg.prepend(cover)
@@ -508,37 +508,18 @@ function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport
   return el
 }
 
-/** what the translations of the blocks `of` keeps are drawn over: each line's band down to the next line's (the leading between
- *  two lines is the block's too: a script set off its line stands there) and each element's ink, a hair wider (page points, y
- *  up), as high as the line's tallest letters (small capitals begin with one a quarter taller than the rest; a dropped capital
- *  is not of them, its top is the line's). A band is no wider where a line that stays the original's begins, over it or under it */
-function coversOf({ blocks, lines }: Pick<Laid1, 'blocks' | 'lines'>, of: (ord: number) => boolean): R[] {
-  const own = blocks.filter((_, i) => of(i))
+/** what the translation of block `b` is drawn over: the ink of each of its lines, down to the next line's (the leading between
+ *  two lines is the block's too), and of each of its elements, a hair wider (page points, y up) where the ink of a line that
+ *  stays the original's (`stay`) leaves room */
+const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
+  [
+    ...b.lines.map(({ ink: [x0, y0, x1, y1] }, i): Box => [x0, Math.min(y0, b.lines[i + 1]?.ink[3] ?? y0), x1, y1]),
+    ...b.els.flatMap(([, e]) => e.ink.map((i): Box => [i[1], i[2], i[3], i[4]])),
+  ].map((box) => widened(box, stay, 0.7))
+/** the ink of the lines that stay the original's where the blocks `own` are drawn */
+function inkBeside(lines: L[], own: Block[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
-  const stay = lines.filter((l) => !gone.has(l))
-  return own.flatMap((b) => [
-    ...b.lines.map((l, i): R => {
-      const next = b.lines[i + 1]
-      const beside = stay.filter((k) => k.x0 < l.x1 && k.x1 > l.x0)
-      const [foot, head] = [
-        Math.min(l.base - 0.26 * l.size, next ? next.base + 0.8 * next.size : Infinity),
-        l.base + 0.8 * l.size,
-      ]
-      const under = beside.filter((k) => k.base < l.base).map((k) => foot - k.base - 0.75 * k.size)
-      const above = beside.filter((k) => k.base > l.base)
-      const wider = (most: number, room: number[]) => Math.max(0, Math.min(most, ...room))
-      const over = wider(
-        0.7,
-        above.map((k) => k.base - 0.25 * k.size - head),
-      )
-      // (to the tallest letters' top: there its neighbour's scripts are in reach, so by each of its letters)
-      const tall = l.runs.filter((r) => r.size < 1.7 * l.size && Math.abs(r.base - l.base) < 0.1 * l.size)
-      const more = 0.7 + 0.8 * (Math.max(l.size, ...tall.map((r) => r.size)) - l.size)
-      const feet = above.flatMap((k) => k.runs.map((r) => r.base - 0.25 * r.size - head))
-      return [l.x0 - 0.7, foot - wider(0.7, under), l.x1 + 0.7, head + Math.max(over, wider(more, feet))]
-    }),
-    ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1] - 0.7, i[2] - 0.7, i[3] + 0.7, i[4] + 0.7])),
-  ])
+  return lines.filter((l) => !gone.has(l)).flatMap((l) => l.runs.filter((r) => r.at.length).map((r) => r.ink))
 }
 
 /** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
@@ -568,16 +549,17 @@ function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageVie
   return c
 }
 
-const meet = (a: R, b: R) =>
+const meet = (a: Box, b: Box) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
 /** the page's dark pixels a line may stand over, at most, in square points (the third sample's bound) */
 const SHOWN_MAX = 13.3
 
-/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block whose line
- *  would stand over another block's (the one of fewer characters goes), or over the page's ink where no block that stays covers
- *  it (the original showing through, a figure's drawing under its label). A block that goes uncovers its original, so the
- *  blocks that stay are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by
- *  the pixels of its band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
+/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block whose
+ *  cover would stand over the ink of a line that stays the original's; a block whose line would stand over another block's (the one of fewer characters
+ *  goes), or over the page's ink where no block that stays covers it (the original showing through, a figure's drawing
+ *  under its label). A block that goes uncovers its original, so the blocks that stay
+ *  are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by the pixels of its
+ *  band at this drawing's scale (a fainter mark, or ink beside the band, is not seen) */
 function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport): Set<number> {
   const bad = new Set<number>()
   const cx = canvas.getContext('2d', { willReadFrequently: true })
@@ -585,7 +567,7 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
   const k = canvas.width / vp.width
   const perPoint = canvas.width / ((vp.viewBox[2] as number) - (vp.viewBox[0] as number))
   /** a box of the page in the canvas's pixels */
-  const px = ([x0, y0, x1, y1]: R): R => {
+  const px = ([x0, y0, x1, y1]: Box): Box => {
     const [a, b] = vp.convertToViewportPoint(x0, y1)
     const [c, d] = vp.convertToViewportPoint(x1, y0)
     return [a * k, b * k, c * k, d * k]
@@ -602,10 +584,12 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
   for (let was = -1; was < bad.size; ) {
     was = bad.size
     const kept = all.filter((b) => !bad.has(b.ord))
-    const drawn = new Set(kept.map((b) => b.ord))
-    const covers = coversOf(of, (ord) => drawn.has(ord)).map(px)
+    const own = kept.map((b) => of.blocks[b.ord] as Block)
+    const stay = inkBeside(of.lines, own)
+    const boxes = own.map((b) => coversOf(b, stay))
+    const covers = boxes.flat().map(px)
     /** the page's dark pixels in a box that no cover stands on */
-    const shown = ([x0, y0, x1, y1]: R) => {
+    const shown = ([x0, y0, x1, y1]: Box) => {
       const [x, y, w, h] = [Math.floor(x0), Math.floor(y0), Math.ceil(x1 - x0), Math.ceil(y1 - y0)]
       if (w <= 0 || h <= 0) return 0
       const data = cx.getImageData(x, y, w, h).data
@@ -618,13 +602,14 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
         }
       return dark
     }
-    for (const b of kept) {
+    for (const [i, b] of kept.entries()) {
+      const over = boxes[i]?.some((c) => stay.some((s) => Math.max(...between(c, s)) < -0.2))
       const under = kept.some(
         (o) =>
           (o.n > b.n || (o.n === b.n && o.ord < b.ord)) &&
           b.lines.some((p) => o.lines.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q)))),
       )
-      if (under || b.lines.some((r) => shown(r) > SHOWN_MAX * perPoint ** 2)) bad.add(b.ord)
+      if (over || under || b.lines.some((r) => shown(r) > SHOWN_MAX * perPoint ** 2)) bad.add(b.ord)
     }
   }
   return bad

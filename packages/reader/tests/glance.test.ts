@@ -12,22 +12,26 @@ import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
- *  file's page is another unit); or, where the test says, a name alone (no unit); `inverted`: with an element whose ink is a
- *  box turned inside out (its right edge left of its left one); `second`: a second block under it; `lacks`: what of
- *  the page's drawing was not there to read its letters' places off; `beside`: the baselines (of 10 pt) of lines of the page
- *  that are of no block, as wide as its block; `sizes`: the sizes its line's letters are set at, a heading in small capitals */
+ *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
+ *  first; `formula`: with an element, whose ink this is; `second`: a second block under it; `lacks`: what of the page's
+ *  drawing was not there to read its letters' places off; `beside`: the baselines of lines of the page that are of no block.
+ *  Every line as wide as another, of 10 pt, its ink 2.2 under its baseline and 6.9 over it */
 const read = vi.hoisted(() => ({
   name: false,
-  inverted: false,
+  more: [] as number[],
+  formula: undefined as number[] | undefined,
   second: false,
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
   beside: [] as number[],
-  scripts: [] as { size: number; base: number }[],
-  sizes: [] as number[],
   of: [] as string[],
 }))
-vi.mock('../src/glance/read.ts', () => ({
+const line = (base: number) => {
+  const ink = [72, base - 2.2, 300, base + 6.9]
+  return { runs: [{ ink, at: [{ ink }] }], ink, x0: 72, x1: 300, base, size: 10 }
+}
+vi.mock('../src/glance/read.ts', async (real) => ({
+  ...(await real<object>()),
   blocksOfPage: (page: { pageNumber?: number }) => ({
     blocks: [
       {
@@ -40,15 +44,15 @@ vi.mock('../src/glance/read.ts', () => ({
                 content: [{ t: 'text', s: 'A line of the page.' }],
               },
             }),
-        lines: [{ runs: read.sizes.map((size) => ({ size, base: 700 })), x0: 72, x1: 300, base: 700, size: 10 }],
+        lines: [700, ...read.more].map(line),
         of: read.of,
-        els: read.inverted ? [['e1', { kind: 'other', ink: [[1, 200, 640, 100, 650, 645]] }]] : [],
+        els: read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : [],
       },
       ...(read.second
         ? [
             {
               unit: { id: 'u2', kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
-              lines: [{ runs: [], x0: 72, x1: 300, base: 400, size: 10 }],
+              lines: [line(400)],
               els: [],
               of: [],
             },
@@ -56,13 +60,7 @@ vi.mock('../src/glance/read.ts', () => ({
         : []),
     ],
     lacks: read.lacks,
-    lines: read.beside.map((base) => ({
-      runs: [{ size: 10, base }, ...read.scripts],
-      x0: 72,
-      x1: 300,
-      base,
-      size: 10,
-    })),
+    lines: read.beside.map(line),
   }),
   partOf: (page: number) => ({ page }),
 }))
@@ -208,10 +206,11 @@ const glance = (d: GlanceDeps) => {
 const settled = () => new Promise((f) => setTimeout(f))
 
 beforeEach(() => {
-  read.name = read.inverted = read.second = false
+  read.name = read.second = false
+  read.formula = undefined
   read.lacks = undefined
   read.beside = []
-  read.sizes = []
+  read.more = []
   read.unit = 'u'
   FILE.getPage.mockClear()
   fades = []
@@ -248,8 +247,8 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(el.style.getPropertyValue('--axt-frame-w')).toBe('calc(var(--total-scale-factor) * 612px)')
   })
 
-  it('covers the blocks’ originals in white under every translation: one path, first in the drawing, of their lines’ bands and their elements’ ink; a box turned inside out is left out', async () => {
-    read.inverted = true
+  /** the white boxes of the first page's glance, from the page's top (its height 792) */
+  const covers = async () => {
     const p = pane()
     glance(deps(p))
     p.show(1, 'left')
@@ -258,56 +257,33 @@ describe('a page’s glance, its slot’s cover', () => {
     const white = svg?.firstElementChild
     expect([white?.tagName.toLowerCase(), white?.getAttribute('fill')]).toEqual(['path', '#fff'])
     expect(svg?.querySelectorAll('path')).toHaveLength(1)
-    // (the line's band a hair wider, from the page's top: 72..300 across, the baseline at 700 of a 10 pt line)
-    const d = white?.getAttribute('d') ?? ''
-    expect(d.match(/M/g)).toHaveLength(1)
-    const [x0, y0, x1, y1] = (d.match(/-?[\d.]+/g) ?? []).map(Number)
-    expect([x0, y0, x1, y1].map((v) => Math.round((v as number) * 10) / 10)).toEqual([71.3, 83.3, 300.7, 95.3])
+    const boxes = (white?.getAttribute('d') ?? '').split('Z').slice(0, -1)
+    return boxes.map((d) => (d.match(/-?[\d.]+/g) ?? []).slice(0, 4).map(Number))
+  }
+  const close = (...box: number[]) => box.map((v) => expect.closeTo(v))
+
+  it('covers the blocks’ originals in white under every translation: one path, first in the drawing, of their lines’ ink, each down to the next, and their formulas’, a hair wider', async () => {
+    read.more = [688]
+    read.formula = [100, 690, 150, 712]
+    expect(await covers()).toEqual([
+      // (72..300 across; its ink from 706.9 down to the next line's, at 694.9)
+      close(71.3, 792 - 706.9 - 0.7, 300.7, 792 - 694.9 + 0.7),
+      close(71.3, 792 - 694.9 - 0.7, 300.7, 792 - 685.8 + 0.7),
+      close(99.3, 792 - 712 - 0.7, 150.7, 792 - 690 + 0.7),
+    ])
   })
 
-  it('covers no line that stays the original’s: a line’s band is made wider only as far as the line over it and the one under it, and is never less than the band', async () => {
-    /** the cover of the block's line (72..300 across, its baseline 92 from the page's top), from its top to its bottom */
+  it('covers no ink of a line that stays the original’s: wider half way to it at the most, and never less than its own ink', async () => {
     const cover = async (...beside: number[]) => {
       read.beside = beside
-      const p = pane()
-      glance(deps(p))
-      p.show(1, 'left')
-      await settled()
-      const d = p.over(1)[0]?.querySelector('path')?.getAttribute('d') ?? ''
-      const [, y0, , y1] = (d.match(/-?[\d.]+/g) ?? []).map(Number)
-      return [y0, y1].map((v) => Math.round((v as number) * 10) / 10)
+      return (await covers())[0]
     }
+    const [top, foot] = [792 - 706.9, 792 - 697.8]
     // (a line apart from it on either side binds nothing)
-    expect(await cover(712, 688)).toEqual([83.3, 95.3])
-    // (lines set close: the upper one's descenders end 8.3 over the baseline, the lower one's letters begin 2.9 under it)
-    expect(await cover(710.8, 689.6)).toEqual([83.7, 94.9])
-    // (closer than their letters are tall: its own are covered whole)
-    expect(await cover(708, 692)).toEqual([84, 94.6])
-  })
-
-  it('covers a line to the top of its tallest letters, a heading’s in small capitals; no further than a line over it that stays the original’s, nor for a letter that hangs over two lines', async () => {
-    /** how far over its baseline the block's line is covered, its letters set at `sizes` */
-    const over = async (sizes: number[], ...beside: number[]) => {
-      read.sizes = sizes
-      read.beside = beside
-      const p = pane()
-      glance(deps(p))
-      p.show(1, 'left')
-      await settled()
-      const d = p.over(1)[0]?.querySelector('path')?.getAttribute('d') ?? ''
-      return Math.round((92 - Number((d.match(/-?[\d.]+/g) ?? [])[1])) * 100) / 100
-    }
-    expect(await over([10, 10])).toBe(8.7)
-    expect(await over([12.5, 10])).toBe(10.7)
-    // (the line over it, its descenders 9 over the baseline: as far as they go, and the band of its own size whole)
-    expect(await over([12.5, 10], 711.5)).toBe(9)
-    expect(await over([12.5, 10], 710)).toBe(8)
-    // (and as far as its subscript goes, which hangs lower)
-    read.scripts = [{ size: 6, base: 711.1 }]
-    expect(await over([12.5, 10], 714)).toBe(9.6)
-    read.scripts = []
-    // (a dropped capital, its top the line's own)
-    expect(await over([30, 10])).toBe(8.7)
+    expect(await cover(712, 688)).toEqual(close(71.3, top - 0.7, 300.7, foot + 0.7))
+    // (lines set close: 0.9 of a point free on either side)
+    expect(await cover(710, 690)).toEqual(close(71.3, top - 0.45, 300.7, foot + 0.45))
+    expect(await cover(708, 692)).toEqual(close(71.3, top, 300.7, foot))
   })
 
   it('is not drawn over a page turned, nor over a canvas of no pixels, and its check reads nothing of either: drawn whole, in its one fade, once the page’s pixels are there', async () => {
@@ -412,16 +388,18 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
   })
 
-  /** the page all ink (every pixel read is dark) while `dark`; the reads of its pixels counted */
-  function inked() {
+  /** the page dark from 150 to 300 from its top while `dark` (under the translation `low` lays, and under no line of the
+   *  page's own), or of the grey `ground` tells for a height; the reads of its pixels counted */
+  function inked(ground?: (y: number) => number) {
     const page = { dark: true, reads: 0, restore: () => spy.mockRestore() }
     const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       () =>
         ({
           drawImage() {},
-          getImageData: (_x: number, _y: number, w: number, h: number) => {
+          getImageData: (_x: number, y: number, w: number, h: number) => {
             page.reads++
-            return { data: new Uint8ClampedArray(w * h * 4).fill(page.dark ? 0 : 255) }
+            const grey = (row: number) => (ground ? ground(row) : page.dark && row > 150 && row < 300 ? 0 : 255)
+            return { data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => grey(y + Math.floor(i / 4 / w))) }
           },
         }) as never,
     )
@@ -461,6 +439,22 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)).toHaveLength(1)
     expect(p.over(1)[0]?.textContent).toBe('suite')
     expect(page.reads).toBe(reads)
+    page.restore()
+  })
+
+  it('leaves the original where the ink of a line that stays the original’s stands in a line’s own box: no white could cover the one and leave the other whole', async () => {
+    const page = inked(() => 255)
+    const drawn = async (...beside: number[]) => {
+      read.beside = beside
+      const p = pane()
+      glance(deps(p))
+      p.show(1, 'left')
+      await settled()
+      return p.over(1).length
+    }
+    expect(await drawn(710, 690)).toBe(1)
+    expect(await drawn(708)).toBe(0)
+    expect(await drawn(692)).toBe(0)
     page.restore()
   })
 

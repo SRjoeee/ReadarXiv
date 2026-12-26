@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import { pageInk } from '../../packages/engine/src/ink.ts'
 import { glyphsOf } from '../../packages/reader/src/glance/glyphs.ts'
 import { pdf } from '../../packages/reader/tests/export/pdf-build.ts'
@@ -35,6 +35,12 @@ const blank = () => {
   })
   return context as CanvasRenderingContext2D
 }
+
+// (the ink the browser measures is no part of this: none)
+beforeAll(() => {
+  const none = { actualBoundingBoxLeft: 0, actualBoundingBoxRight: 0, actualBoundingBoxAscent: 0, actualBoundingBoxDescent: 0 }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => none } as never)
+})
 
 it.each([
   ['a page of every text command', commands, 10],

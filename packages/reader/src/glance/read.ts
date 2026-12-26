@@ -6,18 +6,40 @@
 import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
 import { NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
-import { type Glyph, glyphsOf } from './glyphs.ts'
+import { type Box, type Glyph, glyphsOf } from './glyphs.ts'
 
 /** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
  *  blank's none). A script, set smaller than its line, is of mathematics too */
-type Run = Omit<Glyph, 'lean'> & { at: Glyph[] }
-export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number }
+type Run = Glyph & { at: Glyph[] }
+export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
  *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
  *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose */
 export type Block = { lines: L[]; els: El[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
+
+/** the one box round these */
+export const round = (all: readonly Box[]) =>
+  all.reduce<Box>(
+    (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  )
+/** how far apart two boxes stand, across and up; under 0, how far one is in the other */
+export const between = (b: Box, c: Box) =>
+  [Math.max(c[0] - b[2], b[0] - c[2]), Math.max(c[1] - b[3], b[1] - c[3])] as const
+/** a box with a blank round it, `most` wide and on each side no more than half of what is free to the next of `others` */
+export function widened(b: Box, others: readonly Box[], most: number): Box {
+  const out = [most, most, most, most]
+  for (const c of others) {
+    const [h, v] = between(b, c)
+    if (Math.max(h, v) >= 2 * most) continue
+    const side = h > v ? (c[0] - b[2] === h ? 2 : 0) : c[1] - b[3] === v ? 3 : 1
+    out[side] = Math.min(out[side] as number, Math.max(0, h, v) / 2)
+  }
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = out
+  return [b[0] - x0, b[1] - y0, b[2] + x1, b[3] + y1]
+}
 
 const inked = (r: Run) => r.s.trim() !== ''
 /** the characters of the runs' ink */
@@ -66,7 +88,8 @@ function lineOf(all: Run[]): L {
     const parts = (math ? [r.s] : (r.s.match(/\p{L}[\p{L}\p{M}'’-]*|\d+([.,]\d+)*%?|./gu) ?? [])).map((s) => {
       const at = r.at.slice(end, end + s.length)
       end += s.length
-      return { ...r, s, math: math || SIGN.test(s), at, x0: at[0]?.x0 ?? r.x0, x1: at[at.length - 1]?.x1 ?? r.x1 }
+      const [x0, x1] = [at[0]?.x0 ?? r.x0, at[at.length - 1]?.x1 ?? r.x1]
+      return { ...r, s, math: math || SIGN.test(s), at, x0, x1, ink: round(at.map((g) => g.ink)) }
     })
     const last = all[i - 1]
     return last && (r.apart || r.x0 - last.x1 > 0.102 * last.size)
@@ -79,13 +102,16 @@ function lineOf(all: Run[]): L {
     const p = ink[i - 1]
     if (p && setBack(p, r)) p.math = r.math = true
   })
-  return { runs, x0: Math.min(...all.map((r) => r.x0)), x1: Math.max(...all.map((r) => r.x1)), base, size }
+  const [x0, x1] = [Math.min(...all.map((r) => r.x0)), Math.max(...all.map((r) => r.x1))]
+  return { runs, x0, x1, base, size, ink: round(all.map((r) => r.ink)) }
 }
 /** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
- *  upright text alone. A run goes on with the line before it while it stands within that line's height of the baseline of one
- *  of its runs (a line may begin with a large bracket, a sum or a root, set from its top) and no further right of its ink than
- *  a word's gap; nothing is sorted, so what the page keeps apart stays apart */
+ *  upright text alone. A run goes on with the line before it while its baseline is in the ink of one of that line's runs, or
+ *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), and it stands no further right than a
+ *  word's gap; nothing is sorted, so what the page keeps apart stays apart */
 function linesOf(glyphs: Glyph[]): L[] {
+  const stands = (p: Run, q: Run) =>
+    p.base > Math.min(q.base, q.ink[1]) - 0.05 * q.size && p.base < Math.max(q.base, q.ink[3]) + 0.05 * q.size
   const runs = cut(glyphs, (b, g) => {
     const p = b[b.length - 1] as Glyph
     const gap = (g.x0 - p.x1) / p.size
@@ -95,6 +121,7 @@ function linesOf(glyphs: Glyph[]): L[] {
     ...(b[0] as Glyph),
     s: b.map((g) => g.s).join(''),
     x1: (b[b.length - 1] as Glyph).x1,
+    ink: round(b.map((g) => g.ink)),
     at: b.flatMap((g) => (g.s.length > 1 ? Array<Glyph>(g.s.length).fill(g) : g)),
   }))
   // (a new line: a line's height off the baseline, a column's gap to the right, back to the left and under it, or back
@@ -104,7 +131,7 @@ function linesOf(glyphs: Glyph[]): L[] {
     const em = Math.max(top, r.size)
     const right = r.x0 - Math.max(...b.map((c) => c.x1))
     const under = right < -em && (b[0] as Run).base - r.base > 0.5 * em
-    const level = b.some((c) => Math.abs(r.base - c.base) <= 0.9 * em)
+    const level = b.some((c) => stands(c, r) || stands(r, c))
     return level && !under && right <= Math.max(1.4 * top, 9) && right >= -8 * r.size
   }).map(lineOf)
   // (a line printed again where it stands, a figure drawn twice for its weight: read once)
@@ -329,58 +356,18 @@ function kept(at: L, t: string, c: Ctx): boolean {
   )
 }
 
-/** how far a glyph's ink goes under its baseline and over it, near enough in any face: PDF.js tells no glyph's own height.
- *  Measured on 3.9 million glyphs of papers: a letter with no tail 0.02 of its size under and one with a tail 0.22, a bracket
- *  0.25; a small letter 0.46 over and a tall one 0.69, 0.05 more in the largest faces. A root hangs from its baseline */
-const under = (g: Glyph) =>
-  (/^[\p{Lu}\dabcdehiklmnorstuvwxz.∑\u2212=]$/u.test(g.s) && !/[QJ]/.test(g.s) ? 0.03 : 0.25) * g.size
-const over = (g: Glyph) =>
-  (g.s === '√' ? 0.05 : /^[acegm-su-z.,·=\u2212∗⋆◦∼α-γεη-κμνπ-τωχ]$/u.test(g.s) ? 0.55 : 0.72) * g.size
-/** the ink of a formula of line l, its runs from one to another: one box, by the places of its glyphs, from under its lowest to
- *  over its highest; to its sides a letter leans out of its own width, into the blank beside it. None where a glyph of another's
- *  stands in the box or one of its own out of it: they are set over one another, and no box is the formula's alone */
+/** the ink of a formula of line l, its runs from one to another: one box, a hair wider where there is room. None where
+ *  another's ink stands in it: they are set over one another, and no box is the formula's alone */
 function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | undefined {
-  const own = l.runs.slice(from, to + 1).flatMap((r) => r.at)
-  const x0 = Math.min(...own.map((g) => g.x0))
-  const x1 = Math.max(...own.map((g) => g.x1 + g.lean * over(g)))
-  // (a root, a sum or a large bracket is set from its top and hangs, as far under the line's middle as its top is over it)
-  const hangs = (g: Glyph) => g.size > 0.8 * l.size && g.base - l.base > 0.5 * l.size && !/^[\p{Ll}\d.,]/u.test(g.s)
-  const low = Math.min(...own.map((g) => (hangs(g) ? 2 * l.base + 0.5 * l.size - g.base : g.base - under(g))))
-  const high = Math.max(...own.map((g) => (hangs(g) ? g.base : g.base + over(g))))
-  // (a line's own glyphs lean over one another a little; another line's in the blank beside the formula is in its box)
-  const line = new Set(l.runs.flatMap((r) => r.at))
+  const own = l.runs.slice(from, to + 1).filter(inked)
+  const box = round(own.map((r) => r.ink))
+  const near = 0.12 * l.size
   const others = lines
-    .filter((m) => Math.abs(m.base - l.base) < 3 * l.size)
-    .flatMap((m) => m.runs.flatMap((r) => r.at))
-    .filter((g) => !own.includes(g))
-    .filter((g) => Math.min(g.x1, x1) - Math.max(g.x0, x0) > (line.has(g) ? 0.05 : -0.08) * l.size)
-  const above = (g: Glyph) => g.base > l.base + 0.5 * l.size
-  const roof = Math.min(...others.filter(above).map((g) => g.base - under(g)))
-  const below = others.filter((g) => !above(g))
-  const floor = Math.max(...below.map((g) => g.base + over(g)))
-  // (two that touch, by the most their signs may have, are parted in the middle)
-  if (
-    high - roof > 0.06 * l.size ||
-    floor - low > 0.06 * l.size ||
-    others.some((g) => above(g) && g.base < l.base + 0.85 * l.size)
-  )
-    return undefined
-  // (where there is room, a tail's under a letter, and a bar's or a hat's over it)
-  const tail = Math.min(...own.map((g) => (hangs(g) ? low - 0.12 * g.size : g.base - 0.28 * g.size)))
-  const tip = Math.max(high, ...own.map((g) => g.base + (hangs(g) ? 0.05 : 0.95) * g.size))
-  // (a bracket of the line below stands a little higher than its letters)
-  const top = Math.max(floor, ...below.filter((g) => /^[()[\]{}|/]$/.test(g.s)).map((g) => g.base + 0.75 * g.size))
-  const y0 = Math.max(tail, Math.min((top + low) / 2, top + 0.05 * l.size))
-  const y1 = Math.min(tip, Math.max((roof + high) / 2, roof - 0.05 * l.size))
-  const lean = (blank: number) => Math.max(0, Math.min(0.08 * l.size, blank / 2))
-  return [
-    page,
-    x0 - lean(x0 - (l.runs.slice(0, from).findLast(inked)?.x1 ?? 0)),
-    y0,
-    x1 + lean((l.runs.slice(to + 1).find(inked)?.x0 ?? Number.POSITIVE_INFINITY) - x1),
-    y1,
-    l.base,
-  ]
+    .filter((m) => Math.max(...between(box, m.ink)) < l.size)
+    .flatMap((m) => m.runs.filter((r) => inked(r) && !own.includes(r)).flatMap((r) => r.at.map((g) => g.ink)))
+  const most = 0.015 * l.size
+  if (others.some((o) => Math.max(...between(box, o)) < -most)) return undefined
+  return [page, ...widened(box, others, near), l.base]
 }
 
 /** a text's citations by name and year, both in brackets or the year alone, after its name: a bibliography has none */
