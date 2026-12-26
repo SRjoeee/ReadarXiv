@@ -17712,3 +17712,52 @@ checks: none at open, none at a crop's hover, one over a sweep of every citation
 origin). The file: the fixture's 2,940 bytes (three cites); over the dry run's 101 files 38 KB raw and 13.7 KB gzip on
 average, 152 KB and 50.7 KB at most. The tie: 144 ms over the 148 papers, 9 ms the largest. Not measured: the time from a
 layer to its file on our server, which the website's record states.
+
+### 18.132 The ink TeX painted for a piece, and a character no font bears out (the coordinator's ruling of 2026-12-27)
+
+**A word filled by a shading.** 2612.29408v1 writes its product's name in a gradient: the word's glyphs shown as a clip
+(`7 Tr`), a shading painted through them. The ink reader read glyphs no one sees and a ground of no one's, so the name had no
+ink, and the ten paragraphs that hold it stayed English, the abstract among them. A shading is now stated by what the file
+says it is painted into (`ink.ts` `glyphClip`): where the clip in force is made of glyphs shown since the last point of the
+compile's, its box is theirs and it is a box of its own kind (`GLYPH_FILL`, less its place among the page's shadings). A
+shading painted into no glyph is a ground, and what it is for the file does not say: it is no piece's ink, no evidence that a
+piece set any, and it stays where it is. An independent review laid grounds under, beside and round such a word nine ways
+(`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
+it.
+
+A piece's marks bracket a glyph set turned in the same way, and one test says what they may bracket (`doc.ts` `isPieceInk`: a
+path, an image, a glyph set turned, glyphs filled). 2608.10104v2's box over a subscript (p4) moves with its formula where it stood
+at its old place. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by nothing and
+given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
+
+**A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
+sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
+source: "∼∼" at 41 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
+Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
+
+**A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
+code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
+`read.ts` `noReadingOf` asks the glyph's own code, and it alone:
+
+- *borne out*: the font's entry for the code is the character, or its name is. Text, as before.
+- `other`: known to be no reading. The entry or the name says something else (`github`, `lessorsimilar`), a glyph's number was
+  read as a character (`g36`, a composite font with no map), or no Unicode stands for it. It is put out nowhere: the glyph is
+  kept as the page sets it, U+FFFD its character in an ink unit's source, which draws no symbol and says nothing in the copied text.
+- `unsaid`: no entry, and no name or one that is a producer's own number (`s46`, dvips's `a33`, matplotlib's `uni00000044`). The
+  character is the code itself, right in most such fonts and proven in none. In the text's flow the glyph is kept; in a figure
+  its text is read as before, or every chart matplotlib set in Times or Arial would go back to English.
+
+The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
+verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
+figures by it and reads no verdict.
+
+PDF.js gives two shows of one string one list of glyphs, and the reading wrote its codes into the list twice: a word shown
+again was then read of its own notes. It is told once now.
+
+**A reference in two colours.** `\cref{t,s}` with coloured links is runs of two colours, the spaces round "and" the links'.
+The rename (`breaker/tokens.ts` `renameRuns`) asked ` and ` whole of one run and gave the reference up. The spaces both words
+have at their ends stay where they stand, each its own run's.
+
+**What it moves.** Nothing here is read before TeX: the files the stored instrument is keyed by are the same byte for byte, and no paper
+compiles again. The box's build moves, so every stored prepare is made again at its paper's next open; the units keep their identities, and the
+translator is asked only for those whose text changed. `PIPELINE_VERSION`, today's engine's, says nothing of them.
