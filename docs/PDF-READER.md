@@ -1392,7 +1392,9 @@ two. The glance puts something to read there: the page the reader has in view, w
 the pane has drawn arXiv's page, is read off that page's own text, its blocks sent to the host's server (`Host.glance`; never a third party asked from the browser),
 laid by the reader's own typesetter and drawn over the page: every laid block's lines covered in white, the translations over
 the white, their formulas cut from the page's drawing. The white is one path under every translation (each block's own over the
-one before cut that one's last line), and is made wider than a line's band only as far as the line beside it that stays arXiv's.
+one before cut that one's last line), and is made wider than a line's band only as far as the line beside it that stays arXiv's. It goes up to the line's tallest
+letters: a heading in small capitals begins with one a quarter taller, whose top showed over the white (77 such headings of
+241 over 1,457 pages; none since, and no line that stays arXiv's is covered more).
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
 faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it

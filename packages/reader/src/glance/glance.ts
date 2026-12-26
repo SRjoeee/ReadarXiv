@@ -488,7 +488,8 @@ function draw(page: Page, of: Laid1, canvas: HTMLCanvasElement, vp: PageViewport
 
 /** what the translations of the blocks `of` keeps are drawn over: each line's band down to the next line's (the leading between
  *  two lines is the block's too: a script set off its line stands there) and each element's ink, a hair wider (page points, y
- *  up). A band is no wider where a line that stays the original's begins, over it or under it */
+ *  up), as high as the line's tallest letters (small capitals begin with one a quarter taller than the rest; a dropped capital
+ *  is not of them, its top is the line's). A band is no wider where a line that stays the original's begins, over it or under it */
 function coversOf({ blocks, lines }: Pick<Laid1, 'blocks' | 'lines'>, of: (ord: number) => boolean): R[] {
   const own = blocks.filter((_, i) => of(i))
   const gone = new Set(own.flatMap((b) => b.lines))
@@ -502,9 +503,17 @@ function coversOf({ blocks, lines }: Pick<Laid1, 'blocks' | 'lines'>, of: (ord: 
         l.base + 0.8 * l.size,
       ]
       const under = beside.filter((k) => k.base < l.base).map((k) => foot - k.base - 0.75 * k.size)
-      const over = beside.filter((k) => k.base > l.base).map((k) => k.base - 0.25 * k.size - head)
-      const wider = (room: number[]) => Math.max(0, Math.min(0.7, ...room))
-      return [l.x0 - 0.7, foot - wider(under), l.x1 + 0.7, head + wider(over)]
+      const above = beside.filter((k) => k.base > l.base)
+      const wider = (most: number, room: number[]) => Math.max(0, Math.min(most, ...room))
+      const over = wider(
+        0.7,
+        above.map((k) => k.base - 0.25 * k.size - head),
+      )
+      // (to the tallest letters' top: there its neighbour's scripts are in reach, so by each of its letters)
+      const tall = l.runs.filter((r) => r.size < 1.7 * l.size && Math.abs(r.base - l.base) < 0.1 * l.size)
+      const more = 0.7 + 0.8 * (Math.max(l.size, ...tall.map((r) => r.size)) - l.size)
+      const feet = above.flatMap((k) => k.runs.map((r) => r.base - 0.25 * r.size - head))
+      return [l.x0 - 0.7, foot - wider(0.7, under), l.x1 + 0.7, head + Math.max(over, wider(more, feet))]
     }),
     ...b.els.flatMap(([, e]) => e.ink.map((i): R => [i[1] - 0.7, i[2] - 0.7, i[3] + 0.7, i[4] + 0.7])),
   ])

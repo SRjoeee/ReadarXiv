@@ -15,7 +15,7 @@ import { READER_CSS as SHEET } from '../src/styles.ts'
  *  file's page is another unit); or, where the test says, a name alone (no unit); `inverted`: with an element whose ink is a
  *  box turned inside out (its right edge left of its left one); `second`: a second block under it; `lacks`: what of
  *  the page's drawing was not there to read its letters' places off; `beside`: the baselines (of 10 pt) of lines of the page
- *  that are of no block, as wide as its block */
+ *  that are of no block, as wide as its block; `sizes`: the sizes its line's letters are set at, a heading in small capitals */
 const read = vi.hoisted(() => ({
   name: false,
   inverted: false,
@@ -23,6 +23,8 @@ const read = vi.hoisted(() => ({
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
   beside: [] as number[],
+  scripts: [] as { size: number; base: number }[],
+  sizes: [] as number[],
   of: [] as string[],
 }))
 vi.mock('../src/glance/read.ts', () => ({
@@ -38,7 +40,7 @@ vi.mock('../src/glance/read.ts', () => ({
                 content: [{ t: 'text', s: 'A line of the page.' }],
               },
             }),
-        lines: [{ runs: [], x0: 72, x1: 300, base: 700, size: 10 }],
+        lines: [{ runs: read.sizes.map((size) => ({ size, base: 700 })), x0: 72, x1: 300, base: 700, size: 10 }],
         of: read.of,
         els: read.inverted ? [['e1', { kind: 'other', ink: [[1, 200, 640, 100, 650, 645]] }]] : [],
       },
@@ -54,7 +56,13 @@ vi.mock('../src/glance/read.ts', () => ({
         : []),
     ],
     lacks: read.lacks,
-    lines: read.beside.map((base) => ({ runs: [], x0: 72, x1: 300, base, size: 10 })),
+    lines: read.beside.map((base) => ({
+      runs: [{ size: 10, base }, ...read.scripts],
+      x0: 72,
+      x1: 300,
+      base,
+      size: 10,
+    })),
   }),
   partOf: (page: number) => ({ page }),
 }))
@@ -203,6 +211,7 @@ beforeEach(() => {
   read.name = read.inverted = read.second = false
   read.lacks = undefined
   read.beside = []
+  read.sizes = []
   read.unit = 'u'
   FILE.getPage.mockClear()
   fades = []
@@ -274,6 +283,31 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(await cover(710.8, 689.6)).toEqual([83.7, 94.9])
     // (closer than their letters are tall: its own are covered whole)
     expect(await cover(708, 692)).toEqual([84, 94.6])
+  })
+
+  it('covers a line to the top of its tallest letters, a heading’s in small capitals; no further than a line over it that stays the original’s, nor for a letter that hangs over two lines', async () => {
+    /** how far over its baseline the block's line is covered, its letters set at `sizes` */
+    const over = async (sizes: number[], ...beside: number[]) => {
+      read.sizes = sizes
+      read.beside = beside
+      const p = pane()
+      glance(deps(p))
+      p.show(1, 'left')
+      await settled()
+      const d = p.over(1)[0]?.querySelector('path')?.getAttribute('d') ?? ''
+      return Math.round((92 - Number((d.match(/-?[\d.]+/g) ?? [])[1])) * 100) / 100
+    }
+    expect(await over([10, 10])).toBe(8.7)
+    expect(await over([12.5, 10])).toBe(10.7)
+    // (the line over it, its descenders 9 over the baseline: as far as they go, and the band of its own size whole)
+    expect(await over([12.5, 10], 711.5)).toBe(9)
+    expect(await over([12.5, 10], 710)).toBe(8)
+    // (and as far as its subscript goes, which hangs lower)
+    read.scripts = [{ size: 6, base: 711.1 }]
+    expect(await over([12.5, 10], 714)).toBe(9.6)
+    read.scripts = []
+    // (a dropped capital, its top the line's own)
+    expect(await over([30, 10])).toBe(8.7)
   })
 
   it('is not drawn over a page turned, nor over a canvas of no pixels, and its check reads nothing of either: drawn whole, in its one fade, once the page’s pixels are there', async () => {
