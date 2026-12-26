@@ -2194,8 +2194,24 @@ describe('the record of a page’s glance (note)', () => {
       of: (n: number) => steps.filter((x) => x.startsWith(`p${n}.`)),
     }
   }
+  it('begins a page again that was let go as it was begun, its list gone with it: it has its glance once it is drawn and has stayed again', async () => {
+    const p = pane()
+    const r = record()
+    p.view(1)
+    glance(deps(p, { note: r.note }))
+    // (the reader's jump: the page is begun and gone far in one task, and is read after)
+    read.lacks = 'list'
+    p.show(1, 'left')
+    p.gone(1)
+    await settled()
+    expect(r.steps).toEqual(['p1.px.view', 'p1.read.nolist'])
+    read.lacks = undefined
+    p.show(1, 'left')
+    await settled()
+    expect(p.over(1)).toHaveLength(1)
+  })
   it.each(['list', 'face'] as const)(
-    'tells of a page read without the places of its letters what was not there, before what was read of it: %s',
+    'tells of a page read without the places of its letters what was not there: %s',
     async (lacks) => {
       const p = pane()
       const r = record()
@@ -2204,7 +2220,7 @@ describe('the record of a page’s glance (note)', () => {
       glance(deps(p, { note: r.note }))
       p.show(1, 'left')
       await settled()
-      expect(r.steps.slice(0, 3)).toEqual(['p1.px.view', `p1.read.no${lacks}`, 'p1.read.b1.u1'])
+      expect(r.steps.slice(0, 2)).toEqual(['p1.px.view', `p1.read.no${lacks}`])
     },
   )
   const refusal = (status: number, afterMs: number | null) =>

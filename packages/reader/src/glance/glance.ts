@@ -415,6 +415,8 @@ async function layPage(
 ): Promise<Laid1 | null> {
   const { blocks, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
   if (lacks) note(`read.no${lacks}`)
+  // (the page went as it was begun, and its list with it: no page with nothing to draw, but one to be begun again once drawn)
+  if (lacks === 'list') throw LET_GO
   if (!blocks.length) {
     note('read.none')
     return null
