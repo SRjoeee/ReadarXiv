@@ -16,7 +16,7 @@ import { drawing } from './drawing.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
- *  first; `formula`: with an element, whose ink this is; `second`: a second block under it, its letters in `colour`; `lacks`: what of the page's
+ *  first; `formula`: with an element, whose ink this is; `first`: the colour of its letters; `second`: a second block under it, its letters in `colour`; `lacks`: what of the page's
  *  drawing was not there to read its letters' places off; `beside`: the baselines of lines of the page that are of no block.
  *  Every line as wide as another, of 10 pt, its ink 2.2 under its baseline and 6.9 over it */
 const read = vi.hoisted(() => ({
@@ -24,6 +24,7 @@ const read = vi.hoisted(() => ({
   more: [] as number[],
   formula: undefined as number[] | undefined,
   second: false,
+  first: '#000000',
   colour: '#000000',
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
@@ -48,7 +49,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
                 content: [{ t: 'text', s: 'A line of the page.' }],
               },
             }),
-        lines: [700, ...read.more].map((base) => line(base)),
+        lines: [700, ...read.more].map((base) => line(base, read.first)),
         of: read.of,
         els: read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : [],
       },
@@ -69,7 +70,11 @@ vi.mock('../src/glance/read.ts', async (real) => ({
       lines: [...blocks.flatMap((b) => b.lines), ...read.beside.map((base) => line(base))],
     }
   },
-  partOf: (page: number, blocks: { lines: { base: number }[] }[]) => ({ page, base: blocks[0]?.lines[0]?.base }),
+  partOf: (page: number, blocks: { lines: ReturnType<typeof line>[] }[]) => ({
+    page,
+    base: blocks[0]?.lines[0]?.base,
+    flows: blocks.map((b) => [{ style: { fill: Number.parseInt(b.lines[0]?.runs[0]?.fill.slice(1) ?? '0', 16) } }]),
+  }),
 }))
 
 const lay: Lay = (part) =>
@@ -294,7 +299,7 @@ beforeEach(() => {
   sees = drawing()
   Object.assign(ground, { bands: [], wait: false, fails: false, painted: [], begun: [], ended: [], on: [] })
   read.name = read.second = false
-  read.colour = '#000000'
+  read.first = read.colour = '#000000'
   read.formula = undefined
   read.lacks = undefined
   read.beside = []
@@ -484,7 +489,7 @@ describe('a page’s glance, its slot’s cover', () => {
       // (its cover under every translation, as the first's)
       const at = [...el.children].map((x) => x.tagName.toLowerCase())
       expect(at).toEqual(['canvas', 'canvas', 'svg', 'canvas', 'svg', 'canvas'])
-      expect(sees.at(el.children[1] as HTMLCanvasElement, 200, 780)).toEqual(WHITE)
+      expect(sees.at(el.children[0] as HTMLCanvasElement, 200, 780)).toEqual(WHITE)
       expect([fades.length - was, steps.at(-1)]).toEqual([3, 'p1.ground'])
     })
 
@@ -512,6 +517,50 @@ describe('a page’s glance, its slot’s cover', () => {
         expect([steps.at(-1), ground.on.map((c) => c.width)]).toEqual(['p1.noground', [0]])
       },
     )
+
+    it('is waited for by every text of a page that white shows none of: the page is told read once they stand on it, and once', async () => {
+      read.first = read.colour = '#ffffff'
+      ground.wait = true
+      const told = vi.fn()
+      const { p, el, steps } = await shown({ told })
+      expect([p.over(1), el.childNodes.length, told.mock.calls, steps.at(-1)]).toEqual([[el], 0, [], 'p1.laid.m2.x0'])
+      ground.painted[0]?.()
+      await settled()
+      expect([el.textContent, told.mock.calls]).toEqual(['textesuite', [[1]]])
+      // (gone far and back: its reader has had it)
+      p.gone(1)
+      p.show(1, 'left')
+      ground.painted[1]?.()
+      await settled()
+      expect([p.over(1)[0]?.textContent, told.mock.calls.length]).toEqual(['textesuite', 1])
+    })
+
+    it('leaves such a page the original’s, and never told read, where it cannot be painted, or not before the page is gone', async () => {
+      read.first = read.colour = '#ffffff'
+      ground.wait = ground.fails = true
+      const told = vi.fn()
+      const { p, el, steps } = await shown({ told })
+      ground.painted[0]?.()
+      await settled()
+      expect([el.childNodes.length, told.mock.calls, steps.at(-1)]).toEqual([0, [], 'p1.noground'])
+      // (drawn once out of its reader's sight, on the page now; what is told of is the drawing that stands, not one before it)
+      ground.fails = false
+      const second = { told: vi.fn(), p: pane() }
+      second.p.view(2, 1)
+      await shown({ told: second.told }, second.p)
+      ground.painted[1]?.()
+      await settled()
+      expect([second.p.over(1)[0]?.textContent, second.told.mock.calls]).toEqual(['textesuite', []])
+      second.p.gone(1)
+      second.p.view(1)
+      second.p.show(1, 'left')
+      await settled()
+      expect([second.p.over(1).length, second.told.mock.calls]).toEqual([1, []])
+      ground.painted[2]?.()
+      await settled()
+      expect(second.told.mock.calls).toEqual([[1]])
+      expect(p.over(1)).toEqual([el])
+    })
 
     it('is the drawing’s own: given up where its cover goes before it is painted, whatever took the cover off, and emptied; none is begun but at a drawing', async () => {
       const takes: [string, (x: { p: ReturnType<typeof pane>; end: () => void }) => void][] = [

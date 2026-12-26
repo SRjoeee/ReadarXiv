@@ -61,6 +61,7 @@ const START = {
   mode: 0,
   alpha: 1,
   fill: '#000000',
+  shown: [-Infinity, -Infinity, Infinity, Infinity] as Box,
 }
 
 const inks = new WeakMap<object, Map<string, Box | null>>()
@@ -80,10 +81,10 @@ function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | nul
   let [left, bottom, right, top] = [0, 0, 0, 0]
   const own = face.charProcOperatorList?.get(key)
   const says = [ops.setCharWidth, ops.setCharWidthAndBounds]
-  // (a picture of a blank may state a box, or draw a path of no points)
+  // (a picture that draws nothing may state a box, or draw a path of no points: a blank's, or a letter's of a text laid over a
+  // figure whose words are drawn as lines, for a reader to select)
   const marks = (fn: number, i: number) => (fn === ops.constructPath ? own.argsArray[i][2] : !says.includes(fn))
-  const blank = !g.unicode.trim() && !own?.fnArray.some(marks)
-  if (face.isType3Font ? !own || blank : !g.isInFont && !face.missingFile) {
+  if (face.isType3Font ? !own?.fnArray.some(marks) : !g.isInFont && !face.missingFile) {
     // (nothing is drawn)
   } else if (face.isType3Font) {
     const box: number[] = own.fnArray[0] === ops.setCharWidthAndBounds ? own.argsArray[0].slice(2) : face.bbox
@@ -107,8 +108,7 @@ function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | nul
 
 /** the text a glyph stands for: a ligature's letters, a unit's sign the letter it is (micro, ohm); one with ink and no
  *  character (TeX's large bars, angles and braces, at a tab's code or a return's) a private sign */
-const told = (s: string, ink: Box | null) =>
-  s.trim() ? (/[\u00b5\u2126\ufb00-\ufb06]/.test(s) ? s.normalize('NFKC') : s) : ink ? '\ue000' : ''
+const told = (s: string) => (!s.trim() ? '\ue000' : /[\u00b5\u2126\ufb00-\ufb06]/.test(s) ? s.normalize('NFKC') : s)
 
 /** the most of a page that is walked, its list's steps that move text and its glyphs together: 10 ms of the main thread at a
  *  quarter of its speed. Four of 1,302 pages of papers have more (figures of 40,000 marks and up, each with its transform) */
@@ -156,6 +156,7 @@ export async function bareOf(
   signal.addEventListener('abort', () => task.cancel())
   try {
     await task.promise
+    signal.throwIfAborted()
     use(canvas)
   } finally {
     canvas.width = 0
@@ -170,8 +171,9 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
  *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints in its fill for a reader to see, as a
- *  translation is painted (modes 0 and 2, the second a face made bold by its own outline; not wholly transparent): one stroked
- *  alone, set aside to clip by, or drawn by nothing over a picture of it is none, and stays in the page as it is. A turned, a
+ *  translation is painted (modes 0 and 2, the second a face made bold by its own outline; not wholly transparent), and in the box
+ *  of the form it is of (`within`): one stroked alone, set aside to clip by, drawn by nothing over a picture of it, or cut off
+ *  with the rest of a figure is none, and stays in the page as it is. A turned, a
  *  mirrored or a vertical one is left out, and what comes after the WALKED steps. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet) */
 export function glyphsOf(
@@ -212,6 +214,20 @@ export function glyphsOf(
     // (a face of pictures, set at a size of one or less, states its size in its box alone)
     s.tall = face.isType3Font && size <= 1 ? Math.abs((face.bbox[3] - face.bbox[1]) * face.fontMatrix[3]) || 1 : 1
   }
+  /** a form shows what is in its box alone, and in the box of the form it stands in: a figure cut from a larger one holds all of
+   *  that one's words still, and no reader sees them. PDF.js states the box with the form, or with the group it is */
+  const within = (m: Matrix | null, box: Box | null) => {
+    if (!box) return
+    const [x0, y0, x1, y1] = box
+    const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(by(s.at, m ?? ONE), [x1 - x0, 0, 0, y1 - y0, x0, y0])
+    const [left, low, right, high] = s.shown
+    s.shown = [
+      Math.max(left, e + Math.min(0, a) + Math.min(0, c)),
+      Math.max(low, f + Math.min(0, b) + Math.min(0, d)),
+      Math.min(right, e + Math.max(0, a) + Math.max(0, c)),
+      Math.min(high, f + Math.max(0, b) + Math.max(0, d)),
+    ]
+  }
   const bar = ([x0, y0, x1, y1]: Box, i: number) => {
     const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = s.at
     if (!b && !c) bars.set(i, [a * x0 + e, Math.min(d * y0, d * y1) + f, a * x1 + e, Math.max(d * y0, d * y1) + f])
@@ -220,8 +236,14 @@ export function glyphsOf(
     [ops.save]: save,
     [ops.restore]: restore,
     [ops.transform]: (m: Matrix) => (s.at = by(s.at, m)),
-    [ops.paintFormXObjectBegin]: ([m]: [Matrix | null]) => {
+    [ops.beginGroup]: ([{ matrix, bbox }]: [{ matrix: Matrix | null; bbox: Box | null }]) => {
       save()
+      within(matrix, bbox)
+    },
+    [ops.endGroup]: restore,
+    [ops.paintFormXObjectBegin]: ([m, box]: [Matrix | null, Box | null]) => {
+      save()
+      within(m, box)
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
@@ -260,26 +282,27 @@ export function glyphsOf(
         else {
           const x = s.x + g.width * s.em * s.wide
           const ink = upright && faces ? inkOf(s.of, g, ops) : null
-          const said = upright ? told(g.unicode, ink) : ''
-          const inked = said !== ''
+          // (a slanted page's ink goes to the right with its height)
+          const [x0, y0, x1, y1] = ink ?? [0, 0, 0, 0]
+          const [low, high] = [y0 * d * s.size, y1 * d * s.size]
+          const [across, lean] = [a * s.size * s.wide, c / d]
+          const box: Box = [
+            a * s.x + at + x0 * across + Math.min(lean * low, lean * high),
+            base + low,
+            a * s.x + at + x1 * across + Math.max(lean * low, lean * high),
+            base + high,
+          ]
+          const [left, bottom, right, top] = s.shown
+          const inked = !!ink && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
           if (inked) {
             texts.add(i)
-            // (a slanted page's ink goes to the right with its height)
-            const [x0, y0, x1, y1] = ink ?? [0, 0, 0, 0]
-            const [low, high] = [y0 * d * s.size, y1 * d * s.size]
-            const [across, lean] = [a * s.size * s.wide, c / d]
             out.push({
-              s: said,
+              s: told(g.unicode),
               x0: a * s.x + at,
               x1: a * x + at,
               base,
               size: d * s.size * s.tall,
-              ink: [
-                a * s.x + at + x0 * across + Math.min(lean * low, lean * high),
-                base + low,
-                a * s.x + at + x1 * across + Math.max(lean * low, lean * high),
-                base + high,
-              ],
+              ink: box,
               apart,
               fill: s.fill,
               ...s.face,

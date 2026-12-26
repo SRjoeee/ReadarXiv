@@ -1413,7 +1413,9 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
   own drawing seconds long, had it after 2.1 and 5.2 s. Where it cannot be painted the covers stay white.
 - **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
   a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
-  there, and comes on it in the glance's own fade; without a ground it stays arXiv's. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
+  there, and comes on it in the glance's own fade; without a ground it stays arXiv's. The reader is told of a translation as a line of one
+  hangs on the page, at once or on its ground: on a page all of light text whose ground failed, an empty layer was told as one, and a paper
+  refused after it kept a right pane with no translation in it. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
   any text (1.4.3). 124 of 22,696 blocks, on 55 of 1,609 pages.
 - **It asks the worker for nothing.** The list is asked for by the flags of the one that is held; by others PDF.js makes a new
   list, its pictures decoded again (30 of 30 pages in two panes, before). The steps left out are known by their places in the list,
@@ -1427,15 +1429,21 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
   formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
 
 A translation takes its original's colour, the one most of its words have. A block that mixes white letters with others stays
-arXiv's: the white ones stand on a dark mark of their own, a number's disc. Known: a rule of the page that crosses a cover shows under the
+arXiv's: the white ones stand on a dark mark of their own, a number's disc. So does a white block that holds a formula, a citation or an
+icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
+or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an
-underline stays where its word was; the outline of letters a page draws both as text and as paths stays (one page).
+underline stays where its word was.
 Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
 
 **A letter is one the page paints in its fill, for a reader to see** (`glyphs.ts` `glyphsOf`): that is how a translation is painted. A text
 stroked alone, set aside to clip by, or wholly transparent (the text under a scan's picture) is not read, and stays where it is in the page painted
 without its text. Of 1,609 pages 8 have any; 17 have text filled and stroked, all in one colour, a face made bold, and it is read.
+It has ink, and ink in the box of its figure: a figure cut from a larger one still holds all of that one's words, which no reader sees and
+which were translated over the text beside it (13 pages of 7 papers), and a figure whose words are drawn as lines may have letters
+that draw nothing over them, for a reader to select (one page). The box is the form's or the group's, and that of each it stands in.
+A path that clips (`W n`) hides no letter more on any of the 1,609 pages, and is not followed.
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
 faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it
@@ -1653,7 +1661,7 @@ reader today: no host is built with it on.
   where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
   `ask.away` / `ask.stopped` / `ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
-  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (first drawn, or not: the page turned, or the drawing failed, for want of a canvas above all);
+  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.

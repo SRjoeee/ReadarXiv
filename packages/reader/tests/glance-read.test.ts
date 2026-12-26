@@ -988,7 +988,9 @@ describe('a block on a colour', () => {
 
   it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {
     const said = async (...fills: string[]) =>
-      (await read(fills.map((fill, i) => coloured(PROSE, 72, 600 - 12 * i, fill)))).blocks.map(legible)
+      (await read(fills.map((fill, i) => coloured(PROSE, 72, 600 - 12 * i, fill)))).members.map((m) =>
+        legible(m.style.fill),
+      )
     const all = (fill: string) => said(fill, fill, fill, fill, fill)
     // (21, 4.0 and 3.03 to 1; 2.96, 1.28 and 1)
     for (const fill of ['#000000', '#ff0000', '#949494']) expect([fill, await all(fill)]).toEqual([fill, [true]])
@@ -1001,6 +1003,21 @@ describe('a block on a colour', () => {
     const disc = (fill: string) => [coloured('2', 62, 600, fill), ...para(PROSE, 600)]
     expect((await read(disc('#000000'))).blocks).toHaveLength(1)
     expect((await read(disc('#ffffff'))).blocks).toEqual([])
+  })
+
+  it('stays the original’s where it is white and holds a formula, as on the final page: cut from the page, a white one shows on no ground; a white text with none is translated, and one of any other colour with one', async () => {
+    /** the elements of each block: a paragraph in one colour, a letter of its first line in this face */
+    const set = async (fill: string, face: string) => {
+      const x: Item = ['x', 162, 600, 10, face, undefined, undefined, 0, fill]
+      const rest: Item = [' as given, and write no more of it here.', 167, 600, 10, 'CMR10', 295, undefined, 0, fill]
+      const under = para(PROSE, 588).map(([said, at, base]) => coloured(said, at, base, fill))
+      const { blocks } = await read([coloured('We take the value ', 72, 600, fill), x, rest, ...under])
+      return blocks.map((b) => b.els.length)
+    }
+    expect(await set('#ffffff', 'CMR10')).toEqual([0])
+    expect(await set('#ffffff', 'CMMI10')).toEqual([])
+    expect(await set('#ffe099', 'CMMI10')).toEqual([1])
+    expect(await set('#000000', 'CMMI10')).toEqual([1])
   })
 })
 

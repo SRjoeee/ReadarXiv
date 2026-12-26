@@ -25,7 +25,7 @@ beforeAll(() => {
 /** a PDF of one page of these drawing commands: its face /F, a Type 3 face /T whose letter `a` is 600 of its thousand wide
  *  and whose two blanks, 200 wide, are drawn by nothing (one states a box, one a path of no points), nor is its `d`,
  *  a Type 3 face /U whose space has its y down, and a form /X, `form` in a space of twice the page's size */
-const paper = (content: string, form = '') =>
+const paper = (content: string, form = '', of = '/BBox [0 0 600 800]') =>
   pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -35,13 +35,17 @@ const paper = (content: string, form = '') =>
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 100 /Widths [600 200 200 200] /Encoding << /Differences [97 /a /space /nbspace /d] >> /CharProcs << /a 7 0 R /space 9 0 R /nbspace 10 0 R /d 9 0 R >> /Resources << >> >>',
     { dict: '', data: '600 0 0 0 500 500 d1 0 0 500 500 re f' },
     {
-      dict: '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Matrix [2 0 0 2 10 20] /Resources << /Font << /F 5 0 R >> >>',
+      dict: `/Type /XObject /Subtype /Form ${of} /Matrix [2 0 0 2 10 20] /Resources << /Font << /F 5 0 R >> /XObject << /X 13 0 R >> >>`,
       data: form,
     },
     { dict: '', data: '200 0 0 0 200 500 d1' },
     { dict: '', data: '200 0 0 0 0 0 d1 f' },
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 -1000 1000 0] /FontMatrix [.001 0 0 -.001 0 0] /FirstChar 97 /LastChar 97 /Widths [600] /Encoding << /Differences [97 /a] >> /CharProcs << /a 12 0 R >> /Resources << >> >>',
     { dict: '', data: '600 0 0 -500 500 0 d1 0 -500 500 500 re f' },
+    {
+      dict: '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /Font << /F 5 0 R >> >>',
+      data: 'BT /F 10 Tf 40 50 Td (abc) Tj ET',
+    },
   ])
 
 /** a canvas's context that draws nothing */
@@ -62,16 +66,16 @@ const blank = () => {
 }
 const open: { destroy(): Promise<void> }[] = []
 afterAll(() => Promise.all(open.map((t) => t.destroy())))
-const pageOf = async (content: string, form?: string) => {
-  const task = getDocument({ data: paper(content, form), verbosity: 0 })
+const pageOf = async (content: string, form?: string, of?: string) => {
+  const task = getDocument({ data: paper(content, form, of), verbosity: 0 })
   open.push(task)
   return (await task.promise).getPage(1)
 }
 const draw = (page: Awaited<ReturnType<typeof pageOf>>, scale = 1) =>
   page.render({ canvas: null, canvasContext: blank(), viewport: page.getViewport({ scale }) })
 /** the glyphs of a page of these commands once it is drawn: each its letter, its two ends, its baseline and its size */
-const glyphs = async (content: string, form?: string) => {
-  const page = await pageOf(content, form)
+const glyphs = async (content: string, form?: string, of?: string) => {
+  const page = await pageOf(content, form, of)
   await draw(page).promise
   const all = told(page)
   if (typeof all === 'string') throw new Error(`no ${all}`)
@@ -162,8 +166,8 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect((await boxes('/X Do', 'BT /F 10 Tf 40 50 Td (a) Tj ET')).ink).toEqual([[89, 116, 99, 134]])
   })
 
-  it('have the box a glyph drawn as a picture states (Type 3); one that draws nothing is a blank where it stands for one, a letter whose ink the page draws beside it else', async () => {
-    expect((await boxes('BT /T 10 Tf 100 700 Td (d) Tj ET')).ink).toEqual([[100, 700, 102, 705]])
+  it('have the box a glyph drawn as a picture states (Type 3); one that draws nothing is none, whatever letter it says: a text to select, laid over words drawn as lines', async () => {
+    expect((await boxes('BT /T 10 Tf 100 700 Td (d) Tj ET')).ink).toEqual([])
     expect((await boxes('BT /T 10 Tf 100 700 Td (a) Tj ET')).ink).toEqual([[100, 700, 105, 705]])
     expect((await boxes('BT /U 10 Tf 100 700 Td (a) Tj ET')).ink).toEqual([[100, 700, 105, 705]])
     expect(await glyphs('BT /U 1 Tf 10 0 0 10 100 700 Tm (a) Tj ET')).toEqual([['a', 100, 106, 700, 10]])
@@ -197,6 +201,23 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     // (filled and stroked too, 2: a face made bold by its own outline)
     expect(modes).toEqual([1, 0, 1, 0, 0, 0, 0, 0])
     expect(await Promise.all(['/None gs', '/Half gs', '/None gs /Half gs'].map(said))).toEqual([0, 1, 1])
+  })
+
+  it('are those of a form that stand in its box and in the box of the form it is in, a group or not: what a figure is cut from is in the file still, and nobody sees it', async () => {
+    // (three letters from 40 to 55 at the baseline 50 of the form, and the page's own after it)
+    const said = async (of: string, form = 'BT /F 10 Tf 40 50 Td (abc) Tj ET') =>
+      (await glyphs('/X Do BT /F 10 Tf 500 700 Td (d) Tj ET', form, of)).map((g) => g[0]).join('')
+    const group = '/Group << /S /Transparency >>'
+    for (const as of ['', group, `${group.slice(0, -2)} /I true /K true >>`]) {
+      expect(await said(`${as} /BBox [0 0 600 800]`)).toBe('abcd')
+      expect(await said(`${as} /BBox [0 0 44.5 800]`)).toBe('ad')
+      expect(await said(`${as} /BBox [44.5 0 49.5 800]`)).toBe('bd')
+      expect(await said(`${as} /BBox [0 60 600 800]`)).toBe('d')
+      // (a form of its own in it, whose box holds them all)
+      expect(await said(`${as} /BBox [44.5 0 49.5 800]`, '/X Do')).toBe('bd')
+    }
+    // (cut where a letter stands: the part that is left is seen)
+    expect(await said('/BBox [0 52 42 800]')).toBe('ad')
   })
 
   it('come with the rules dvips draws, each a picture of one dot stretched', async () => {
