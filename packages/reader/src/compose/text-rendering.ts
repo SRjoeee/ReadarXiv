@@ -131,9 +131,11 @@ export function probeWords(host: Element, words: readonly ProbeWord[]): LayerTex
 
 /**
  * The overlay's text rendering, decided once a reader: the fixed probe (PROBE_TEXT at PROBE_SIZES) laid out under both renderings
- * in the faces' probe face, loaded first (probeWords), and written on the reader's root: the attribute for `auto`, none for
- * `precise` or where the probe tells nothing (no probe face to be had: a system face would tell nothing). Nothing is written
- * once `alive` says the reader is gone. It never throws: the composer awaits it before its first overlay
+ * in the faces' probe face, loaded first (probeWords), and written on the reader's root: the attribute for `auto`, nothing for
+ * `precise` or where the probe tells nothing (no probe face to be had: a system face would tell nothing). What stands there it
+ * never takes off: the browser's answer does not change while a reader is open, and the reader takes it off as it closes (one
+ * closed whose probe ends late took the next reader's off the same root). Nothing is written once `alive` says the reader is
+ * gone. It never throws: the composer awaits it before its first overlay
  */
 export async function decideOnce(
   root: HTMLElement,
@@ -153,15 +155,13 @@ export async function decideOnce(
   } catch {
     answer = null
   }
-  if (!alive()) return answer
-  if (answer === 'auto') root.setAttribute(ATTRIBUTE, 'auto')
-  else root.removeAttribute(ATTRIBUTE)
+  if (answer === 'auto' && alive()) root.setAttribute(ATTRIBUTE, 'auto')
   return answer
 }
 
 const decided = new WeakMap<object, Promise<LayerText | null>>()
-/** decideOnce, once for all who draw in the same faces (in a build with the glance): the glance asks it first and the layer has
- *  its answer, so that no translation on a page is restyled under its reader. Its word stands on the root until the reader closes */
+/** decideOnce, once for all who draw in the same faces (in a build with the glance): the glance asks it first, and draws without
+ *  waiting for it; the layer waits, and has the same answer. Its word stands on the root until the reader closes */
 export function decidedFor(root: HTMLElement, faces: Pick<Faces, 'classOf' | 'probeFace'>): Promise<LayerText | null> {
   const made = decided.get(faces) ?? decideOnce(root, faces)
   decided.set(faces, made)

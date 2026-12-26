@@ -8,6 +8,7 @@ import type { PaperDoc as Doc } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL } from '../src/chrome/model.ts'
 import { heldOf } from '../src/chrome/status.ts'
+import { ATTRIBUTE, decidedFor, renderingOf } from '../src/compose/text-rendering.ts'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
 import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
@@ -23,6 +24,7 @@ const { seen } = vi.hoisted(() => ({
         told(n: number): void
         ask(units: readonly object[], page: number, signal: AbortSignal): Promise<readonly object[]>
         lang(): string
+        served: { faces: object }
         note?(step: string): void
       }
       disposed: number
@@ -176,11 +178,11 @@ afterEach(async () => {
 })
 /** what the host's glance was asked, each ask as it came */
 const asks: [units: readonly object[], o: object][] = []
-/** a reader of the paper being prepared (or of the document given), its original open; `glance` whether its host gives one */
-async function opened(glance = true, doc: Doc = COLD) {
+/** a reader of the paper being prepared (or of the document given) on `root`, its original open; `glance` whether its host
+ *  gives one */
+async function opened(glance = true, doc: Doc = COLD, root = document.createElement('div')) {
   const s = server()
   told = s
-  const root = document.createElement('div')
   document.body.append(root)
   const r = openReader(root, {
     host: {
@@ -237,6 +239,31 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     drawn()
     await pass()
     expect(seen.glances).toHaveLength(1)
+  })
+
+  it('keeps its word of how its text is drawn when the probe of a reader closed before it, on the same root, ends after', async () => {
+    const root = document.createElement('div')
+    const r = await opened(true, COLD, root)
+    drawn()
+    await pass()
+    let end = () => {}
+    const late = new Promise<null>((f) => {
+      end = () => f(null)
+    })
+    // (its probe's face still on its way, and none to be had once the reader has let its faces go: served.ts)
+    const old = decidedFor(root, { classOf: () => 'c', ...seen.glances[0]?.deps.served.faces, probeFace: () => late })
+    r.close()
+    await pass()
+    await opened(true, COLD, root)
+    root.setAttribute(ATTRIBUTE, 'auto')
+    expect(root.childElementCount).toBeGreaterThan(0)
+    end()
+    expect(await old).toBeNull()
+    expect(renderingOf(root)).toBe('auto')
+    // (it goes as the reader it is of closes)
+    reader?.close()
+    await pass()
+    expect(root.hasAttribute(ATTRIBUTE)).toBe(false)
   })
 
   it.each([
