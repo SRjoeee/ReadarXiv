@@ -1417,7 +1417,8 @@ none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it bef
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
 "Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
 across a fraction's levels), with a glyph of its own out of its box or another's in it, stays the original's: half a formula
-translated with the words reads as another formula. A block is a paragraph of the page's (2026-12-26): a line begins another
+translated with the words reads as another formula. One the page breaks at a line's end is whole in its two halves, each cut from its
+own line, where the paragraph's next line begins with the other half (149 blocks over 1,457 pages, English before). A block is a paragraph of the page's (2026-12-26): a line begins another
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
 word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
 marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph

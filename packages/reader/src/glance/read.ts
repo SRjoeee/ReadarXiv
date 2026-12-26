@@ -356,7 +356,8 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | 
     .filter((g) => Math.min(g.x1, x1) - Math.max(g.x0, x0) > (line.has(g) ? 0.05 : -0.08) * l.size)
   const above = (g: Glyph) => g.base > l.base + 0.5 * l.size
   const roof = Math.min(...others.filter(above).map((g) => g.base - under(g)))
-  const floor = Math.max(...others.filter((g) => !above(g)).map((g) => g.base + over(g)))
+  const below = others.filter((g) => !above(g))
+  const floor = Math.max(...below.map((g) => g.base + over(g)))
   // (two that touch, by the most their signs may have, are parted in the middle)
   if (
     high - roof > 0.06 * l.size ||
@@ -367,7 +368,9 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | 
   // (where there is room, a tail's under a letter, and a bar's or a hat's over it)
   const tail = Math.min(...own.map((g) => (hangs(g) ? low - 0.12 * g.size : g.base - 0.28 * g.size)))
   const tip = Math.max(high, ...own.map((g) => g.base + (hangs(g) ? 0.05 : 0.95) * g.size))
-  const y0 = Math.max(tail, Math.min((floor + low) / 2, floor + 0.05 * l.size))
+  // (a bracket of the line below stands a little higher than its letters)
+  const top = Math.max(floor, ...below.filter((g) => /^[()[\]{}|/]$/.test(g.s)).map((g) => g.base + 0.75 * g.size))
+  const y0 = Math.max(tail, Math.min((top + low) / 2, top + 0.05 * l.size))
   const y1 = Math.min(tip, Math.max((roof + high) / 2, roof - 0.05 * l.size))
   const lean = (blank: number) => Math.max(0, Math.min(0.08 * l.size, blank / 2))
   return [
@@ -436,6 +439,9 @@ export function blocksOfPage(
     const els: El[] = []
     let s = ''
     let boxed = true
+    // (the formulas' sources, the two halves of one the page breaks at a line's end as one; the line one ended last)
+    const srcs: string[] = []
+    let ended = Number.NaN
     b.forEach((l, li) => {
       // (a formula that has taken one before it, or a part of one, for its bracket's pair, stands for both)
       const at = new Map<number, number>()
@@ -461,6 +467,9 @@ export function blocksOfPage(
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
         els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])
+        const goesOn = ended === li - 1 && !l.runs.slice(0, i).some(inked)
+        srcs.push(goesOn ? `${srcs.pop()} ${src}` : src)
+        if (!l.runs.slice(last + 1).some(inked)) ended = li
         i = last
       }
       if (li < b.length - 1) s = /\p{L}[-‐]$/u.test(s) ? s.slice(0, -1) : `${s} `
@@ -469,7 +478,7 @@ export function blocksOfPage(
     if (
       !boxed ||
       letters(words) < (heading ? 3 : 12) ||
-      els.some(([, el]) => !whole(el.copy ?? '')) ||
+      !srcs.every(whole) ||
       b.some((l) => lines.some((m) => levels(l, m)))
     )
       continue

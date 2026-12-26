@@ -432,6 +432,43 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case ', ['x', MATH], ' = 3 of what was given.'))).toEqual(['x = 3'])
     })
 
+    it('is whole in its two halves where the page breaks it at a line’s end, each cut from its own line; not with a line between them, nor before a word, nor in the next paragraph', async () => {
+      /** a line under the first, its formula first or none, as wide as the paragraph */
+      const next = (base: number, src: string, text: string): Item[] => [
+        ...(src ? [[src, 72, base, 10, MATH] as Item] : []),
+        [text, 72 + src.length * 5, base, 10, ROMAN, 390 - src.length * 5],
+      ]
+      const first: Item[] = [
+        ['We take here, as it is given to us, the value of the first of them ', 72, 600, 10, ROMAN, 375],
+        ['x =', 447, 600, 10, MATH],
+      ]
+      const rest = (top: number) => para(PROSE, top).slice(0, 2)
+      const broken = await unitOf(
+        [...first, ...next(588, 'y+z', ' and write no more of it, since it is not ours.')],
+        rest(576),
+      )
+      expect(formulas(broken)).toEqual(['x =', 'y+z'])
+      expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600], [588]])
+      const apart = [
+        ...next(588, '', 'and write no more of it here, since it is not'),
+        ...next(576, 'y+z', ' nor ours to give.'),
+      ]
+      expect(await unitOf([...first, ...apart], rest(564))).toBeUndefined()
+      expect(
+        await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576)),
+      ).toBeUndefined()
+      // (a paragraph that ends with a sign, the next set in from its edge and begun with a formula)
+      const [y, more] = next(588, 'y+z', ' and write no more of it, since it is not ours.') as [Item, Item]
+      y[1] += 15
+      more[1] += 15
+      expect(
+        await unitOf(
+          [...next(612, '', 'We take the first of them as it is given to us, and'), ...first, y, more],
+          rest(576),
+        ),
+      ).toBeUndefined()
+    })
+
     it('holds the number after its comma, a blank between them or not, and the number after a sign a symbol font says by no character; a word after the comma is the sentence’s', async () => {
       const interval = blockOf('It is bounded to [', ['−', MATH], '1', [',', MATH], ' 1] as it is given to us.')
       expect(formulas(await interval)).toEqual(['−1, 1'])
@@ -629,6 +666,8 @@ describe('a block’s unit', () => {
       expect((await near(11.5, 'page'))?.[2]).toBeCloseTo(600 + 11.5 - 2.5 - 0.5)
       expect((await near(-10, 'noun'))?.[0]).toBeCloseTo(597.2)
       expect((await near(-10, 'hill'))?.[0]).toBeCloseTo(600 - 10 + 7.2 + 0.5)
+      // (a bracket stands a little higher than a letter)
+      expect((await near(-10, '[18]'))?.[0]).toBeCloseTo(600 - 10 + 7.5 + 0.5)
     })
 
     it('stays the original’s where a sign of another line stands in it, or one over the line right above it', async () => {
