@@ -18399,6 +18399,150 @@ await check(
   },
 )
 
+// ---------------------------------------------------------------- the glance (docs/PDF-READER.md §8.2): a cold open's pages before the layer's
+/** what a reader sees of the right pane's pages, in the page: `went`, what stands on each page in view, frame by
+ *  frame where it changes, a glance's text (G), else a final page's (F), else neither (O) */
+const glanceWatch = () => {
+  const now = () => {
+    const pane = document.querySelector('#right')
+    const box = pane?.getBoundingClientRect()
+    if (!box?.width) return {}
+    const text = (svg) => !!svg.querySelector('text')
+    return Object.fromEntries(
+      [...pane.querySelectorAll('.axt-slot')].flatMap((p) => {
+        const r = p.getBoundingClientRect()
+        if (Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) < 40) return []
+        const glance = [...p.querySelectorAll('[data-axt-glance] svg')].some(text)
+        const final = [...p.querySelectorAll('.axt-over > svg')].some(text)
+        return [[p.dataset.pageNumber, glance ? 'G' : final ? 'F' : 'O']]
+      }),
+    )
+  }
+  window.__glance = { went: {} }
+  const tick = () => {
+    for (const [n, x] of Object.entries(now())) {
+      window.__glance.went[n] ??= []
+      if (window.__glance.went[n].at(-1) !== x) window.__glance.went[n].push(x)
+    }
+    requestAnimationFrame(tick)
+  }
+  tick()
+}
+for (const [where, page0, phone] of [
+  ['a desktop window, side by side', { viewport: { width: 1280, height: 900 } }, false],
+  ["an upright phone's, the original until its reader asks for the translation", PHONE, true],
+])
+  await check(
+    `glance: a cold open in ${where}: page 1's before the layer and page 2's as the wheel turns to it, each asked once; both pages' final ones take their place with no step back to arXiv's, and none comes again over a final page as its reader looks at the original and returns (s7-long, our own stand-in faces, the host's translations its own; order and content alone, no time)`,
+    async () => {
+      const seg = indexOf['s7-long'].seg
+      const cold = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
+      modes[seg] = cold
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ ...page0, path: 'chrome.html' })
+        const seen = () =>
+          page.evaluate(() => ({
+            went: window.__glance.went,
+            asks: window.__c.asks,
+          }))
+        const display = () => page.evaluate(() => window.__c.reader.state().view.display)
+        const press = async (what) => {
+          const name = await page.evaluate((k) => window.__c.words('en')[k], what)
+          await page.locator(`.seg.display [role="radio"][aria-label="${name}"]`)[phone ? 'tap' : 'click']()
+          await waitFor(page, (k) => window.__c.reader.state().view.display === k, what)
+        }
+        const shows = (n, x) =>
+          waitFor(page, ([p, want]) => window.__glance.went[p]?.at(-1) === want, [n, x]).catch(async () => {
+            throw new Error(`page ${n} not ${x}: ${JSON.stringify(await seen())}`)
+          })
+        /** the right pane turned by the wheel until page `n`'s top is at its own */
+        const turnTo = async (n) => {
+          const off = () =>
+            page.evaluate((k) => {
+              const pane = document.querySelector('#right')
+              const box = pane.getBoundingClientRect()
+              const { top } = pane.querySelector(`.axt-slot[data-page-number="${k}"]`).getBoundingClientRect()
+              return { by: top - box.top, x: box.left + box.width / 2, y: box.top + box.height / 2 }
+            }, n)
+          const { by, x, y } = await off()
+          await page.mouse.move(x, y)
+          await page.mouse.wheel(0, by)
+          const until = Date.now() + 15_000
+          while (Math.abs((await off()).by) > 2) {
+            assert(Date.now() < until, `the wheel left page ${n} at ${(await off()).by}`)
+            await page.waitForTimeout(50)
+          }
+        }
+        /** pages 1 and 2 asked once each, and no page twice */
+        const once = (asks) => {
+          const each = [1, 2].map((n) => asks.filter((x) => x === n).length)
+          assert(each.every((k) => k === 1) && new Set(asks).size === asks.length, `not each page once: ${asks}`)
+        }
+        // (the translation's pane out of the original's display as the website's sheet takes it out, web/src/v2/reader.css: at no
+        // width, its slots still near, so that arXiv's pages take their final pages' place there)
+        await page.addStyleTag({
+          content:
+            ':root body[data-axt-pdf-mode="original"] .pane[data-side="right"] { display: block; position: absolute; inset-block: 0; inline-size: 0; visibility: hidden }',
+        })
+        await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+        await page.evaluate(glanceWatch)
+        const back = phone ? 'translation' : 'bilingual'
+        if (phone) {
+          // (a page drawn and a while on it: the original held there, nothing asked)
+          await waitFor(page, () => {
+            const probe = window.__c.reader?.probe() ?? {}
+            return probe['at.leftDrawn'] !== undefined || probe['at.rightDrawn'] !== undefined
+          })
+          await page.waitForTimeout(1500)
+          const [at, { asks }] = [await display(), await seen()]
+          assert(at === 'original' && !asks.length, `untouched: ${JSON.stringify({ at, asks })}`)
+          await press(back)
+        }
+        await shows(1, 'G')
+        await turnTo(2)
+        await shows(2, 'G')
+        cold.prepareMs = 0
+        await shows(2, 'F')
+        await turnTo(1)
+        await shows(1, 'F')
+        await turnTo(2)
+        await shows(2, 'F')
+        const first = await seen()
+        once(first.asks)
+        assert(
+          [1, 2].every((n) => /^O?GF$/.test(first.went[n].join(''))),
+          `a step back: ${JSON.stringify(first.went)}`,
+        )
+        await press('original')
+        // (until arXiv's page has taken the final one's place in the slot out of sight: it stands there at the return, until the
+        // final page is drawn anew)
+        await waitFor(
+          page,
+          () => !document.querySelector('#right .axt-slot[data-page-number="2"] .axt-slot-view .axt-over > svg'),
+        )
+        await page.evaluate(() => {
+          window.__glance.went = {}
+        })
+        await press(back)
+        await shows(2, 'F')
+        await page.waitForTimeout(500)
+        const { went, asks } = await seen()
+        assert(went[2]?.at(-1) === 'F', `page 2 not final at the return: ${JSON.stringify(went)}`)
+        assert(!Object.values(went).flat().includes('G'), `a glance over a page read: ${JSON.stringify(went)}`)
+        once(asks)
+        assert(asks.length === first.asks.length, `asked after the layer: ${asks}`)
+        const other = errors.filter((e) => !/status of 404/.test(e))
+        await context.close()
+        assert(!other.length, other.join('; '))
+        return { asks, went: first.went, back: went }
+      } finally {
+        delete modes[seg]
+        standIn = null
+      }
+    },
+  )
+
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)
 

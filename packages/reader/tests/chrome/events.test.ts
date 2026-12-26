@@ -260,3 +260,21 @@ describe('the way back', () => {
     expect(reduce(INITIAL, { type: 'back', on: false })).toBe(INITIAL)
   })
 })
+
+describe('the visit’s glance', () => {
+  it('is told as the reader’s state has it, once a change, and folded into the chrome’s: one fact, a translation to read on the right', () => {
+    const on = { ...base, view: { ...base.view, glance: true } }
+    expect(eventsOf(base, on)).toContainEqual({ type: 'glance', on: true })
+    expect(eventsOf(on, { ...on }).filter((e) => e.type === 'glance')).toEqual([])
+    expect(eventsOf(on, base)).toContainEqual({ type: 'glance', on: false })
+    // (a first state with none says nothing, the chrome's having none)
+    expect(eventsOf(null, base).filter((e) => e.type === 'glance')).toEqual([])
+    expect(eventsOf(null, on)).toContainEqual({ type: 'glance', on: true })
+    expect(INITIAL.glance).toBeFalsy()
+    expect(reduce(INITIAL, { type: 'glance', on: true }).glance).toBe(true)
+    expect(reduce(INITIAL, { type: 'glance', on: false })).toBe(INITIAL)
+    const stands = reduce(INITIAL, { type: 'glance', on: true })
+    expect(reduce(stands, { type: 'glance', on: true })).toBe(stands)
+    expect(reduce(stands, { type: 'glance', on: false }).glance).toBe(false)
+  })
+})

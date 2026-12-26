@@ -158,3 +158,12 @@ export async function decideOnce(
   else root.removeAttribute(ATTRIBUTE)
   return answer
 }
+
+const decided = new WeakMap<object, Promise<LayerText | null>>()
+/** decideOnce, once for all who draw in the same faces (in a build with the glance): the glance asks it first and the layer has
+ *  its answer, so that no translation on a page is restyled under its reader. Its word stands on the root until the reader closes */
+export function decidedFor(root: HTMLElement, faces: Pick<Faces, 'classOf' | 'probeFace'>): Promise<LayerText | null> {
+  const made = decided.get(faces) ?? decideOnce(root, faces)
+  decided.set(faces, made)
+  return made
+}

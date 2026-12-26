@@ -3,7 +3,7 @@
 // host over the fixtures (our copy of the original, our server's rows, preferences in memory) and the parts each check gives:
 // a host's own controls in the slots, its words, its rule for the narrow window. Driven by the checks through `window.__c`.
 // Its sheet (chrome.css) is the page's link.
-import type { Part } from '@readarxiv/format'
+import type { Part, Unit } from '@readarxiv/format'
 import { ChevronLeft, CircleAlert, Clock, FileText, Info, Share } from 'lucide'
 import { Icon, LOCALES, setLocale, trackModality } from '@readarxiv/ui'
 import {
@@ -67,6 +67,8 @@ interface Options {
   /** a host's reader of a cited arXiv paper (`Host.paperAddress`), the website's way: `/abs/<id>` on its own origin (none: no
    *  reader, a cited paper's title goes to arXiv's abstract page) */
   paperAddress?: boolean
+  /** a host that gives the glance (`Host.glance`), and says each unit back as its translation; the pages it is asked for: `asks` */
+  glance?: boolean
 }
 
 /** a host's target languages, each by its own name */
@@ -148,6 +150,8 @@ const c = {
   /** what the host's own controls were pressed for, and the preferences' writes the reader asked of the host */
   clicked: [] as string[],
   writes: [] as Partial<Prefs>[],
+  /** the pages the host's glance was asked for, in order */
+  asks: [] as number[],
   /** the catalogue's words of `ui`, as the checks find the chrome's controls by them */
   words: (ui: UiLanguage) => ({
     contents: LOCALES[ui].R.contents,
@@ -191,6 +195,20 @@ const c = {
         },
         watch: () => () => {},
       },
+      ...(o.glance
+        ? {
+            glance: async (units: readonly Unit[], x: { page: number }) => {
+              c.asks.push(x.page)
+              await new Promise((f) => setTimeout(f, 100))
+              return units.map((u) => ({
+                id: u.id,
+                ok: true as const,
+                content: u.content as never,
+                by: 'stand-in',
+              }))
+            },
+          }
+        : {}),
       ...(o.paperAddress ? { paperAddress: (id: string) => `${location.origin}/abs/${id}` } : {}),
     }
     const engine = {

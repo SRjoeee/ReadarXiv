@@ -32,6 +32,7 @@ import type { Highlight } from './compose/highlight.ts'
 import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
+import { GLANCE } from './glance/built.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
 import { type Kit, loadKit, type PdfBuild } from './pdfjs/kit.ts'
@@ -127,6 +128,17 @@ export interface Host {
     target: string,
     o: { signal: AbortSignal; context?: PaperContext },
   ): AsyncIterable<Result>
+  /** the glance's translations (prototype, glance/glance.ts): a cold open's pages in view, their blocks of arXiv's text as units,
+   *  translated by the host's server, never a third party asked from the browser. A refusal is thrown as the glance's
+   *  `GlanceRefusal` (glance/glance.ts): when its like may be asked again and what it refuses, the server's own statement,
+   *  which the reader acts on; any other throw is the network's. None: no glance: its own chunk is never
+   *  asked and no translation is asked for it (what the main chunk gained for it runs and changes nothing drawn; the chunks
+   *  it shares with the layer are asked when the layer asks them). A host's build without the glance (glance/built.ts
+   *  `GLANCE`) has nothing of it, whatever is given here */
+  glance?(
+    units: readonly Unit[],
+    o: { paper: string; page: number; target: string; signal: AbortSignal },
+  ): Promise<readonly Result[]>
   /** the page's history, the reader's jumps' to add to (session/window-history.ts `windowHistory`: PDF-READER §11.9 "The way
    *  back"); none: the jumps are the reader's alone (the capsule and a scroll back go back, the browser's Back does not) */
   history?: HostHistory
@@ -221,6 +233,13 @@ export interface ReaderState {
     outline: readonly OutlineEntry[]
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
+    /** a page of the visit's glance has been before the reader in this opening of the original (glance/glance.ts), and that
+     *  word is not taken back yet (the original no longer open, another language asked): a translation was there to read on
+     *  the right before any page was laid. No word of the page in view now, which may have no glance (far from the
+     *  page drawn, or its final page in place), nor of how much of a page is translated. A live reader's word: nothing is
+     *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
+     *  it is so; absent where it gives none */
+    glance?: boolean
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -272,6 +291,11 @@ const PAPER = /^((?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))(?:v(\d+))
 const BAND_VARS = ['--axt-hl-color', '--axt-hl-mix'] as const
 /** how long a new reading place stands before its units are asked first (a scroll's pages passed over ask nothing) */
 const NEAR_MS = 150
+/** how long a page stays in view before its glance is begun (glance/glance.ts `stayMs`; the visit's first page at the
+ *  reader's is begun at once): long enough that a page scrolled past asks nothing, short beside the answer's own time */
+const GLANCE_STAY_MS = 300
+/** what the build gives glance/built.ts's `GLANCE`, read here at the glance's import alone (`glanceSoon`) */
+declare const __AXT_GLANCE__: boolean | undefined
 /** the probe's crops cut for a detail canvas: how many, and the last one's page, ms, pixels and its sources' pixels (§11.8) */
 const detailProbe = (c: Composer | null): Record<string, number> => ({
   'detail.cuts': c?.details().length ?? 0,
@@ -341,6 +365,31 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
+/** one thing and those who hold it (the served faces, `servedHeld`): made at the first hold, kept while anyone holds it, let go
+ *  when the last holder does and not before, made anew at a hold after that. `end`: what lets the thing go, called once for each
+ *  one made. Used where GLANCE is; here and in no file of its own, which a build without the glance would name among its files */
+export function keeper<T>(end: (it: T) => void) {
+  let now: { it: T; holders: number } | null = null
+  return {
+    /** the thing held (made by `make` where no one holds it), and this holder's letting go of it (once) */
+    hold(make: () => T): { it: T; letGo(): void } {
+      now ??= { it: make(), holders: 0 }
+      const mine = now
+      mine.holders++
+      let holding = true
+      return {
+        it: mine.it,
+        letGo() {
+          if (!holding) return
+          holding = false
+          if (--mine.holders) return
+          now = null
+          end(mine.it)
+        },
+      }
+    },
+  }
+}
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
  *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
 function originCounts(list: readonly ProvenSource[]): Record<string, number | string | null> {
@@ -484,8 +533,27 @@ export function openReader(
     composer: Composer | null = null,
     highlight: Highlight | null = null,
     previews: import('./preview/previews.ts').Previews | null = null
-  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the code */
+  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the
+   *  code. Held by whoever shows text in them, the glance from its start until it is taken off and the layer's code while it
+   *  is loaded (`servedHeld`): they leave the document, and their classes with them, when the last of the two lets go
+   *  and not before. A glance still read keeps its faces when the layer's code is let go under it (the layer refused), and the
+   *  code loaded again finds them as they were */
   let served: import('./compose/served.ts').Served | null = null
+  const servedHeld = keeper<import('./compose/served.ts').Served>((s) => {
+    s.faces.dispose()
+    if (served === s) served = null
+  })
+  const narrowNow = () => documentReads > 0
+  const lostNow = () => {
+    if (facesLost) return
+    facesLost = true
+    tellSoon()
+  }
+  const holdServed = (S: typeof import('./compose/served.ts')) => {
+    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost: lostNow, narrow: narrowNow }))
+    served = h.it
+    return h
+  }
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
@@ -504,6 +572,78 @@ export function openReader(
     documentReads += d
     if (documentReads === 0) waves?.widen?.()
   })
+  /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
+   *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
+   *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
+   *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
+   *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, its hold
+   *  of the faces with it, and nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
+  let glancing = false
+  let glanceTarget: string | null = null
+  let glance: { run(on: boolean): void; setClasses(): void; dispose(): void } | null = null
+  let glanceHold: { letGo(): void } | null = null
+  let glanceRuns = false
+  /** the one word of whether the glance goes on: the document in the foreground, the translation shown, no layer in */
+  const glanceMay = (s: State) => s.visible && translationShown(s) && !s.doc?.layer
+  const glanceGoes = (on: boolean) => {
+    // (kept for the glance's coming where its code is not in yet)
+    glanceRuns = on
+    glance?.run(on)
+  }
+  function glanceSoon(s: State) {
+    // (GLANCE once more, as the build gives it: the bundler takes in a file's imports before it knows another file's constant,
+    // and the glance's chunk, asked below, is to be no part of a build without it)
+    if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
+    const ask = host.glance
+    if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
+      glanceTarget = null
+      glance?.dispose()
+      glanceHold?.letGo()
+      rt.input({ i: 'panes.glanced', on: false })
+    }
+    // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
+    // document is in and the original's first page drawn)
+    if (ask && s.doc?.layer) mark('glance.layer')
+    const k = kit
+    if (glancing || !ask || !panes || !k || !s.doc || s.doc.layer || !s.panes.drawn) return
+    const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay(s) ? '' : 'hidden'
+    if (why) return mark(`glance.none.${why}`)
+    glancing = true
+    const target = targetOf(s)
+    glanceTarget = target
+    mark('glance.begun')
+    void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
+      .then(([G, S, T]) => {
+        if (closed || !panes || glanceTarget !== target) return
+        mark('glance.code')
+        const h = holdServed(S)
+        glanceHold = h
+        const sv = h.it
+        const p = panes
+        T.warmTypeset(sv, target)
+        glance = G.glance({
+          root,
+          stack: p.right,
+          doc: () => p.doc,
+          ops: k.lib.OPS,
+          served: sv,
+          lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
+          lang: () => target,
+          classes: () => rt.state.prefs.value.classes,
+          stayMs: GLANCE_STAY_MS,
+          ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
+          told: (n) => {
+            // (nothing told of a glance since taken off)
+            if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: true })
+            mark(`glance${n}`)
+          },
+          // (the visit's record of each page's glance: the probe's moments `at.glance.p<n>.<step>`, glance.ts)
+          note: (step) => mark(`glance.${step}`),
+        })
+        glance.run(glanceRuns)
+      })
+      .catch(() => {})
+  }
   /** the scale the panes last told (their `scale` event), null before the first */
   let scaleShown: number | null = null
   // (no kit, or no panes: the reader cannot start, and `ready` comes with none. The kit's refusal is taken by this `then`, and a
@@ -561,6 +701,8 @@ export function openReader(
     })
     // (the rows made here, the reading place)
     panes.on('page', () => nearSoon())
+    // (the page the reader is at may be another: the glance judges anew)
+    if (GLANCE) panes.on('page', ({ side }) => side === 'right' && glance?.run(glanceRuns))
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
       if (spendFrame || jumps.depth <= 0) return
@@ -1071,6 +1213,7 @@ export function openReader(
       // three round trips in a row before composedOpen)
       mark('codeAsked')
       let faces: import('./compose/faces.ts').Faces | null = null
+      let hold: { letGo(): void } | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
       typesetCode?.catch(() => {})
@@ -1090,8 +1233,9 @@ export function openReader(
             tellSoon()
           }
           if (S) {
-            served = S.createServed({ fetch: host.fetch, root, lost, narrow })
-            faces = served.faces
+            if (GLANCE) hold = holdServed(S)
+            else served = S.createServed({ fetch: host.fetch, root, lost, narrow })
+            faces = (served as import('./compose/served.ts').Served).faces
             warmSoon(rt.state)
             warmFirst()
           } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
@@ -1164,12 +1308,14 @@ export function openReader(
         previews = null
         composer?.dispose()
         highlight?.dispose()
-        // (the faces out of the document with the code that added them: faces.ts's promise)
-        faces?.dispose()
+        // (the faces out of the document with the code that added them, faces.ts's promise; the served ones with the last
+        // that holds them, a glance still read before the code: servedHeld)
+        if (GLANCE && hold) hold.letGo()
+        else faces?.dispose()
         composer = null
         highlight = null
         faces = null
-        served = null
+        if (!GLANCE) served = null
         typesetCode = null
         warmed = ''
       }
@@ -1501,6 +1647,7 @@ export function openReader(
   }
   const onState = (s: State) => {
     warmSoon(s)
+    if (GLANCE) glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
     if (s.layer.s === 'ready' && s.layer.head && wanted(s).length) contentsFor(s.layer.head, wanted(s))
@@ -1557,8 +1704,14 @@ export function openReader(
       composer?.setShown(displayOf(s) !== 'original')
       // (what to translate, shown or hidden in place; the highlight's switch; no layer for the paper: every page the original's)
       composer?.setClasses(s.prefs.value.classes)
+      if (GLANCE) glance?.setClasses()
       highlight?.setOn(s.prefs.value.highlight.on)
       panes?.noLayer(s.layer.s === 'refused')
+      // (the glance stopped at once, and on again once the panes have their pages back at the reader's place, two frames after
+      // a display's change, panes.ts `relayout`)
+      if (GLANCE && !glanceMay(s)) glanceGoes(false)
+      else if (GLANCE && !glanceRuns)
+        clock.frame(() => clock.frame(() => !glanceRuns && glanceMay(rt.state) && glanceGoes(true)))
     })
     paintBand(s.prefs.value)
     tellSoon()
@@ -1691,6 +1844,8 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
+        // (a fact of a host that gives a glance alone: no key of the view where it gives none)
+        ...(GLANCE && host.glance ? { glance: !!s.panes.glanced } : {}),
       },
       reconnecting: wait.reconnecting,
       network: wait.network,
@@ -1825,6 +1980,10 @@ export function openReader(
     close() {
       if (closed) return
       closed = true
+      if (GLANCE) {
+        glance?.dispose()
+        glanceHold?.letGo()
+      }
       unstate()
       reads.abort()
       unwatch()
@@ -1846,6 +2005,7 @@ export function openReader(
         for (const [el, kept] of had) for (const c of [...el.children]) if (!kept.has(c)) c.remove()
         root.classList.remove('axt-reader')
         for (const a of ['data-axt-pdf-mode', 'data-axt-narrow', 'data-axt-swapped']) root.removeAttribute(a)
+        if (GLANCE) root.removeAttribute('data-axt-layer-text')
         for (const k of BAND_VARS) root.style.removeProperty(k)
       })
       listeners.clear()

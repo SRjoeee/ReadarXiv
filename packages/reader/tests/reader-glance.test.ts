@@ -1,0 +1,731 @@
+// The visit's glance as the reader wires it (reader.ts `glanceSoon`; the glance itself: glance.test.ts, its slot's cover:
+// stack.test.ts): begun once the pane has drawn a page of a paper still being prepared, told to the host as one fact (the
+// view's `glance`: a translation to read stands on the right before any page of the layer), and taken off by the reader alone,
+// where the target changes or the reader closes; out of sight whatever puts it there (the reader looks at the original, a rule
+// holds it, before a page of the glance is drawn or after), it asks nothing, and it goes on as it is seen again. PDF.js, the panes, the original's source, the
+// glance's module and what it is given stood in for.
+import type { PaperDoc as Doc } from '@readarxiv/format'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { INITIAL } from '../src/chrome/model.ts'
+import { heldOf } from '../src/chrome/status.ts'
+import { DEFAULTS } from '../src/prefs.ts'
+import type { Reader } from '../src/reader.ts'
+import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
+
+/** each glance the reader made (what it was given, its disposes), and the panes' listeners; each source of the original's
+ *  own word that it is refused, and what an opening of the original waits for (none: opened at once) */
+const { seen } = vi.hoisted(() => ({
+  seen: {
+    refused: [] as ((e: { kind: string }) => void)[],
+    gate: null as Promise<void> | null,
+    glances: [] as {
+      deps: {
+        told(n: number): void
+        ask(units: readonly object[], page: number, signal: AbortSignal): Promise<readonly object[]>
+        lang(): string
+        note?(step: string): void
+      }
+      disposed: number
+      /** whether it goes on, by the reader's word, and how often it was told to anew */
+      on: boolean
+      starts: number
+      /** each word of it, told again as it is or not */
+      words: boolean[]
+      /** how often it was told that the settings may be others */
+      settings: number
+    }[],
+    on: [] as [string, (e: object) => void][],
+    /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
+    order: [] as string[],
+  },
+}))
+vi.mock('../src/pdfjs/kit.ts', async (real) => ({
+  ...(await real<object>()),
+  loadKit: () =>
+    Promise.resolve({
+      sheet: '',
+      lib: {},
+      options: (role: string) => ({ role }),
+      release: () => {},
+      retire: () => {},
+      opened: () => {},
+      destroy: () => {},
+      workers: 0,
+    }),
+}))
+vi.mock('../src/bytes/ranged.ts', async (real) => ({
+  ...(await real<object>()),
+  openRanged: () => ({
+    promise: (seen.gate ?? Promise.resolve()).then(() => ({
+      numPages: 2,
+      getMetadata: async () => null,
+      getOutline: async () => null,
+      getDestination: async () => null,
+    })),
+    opened: true,
+    onProgress: null,
+    destroy: async () => {},
+  }),
+}))
+vi.mock('../src/bytes/proven.ts', async (real) => ({
+  ...(await real<object>()),
+  provenSource: (o: { refused(e: { kind: string }): void }) => {
+    seen.refused.push(o.refused)
+    return {
+      read: () => new Promise<Uint8Array>(() => {}),
+      bound: { total: 3233, etag: null },
+      refusal: null,
+      abort() {},
+      prove: async () => true,
+      digested: { chunks: 0, proven: 0 },
+      counts: { asks: 0, bytes: 0, retries: 0 },
+      proven: { origins: {} },
+      whole: () => new Promise<Uint8Array>(() => {}),
+    }
+  },
+}))
+// (the panes and each side's stack: every call answered, the listeners kept for the test to tell)
+vi.mock('../src/panes/panes.ts', async (real) => {
+  const stub = (top: boolean): object =>
+    new Proxy(
+      {},
+      {
+        get: (_, name) => {
+          if (name === 'then') return undefined
+          if (name === 'on')
+            return (k: string, f: (e: object) => void) => {
+              if (top) seen.on.push([k, f])
+              return () => {}
+            }
+          if (name === 'reading') return () => null
+          if (name === 'containerOf') return () => document.createElement('div')
+          if (name === 'near') return () => false
+          if (name === 'pages') return 0
+          if (name === 'setDisplay')
+            return (d: string) => {
+              if (seen.order.at(-1) === d) return
+              seen.order.push(d)
+              // (the panes put their pages back at the reader's place two frames after, panes.ts `relayout`)
+              requestAnimationFrame(() => requestAnimationFrame(() => seen.order.push(`${d} at its place`)))
+            }
+          if (name === 'left' || name === 'right') return stub(false)
+          return () => true
+        },
+      },
+    )
+  return { ...(await real<object>()), createPanes: () => stub(true) }
+})
+vi.mock('../src/glance/glance.ts', () => ({
+  glance: (deps: (typeof seen.glances)[number]['deps']) => {
+    const mine = { deps, disposed: 0, on: false, starts: 0, words: [] as boolean[], settings: 0 }
+    seen.glances.push(mine)
+    return {
+      run: (on: boolean) => {
+        mine.words.push(on)
+        if (on === mine.on) return
+        mine.on = on
+        mine.starts += Number(on)
+        seen.order.push(on ? 'on' : 'off')
+      },
+      setClasses: () => void mine.settings++,
+      dispose: () => void mine.disposed++,
+    }
+  },
+}))
+vi.mock('../src/compose/served.ts', () => ({ createServed: () => ({ faces: { dispose: () => {} } }) }))
+vi.mock('../src/compose/typeset.ts', () => ({ warmTypeset: () => [], typesetLay: () => new Promise(() => {}) }))
+const { openReader } = await import('../src/reader.ts')
+
+/** our server stood in for: the follow's stream, each document a frame the test writes; anything else never answered */
+function server() {
+  const streams: ReadableStreamDefaultController<Uint8Array>[] = []
+  return {
+    fetch: async (url: string): Promise<Response> =>
+      url.startsWith('/api/v2/papers/')
+        ? new Response(new ReadableStream<Uint8Array>({ start: (c) => void streams.push(c) }), {
+            headers: { 'content-type': 'text/event-stream' },
+          })
+        : new Promise(() => {}),
+    tell: (d: Doc) => streams.at(-1)?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`)),
+  }
+}
+/** the paper being prepared: no layer yet */
+const COLD = paperDoc({ prepare: prepareOf({ state: 'running', stage: 'compiling' }) })
+
+let reader: Reader | null = null
+/** the server of the reader last opened: a test tells it the paper's next document */
+let told: ReturnType<typeof server> | null = null
+async function pass(ms = 0) {
+  await vi.advanceTimersByTimeAsync(ms)
+  for (let i = 0; i < 200; i++) {
+    await vi.advanceTimersByTimeAsync(0)
+    await new Promise<void>((r) => setImmediate(r))
+  }
+}
+beforeEach(() => {
+  seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = 0
+  seen.gate = null
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+})
+afterEach(async () => {
+  reader?.close()
+  reader = null
+  await pass()
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
+/** what the host's glance was asked, each ask as it came */
+const asks: [units: readonly object[], o: object][] = []
+/** a reader of the paper being prepared (or of the document given), its original open; `glance` whether its host gives one */
+async function opened(glance = true, doc: Doc = COLD) {
+  const s = server()
+  told = s
+  const root = document.createElement('div')
+  document.body.append(root)
+  const r = openReader(root, {
+    host: {
+      fetch: s.fetch,
+      original: (ref) => `https://arxiv.org/pdf/${ref}`,
+      origins: () => [{ name: 'one', url: 'https://one.test/pdf/2600.00001v1' }],
+      unproven: async () => 'same',
+      prefs: {
+        read: async () => ({ ...DEFAULTS, display: 'bilingual', target: 'de' }),
+        write: async () => {},
+        watch: () => () => {},
+      },
+      ...(glance
+        ? {
+            glance: async (units: readonly object[], o: object) => {
+              asks.push([units, o])
+              return []
+            },
+          }
+        : {}),
+    },
+    paper: '2600.00001v1',
+    visit: { display: 'bilingual' },
+    engine: {},
+  })
+  reader = r
+  await pass()
+  s.tell(doc)
+  await pass(2000)
+  expect(r.state().original.s).toBe('open')
+  return r
+}
+/** the pane's first page drawn, as the panes tell it */
+const drawn = () => {
+  for (const [k, f] of seen.on) if (k === 'drawn') f({ side: 'left', page: 1 })
+}
+
+describe('the visit’s glance, as the reader begins it, tells it and takes it off', () => {
+  it('is begun once, when the pane has drawn a page of a paper still being prepared, and never where the host gives none', async () => {
+    const r = await opened()
+    expect(seen.glances).toHaveLength(0)
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(1)
+    expect(seen.glances[0]?.on).toBe(true)
+    expect(r.state().view.glance).toBe(false)
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(1)
+    r.close()
+    reader = null
+    await pass()
+    await opened(false)
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(1)
+  })
+
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])(
+    'is of the build before it is of the host: in a build that says `__AXT_GLANCE__` is %s, a host that gives a glance has %i begun (a build that says false has no module of the glance’s own and begins none, whatever its host gives; one that says nothing has what its host gives)',
+    async (built, begun) => {
+      vi.stubGlobal('__AXT_GLANCE__', built)
+      try {
+        const r = await opened()
+        drawn()
+        await pass()
+        expect(seen.glances).toHaveLength(begun)
+        expect(r.state().view.glance).toBe(false)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    },
+  )
+
+  it('adds nothing to what a host with no glance is told: the view’s `glance` is a fact of a host that gives one, there from the first as false, and no key of the view where it gives none', async () => {
+    const off = await opened(false)
+    expect('glance' in off.state().view).toBe(false)
+    expect(Object.keys(off.state().view)).toEqual([
+      'display',
+      'sync',
+      'scale',
+      'zoom',
+      'narrow',
+      'sides',
+      'outline',
+      'back',
+    ])
+    drawn()
+    await pass()
+    expect('glance' in off.state().view).toBe(false)
+    off.close()
+    reader = null
+    await pass()
+    const on = await opened()
+    expect(on.state().view.glance).toBe(false)
+    expect(Object.keys(on.state().view).at(-1)).toBe('glance')
+  })
+
+  it('tells the host one fact once a page of it is drawn: a translation to read stands on the right, whatever more of it is drawn', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(1)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+    g?.deps.told(2)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+    expect(g?.disposed).toBe(0)
+  })
+
+  it('tells it of whichever page is drawn first, the second as the first: a visit whose first page’s ask failed has a translation to read all the same', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    seen.glances[0]?.deps.told(2)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+  })
+
+  it('says that a page of it was drawn in this opening, and nothing of the page in view: the host’s hold of the original, whenever it comes, leaves the fact true and both panes shown, where a hold with no page of it drawn shows the original', async () => {
+    const none = await opened()
+    drawn()
+    await pass()
+    none.do({ do: 'hold', on: true })
+    await pass()
+    expect([none.state().view.glance, none.state().view.display]).toEqual([false, 'original'])
+    none.close()
+    reader = null
+    await pass()
+    seen.glances.length = seen.on.length = 0
+    const r = await opened()
+    drawn()
+    await pass()
+    seen.glances[0]?.deps.told(1)
+    await pass()
+    // (nothing tells the reader where the page drawn goes far and its cover with it: stack.test.ts; the hold comes then)
+    r.do({ do: 'hold', on: true })
+    await pass()
+    expect([r.state().view.glance, r.state().view.display]).toEqual([true, 'bilingual'])
+    r.do({ do: 'hold', on: false })
+    await pass()
+    expect([r.state().view.glance, r.state().view.display]).toEqual([true, 'bilingual'])
+  })
+
+  it('marks the time each page’s glance was first drawn, the third as the first', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    for (const n of [1, 3]) seen.glances[0]?.deps.told(n)
+    await pass()
+    expect(['at.glance1', 'at.glance2', 'at.glance3'].map((k) => k in r.probe())).toEqual([true, false, true])
+  })
+
+  it('keeps the visit’s record on the clock of its other moments: that the glance was begun and its code came, each step the glance notes of a page under `at.glance.p<n>.<step>`, a step’s first time alone', async () => {
+    const r = await opened()
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    await pass(40)
+    g?.deps.note?.('p2.in1')
+    const first = r.probe()['at.glance.p2.in1']
+    await pass(40)
+    g?.deps.note?.('p2.in1')
+    g?.deps.note?.('p2.err1.s503.after1000')
+    const at = r.probe()
+    expect(Object.keys(at).filter((k) => k.startsWith('at.glance'))).toEqual([
+      'at.glance.begun',
+      'at.glance.code',
+      'at.glance.p2.in1',
+      'at.glance.p2.err1.s503.after1000',
+    ])
+    expect(at['at.glance.p2.in1']).toBe(first)
+    expect(Number(at['at.glance.p2.err1.s503.after1000'])).toBeGreaterThan(Number(first))
+    expect(Number(at['at.glance.begun'])).toBeLessThanOrEqual(Number(at['at.glance.code']))
+    // (the layer's coming, as the reader has it: the moment after which no page of the glance is begun)
+    await pass(40)
+    told?.tell(
+      paperDoc({
+        rev: 2,
+        prepare: prepareOf({ state: 'done' }),
+        layer: layerOf({ catalog: { path: 'c', sha256: 'a'.repeat(64), bytes: 1 } }),
+      }),
+    )
+    await pass()
+    expect(Number(r.probe()['at.glance.layer'])).toBeGreaterThan(Number(at['at.glance.p2.err1.s503.after1000']))
+    expect('at.glance.none.prepare-done' in r.probe()).toBe(false)
+  })
+
+  it('says why a visit has none, once the original’s first page is drawn: the paper’s prepare is not running, and nothing where the host gives no glance', async () => {
+    const r = await opened(true, paperDoc({ prepare: prepareOf({ state: 'failed', why: 'internal' }) }))
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(0)
+    expect(Object.keys(r.probe()).filter((k) => k.startsWith('at.glance'))).toEqual(['at.glance.none.prepare-failed'])
+    r.close()
+    reader = null
+    await pass()
+    seen.on.length = 0
+    const off = await opened(false, paperDoc({ prepare: prepareOf({ state: 'failed', why: 'internal' }) }))
+    drawn()
+    await pass()
+    expect(Object.keys(off.probe()).filter((k) => k.startsWith('at.glance'))).toEqual([])
+  })
+
+  it('asks the host for the page the glance asks for, of this paper and in the visit’s target, the glance’s own signal handed on: the units as given, nothing of another page or another language', async () => {
+    await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const units = [{ id: 'a' }, { id: 'b' }]
+    const gone = new AbortController()
+    for (const page of [2, 3]) await g?.deps.ask(units, page, gone.signal)
+    expect(asks).toEqual([
+      [units, { paper: '2600.00001v1', page: 2, target: 'de', signal: gone.signal }],
+      [units, { paper: '2600.00001v1', page: 3, target: 'de', signal: gone.signal }],
+    ])
+    expect(asks[0]?.[0]).toBe(units)
+    for (const [, o] of asks) expect((o as { signal: AbortSignal }).signal).toBe(gone.signal)
+    expect(g?.deps.lang()).toBe('de')
+  })
+
+  it('holds that fact only while the original its pages are drawn over is open: taken back the moment that original goes (its file proved another, opened again), whatever the glance says or does not, while it is opened again, once it is open with no page of it drawn yet, and where it cannot be opened', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(2)
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['open', true])
+    // (the file's bytes are not the paper's: the original let go and opened again, its open not answered yet)
+    let open = () => {}
+    seen.gate = new Promise<void>((f) => {
+      open = f
+    })
+    seen.refused.at(-1)?.({ kind: 'digest' })
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['opening', false])
+    // (open again, no page of it drawn: nothing to read yet)
+    open()
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['open', false])
+    expect([g?.disposed, seen.glances.length]).toEqual([0, 1])
+    // (a page of the opening now drawn with its glance: told again)
+    g?.deps.told(1)
+    await pass()
+    expect(r.state().view.glance).toBe(true)
+    // (that opening's file not to be had: no original, nothing of a glance over it)
+    seen.refused.at(-1)?.({ kind: 'missing' })
+    await pass()
+    expect([r.state().original.s, r.state().view.glance]).toEqual(['failed', false])
+  })
+
+  it.each([['asks another language', (r: Reader) => r.do({ do: 'set', prefs: { target: 'fr' } })]])(
+    'is taken off for good, the reader’s own word, where its reader %s: no longer told, nothing told of it after, none begun again',
+    async (_, act) => {
+      const r = await opened()
+      drawn()
+      await pass()
+      const g = seen.glances[0]
+      g?.deps.told(1)
+      await pass()
+      expect(r.state().view.glance).toBe(true)
+      act(r)
+      await pass()
+      expect(g?.disposed).toBe(1)
+      expect(r.state().view.glance).toBe(false)
+      // (a page of it told late, by a drawing begun before: nothing told)
+      g?.deps.told(2)
+      await pass()
+      expect(r.state().view.glance).toBe(false)
+      drawn()
+      await pass()
+      expect(seen.glances).toHaveLength(1)
+    },
+  )
+
+  /** the display the reader chooses */
+  const choose = (r: Reader, display: 'original' | 'translation' | 'bilingual') =>
+    r.do({ do: 'set', prefs: { display } })
+
+  it('is kept where its reader looks at the original and comes back: out of sight and not taken off, the one glance there again at the return, its pages looked at anew once the pane is back on screen at its reader’s place and not before, whether a page of it was drawn yet or not', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    choose(r, 'original')
+    await pass()
+    expect([r.state().view.display, g?.disposed]).toEqual(['original', 0])
+    // (its pane out of sight: nothing is asked)
+    expect([g?.on, g?.starts]).toEqual([false, 1])
+    choose(r, 'bilingual')
+    await pass()
+    expect([g?.on, g?.starts]).toEqual([true, 2])
+    expect(seen.order.slice(-3)).toEqual(['bilingual', 'bilingual at its place', 'on'])
+    expect([r.state().view.display, r.state().view.glance]).toEqual(['bilingual', false])
+    g?.deps.told(1)
+    choose(r, 'original')
+    await pass()
+    expect([r.state().view.display, r.state().view.glance]).toEqual(['original', true])
+    // (the translation alone, as a narrow window's reader has it)
+    choose(r, 'translation')
+    await pass()
+    expect([g?.on, g?.starts]).toEqual([true, 3])
+    expect(seen.order.slice(-3)).toEqual(['translation', 'translation at its place', 'on'])
+    expect([g?.disposed, seen.glances.length]).toEqual([0, 1])
+    // (back at the translation and gone from it again before the panes have their pages at their place: not looked at)
+    choose(r, 'original')
+    await pass()
+    choose(r, 'bilingual')
+    await Promise.resolve()
+    choose(r, 'original')
+    await pass()
+    expect([g?.on, g?.starts]).toEqual([false, 3])
+  })
+
+  it('is told of the settings where they change, by a word of their own: it goes on as it did', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const [settings, words] = [g?.settings ?? 0, g?.words.length]
+    r.do({
+      do: 'set',
+      prefs: { classes: { figures: true, tables: true, heads: true, references: true, names: false } },
+    })
+    await pass()
+    expect([(g?.settings ?? 0) > settings, g?.words.length, g?.disposed]).toEqual([true, words, 0])
+  })
+
+  it('is taken off where another language is asked while its reader looks at the original, though the first is asked again before they come back: none of it there at the return, and none begun', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    seen.glances[0]?.deps.told(1)
+    choose(r, 'original')
+    await pass()
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    await pass()
+    expect(seen.glances[0]?.disposed).toBe(1)
+    r.do({ do: 'set', prefs: { target: 'de' } })
+    choose(r, 'bilingual')
+    await pass()
+    expect([seen.glances.length, r.state().view.glance]).toEqual([1, false])
+  })
+
+  it('is not begun while its reader looks at the original, and is once they come back', async () => {
+    const r = await opened()
+    choose(r, 'original')
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(0)
+    choose(r, 'bilingual')
+    await pass()
+    expect(seen.glances).toHaveLength(1)
+  })
+
+  it('is not begun in a narrow window until its reader chooses the translation (the host’s hold while the paper is made, docs/PDF-READER.md §5; built with the glance): no glance and not one ask however long they stay, one begun as they choose, and kept as they look at the original and come back', async () => {
+    vi.stubGlobal('__AXT_GLANCE__', true)
+    try {
+      const making = { ...INITIAL, available: true, phase: 'preparing' as const, preparing: { progress: null } }
+      const held = (chose: boolean) =>
+        heldOf({ ...making, narrow: true, chose }, { narrow: 'shown', refusal: 'original' })
+      const r = await opened()
+      r.do({ do: 'hold', on: held(false) })
+      drawn()
+      await pass(60_000)
+      expect([r.state().view.display, r.state().view.glance]).toEqual(['original', false])
+      expect([seen.glances.length, asks.length]).toEqual([0, 0])
+      choose(r, 'translation')
+      r.do({ do: 'hold', on: held(true) })
+      await pass()
+      expect([r.state().view.display, seen.glances.length]).toEqual(['translation', 1])
+      seen.glances[0]?.deps.told(1)
+      for (const display of ['original', 'translation'] as const) {
+        choose(r, display)
+        await pass()
+        expect([r.state().view.display, r.state().view.glance]).toEqual([display, true])
+      }
+      expect([seen.glances.length, seen.glances[0]?.disposed]).toEqual([1, 0])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it.each([
+    [
+      'the host’s hold for now',
+      (r: Reader) => r.do({ do: 'hold', on: true }),
+      (r: Reader) => r.do({ do: 'hold', on: false }),
+    ],
+    [
+      'the paper refused for good',
+      () => told?.tell(paperDoc({ rev: 2, prepare: prepareOf({ state: 'failed', why: 'no-source' }) })),
+      null,
+    ],
+  ])(
+    'is out of sight and no more where the original is held before its reader has had a page of it: it stays, asks nothing, and is looked at anew as the hold ends, though it came as the glance’s code was still loading; where they have had one the pane is kept: %s',
+    async (_, hold, end) => {
+      for (const one of [false, true])
+        for (const soon of [false, true]) {
+          if (soon && one) continue
+          seen.glances.length = seen.on.length = 0
+          const r = await opened()
+          drawn()
+          if (!soon) await pass()
+          if (one) seen.glances[0]?.deps.told(1)
+          hold(r)
+          await pass()
+          const g = seen.glances[0]
+          expect([seen.glances.length, r.state().view.display, g?.on, g?.disposed]).toEqual([
+            1,
+            one ? 'bilingual' : 'original',
+            one,
+            0,
+          ])
+          expect(r.state().view.glance).toBe(one)
+          if (end) {
+            const starts = g?.starts ?? 0
+            end(r)
+            await pass()
+            expect([r.state().view.display, g?.on, g?.disposed]).toEqual(['bilingual', true, 0])
+            expect([g?.starts, seen.glances.length]).toEqual([starts + Number(!one), 1])
+          }
+          r.close()
+          reader = null
+          await pass()
+        }
+    },
+  )
+
+  it('is stopped once the layer is in, and not before, nothing of it taken off; and goes on where the layer is withdrawn and the paper prepared again', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    g?.deps.told(1)
+    choose(r, 'original')
+    choose(r, 'bilingual')
+    await pass()
+    expect(g?.on).toBe(true)
+    told?.tell(
+      paperDoc({
+        rev: 2,
+        prepare: prepareOf({ state: 'done' }),
+        layer: layerOf({ catalog: { path: 'c', sha256: 'a'.repeat(64), bytes: 1 } }),
+      }),
+    )
+    await pass()
+    expect([g?.on, g?.disposed, r.state().view.glance]).toEqual([false, 0, true])
+    told?.tell(paperDoc({ rev: 3, prepare: prepareOf({ state: 'running' }), layer: null }))
+    await pass()
+    expect([r.state().layer.s, g?.on, g?.disposed]).toEqual(['preparing', true, 0])
+  })
+
+  it('is stopped while the document is in the background and goes on once it is back; one whose first page is drawn there is begun as it comes to the foreground', async () => {
+    let hidden = false
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'))
+    const turn = async (off: boolean) => {
+      hidden = off
+      document.dispatchEvent(new Event('visibilitychange'))
+      await pass()
+    }
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    expect(g?.on).toBe(true)
+    await turn(true)
+    expect([g?.on, g?.disposed]).toEqual([false, 0])
+    // (a hold let go there, say: the document alone keeps it stopped)
+    r.do({ do: 'hold', on: true })
+    r.do({ do: 'hold', on: false })
+    await pass()
+    expect(g?.on).toBe(false)
+    await turn(false)
+    expect([g?.on, g?.starts]).toEqual([true, 2])
+    r.close()
+    reader = null
+    await pass()
+    seen.glances.length = seen.on.length = 0
+    await opened()
+    await turn(true)
+    drawn()
+    await pass()
+    expect(seen.glances).toHaveLength(0)
+    await turn(false)
+    expect([seen.glances.length, seen.glances[0]?.on]).toEqual([1, true])
+  })
+
+  it('goes on from its coming where the panes were at their place before its code was in, nothing else happening after', async () => {
+    // (the frames asked right after the choice come before the code does)
+    const frame = requestAnimationFrame
+    let now = 0
+    vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => {
+      if (now-- <= 0) return frame(f)
+      queueMicrotask(() => f(0))
+      return 0
+    })
+    try {
+      const r = await opened()
+      choose(r, 'original')
+      drawn()
+      await pass()
+      now = 20
+      choose(r, 'bilingual')
+      await pass()
+      expect([seen.glances.length, seen.glances[0]?.on]).toEqual([1, true])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('is told again as it is when the right’s page is another: the reader scrolled from a page’s foot to its text, say, with no page come into view; not at the left’s', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const words = g?.words.length ?? 0
+    const page = (side: string) => {
+      for (const [k, f] of seen.on) if (k === 'page') f({ side, page: 2, pages: 2 })
+    }
+    page('left')
+    expect(g?.words.slice(words)).toEqual([])
+    page('right')
+    expect(g?.words.slice(words)).toEqual([true])
+    choose(r, 'original')
+    await pass()
+    page('right')
+    expect([g?.on, g?.words.at(-1)]).toEqual([false, false])
+  })
+
+  it('is taken off where the reader closes', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    r.close()
+    reader = null
+    await pass()
+    expect(seen.glances[0]?.disposed).toBe(1)
+  })
+})
