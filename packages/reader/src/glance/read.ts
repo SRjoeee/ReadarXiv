@@ -155,36 +155,57 @@ async function linesOf(page: PDFPageProxy, glyphs: Glyphs): Promise<L[]> {
   return lines
 }
 
-const boldOf = (l: L) => {
-  const text = l.runs.filter((r) => !r.math)
-  return count(text.filter((r) => r.bold)) > 0.6 * count(text)
-}
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
-/** blocks: lines that follow one another on the page, each under the one before it at a pitch near their size, of one size
- *  and weight, over half the narrower's width. A line with no word of prose begins none, and is one's on its left edge alone */
-function blocksOf(lines: L[]): L[][] {
-  const blocks: L[][] = []
-  for (const l of lines) {
+/** the lines in blocks: a line begins one, or goes on with the block before it */
+const cut = (lines: L[], goesOn: (b: L[], l: L, i: number) => boolean) =>
+  lines.reduce<L[][]>((blocks, l, i) => {
     const b = blocks[blocks.length - 1]
-    const last = b?.[b.length - 1]
-    const pitch = last ? last.base - l.base : 0
-    if (
-      b &&
-      last &&
+    if (b && goesOn(b, l, i)) b.push(l)
+    else blocks.push([l])
+    return blocks
+  }, [])
+/** blocks: a paragraph's lines each. Lines that follow one another on the page, one under the other at a pitch near their size
+ *  and of one size, are a stretch, whose right edge is its longest line's; in it a paragraph begins where the line before had
+ *  room for this one's first word, or where the left edge is not the paragraph's own, the second line's (the first is set in, or
+ *  hangs): so a list's items and a bibliography's part with no look at their marks, and a paragraph's end in bold does not. A
+ *  line with no word of prose is a paragraph's on its left edge alone */
+const blocksOf = (lines: L[]): L[][] =>
+  cut(lines, (b, l) => {
+    const last = b[b.length - 1] as L
+    const pitch = last.base - l.base
+    return (
       pitch > 0.7 * l.size &&
       pitch < 1.55 * Math.max(l.size, last.size) &&
       Math.abs(last.size - l.size) < 0.13 * l.size &&
-      boldOf(last) === boldOf(l) &&
-      worded(b[0] as L) &&
-      (worded(l) || !l.runs.some((r) => r.math) || Math.abs(l.x0 - last.x0) < 0.3 * l.size) &&
-      Math.min(last.x1, l.x1) - Math.max(last.x0, l.x0) > 0.5 * Math.min(last.x1 - last.x0, l.x1 - l.x0)
+      Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
     )
-      b.push(l)
-    else blocks.push([l])
-  }
-  return blocks
-}
+  }).flatMap((stretch) => {
+    const right = Math.max(...stretch.map((l) => l.x1))
+    return cut(stretch, (b, l, i) => {
+      const [first, last] = [b[0] as L, stretch[i - 1] as L]
+      const [next, after] = stretch.slice(i + 1, i + 3)
+      const at = (m: L, n: L) => Math.abs(m.x0 - n.x0) < 0.3 * l.size
+      const text = textOf([l]).trim()
+      const word = ((l.x1 - l.x0) * text.search(/\s|$/)) / text.length
+      // (a line as long as the one before it or after it is full, beside a figure it is set round)
+      const full = [stretch[i - 2], l].some((m) => m && Math.abs(m.x1 - last.x1) < 0.2 * l.size)
+      // (after a line alone, a full line that the next hangs from is an item's first: hangs, no paragraph's indent, where that
+      // one is the item's last or has another on its edge)
+      const item =
+        b.length === 1 &&
+        at(last, l) &&
+        right - l.x1 < l.size &&
+        next &&
+        next.x0 - l.x0 > 0.3 * l.size &&
+        (right - next.x1 > l.size || (after && at(next, after)))
+      if (!worded(first) || (!full && right - last.x1 > word) || item) return false
+      // (centred lines are on one edge by their middles; beside a dropped capital a line is on none)
+      const middle = Math.abs(l.x0 + l.x1 - last.x0 - last.x1) < 2
+      const free = b.length === 1 || middle || first.runs.some((r) => r.size > 2 * l.size)
+      return at(last, l) || (free && (worded(l) || !l.runs.some((r) => r.math)))
+    })
+  })
 
 // ---- what a block is: a heading, the front matter's, a name, an address (kept the original's)
 const HEAD_WORD =

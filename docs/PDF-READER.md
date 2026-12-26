@@ -1399,7 +1399,12 @@ glyphs stand, and PDF.js's text states a place at an item's two ends alone, an i
 the widths of the letters between was more than a tenth of a letter off at one character in three next to an end already
 (713,714 places of 1,302 pages), and "224 × 224" was drawn "24 × 224". So the places are read off the list PDF.js drew the
 page from (`glyphs.ts`; 3.97 million glyphs, 99.94 % found where MuPDF has them, the median 0.0003 pt off), and a formula
-with a glyph of its own out of its box, or another's in it, leaves its block the original's. A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
+with a glyph of its own out of its box, or another's in it, leaves its block the original's. A block is a paragraph of the page's (2026-12-26): a line begins another
+where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
+word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
+marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph
+ends and the next begins): 160 not parted, where a pitch, a size and a weight alone left 2,700, and 219 parted in the middle
+of one, where they left 354. A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
 arXiv's page where the layer leaves the page as it is. The code is `packages/reader/src/glance/`; nothing of it runs for a
 reader today: no host is built with it on.

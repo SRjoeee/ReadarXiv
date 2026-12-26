@@ -227,10 +227,11 @@ describe('a paragraph', () => {
     const { blocks } = await read(items, 2)
     return blocks.map((b) => b.lines.map((l) => l.runs.map((r) => r.s).join('')))
   }
-  const [A, B, C] = [
+  const [A, B, C, D] = [
     'Previous studies have looked at how',
     'natural language is used to ask a',
     'system for what it holds, and these',
+    'found it of use to most of them.',
   ] as const
 
   it('has no line of a display, nor its number, nor a piece of one: what stands off its left edge with no word of prose; the text on either side is a paragraph of its own', async () => {
@@ -257,6 +258,75 @@ describe('a paragraph', () => {
     expect(await parts([A, 72, 300, 600], [B, 72, 300, 588], formula)).toEqual([[A, B, 'ξ = 0.']])
     const year: Line = ['102 (2007).', 90, 140, 588]
     expect(await parts([A, 72, 300, 600], year)).toEqual([[A, '102 (2007).']])
+  })
+
+  it('ends where the next is set in from its left edge, its last line full or not; and where the next stands on the same edge, by the room its last line has for a word', async () => {
+    expect(
+      await parts([A, 82, 300, 600], [B, 72, 300, 588], [C, 72, 300, 576], [A, 82, 300, 564], [B, 72, 300, 552]),
+    ).toEqual([
+      [A, B, C],
+      [A, B],
+    ])
+    expect(await parts([A, 72, 300, 600], [B, 72, 300, 588], [D, 72, 240, 576], [A, 72, 300, 564])).toEqual([
+      [A, B, D],
+      [A],
+    ])
+    // (a line somewhat short of the edge, that has no room for "Previous": the text is not justified)
+    expect(await parts([A, 72, 300, 600], [B, 72, 270, 588], [A, 72, 300, 576])).toEqual([[A, B, A]])
+  })
+
+  it('is each item of a list, and each entry of a bibliography, whose lines hang from its first', async () => {
+    const item = (base: number, end: number): Line[] => [
+      [`• ${A}`, 82, 300, base],
+      [B, 92, end, base - 12],
+    ]
+    const text: Line[] = [
+      [A, 82, 300, 600],
+      [B, 72, 300, 588],
+      [D, 72, 200, 576],
+    ]
+    const one = [`• ${A}`, B]
+    expect(await parts(...text, ...item(564, 240), ...item(540, 300), [C, 72, 300, 516])).toEqual([
+      [A, B, D],
+      one,
+      one,
+      [C],
+    ])
+    // (one line that leads the list, as long as the column: the item's own second line tells)
+    expect(await parts([A, 82, 300, 600], ...item(588, 240), ...item(564, 200))).toEqual([[A], one, one])
+    const three: Line[] = [...item(588, 300), [C, 92, 300, 564]]
+    expect(await parts([A, 82, 300, 600], ...three)).toEqual([[A], [...one, C]])
+    // (a line alone and a short one under it, and one set in after: a paragraph's end)
+    expect(await parts([A, 72, 300, 600], [D, 72, 200, 588], [C, 82, 250, 576])).toEqual([[A, D], [C]])
+    // (the end of a paragraph as long, and the next set in: no item)
+    expect(
+      await parts([A, 72, 300, 600], [B, 72, 298, 588], [A, 82, 300, 576], [B, 72, 300, 564], [C, 72, 300, 552]),
+    ).toEqual([
+      [A, B],
+      [A, B, C],
+    ])
+  })
+
+  it('is one column’s: a line set beside it, a little lower, is none of it', async () => {
+    expect(await parts([B, 320, 430, 600], [A, 72, 180, 588])).toEqual([[B], [A]])
+  })
+
+  it('goes on in bold where the line before is full: a half sentence is no heading', async () => {
+    const bold: Line = ['requires a more useful proxy.', 72, 200, 576, 'CMBX10']
+    expect(await parts([A, 72, 300, 600], [B, 72, 300, 588], bold)).toEqual([[A, B, bold[0]]])
+  })
+
+  it('goes on round a figure, beside a dropped capital and over the lines of a centred title', async () => {
+    expect(
+      await parts([A, 72, 200, 600], [B, 72, 200, 588], [C, 72, 200, 576], [B, 72, 300, 564], [D, 72, 200, 552]),
+    ).toEqual([[A, B, C, B, D]])
+    expect(await parts([A, 72, 300, 600], [B, 76, 296, 588], [C, 110, 262, 576])).toEqual([[A, B, C]])
+    const items: Item[] = [
+      ['I', 72, 588, 29],
+      ...[A, B, C].map((s, i): Item => [s, i < 2 ? 87 : 72, 600 - 12 * i, 10, 'CMR10', i < 2 ? 213 : 228]),
+    ]
+    const { blocks } = await read(items, 2)
+    expect(blocks.map((b) => b.lines.length)).toEqual([3])
   })
 })
 
