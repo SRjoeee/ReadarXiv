@@ -2210,6 +2210,29 @@ describe('the record of a page’s glance (note)', () => {
     await settled()
     expect(p.over(1)).toHaveLength(1)
   })
+  it('reads a page whose list is never there (a PDF.js that keeps it elsewhere) once a drawing and once a coming of its reader’s, never by itself, and says so in the record', async () => {
+    const p = pane(2)
+    const r = record()
+    const reads = () => r.of(1).filter((x) => x === 'p1.read.nolist').length
+    read.lacks = 'list'
+    p.view(1)
+    glance(deps(p, { note: r.note }))
+    p.show(1, 'left')
+    await settled()
+    expect(reads()).toBe(1)
+    // (the page stays, and time goes by)
+    await new Promise((f) => setTimeout(f, 60))
+    expect(reads()).toBe(1)
+    p.show(1, 'left')
+    await settled()
+    expect(reads()).toBe(2)
+    p.view(2)
+    p.view(1)
+    await settled()
+    await new Promise((f) => setTimeout(f, 60))
+    expect(reads()).toBe(3)
+    expect(p.over(1)).toHaveLength(0)
+  })
   it.each(['list', 'face'] as const)(
     'tells of a page read without the places of its letters what was not there: %s',
     async (lacks) => {
