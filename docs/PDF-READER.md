@@ -1443,7 +1443,9 @@ bibliography is not asked for by default: what stands under its name, to the nex
 among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). Nor are the
 first page's notes of its authors' addresses; its other notes are, as on the final page. A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
-never asked for. In doubt a block stays English, which nothing takes back. Measured on the final pages of 524 papers (683 pages), by
+never asked for. In doubt a block stays English, which nothing takes back. A setting changed
+while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
+no fade; what is answered is not asked again, and an ask on its way writes no page of the settings before. Measured on the final pages of 524 papers (683 pages), by
 their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
 a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
 0.03 %. Known: with

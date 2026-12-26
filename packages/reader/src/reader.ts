@@ -1710,6 +1710,7 @@ export function openReader(
       if (GLANCE && !glanceMay(s)) glanceGoes(false)
       else if (GLANCE && !glanceRuns)
         clock.frame(() => clock.frame(() => !glanceRuns && glanceMay(rt.state) && glanceGoes(true)))
+      else if (GLANCE) glance?.run(true)
     })
     paintBand(s.prefs.value)
     tellSoon()

@@ -1540,6 +1540,72 @@ describe('a glance’s asks of the host', () => {
       expect(await asked(['cell', 'figure'], off)).toEqual(['u2'])
   })
 
+  it('follows the reader’s settings as they change: a page shown is made again and put in the place of the one before at once, with no fade; what is answered is asked no more, and what was on its way under the settings before writes nothing', async () => {
+    const p = pane()
+    Object.assign(read, { of: ['reference'], second: true })
+    let classes: Partial<Prefs['classes']> | null = null
+    const asks: { ids: string[]; answer(): void; refuse(): void }[] = []
+    const ask = (units: readonly { id: string; content: unknown }[]) =>
+      new Promise<never>((go, stop) => {
+        const rows = units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }))
+        asks.push({
+          ids: units.map((u) => u.id),
+          answer: () => go(rows as never),
+          refuse: () => stop({ afterMs: null }),
+        })
+      })
+    try {
+      const g = glance(deps(p, { ask, classes: () => classes }))
+      const set = (to: typeof classes) => {
+        classes = to
+        g.run(true)
+      }
+      p.show(1, 'left')
+      await settled()
+      asks[0]?.answer()
+      await settled()
+      const [first] = p.over(1)
+      expect([asks.map((a) => a.ids), !!first, fades.length]).toEqual([[['u2']], true, 1])
+      // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, drawn
+      // again with its page and all)
+      set({ references: true })
+      await settled()
+      expect([asks.map((a) => a.ids), p.over(1)[0] === first]).toEqual([[['u2'], ['u1']], true])
+      p.gone(1)
+      p.show(1, 'left')
+      expect([p.over(1).length, asks.length]).toEqual([1, 2])
+      const [held] = p.over(1)
+      // (changed back before the answer: made of what is held; the answer then writes nothing over it)
+      set(null)
+      await settled()
+      const [back] = p.over(1)
+      expect([!!back && back !== held, asks.length, fades.length]).toEqual([true, 2, 1])
+      asks[1]?.answer()
+      await settled()
+      expect(p.over(1)[0]).toBe(back)
+      // (and again: both are held, and none is asked; a page the settings leave whole is arXiv's)
+      set({ references: true })
+      await settled()
+      expect([p.over(1).length, p.over(1)[0] !== back, asks.length, fades.length]).toEqual([1, true, 2, 1])
+      read.second = false
+      set(null)
+      await settled()
+      expect([p.over(1).length, asks.length]).toEqual([0, 2])
+      // (settings whose blocks the host refuses for good leave the page as it was)
+      Object.assign(read, { second: true, unit: 'v' })
+      set({ tables: false })
+      await settled()
+      const [stands] = p.over(1)
+      set({ references: true })
+      await settled()
+      asks[2]?.refuse()
+      await settled()
+      expect([asks.map((a) => a.ids), !!stands && p.over(1)[0] === stands]).toEqual([[['u2'], ['u1'], ['v1']], true])
+    } finally {
+      Object.assign(read, { of: [], second: false })
+    }
+  })
+
   it('asks a unit once whatever the host answers for it: one it answers none for stays the original’s and is not asked again', async () => {
     const p = pane()
     read.second = true
