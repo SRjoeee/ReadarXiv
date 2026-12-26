@@ -509,7 +509,10 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     const g = seen.glances[0]
     const [settings, words] = [g?.settings ?? 0, g?.words.length]
-    r.do({ do: 'set', prefs: { classes: { figures: true, tables: true, heads: true, references: true, names: false } } })
+    r.do({
+      do: 'set',
+      prefs: { classes: { figures: true, tables: true, heads: true, references: true, names: false } },
+    })
     await pass()
     expect([(g?.settings ?? 0) > settings, g?.words.length, g?.disposed]).toEqual([true, words, 0])
   })

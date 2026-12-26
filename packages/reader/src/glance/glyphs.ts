@@ -22,6 +22,7 @@ export type Glyph = {
 }
 type Matrix = readonly number[]
 export type Box = [x0: number, y0: number, x1: number, y1: number]
+type Path = [fn: number, unknown, box: Box | null]
 type List = { fnArray: number[]; argsArray: unknown[]; lastChunk: boolean }
 /** a step of the list, by what stands beside it, which its name tells: a method's type, for its argument to be told so */
 type Step = { of(args: unknown): unknown }['of']
@@ -49,8 +50,7 @@ const START = {
   upright: false,
   tall: 1,
   face: { font: '', bold: false, math: true },
-  // biome-ignore lint/suspicious/noExplicitAny: PDF.js's own font, which its types do not tell
-  of: {} as any,
+  of: {} as object,
   char: 0,
   word: 0,
   wide: 1,
@@ -122,7 +122,7 @@ function drawnList(page: PDFPageProxy): List | undefined {
 }
 
 /** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
-const level = ([fn, , box]: [number, unknown, number[] | null], ops: typeof OPS) => {
+const level = ([fn, , box]: Path, ops: typeof OPS) => {
   const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box ?? []
   return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
 }
@@ -241,7 +241,7 @@ export function glyphsOf(page: PDFPageProxy, ops: typeof OPS): { glyphs: Glyph[]
   let [held, saved, walked] = [0, 0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
-    if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as never, ops))) continue
+    if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as Path, ops))) continue
     if (op === ops.restore && saved) {
       held = saves[--saved] ?? 0
       continue
