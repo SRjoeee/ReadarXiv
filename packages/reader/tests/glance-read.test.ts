@@ -308,6 +308,33 @@ describe('a paragraph', () => {
     ])
   })
 
+  it('is told by the page’s own pitch, a manuscript’s twice the size of its letters: one paragraph and no line a paragraph, or a heading, by itself', async () => {
+    const page = (pitch: number, size = 12) =>
+      [
+        [A, 90, 300],
+        [B, 72, 300],
+        [C, 72, 300],
+        [B, 72, 300],
+        [D, 72, 240],
+        [A, 90, 300],
+        [B, 72, 300],
+        [D, 72, 200],
+      ].map(([s, x0, x1], i): Line => [s as string, x0 as number, x1 as number, 700 - pitch * i, 'CMR10', size])
+    const two = [
+      [A, B, C, B, D],
+      [A, B, D],
+    ]
+    for (const pitch of [13, 18, 24, 29]) expect(await parts(...page(pitch)), String(pitch)).toEqual(two)
+    const items = page(24).map(([s, x0, x1, base, face, size]): Item => [s, x0, base, size ?? 10, face, x1 - x0])
+    const { members } = await read(items, 2)
+    expect(members.map(({ kind, align, lead }) => ({ kind, align, lead }))).toEqual([
+      { kind: 'para', align: 'j', lead: 24 },
+      { kind: 'para', align: 'j', lead: 24 },
+    ])
+    // (on a page set close, what stands as far apart is two)
+    expect(await parts(...page(12).slice(0, 5), [C, 72, 300, 628, 'CMR10', 12])).toEqual([two[0], [C]])
+  })
+
   it('is one column’s: a line set beside it, a little lower, is none of it', async () => {
     expect(await parts([B, 320, 430, 600], [A, 72, 180, 588])).toEqual([[B], [A]])
   })

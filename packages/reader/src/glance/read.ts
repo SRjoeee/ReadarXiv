@@ -116,21 +116,34 @@ function linesOf(glyphs: Glyph[]): L[] {
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
-/** blocks: a paragraph's lines each. Lines that follow one another on the page, one under the other at a pitch near their size
+/** whether a line stands under the one before it, of its size */
+const below = (last: L, l: L) =>
+  Math.abs(last.size - l.size) < 0.13 * l.size && Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
+/** how far apart the lines of one paragraph may be on this page, in their size: 1.55, or a little over the page's own pitch (a
+ *  manuscript's is 1.7 to 2.5), read where a full line follows a full one; the lower third of them, for a list's items and a
+ *  bibliography's stand further apart than a paragraph's lines */
+function apartOf(lines: L[]): number {
+  const full = lines.flatMap((l, i) => {
+    const last = lines[i - 1]
+    const pitch = last ? (last.base - l.base) / l.size : 0
+    const long = Math.min(l.x1 - l.x0, last ? last.x1 - last.x0 : 0) > 18 * l.size
+    return last && long && pitch > 0.7 && pitch < 3 && below(last, l) && Math.abs(l.x1 - last.x1) < l.size
+      ? [pitch]
+      : []
+  })
+  return Math.max(1.55, 1.15 * (full.sort((a, b) => a - b)[Math.floor(full.length * 0.35)] ?? 1))
+}
+/** blocks: a paragraph's lines each. Lines that follow one another on the page, one under the other at the page's own pitch
  *  and of one size, are a stretch, whose right edge is its longest line's; in it a paragraph begins where the line before had
  *  room for this one's first word, or where the left edge is not the paragraph's own, the second line's (the first is set in, or
  *  hangs): so a list's items and a bibliography's part with no look at their marks, and a paragraph's end in bold does not. A
  *  line with no word of prose is a paragraph's on its left edge alone */
-const blocksOf = (lines: L[]): L[][] =>
-  cut(lines, (b, l) => {
+function blocksOf(lines: L[]): L[][] {
+  const apart = apartOf(lines)
+  return cut(lines, (b, l) => {
     const last = b[b.length - 1] as L
     const pitch = last.base - l.base
-    return (
-      pitch > 0.7 * l.size &&
-      pitch < 1.55 * Math.max(l.size, last.size) &&
-      Math.abs(last.size - l.size) < 0.13 * l.size &&
-      Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
-    )
+    return pitch > 0.7 * l.size && pitch < apart * Math.max(l.size, last.size) && below(last, l)
   }).flatMap((stretch) => {
     const right = Math.max(...stretch.map((l) => l.x1))
     return cut(stretch, (b, l, i) => {
@@ -157,6 +170,7 @@ const blocksOf = (lines: L[]): L[][] =>
       return at(last, l) || (free && (worded(l) || !l.runs.some((r) => r.math)))
     })
   })
+}
 
 // ---- what a block is: a heading, the front matter's, a name, an address (kept the original's)
 const HEAD_WORD =
@@ -438,7 +452,8 @@ export function blocksOfPage(
     )
       continue
     if (s) content.push({ t: 'text', s })
-    const kind = heading || ((b[0] as L).size > 11.5 && b.length <= 3) ? 'heading' : 'para'
+    // (a title too long for a heading's line, by its size)
+    const kind = heading || ((b[0] as L).size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
     out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els })
   }
   return { blocks: out, lines, lacks }
@@ -460,7 +475,7 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       lines
         .slice(1)
         .map((l, i) => (lines[i] as L).base - l.base)
-        .filter((p) => p > 0.7 * size && p < 1.6 * size),
+        .filter((p) => p > 0.7 * size),
       1.2 * size,
     )
     const m0 = Math.min(...lines.map((l) => l.x0)),
