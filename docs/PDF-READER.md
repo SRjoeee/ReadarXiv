@@ -1401,8 +1401,10 @@ large figure (210 and 224 ms on a machine slowed four times, 42 and 40 ms since)
 where MuPDF has them, the median 0.0003 pt off); PDF.js's text states a place at an item's two ends alone, and by the widths
 of the letters between "224 × 224" was drawn "24 × 224". The list is a private part of PDF.js, so what the letters are and where they stand
 is held to the engine's own reading of the same page (`tests/pdf-reader/glance-one-list.test.ts`): an upgrade that moves it is
-seen there. A page whose list is not there (never drawn whole, or let go) has no glance and stays arXiv's; its record says
-`read.nolist`, and there is no second way of reading it.
+seen there. The list goes with the page: a reader who jumps far as a page is begun leaves it with no list to read (5 of 810
+reads in the reader itself, by wheel, finger and keys). Such a page is let go, never held as one with nothing to draw, and is begun again
+once it is drawn and has stayed again. Its record says `read.nolist`, and there is no second way of reading it: were the list never
+there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's.
 
 **A formula is all that stands at it but a word of prose.** PDF.js tells a formula by its faces, and its digits, brackets,
 signs and upright names are often set in the text's own. So from a run of mathematics a formula goes on to each side: over a
