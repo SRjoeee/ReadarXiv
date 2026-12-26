@@ -159,10 +159,11 @@ export async function decideOnce(
   return answer
 }
 
-const decided = new WeakMap<object, Promise<LayerText | null>>()
+const decided = new WeakMap<object, Promise<unknown>>()
 /** decideOnce, once for all who draw in the same faces (in a build with the glance): the glance asks it first, and draws without
- *  waiting for it; the layer waits, and has the same answer. Its word stands on the root until the reader closes */
-export function decidedFor(root: HTMLElement, faces: Pick<Faces, 'classOf' | 'probeFace'>): Promise<LayerText | null> {
+ *  waiting for it; the layer waits. It can be waited for alone, never read: the one answer is what stands on the root by then
+ *  (`renderingOf`), and it stands there until the reader closes */
+export function decidedFor(root: HTMLElement, faces: Pick<Faces, 'classOf' | 'probeFace'>): Promise<unknown> {
   const made = decided.get(faces) ?? decideOnce(root, faces)
   decided.set(faces, made)
   return made

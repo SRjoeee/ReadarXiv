@@ -258,7 +258,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     root.setAttribute(ATTRIBUTE, 'auto')
     expect(root.childElementCount).toBeGreaterThan(0)
     end()
-    expect(await old).toBeNull()
+    await old
     expect(renderingOf(root)).toBe('auto')
     // (it goes as the reader it is of closes)
     reader?.close()

@@ -944,7 +944,7 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(root.getAttribute(ATTRIBUTE)).toBeNull()
       const probed = vi.spyOn(served.faces, 'probeFace')
       face()
-      expect(await decidedFor(root, served.faces)).toBe('auto')
+      await decidedFor(root, served.faces)
       expect([root.getAttribute(ATTRIBUTE), probed.mock.calls]).toEqual(['auto', []])
       g.dispose()
     } finally {
@@ -966,7 +966,7 @@ describe('a page’s glance, its slot’s cover', () => {
       root.setAttribute(ATTRIBUTE, 'auto')
       const hung = vi.spyOn(root, 'append')
       face()
-      expect(await decidedFor(root, served.faces)).toBeNull()
+      await decidedFor(root, served.faces)
       expect([root.getAttribute(ATTRIBUTE), root.innerHTML, hung.mock.calls]).toEqual(['auto', '', []])
     } finally {
       laidOut.mockRestore()
