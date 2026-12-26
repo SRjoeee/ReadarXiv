@@ -580,7 +580,7 @@ export function openReader(
    *  of the faces with it, and nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
   let glancing = false
   let glanceTarget: string | null = null
-  let glance: { run(on: boolean): void; dispose(): void } | null = null
+  let glance: { run(on: boolean): void; setClasses(): void; dispose(): void } | null = null
   let glanceHold: { letGo(): void } | null = null
   let glanceRuns = false
   /** the one word of whether the glance goes on: the document in the foreground, the translation shown, no layer in */
@@ -1703,6 +1703,7 @@ export function openReader(
       composer?.setShown(displayOf(s) !== 'original')
       // (what to translate, shown or hidden in place; the highlight's switch; no layer for the paper: every page the original's)
       composer?.setClasses(s.prefs.value.classes)
+      if (GLANCE) glance?.setClasses()
       highlight?.setOn(s.prefs.value.highlight.on)
       panes?.noLayer(s.layer.s === 'refused')
       // (the glance stopped at once, and on again once the panes have their pages back at the reader's place, two frames after
@@ -1710,7 +1711,6 @@ export function openReader(
       if (GLANCE && !glanceMay(s)) glanceGoes(false)
       else if (GLANCE && !glanceRuns)
         clock.frame(() => clock.frame(() => !glanceRuns && glanceMay(rt.state) && glanceGoes(true)))
-      else if (GLANCE) glance?.run(true)
     })
     paintBand(s.prefs.value)
     tellSoon()

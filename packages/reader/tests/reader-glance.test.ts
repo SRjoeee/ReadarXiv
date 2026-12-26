@@ -31,6 +31,8 @@ const { seen } = vi.hoisted(() => ({
       starts: number
       /** each word of it, told again as it is or not */
       words: boolean[]
+      /** how often it was told that the settings may be others */
+      settings: number
     }[],
     on: [] as [string, (e: object) => void][],
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
@@ -115,7 +117,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
 })
 vi.mock('../src/glance/glance.ts', () => ({
   glance: (deps: (typeof seen.glances)[number]['deps']) => {
-    const mine = { deps, disposed: 0, on: false, starts: 0, words: [] as boolean[] }
+    const mine = { deps, disposed: 0, on: false, starts: 0, words: [] as boolean[], settings: 0 }
     seen.glances.push(mine)
     return {
       run: (on: boolean) => {
@@ -125,6 +127,7 @@ vi.mock('../src/glance/glance.ts', () => ({
         mine.starts += Number(on)
         seen.order.push(on ? 'on' : 'off')
       },
+      setClasses: () => void mine.settings++,
       dispose: () => void mine.disposed++,
     }
   },
@@ -498,6 +501,17 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     choose(r, 'original')
     await pass()
     expect([g?.on, g?.starts]).toEqual([false, 3])
+  })
+
+  it('is told of the settings where they change, by a word of their own: it goes on as it did', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const [settings, words] = [g?.settings ?? 0, g?.words.length]
+    r.do({ do: 'set', prefs: { classes: { figures: true, tables: true, heads: true, references: true, names: false } } })
+    await pass()
+    expect([(g?.settings ?? 0) > settings, g?.words.length, g?.disposed]).toEqual([true, words, 0])
   })
 
   it('is taken off where another language is asked while its reader looks at the original, though the first is asked again before they come back: none of it there at the return, and none begun', async () => {

@@ -1558,7 +1558,7 @@ describe('a glance’s asks of the host', () => {
       const g = glance(deps(p, { ask, classes: () => classes }))
       const set = (to: typeof classes) => {
         classes = to
-        g.run(true)
+        g.setClasses()
       }
       p.show(1, 'left')
       await settled()

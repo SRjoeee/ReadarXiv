@@ -147,7 +147,7 @@ type R = [x0: number, y0: number, x1: number, y1: number]
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and
  *  what is drawn stands (told again as it is, it judges anew: the reader is at another page). `dispose` ends them (another
  *  target, the reader closed) */
-export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void } {
+export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): void; dispose(): void } {
   let running = false
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
    *  own text, and none read from one document is put over another. Nothing but the page read says two openings show the
@@ -391,15 +391,18 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
   // (the pages in view as the glance's code comes, then each page as it comes into view and goes from it)
   for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
   const unview = d.stack.on('view', ({ n, on }) => seen(n, on))
+  /** the settings may be others (`classes`): every page anew by those now, the ones in view first; what is answered is held, what
+   *  is under way writes nothing */
+  const setClasses = () => {
+    if (sameClasses(by, d.classes())) return
+    by = d.classes()
+    for (const [n, at] of pages)
+      if ('laid' in at) before.set(n, at.laid)
+      else if ('task' in at && at.task.turn) letGo(n, at.task, 'classes')
+    pages.clear()
+    step()
+  }
   const run = (on: boolean) => {
-    if (!sameClasses(by, d.classes())) {
-      // (every page anew by the settings now, those in view first: what is answered is held, what is under way writes nothing)
-      by = d.classes()
-      for (const [n, at] of pages)
-        if ('laid' in at) before.set(n, at.laid)
-        else if ('task' in at && at.task.turn) letGo(n, at.task, 'classes')
-      pages.clear()
-    }
     if (on && !running) {
       // (from the page the reader is at, at once, though the stack may not have told it in view yet; the others stay their
       // time anew, those of a place left among them until the stack tells them gone)
@@ -412,6 +415,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; dispose(): void
   }
   return {
     run,
+    setClasses,
     dispose() {
       run(false)
       asking?.abort()
