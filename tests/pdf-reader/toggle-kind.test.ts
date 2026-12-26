@@ -26,10 +26,12 @@ const sources = (): string[] => {
 /** the calls `name(` in a file and their first argument's opening text */
 const callsOf = (s: string, name: RegExp) => [...s.matchAll(name)].map((m) => s.slice((m.index as number) + m[0].length, (m.index as number) + m[0].length + 40))
 /** the sites that read a kind that is a toggle kind already, each with why: a Person's kind slot, which the bundle states as its
- *  anchor member's toggleKind (bundle/names.ts); the composer's map of each row's toggleKind, written by toggleKind alone */
+ *  anchor member's toggleKind (bundle/names.ts); the composer's map of each row's toggleKind, written by toggleKind alone; the
+ *  glance's blocks, read off a page with no unit of the engine's: each states the toggle kinds it may be (glance/read.ts `of`) */
 const ALLOWED: Record<string, RegExp> = {
   'packages/typeset/src/lay/named.ts': /^person\[1\]\)/,
   'packages/reader/src/compose/composer.ts': /^k, classes\)/,
+  'packages/reader/src/glance/glance.ts': /^kind, d\.classes\(\)\)/,
 }
 
 describe('the kind the reading options read: toggleKind', () => {

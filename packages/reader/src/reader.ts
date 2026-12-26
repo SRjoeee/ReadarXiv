@@ -628,6 +628,7 @@ export function openReader(
           served: sv,
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
+          classes: () => rt.state.prefs.value.classes,
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {

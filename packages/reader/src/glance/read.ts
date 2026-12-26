@@ -15,8 +15,9 @@ export type L = { runs: Run[]; x0: number; x1: number; base: number; size: numbe
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
- *  target's own word for it by the typesetter, as the final page sets it, and never asked) */
-export type Block = { lines: L[]; els: El[] } & ({ unit: Unit } | { name: NameKey })
+ *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
+ *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose */
+export type Block = { lines: L[]; els: El[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
 
 const inked = (r: Run) => r.s.trim() !== ''
 /** the characters of the runs' ink */
@@ -377,6 +378,22 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[]): Ink | 
   ]
 }
 
+/** a text's citations by name and year, in brackets: a bibliography has none */
+const CITED = /\([^()\d]*\p{L}[^()]*\b(1[89]|20)\d\d[a-z]?[^()]*\)/gu
+/** whether each block is of a bibliography, which may begin on another page. An entry has a year, and a stop, a comma or a digit
+ *  to every 14 characters (the median entry one to six, a paragraph one to 38); one may be cut in pieces that have not, or stand
+ *  in a paragraph. So: a block is where more than four tenths of those from two up to two down are entries, itself among them, and
+ *  no fewer than two */
+function listed(blocks: Block[]): boolean[] {
+  const entry = blocks.map((b) => {
+    const t = textOf(b.lines).replace(CITED, '')
+    return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.07 * t.length
+  })
+  return entry.map((_, i) => {
+    const near = entry.slice(Math.max(0, i - 2), i + 3)
+    return near.filter(Boolean).length > Math.max(1, 0.4 * near.length)
+  })
+}
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
  *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display, a block with a formula
@@ -394,6 +411,7 @@ export function blocksOfPage(
   const lines = linesOf(drawn ?? [])
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
+  const bases = lines.map((l) => l.base)
   const out: Block[] = []
   for (const b of blocks) {
     const text = textOf(b)
@@ -401,13 +419,15 @@ export function blocksOfPage(
     const all = b.flatMap((l) => l.runs)
     if (
       kept(b[0] as L, text, c) ||
+      // (a listing, set in a typewriter face: the final page's stays the original's)
+      count(all.filter((r) => readFontName(r.font).fam === 'mono')) > 0.5 * count(all) ||
       (letters(text) < 12 && !heading) ||
       count(all.filter((r) => r.math)) > 0.45 * text.length
     )
       continue
     const name = heading ? nameOf(b, text) : undefined
     if (name) {
-      out.push({ name, lines: b, els: [] })
+      out.push({ name, lines: b, els: [], of: [] })
       continue
     }
     const content: Unit['content'][number][] = []
@@ -452,10 +472,21 @@ export function blocksOfPage(
     )
       continue
     if (s) content.push({ t: 'text', s })
+    // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
+    const { base: at, size } = b[0] as L
+    const small = size < 0.93 * c.body
+    const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
+    const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
+    const of = end ? ['inkheads'] : []
+    if (n === 1 && small && at < 0.35 * Math.max(...bases)) of.push('author')
+    if (b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
-    const kind = heading || ((b[0] as L).size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
-    out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els })
+    const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
+    out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els, of })
   }
+  listed(out).forEach((is, i) => {
+    if (is) out[i]?.of.push('reference')
+  })
   return { blocks: out, lines, lacks }
 }
 

@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
 import { type GlanceDeps, glance as glanceOf } from '../src/glance/glance.ts'
+import type { Prefs } from '../src/prefs.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 
@@ -22,6 +23,7 @@ const read = vi.hoisted(() => ({
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
   beside: [] as number[],
+  of: [] as string[],
 }))
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: (page: { pageNumber?: number }) => ({
@@ -37,6 +39,7 @@ vi.mock('../src/glance/read.ts', () => ({
               },
             }),
         lines: [{ runs: [], x0: 72, x1: 300, base: 700, size: 10 }],
+        of: read.of,
         els: read.inverted ? [['e1', { kind: 'other', ink: [[1, 200, 640, 100, 650, 645]] }]] : [],
       },
       ...(read.second
@@ -45,6 +48,7 @@ vi.mock('../src/glance/read.ts', () => ({
               unit: { id: 'u2', kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
               lines: [{ runs: [], x0: 72, x1: 300, base: 400, size: 10 }],
               els: [],
+              of: [],
             },
           ]
         : []),
@@ -181,6 +185,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   lay: Promise.resolve(lay),
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
+  classes: () => null,
   // (no stay asked of a page in view, but in the tests of the stay itself)
   stayMs: 0,
   ...o,
@@ -1447,6 +1452,30 @@ describe('a glance’s asks of the host', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('asks nothing of a block the reader’s settings leave the original’s on the final page, by the settings as they are when the page is read: a bibliography’s by default, a table’s where its toggle is off', async () => {
+    const asked = async (of: string[], classes: Partial<Prefs['classes']> | null) => {
+      const p = pane()
+      const ask = vi.fn(async (_: readonly { id: string }[]) => [])
+      Object.assign(read, { of, second: true })
+      try {
+        const g = glance(deps(p, { ask, classes: () => classes }))
+        g.run(true)
+        p.show(1, 'left')
+        await vi.waitFor(() => expect(ask).toHaveBeenCalled())
+        g.dispose()
+        return ask.mock.calls[0]?.[0].map((u) => u.id)
+      } finally {
+        Object.assign(read, { of: [], second: false })
+      }
+    }
+    expect(await asked([], null)).toEqual(['u1', 'u2'])
+    expect(await asked(['reference'], null)).toEqual(['u2'])
+    expect(await asked(['reference'], { references: true })).toEqual(['u1', 'u2'])
+    expect(await asked(['cell', 'figure'], null)).toEqual(['u1', 'u2'])
+    for (const off of [{ tables: false }, { figures: false }])
+      expect(await asked(['cell', 'figure'], off)).toEqual(['u2'])
   })
 
   it('asks a unit once whatever the host answers for it: one it answers none for stays the original’s and is not asked again', async () => {

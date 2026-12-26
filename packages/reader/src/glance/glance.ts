@@ -73,6 +73,7 @@
 // `.draw.turned`; `.final` (a page of the layer shown in its slot, glanced or not).
 import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
+import { kindShown } from '../compose/classes.ts'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
@@ -114,6 +115,8 @@ export interface GlanceDeps {
   lay: Promise<Lay>
   ask: GlanceAsk
   lang(): string
+  /** the reader's settings of what is shown translated */
+  classes(): Parameters<typeof kindShown>[1]
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -414,7 +417,9 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const { blocks, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
+  const { blocks: all, lines, lacks } = blocksOfPage(await doc.getPage(n), d.ops)
+  // (what the reader's settings leave the original's on the final page is so here: a translation never goes back to English)
+  const blocks = all.filter((b) => b.of.every((kind) => kindShown(kind, d.classes())))
   if (lacks) note(`read.no${lacks}`)
   // (the page went as it was begun, and its list with it: no page with nothing to draw, but one to be begun again once drawn)
   if (lacks === 'list') throw LET_GO

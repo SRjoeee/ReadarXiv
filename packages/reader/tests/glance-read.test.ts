@@ -853,3 +853,90 @@ describe('a block’s unit', () => {
     expect(units[0]?.id).toBe(units[2]?.id)
   })
 })
+
+// What a block may be of the final page's (read.ts `Block.of`), by which the reader's settings leave it the original's.
+describe('a block’s class', () => {
+  /** each unit's first letters and its classes, on a later page, or the first */
+  const classes = async (items: Item[], n = 2) =>
+    (await read(items, n)).blocks.map(
+      (b) =>
+        [
+          b.lines[0]?.runs
+            .map((r) => r.s)
+            .join('')
+            .slice(0, 8),
+          b.of,
+        ] as const,
+    )
+  const entry = (i: number, base: number): Item[] => [
+    [`[${i}] A. Reader, B. Writer, and C. Printer. On pages, J. Pap. ${i},`, 72, base, 10],
+    ['pp. 12–19, 2019. doi:10.1000/182.', 90, base - 12, 10],
+  ]
+  const wide = (s: string, base: number): Item => [`${s}, set as wide as the text is`, 72, base, 10]
+
+  it('is a bibliography’s on a page that begins within one, with no name over it: its entries, and a piece of one among them; the text after it is prose', async () => {
+    const piece: Item = ['A title of a paper set on its own', 90, 668, 10]
+    const list = [...entry(1, 700), piece, ...entry(2, 648), ...entry(3, 618), ...entry(4, 588)]
+    const after = [540, 470, 400].flatMap((y) => para(PROSE, y))
+    const got = await classes([...list, piece, ...after, wide('A foot of it here', 60)])
+    expect(got.filter(([, of]) => of.includes('reference')).map(([s]) => s)).toEqual([
+      '[1] A. R',
+      'A title ',
+      '[2] A. R',
+      '[3] A. R',
+      '[4] A. R',
+    ])
+  })
+
+  it('is no bibliography’s for prose that cites by name and year, nor for one entry alone', async () => {
+    const cites = 'It was read (Reader et al., 2019), written (Writer and Printer, 2020a; Poet, 2021) and set'
+    const prose = [700, 630, 560].flatMap((y) => para(cites, y))
+    expect((await classes([...prose, ...entry(1, 460), ...para(PROSE, 400)])).flatMap(([, of]) => of)).not.toContain(
+      'reference',
+    )
+  })
+
+  it('is the page’s head or foot for a line alone at either end, a note’s on the first page, a table’s or a figure’s where it is narrow or small and no caption', async () => {
+    const got = await classes([
+      wide('A running head of the paper', 760),
+      ...para(PROSE, 700),
+      ['Accuracy of all', 72, 620, 10],
+      ['Table 1: what it is', 72, 600, 10],
+      ...para(PROSE, 560),
+      wide('A foot of the page here', 60),
+    ])
+    expect(got.map(([, of]) => of)).toEqual([['inkheads'], [], ['cell', 'figure'], [], [], ['inkheads']])
+    // (a paragraph that begins the page, or ends it, is neither)
+    expect(await classes([...para(PROSE, 700), ...para(PROSE, 600)])).toEqual([
+      ['We study', []],
+      ['We study', []],
+    ])
+    const notes = await classes(
+      [
+        ...para(PROSE, 640),
+        ...para(PROSE, 570),
+        ['The authors are with the Press', 72, 90, 8, 'CMR8', 300],
+        wide('A foot of the page', 60),
+      ],
+      1,
+    )
+    expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
+  })
+
+  it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {
+    const code: Item[] = ['for each page of it do', 'read the page and draw', 'end of it all as it is'].map((s, i) => [
+      s,
+      72,
+      600 - 12 * i,
+      10,
+      'CMTT10',
+    ])
+    expect((await classes([...para(PROSE, 700), ...code, ...para(PROSE, 540)])).length).toBe(2)
+    const word: Item[] = [
+      ['We call the function ', 72, 600, 10],
+      ['readPage', 177, 600, 10, 'CMTT10'],
+      [' as it is given to us.', 217, 600, 10],
+    ]
+    expect((await classes([...para(PROSE, 700), ...word, ...para(PROSE, 540)])).length).toBe(3)
+  })
+})

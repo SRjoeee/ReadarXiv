@@ -1419,8 +1419,27 @@ translated with the words reads as another formula. A block is a paragraph of th
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
 word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
 marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph
-ends and the next begins): 160 not parted, where a pitch, a size and a weight alone left 2,700, and 219 parted in the middle
-of one, where they left 354. A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
+ends and the next begins): 160 not parted, where a pitch, a size and a weight alone left 2,700, and 192 parted in the middle
+of one, where they left 354.
+
+**What a line and a block are measured by is the page's own, never a number.** A line's size is the one most of its words are
+set at, its scripts left out of the count: a display whose only words in the text's face are scripts (L_BCE + λL_CR) took their size, was no display
+then, and its scripts were asked for (72 characters of 24 blocks over 1,457 pages; one since, in a listing). How far apart a
+paragraph's lines may stand is read off the page, where a full line follows a full one: a manuscript is set at 1.7 to 2.5 of its size (79 of 1,311 pages of
+prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
+before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
+
+**What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
+settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
+bibliography is not asked for by default, whether its name is on the page or not (`listed`); nor are the first page's notes; a line alone at the
+page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
+never asked for. In doubt a block stays English, which nothing takes back. Measured on the final pages of 524 papers (683 pages), by
+their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 3,516 since;
+a listing's 1,160, 10 since; prose left English for it, 0.08 %. On 47 other papers, which the rule was not made on: 502,863 and 14,393, prose 0.2 %. Known: with
+the tables' or the figures' toggle off, half of their text is told (a table's long sentences read as prose); a listing set in the text's own face
+(an algorithm) is still asked for.
+
+A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
 arXiv's page where the layer leaves the page as it is. The code is `packages/reader/src/glance/`; nothing of it runs for a
 reader today: no host is built with it on.
