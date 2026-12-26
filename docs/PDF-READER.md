@@ -1394,7 +1394,12 @@ laid by the reader's own typesetter and drawn over the page: each laid block's l
 them, its formulas cut from the page's drawing. PDF.js tells a formula by its faces, and its digits, brackets,
 signs and upright names are often set in the text's own: a formula takes what beside it is its own, and a block with one
 that is still cut (at a sign, at a bracket, across a fraction's levels) stays the original's, since half a formula
-translated with the words reads as another formula (`read.ts`, "a formula, whole"). A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
+translated with the words reads as another formula (`read.ts`, "a formula, whole"). A formula's picture is cut where its
+glyphs stand, and PDF.js's text states a place at an item's two ends alone, an item often a whole line: a place told by
+the widths of the letters between was more than a tenth of a letter off at one character in three next to an end already
+(713,714 places of 1,302 pages), and "224 × 224" was drawn "24 × 224". So the places are read off the list PDF.js drew the
+page from (`glyphs.ts`; 3.97 million glyphs, 99.94 % found where MuPDF has them, the median 0.0003 pt off), and a formula
+with a glyph of its own out of its box, or another's in it, leaves its block the original's. A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
 arXiv's page where the layer leaves the page as it is. The code is `packages/reader/src/glance/`; nothing of it runs for a
 reader today: no host is built with it on.

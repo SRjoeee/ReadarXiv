@@ -604,7 +604,8 @@ export function openReader(
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
     if (ask && s.doc?.layer) mark('glance.layer')
-    if (glancing || !ask || !panes || !s.doc || s.doc.layer || !s.panes.drawn) return
+    const k = kit
+    if (glancing || !ask || !panes || !k || !s.doc || s.doc.layer || !s.panes.drawn) return
     const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay(s) ? '' : 'hidden'
     if (why) return mark(`glance.none.${why}`)
     glancing = true
@@ -623,6 +624,7 @@ export function openReader(
         glance = G.glance({
           stack: p.right,
           doc: () => p.doc,
+          ops: k.lib.OPS,
           served: sv,
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,

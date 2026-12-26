@@ -1289,6 +1289,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
         const g = glance({
           stack,
           doc: () => pdf as never,
+          ops: {} as never,
           stayMs: 0,
           lang: () => 'zh',
           lay: Promise.resolve((() => one) as never),
@@ -1353,6 +1354,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     const g = glance({
       stack,
       doc: () => pdf as never,
+      ops: {} as never,
       stayMs: 0,
       lang: () => 'zh',
       lay: Promise.resolve((() => one) as never),

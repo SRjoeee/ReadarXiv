@@ -4,24 +4,56 @@
 // string, its place and size, its face.
 import { type Placed, unitId } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
+import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
 
-type Item = [s: string, x: number, base: number, size: number, face?: string, width?: number]
-/** a page of these items, each as wide as it says, or as its letters at half its size a letter */
-const page = (items: Item[], n: number) =>
-  ({
+/** (`slant`: how far the page leans an upright face to the right for its height) */
+type Item = [
+  s: string,
+  x: number,
+  base: number,
+  size: number,
+  face?: string,
+  width?: number,
+  letters?: number[],
+  slant?: number,
+]
+type Glyph = { unicode: string; width: number; isSpace: boolean }
+/** a page of these items, each as wide as it says, or as its letters at half its size a letter; drawn, its glyphs the items'
+ *  letters, each an equal part of its item, or as wide as `letters` says */
+const page = (items: Item[], n: number) => {
+  const wide = ([s, , , size, , width = s.length * size * 0.5]: Item) => width
+  const [fnArray, argsArray]: [number[], unknown[][]] = [[], []]
+  const op = (fn: number, ...args: unknown[]) => {
+    fnArray.push(fn)
+    argsArray.push(args)
+  }
+  for (const item of items) {
+    const [s, x, base, size, face = 'CMR10', , letters, slant = 0] = item
+    op(OPS.beginText)
+    op(OPS.setFont, face, size)
+    op(OPS.setTextMatrix, [1, 0, slant, 1, x, base])
+    const width = (k: number) => ((letters?.[k] ?? wide(item) / s.length) / size) * 1000
+    op(
+      OPS.showText,
+      [...s].map((unicode, k): Glyph => ({ unicode, width: width(k), isSpace: unicode === ' ' })),
+    )
+  }
+  return {
     pageNumber: n,
     getTextContent: async () => ({
-      items: items.map(([str, x, base, size, face = 'CMR10', width = str.length * size * 0.5]) => ({
-        str,
-        transform: [size, 0, 0, size, x, base],
-        width,
-        fontName: face,
-      })),
+      items: items.map((item) => {
+        const [str, x, base, size, face = 'CMR10', , , slant = 0] = item
+        return { str, transform: [size, 0, slant * size, size, x, base], width: wide(item), fontName: face }
+      }),
     }),
     commonObjs: { has: () => true, get: (name: string) => ({ name }) },
-  }) as unknown as PDFPageProxy
+    _intentStates: new Map([
+      ['', { displayReadyCapability: {}, operatorList: { fnArray, argsArray, lastChunk: true } }],
+    ]),
+  } as unknown as PDFPageProxy
+}
 /** a paragraph of five lines under `top`, each `text` */
 const para = (text: string, top: number): Item[] =>
   Array.from({ length: 5 }, (_, i): Item => [text, 72, top - 12 * i, 10])
@@ -29,7 +61,7 @@ const PROSE = 'We study the problem of reading a paper in a language that is not
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
 async function read(items: Item[], n = 1) {
-  const { blocks, lines } = await blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n))
+  const { blocks, lines } = await blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n), OPS)
   const members = partOf(n, blocks, lines).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
@@ -198,7 +230,7 @@ describe('a block’s unit', () => {
   }
   const text = (s: string) => ({ t: 'text', s })
 
-  it('holds a formula as an element where it stands in the words, its source the formula’s own characters, and its ink the box of its runs on the line (from under the baseline to the line’s top, a little into the blanks beside it, the line’s baseline with it)', async () => {
+  it('holds a formula as an element where it stands in the words, its source the formula’s own characters, and its ink the box of its runs on the line (from under its letters to over them, a little into the blanks beside it, the line’s baseline with it)', async () => {
     const b = await unitOf([
       ['We take the value ', 72, 600, 10],
       ['x', 162, 600, 10, 'CMMI10'],
@@ -210,7 +242,7 @@ describe('a block’s unit', () => {
       { t: 'el', id: '1', kind: 'math', src: 'x' },
       text(` as given, and write no more of it here. ${PROSE} ${PROSE}`),
     ])
-    expect(b?.els).toEqual([['1', { kind: 'other', ink: [[2, 161.2, 597.6, 167.8, 609.5, 600]], copy: 'x' }]])
+    expect(b?.els).toEqual([['1', { kind: 'other', ink: [[2, 161.2, 597.2, 167.8, 609.5, 600]], copy: 'x' }]])
   })
 
   it('holds two formulas with a mark of punctuation between them as one element, and a script set smaller than its line as a formula of its own', async () => {
@@ -222,7 +254,7 @@ describe('a block’s unit', () => {
       [' as they are given to us here.', 187, 600, 10],
     ])
     expect(joined?.unit.content.filter((c) => c.t === 'el')).toEqual([{ t: 'el', id: '1', kind: 'math', src: 'x, y' }])
-    expect(joined?.els[0]?.[1].ink).toEqual([[2, 166.2, 597.6, 187.8, 609.5, 600]])
+    expect(joined?.els[0]?.[1].ink).toEqual([[2, 166.2, 597.2, 187.8, 609.5, 600]])
     // (a figure set at seven tenths of the line's size, in the text's own face: a script, cut from the page as it is)
     const script = await unitOf([
       ['The second of the two values, written ', 72, 600, 10],
@@ -308,8 +340,8 @@ describe('a block’s unit', () => {
       expect(
         formulas(await blockOf('We take the ratio ', ['TP', ROMAN, 7, 4], ['all', ROMAN, 7, -4, 7], ' of it.')),
       ).toEqual(['TPall'])
-      // (a bar is set over the letter after it, never over the word before it)
-      const bar = blockOf('We recall that', ['¯', MATH, 10, 0, 3], ['y', MATH, 10, 0, 5], ' is as it is given.')
+      // (a bar is set over the letter after it)
+      const bar = blockOf('We recall that ', ['¯', MATH, 10, 0, 1], ['y', MATH, 10, 0, 5], ' is as it is given.')
       expect(formulas(await bar)).toEqual(['¯y'])
       expect(formulas(await blockOf('We take the paper of Mu˜', ['noz', ROMAN, 10, 0, 5], ' as it is.'))).toEqual([])
       expect(formulas(await blockOf('We take the paper of Poincar´', ['e', ROMAN, 10, 0, 5], ' as it is.'))).toEqual([])
@@ -344,38 +376,169 @@ describe('a block’s unit', () => {
       expect(blocks.map((b) => b.lines[0]?.base)).toEqual([700, 588])
     })
 
-    it('cuts a script over the line whole, and what is as large as the line at the line’s own top', async () => {
+    // The box of a formula's picture, by the places of its glyphs: every glyph of its own in it whole, none of another's in
+    // it at all, or the block stays the original's
+    const inkOf = async (...pieces: Piece[]) => (await blockOf(...pieces))?.els[0]?.[1].ink[0]
+    /** the box of the x of a line whose neighbour line, `up` over it, says `word` right over the x (or under it) */
+    const near = async (up: number, word: string, formula: Item[] = [['x', 102, 600, 10, MATH]], at = 100) => {
+      const other: Item[] = [
+        ['We take the', 40, 600 + up, 10],
+        [word, at, 600 + up, 10],
+        ['as it is given to us here', 120, 600 + up, 10],
+      ]
+      const own: Item[] = [['We may write', 40, 600, 10], ...formula, ['for it, and no more of it here.', 120, 600, 10]]
+      const { blocks } = await read([...para(PROSE, 720), ...(up > 0 ? [...other, ...own] : [...own, ...other])], 2)
+      const b = blocks.find((x) => x.lines.some((l) => l.base === 600))
+      return b?.els[0]?.[1].ink[0]?.slice(2, 5)
+    }
+
+    it('cuts a script over the line whole, a mark over it with it', async () => {
       const top = async (size: number, up: number) =>
-        (await blockOf('We take the value ', ['x', MATH], ['n', MATH, size, up], ' as it is given to us here.'))
-          ?.els[0]?.[1].ink[0]?.[4]
-      expect(await top(7, 6)).toBeCloseTo(600 + 6 + 0.76 * 7)
-      expect(await top(10, 6)).toBeCloseTo(600 + 0.95 * 10)
+        (await inkOf('We take the value ', ['x', MATH], ['n', MATH, size, up], ' as it is given to us here.'))?.[4]
+      expect(await top(7, 6)).toBeCloseTo(600 + 6 + 0.95 * 7)
+      expect(await top(7, 1)).toBeCloseTo(600 + 0.95 * 10)
     })
 
-    it('cuts no part of the line above it: its top is under that line’s letters', async () => {
-      const b = await unitOf(
-        [['We take the value of it as it is given to us, and', 72, 611, 10]],
+    it('ends where the letters of a line close above or below it begin, half way where they may touch', async () => {
+      expect((await near(12, 'noun'))?.[2]).toBeCloseTo(609.5)
+      // (a letter's tail goes a quarter of its size under its baseline)
+      expect((await near(11.5, 'page'))?.[2]).toBeCloseTo(600 + 11.5 - 2.5 - 0.5)
+      expect((await near(-10, 'noun'))?.[0]).toBeCloseTo(597.2)
+      expect((await near(-10, 'hill'))?.[0]).toBeCloseTo(600 - 10 + 7.2 + 0.5)
+    })
+
+    it('stays the original’s where a sign of another line stands in it, or one over the line right above it', async () => {
+      const raised: Item[] = [
+        ['x', 102, 600, 10, MATH],
+        ['2', 107, 604, 7],
+      ]
+      expect(await near(12, 'noun', raised)).toBeDefined()
+      expect(await near(10.5, 'pyjg', raised)).toBeUndefined()
+      // (in the blank beside the formula, which its box takes a little of; not past it)
+      expect(await near(10.5, 'p', raised, 111)).toBeUndefined()
+      expect(await near(10.5, 'p', raised, 112)).toBeDefined()
+      const lowered: Item[] = [
+        ['x', 102, 600, 10, MATH],
+        ['y', 107, 597, 7, MATH],
+      ]
+      expect(await near(-12, 'hill', lowered)).toBeDefined()
+      expect(await near(-10, 'hill', lowered)).toBeUndefined()
+    })
+
+    it('holds a sign that hangs from over the line to its foot, as far under the line’s middle as its top is over it', async () => {
+      const ink = await inkOf('We take the sum ', ['P', 'CMEX10', 10, 7.5], ['x', MATH], ' as it is given to us here.')
+      expect(ink?.[2]).toBeCloseTo(600 + 5 - 7.5 - 1.2)
+      expect(ink?.[4]).toBeCloseTo(609.5)
+    })
+
+    it('is told of a level of a fraction, a digit or a small letter over the line, by its own foot; and stays the original’s where a large sign of another line hangs into it', async () => {
+      const level = await inkOf('We take the half ', ['1', MATH, 10, 6], ['x', MATH], ' as it is given to us here.')
+      expect(level?.[2]).toBeCloseTo(597.2)
+      expect(level?.[4]).toBeCloseTo(600 + 6 + 9.5)
+      // (a sum of no line of its own, its top seven tenths of the size over the line, its foot under it)
+      const { blocks } = await read(
         [
-          ['write ', 72, 600, 10],
-          ['x', 102, 600, 10, MATH],
-          [' for it, and no more of it here.', 107, 600, 10],
+          ...para(PROSE, 720),
+          ['n', 104, 620, 7, 'CMMI7'],
+          ['P', 100, 607, 10, 'CMEX10'],
+          ['We may write', 40, 600, 10],
+          ['i', 101, 598.5, 7, 'CMMI7'],
+          ['for it, and no more of it here.', 108, 600, 10],
         ],
+        2,
       )
-      expect(b?.els[0]?.[1].ink[0]?.[4]).toBeCloseTo(611 - 2.5)
+      expect(blocks.map((b) => b.lines[0]?.base)).toEqual([720])
     })
 
-    it('cuts a number out of the run it is set in where its digits end, whatever stands after it', async () => {
-      // (a run of the text's own as Times sets it, 39.2 wide: its first digit is 5 wide, its marks and blanks 2.5 to 3.3)
-      const b = await unitOf([
-        ['We take the case ', 72, 600, 10],
-        ['k = ', 157, 600, 10, MATH],
-        ['3 [37], 20', 177, 600, 10, ROMAN, 39.2],
-        [' as it is given to us.', 216.2, 600, 10],
-      ])
-      expect(formulas(b)).toEqual(['k = 3'])
-      const x1 = b?.els[0]?.[1].ink[0]?.[3] ?? 0
-      expect(x1).toBeGreaterThan(177 + 5)
-      expect(x1).toBeLessThan(177 + 5 + 1.25)
+    it('is in the way of no root of the line below, which hangs from its baseline; nor of a letter of its own line that leans on it', async () => {
+      const under: Item[] = [
+        ['We take the', 40, 588, 10],
+        ['√', 102, 595.5, 10, 'CMEX10'],
+        ['y', 110, 588, 10, MATH],
+        ['as it is given to us here', 120, 588, 10],
+      ]
+      const own: Item[] = [
+        ['We may write', 40, 600, 10],
+        ['x', 102, 600, 10, MATH],
+        ['for it, and no more of it here.', 120, 600, 10],
+      ]
+      const { blocks } = await read([...para(PROSE, 720), ...own, ...under], 2)
+      expect(blocks.find((b) => b.lines.some((l) => l.base === 600))?.els).toHaveLength(2)
+      expect(await blockOf('We may write f', ['x', MATH, 10, 0, 0.4], ' for it, and no more of it here.')).toBeDefined()
+    })
+
+    it('is found beside a ligature, one glyph for the letters the text says', async () => {
+      const items: Item[] = [['We ﬁx θ as it is given to us here.', 72, 600, 10]]
+      const drawn = page(items, 2)
+      const said = {
+        ...drawn,
+        getTextContent: async () => ({
+          items: [
+            {
+              str: 'We fix θ as it is given to us here.',
+              transform: [10, 0, 0, 10, 72, 600],
+              width: 170,
+              fontName: 'CMR10',
+            },
+          ],
+        }),
+      }
+      const { blocks } = await blocksOfPage(said as unknown as PDFPageProxy, OPS)
+      expect(blocks[0]?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(72 + 6 * 5 - 0.8)
+    })
+
+    it('stays the original’s where a sign alone hangs from its line', async () => {
+      const block = async (line: Item[]) => {
+        const { blocks } = await read([...para(PROSE, 700), ...line, ...para(PROSE, 588)], 2)
+        return blocks.some((b) => b.lines.some((l) => l.runs.some((r) => r.s.startsWith('We may'))))
+      }
+      const [words, rest]: [Item, Item] = [
+        ['We may write the sum of the', 72, 600, 10],
+        ['values as they are.', 230, 600, 10],
+      ]
+      expect(await block([words, ['P', 215, 600, 10, 'CMEX10'], rest])).toBe(true)
+      const alone = async (sign: string) => {
+        const { blocks } = await read(
+          [words, [sign, 72, 588, 10, 'CMEX10'], ['which is given to us here', 72, 576, 10]],
+          2,
+        )
+        return blocks.some((b) => b.lines.some((l) => l.base === 588))
+      }
+      expect(await alone('P')).toBe(false)
+      expect(await alone('\uf8f1\uf8f2')).toBe(false)
+    })
+
+    it('stays the original’s where the page’s glyphs are not found: one that stands otherwise than its text, or none', async () => {
+      const items: Item[] = [
+        ['We take the value ', 72, 600, 10],
+        ['x', 162, 600, 10, MATH],
+        [' as it is given to us here.', 167, 600, 10],
+      ]
+      const kept = async (p: PDFPageProxy) => (await blocksOfPage(p, OPS)).blocks.length
+      expect(await kept(page(items, 2))).toBe(1)
+      const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
+      expect(await kept(undrawn)).toBe(0)
+      // (words alone need no place of a glyph)
+      expect(await kept({ ...page(para(PROSE, 600), 2), _intentStates: new Map() } as unknown as PDFPageProxy)).toBe(1)
+    })
+
+    it('is where the page sets it, whatever widths the letters before it in their run have (224 × 224)', async () => {
+      // (one run of the text's own face, its letters 1.5 to 9 wide: an estimate by the class of a letter was a digit off)
+      const s = 'fill in, with images of 224 × 224 pixels'
+      const letters = [...s].map((c) => (/[il,]/.test(c) ? 1.5 : /[mw]/.test(c) ? 9 : 5))
+      const wide = letters.reduce((a, b) => a + b, 0)
+      const b = await unitOf([[s, 72, 600, 10, ROMAN, wide, letters]])
+      expect(formulas(b)).toEqual(['224 × 224'])
+      const from = 72 + letters.slice(0, s.indexOf('2')).reduce((a, b) => a + b, 0)
+      expect(b?.els[0]?.[1].ink[0]?.[1]).toBeCloseTo(from - 0.8)
+      expect(b?.els[0]?.[1].ink[0]?.[3]).toBeCloseTo(from + 9 * 5 + 0.8)
+    })
+
+    it('has the bar over its letter move with it; a function’s name is no word of the sentence', async () => {
+      const bar = await blockOf('We take the value ', ['¯', MATH], ['y', MATH, 10, 0, 5], ' as it is given to us here.')
+      expect(bar?.unit.content[1]).toMatchObject({ t: 'el', src: '¯y' })
+      const named = await blockOf('We take the value sin ', ['x', MATH], ' as it is given to us here.')
+      expect(named?.unit.content.flatMap((c) => (c.t === 'text' ? [c.s] : [])).join('')).not.toContain('sin')
     })
 
     it('goes no further than half the blank beside it', async () => {

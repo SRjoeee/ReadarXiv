@@ -12,8 +12,9 @@ import { READER_CSS as SHEET } from '../src/styles.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `inverted`: with an element whose ink is a
- *  box turned inside out (its right edge left of its left one); `second`: a second block under it */
-const read = vi.hoisted(() => ({ name: false, inverted: false, second: false, unit: 'u' }))
+ *  box turned inside out (its right edge left of its left one); `second`: a second block under it; `glyphs`: how many the
+ *  list of the page's drawing had */
+const read = vi.hoisted(() => ({ name: false, inverted: false, second: false, unit: 'u', glyphs: 20 }))
 vi.mock('../src/glance/read.ts', () => ({
   blocksOfPage: async (page: { pageNumber?: number }) => ({
     blocks: [
@@ -40,6 +41,7 @@ vi.mock('../src/glance/read.ts', () => ({
           ]
         : []),
     ],
+    glyphs: read.glyphs,
     lines: [],
   }),
   partOf: (page: number) => ({ page }),
@@ -166,6 +168,7 @@ let fades: (() => void)[] = []
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
   stack: p.stack,
   doc: () => FILE as never,
+  ops: {} as never,
   served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
   lay: Promise.resolve(lay),
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
@@ -185,6 +188,7 @@ const settled = () => new Promise((f) => setTimeout(f))
 
 beforeEach(() => {
   read.name = read.inverted = read.second = false
+  read.glyphs = 20
   read.unit = 'u'
   FILE.getPage.mockClear()
   fades = []
@@ -2161,6 +2165,16 @@ describe('the record of a page’s glance (note)', () => {
       of: (n: number) => steps.filter((x) => x.startsWith(`p${n}.`)),
     }
   }
+  it('tells of a page that no list of its drawing was found for, before what was read of it', async () => {
+    const p = pane()
+    const r = record()
+    read.glyphs = 0
+    p.view(1)
+    glance(deps(p, { note: r.note }))
+    p.show(1, 'left')
+    await settled()
+    expect(r.steps.slice(0, 3)).toEqual(['p1.px.view', 'p1.read.nolist', 'p1.read.b1.u1'])
+  })
   const refusal = (status: number, afterMs: number | null) =>
     Object.assign(new Error(`glance: ${status}`), { afterMs, status })
   it('tells each step of a page as it comes, with its counts and no word of the page: its pixels in the slot, its read, its ask and the rows answered, its faces, its lay, its first drawing', async () => {

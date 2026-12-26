@@ -5,11 +5,22 @@
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
 import { bareFontName, NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
-import type { PDFPageProxy } from 'pdfjs-dist'
+import type { OPS, PDFPageProxy } from 'pdfjs-dist'
+import { type Glyph, glyphsOf } from './glyphs.ts'
 
 /** a run: one item of the page's text as PDF.js gives it, its place, size and face; `math` a formula's (a math face's, or a
- *  script's: set smaller than its line) */
-type Run = { s: string; x0: number; x1: number; base: number; size: number; font: string; bold: boolean; math: boolean }
+ *  script's: set smaller than its line); `at` the glyph of each of its characters, none where they are not found */
+type Run = {
+  s: string
+  x0: number
+  x1: number
+  base: number
+  size: number
+  font: string
+  bold: boolean
+  math: boolean
+  at?: Glyph[]
+}
 export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
@@ -30,12 +41,49 @@ const median = (v: number[], d: number) =>
   v.length ? (v.sort((a, b) => a - b)[Math.floor(v.length / 2)] as number) : d
 const textOf = (b: L[]) => b.map((l) => l.runs.map((r) => r.s).join('')).join(' ')
 
+/** the page's glyphs, and those of each baseline by its whole number; `said`, those its text items say */
+type Glyphs = { all: Glyph[]; rows: Map<number, number[]>; said: Set<Glyph> }
+function indexed(all: Glyph[]): Glyphs {
+  const rows = new Map<number, number[]>()
+  for (const [i, g] of all.entries()) {
+    const row = rows.get(Math.round(g.y))
+    if (row) row.push(i)
+    else rows.set(Math.round(g.y), [i])
+  }
+  return { all, rows, said: new Set() }
+}
+/** the glyphs whose baseline is between two heights, by their place in the page's order */
+const between = ({ rows }: Glyphs, y0: number, y1: number) =>
+  Array.from({ length: Math.round(y1) - Math.round(y0) + 1 }, (_, i) => rows.get(Math.round(y0) + i) ?? []).flat()
+/** the glyph of each character of a run, drawn from where the run begins: they say what the run says, blanks aside (PDF.js
+ *  puts them in and leaves them out), or there is none */
+function placesOf(r: Run, glyphs: Glyphs): Glyph[] | undefined {
+  const { all } = glyphs
+  for (const first of between(glyphs, r.base - 0.5, r.base + 0.5)) {
+    const { x0, y } = all[first] as Glyph
+    if (Math.abs(x0 - r.x0) > 0.5 || Math.abs(y - r.base) > 0.5) continue
+    const at: Glyph[] = []
+    let k = r.s.search(/\S/)
+    for (let i = first; i < all.length; i++) {
+      const g = all[i] as Glyph
+      if (!g.s.trim()) continue
+      // (a ligature is its letters in the run)
+      const s = r.s.startsWith(g.s, k) ? g.s : g.s.normalize('NFKC')
+      if (!r.s.startsWith(s, k)) break
+      for (const end = k + s.length; k < end; k++) at[k] = g
+      while (r.s[k]?.trim() === '') k++
+      if (k === r.s.length) return at
+    }
+  }
+  return undefined
+}
+
 /** the page's lines, in the order PDF.js reads them off the page (TeX's own: a column after the one before it, a script
  *  beside its base), upright text alone (a turned run stays the original's). An item goes on with the line before it while
  *  it stands within that line's height of the baseline of one of its items (a line may begin with a large bracket, a sum or a
  *  root, set from its top) and no further right of its ink than a word's gap; nothing is sorted and no item is cut, so what the page keeps apart stays apart. A line's size and baseline are those
  *  most of its text is set at */
-async function linesOf(page: PDFPageProxy): Promise<L[]> {
+async function linesOf(page: PDFPageProxy, glyphs: Glyphs): Promise<L[]> {
   const tc = await page.getTextContent()
   const lines: L[] = []
   const seen = new Set<string>()
@@ -63,7 +111,7 @@ async function linesOf(page: PDFPageProxy): Promise<L[]> {
   for (const it of tc.items) {
     if (!('str' in it) || !it.str) continue
     const [a = 0, b = 0, c = 0, d = 0, x0 = 0, base = 0] = it.transform as number[]
-    if (Math.abs(b) > 1e-3 || Math.abs(c) > 1e-3 || a <= 0) continue
+    if (Math.abs(b) > 1e-3 || Math.abs(c) >= 0.5 * d || a <= 0) continue
     const font = bareFontName(page.commonObjs.has(it.fontName) ? (page.commonObjs.get(it.fontName).name ?? '') : '')
     const face = readFontName(font)
     const r: Run = {
@@ -77,6 +125,8 @@ async function linesOf(page: PDFPageProxy): Promise<L[]> {
       math: face.fam === 'math',
     }
     if (inked(r)) {
+      r.at = placesOf(r, glyphs)
+      for (const g of r.at ?? []) if (g) glyphs.said.add(g)
       const first = cur.find(inked)
       const em = Math.max(top, r.size)
       // (a new line: a line's height off the baseline, a column's gap to the right, back to the left and under it, or back
@@ -170,19 +220,19 @@ const whole = (src: string) => !lone(src) && (src.length === 1 || !CUT.test(src)
 /** whether run r is set back over the run before it: a letter under its hat, the lower of two indices, a fraction's lower level */
 const setBack = (p: Run, r: Run) =>
   p.x1 - r.x0 > 0.25 * r.size && /[\p{L}\d(]/u.test(r.s) && !ACCENTED.test(p.s.slice(-1) + r.s)
-/** how wide a text is set, in ems, near enough in any text face: narrow letters and marks, capitals and wide ones, the rest */
-const width = (t: string) =>
-  [...t].reduce((n, c) => n + (/[.,:;()[\]|'’fijltI\s]/.test(c) ? 0.3 : /[\p{Lu}mw=+<>]/u.test(c) ? 0.72 : 0.5), 0)
-/** a line with its words, its numbers and its signs apart, each where its characters' widths put it in its run; what is set back and
- *  what it is set over are a formula's */
-function apart(l: L): L {
+/** a line with its words, its numbers and its signs apart, each where its glyphs stand; what is set back and what it is set
+ *  over are a formula's. None where the line has a formula and the glyphs of one of its runs are not found */
+function apart(l: L): L | undefined {
   const runs = l.runs.flatMap((r) => {
-    const parts = r.math ? [r.s] : (r.s.match(/\s+|\p{L}[\p{L}\p{M}'’-]*|\d+([.,]\d+)*%?|./gu) ?? [])
-    let x1 = r.x0
-    return parts.map((s) => {
-      const x0 = x1
-      x1 += ((r.x1 - r.x0) * width(s)) / width(r.s)
-      return { ...r, s, x0, x1, math: s.trim() !== '' && (r.math || SIGN.test(s)) }
+    const { at } = r
+    if (!at) return { ...r, math: inked(r) && (r.math || SIGN.test(r.s)) }
+    let end = 0
+    return (r.math ? [r.s] : (r.s.match(/\s+|\p{L}[\p{L}\p{M}'’-]*|\d+([.,]\d+)*%?|./gu) ?? [])).map((s) => {
+      // (a word's glyphs stand from left to right, and a blank has none)
+      const of = at.slice(end, end + s.length)
+      end += s.length
+      const [first, last] = [of.find((g) => g), of.findLast((g) => g)]
+      return { ...r, s, x0: first?.x0 ?? 0, x1: last?.x1 ?? 0, at: of, math: !!first && (r.math || SIGN.test(s)) }
     })
   })
   const ink = runs.filter(inked)
@@ -190,7 +240,7 @@ function apart(l: L): L {
     const p = ink[i - 1]
     if (p && setBack(p, r)) p.math = r.math = true
   })
-  return { ...l, runs }
+  return ink.every((r) => r.at) || !ink.some((r) => r.math) ? { ...l, runs } : undefined
 }
 /** the formula run i of a line is of, by its first run and its last: it goes on to the next run
  *  of mathematics through what may stand between, then takes the run at either side while that is its own */
@@ -300,21 +350,52 @@ function kept(at: L, t: string, c: Ctx): boolean {
   )
 }
 
-/** the ink of a formula of line l, its runs from one to another: one box, from under its lowest to its line's top (a bar over
- *  a letter has no run of its own; a large operator is set from its top) but not into the line above it, or to the top of a
- *  script that stands over it; to its sides a letter leans out of its own width, into the blank beside it */
-function inkOf(page: number, l: L, from: number, to: number, above?: L): Ink {
-  const rs = l.runs.slice(from, to + 1).filter(inked)
-  const x0 = Math.min(...rs.map((r) => r.x0))
-  const x1 = Math.max(...rs.map((r) => r.x1))
+/** how far a glyph's ink goes under its baseline and over it, near enough in any face: PDF.js tells no glyph's own height.
+ *  Measured on 3.9 million glyphs of papers: a letter with no tail 0.02 of its size under and one with a tail 0.22, a bracket
+ *  0.25; a small letter 0.46 over and a tall one 0.69, 0.05 more in the largest faces. A root hangs from its baseline */
+const under = (g: Glyph) =>
+  (/^[\p{Lu}\dabcdehiklmnorstuvwxz.∑\u2212=]$/u.test(g.s) && !/[QJ]/.test(g.s) ? 0.03 : 0.25) * g.size
+const over = (g: Glyph) =>
+  (g.s === '√' ? 0.05 : /^[acegm-su-z.,·=\u2212∗⋆◦∼α-γεη-κμνπ-τωχ]$/u.test(g.s) ? 0.55 : 0.72) * g.size
+/** the ink of a formula of line l, its runs from one to another: one box, by the places of its glyphs, from under its lowest to
+ *  over its highest; to its sides a letter leans out of its own width, into the blank beside it. None where a glyph of another's
+ *  stands in the box or one of its own out of it: they are set over one another, and no box is the formula's alone */
+function inkOf(page: number, l: L, from: number, to: number, glyphs: Glyphs): Ink | undefined {
+  const own = l.runs.slice(from, to + 1).flatMap((r) => r.at ?? [])
+  const x0 = Math.min(...own.map((g) => g.x0))
+  const x1 = Math.max(...own.map((g) => g.x1 + g.lean * over(g)))
+  // (a root, a sum or a large bracket is set from its top and hangs, as far under the line's middle as its top is over it)
+  const hangs = (g: Glyph) => g.size > 0.8 * l.size && g.y - l.base > 0.5 * l.size && !/^[\p{Ll}\d.,]/u.test(g.s)
+  const low = Math.min(...own.map((g) => (hangs(g) ? 2 * l.base + 0.5 * l.size - g.y : g.y - under(g))))
+  const high = Math.max(...own.map((g) => (hangs(g) ? g.y : g.y + over(g))))
+  // (a line's own glyphs lean over one another a little; another line's in the blank beside the formula is in its box)
+  const line = new Set(l.runs.flatMap((r) => r.at ?? []))
+  const others = between(glyphs, low - l.size, high + l.size)
+    .map((i) => glyphs.all[i] as Glyph)
+    .filter((g) => glyphs.said.has(g) && !own.includes(g))
+    .filter((g) => Math.min(g.x1, x1) - Math.max(g.x0, x0) > (line.has(g) ? 0.05 : -0.08) * l.size)
+  const above = (g: Glyph) => g.y > l.base + 0.5 * l.size
+  const roof = Math.min(...others.filter(above).map((g) => g.y - under(g)))
+  const floor = Math.max(...others.filter((g) => !above(g)).map((g) => g.y + over(g)))
+  // (two that touch, by the most their signs may have, are parted in the middle)
+  if (
+    high - roof > 0.06 * l.size ||
+    floor - low > 0.06 * l.size ||
+    others.some((g) => above(g) && g.y < l.base + 0.85 * l.size)
+  )
+    return undefined
+  // (where there is room, a tail's under a letter, and a bar's or a hat's over it)
+  const tail = Math.min(...own.map((g) => (hangs(g) ? low - 0.12 * g.size : g.y - 0.28 * g.size)))
+  const tip = Math.max(high, ...own.map((g) => g.y + (hangs(g) ? 0.05 : 0.95) * g.size))
+  const y0 = Math.max(tail, Math.min((floor + low) / 2, floor + 0.05 * l.size))
+  const y1 = Math.min(tip, Math.max((roof + high) / 2, roof - 0.05 * l.size))
   const lean = (blank: number) => Math.max(0, Math.min(0.08 * l.size, blank / 2))
-  const top = Math.min(l.base + 0.95 * l.size, above ? above.base - 0.25 * above.size : Number.POSITIVE_INFINITY)
   return [
     page,
     x0 - lean(x0 - (l.runs.slice(0, from).findLast(inked)?.x1 ?? 0)),
-    Math.min(...rs.map((r) => r.base - 0.24 * r.size)),
+    y0,
     x1 + lean((l.runs.slice(to + 1).find(inked)?.x0 ?? Number.POSITIVE_INFINITY) - x1),
-    Math.max(...rs.map((r) => (r.size < l.size ? r.base + 0.76 * r.size : top))),
+    y1,
     l.base,
   ]
 }
@@ -326,9 +407,14 @@ function inkOf(page: number, l: L, from: number, to: number, above?: L): Ink {
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
  *  heading with its number ("1 Introduction") is a unit, as on the final page */
-export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[]; lines: L[] }> {
+export async function blocksOfPage(
+  page: PDFPageProxy,
+  ops: typeof OPS,
+): Promise<{ blocks: Block[]; lines: L[]; glyphs: number }> {
+  // (at once: the page is drawn as it is asked, and may be let go while its text comes)
+  const glyphs = indexed(glyphsOf(page, ops))
   const n = page.pageNumber
-  const lines = await linesOf(page)
+  const lines = await linesOf(page, glyphs)
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const out: Block[] = []
@@ -347,10 +433,13 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
       out.push({ name, lines: b, els: [] })
       continue
     }
+    const own = b.map(apart)
+    if (!own.every((l) => l !== undefined)) continue
     const content: Unit['content'][number][] = []
     const els: El[] = []
     let s = ''
-    b.map(apart).forEach((l, li) => {
+    let boxed = true
+    own.forEach((l, li) => {
       // (a formula that has taken one before it, for its bracket's pair, stands for both)
       const at = new Map<number, number>()
       let end = -1
@@ -369,15 +458,20 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
+        const ink = inkOf(n, l, i, last, glyphs)
+        // (a line that is one sign, a display's sum or bracket, has no baseline to tell where that sign hangs)
+        const alone = !l.runs.some((r, j) => inked(r) && (j < i || j > last))
+        boxed &&= ink !== undefined && !(alone && (/[\p{Cc}\p{Co}]/u.test(src) || count(l.runs) < 2))
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
-        els.push([id, { kind: 'other', ink: [inkOf(n, l, i, last, b[li - 1])], copy: src }])
+        els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])
         i = last
       }
       if (li < b.length - 1) s = /\p{L}[-‐]$/u.test(s) ? s.slice(0, -1) : `${s} `
     })
     const words = content.map((c) => (c.t === 'text' ? c.s : '')).join('') + s
     if (
+      !boxed ||
       letters(words) < (heading ? 3 : 12) ||
       els.some(([, el]) => !whole(el.copy ?? '')) ||
       b.some((l) => lines.some((m) => levels(l, m)))
@@ -387,7 +481,7 @@ export async function blocksOfPage(page: PDFPageProxy): Promise<{ blocks: Block[
     const kind = heading || ((b[0] as L).size > 11.5 && b.length <= 3) ? 'heading' : 'para'
     out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els })
   }
-  return { blocks: out, lines }
+  return { blocks: out, lines, glyphs: glyphs.all.length }
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */

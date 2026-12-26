@@ -63,7 +63,7 @@
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
 // into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
-// `.skip.nodoc` (so and not begun: no original); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
+// `.skip.nodoc` (so and not begun: no original); `.read.nolist` (no list of its drawing to read its glyphs off); `.read.b<blocks>.u<units>` or `.read.none`; `.ask.held` (every unit
 // answered already), `.ask.gone`, `.ask.spent` (not asked: its opening gone, its asks of the visit spent), `.wait` (behind another page's
 // ask), `.ask.away`, `.ask.stopped`, `.ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `.ask<i>.u<units>` (its
 // i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>` with `.all`
@@ -71,7 +71,7 @@
 // `.nolay.faces<n>`, `.nolay.none`; `.shown.b<blocks>.x<taken out>` (first drawn), or `.draw.none.x<taken out>`,
 // `.draw.turned`; `.final` (a page of the layer shown in its slot, glanced or not).
 import type { Row, Unit } from '@readarxiv/format'
-import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
+import type { OPS, PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
@@ -106,6 +106,8 @@ export interface GlanceDeps {
   stack: Stack
   /** the original, once open */
   doc(): PDFDocumentProxy | null
+  /** PDF.js's names of what it draws, by which a drawn page's glyphs are read */
+  ops: typeof OPS
   /** the served faces, and the typesetter over their measure, once its patterns are read */
   served: Served
   lay: Promise<Lay>
@@ -411,7 +413,8 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const { blocks, lines } = await blocksOfPage(await doc.getPage(n))
+  const { blocks, lines, glyphs } = await blocksOfPage(await doc.getPage(n), d.ops)
+  if (!glyphs) note('read.nolist')
   if (!blocks.length) {
     note('read.none')
     return null
