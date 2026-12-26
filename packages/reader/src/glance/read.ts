@@ -198,9 +198,11 @@ function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
     const before = runs.slice(0, from).filter(inked).reverse()
     // (a function's name; what closes its bracket; a sign, and what is past one, but no word; what touches it; its script, or its script's letter)
     const own = ([r, past]: Run[], e: Run, closes: RegExp, at: RegExp) => {
-      if (!r || word(r)) return false
+      if (!r) return false
       const gap = (p: Run, q: Run) => (Math.max(p.x0, q.x0) - Math.min(p.x1, q.x1)) / size
       const near = gap(r, e) < 0.12
+      // (a word is its own where the script is under it: MoS₂; one raised at a word is a note's mark, mostly)
+      if (word(r)) return r.x0 < e.x0 && near && small(e) && e.base < r.base - 0.03 * size
       if (NAME.test(r.s) || closes.test(lone(src))) return true
       if (MARK.test(r.s)) return !past || !word(past) || (near && gap(r, past) > 0.12)
       if (!at.test(r.s)) return false

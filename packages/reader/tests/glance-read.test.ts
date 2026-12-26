@@ -435,7 +435,6 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the value log ', ['x', MATH], ' as it is given.'))).toEqual(['log x'])
       expect(formulas(await blockOf('We take the value d', ['x', MATH], ' as it is given.'))).toEqual(['dx'])
       expect(formulas(await blockOf('We take the value of a ', ['x', MATH], ' as it is given.'))).toEqual(['x'])
-      expect(formulas(await blockOf('We take each word', ['i', MATH, 7, -2], ' as it is given.'))).toEqual(['i'])
       // (words that are also names are words: "the sign x", "the rank k")
       for (const word of ['sign', 'rank'])
         expect(formulas(await blockOf(`We take the ${word} `, ['x', MATH], ' as it is given.')), word).toEqual(['x'])
@@ -450,6 +449,18 @@ describe('a block’s unit', () => {
       // (a mark raised before a word that is one letter, a footnote's; and that word before a sign)
       expect(formulas(await blockOf('We take ', ['1', MATH, 7, 4], 'A detailed account of what it is.'))).toEqual(['1'])
       expect(formulas(await blockOf('It is a ', ['∼', MATH], '60 of what was given.'))).toEqual(['∼60'])
+    })
+
+    it('holds the word its script is under, a compound’s or a name’s; a mark raised at a word is no part of it', async () => {
+      const sub = (n: string): Piece => [n, MATH, 7, -2]
+      expect(formulas(await blockOf('A sheet of MoS', sub('2'), ' is what was given.'))).toEqual(['MoS2'])
+      expect(formulas(await blockOf('A cell of Na', sub('2'), 'CO', sub('3'), ' is what was given.'))).toEqual([
+        'Na2CO3',
+      ])
+      for (const mark of ['1', '15']) {
+        const b = await blockOf('This is of our models', [mark, MATH, 7, 4], ' as they were given.')
+        expect(formulas(b)).toEqual([mark])
+      }
     })
 
     it('goes on past a sign to all that is no word: digits, a letter, a bracket; the sign before a word is the sentence’s', async () => {
