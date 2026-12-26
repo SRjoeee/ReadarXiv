@@ -442,6 +442,37 @@ describe('a page’s glance, its slot’s cover', () => {
     page.restore()
   })
 
+  it('leaves the original where it stands on a ground that is not white, which its cover would show as a white patch: the whole block, though one line of it alone does', async () => {
+    Object.assign(read, { second: true, more: [688, 676] })
+    /** what stands of the page's two blocks, the page of this grey at each height, from its top */
+    const drawn = async (grey: number | ((row: number) => number), from = 0, to = 0) => {
+      const page = inked((y) => (typeof grey === 'function' ? grey(y) : y > from && y < to ? grey : 255))
+      const p = pane()
+      const both: Lay = (part, rows) => {
+        const { members, ...page } = lay(part, rows)
+        const [m] = members
+        const second = [[400, 72, 300, [{ s: 'suite', face: '400 100px f', size: 10, x: 72 }]]]
+        return { ...page, members: [m, { ...m, ord: 1, lines: second }] } as unknown as Page
+      }
+      glance(deps(p, { lay: Promise.resolve(both) }))
+      p.show(1, 'left')
+      await settled()
+      page.restore()
+      return p.over(1)[0]?.textContent
+    }
+    expect(await drawn(255, 0, 0)).toBe('textesuite')
+    expect(await drawn(240, 60, 130)).toBe('suite')
+    // (the last of the first block's three lines, its ink from 109.1 down)
+    expect(await drawn(240, 104, 130)).toBe('suite')
+    expect(await drawn(240, 300, 500)).toBe('texte')
+    // (white letters on a colour, a bar of white through the line's middle: a column is its ground at both its ends)
+    expect(await drawn((row) => (row > 80 && row < 96 && Math.abs(row - 90) > 3 ? 60 : 255))).toBe('suite')
+    // (a table's rule over its letters, or under them, is no ground; nor is white as a scan or a picture's edge has it)
+    expect(await drawn(0, 83, 86)).toBe('textesuite')
+    expect(await drawn(0, 92, 96)).toBe('textesuite')
+    expect(await drawn(250, 60, 130)).toBe('textesuite')
+  })
+
   it('leaves the original where the ink of a line that stays the original’s stands in a line’s own box: no white could cover the one and leave the other whole', async () => {
     const page = inked(() => 255)
     const drawn = async (...beside: number[]) => {

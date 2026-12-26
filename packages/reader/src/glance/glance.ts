@@ -554,8 +554,9 @@ const meet = (a: Box, b: Box) =>
 /** the page's dark pixels a line may stand over, at most, in square points (the third sample's bound) */
 const SHOWN_MAX = 13.3
 
-/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block whose
- *  cover would stand over the ink of a line that stays the original's; a block whose line would stand over another block's (the one of fewer characters
+/** the blocks that may not be drawn, read off the laid page and the page's own pixels before anything is: a block with a line on
+ *  a ground that is not white, which its cover would show as a white patch; a block whose cover would stand over the ink of
+ *  a line that stays the original's; a block whose line would stand over another block's (the one of fewer characters
  *  goes), or over the page's ink where no block that stays covers it (the original showing through, a figure's drawing
  *  under its label). A block that goes uncovers its original, so the blocks that stay
  *  are read again until none goes: no line left stands over more than SHOWN_MAX of ink that shows, by the pixels of its
@@ -581,6 +582,29 @@ function badOf(laid: Laid[], of: Laid1, canvas: HTMLCanvasElement, vp: PageViewp
       lines: m.lines.map(([y, x0, x1]) => px([x0, y - 0.08 * size, x1, y + 0.67 * size])),
     }
   })
+  /** whether the page has a colour under a line, not white: under more than a fifth of its words' width, told by columns of
+   *  pixels, one in three, from just under a word's ink to just over it: with no white, or none at either end (white letters;
+   *  a table's rule is at one of them) */
+  const coloured = (l: L) => {
+    let [columns, seen] = [0, 0]
+    for (const r of l.runs) {
+      if (!r.at.length) continue
+      const [x0, y0, x1, y1] = px([r.ink[0], r.ink[1] - 0.7, r.ink[2], r.ink[3] + 0.7]).map(Math.round) as Box
+      const [w, h] = [Math.max(1, x1 - x0), Math.max(1, y1 - y0)]
+      const data = cx.getImageData(x0, y0, w, h).data
+      for (let x = 0; x < w; x += 3, seen++) {
+        let white = 0
+        const lit = (y: number) => {
+          const o = 4 * (y * w + x)
+          return Math.min(data[o] as number, data[o + 1] as number, data[o + 2] as number) > 247
+        }
+        for (let y = 0; y < h; y++) if (lit(y)) white++
+        if (white <= 0.1 * h || !(lit(0) || lit(h - 1))) columns++
+      }
+    }
+    return columns > 0.2 * seen
+  }
+  for (const m of laid) if ((of.blocks[m.ord] as Block).lines.some(coloured)) bad.add(m.ord)
   for (let was = -1; was < bad.size; ) {
     was = bad.size
     const kept = all.filter((b) => !bad.has(b.ord))
