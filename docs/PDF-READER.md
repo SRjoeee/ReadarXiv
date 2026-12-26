@@ -17726,8 +17726,10 @@ piece set any, and it stays where it is. An independent review laid grounds unde
 it.
 
 A piece's marks bracket a glyph set turned in the same way, and one test says what they may bracket (`doc.ts` `isPieceInk`: a
-path, an image, a glyph set turned, glyphs filled). 2608.10104v2's box over a subscript (p4) moves with its formula where it stood
-at its old place. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by nothing and
+path, an image, a glyph set turned, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!" turned over: the sign stood where
+arXiv set it, over other words, or was cut off; it moves with its formula now. The ink of both is as tall as the glyphs'
+own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`), not their face's band: a crop as tall as the band
+held the feet of the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by nothing and
 given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
 
 **A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a

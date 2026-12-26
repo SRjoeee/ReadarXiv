@@ -133,3 +133,24 @@ export const isGround = (kind: number): boolean => kind === -2
  *  set turned, glyphs filled by a shading) */
 export const isPieceInk = (kind: number): boolean =>
   isPath(kind) || isImage(kind) || kind === -4 || glyphFillOf(kind) !== null
+/** a painted box's ink on its page: the box itself, and for a glyph set turned, whose box is its face's band, its own ink up and
+ *  down as a level glyph's is read (its `up` and `down`), never past what a clip left of the band. The line above stands in the
+ *  band of a turned "!" raised over a word, and a crop as tall as the band holds the feet of its letters */
+export function inkBoxOf(pg: Pick<DocPage, 'boxes' | 'kinds' | 'turned'>, b: number): [number, number, number, number] {
+  const box = pg.boxes.slice(4 * b, 4 * b + 4) as [number, number, number, number]
+  const t = pg.kinds[b] === -4 ? pg.turned?.find((x) => x.box === b) : undefined
+  if (!t || t.up === undefined || t.down === undefined || !(t.up > t.down)) return box
+  const [lo, hi] = [t.down * t.size, t.up * t.size],
+    xs = [t.ox, t.ex].flatMap((x) => [x - t.uy * lo, x - t.uy * hi]),
+    ys = [t.oy, t.ey].flatMap((y) => [y + t.ux * lo, y + t.ux * hi])
+  const own: typeof box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+  // (an outline past its face's band: the box says nothing of where a clip stands beyond it)
+  if (t.up > t.ascent || t.down < t.descent) return own
+  const cut: typeof box = [
+    Math.max(own[0], box[0]),
+    Math.max(own[1], box[1]),
+    Math.min(own[2], box[2]),
+    Math.min(own[3], box[3]),
+  ]
+  return cut[0] < cut[2] && cut[1] < cut[3] ? cut : box
+}

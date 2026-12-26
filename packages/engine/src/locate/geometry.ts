@@ -9,7 +9,7 @@
 // Phase 10, rooms: each member's room under and after its lines. Reads the index and the record's `members` (their
 // travelling ink, phase 9's end marks among it) and `units`; writes the members' rooms.
 import type { El, Ink, KnownElClass, KnownElKind, Label, Line, Piece, Room } from '@readarxiv/format'
-import type { Doc, DocGlyph } from '../doc.ts'
+import { type Doc, type DocGlyph, inkBoxOf } from '../doc.ts'
 import { ROLE, type TexFrame } from '../instrument.ts'
 import {
   bracketsOf,
@@ -466,12 +466,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const out = new Set<number>()
       bx.forEach(([ap, ai], q) => {
         const pg = inkA.pages[ap - 1]!
-        const [x0, y0, x1, y1] = [
-          pg.boxes[4 * ai]!,
-          pg.boxes[4 * ai + 1]!,
-          pg.boxes[4 * ai + 2]!,
-          pg.boxes[4 * ai + 3]!,
-        ]
+        const [x0, y0, x1, y1] = inkBoxOf(pg, ai)
         const cx = (x0 + x1) / 2
         const cy = (y0 + y1) / 2
         let k = -1

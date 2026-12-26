@@ -13,6 +13,8 @@ import * as PL from '@cantoo/pdf-lib'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
+import { inkBoxOf } from '../src/doc.ts'
+import { pageInk } from '../src/ink.ts'
 import { followsOf } from '../src/marks/marks.ts'
 import { ownOf } from '../src/own/own.ts'
 import { readPdf } from '../src/read.ts'
@@ -208,6 +210,52 @@ describe('a glyph set turned is its piece’s ink', () => {
     const r = await made(`BT /F1 10 Tf 0 1 -1 0 130 700 Tm (X) Tj 1 0 0 1 132 698 Tm (W) Tj ET `, { closed: true })
     expect(r.ink).toHaveLength(1)
     expect(r.ink[0]).not.toBeNull()
+  })
+})
+
+describe('a piece’s painted ink is as tall as its glyphs’ own', () => {
+  // (a "!" turned over and raised over a word, 2608.17790v1's Koszul dual: its box its face's band, the feet of the line above in it)
+  const sign = {
+    ...{ u: '!', code: 33, base: 'CMR7', n: 0, k: 0, at: 0, box: 0, ox: 104, oy: 210, ex: 101, ey: 210, ux: -1, uy: 0 },
+    ...{ size: 10, ascent: 0.7, descent: -0.9, form: false, up: 0.7, down: 0 },
+  }
+  const near = (got: number[], want: number[]) => expect(got.map((v) => Math.round(v * 1e4) / 1e4)).toEqual(want)
+  it('a glyph set turned: its outline up and down, not its face’s band', () => {
+    near(inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [sign] }, 0), [101, 203, 104, 210])
+  })
+  it('what a clip left of the band bounds it; a glyph read without its outline, a path and an image keep their boxes', () => {
+    near(inkBoxOf({ boxes: [101, 205, 104, 219], kinds: [-4], turned: [sign] }, 0), [101, 205, 104, 210])
+    const { up: _, down: __, ...bare } = sign
+    near(inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [bare] }, 0), [101, 203, 104, 219])
+    near(inkBoxOf({ boxes: [0, 0, 1, 1, 5, 5, 9, 9], kinds: [-4, 3], turned: [sign] }, 1), [5, 5, 9, 9])
+  })
+  it('an outline past its face’s band is held whole', () => {
+    near(
+      inkBoxOf({ boxes: [101, 203, 104, 219], kinds: [-4], turned: [{ ...sign, up: 0.9 }] }, 0),
+      [101, 201, 104, 210],
+    )
+  })
+  it('a word filled by a shading: its glyphs’ outlines, not their face’s band', () => {
+    const { OPS } = pdfjs
+    const font = { loadedName: 'f', name: 'F', ascent: 0.9, descent: -0.4, fontMatrix: [0.001, 0, 0, 0.001, 0, 0] }
+    // (an outline 0.05 to 0.45 across, 0 to 0.6 up)
+    const path = { path: new Float32Array([0, 0.05, 0, 1, 0.45, 0, 1, 0.45, 0.6, 4]) }
+    const objs = { has: () => true, get: (id: string) => (id.includes('_path_') ? path : font) }
+    const list = {
+      fnArray: [
+        OPS.beginText,
+        OPS.setFont,
+        OPS.setTextRenderingMode,
+        OPS.moveText,
+        OPS.showText,
+        OPS.endText,
+        OPS.shadingFill,
+      ],
+      argsArray: [null, ['f', 10], [7], [100, 200], [[{ unicode: 'n', fontChar: 'n', width: 500 }]], null, ['s']],
+    }
+    const ink = pageInk(OPS as never, list as never, objs as never, { rotate: 0, indices: true })
+    expect([...(ink.paths ?? [])]).toEqual([-6])
+    near([...ink.boxes], [100.5, 200, 104.5, 206])
   })
 })
 

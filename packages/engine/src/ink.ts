@@ -1826,9 +1826,13 @@ export function inkReader(
     // (a glyph shown in a clipping mode is a piece of the clip what follows is painted through, whether it is painted itself or
     // not; a Type 3 glyph is none, PDF 9.3.6)
     if (s.tr & 4 && !glyphsOnly && !s.font?.isType3Font && /\S/.test(u)) {
-      const b = boxOf(M, Math.min(xa, xb), ty + descent * size, Math.max(xa, xb), ty + ascent * size, s.clip),
+      // (its own ink, its outline's, as below; else its font's band and its advance. Not collected: a clip is no glyph shown)
+      const o = outlineBox(commonObjs, s.font, g.fontChar),
+        [x0, x1] = o?.length === 4 ? [xa + o[0] * size * hs, xa + o[2] * size * hs] : [xa, xb],
+        [down, up] = o?.length === 4 ? [o[1], o[3]] : [descent, ascent]
+      const b = boxOf(M, Math.min(x0, x1), ty + down * size, Math.max(x0, x1), ty + up * size, s.clip),
         c = s.glyphClip
-      if (b)
+      if (b && o?.length !== 0)
         s.glyphClip = {
           box: c
             ? [Math.min(c.box[0], b[0]), Math.min(c.box[1], b[1]), Math.max(c.box[2], b[2]), Math.max(c.box[3], b[3])]
