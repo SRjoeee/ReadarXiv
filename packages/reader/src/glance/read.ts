@@ -143,7 +143,7 @@ const STOP = new Set(
 // reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes what beside it is its own, and a
 // block with one that is still not whole stays the original's
 /** the signs that stand between two parts of a formula, and those that may open one (−1, √x, ≥ 4) */
-const JOINING = '=·/∈∉←↔⇒↦⊂⊆⊃∪∩≈≃≅≡≺≻∝∘⊗⊕:×'
+const JOINING = '=·/∈←↔⇒⊂⊆∪∩≈≃≅≡≺≻∝∘⊗⊕:×'
 const OPENING = '+<>≤≥≪≫≲≳→±∓−∑∫∏√∇∂∼~'
 /** a formula with a sign at either end, whose other part may be beside it; and one that is cut there for certain */
 const SIGNED = new RegExp(`^[${JOINING}${OPENING}]|[${JOINING}${OPENING}]$`, 'u')
@@ -154,7 +154,7 @@ const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙]/u
 const BETWEEN = /^[\s0-9()[\]=+\-−,.<>|/^_]*$/
 /** an upright name of a formula's: a function's, or one letter that is no word */
 const NAME =
-  /^([b-zB-HJ-Z]|ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|rank|sign|mod|Var|Cov)$/
+  /^([b-zB-HJ-Z]|ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
 const WORD = /^\p{L}{2}/u
 /** a name's letter after its accent, which a text face sets apart (Poincar´e, Mu˜noz): one letter alone under a hat or a tilde
  *  is a formula's */

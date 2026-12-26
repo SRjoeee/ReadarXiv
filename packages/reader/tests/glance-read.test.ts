@@ -291,6 +291,9 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the value d', ['x', MATH], ' as it is given.'))).toEqual(['dx'])
       expect(formulas(await blockOf('We take the value of a ', ['x', MATH], ' as it is given.'))).toEqual(['x'])
       expect(formulas(await blockOf('We take each word', ['i', MATH, 7, -2], ' as it is given.'))).toEqual(['i'])
+      // (words that are also names are words: "the sign x", "the rank k")
+      for (const word of ['sign', 'rank'])
+        expect(formulas(await blockOf(`We take the ${word} `, ['x', MATH], ' as it is given.')), word).toEqual(['x'])
     })
 
     it('holds a sign or a letter of mathematics set in the text’s own face; a keyboard’s sign alone is the text’s', async () => {
