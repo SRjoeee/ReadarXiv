@@ -1392,11 +1392,13 @@ two. The glance puts something to read there: the page the reader has in view, w
 the pane has drawn arXiv's page, is read off that page's own text, its blocks sent to the host's server (`Host.glance`; never a third party asked from the browser),
 laid by the reader's own typesetter and drawn over the page: every laid block's lines covered in white, the translations over
 the white, their formulas cut from the page's drawing. The white is one path under every translation (each block's own over the
-one before cut that one's last line), and is made wider than a line's band only as far as the line beside it that stays arXiv's. It goes up to the line's tallest
-letters: a heading in small capitals begins with one a quarter taller, whose top showed over the white (77 such headings of
-241 over 1,457 pages; none since, and no line that stays arXiv's is covered more). The crops of a page are laid each darkening the one under it, for
-each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula. Known: the
-white is white on a coloured or a dark ground too (1,001 of 16,977 blocks over 1,373 pages); and a Russian page is set small, its
+one before cut that one's last line): each line's ink down to the next line's, made wider only half way to the ink of a line
+beside it that stays arXiv's. A block whose white would stand over such a line's letters stays arXiv's too. The crops of a page are laid each darkening the one under it, for
+each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula. Text on a ground
+that is not white stays arXiv's (2026-12-26): the white would show as a patch on a table's coloured row, a box or a highlight. The check that
+reads the page's pixels before anything is drawn (`badOf`) tells it, by the pixels under each word and by no rectangle or picture of the page's:
+a line's ground is a colour where more than a fifth of its words' width has no white, or none just over the letters nor just under
+them, and one such line keeps the whole block (1,099 of 17,232 blocks over 1,457 pages, 0.7 % of the body's text). It draws no other colour. Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
@@ -1412,6 +1414,15 @@ once it is drawn and has stayed again. Its record says `read.nolist`, and there 
 there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's. A face the page
 no longer has (`read.noface`) is the same thing: the page is let go and begun again, where before its blocks of words alone were
 laid and the rest stayed English for the visit.
+
+**How far a letter's ink goes is measured, never guessed** (`glyphs.ts` `inkOf`, 2026-12-26). The canvas is asked for the box of
+the character PDF.js draws, in the font it draws it in (`measureText`); a glyph drawn as a picture (Type 3) states its own.
+Against the pixels of 4.2 million glyphs of 652 papers: within 0.02 of the letter's size for 99.99 % in Chromium and Firefox. WebKit's box holds the
+glyph's place on the line besides, so a formula's box is never short there and a little wide. One box serves for
+everything that asked for a height by a list of letters before: which line a root or a large bracket is of, a formula's picture, whether
+another's letters stand in it, and the white. A line the page draws over a formula or under it (a bar, a root's, a fraction's) has no
+letter, and is ink all the same: the page's level lines are read off the same list. Over 1,457 pages 43 of 383
+formulas with such a line had it cut or left out, and 4 of 409 since, none of the four a formula's.
 
 **A formula is all that stands at it but a word of prose.** PDF.js tells a formula by its faces, and its digits, brackets,
 signs and upright names are often set in the text's own. So from a run of mathematics a formula goes on to each side: over a
@@ -1440,8 +1451,10 @@ before, 61 since, 19 not parted of 1,104. A heading's size is told against the p
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
-among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). Nor are the
-first page's notes of its authors' addresses; its other notes are, as on the final page. A line alone at the
+among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). It is told by its text and not by the
+places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
+percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
+first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
 never asked for. In doubt a block stays English, which nothing takes back. A setting changed
 while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
