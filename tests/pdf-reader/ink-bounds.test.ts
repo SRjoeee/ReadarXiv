@@ -5,6 +5,7 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import * as E from '@readarxiv/engine'
 import * as B from './helpers/ink-before.mjs'
+import { glyphFillOf } from '../../packages/engine/src/doc'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
 
 // pageInk's walk reads PDF.js's values through the readers of packages/engine/src/ink-args.ts (an argument's six numbers, a box
@@ -405,14 +406,24 @@ function listOf(next: () => number): List {
   return { fnArray, argsArray }
 }
 
+/** the list without the shadings it paints */
+const withoutShadings = (list: List): List => {
+  const kept = list.fnArray.map((_, i) => i).filter(i => list.fnArray[i] !== O.shadingFill)
+  return { fnArray: kept.map(i => list.fnArray[i]!), argsArray: kept.map(i => list.argsArray[i]) }
+}
+
 describe("pageInk's walk reads every list as it did before it read PDF.js's values through its readers", () => {
   it('on 3,000 seeded synthetic pages of every shape, whole and in pieces, under every reading', () => {
     const next = rng(20261113)
-    let glyphs = 0, boxes = 0, shapes = 0, type3 = 0, capped = 0, degraded = 0
+    let glyphs = 0, boxes = 0, shapes = 0, type3 = 0, capped = 0, degraded = 0, filled = 0
     for (let n = 0; n < 3000; n++) {
       const list = listOf(next)
       const objs = objectsOf(n % 40, n % 7 !== 0)
-      expect(inkDifference(list, objs), `list ${n}`).toBeNull()
+      // (a shading painted into the shapes of glyphs is those glyphs' ink since the copy, PDF-READER §18.132: a page that
+      // paints one is held without its shadings)
+      const fills = (NOW.pageInk(O, list, objs, { ...READINGS[2]![1] }).paths as number[]).some(k => glyphFillOf(k) !== null)
+      if (fills) filled++
+      expect(inkDifference(fills ? withoutShadings(list) : list, objs), `list ${n}`).toBeNull()
       const ink = BEFORE.pageInk(O, list, objs, { rotate: 0, indices: true, turned: true, shapesAll: true })
       glyphs += (ink.glyphs as unknown[]).length
       boxes += (ink.boxes as unknown[]).length / 4
@@ -429,6 +440,8 @@ describe("pageInk's walk reads every list as it did before it read PDF.js's valu
     expect(type3).toBeGreaterThan(1000)
     expect(capped).toBeGreaterThan(10)
     expect(degraded).toBeGreaterThan(10)
+    expect(filled).toBeGreaterThan(0)
+    expect(filled).toBeLessThan(30)
   }, 120_000)
 
   it('at each bound: the graphics state past STACK_MAX, a Type 3 procedure past its bound, a merged page, a long path', () => {

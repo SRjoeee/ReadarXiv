@@ -1,0 +1,202 @@
+// @vitest-environment node
+// What TeX painted for a piece is the piece's ink, whatever PDF.js reads it as: a path, an image, and glyphs it gives as a box —
+// a word filled by a shading (its glyphs a clip, `7 Tr`, the colour painted through them), a glyph set turned. A shading painted
+// into no glyph is a ground: the file states nothing of whose it is, so it is no piece's ink, no evidence that a piece set any,
+// and it numbers no image of the page.
+//
+// 2612.29408v1's abstract stayed English whole: the paper's name in it is set so (its \project: the word a clip inside a form,
+// a TikZ shading painted through it), its ink read as none. The cases about grounds are the plan's review's (a shading laid
+// under the word, a decoration by it, a page's ground before everything), each here on pages of our own: arXiv's page and the
+// marked one painted alike, through the readings the prepare makes of both.
+import { deflateSync, inflateSync } from 'node:zlib'
+import * as PL from '@cantoo/pdf-lib'
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { describe, expect, it } from 'vitest'
+import { align } from '../src/align/align.ts'
+import { followsOf } from '../src/marks/marks.ts'
+import { ownOf } from '../src/own/own.ts'
+import { readPdf } from '../src/read.ts'
+import { alignOf } from '../src/remove.ts'
+import { paintedOf, planOf, wrapOf } from '../src/wrap.ts'
+
+const OPTIONS = { verbosity: 0, useSystemFonts: false, isEvalSupported: false, fontExtraProperties: true }
+const deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b, { level: 6 }))
+const inflate = (b: Uint8Array, limit: number) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 }))
+/** a point of the marked compile */
+const at = (name: string) => `/axt-${name} ri `
+const say = (x: number, s: string) => `BT /F1 10 Tf 1 0 0 1 ${x} 700 Tm (${s}) Tj ET `
+/** the word as the paper sets it: a form whose glyphs are the clip its shading is painted through (Fm); `more` painted by it */
+const WORD = 'q 1 0 0 1 120 700 cm /Fm Do Q '
+/** a shading through a rectangle of the page, no glyph in its clip */
+const ground = (x: number, y: number, w: number, h: number) => `q ${x} ${y} ${w} ${h} re W n /GR sh Q `
+
+/** a page's bytes: `content` its stream; F1 Helvetica, Fm the word's form, Im an image, GR a shading */
+async function pdfOf(content: string): Promise<Uint8Array> {
+  const doc = await PL.PDFDocument.create()
+  const page = doc.addPage([612, 792])
+  const { context: ctx } = doc
+  const font = (await doc.embedFont(PL.StandardFonts.Helvetica)).ref
+  const shading = ctx.register(
+    ctx.obj({
+      ShadingType: 2,
+      ColorSpace: 'DeviceRGB',
+      Coords: [0, 0, 612, 0],
+      Extend: [true, true],
+      Function: { FunctionType: 2, Domain: [0, 1], C0: [1, 0.6, 0.2], C1: [0.8, 0.2, 0.5], N: 1 },
+    }),
+  )
+  const form = (stream: string, resources: Record<string, unknown>) =>
+    ctx.register(
+      ctx.stream(stream, { Type: 'XObject', Subtype: 'Form', BBox: [0, -3, 60, 9], Resources: resources as never }),
+    )
+  const sh = form('/GR sh', { Shading: { GR: shading } })
+  const fm = form('q BT /F1 10 Tf 7 Tr (Brand) Tj ET q /Sh Do Q Q', { Font: { F1: font }, XObject: { Sh: sh } })
+  const im = ctx.register(
+    ctx.stream(new Uint8Array([10, 20, 30]), {
+      Type: 'XObject',
+      Subtype: 'Image',
+      Width: 1,
+      Height: 1,
+      ColorSpace: 'DeviceRGB',
+      BitsPerComponent: 8,
+    }),
+  )
+  page.node.set(
+    PL.PDFName.of('Resources'),
+    ctx.obj({ Font: { F1: font }, XObject: { Fm: fm, Im: im }, Shading: { GR: shading } }),
+  )
+  page.node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(content)))
+  return new Uint8Array(await doc.save({ useObjectStreams: false }))
+}
+
+const para = (pieces: unknown[]) => ({ file: null, kind: 'para', start: 0, end: 0, pieces })
+const UNITS = [
+  para([
+    { t: 'text', s: 'Ours ' },
+    { t: 'ph', src: '\\brand' },
+    { t: 'text', s: ', next.' },
+  ]),
+]
+
+/** the piece's claim on the marked page, its boxes' partners on arXiv's, and the wrap of arXiv's page with them its group:
+ *  `piece` what the page paints for it, `first` what it paints before everything, `closed` the piece's closing mark set too */
+async function made(piece: string, { first = '', closed = false, after = '' } = {}) {
+  const body = (marked: boolean) => {
+    const m = (name: string) => (marked ? at(name) : '')
+    return `${first}${m('0s')}${say(72, 'Ours')}${m('p0.1a')}${piece}${closed ? m('p0.1b') : ''}${say(152, ', next.')}${m('0e')}${after}`
+  }
+  const read = async (bytes: Uint8Array) =>
+    readPdf(pdfjs as never, bytes, {
+      options: OPTIONS,
+      turned: true,
+      mapped: true,
+      forms: true,
+      extra: () => null,
+    } as never)
+  const bytesA = await pdfOf(body(false))
+  const [A, B] = [await read(bytesA), await read(await pdfOf(body(true)))]
+  const b = B.pages[0]!.raw!,
+    a = A.pages[0]!.raw!
+  const names = new Set(b.points.map((x) => x.name))
+  const own = ownOf([{ ...b, paths: b.paths ?? [], view: [0, 0, 612, 792] }] as never, {
+    units: UNITS as never,
+    follows: followsOf(UNITS as never, names),
+    turned: true,
+  })
+  const mine = own.boxes[0]!.map((g, x) => (g === 'u0.p' ? x : -1)).filter((x) => x >= 0)
+  const m = align(B.doc, A.doc)
+  const partners = mine.map((x) => (m.boxPage[0]![x] === 1 ? m.boxIndex[0]![x]! : -1))
+  const box = (i: number) => [...a.boxes.slice(4 * i, 4 * i + 4)].map((v) => Math.round(v))
+  // (arXiv's page wrapped, the piece's boxes its group's)
+  const task = pdfjs.getDocument({ ...OPTIONS, data: bytesA.slice() })
+  const facts = alignOf(pdfjs.OPS as never, (await (await (await task.promise).getPage(1)).getOperatorList()) as never)
+  await task.destroy()
+  const paths = [...(a.paths ?? [])]
+  const plan = planOf(
+    a.glyphs as never,
+    a.glyphs.map(() => null),
+    paths,
+    paths.map((_, i) => (partners.includes(i) ? '0.1.e' : null)),
+    facts as never,
+  )
+  const wrapped = (await wrapOf(bytesA, new Map([[1, { facts, ...plan, painted: paintedOf(paths) } as never]]), {
+    PL: PL as never,
+    deflate,
+    inflate,
+  })) as unknown as { pages: Map<number, { ok: boolean; why?: string }>; groups: Map<string, unknown> }
+  return {
+    lost: own.units.get(0)?.unhidden ?? null,
+    ink: partners.map((i) => (i < 0 ? null : box(i))),
+    page: wrapped.pages?.get(1),
+    hidden: wrapped.groups?.has('0.1.e') ?? false,
+    lostGroups: [...plan.lost],
+  }
+}
+
+/** the word's box: its glyphs' band (Helvetica's 0.718 up, its 0.207 down at 10 pt), cut to its form's */
+const WORD_BOX = [120, 698, 147, 707]
+
+describe('a shading painted into a word’s glyphs is the word’s ink', () => {
+  it('the word alone: its box the piece’s, its partner arXiv’s, the page wrapped with it hidden', async () => {
+    const r = await made(WORD)
+    expect(r.ink).toEqual([WORD_BOX])
+    expect(r).toMatchObject({ page: { ok: true }, hidden: true, lost: null })
+  })
+  it('one glyph less in the clip, one box: the box is the glyphs’, not the form’s', async () => {
+    expect((await made(WORD, { closed: true })).ink).toEqual([WORD_BOX])
+  })
+})
+
+describe('a shading painted into no glyph is no piece’s ink', () => {
+  it('left: a ground from under the word before to past the word: it stays, the word alone moves', async () => {
+    const r = await made(ground(79, 698, 97, 14) + WORD)
+    expect(r.ink).toEqual([WORD_BOX])
+    expect(r).toMatchObject({ page: { ok: true }, hidden: true })
+  })
+  it('dec: a decoration under the word stays', async () => {
+    expect((await made(ground(120, 697, 48, 1) + WORD)).ink).toEqual([WORD_BOX])
+  })
+  it('under: a ground the column wide, the word on it: the word is found all the same', async () => {
+    const r = await made(ground(79, 698, 413, 14) + WORD)
+    expect(r.ink).toEqual([WORD_BOX])
+    expect(r).toMatchObject({ page: { ok: true }, hidden: true, lost: null })
+  })
+  for (const [name, painted] of [
+    ['alone: a decoration and no word', ground(120, 697, 48, 1)],
+    ['line: a line past the piece', ground(120, 698, 86, 1)],
+    ['inside: a ground the column wide', ground(79, 698, 413, 14)],
+    ['framed: a ground near the page’s size', ground(5, 5, 600, 780)],
+  ] as const)
+    it(`${name}: the piece has no ink`, async () => {
+      expect((await made(painted)).ink).toEqual([])
+      expect((await made(painted, { closed: true })).ink).toEqual([])
+    })
+  it('back: a page’s ground under no clip, before everything: the word is found and hidden', async () => {
+    const r = await made(WORD, { first: '/GR sh ' })
+    expect(r.ink).toEqual([WORD_BOX])
+    expect(r).toMatchObject({ page: { ok: true }, hidden: true, lostGroups: [] })
+  })
+  it('an image after a page’s ground and a word keeps its own place', async () => {
+    const r = await made('q 10 0 0 10 120 698 cm /Im Do Q ', {
+      first: `/GR sh ${ground(300, 300, 9, 9)}`,
+      closed: true,
+    })
+    expect(r.ink).toEqual([[120, 698, 130, 708]])
+    expect(r).toMatchObject({ page: { ok: true }, hidden: true, lostGroups: [] })
+  })
+  it('one shading through the glyphs of two pieces is neither’s', async () => {
+    const both = (mark: string) =>
+      `q BT /F1 10 Tf 7 Tr 1 0 0 1 120 700 Tm (Br) Tj ET ${mark}BT 1 0 0 1 132 700 Tm (and) Tj ET /GR sh Q `
+    // (a mark of the compile's own between the two, as a second piece's opening is)
+    expect((await made(both(at('p0.1b')))).ink).toEqual([])
+    expect((await made(both(''))).ink).toHaveLength(1)
+  })
+})
+
+describe('a glyph set turned is its piece’s ink', () => {
+  it('a turned sign before a piece’s level letters: both are the piece’s, the page wrapped', async () => {
+    const r = await made(`BT /F1 10 Tf 0 1 -1 0 130 700 Tm (X) Tj 1 0 0 1 132 698 Tm (W) Tj ET `, { closed: true })
+    expect(r.ink).toHaveLength(1)
+    expect(r.ink[0]).not.toBeNull()
+  })
+})

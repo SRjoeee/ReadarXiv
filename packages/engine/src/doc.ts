@@ -2,6 +2,7 @@
 // them (the wrap's options: indices, every painted glyph), each with the character code and the font PDF.js read it by, its
 // painted boxes (rules, images) in stream order with their kinds, and the page's points. Made by read.ts from a PDF, or by a
 // test by hand: align, locate and the wrap's plan read nothing else of a PDF.
+import { GLYPH_FILL } from './ink.ts'
 
 export interface DocGlyph {
   /** its Unicode, as PDF.js reads it */
@@ -101,7 +102,8 @@ export interface DocPage {
   /** every painted box, x0, y0, x1, y1 a box, in stream order */
   boxes: number[]
   /** each box's kind (pageInk's `paths`): a path by its constructPath's index (≥ 0), an image -3, an annotation -1, a
-   *  shading -2, a turned glyph's -4, a merged box -5 */
+   *  shading -2, a turned glyph's -4, a merged box -5, a shading painted into the shapes of glyphs GLYPH_FILL less its place
+   *  among the page's shadings */
   kinds: number[]
   /** each glyph's boxes before it */
   boxAt: number[]
@@ -122,3 +124,11 @@ export interface Doc {
 const IMAGE_BOX = -3
 export const isPath = (kind: number): boolean => kind >= 0
 export const isImage = (kind: number): boolean => kind === IMAGE_BOX
+/** the place, among the page's shadings, of one painted into the shapes of glyphs; null for a box of any other kind */
+export const glyphFillOf = (kind: number): number | null => (kind <= GLYPH_FILL ? GLYPH_FILL - kind : null)
+/** whether a box is a ground: a shading painted into no glyph, what it is painted for the file does not say */
+export const isGround = (kind: number): boolean => kind === -2
+/** whether a box is ink TeX set for the piece it is painted with: a path, an image, or glyphs PDF.js places as a box (a glyph
+ *  set turned, glyphs filled by a shading) */
+export const isPieceInk = (kind: number): boolean =>
+  isPath(kind) || isImage(kind) || kind === -4 || glyphFillOf(kind) !== null

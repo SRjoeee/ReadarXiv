@@ -282,6 +282,9 @@ interface InkState {
   sm: boolean
   gblend: boolean
   rclip: boolean
+  /** the glyphs the clip in force is made of (text shown in a clipping mode, 4 to 7): their box on the page, and the points
+   *  before the first of them; null where it is made of none */
+  glyphClip: { box: Box4; points: number } | null
 }
 /** what a Type 3 glyph's procedure paints (paintOf) */
 interface Paint {
@@ -344,6 +347,8 @@ const TILE = 24,
   TILES = 64
 /** a merged box's kind in `paths` (beside -1 to -4): no path of the page's own, so that nothing removes or owns it */
 export const MERGED: number = -5
+/** the kind (`paths`) of a shading painted into the shapes of glyphs: this, less its place among the page's shadings */
+export const GLYPH_FILL = MERGED - 1
 /** the walk's steps (STEPS_MAX's) between two readings of the clock */
 const CLOCK_EVERY = 1024
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
@@ -450,6 +455,7 @@ const fresh = (): InkState => ({
   sm: false,
   gblend: false,
   rclip: true,
+  glyphClip: null,
 })
 /** whether a matrix keeps a rectangle on the page's axes (a scale, a translation, a quarter turn, a mirror) */
 const squareOf = (m: Matrix): boolean =>
@@ -1432,6 +1438,7 @@ export function inkReader(
   // that its shows and paths are counted as an annotation's are not: remove.ts alignOf)
   let showAt = -1,
     pathAt = -1,
+    shadingAt = -1,
     inAnnotation = 0,
     curShow = -1,
     glyphAt = -1,
@@ -1807,9 +1814,23 @@ export function inkReader(
   }
   const emit = (g: PdfGlyph, M: Matrix, hs: number, xa: number, xb: number, ascent: number, descent: number): void => {
     const u = g.unicode
-    if (typeof u !== 'string' || !known() || (s.tr & 3) === 3) return
+    if (typeof u !== 'string' || !known()) return
     const ty = s.y + s.rise,
       size = s.size
+    // (a glyph shown in a clipping mode is a piece of the clip what follows is painted through, whether it is painted itself or
+    // not; a Type 3 glyph is none, PDF 9.3.6)
+    if (s.tr & 4 && !glyphsOnly && !s.font?.isType3Font && /\S/.test(u)) {
+      const b = boxOf(M, Math.min(xa, xb), ty + descent * size, Math.max(xa, xb), ty + ascent * size, s.clip),
+        c = s.glyphClip
+      if (b)
+        s.glyphClip = {
+          box: c
+            ? [Math.min(c.box[0], b[0]), Math.min(c.box[1], b[1]), Math.max(c.box[2], b[2]), Math.max(c.box[3], b[3])]
+            : b,
+          points: c ? c.points : points.length,
+        }
+    }
+    if ((s.tr & 3) === 3) return
     const level = M[0] * hs > 0 && M[3] > 0 && Math.abs(M[1]) <= LEVEL * Math.abs(M[0])
     if (!level) {
       const had = boxes.length
@@ -2474,6 +2495,16 @@ export function inkReader(
         }
         case SHADING:
           if (glyphsOnly) break
+          if (!inAnnotation && !inMask) shadingAt++
+          // painted into the shapes of glyphs, those glyphs' ink: its box theirs. With a point of the marked compile between them
+          // and the paint, they are more than one piece's, and the paint is no one's
+          if (s.glyphClip && s.glyphClip.points === points.length && fillAlpha() > 0 && !inAnnotation && !inMask) {
+            const b = boxOf(IDENTITY, ...s.glyphClip.box, s.clip)
+            if (b) {
+              put(...b, GLYPH_FILL - shadingAt, fillAlpha())
+              break
+            }
+          }
           // painted over the clip in force; with none, the page's background, left out (a clip not known: the page capped)
           if (known() && s.clip && s.clip[0] <= s.clip[2] && s.clip[1] <= s.clip[3])
             put(s.clip[0], s.clip[1], s.clip[2], s.clip[3], -2, fillAlpha())

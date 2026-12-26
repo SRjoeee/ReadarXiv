@@ -5,7 +5,7 @@
 // nothing, for phases 1, 4 and 5, and writes nothing.
 import type { Piece } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
-import { isImage, isPath } from '../doc.ts'
+import { isPieceInk } from '../doc.ts'
 import { type PieceClass, ROLE } from '../instrument.ts'
 import { SOUL_TEXT } from '../source/latex-front.ts'
 import { symbolText } from '../source/text-symbols.ts'
@@ -327,7 +327,7 @@ export function place(
   for (const [p, x] of boxes) {
     const kind = B.pages[p]!.kinds[x] as number
     const ap = m.boxPage[p]?.[x] ?? 0
-    if (!(isPath(kind) || isImage(kind)) || ap === 0) {
+    if (!isPieceInk(kind) || ap === 0) {
       bad ??= 'content difference: a rule or image with no partner'
       continue
     }

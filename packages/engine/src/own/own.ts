@@ -53,6 +53,7 @@
 import { utf8 } from '../instrument/mt.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { UNHIDDEN } from '../delta-wire.ts'
+import { isGround, isPieceInk } from '../doc.ts'
 import { classOf, headsOf, INK_ANY, leadStep } from '../marks/marks.ts'
 import { columnsAt, OWNED, OWNED_HOW, ownedOf, READ_ALONE, regionsOf, spellOf } from './stream.ts'
 import { isLabelForm, labelFormOf, labelText } from '../marks/label-form.ts'
@@ -364,14 +365,13 @@ export function ownOf(
     return u
   }
   // (the claims, in their order of precedence: a text's first, a label's where nothing is, a placeholder's and a name's over both)
-  // (kind 'q': a placeholder's claim whose reading may run past its own ink, which takes no image: as 'p' else)
+  // (kind 'q': a placeholder's claim whose reading may run past its own ink, which takes painted paths alone of the boxes: as 'p' else)
   const claim = (
     list: { glyphs: readonly Place[]; boxes?: readonly Place[] },
     group: string,
     kind0: 'u' | 'l' | 'p' | 'q' | 'n',
   ) => {
-    const kind = kind0 === 'q' ? 'p' : kind0,
-      images = kind0 === 'p' || kind0 === 'l'
+    const kind = kind0 === 'q' ? 'p' : kind0
     for (const [p, i] of list.glyphs) {
       const cur = gOwn[p - 1]![i]!
       if (
@@ -382,7 +382,7 @@ export function ownOf(
     }
     for (const [p, b] of list.boxes ?? []) {
       const path = pages[p - 1]!.paths[b] ?? -1
-      if (path < 0 && !(images && path === IMAGE_BOX)) continue
+      if (path < 0 && !(kind0 === 'p' ? isPieceInk(path) : kind0 === 'l' && path === IMAGE_BOX)) continue
       const cur = bOwn[p - 1]![b]
       if (kind === 'u' && cur !== null) continue
       bOwn[p - 1]![b] = group
@@ -1904,5 +1904,6 @@ function streamPage(pg: OwnPage): StreamPage {
     boxAt: Int32Array.from(pg.boxAt ?? []),
     view: pg.view ?? [0, 0, 0, 0],
     paras: pg.paras ?? [],
+    ground: (b) => isGround(pg.paths[b] ?? -1),
   }
 }

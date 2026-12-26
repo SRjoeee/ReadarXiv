@@ -78,6 +78,7 @@
 // direction's band and room, ROOM_MAX at most.
 //
 // Pure arithmetic over the pages; an original module (no port statement).
+import { glyphFillOf } from '../doc.ts'
 import { displayTextMask, type InkRegion, PICTURE_END, PICTURE_START, regionMask } from '../ink.ts'
 import { classifyFont, familyKeysOf, sameFamily } from './facts.ts'
 import type { OwnerName, TodayPoint } from './ledger.ts'
@@ -1870,7 +1871,7 @@ function roomOf(pg: FigurePage, f: Frame, u: FigureUnit, own: readonly StreamGly
     }
     const kind = pg.paths?.[b / 4]
     const holds =
-      !(after && (kind === -2 || kind === -3)) &&
+      !(after && kind !== undefined && (kind === -2 || kind === -3 || glyphFillOf(kind) !== null)) &&
       e[0] <= 0 &&
       e[2] >= u.length &&
       e[1] <= u.descent * u.size &&
