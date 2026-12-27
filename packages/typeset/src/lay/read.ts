@@ -581,7 +581,8 @@ type ReadOut = {
   /** U.breaks' maps the blocks read (the kept lines in runs, a break's region or its frame's pitch on its next line, a
    *  paragraph's first line), by the lines' rectangles' keys */
   breaks: Pick<Breaks, 'regionOf' | 'breakAt' | 'joinAt' | 'paraAt'>
-  /** T4: a placeholder the file cannot draw, or whose crop the reader cannot (U.admit refuses the unit `unproven`), or -1 */
+  /** T4: the first placeholder the file cannot draw, or 0 where the reader cannot (white ink; U.admit refuses the unit
+   *  `unproven`), or -1 */
   unproven: number
   resolutions: Map<number, Res>
 }
@@ -610,10 +611,11 @@ export function readMember(i: ReadInput): ReadOut {
     ...(i.inked?.size ? { inked: i.inked } : {}),
   })
   const res = el.resolutions
-  // (an element drawn as its crop whose ink the part states white (El.style): the reader darkens a crop into the page and loses
-  // it, so its member is the original's, `unproven`, as one of an element with no ink. A white label, trail or end mark is not
-  // judged, and is lost where its crop is drawn: a label's is known only once its member is laid. docs/PDF-READER.md §18.131)
-  const white = [...res].find(([k, r]) => r.mode === 'crop' && els.get(String(pieces[k]?.k))?.style?.fill === 0xffffff)
+  // (what the member moves as a crop, its label and its elements so drawn: one the part states white, the reader darkens into the
+  // page and loses, so the member is the original's, `unproven`, as one of an element with no ink. The label by its statement
+  // alone, whether or not its laying would move it: docs/PDF-READER.md §18.131)
+  const moved = [...res].flatMap(([k, r]) => (r.mode === 'crop' ? [els.get(String(pieces[k]?.k))?.style] : []))
+  const white = [m.label?.style, ...moved].some((st) => st?.fill === 0xffffff)
   // U.breaks: TeX's forced breaks and the paragraphs it opened, paired with the row in its order; the kept lines in runs, each
   // kept resolution's region
   const kept = new Map<number, string[]>()
@@ -769,7 +771,7 @@ export function readMember(i: ReadInput): ReadOut {
     cjkSize,
     referenced: br.referenced,
     breaks: { regionOf: br.regionOf, breakAt: br.breakAt, joinAt: br.joinAt, paraAt: br.paraAt },
-    unproven: white?.[0] ?? el.unproven,
+    unproven: white ? 0 : el.unproven,
     resolutions: res,
   }
 }

@@ -2385,7 +2385,7 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
   })
 })
 
-describe('an element of white ink drawn as its crop, which the reader darkens into the page and loses: its member stays the original’s (PDF-READER §18.131)', () => {
+describe('a number or an element drawn as its crop, stated white, which the reader darkens into the page and loses: its member stays the original’s (PDF-READER §18.131)', () => {
   // (2608.22985v1 p2, 2608.27577v1 p13 and p23, 2609.10522v1 p27 to p30, 2611.26380v3 p6, 2611.33915v1 p2 and p5: white
   // formulas and marks in figures' dark boxes, each gone from the translation)
   const line = (x0: number, x1: number, y: number, flags = 0): Placed['lines'][number] => [
@@ -2426,6 +2426,34 @@ describe('an element of white ink drawn as its crop, which the reader darkens in
       expect(lay(formula(0xffffff, o))).toMatchObject({ state: 'unproven', off: 0, lines: [] })
     for (const m of [formula(0), formula(0xfefefe), formula(0xffffff, { kind: 'cite', text: '[1]' })])
       expect(lay(m)).toMatchObject({ state: 'laid', off: 3 })
+  })
+  it('keeps the member of a white number whole, wherever the number would stand', () => {
+    // (2608.22985v1 p2: "(a) Extract once" centred, its number carried with its translation; "(c) Match evidence to claims"
+    // flush left, its number where it stands)
+    const lay = (align: Placed['align'], fill: number) =>
+      layPage(
+        part(
+          member({
+            kind: 'figure',
+            align,
+            lines: [line(120, 200, 700)],
+            label: {
+              kind: 'number',
+              ink: [1, 105, 698, 115, 707, 700],
+              style: { role: 'sans', size: 10, fill },
+              name: ['a', [1, 105, 698, 115, 707, 700]],
+              line: 0,
+            },
+          }),
+        ),
+        rowsOf([row([{ t: 'text', s: 'Einmal' }])], true),
+        rules,
+        metrics(),
+      ).members[0]
+    for (const align of ['c', 'l'] as const) {
+      expect(lay(align, 0)).toMatchObject({ state: 'laid' })
+      expect(lay(align, 0xffffff)).toMatchObject({ state: 'unproven', off: 0, lines: [] })
+    }
   })
   it('draws the heading before it on its row clear of its original text', () => {
     // (the heading's last line and the paragraph's first on one baseline; the paragraph kept, the row's rest is not the heading's)
