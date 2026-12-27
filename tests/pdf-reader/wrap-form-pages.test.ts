@@ -11,10 +11,11 @@ import { deflate, DOCUMENT_OPTIONS, inflate, pixelsApart, renderPage } from './h
 // whose panel titles went with page 8's. A group is written only in a form its own page alone leads to.
 
 interface PageOf {
-  /** its resources but its font, what it paints at its foot, its annotations */
+  /** its resources but its font, what it paints at its foot, its annotations; `set`, entries of its dictionary written last */
   res: Record<string, unknown>
   paint: string
   annots?: PL.PDFRef[]
+  set?: (page: PL.PDFRef) => Record<string, PL.PDFRef | never[]>
 }
 type Make = (dict: object, stream?: string, res?: Record<string, unknown>) => PL.PDFRef
 const FORM = { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 400, 100] }
@@ -32,24 +33,25 @@ async function documentOf(pages: (make: Make) => PageOf[]) {
         ? ctx.obj({ ...dict } as never)
         : ctx.stream(stream, { ...dict, Resources: { Font, ...res } } as never),
     )
-  for (const { res, paint, annots } of pages(make)) {
-    const { node } = doc.addPage([612, 792])
+  for (const { res, paint, annots, set } of pages(make)) {
+    const { node, ref } = doc.addPage([612, 792])
     node.set(PL.PDFName.of('Resources'), ctx.obj({ Font, ...res } as never))
     const content = `BT /F1 12 Tf 72 700 Td (A line) Tj ET q 1 0 0 1 72 300 cm ${paint} Q`
     node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(content)))
     if (annots) node.set(PL.PDFName.of('Annots'), ctx.obj(annots))
+    for (const [k, v] of Object.entries(set?.(ref) ?? {})) node.set(PL.PDFName.of(k), ctx.obj(v as never))
   }
   return new Uint8Array(await doc.save({ useObjectStreams: false }))
 }
 
 /** the pages `planned` wrapped, page p's line the group `u<p>` and its figure's text `f<p>` */
-async function wrapPages(bytes: Uint8Array, planned: number[]) {
+async function wrapPages(bytes: Uint8Array, planned: number[], figure = true) {
   const task = getDocument({ ...DOCUMENT_OPTIONS, data: bytes.slice() } as never)
   const doc = await task.promise
   const plans = new Map()
   for (const p of planned) {
     const facts = alignOf(OPS, await (await doc.getPage(p)).getOperatorList())
-    const shows = new Map(facts.codes.map((codes, n) => [n, codes.map(() => `${n ? 'f' : 'u'}${p}`)]))
+    const shows = new Map(facts.codes.map((codes, n) => [n, codes.map(() => (n ? (figure ? `f${p}` : null) : `u${p}`))]))
     plans.set(p, { facts, shows, paths: new Map() })
   }
   await task.destroy()
@@ -110,6 +112,14 @@ describe('a form two pages lead to', () => {
         return [painted(N), { res: {}, paint: '', annots: [stamp] }]
       },
     ],
+    [
+      "the other page's contents",
+      [[1]],
+      (make) => {
+        const Contents = make(FORM, FIGURE)
+        return [painted(Contents), { res: {}, paint: '', set: () => ({ Contents }) }]
+      },
+    ],
   ]
   for (const [name, plans, pages] of cases)
     for (const planned of plans)
@@ -135,4 +145,19 @@ describe('a form two pages lead to', () => {
       expect(made.pages.get(p)?.figureWhy).toEqual(new Map())
     }
   })
+
+  // (a page whose resources are no dictionary, and one that is its own parent: what two pages lead to is not told, so every
+  // figure's text stays the original's, and the pages' own text is wrapped as ever; asked for figures alone)
+  const broken: [string, PageOf['set']][] = [
+    ['resources that are a list', () => ({ Resources: [] })],
+    ['itself for a parent', (Parent) => ({ Parent })],
+  ]
+  for (const [name, set] of broken)
+    for (const figure of [true, false])
+      it(`a page with ${name} costs the paper its figures at most (${figure ? 'figures' : 'text alone'})`, async () => {
+        const bytes = await documentOf((make) => [painted(make(FORM, FIGURE)), { res: {}, paint: '', set }])
+        const made = await wrapPages(bytes, [1], figure)
+        expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 0, names: new Set(['u1']) })
+        expect(made.pages.get(1)?.figureWhy).toEqual(new Map(figure ? [['f1', 'bounds']] : []))
+      })
 })

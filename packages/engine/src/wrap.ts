@@ -420,7 +420,15 @@ export async function wrapOf(
             : v.toString()
     const order = [...plans.keys()].sort((a, b) => a - b)
     let docFull = false
-    const shared = onTwoPages(R)
+    // (asked for figures alone; where a page's dictionary fails the asking, no page's figures are wrapped)
+    let figured = [...plans.values()].some(planHasFigures),
+      shared = new Set<PdfObject>()
+    try {
+      if (figured) shared = onTwoPages(R)
+    } catch (e) {
+      if (isMemoryError(e)) throw e
+      figured = false
+    }
     // (the forms written, for the proof)
     const formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
     for (const p of order) {
@@ -435,7 +443,7 @@ export async function wrapOf(
       // without its figures' groups (their units `bounds`: a figure never costs the page); then with its placeholders' and
       // labels' groups merged into the text's)
       const page = (): Attempt => {
-        if (!planHasFigures(plan)) return attempt(false)
+        if (!figured || !planHasFigures(plan)) return attempt(false)
         let first: Attempt
         try {
           first = attempt(true)
@@ -767,10 +775,10 @@ function figureGroupsOf(plan: WrapPlan): Set<string> {
 }
 
 /**
- * The objects two pages or more lead to, by what their resources and their annotations' appearances name, at any depth: whatever
- * runs on two pages is among them. The reader turns a page's groups off in the whole document (its compose/groups.ts), so a group
- * may be written only in a stream its own page alone runs: in one of these it would hide another page's ink, with no translation
- * there to stand for it
+ * The objects two pages or more lead to, by their contents and by what their resources and their annotations' appearances name,
+ * at any depth: whatever runs on two pages is among them. The reader turns a page's groups off in the whole document (its
+ * compose/groups.ts), so a group may be written only in a stream its own page alone runs: in one of these it would hide another
+ * page's ink, with no translation there to stand for it
  */
 function onTwoPages(R: Remover): Set<PdfObject> {
   const { PDFArray, PDFDict, PDFStream } = R.PL
@@ -779,7 +787,7 @@ function onTwoPages(R: Remover): Set<PdfObject> {
   R.doc.getPages().forEach(({ node }, p) => {
     const annots = R.get(node, 'Annots')
     const left = annots instanceof PDFArray ? annots.asArray().map((a) => R.get(R.look(a), 'AP')) : []
-    left.push(node.Resources())
+    left.push(node.Resources(), R.get(node, 'Contents'))
     while (left.length) {
       const x = R.look(left.pop())
       const held = x instanceof PDFStream ? x.dict : x
