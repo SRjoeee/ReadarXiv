@@ -16971,7 +16971,12 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   were counted, not the ways): a page that paints a form once and again as its pattern's cell lost the pattern's ink with the
   form's text. The walk's own count (`uses`) stays beside it, as one name may be painted twice. A way is what the document names,
   painted or not. Measured over 536 papers: of 131,044 forms 620, in 9 papers, are led to twice on one page alone, and of the
-  1,770 forms with groups, in 234 papers, none; the reading takes the time it took. The first page used to
+  1,770 forms with groups, in 234 papers, none; the reading takes the time it took.
+  A gap known and left: a Type 3 font or a soft mask's group with no `/Resources`, or a pattern's cell with no `/XObject` in its
+  own, runs its caller's (PDF.js's reading), a way the document names nowhere. Where a page paints a form once and such a stream
+  paints it again, by the page's name for it, the form is written, and the second place's English goes with the first's text and
+  no translation stands there. Of 536 papers' streams with no `/XObject` of their own (2,168 such fonts, cells and masks, 117,083
+  forms) none runs a `Do` (2026-12-28). The first page used to
   write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
   them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
   now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
