@@ -35,12 +35,13 @@ export const textGroupOf = (g: string): string => g.replace(/\.[el]$/, '.t')
 
 /** a page of A as the wrap reads it, made at the read (wrapPageOf), so that the read's pages are let go before it: its alignment
  *  facts, each glyph's show and place in it (pageInk's (n, k), in pairs; -1 for none), each box's path or kind (pageInk's
- *  `paths`), and each turned glyph's (n, k); null for a page not read */
+ *  `paths`), each turned glyph's (n, k), and each glyph's not set level by its box; null for a page not read */
 export interface WrapPageA {
   extra: AlignFacts
   nk: Int32Array
   paths: ArrayLike<number>
   turnedNK: Int32Array
+  offLevel: readonly { box: number; n: number; k: number }[]
 }
 const nkOf = (list: readonly { n?: number; k?: number }[]): Int32Array => {
   const nk = new Int32Array(2 * list.length)
@@ -54,7 +55,13 @@ const nkOf = (list: readonly { n?: number; k?: number }[]): Int32Array => {
  *  and turned glyphs' (n, k), its boxes' kinds and its facts, none of its ink */
 export function wrapPageOf(pg: ReadPage<AlignFacts>): WrapPageA | null {
   if (!pg.raw || !pg.extra) return null
-  return { extra: pg.extra, nk: nkOf(pg.page.glyphs), paths: pg.raw.paths ?? [], turnedNK: nkOf(pg.raw.turned ?? []) }
+  return {
+    extra: pg.extra,
+    nk: nkOf(pg.page.glyphs),
+    paths: pg.raw.paths ?? [],
+    turnedNK: nkOf(pg.raw.turned ?? []),
+    offLevel: Array.from(pg.raw.offLevel ?? [], ([box, { n, k }]) => ({ box, n, k })),
+  }
 }
 
 export async function wrap(
@@ -79,17 +86,19 @@ export async function wrap(
     for (const g of plan.lost) lost.add(g)
     // (a turned glyph's group by its place in its show, as planOf places a level one; and one of no group is read as
     // its own, none, so that a show it shares with a group's glyphs is split at it rather than giving it their group: the
-    // proof that each group encloses exactly its ink found 3 such glyphs on 2 papers of the corpus)
-    const turned = pg.turnedNK.length / 2
+    // proof that each group encloses exactly its ink found 3 such glyphs on 2 papers of the corpus. A glyph not set level that an
+    // element holds as its box is of the box's group)
+    const placed = [
+      ...groups.turned.map((g, j) => ({ g, n: pg.turnedNK[2 * j] ?? -1, k: pg.turnedNK[2 * j + 1] ?? -1 })),
+      ...pg.offLevel.map(({ box, n, k }) => ({ g: groups.boxes[box] ?? null, n, k })),
+    ]
     for (const grouped of [true, false])
-      groups.turned.forEach((g, k) => {
-        if (k >= turned) return
-        const n = pg.turnedNK[2 * k] as number
-        if (!(n >= 0) || (g !== null) !== grouped || (g === null && !plan.shows.has(n))) return
+      for (const { g, n, k } of placed) {
+        if (!(n >= 0) || (g !== null) !== grouped || (g === null && !plan.shows.has(n))) continue
         const row = plan.shows.get(n) ?? []
         plan.shows.set(n, row)
-        row[pg.turnedNK[2 * k + 1] as number] = g
-      })
+        row[k] = g ?? row[k] ?? null
+      }
     plans.set(i + 1, { facts: pg.extra, ...plan, painted: paintedOf(pg.paths), isFigure, textOf: textGroupOf })
   })
   // (the section alone: A and it never composed, nor the whole hashed, which no step of the prepare reads)

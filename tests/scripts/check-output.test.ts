@@ -82,6 +82,13 @@ describe('a production build fails check-output when', () => {
     expect(verdict(TEX)).toBe('✓')
   })
 
+  it('a package names the reader\'s glance, which the extension\'s build leaves out', () => {
+    const GLANCE = `${OUT} names the reader's glance nowhere`
+    expect(verdict(GLANCE)).toBe('✓')
+    put(`${OUT}/chunks/client.js`, 'if (x.i === "panes.glanced") s.panes = { ...s.panes, glanced: x.on }\n')
+    expect(verdict(GLANCE)).toBe('✗')
+  })
+
   it('a production package holds a development page', () => {
     expect(verdict(DEV)).toBe('✓')
     for (const page of ['gallery', 'controls', 'capsule']) {

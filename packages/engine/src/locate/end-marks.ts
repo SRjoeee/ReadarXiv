@@ -185,7 +185,7 @@ export function endMarks(w: Work, claims: Claims): void {
             END,
             {
               kind: 'other',
-              copy: glyphs.map((a) => gA(a).u).join(''),
+              copy: glyphs.map((a) => (gA(a).nu ? '' : gA(a).u)).join(''),
               ink: [[l[0], r2(x0), r2(y0), r2(x1), r2(y1), l[4]]],
               trail: 1,
               end: 1,

@@ -3,6 +3,7 @@
 // session's events drive the store, and nothing reads the viewers back. Either session feeds it: the extension's run of a
 // paper on its layer (its own events) or the reader's (openReader's state, told as these events); the chrome is the same.
 import { type ProviderErrorKind, R } from '@readarxiv/ui'
+import { GLANCE } from '../glance/built.ts'
 import type { Prefs, PrefsPatch } from '../prefs.ts'
 import { GOES_ON as GOES_ON_STOPS, LASTING as PAPERS } from '../session/machine.ts'
 import { LAYER_WHY } from './events.ts'
@@ -136,6 +137,8 @@ export type SessionEvent =
   | { type: 'faces' }
   /** a jump to go back from, or none any more (the back capsule, UI.md S-R-29, stands while there is) */
   | { type: 'back'; on: boolean }
+  /** the visit's glance has drawn a page: a translation to read stands on the right, before any page of the layer */
+  | { type: 'glance'; on: boolean }
 /** what a session is given: the panes it draws into, and where it tells its events */
 export interface SessionHost {
   left: HTMLElement
@@ -248,6 +251,8 @@ export interface ReaderState {
   exportFailed: ExportForm | null
   /** a jump inside the paper to go back from: the back capsule stands (BackCapsule.tsx, UI.md S-R-29) */
   back: boolean
+  /** the visit's glance has drawn a page (the session's `glance`) */
+  glance?: boolean
 }
 /** the files the reader makes (UI.md S-R-09): the translation's, the side-by-side's */
 export type ExportForm = 'translation' | 'side-by-side'
@@ -344,8 +349,9 @@ const ERROR_KINDS: readonly ProviderErrorKind[] = [
 ]
 const kindOf = (kind: string | undefined): ProviderErrorKind =>
   (ERROR_KINDS as readonly string[]).includes(kind ?? '') ? (kind as ProviderErrorKind) : 'unknown'
-/** the layer has drawn something: a failure then leaves the pages laid readable, its card not over them */
-const drawn = (state: ReaderState) => state.layer.laid > 0
+/** a translation is on screen to read (a page of the layer laid, or the glance's pages before it): a failure then leaves it
+ *  readable, its card not over it */
+const drawn = (state: ReaderState) => (GLANCE && !!state.glance) || state.layer.laid > 0
 /** a page of the layer settled where the translation shows: laid, or shown as arXiv's by the rule (the side's `original`), where
  *  nothing is to be laid: the end held for a page (laying) waits for neither. Not `drawn`: no translation is on such a page, so a
  *  run stopped short over it still shows its card */
@@ -371,6 +377,7 @@ const withFailures = (state: ReaderState, failures: ReaderState['failures']): Re
  * reading, the failure kept; one with nothing laid is the card's
  */
 export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
+  if (GLANCE && event.type === 'glance') return !!state.glance === event.on ? state : { ...state, glance: event.on }
   switch (event.type) {
     case 'back':
       return state.back === event.on ? state : { ...state, back: event.on }

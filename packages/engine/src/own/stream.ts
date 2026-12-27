@@ -24,6 +24,8 @@ export interface StreamPage {
   boxAt: ArrayLike<number>
   view: View
   paras?: readonly InkPoint[]
+  /** whether a box is a ground (doc.ts isGround), no piece's: what a piece's marks bracket is read past it */
+  ground?: (box: number) => boolean
 }
 /** the one unmarked piece after a paper's macro (marks/marks.ts followsOf `split`): its opening mark's name, the text the probe
  *  showed the macro sets, and where text follows the piece, that text as an opening's (`want`, `rest`) and the points that
@@ -671,10 +673,11 @@ export function ownedOf(
     /** the glyphs and boxes of page p from (g0, b0) to (g1, b1) in A's region, onto `glyphs` and `boxes` */
     const take = (glyphs: Place[], boxes: Place[], p: number, g0: number, g1: number, b0: number, b1: number) => {
       const R = regions[p - 1]!,
-        F = framed[p - 1]?.glyph
+        F = framed[p - 1]?.glyph,
+        P = pages[p - 1]!
       work += g1 - g0 + b1 - b0
       for (let g = g0; g < g1; g++) if (R.glyph[g] === rA && !F?.[g]) glyphs.push([p, g])
-      for (let b = b0; b < b1; b++) if (R.box[b] === rA) boxes.push([p, b])
+      for (let b = b0; b < b1; b++) if (R.box[b] === rA && !P.ground?.(b)) boxes.push([p, b])
     }
     /** what A's region holds from A to the point `to` ([page, index], null: the paper's end), page by page */
     const takeTo = (to: Place | null | undefined) => {

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import * as PL from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
+import { bundleKey } from '@/pdf-reader/engine/layer-proto/bundle.mjs'
 import { inkUnitsOf } from '@/pdf-reader/engine/layout/ink-units.mjs'
 import { type LedgerPage, ledgerOf } from '@/pdf-reader/engine/layout/ledger.mjs'
 import { openPaper } from '@/pdf-reader/engine/pipeline/live.mjs'
@@ -43,7 +45,8 @@ import { wrapped } from './helpers/ocg-wrapped'
 // So are the units the wrap cuts of our pages after them (PIPELINE 31): the ink units (layout/ink-units.mjs) of a few pages written
 // here, each recorded whole (kind, echo, its pieces' text and sources), and the figure units of the figures fixture
 // (tests/fixtures/pdf/figures/, layout/figure-text.mjs), each by its text: an ink or a figure unit's cut moving under the same
-// version fails as a source unit's does (LAYOUT 23 and 25 moved the ink units under PIPELINE 30)
+// version fails as a source unit's does (LAYOUT 23 and 25 moved the ink units under PIPELINE 30). The figure units of a figure
+// two pages paint too (`shared`, PIPELINE 145), which no source here held: the package's wrap moved them under 144 unseen
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const SAMPLE = new URL('../fixtures/pdf/sample-1/', import.meta.url)
@@ -151,10 +154,31 @@ const inkCutOf = (): Cut => Object.fromEntries(Object.entries(INK_CUT_SOURCES).m
   const ink = inkUnitsOf(pages.map(p => p.page) as never, ledger, { units: units as never }) as { kind: string; echo: number | null; pieces: { t: string; s?: string; src?: string }[] }[]
   return [name, ink.map(u => `${u.kind}${u.echo === null ? '' : `<${u.echo}`}: ${u.pieces.map(p => (p.t === 'text' ? JSON.stringify(p.s) : p.t === 'ph' ? `ph(${p.src})` : p.t === 'open' ? `open(${p.src})` : p.t)).join(',')}`)]
 }))
-/** the figures fixture's figure units, wrapped with no source units, each by its text, in order */
+/** 2608.01260v2's pages 8 and 17, their figures' text alone: the figure of panels (a) and (b) is one form both pages paint,
+ *  page 8 with a figure of its own after it, page 17 with one before */
+async function sharedFigure(): Promise<Uint8Array> {
+  const doc = await PL.PDFDocument.create(), ctx = doc.context
+  const Font = ctx.obj({ F1: ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' })) })
+  const figure = (...lines: string[]) => ctx.register(ctx.stream(
+    lines.map((s, i) => `BT /F1 10 Tf 10 ${90 - 40 * i} Td (${s.replace(/[()]/g, '\\$&')}) Tj ET`).join('\n'),
+    { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 400, 110], Resources: { Font } } as never,
+  ))
+  const drop = figure('Beauty Toys Sports', 'R@10 drop (%)', '(a) Performance drop')
+  for (const figures of [[drop, figure('Observed history length', 'Worst-seed')], [figure('Rank promotion'), drop]]) {
+    const { node } = doc.addPage([612, 792])
+    node.set(PL.PDFName.of('Resources'), ctx.obj({ Font, XObject: Object.fromEntries(figures.map((f, i) => [`X${i}`, f])) } as never))
+    const paint = figures.map((_, i) => `q 1 0 0 1 72 ${500 - 200 * i} cm /X${i} Do Q`).join(' ')
+    node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(`/axt-u0s ri BT /F1 12 Tf 72 700 Td (A line) Tj ET /axt-u0e ri ${paint}`)))
+  }
+  return new Uint8Array(await doc.save({ useObjectStreams: false }))
+}
+/** the figure units of the figures fixture and of a figure two pages paint, wrapped with no source units, each by its text, in order */
 async function figureCutOf(): Promise<Cut> {
-  const r = await (wrapped(new Uint8Array(readFileSync(new URL('../fixtures/pdf/figures/figures.pdf', import.meta.url)))) as unknown as Promise<{ figures: { units: { text: string; why: string | null }[] } }>)
-  return { figures: r.figures.units.map(u => `figure${u.why ? `(${u.why})` : ''}: ${u.text}`) }
+  const cut = async (bytes: Uint8Array) => {
+    const r = await (wrapped(bytes) as unknown as Promise<{ figures: { units: { text: string; why: string | null }[] } }>)
+    return r.figures.units.map(u => `figure${u.why ? `(${u.why})` : ''}: ${u.text}`)
+  }
+  return { figures: await cut(new Uint8Array(readFileSync(new URL('../fixtures/pdf/figures/figures.pdf', import.meta.url)))), shared: await cut(await sharedFigure()) }
 }
 
 const GOLDEN = new URL('./golden/unit-cut.json', import.meta.url)
@@ -188,6 +212,18 @@ describe('the unit cut is recorded under the PIPELINE_VERSION it was cut by', ()
     }
     if (same) expect(diff, `the unit cut moved under PIPELINE_VERSION ${PIPELINE_VERSION}: a translation stored for the old cut would be given to the new one. Raise PIPELINE_VERSION (pipeline/versions.mjs), then record the cut again (WRITE_UNIT_CUT=1)`).toEqual([])
     else expect(golden.pipeline, `PIPELINE_VERSION is ${PIPELINE_VERSION}, the cut was recorded under ${golden.pipeline}: record it again (WRITE_UNIT_CUT=1)`).toBe(PIPELINE_VERSION)
+  })
+
+  it('a figure unit whose number names other text than under 144 has another key: 2608.01260v2 page 8, unit 754', async () => {
+    // (the paper's 753 units before its figures' are none here: 754 is the second. Under 144 the shared figure's text was cut too)
+    const [first, second] = (await figureCutOf()).shared!
+    expect([first, second]).toEqual(['figure: Observed history length', 'figure: Worst-seed'])
+    const under144 = 'figure: R@10 drop (%)'
+    expect(second).not.toBe(under144)
+    // (what a stored translation is found by names the pipeline: the bundle its rows index here, the website's oid beside it)
+    const at = (pipeline: string) => bundleKey('2608.01260', 2).replace(/-p[^-]+-/, `-p${pipeline}-`)
+    expect(bundleKey('2608.01260', 2)).toBe(at(PIPELINE_VERSION))
+    expect(bundleKey('2608.01260', 2)).not.toBe(at('144'))
   })
 
   it('the sources hold the cuts they are here for: a citation, a footnote, display math, a table, a \\url', async () => {

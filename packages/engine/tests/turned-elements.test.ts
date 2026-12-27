@@ -180,6 +180,11 @@ describe('an element inside a unit TeX set turned', () => {
     expect(new Map(proven.elements).get('1')).toEqual({ kind: 'ref', ink: [], text: '' })
     const unproven = runOf(content, lines, { classes }).mem
     expect(new Map(unproven.elements).get('1')).toEqual({ kind: 'ref', ink: [] })
+    // (a symbol so stated is no sign to draw: its ink is in the piece's before it)
+    const sign: InstrumentUnit['classes'] = [['1', { cls: 'symbol', sym: ['∼'] } as PieceClass]]
+    const joined = runOf(content, lines, { classes: sign }, { empty: [{ unit: 1, piece: '1' }] })
+    expect(new Map(joined.mem.elements).get('1')).toMatchObject({ ink: [], text: '' })
+    expect(joined.part!.frames![0]!.flows.flat()[0]!.els).toEqual([['1', { kind: 'zero', ink: [] }]])
   })
   it('reads a turned caption’s label as a level caption’s: its name, number and punctuation, its glyphs its label’s', () => {
     // (2610.38776v1 p20's sideways "Figure 14:", left the original's: drawn anew in the target's words by the structural-names

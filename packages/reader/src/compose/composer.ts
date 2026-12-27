@@ -39,6 +39,7 @@
 //   reaching one finds it put back at once.
 import { type Part, type Placed, type Row, toggleKind } from '@readarxiv/format'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { GLANCE } from '../glance/built.ts'
 import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Clock } from '../stack/clock.ts'
@@ -72,7 +73,7 @@ import {
   uprightOf,
 } from './paint.ts'
 import { canvasMeasure, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
-import { ATTRIBUTE, decideOnce, renderingOf } from './text-rendering.ts'
+import { ATTRIBUTE, decidedFor, decideOnce, renderingOf } from './text-rendering.ts'
 
 /** a page view's box rounding as PDF.js set it on the page box it drew (--scale-round-x, -y; where it set none, its sheet's
  *  1 px): the crops' canvas is floored to it, as that box is (paint.ts cropGrid) */
@@ -414,7 +415,9 @@ export function createComposer(o: ComposerOptions): Composer {
    *  made (so that no page is laid out under one rendering and then restyled, and every page is drawn under the same one) */
   let rendering: Promise<unknown> | null = null
   const renderingOnce = () =>
-    (rendering ??= o.root ? decideOnce(o.root, faces, () => !disposed).catch(() => null) : Promise.resolve(null))
+    (rendering ??= o.root
+      ? (GLANCE ? decidedFor(o.root, faces) : decideOnce(o.root, faces, () => !disposed)).catch(() => null)
+      : Promise.resolve(null))
 
   // ---------------------------------------------------------------- the rows a lay reads: a unit of a kind the toggles hide
   // reads as no translation (it stays the original's), whatever was translated
@@ -532,7 +535,13 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    return originalOf(n, settledOriginal(n))
+    // (arXiv's page as the page's last word where the layer lays nothing over it, the rule's: no part, or laid with nothing of
+    // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
+    // another try may mend those; and never once the composer has ended, its layer's word with it)
+    const c0 = originalOf(n, settledOriginal(n))
+    if (!GLANCE) return c0
+    const P = recs.get(n)
+    return c0 && !disposed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -1461,11 +1470,14 @@ export function createComposer(o: ComposerOptions): Composer {
       if (holding) clock.clear(holding.timer)
       for (const P of recs.values()) clock.clear(P.clock)
       marks.dispose()
-      o.root?.removeAttribute(ATTRIBUTE)
+      // (with a glance, the reader's to take off as it closes: a glance may stand after the layer's code)
+      if (!GLANCE) o.root?.removeAttribute(ATTRIBUTE)
       o.settle?.(null)
       commits.clear()
       pages.clear()
       listeners.clear()
+      // (its word that a page is arXiv's for good ended with it: each such page asked again, once it hears the stack no more)
+      if (GLANCE) for (const [n, P] of recs) if (P.nothing) stack.refresh(n)
     },
   }
 }

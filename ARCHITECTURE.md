@@ -268,6 +268,7 @@ a gate is named by its id there. The rows after them are this repository's own.
 | Nothing under `src/` imports `lab/` | `tests/scripts/doc-paths.test.ts` | |
 | Format's `read` checks an object's digest and bounds before it parses it, then its schema; `write` gives the canonical bytes `read` takes | `packages/format/tests/format.test.ts` | |
 | The reader holds every object it fetches to its digest and its bound | `packages/reader/tests/client.test.ts` | |
+| A group is written only in a stream its own page alone leads to, so a page's groups off hide no other page's ink | `tests/pdf-reader/wrap-form-pages.test.ts` (each page drawn by PDF.js with the other's groups off) | |
 | A unit's id is its kind and its pieces' source, nothing else | `packages/format/tests/format.test.ts` | |
 | One writer of A's ownership; the members' lists agree with it | `packages/engine/tests/helpers/locate.ts` (every locate test fails on a disagreement not carried) | over the corpus the lab's runner writes the findings (`ownership/<id>.json`) and its exit does not take them |
 | A unit is located only where every glyph it owns on B has a partner on A | `packages/engine/tests/locate.test.ts` | |

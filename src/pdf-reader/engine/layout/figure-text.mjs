@@ -669,7 +669,7 @@ function roomOf(pg, f, u, own) {
     const un = next <= lastCover ? (top, a0, a1) => { if (seen(next, Math.max(a0, band[0]), Math.min(a1, band[2])).length) under1(top) } : under1
     if (shape) { shapeRoom(shape, f, band, al, fr, e, after, un); continue }
     const kind = pg.paths?.[b / 4]
-    const holds = !(after && (kind === -2 || kind === -3)) && e[0] <= 0 && e[2] >= u.length && e[1] <= u.descent * u.size && e[3] >= u.ascent * u.size
+    const holds = !(after && kind < 0 && ![-1, -4, -5].includes(kind)) && e[0] <= 0 && e[2] >= u.length && e[1] <= u.descent * u.size && e[3] >= u.ascent * u.size
     // (a box behind the whole band is its ground, no ink of its box: a path's, its free line ending a band's height inside its
     // edges, as its lines are not known (a rounded corner, a frame's stroke, past the page's shapes: 2610.21924v1's "ARCHIVE"
     // node); an image's, a shading's or boxes merged, none: their pixels beside the original's box are no ground a translation

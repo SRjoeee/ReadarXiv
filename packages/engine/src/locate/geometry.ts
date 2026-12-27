@@ -9,7 +9,7 @@
 // Phase 10, rooms: each member's room under and after its lines. Reads the index and the record's `members` (their
 // travelling ink, phase 9's end marks among it) and `units`; writes the members' rooms.
 import type { El, Ink, KnownElClass, KnownElKind, Label, Line, Piece, Room } from '@readarxiv/format'
-import type { Doc, DocGlyph } from '../doc.ts'
+import { type Doc, type DocGlyph, inkBoxOf } from '../doc.ts'
 import { ROLE, type TexFrame } from '../instrument.ts'
 import {
   bracketsOf,
@@ -466,12 +466,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const out = new Set<number>()
       bx.forEach(([ap, ai], q) => {
         const pg = inkA.pages[ap - 1]!
-        const [x0, y0, x1, y1] = [
-          pg.boxes[4 * ai]!,
-          pg.boxes[4 * ai + 1]!,
-          pg.boxes[4 * ai + 2]!,
-          pg.boxes[4 * ai + 3]!,
-        ]
+        const [x0, y0, x1, y1] = inkBoxOf(pg, ai)
         const cx = (x0 + x1) / 2
         const cy = (y0 + y1) / 2
         let k = -1
@@ -638,6 +633,8 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // crop, El.mark). The instrument reads `\footnotemark` from no source of the mark's and states "?", whatever the class sets:
       // "1", "∗" (PDF-READER §18.16: 179 marks of 37 of the 89 papers). One TeX set no glyph for keeps the instrument's)
       if (p0.t === 'unit' && gl.length && !gl.some((a) => gA(a).nu)) el.copy = textOf(gl.map(gA), lineEnds)
+      // (none of its glyphs read, an icon's, nor its source: a copy text of nothing, and the text layer writes none)
+      if (!copy0 && gl.some((a) => gA(a).nu) && gl.every((a) => gA(a).nu || !gA(a).u.trim())) el.copy = ''
       // (a URL's copy text, its crop's: its glyphs' text as the page sets it (urlCopyOf), what the crop shows: no space at a line's end
       // inside it, which TeX's url package breaks without one. The instrument's copy is the source's reading
       // (texToText2), which reads a URL's "_1" as the subscript "₁" and knows no prefix a macro prints (a DOI's, an eprint's): 30
@@ -702,6 +699,9 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // hand-made list, `\noindent\textbullet\ The …`, read "• •")
       else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(`${mem.unit}|${id}`))
         el.keep = 1
+      // (a symbol the instrument states sets nothing of its own (`empty`): TeX let no mark stand between a macro and the sign
+      // after it, and the macro's ink, read to the text after it, holds the sign: 2509.03767v1's `\Ri$\sim$3.9`, its ∼ drawn twice)
+      else if (!ink.length && stated === 'symbol' && emptyPiece.has(`${mem.unit}|${id}`)) el.text = ''
       mem.elements.push([id, el])
     }
     // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'
@@ -713,7 +713,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
           TRAIL,
           {
             kind: 'other',
-            copy: tr.map((a) => gA(a).u).join(''),
+            copy: tr.map((a) => (gA(a).nu ? '' : gA(a).u)).join(''),
             ink: [[L.page, r2(L.x0), r2(L.bottom), r2(L.x1), r2(L.top), L.base]],
             trail: 1,
             ...(trailSep.has(mem.ord) ? { sep: trailSep.get(mem.ord) } : {}),

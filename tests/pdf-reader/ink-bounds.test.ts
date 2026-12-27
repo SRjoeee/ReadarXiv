@@ -5,6 +5,7 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import * as E from '@readarxiv/engine'
 import * as B from './helpers/ink-before.mjs'
+import { glyphFillOf } from '../../packages/engine/src/doc'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
 
 // pageInk's walk reads PDF.js's values through the readers of packages/engine/src/ink-args.ts (an argument's six numbers, a box
@@ -90,19 +91,33 @@ function diff(a: unknown, b: unknown, at = ''): string | null {
     // (a shape's fill colour (PDF-READER §18.112: a frame a reader sees) and a stroke's own colour, width, cap, dash and
     // whether it is painted opaque and Normal (§18.128: a frame's stroked rules), the values the walk adds since the copy,
     // passed over on the walk's side alone; every other value of a shape held as before. And a page's boxes whose paint the
-    // walk cannot draw again as it is (`unrepaintable`: a rule of a line is never one of them), stated since the copy too)
+    // walk cannot draw again as it is (`unrepaintable`: a rule of a line is never one of them), and its glyphs
+    // not set level by their boxes (`offLevel`, §18.132), stated since the copy too)
     const ADDED = new Set(['colour', 'strokeColour', 'width', 'cap', 'dashed', 'strokeOpaque'])
+    const PAGE = new Set(['unrepaintable', 'offLevel'])
     const added = (o: object, other: object) => (k: string) =>
-      !(((ADDED.has(k) && 'segs' in o) || (k === 'unrepaintable' && 'boxes' in o && 'glyphs' in o)) && !(k in other))
+      !(((ADDED.has(k) && 'segs' in o) || (PAGE.has(k) && 'boxes' in o && 'glyphs' in o)) && !(k in other))
     const ka = Object.keys(a).filter(added(a, b)), kb = Object.keys(b)
     if (ka.join() !== kb.join()) return `${at}: keys ${ka.join()} against ${kb.join()}`
+    const now = withoutTheFill(a as Rec)
     for (const k of ka) {
-      const d = diff((a as Rec)[k], (b as Rec)[k], `${at}.${k}`)
+      const d = diff(now[k], (b as Rec)[k], `${at}.${k}`)
       if (d) return d
     }
     return null
   }
   return `${at}: ${String(a)} against ${String(b)}`
+}
+/** the one seeded page (of the 3,000 below) that paints a shading into the shapes of glyphs, those glyphs' ink since the copy
+ *  (PDF-READER §18.132): its number, the box that paint now has, the page's only one and after its glyphs, where the copy had
+ *  none; whether it is being compared, and the readings it was met in */
+const FILLED = { n: 1326, box: [3692.2799999999997, 180.58, 4336.26, 190.28], on: false, met: 0 }
+/** the walk's reading of that page without that one box; every other value, and every other reading, as it is */
+function withoutTheFill(a: Rec): Rec {
+  if (!FILLED.on || String(a.boxes) !== String(FILLED.box)) return a
+  FILLED.met++
+  if (a.paths) expect((a.paths as number[]).map(glyphFillOf)).toEqual([0])
+  return { ...a, boxes: [], ...(a.paths ? { paths: [] } : {}) }
 }
 /** what a call gave, or what it threw (its class and message) */
 const outcome = (f: () => unknown) => {
@@ -412,6 +427,7 @@ describe("pageInk's walk reads every list as it did before it read PDF.js's valu
     for (let n = 0; n < 3000; n++) {
       const list = listOf(next)
       const objs = objectsOf(n % 40, n % 7 !== 0)
+      FILLED.on = n === FILLED.n
       expect(inkDifference(list, objs), `list ${n}`).toBeNull()
       const ink = BEFORE.pageInk(O, list, objs, { rotate: 0, indices: true, turned: true, shapesAll: true })
       glyphs += (ink.glyphs as unknown[]).length
@@ -429,6 +445,7 @@ describe("pageInk's walk reads every list as it did before it read PDF.js's valu
     expect(type3).toBeGreaterThan(1000)
     expect(capped).toBeGreaterThan(10)
     expect(degraded).toBeGreaterThan(10)
+    expect(FILLED.met).toBeGreaterThan(0)
   }, 120_000)
 
   it('at each bound: the graphics state past STACK_MAX, a Type 3 procedure past its bound, a merged page, a long path', () => {

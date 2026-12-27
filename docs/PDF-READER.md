@@ -212,8 +212,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   (2026-11-12) every inline formula of a translated paragraph was a blank gap, the display equations, the canvas's own, still
   there. Lightened, a crop's ink comes out as the canvas's own does (`#c00000`: rgb(255 163 163) both) and its paper lies on
   its equal, no box; only a channel the filter takes under the ground's 29 is lifted to it (`#00ffff`: rgb(0 113 113) on the
-  canvas, rgb(29 113 113) in a crop, luma 89 and 95). The highlight's bands keep their colours, screened over the dark page
-  as they are multiplied over a white one. Off, the pages stay white in the dark chrome.
+  canvas, rgb(29 113 113) in a crop, luma 89 and 95). White ink neither blend carries: its member is not laid (§18.133). The
+  highlight's bands keep their colours, screened over the dark page as they are multiplied over a white one. Off, the pages
+  stay white in the dark chrome.
 - **Where the marks are read** (the website's v2 page on staging, 2026-11-12: the translation drawn black on the dimmed
   page): the appearance is the page's, written by the chrome on `<html>` (`data-theme`, `data-axt-dim`:
   chrome/appearance.ts); the reader's root, the element that carries `.axt-reader`, is the element a host gives `openReader`
@@ -309,7 +310,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   where a window that showed the paper side by side was narrowed while reading (a page opened narrow, or widened again,
   says nothing); while the paper is made there (prepared, translated after its prepare this visit, or refused for now
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
-  display (the website's `displayFor`), a hold never written. The widths are to be checked by reading at them while
+  display (the website's `displayFor`), a hold never written. A cold open's glance (§8.2, a prototype behind a
+  switch) begins in such a window once the reader chooses the translation, and nothing is asked for it before (the owner,
+  2026-12-26: the tap is enough, this rule stays as it is). The widths are to be checked by reading at them while
   building.
 - **How narrow follows the pointer** (the owner, 2026-11-30, after approving the phone reader on his own iPhone, which
   sideways showed him the translation alone: "Held sideways, could a phone support side by side?"): under a fine pointer
@@ -1382,6 +1385,303 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   A row read and waited for by no page (the paper's own names, §19.14) lays its page again when it comes, once. The law test:
   `packages/reader/tests/composer.test.ts` "the toggles turned and turned back", each sequence of landings, the run's end and
   each option turned, every drawing a fresh lay's.
+
+### 8.2 The glance: a page to read while the first making runs (a prototype, off)
+
+While a paper no reader opened before is being prepared, the right pane has no page of the layer to show for a minute or
+two. The glance puts something to read there: the page the reader has in view, whichever page of the paper it is, once
+the pane has drawn arXiv's page, is read off that page's own text, its blocks sent to the host's server (`Host.glance`; never a third party asked from the browser),
+laid by the reader's own typesetter and drawn over the page: every laid block's lines covered, the translations over the
+covers, their formulas cut from the page's drawing. The covers are one canvas under every translation (each block's own over the
+one before cut that one's last line): each line's ink down to the next line's, made wider only half way to the ink of a line
+beside it that stays arXiv's. A block whose cover would stand over such a line's letters stays arXiv's too, and so does one whose
+translation would stand over them. The crops of a page are laid each darkening the one under it, for
+each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula.
+
+**What a cover shows is the page without its text** (2026-12-27; `glyphs.ts` `bareOf`). The page is painted once more from the list it
+was drawn from, without the text that was read and a formula's own bars, at two pixels a point whatever the screen, and the
+covers show it: a table's coloured row, a box, a highlight, a table's rules and a gradient go on under the translation, and no
+rule asks what colour a word stands on. White was guessed at before, from the pixels round the letters, by four numbers; text it took for text on a colour stayed English. Over
+1,541 pages (19,035 blocks), before and since: blocks the checks before the drawing leave in English 1,269 (75,073 characters) and 194 (12,618);
+covers that wiped a colour or a line 642 and none; edges of the original's letters left round a cover, on a screen of one pixel a point,
+1,565 blocks and 36. Four things hold it:
+
+- **A translation never waits for it.** The covers are white as the translation is drawn, and take the painting when it is
+  there. They take it in their own pixels (`source-atop`), so a cover on white changes in no pixel (none in 1,541 pages). It is begun
+  as the translation is drawn: begun with the ask, on a page whose drawing takes seconds it held up the original's own frame by 750 ms (two visits of six)
+  and the translation by 71. On a 4G link it comes in the first frames of the glance's 240 ms fade: 20 ms after its start at the median
+  of 26 glances, 32 at the most. Of the 40 heaviest pages of 1,541, 27 ms at the median and within 100 ms on 33; two, their
+  own drawing seconds long, had it after 2.1 and 5.2 s. Where it cannot be painted the covers stay white.
+- **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
+  a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
+  there, and comes on it in the glance's own fade; without a ground it stays arXiv's. The reader is told of a translation as a line of one
+  hangs on the page, at once or on its ground: on a page all of light text whose ground failed, an empty layer was told as one, and a paper
+  refused after it kept a right pane with no translation in it. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
+  any text (1.4.3). 124 of 22,696 blocks, on 55 of 1,609 pages.
+- **It asks the worker for nothing.** The list is asked for by the flags of the one that is held; by others PDF.js makes a new
+  list, its pictures decoded again (30 of 30 pages in two panes, before). The steps left out are known by their places in the list,
+  and a page's list is the same each time it is made (1,609 pages, by either pane's flags).
+- **Nothing of it is read back**: no pixel of a page is read for the glance.
+- **It is the drawing's, not the page's.** What was laid is kept for the visit; the painting is begun by the drawing that needs it, and given
+  up with it by the one signal of its slot's cover (`stack.ts` `uncover`): the page far, its final page in, another language, the reader closed. Its canvas (7.8 MB)
+  is emptied as soon as the covers have it, or as it is given up. The page back, it is painted again from what was laid.
+  What was laid holds no node and no canvas, only whether it has been drawn: held with it, the drawings of 28 pages scrolled past
+  kept 28 canvases (201 MiB), and where a device gives eight the ninth page's translation could not be drawn. None is held since, and a page
+  come back to has its translation in 15 ms on the median (24 returns, 34 at the most; 16 and 35 with the drawings held).
+- **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
+  formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
+
+A translation takes its original's colour, the one most of its words have. A block that mixes white letters with others stays
+arXiv's: the white ones stand on a dark mark of their own, a number's disc. So does a white block that holds a formula, a citation or an
+icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
+or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
+translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an
+underline stays where its word was.
+Known: a Russian page is set small, its
+translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
+
+**A letter is one the page paints, for a reader to see** (`glyphs.ts` `glyphsOf`). A text set aside to clip by, or wholly
+transparent (the text under a scan's picture) is not read, and stays where it is in the page painted
+without its text. Of 1,609 pages 8 have any; 17 have text filled and stroked, all in one colour, a face made bold, and it is read.
+A letter that is an outline alone is read too, and is a formula's whatever its face, in its outline's colour: no translation is set so, but it is
+cut from the page with what it stands in, and a line of nothing else stays arXiv's. Left unread, it was missing from the formula that was moved,
+and stood in the page painted without its text, under the translation (a paper whose hollow letters are its symbols: 25 of the 304 on its 11 pages, none
+since; the other 2,669 pages compared are read letter for letter as before).
+It has ink, and ink in the box of its figure: a figure cut from a larger one still holds all of that one's words, which no reader sees and
+which were translated over the text beside it (13 pages of 7 papers), and a figure whose words are drawn as lines may have letters
+that draw nothing over them, for a reader to select (one page). The box is the form's or the group's, and that of each it stands in.
+A letter is left out only where it is known to have no ink. One whose box has no height or no width, or is not there, is read as a
+letter of its size: a word too many is a word of English translated, a minus too few is another number. Known: what a soft mask
+all black, or a clip that is no box, hides is read. Known to have none is also what PDF.js draws nothing of: a glyph drawn as a picture
+(Type 3) whose face has no program for it, a fill of nothing, and what stands in a layer the document hides. Of a step that shows text
+all that is drawn is read or none, so no letter goes from the page with another's.
+A path that clips (`W n`) hides no letter more on any of the 1,609 pages, and is not followed.
+
+**The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
+faces and the blanks between them are all the list's, and the worker is asked for no text: asked for it
+(`getTextContent`), the worker parses the page a second time, and the next page's drawing waited behind a page with a
+large figure (210 and 224 ms on a machine slowed four times, 42 and 40 ms since). The places are the drawing's own (3.97 million glyphs, 99.94 % found
+where MuPDF has them, the median 0.0003 pt off); PDF.js's text states a place at an item's two ends alone, and by the widths
+of the letters between "224 × 224" was drawn "24 × 224". The list is a private part of PDF.js, so what the letters are and where they stand
+is held to the engine's own reading of the same page (`tests/pdf-reader/glance-one-list.test.ts`), and to PDF.js's own drawing: pages
+at random, of faces turned, slanted, set off or lacking a program, of every spacing, scale, rise and sign of a size, are drawn by it
+on a canvas that tells where each letter's ink came to lie (`packages/reader/tests/glance-pen.test.ts`). By hand, case for case, the walk
+had parted from it twelve times, two of them found by a review: −20 cut to −2, and words on an empty page. An upgrade that moves either
+is seen there. The list goes with the page: a reader who jumps far as a page is begun leaves it with no list to read (5 of 810
+reads in the reader itself, by wheel, finger and keys). Such a page is let go, never held as one with nothing to draw, and is begun again
+once it is drawn and has stayed again. Its record says `read.nolist`, and there is no second way of reading it: were the list never
+there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's. A face the page
+no longer has (`read.noface`) is the same thing: the page is let go and begun again, where before its blocks of words alone were
+laid and the rest stayed English for the visit.
+
+**How far a letter's ink goes is measured, never guessed** (`glyphs.ts` `inkOf`, 2026-12-26). The canvas is asked for the box of
+the character PDF.js draws, in the font it draws it in (`measureText`); a glyph drawn as a picture (Type 3) states its own,
+in a space of its own that may be turned, so every box is set by the whole of its matrix (`boxOf`): by its diagonal alone a minus in a turned
+space had no height, and −20 was sent as 20.
+Against the pixels of 4.2 million glyphs of 652 papers: within 0.02 of the letter's size for 99.99 % in Chromium and Firefox. WebKit's box holds the
+glyph's place on the line besides, so a formula's box is never short there and a little wide. One box serves for
+everything that asked for a height by a list of letters before: which line a root or a large bracket is of, a formula's picture, whether
+another's letters stand in it, and the white. A line the page draws over a formula or under it (a bar, a root's, a fraction's) has no
+letter, and is ink all the same: the page's level lines are read off the same list. Over 1,457 pages 43 of 383
+formulas with such a line had it cut or left out, and 4 of 409 since, none of the four a formula's.
+
+**A formula is all that stands at it but a word of prose.** PDF.js tells a formula by its faces, and its digits, brackets,
+signs and upright names are often set in the text's own. So from a run of mathematics a formula goes on to each side: over a
+function's name, a sign and what is past it, what closes its bracket, what touches it, a script and its letter; a word of
+two letters or more ends it. One word is the formula's: the one a script stands under (MoS₂, CO₂, GLₙ), since the translation
+moves the word and would leave the script behind. A mark raised at a word is a note's or a citation's as a rule, and takes
+none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
+the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
+"Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
+across a fraction's levels), with a glyph of its own out of its box or another's in it, stays the original's: half a formula
+translated with the words reads as another formula. One the page breaks at a line's end is whole in its two halves, each cut from its
+own line, where the paragraph's next line begins with the other half (149 blocks over 1,457 pages, English before). A block is a paragraph of the page's (2026-12-26): a line begins another
+where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
+word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
+marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph
+ends and the next begins): 160 not parted, where a pitch, a size and a weight alone left 2,700, and 192 parted in the middle
+of one, where they left 354.
+
+**What a line and a block are measured by is the page's own, never a number.** A line's size is the one most of its words are
+set at, its scripts left out of the count: a display whose only words in the text's face are scripts (L_BCE + λL_CR) took their size, was no display
+then, and its scripts were asked for (72 characters of 24 blocks over 1,457 pages; one since, in a listing). How far apart a
+paragraph's lines may stand is read off the page, where a full line follows a full one: a manuscript is set at 1.7 to 2.5 of its size (79 of 1,311 pages of
+prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
+before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
+
+**What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
+settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
+bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
+among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). It is told by its text and not by the
+places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
+percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
+first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
+page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
+never asked for. In doubt a block stays English, which nothing takes back. A setting changed
+while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
+no fade; what is answered is not asked again, and an ask on its way writes no page of the settings before. Measured on the final pages of 524 papers (683 pages), by
+their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
+a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
+0.03 %. Known: with
+the tables' or the figures' toggle off, half of their text is told (a table's long sentences read as prose); a listing set in the text's own face
+(an algorithm) is still asked for.
+
+A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
+once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
+arXiv's page where the layer leaves the page as it is. Its text is rendered as the final pages' is (§11.8's fixed probe): one
+answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
+it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
+own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
+macOS's Chromium stood at 81-86 % of its final page's ink, and darkened where it stood as the layer came. The code is `packages/reader/src/glance/`; nothing of it runs for a
+reader today: no host is built with it on.
+
+- **The switch has three positions**, a build's constant `__AXT_GLANCE__` and the host's `Host.glance` together.
+  - *The build says `false`* (the website's build with its switch off): the build has no module of the glance's own, a
+    visit asks no file and no translation for it, and whatever the host gives is not used. Every line the reader's other
+    files have for it stands behind one constant, `GLANCE` (`glance/built.ts`), so the build's files are byte for byte
+    those of a reader the glance was never written into. These guards go with the switch: a search for `GLANCE` finds
+    them all. The extension's build is held to it by `scripts/check-output.mjs` (no file of the package names the glance).
+  - *The build says `true`, or says nothing* (a host that takes the reader as it is, the tests): the glance is the
+    host's to give. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
+    gives none has none, and its module is never asked.
+  - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
+    page of the glance is before the reader), and the view has no such key where it gives none: a host with no glance is told
+    nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
+- **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown in a document in the
+  foreground, and the original's first page is drawn (nothing of the glance is asked before that page: the original comes
+  first).
+- **It goes on, or it is stopped, and nothing else.** It goes on while three things hold at once: the document is in the
+  foreground, the right pane shows the translation, and no layer is in. `reader.ts` `glanceMay` joins them into the one word
+  the glance is told (`run`). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
+  ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
+  server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
+  the reader is at then.
+  - *A time is a moment, not a timer*: when a page has stayed long enough, when a page refused may be asked again, when any
+    page may be. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
+    time runs on through a look at the original, a tab left and a layer that came and was withdrawn, and the page is asked
+    once it is out, not before (until 2026-12-26 a layer's coming ended the clock for good: a page of the paper prepared
+    again had no glance, or spent its six asks in 0.7 s under a wait of 2.7 s).
+  - *A stop is no failure*: a page whose work it ended is begun again, with the rows answered meanwhile.
+- **Work is begun for a page in view alone, and for none ahead of the reader.** The page at the reader's as the
+  glance goes on (the stack's `main`: the slot with the most of the view's height) is begun at once; any other once it has
+  stayed in view 300 ms without a break (`GLANCE_STAY_MS`, the reader's to tune), so a page scrolled past is
+  read and asked nothing and a visit is charged for the pages its reader stopped at. A page partly in view is in view.
+  The stack tells a slot's coming into the view and going from it (`view`): a page drawn while it was near has no other
+  event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
+  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
+  task ended, and is begun again once it has stayed in view again.
+- **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
+  first, then the others in their order; an ask on its way is never given up for it. As it would be asked, a page is
+  looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the
+  pane is back on screen at another place, and a page of the place left is passed over until that word ends its wait. Nor is a page that is ready held
+  back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
+  reader's, the reader's waits one answer more (a window of 800×900 on a 4G line, the page's top in the middle of the
+  view: its glance 2.9 s after it came, 1.9 s with its top at the view's). What a page lacks is read at its turn: a block
+  another page was answered for meanwhile is not asked again, and a page that lacks nothing by then asks nothing and is
+  charged nothing. An answer that leaves units out is an answer: those units are not asked
+  again in the visit, their blocks stay arXiv's, and a page may have a few blocks of its glance, or none.
+- **What a refusal means is the host's to say**, never read off its words (`GlanceRefusal`: when its like may be asked
+  again, and whether it refuses the page or every page of the visit). A page refused for a while (the server busy) is
+  asked again at the time the host says, with no act of the reader's, while the page is in view; it
+  waits out of the one place, which the ask of a page not asked yet takes meanwhile. A page asked before waits behind
+  the reader's own while that one waits for its time: what refuses the two is mostly one engine's state, so the page
+  being read is the first asked when it ends (two pages told the same moment were asked in the order their clocks
+  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page is asked six times a visit at most, whatever the opening of the
+  original and however often the reader comes back to it: the longest wait the website's server makes of itself is a
+  slot of its engines' gate that no request gives back, 15 s, and it says when to come by doubling (0, 1, 2, 4, 8,
+  15 s). A page refused for good keeps arXiv's page. A refusal of every page (the visitor's allowance of the hour spent,
+  every glance's of the day, no leave to ask) lets go the pages that wait and begins none until its time, never where it
+  names none; the pages drawn stand. An ask that failed with nothing said (the network, no answer in 20 s) is the
+  page's, asked again a second later. The
+  count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
+  held once the glance goes on.
+- **A page of an opening is in one state**: not begun, worked on by one task, laid, or with nothing to draw. A task
+  writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
+  task), and a page laid is named to the stack whatever else is so.
+- **`view.glance` says a page of the glance has been before the reader in this opening of the original, and that the word
+  is not taken back yet** (the session's rule, `machine.ts` `panes.glanced`). It is told of the page the
+  reader is at alone, drawn, while the glance goes on: the word lifts a hold (below), and a page nobody read (one drawn in a
+  tab left, one whose blank foot alone shows) would so move a narrow window to the translation with no act of its reader's.
+  A page drawn elsewhere is told as the reader comes to it. It is taken back in the step the
+  original is no longer open (opened again, or not to be had) and where the glance ends (below), and is not true again
+  before a page over the original open then is before the reader. It is no word of the page in view, nor of how
+  much is translated: with the first page's glance drawn and a page far from it in view no cover stands, and it is true;
+  it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
+  a page with all of them. It is a live reader's word: nothing is promised of it once the reader is closed. A host that
+  wants "is there a translation on the page in view" must not read it from here.
+- **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
+  one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
+  put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
+  answer is kept by its unit's content). Known: where no layer is in yet and the page has something to draw, the same
+  file opened again fades its pages in once more. The pages of the opening before that waited are let go, and a wait one
+  of them was told is dropped with its clock: it was said of that ask, and a page of the new opening asks once it has
+  stayed and is told by the server itself if that is busy still (an ask refused before an engine is charged nothing, and
+  counts among the page's six). What is of the visitor and not of the file is kept: the asks counted, a refusal of
+  every page, the answers by their content. Known: an ask of the opening before, on its way at that moment, keeps
+  the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
+  it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
+- **It ends in two cases alone: the reader asks another language, or closes.** Every cover goes at once, the ask on its
+  way is given up, no timer of it is left, and none is begun again in that visit. Whatever else puts the translation's pane
+  out of sight only stops it (above), whoever did it: the reader looks at the original (§5), a hold shows it (the paper
+  cannot be had, the target is not one the reader sets, the host's own for now: §8), the window grows narrow. In sight again,
+  the readers have what they left, or the final page that came meanwhile, never arXiv's page where they had read a
+  translation.
+  - *It goes on two frames after the display's change*, when the panes have put the pages back at the reader's place. Asked
+    sooner, the page of the place before was asked first, and charged (seen in both browsers' upright phone windows). The
+    pane's own observer cannot say it: once the pane has no box it says nothing more, and the pages in view as it went stay so
+    (Chromium and WebKit).
+  - *The window's width is told before the visit begins* (`App.tsx`: the one the observer of the width will tell), so that
+    a narrow window, which shows the original of a cold paper until its reader asks for the translation, asks nothing
+    before.
+  - Until 2026-12-26 a look at the original, and then a hold, ended it for the visit: in a window of one pane, where the
+    original is a tap away and back, and in a phone turned upright within a second of the open, that left arXiv's page
+    until the final one.
+- **A hold shows the original, but not where `view.glance` is true**: a reader who has read a translation keeps the pane,
+  whatever page is in view when the hold comes. Where the original is opened again while a hold stands, the word goes with
+  the original and the original is shown; the glance goes on once the hold is let go.
+- **A page whose final page its reader has had never has a glance again** (`stack.ts` `Slot.final`), whether they look at
+  the original and come back, the page goes far and comes back, or the original is opened again: arXiv's page may stand
+  there for the moment before the final page is drawn again, as it does with no glance, and a cover over it would step the
+  reader back from the final page to the glance. A final page that came while the pane was out of sight is not one they have
+  had: back in sight, the glance gives way to it as anywhere.
+- **Known limits.** A page turned has no glance. A block is left as arXiv's where its
+  translation would stand over another block's or over ink of the page that still shows (a figure's words over its
+  drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
+  no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
+  reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
+  Decided and left so (2026-12-26): while the paper is refused the switch offers no translation (§8), so a reader at the
+  original as the refusal comes has no way back to the glance, nor has one who was at the translation then and goes to the
+  original after.
+- **Held in a browser** by three checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
+  a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
+  where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
+  in their place with no step back, none again over a page read, nothing asked on the phone before the tap. They hold order and
+  content, no time, with stand-in faces: the site's own, and how soon a page has its glance, are measured apart.
+- **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
+  (`refresh`): a `refresh` of a near slot chooses its content anew, and gives up a drawing on its way where the content
+  named now is another than that drawing's. So it did where the left's drawing of a page had failed, the page's own view
+  was on its way and the left's copy was named again: the slot stayed empty until something else asked (seen in a
+  browser with the left's drawing made to fail, and gone with `covers`). Where the same content is named the drawing
+  goes on. That is the stack's rule for every caller, before the glance too; the glance is no longer one of them.
+- **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
+  What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
+  from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
+  `at.glance.layer` (the paper's document first seen with its layer: nothing of a page is begun while it is in),
+  `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, the translation or the document out of
+  sight the second, said once the original's first
+  page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
+  and out of view, the first three times); `px.view` (arXiv's pixels in its slot and the page in view long enough: the
+  page begun); `skip.nodoc` / `skip.spent` (so and not begun: no original open, its six asks of the visit spent); `read.b<blocks>.u<units>` /
+  `read.none` (its text read); `wait` (another page's ask on its way); `ask<i>.u<units>` (its i-th ask of the visit
+  gone); `ans<i>.ok<rows>of<units>` (answered, the rows that are translations);
+  `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again), with `.all`
+  where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
+  `ask.away` / `ask.stopped` / `ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
+  `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
+  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
+  `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
+  `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
+  reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
 
 ## 9. The extension around the reader
 
@@ -4305,7 +4605,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'144'`: a call of soul's highlight, underline or strike whose argument soul sets
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a figure two pages paint, one form, is no page's figure units, and the
+figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
 read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
@@ -4786,6 +5087,16 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
+  Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
+  pages lead to (§19.12): such a figure's text is no unit there, and the figure units after it are numbered on without it. In
+  four papers the numbers hold other text: 2608.27577v1 (454 units → 447), 2509.03767v1 (754 → 752), 2608.01260v2 (779 → 769),
+  2509.05289v3 (429 → 425), 394 of the numbers a text to translate before and after, and another: 2608.01260v2's 754 was
+  "R@10 drop (%)" and is "Worst-seed". Under 144 a translation stored for the one would have been given to the other. The
+  recorded cut held no figure two pages paint, so the move passed it unseen; it holds one now (`unit-cut.test.ts`, `shared`).
+  The rebuilt engine's prepare reads no `PIPELINE_VERSION`: its compiles, its stored prepares and its translations are found by
+  the names they had.
 - 144: lanes fb10-soul, fb10-asks and fb10-tail (on rebuild/v2 at e8f431a95, integrated as rebuild/fb10-round), no field added
   (FORMAT 1: a group's `box` and `rules` were there); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
   otherwise); LAYOUT 53 stays by the lead's ruling, as at 139 (today's layout maker reads the source reader's cut, which moves in
@@ -13311,6 +13622,201 @@ lab's 1,818 pairs unless said:
 A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its member's
 label in the engine are not this section's.
 
+### 18.131 A figure's sentence in several colours is one text, and an abstract's title is its name (the coordinator's ruling of 2026-12-27)
+
+**The sentence.** The figure reading cuts a line where its colour or face changes, and drops a piece with no word in it. The
+line reading (`locate/figure-lines.ts`) gathered the pieces again, saw a line of words alone, and threw what it saw away: each
+piece was sent alone, in its own place. 2612.05429v3 p1's strip, "130B+ MoE parameters; ② Real-time 1080p on consumer GPUs;
+③ …", was seven texts, its circled numbers and "1080p" none's; its translations were drawn over each other and over them.
+
+A line of words alone in several runs is one text (`phraseOf`) on one condition (`whole`): the file draws its runs one after
+another, and nothing of it stays behind.
+
+One after another is read three ways. From the left, each run is the next the file draws: a row whose right half is drawn first
+keeps its pieces, whose styles would else change places. Each run begins where the text before it ends (`CROWD_PAD`), the space
+glyphs the file types between them counted: over the 71 texts joined by hand the joints lie from -0.063 to 0.028 em, and the next
+candidate's stand at 0.099, so two labels an eighth of an em apart are two. A gap no space fills parts two texts: a table's two
+heads ("Filters", "Size": 1804.02767v1 p2), a value set to its box's edge ("+8.25 pp": 2611.03178v1 p3), two labels under two
+icons (2608.05615v2 p4); a file that types no spaces at all keeps its pieces as they were. And no line of the page starts, within
+`COLUMN_REACH` over or under, where a run after the first does: such a run heads a column, and two TikZ nodes may touch.
+
+Nothing stays behind: nothing keeps the text the original's (a label of several texts must not go English whole for having been
+joined); each of its glyphs stands on the line's baseline, or is held by a decoration with it (a script goes with its base:
+2608.03319v1 p8); and a translation moves its words along the line, so what lies under them must be the same wherever they come to
+stand. In the line's rectangle, from its first ink to its last over the band a translation is drawn in, its descenders with it, the
+page has no box and no glyph of no line but what the text's own elements carry, and what holds the whole rectangle, over and under
+it and at both its ends: a ground, a frame. A rule under a line or through it, an arrow, a dot, a ground or a leader of one word
+keeps the line in its pieces (2608.05615v2 p1, 2312.15136v1 p6).
+
+Nor does a glyph its font vouches for no reading of (`nu`, §18.132) come into one: a run that holds one is no text of ours, and
+a joined line had taken it back from between its runs, a µ of a Type 3 face sent as the "m" its code spells, so that "µs" was
+drawn "ms" (9999.40010v1, drawn by hand by the final review; no paper of the 381 shows it). Such a line keeps its pieces:
+2608.18836v2 p36's "pair over grid 𝒬 (Eq. S4)", whose script letter has no reading, is two texts and its letter's ink, as before.
+
+A box is its extent, whatever its path does inside it. The paths known to hold a line (`fig.holds`) were tried in its place: they
+are read off the path itself, and they leave 7 of 67 texts, since a figure's own background, and the stroke beside the fill of one
+frame, hold no line alone. So the extent answers, and it is wrong where a shape's extent holds a line its paint does not: a plate
+in the shape of an L, a bent connector whose ends stand over and under the line, a picture or a gradient of two tones, a mitred
+tip that stands out of its stroke's extent. Nor is a mark that stands just under the band seen. Each was drawn by hand, by an
+independent review; in a paper none has been met.
+
+A piece of no word goes with the sentence as an element, its circle with it, or as its word's text where it touches one (a stop in
+another colour). Where the condition does not hold, the pieces are what they were.
+
+Where the line stands moves with it too. A run read its anchor against the ink beside it, and beside a joined line's first run that
+ink is the next one: 2612.05429v3 p8's title, centred in its bar, would be set from its start. The line is centred where the
+path that holds its runs alone has it in its middle; set from its start where its first run is, to its end where its last run is;
+else on its middle. Its free room is its first run's before it and its last run's after it, by their places and not by the order
+they were drawn in.
+
+A box's centred rows of one face in several colours are one label on the same condition, a box of the page holding every row or
+meeting none, where the text goes on at every break (`goesOn`: a hyphen, or a row that opens in lower case) and a row changes its
+colour inside it: a word of a sentence set in its own. "Best score" over "Success rate" is two labels, though the first is in two
+colours, and so is "precision" over "recall", each row of one; a label broken over two lines in two colours stays two with them.
+
+Measured over 381 papers against the build before: 63 texts joined, in 19 papers on 27 pages, none newly kept the original's, and
+every changed one looked at on its page. Seven sentences stay in their pieces for the condition's sake: a gridline's box over one
+(2608.24677v1 p5), a dashed line's end in one (2608.06701v1 p10), bars' tops among one's descenders (2610.35877v1 p15), a table's
+rule at one's top (2608.18011v1 p13), the edge of a panel's frame behind the box of two titles that stand astride it (2608.18685v1
+p4), and one whose second run starts under a word two lines up (2608.21615v1 p6). A column whose figures stand off its head's
+start, or centred under it, is not seen. `packages/engine/tests/figure-rows.test.ts` holds the rows found, cut out of their pages,
+and hand-made ones of an independent review.
+
+**The abstract's title.** LaTeX's classes set it by `\abstractname`, and TeX's marks name it. A class that writes the word
+itself, or sets it in a box, names nothing: "Abstract" was then a unit of its own, sent alone and answered with the adjective.
+The page tells it (`locate/abstract-titles.ts`, phase 4b): for each abstract's text, the one text right before it, on its first
+line or nearest over it, whose whole text is the word, with a stop or a colon or without, is its name, drawn in the target's
+word (`names`), its mark kept, and on the abstract's own line its lead (§18.130). Only a text the source does not
+state is read so: a paragraph, a list's item or the first word of an abstract is what the source says it is, though it be the one
+word over an abstract ("Classes of paintings: Concrete, Abstract"), and so a title the author sets by hand in the body stays the
+paragraph it is. None is read in a drawing the paper includes, and each abstract is asked for itself, so a paper of two has two.
+Of 38 titles the marks missed in 363 papers, 32 are named so, none that is no title, and none of the 256 the marks name is lost;
+the other six stand before no text TeX told an abstract's. The marks' table
+of commands stays: this reads what it does not tell. The other names (References, Contents) are not read so.
+
+**What it moves.** Both are read after TeX, outside the files the stored instrument is keyed by (`compiled.ts`, `plan.ts` and
+what they reach): no paper compiles again. The prepare's objects move, as with any change of the build; a row whose unit is
+unchanged is found again, and the joined texts are asked once. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
+### 18.132 The ink TeX painted for a piece, and a character no font bears out (the coordinator's ruling of 2026-12-27)
+
+**A word filled by a shading.** 2612.29408v1 writes its product's name in a gradient: the word's glyphs shown as a clip
+(`7 Tr`), a shading painted through them. The ink reader read glyphs no one sees and a ground of no one's, so the name had no
+ink, and the ten paragraphs that hold it stayed English, the abstract among them. A shading is now stated by what the file
+says it is painted into (`ink.ts` `glyphClip`): where the clip in force is made of glyphs shown since the last point of the
+compile's, its box is theirs and it is a box of its own kind (`GLYPH_FILL`, less its place among the page's shadings). A
+shading painted into no glyph is a ground, and what it is for the file does not say: it is no piece's ink, no evidence that a
+piece set any, and it stays where it is. An independent review laid grounds under, beside and round such a word nine ways
+(`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
+it.
+
+A piece's marks bracket a glyph not set level in the same way, turned or mirrored, and one test says what they may bracket
+(`doc.ts` `isPieceInk`: a path, an image, a glyph not set level, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!"
+turned over: the sign stood where arXiv set it, over other words, or was cut off; it moves with its formula now. PDF.js places such a
+glyph as a box, its face's band. The reading states by that box what the box does not say (`ink.ts` `OffLevel`): the glyph's show and
+place, by which the wrap hides it, and its own ink. 2509.02485v2's reversed arrows, a `\reflectbox` over a letter, were
+drawn with their letters and left on the page as well. The ink of a glyph not level, and of a word a shading fills, is as tall as the
+glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`): a crop as tall as the band held the feet of
+the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
+nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
+
+What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
+its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone is
+not, a known limit: a turned word painted in the margin from inside a paragraph, beside a turned sign among its words, is cut into the
+sign's crop and carried into the text. None of the 532 papers sets one. Asking each such box alone was written and taken back the
+same day: a drawing of two parts, one far from its place, was owned in part, and the wrap refused its page whole.
+
+**A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
+sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
+source: "∼∼" at 24 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
+Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
+
+**A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
+code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
+`read.ts` `noReadingOf` asks the glyph's own code, and it alone, one question: does the font bear the character out? It does where
+its entry for the code is the character, the whole of it in its order, or where the code's name is. It does not where the entry or
+the name says something else (`github`, `lessorsimilar`), where a glyph's number was read as a character (`g36`, a composite font with no
+map), where no Unicode stands for it, and where the font says nothing of the code: no entry, and no name or one that is a
+producer's own number (`s46`, dvips's `a33`). The character is then the code itself, proven by nothing: 2608.09169v1's sixth page
+sets "[μb/sr]" with a μ named `s109`, read "m", and a translation would have printed a unit a thousand times over.
+
+One thing in the file vouches for a code so named: a descriptor of the font's own that flags it not symbolic, which makes its
+codes the standard Latin ones (ISO 32000-1 table 123). matplotlib's Times and Arial say so, their names the glyphs' places in the
+typeface (`uni00000037` a T at 84): kept out, 101 labels of 6 papers' figures would have stayed English ("Training Episodes"), and with
+it 4 do, all of 2608.09169v1, whose fonts say nothing of themselves. The 1,109 glyphs so read, in 5 papers, were held against
+Times New Roman, Arial and Comic Sans themselves: each has the width and the outline of its code's character. No font of the 532
+papers has such names, that flag and a map besides, so no map proves the rule; of the 8,269 codes with no name that such
+fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
+codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
+the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
+for one flagged Latin; none of the 532 papers has one. A name that is a glyph's
+number as PDF.js reads numbers (`g109`, `c109`: `remove.ts` `CODE_NAME`) is vouched for by no flag: the character may be the name's.
+
+A glyph so marked (`nu`) is taken for no character anywhere:
+
+- in the text's flow it stays the ink the page set, U+FFFD its character in an ink unit's source;
+- a figure's text that holds one stays the original's whole (`figure-text.ts`);
+- the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
+  which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
+  whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
+  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before. Known limit:
+  an icon and a letter of one Type 3 font that PDF.js reads as one text item are dropped together, so that the letter is not copied or
+  found there; the page's picture is as printed. A made page alone does so.
+
+The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
+verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
+figures by it and reads no verdict.
+
+PDF.js gives two shows of one string one list of glyphs, and the reading wrote its codes into the list twice: a word shown
+again was then read of its own notes. It is told once now.
+
+**A reference in two colours.** `\cref{t,s}` with coloured links is runs of two colours, the spaces round "and" the links'.
+The rename (`breaker/tokens.ts` `renameRuns`) asked ` and ` whole of one run and gave the reference up. The spaces both words
+have at their ends stay where they stand, each its own run's.
+
+**What it moves.** Nothing here is read before TeX: the files the stored instrument is keyed by are the same byte for byte, and no paper
+compiles again. The box's build moves, so every stored prepare is made again at its paper's next open; the units keep their identities, and the
+translator is asked only for those whose text changed. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
+### 18.133 A member whose crop is of white ink stays the original's whole (the coordinator's ruling of 2026-12-27)
+
+A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
+dimmed page's mirror in §4.3). Darken keeps the darker of the two at every pixel, so it carries an ink darker than what lies
+under it and nothing else: a white formula on a coloured title bar, once its member was laid, was erased from where TeX set it
+and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
+disc without its tick (2611.33915v1 p5).
+
+- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number, an element drawn as its crop, or the ink
+  glued after its last glyph (its trail and its end mark, ids `~` and `~$`), is stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
+  element whose ink the part does not find: its state is `unproven`, nothing of its own is switched off and nothing is drawn. It
+  stays English with its formulas ("missing acceptable, wrong never").
+- **What states the colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. No pixel
+  is read, and no shade near white is bounded. A part that states no colour is laid as before, and so is a white element whose
+  piece is drawn as text or is in no row.
+- **Why as the member is read, before any line is laid**: the member before it on its row must know. A member refused after its
+  layout had already lent out its place: a heading on its row, laid to 200.61 pt, crossed the original text it had come back to
+  from 105 pt (a made part), and so did 21 of 52 pairs taken from 23 papers' real rows with their formulas stated white for the
+  test; read first, none does. No paper of the 574 had such a pair. Whether an element is a crop or text is settled there too:
+  of the 335,091 settled as crops in the members laid (the 574 papers, names and references open), every one is drawn as one.
+- **A number is judged by its statement, not by whether it would move**, on purpose: only the layout knows that a flush-left
+  member's number stays where TeX set it, so such a member stays English although its number was in no danger. Of three titles
+  side by side with white numbers (2608.22985v1 p2) two are centred and lost theirs, the third is flush left; all three stay
+  English.
+- **Never half a member.** The refusal is the member's, on every page it stands on: its text, its elements and its number stay
+  together. A cell across columns leaves its group of cells the original's, as for any other reason.
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 17 members of 5 papers on 9 pages, all
+  `figure` text, go from laid to the original's, 17 crops with them (one title loses two, the flush-left one none); every other
+  member's lines, and every other crop's place, clip and order (229,315), are the same. Seven records of these members on the page
+  after their own, where nothing of theirs stands or is drawn, say `unproven` where they said `none`.
+- **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
+  it stands.
+- **Known limits.** Not judged: the number of a name babel wrote, which `readMember` does not read; a white one is lost as
+  before, and the 574 papers have none.
+  The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of which white is the
+  lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or lost as before;
+  among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
+  weighed the same day and left (77 lines for 17 places).
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -16299,9 +16805,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, has no resources of its own, holds a unit's ink, or was written again by an
-  earlier page (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its
-  figures, so a figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
+  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
+  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
   x, y, ux, uy, length, ascent, descent, anchor, form, set, before, after), stats (units, drawn, each why, letters, forms,
@@ -16383,9 +16889,17 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   settings: a figure's text is shown translated, and a label that does not fit stays the original's). The extension's reader passes
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
-  page's figure text shares, as `classes.figures`. A form one page wrote again and another paints: the other
-  page's figures in it are `shared`, the original's, and its render shows the form's groups ON, since each render sets the
-  visibility of its own page's drawn groups alone (visibility.mjs).
+  page's figure text shares, as `classes.figures`.
+- **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
+  `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
+  a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
+  translation stands for it. Which objects two pages lead to is read before the first page is wrapped (`packages/engine/src/wrap.ts`
+  `onTwoPages`): every object the resources and the annotations' appearances of every page name, at any depth, a page with no
+  plan too, so that a form in another form, in a pattern or in an appearance counts as one a page paints. The first page used to
+  write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
+  them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
+  now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
+  on the largest (2509.01799v2, 99,640 objects).
 - **Measured** (2026-10-25, `lab/pdf/spikes/figure-gate.mjs`, record `lab/pdf/records/figure-gate.md`): on the gate pack's 7
   bases (the pack `09208b43`, LAYOUT 21: 1810.04805v2's pgfplots axis between its points), 846 of 1,030 figure units drawn, 184
   crowded, 60 forms written again; on 23 of the 25-paper set compiled again under LAYOUT 21

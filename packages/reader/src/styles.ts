@@ -8,6 +8,7 @@
 // <html> (chrome/appearance.ts) whichever element a host made the root (both hosts: <body>), a host with no chrome may write
 // it on the root itself. PDF.js's viewer sheet is linked beside it (kit.ts `sheet`).
 
+import { GLANCE } from './glance/built.ts'
 import { LAND_FULL, LAND_MS } from './compose/landing.ts'
 
 /** a reader whose pages are dimmed: `data-axt-dim` on its root or on any element above it, as the tokens read `data-theme` */
@@ -306,7 +307,7 @@ ${DIMMED} {
   --axt-tr-still: color-mix(in oklab, var(--axt-sk-paper) 14%, transparent);
 }
 .axt-reader .axt-translating { position: absolute; inset: 0; pointer-events: none; z-index: 1; container-type: size; }
-.axt-reader .axt-translating .axt-translating-mark { position: absolute; display: block; overflow: hidden; left: calc(var(--axt-tr-x) - var(--axt-tr-px)); top: calc(var(--axt-tr-y) - var(--axt-tr-py)); width: calc(var(--axt-tr-w) + 2 * var(--axt-tr-px)); height: calc(var(--axt-tr-h) + 2 * var(--axt-tr-py)); border-radius: calc(var(--axt-tr-radius) * var(--axt-tr-u, 0.1cqw)); mix-blend-mode: var(--axt-tr-blend); filter: var(--axt-tr-filter); background: var(--axt-tr-ground); animation: axt-tr-in var(--axt-tr-fade) ease var(--axt-tr-delay) both; }
+${GLANCE ? '.axt-reader [data-axt-glance] ~ .axt-translating { display: none; }\n' : ''}.axt-reader .axt-translating .axt-translating-mark { position: absolute; display: block; overflow: hidden; left: calc(var(--axt-tr-x) - var(--axt-tr-px)); top: calc(var(--axt-tr-y) - var(--axt-tr-py)); width: calc(var(--axt-tr-w) + 2 * var(--axt-tr-px)); height: calc(var(--axt-tr-h) + 2 * var(--axt-tr-py)); border-radius: calc(var(--axt-tr-radius) * var(--axt-tr-u, 0.1cqw)); mix-blend-mode: var(--axt-tr-blend); filter: var(--axt-tr-filter); background: var(--axt-tr-ground); animation: axt-tr-in var(--axt-tr-fade) ease var(--axt-tr-delay) both; }
 .axt-reader .axt-translating .axt-translating-mark::before { content: ""; position: absolute; top: 0; height: 100%; left: calc(var(--axt-tr-px) - var(--axt-tr-x)); width: 100cqw; background-image: var(--axt-tr-image, linear-gradient(var(--axt-tr-angle), transparent 0 var(--axt-tr-edge), var(--axt-tr-light-a) var(--axt-tr-shoulder), var(--axt-tr-light) 50%, var(--axt-tr-light-b) calc(100% - var(--axt-tr-shoulder)), transparent calc(100% - var(--axt-tr-edge)) 100%)); background-size: var(--axt-tr-size, 300cqw 100cqh); background-repeat: no-repeat; background-position: -100cqw calc(var(--axt-tr-py) - var(--axt-tr-y)); animation: axt-tr-pass var(--axt-tr-run) var(--axt-tr-easing) infinite; }
 @keyframes axt-tr-pass { 0% { transform: translateX(-100%); } 80%, 100% { transform: translateX(100%); } }
 @keyframes axt-tr-in { from { opacity: 0; } to { opacity: 1; } }

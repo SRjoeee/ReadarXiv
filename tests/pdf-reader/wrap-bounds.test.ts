@@ -93,16 +93,22 @@ describe('the wrap reads every page as it did before it told an operand by its k
   }, 120_000)
 
   it('planOf: on the pages read here and on glyphs of no show or no place, boxes past the paths, and facts of every count', async () => {
+    // (the shadings a plan names since the copy, PDF-READER §18.132: none here, where no shading is painted into glyphs)
+    const planned = (...a: Parameters<typeof planOf>) => {
+      const { shadings, ...plan } = planOf(...a)
+      expect(shadings.size).toBe(0)
+      return plan
+    }
     const read = await readOf((await markedSample({})).bytes)
     for (const pg of read) for (const naming of Object.values(NAMINGS)) {
       const glyph = pg.glyphs.map(g => (g.n !== undefined && g.n >= 0 ? naming.glyph(g.n, g.k ?? 0) : null))
       const box = pg.paths.map(naming.box)
-      expect(lexedDiff(plain(planOf(pg.glyphs, glyph, pg.paths, box, pg.facts)), plain(planOfBefore(pg.glyphs, glyph, pg.paths, box, pg.facts)))).toBeNull()
+      expect(lexedDiff(plain(planned(pg.glyphs, glyph, pg.paths, box, pg.facts)), plain(planOfBefore(pg.glyphs, glyph, pg.paths, box, pg.facts)))).toBeNull()
     }
     const glyphs = [{ n: 0, k: 0 }, { n: 0 }, { k: 2 }, {}, { n: -1, k: 0 }, { n: 1, k: 3 }, { n: Number.NaN, k: 1 }, { n: 2, k: 1 }, { n: 2, k: 1 }]
     const groups = ['a', 'b', 'c', null, 'd', 'e', 'f', 'g', null]
     for (const [paths, boxes] of [[[-3, 0, 1, -1], ['i', 'p', null, 'x']], [[-3], ['i', 'p', 'q', 'r']], [[], ['i']], [[0, -3, -3, 2], ['p', null, 'i', 'q']]] as [number[], (string | null)[]][]) {
-      for (const facts of [null, { images: 0 }, { images: 1 }, { images: 2 }, {}]) expect(lexedDiff(plain(planOf(glyphs, groups, paths, boxes, facts)), plain(planOfBefore(glyphs, groups, paths, boxes, facts)))).toBeNull()
+      for (const facts of [null, { images: 0 }, { images: 1 }, { images: 2 }, {}]) expect(lexedDiff(plain(planned(glyphs, groups, paths, boxes, facts)), plain(planOfBefore(glyphs, groups, paths, boxes, facts)))).toBeNull()
     }
   })
   it('on plans whose paths or images do not align with the reading, where the plan names none of them', async () => {

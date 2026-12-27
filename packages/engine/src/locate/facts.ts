@@ -34,7 +34,7 @@ const NARROW = /^[ijlftrIı]$/u
 export function fixedFacesOf(glyphs: Iterable<DocGlyph>): Set<string> {
   const programs = new Map<string, { face: string; letters: Set<string>; least: number; most: number }>()
   for (const g of glyphs) {
-    if (!isInk(g) || !/\S/.test(g.u) || g.nu || !(g.size > 0) || !(g.x1 > g.x0)) continue
+    if (!isInk(g) || !/\S/.test(g.u) || !(g.size > 0) || !(g.x1 > g.x0)) continue
     const font = String(g.font)
     const e =
       programs.get(font) ??
