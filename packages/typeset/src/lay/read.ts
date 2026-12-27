@@ -99,12 +99,17 @@ export function rowPieces(m: Placed, content: readonly OutPiece[]): V0Piece[] {
   const els = new Map(m.els ?? [])
   const spans = new Map(m.spans ?? [])
   const out: V0Piece[] = []
+  // (whether the source ties the piece to what stands before it: its `~` the place before the piece's, or before the groups'
+  // that open there; a piece's id is its place in its unit)
+  const tied = (at: number): { tied?: true } =>
+    spans.has(String(at - 1)) ? tied(at - 1) : els.get(String(at - 1))?.tie ? { tied: true } : {}
   const walk = (ps: readonly OutPiece[]) => {
     for (const p of ps) {
       if (p.t === 'text') out.push({ t: 'text', tr: true, s: p.s } as V0Piece)
       else if (p.t === 'el') {
         const e = els.get(p.id)
-        out.push(e?.nested ? { t: 'nested', k: Number(p.id) } : { t: 'ph', src: srcOfEl(p.id, e), k: Number(p.id) })
+        const k = Number(p.id)
+        out.push({ ...(e?.nested ? { t: 'nested', k } : { t: 'ph', src: srcOfEl(p.id, e), k }), ...tied(k) })
       } else {
         const id = Number(p.id)
         // (the face TeX set it in, where its command names no style the rules know or where its glyphs are not set in the one
@@ -436,7 +441,6 @@ function readingsOf(
       ...(el?.unknown ? { unknown: true as const } : {}),
       fixed,
       inked: cls === 'space' && ink.length > 0,
-      ...(el?.tie ? { tie: true as const } : {}),
       symbol:
         cls === 'symbol'
           ? {

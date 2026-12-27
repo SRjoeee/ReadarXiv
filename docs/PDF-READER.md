@@ -6101,9 +6101,9 @@ was a superscript's: TeX sets no glue between a word and its mark, and a crop af
 two, began a line of its own (1810.04805v2 p7's footnote 12 after its sentence's full stop). Where the source sets a tie before
 it (`word.~\footnote{…}`), the tie is glue TeX sets and never breaks at: `~` is `\nobreakspace`, `\penalty10000` and its
 interword glue. The part states it (`El.tie`, the instrument's `isTie`: the source's `~`, the one spelling the front end makes a
-tie's placeholder of; the command `\nobreakspace` it reads as one that sets no ink), and the typesetter's tie is a space no line
-breaks at: break.mjs's group runs on through it, the token after it and what is glued to that, so the mark is held to its word
-by the tie itself; the space is drawn and stretched as the line's other spaces are, as TeX draws it, and where a rule of the
+tie's placeholder of; the command `\nobreakspace` it reads as one that sets no ink), and the space before an element the source
+ties is one no line breaks at (since 2026-12-27 read off the source alone, below): break.mjs's group runs on through it, the
+token after it and what is glued to that, so the mark is held to its word by the tie itself; the space is drawn and stretched as the line's other spaces are, as TeX draws it, and where a rule of the
 target sets no space there (after a full-width closing mark, before one no line opens with) the no-break stays, what follows
 glued. A translator's U+00A0 is the translator's, no tie. A tied group longer than the line is broken where its glue alone
 ends, as a mark's joined group is. The group never runs on past a break of the unit's own after the tie (a frame's page break
@@ -6118,6 +6118,22 @@ the translation sets as text, which then breaks inside the citation); last lines
 no invariant of the gate moves. Over the 88 papers' parts 180
 marks (155 of them digits, 17 in author blocks) and 92 raised symbols (10 in author blocks) move from text to their ink. Today draws them as text
 too, so the parity never told it.
+
+**An element the source ties is held where the translation sets it** (2026-12-27; `lay/read.ts` `rowPieces`, `tokens.ts`). A
+translation asked since then states no tie (DESIGN §6.2), so the hold is read off the source: where the source writes `~` right
+before an element (`Figure~\ref{x}`), or before the groups that open there, no line of the translation breaks before that
+element, whatever its kind, the space there a tie's, or none set and the element glued. The part tells it alone, a piece's id being
+its place in its unit: the tie is the piece one place before. Where the source writes a plain space nothing is held and the lay is
+byte for byte the one before the rule. **The source is the one place it is read**: a tie a stored row states as an element is a
+plain space, wherever the row sets it. Held there as well, a tie the translator had moved past its citation held a narrow member
+at two places and laid it at no size. So an old row lays as the same row with its ties as spaces, and a tie between two words is
+held no longer (the coordinator's ruling: an initial and its surname may stand on two lines of a bibliography, 73 -> 225 places in
+Chinese). Over 90 papers' stored Google rows (2,773 pages of five languages) the two are alike on every page, and against the lay
+before the rule no member is unfit that was laid and none a size smaller; in Chinese body text 56 members break elsewhere, 3 a size
+larger, a noun parted from its number 21 times (27 before, 108 without the rule), a line beginning with a number 142 (150, 244),
+with a citation 176 (177, 266). A rule that held every citation, number and note's mark whatever the source wrote there was tried
+the same day and dropped: it asked more than the author did (121 lines beginning with a citation), a few members stood a size
+smaller, and narrow ones that are laid today became unfit, or left their follower no room.
 
 **The space the wire sets beside a marker is the wire's** (`packages/translate` `wire/markers.ts`; staging's round 7: 2610.20967v1
 p1). Each name stood 4.3 pt off its marks where TeX's gap is 1.35: the names are `Song-Ze Yu$^{1}$, …`, each mark glued to its
@@ -9150,7 +9166,7 @@ no-break space it is, joined to the text beside it, and `tied` is gone; what it 
 no sentence ends at a no-break space, whatever wrote it (DESIGN §6.2, with the measurements). Read below for why a stop before a
 tie ends no sentence; the elements read past after the tie, and the parts the mark's rule played, are the old wire's. Where a
 line may break beside a tie is the typesetter's (§18.16). A row stored before states its ties as elements: its statement
-(`Row.asked`) is not today's, so its unit is asked again; the typesetter still lays such a row, its tie an element.
+(`Row.asked`) is not today's, so its unit is asked again; the typesetter lays such a row with its tie a plain space.
 
 A tie after a stop is TeX's own statement that the space there is a word space and not a sentence's end: `~` is
 `\penalty10000\ `, and no end-of-sentence space is ever set at it. So where the source ties a word or a number to a stop, the tags

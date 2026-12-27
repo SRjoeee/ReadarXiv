@@ -104,8 +104,8 @@ export type Token = {
   at?: number
   end?: number
   space?: true
-  /** a space no line breaks at: a tie's, the source's `~` (TeX's \penalty10000 and its interword glue): break.ts's group runs
-   *  on through it; the space is drawn and stretched with the line's other spaces */
+  /** a space no line breaks at: the one before an element the source ties there, its `~` (TeX's \penalty10000 and its
+   *  interword glue): break.ts's group runs on through it; the space is drawn and stretched with the line's other spaces */
   tie?: true
   /** set right after the token before it with nothing between, two elements the source sets side by side (consecutive pieces of
    *  its unit) and the row too: one word, glued, and the gap before it inside the word (break.ts inWord: no slack, no squeeze) */
@@ -178,8 +178,6 @@ export type TRes = {
   rename?: [number, number, string][]
   /** a mark's crop: glued to what precedes it (unit/elements.ts Res.mark) */
   mark?: true
-  /** a tie's space (unit/elements.ts Res.tie) */
-  tie?: true
   brk?: true
   room?: number
   brkAt?: number
@@ -917,7 +915,7 @@ export function tokens(i: TokensInput): Tokens {
   // and set tight (no slack of a justified line between them); two crops TeX set on one line keep TeX's distance between their
   // starts, the earlier one's advance its box less the margins its crop adds (unit/crops.ts cropOfBox) and what its ink
   // overhangs, a kern after it that a line's end drops (2111.09276v1 p1's `\hlyellow{high}\hlblue{lighted}`, inks 0.25 pt
-  // over each other: 0.97 pt of white between the two drawn). The tie's rule (r.tie, below) holds a token to the one before it
+  // over each other: 0.97 pt of white between the two drawn). The tie's rule (p.tied, below) holds a token to the one before it
   // across a space TeX set; this one where TeX set nothing)
   let prev: { p: V0Piece; from: number; beside: Token | null } | null = null
   const sideBySide = () => {
@@ -1128,6 +1126,14 @@ export function tokens(i: TokensInput): Tokens {
         runinGap('')
       }
     }
+    // (an element the source ties to what stands before it, TeX's `~`, \penalty10000 and its interword glue: no line breaks at
+    // the space there, which stays a space, drawn and stretched as TeX draws it; where the translation sets none (a CJK reply,
+    // after a head's or a kern's end), the element is glued. The source alone says so, docs/PDF-READER.md §18.16)
+    if (p.t !== 'par' && p.tied && (r.mode === 'crop' || (r.text && r.text !== ' '))) {
+      const t = tokens.at(-1)
+      if (t?.space) t.tie = true
+      else noBreakNext = true
+    }
     if (r.mode === 'crop') {
       const pv = tokens.at(-1)
       // (after a CJK character a line may end before the crop where the script writes no spaces between its words, as xeCJK's
@@ -1162,14 +1168,6 @@ export function tokens(i: TokensInput): Tokens {
     if (!r.text) return
     if (r.text === ' ') {
       pushText(' ', style())
-      // (a tie: TeX's `~`, \penalty10000 and its interword glue, a space no line breaks at; the space stays a space, drawn and
-      // stretched as TeX draws it, and holds what follows it to what precedes it, a footnote's mark to its word. Where no space
-      // token stands for it (one before it already, or none set after a head's or a kern's end), what follows is glued)
-      if (r.tie) {
-        const t = tokens.at(-1)
-        if (t?.space) t.tie = true
-        else noBreakNext = true
-      }
       return
     }
     // (a symbol drawn as text a mark: in the marks' style where the part states a marks' base)
