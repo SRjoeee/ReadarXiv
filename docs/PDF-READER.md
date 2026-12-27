@@ -16278,9 +16278,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, has no resources of its own, holds a unit's ink, or was written again by an
-  earlier page (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its
-  figures, so a figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
+  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
+  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
   x, y, ux, uy, length, ascent, descent, anchor, form, set, before, after), stats (units, drawn, each why, letters, forms,
@@ -16362,9 +16362,17 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   settings: a figure's text is shown translated, and a label that does not fit stays the original's). The extension's reader passes
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
-  page's figure text shares, as `classes.figures`. A form one page wrote again and another paints: the other
-  page's figures in it are `shared`, the original's, and its render shows the form's groups ON, since each render sets the
-  visibility of its own page's drawn groups alone (visibility.mjs).
+  page's figure text shares, as `classes.figures`.
+- **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
+  `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
+  a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
+  translation stands for it. Which objects two pages lead to is read before the first page is wrapped (`packages/engine/src/wrap.ts`
+  `onTwoPages`): every object the resources and the annotations' appearances of every page name, at any depth, a page with no
+  plan too, so that a form in another form, in a pattern or in an appearance counts as one a page paints. The first page used to
+  write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
+  them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
+  now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
+  on the largest (2509.01799v2, 99,640 objects).
 - **Measured** (2026-10-25, `lab/pdf/spikes/figure-gate.mjs`, record `lab/pdf/records/figure-gate.md`): on the gate pack's 7
   bases (the pack `09208b43`, LAYOUT 21: 1810.04805v2's pgfplots axis between its points), 846 of 1,030 figure units drawn, 184
   crowded, 60 forms written again; on 23 of the 25-paper set compiled again under LAYOUT 21
