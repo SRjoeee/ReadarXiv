@@ -2715,6 +2715,17 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   crops in view at the detail canvas's pixels a CSS px, within its area, the base's coarser and cut away under the whole area;
   a ring one base pixel wide round the detail's box, within the area, the same with the crops shown and hidden; back at
   100 %, none left and the base whole).
+  **The area in view is asked for again as any of the three things it is made of changes**: the scroll, the scale and the
+  pane's size (`areaSoon`, a ResizeObserver of the pane beside the scroll and the scale; for the original's side, PDF.js's own
+  viewer, `viewer.update()` as the pane is resized, which PDF.js's application calls as its window is). The size was asked by
+  nobody: a display chosen or a phone turned had laid the pages at another scale, which asked, until the reader's zoom was kept
+  through both (§3), and the part a wider pane brought into view then stood at the capped canvas's resolution, a fifth of the
+  screen's on a phone at 200 %, until the next scroll. **It is asked of a page some of which is seen alone**: a pane at no
+  width (the website's sheet, the other side shown alone) asked for an area of no width and lost the sharp one it stood with;
+  a page the zoom itself put out of the view, in the frame before the observer tells it, asked for one of a negative height,
+  whose square root PDF.js takes, and an area that is no number is never found to be another: its page stayed blurred for as
+  long as the zoom stood (every time on a phone, 2509.01284v1 zoomed from the page's width to 200 % and scrolled to page 2).
+  Held by the harness's "the part in view sharp" checks, in both engines.
 - **The faces, in one wave** (`layer-proto/warm.mjs`). v0 checks and loads the faces of a unit as it lays it, one unit after
   another (E2), so a page whose units brought new characters waited a round trip a unit: 2602.23285v2 in Chinese asked 38
   font files in 12 waves before its first page, 4.3 to 9.2 s of a cold visit (production, 2026-10-24). The side asks the

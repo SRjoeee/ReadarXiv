@@ -1281,6 +1281,7 @@ export function createStack(o: StackOptions): Stack {
   document.addEventListener('focusout', focusMoved, true)
 
   // ---------------------------------------------------------------- the visible area (PDF.js's detail view)
+  // (the part in view is the scroll's, the scale's and the pane's size: asked again as any of the three changes)
   let areaFrame = 0
   function areaSoon() {
     if (areaFrame || disposed || nearHeld) return
@@ -1304,6 +1305,8 @@ export function createStack(o: StackOptions): Stack {
           minY = Math.max(0, view.top - r.top) / k
         const maxX = (Math.min(view.right, r.right) - r.left) / k,
           maxY = (Math.min(view.bottom, r.bottom) - r.top) / k
+        // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
+        if (!(maxX > minX && maxY > minY)) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))
         // (no detail canvas now, the page in view whole or under the cap: the crops cut for one go with it)
@@ -1330,6 +1333,8 @@ export function createStack(o: StackOptions): Stack {
     })
   }
   scroller.addEventListener('scroll', areaSoon, { passive: true })
+  const resized = new ResizeObserver(areaSoon)
+  resized.observe(scroller)
 
   // ---------------------------------------------------------------- a laid page's own drawings again after a zoom
   function againSoon() {
@@ -1816,6 +1821,7 @@ export function createStack(o: StackOptions): Stack {
       unround()
       near.disconnect()
       inView.disconnect()
+      resized.disconnect()
       clear()
       if (given) {
         element.replaceChildren()

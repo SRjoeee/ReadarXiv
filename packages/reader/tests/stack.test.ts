@@ -413,6 +413,8 @@ describe("a crop-only detail cut dropped while its page was out of view is asked
     vi.stubGlobal('IntersectionObserver', Observer)
     const scroller = document.createElement('div')
     document.body.append(scroller)
+    // (a pane and pages of a size: the visible area is asked of a page some of which is seen alone)
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 800)
     // (a clock whose frames run when the test says: the visible area's turn)
     const clock = handClock()
     const frames = new Map<number, () => void>()
@@ -450,6 +452,7 @@ describe("a crop-only detail cut dropped while its page was out of view is asked
     await stack.layout(doc as never, 1)
     const [near, inView] = Observer.all as [Observer, Observer]
     const slots = [stack.page(1), stack.page(2)] as HTMLElement[]
+    for (const slot of slots) slot.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300)
     near.cb(slots.map((target) => ({ target, isIntersecting: true })))
     inView.cb(slots.map((target, i) => ({ target, isIntersecting: i === 0 })))
     // (page 1 drawn and put in place; page 2's drawing then running, left unfinished: the page views in the order made)
