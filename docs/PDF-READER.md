@@ -6125,7 +6125,7 @@ name, and Microsoft's markers wire sets a space of its own beside a marker a wor
 is read as part of it), which the reading took back only beside a stop or a digit, so beside a CJK name it stayed; the places'
 leading marks likewise. The plan now states the markers it set a space before and after, and the reading takes the reply's white
 space on that side back whatever stands beside it, as the HTML page's rehydrate does: the source set the element glued there.
-A tie is an element of its own, so a tie between two words no longer reads back with our two spaces round it.
+A tie between two words goes as the space it is (since 2026-12-27, §18.70), so nothing of ours stands round it.
 
 **A name TeX set in a box on a centred line is centred** (`marks/channels.ts` `readBoxAlign`, `boxedAlignOf`; the owner's
 staging case 2611.03953v2, ICML 2026, and 2610.22195v1). `\icmlauthor` sets each name in `\mbox{\bf #1}` inside its list's
@@ -9144,6 +9144,13 @@ states it from the compile move (its C1, 2026-11-15); a part made before holds n
   member, opens all six (the gate 0) and moves no other unit across the pages' lays (I6 0 other).
 
 ### 18.70 A stop the source ties to a word or a number ends no sentence on the tags wire (the coordinator's ruling, 2026-11-13)
+
+**Since 2026-12-27 the wires know no tie.** `unitInOf` (`packages/translate/src/bundle.ts`) writes the source's `~` as the
+no-break space it is, joined to the text beside it, and `tied` is gone; what it held is held by one condition of the tags wire,
+no sentence ends at a no-break space, whatever wrote it (DESIGN §6.2, with the measurements). Read below for why a stop before a
+tie ends no sentence; the elements read past after the tie, and the parts the mark's rule played, are the old wire's. Where a
+line may break beside a tie is the typesetter's (§18.16). A row stored before states its ties as elements: its statement
+(`Row.asked`) is not today's, so its unit is asked again; the typesetter still lays such a row, its tie an element.
 
 A tie after a stop is TeX's own statement that the space there is a word space and not a sentence's end: `~` is
 `\penalty10000\ `, and no end-of-sentence space is ever set at it. So where the source ties a word or a number to a stop, the tags

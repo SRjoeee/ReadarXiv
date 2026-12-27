@@ -25,7 +25,7 @@ const CHROME_LIMITS: Limits = { chars: 4_000, units: 20, inFlight: 1, callMs: 60
 const CHROME_PROBE_MS = 2_000
 /** a session's making's bound, ms: past the 8.6 s measured for a `create()` with the model ready (DESIGN §8.4) */
 const CHROME_CREATE_MS = 60_000
-export const CHROME_DIGEST = 'f69b4399184de9a8b9ff96f18e23213fdc3bbdaeb6d805228ef2ebcd0855cd2d'
+export const CHROME_DIGEST = '4ee662497aa3aae1c5117d3b46cf0f51cfdaa55329b21fce2831554fedf93902'
 
 /** a target as the API names it: its Chinese by script, bare for the simplified */
 const REWRITE: Record<string, string> = { 'zh-Hans': 'zh', 'zh-CN': 'zh', 'zh-TW': 'zh-Hant' }

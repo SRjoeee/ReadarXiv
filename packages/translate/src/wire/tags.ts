@@ -539,7 +539,8 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
     const wireAt = (c: number) => Math.min(wire.length, Math.max(0, (cutAt[c] as number) - lead))
     /** the stretch of elements right before projection offset `q` (only elements and white space between them and `q`), where
      *  it leads the sentence that begins at `q` (text.ts leadsNext): the sentence before ended right before it, by its stop
-     *  (`stopped`: a stop of the text, with its closing marks, and nothing between it and the stretch's first element), or by
+     *  (`stopped`: a stop of the text, with its closing marks, and nothing but a no-break space between it and the stretch's
+     *  first element), or by
      *  the line end one of its elements states, the stretch then the elements right before `q` that set no word (text.ts
      *  setsNoWord), back to one that sets something or its own stop, which is the sentence's before. The first's offset, each
      *  one's id, and whether a stop of the text ended it; null where it leads none */
@@ -560,8 +561,9 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
       }
       if (first < 0) return null
       let s = k
-      if (k === first - 1) while (s >= 0 && CLOSER.test(projection[s] as string)) s--
-      const stopped = k === first - 1 && s >= 0 && STOP.test(projection[s] as string)
+      const against = /^\u00a0*$/.test(projection.slice(k + 1, first))
+      if (against) while (s >= 0 && CLOSER.test(projection[s] as string)) s--
+      const stopped = against && s >= 0 && STOP.test(projection[s] as string)
       const from = stopped ? first : after
       if (from < 0) return null
       const at: number[] = []
@@ -581,27 +583,6 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
       }
       return { first: from, ids, stopped }
     }
-    /** whether the elements glued after a stop begin with a tie (the source reader's `space`: TeX's `~`, `\penalty10000\ `, a
-     *  word space at which TeX sets no end-of-sentence space) right after it and then a word or a number: from the tie, the
-     *  first piece after it that sets a character decides (past an element of kind `other`, the source reader's for a skip or a
-     *  switch, which set none, text.ts inWord, and one the cutter reads as white space, a space or a forced break; what is stated
-     *  `silent` is out of the projection already): text beginning with a letter or a digit, or an element the cutter reads as
-     *  such, not a mark that annotates the sentence before (a note's mark, a footnote's call, a citation). The source itself
-     *  states that stop no sentence's end. Where nothing sets a character up to the unit's end, the end stays */
-    const tied = (g: { first: number }): boolean => {
-      if (kinds.get(orig[g.first] as number)?.kind !== 'space') return false
-      let next = g.first + 1
-      while (
-        next < projection.length &&
-        projection[next] === OBJ &&
-        setsNoWord(kinds.get(orig[next] as number)?.kind ?? 'other')
-      )
-        next++
-      if (next >= projection.length) return false
-      if (projection[next] !== OBJ) return /[\p{L}\p{N}]/u.test(projection[next] as string)
-      const s = standInOf(kinds.get(orig[next] as number)?.kind ?? 'other')
-      return s !== 'annotation' && s !== 'citation'
-    }
     const mark = (w: number) => {
       marks.push(slots.length + marks.length + 1)
       sent += `${wire.slice(at, w)}<x id="${marks[marks.length - 1]}"/>`
@@ -610,14 +591,10 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
     // (on the wire a sentence ends at its stop: where the source glues an element after it, a note's mark, a footnote's call,
     // a forced break, the boundary marker stands right after the stop, before it; the cutter's sentence ends alone, an
     // abbreviation's dot none. A forced break that states the line end that ends its sentence leads the next one the same
-    // way, the boundary marker before the stretch it stands in, `glued` (text.ts leadsNext); a tie is read only after a stop.
+    // way, the boundary marker before the stretch it stands in, `glued` (text.ts leadsNext).
     // Google kept no stop before an element written as a word at a sentence's end, 0 of 80 such places, and 77 with the marker
     // so, measured over the lab's Google store. The sentence stays the source's, the stop and
-    // the element with it: a reading sets the boundary after the element, `leads`. Where the source ties a word or a number to
-    // the stop, `tied`, the cutter's end there is none: no marker, no cut. No word list, no language's case: the tie is TeX's
-    // own statement; over the lab's Google store at RB1, 533 such ends, every one after an initial or an abbreviation ("M.~Casals",
-    // "vol.~36", "Amer.~Math.~Soc."), none a sentence's, and with the marker right after "vol." Google wrote a volume, an issue
-    // and pages the paper lacks, 42 bibliography units)
+    // the element with it: a reading sets the boundary after the element, `leads`)
     if (unit.entry) {
       // (a bibliography entry's parts are its blocks, the display design's F39: BibTeX's styles write `\newblock` between an
       // entry's authors, title and venue, the source's own statement of its parts, and inside a bibliography the classes set
@@ -635,9 +612,10 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
       }
     } else {
       for (const q of sentenceCuts(projection, standIn)) {
+        // (none at a no-break space: TeX sets no sentence space there, and its author writes one after an abbreviation)
+        if (projection[q - 1] === '\u00a0') continue
         const c = orig[q] as number
         const g = glued(q)
-        if (g?.stopped && tied(g)) continue
         const moved = g ? wireAt(orig[g.first] as number) : null
         const w = moved !== null && moved > at ? moved : wireAt(c)
         if (w <= at || w >= wire.length) continue
@@ -649,11 +627,7 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
       // (the unit's last stop with elements glued after it, where the cutter would end a sentence were one to follow: a marker
       // of the wire's alone there, no sentence's start)
       const g = glued(projection.length)
-      if (
-        g &&
-        !(g.stopped && tied(g)) &&
-        sentenceCuts(`${projection} ${NEXT}`, standIn).includes(projection.length + 1)
-      ) {
+      if (g && sentenceCuts(`${projection} ${NEXT}`, standIn).includes(projection.length + 1)) {
         const w = wireAt(orig[g.first] as number)
         if (w > at && w < wire.length) {
           endMark = slots.length + marks.length + 1

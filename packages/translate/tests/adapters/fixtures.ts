@@ -308,14 +308,14 @@ export const STYLED_OBJECT: UnitIn = unit(
 )
 /** a note's mark glued after its sentence's stop, inside the unit and at its end, words of our own (lane reply-dots,
  *  2026-11-13: Google kept no stop before such an element written as a word; the boundary marker right after the stop) */
-/** two elements the source sets side by side, nothing between, then two with a tie between (text.ts glueOf: the white space a
- *  reply puts between the first two taken back, beside the tie kept) */
+/** two elements the source sets side by side, nothing between, then two with a forced break between (text.ts glueOf: the white
+ *  space a reply puts between the first two taken back, beside the break kept) */
 export const SIDE_BY_SIDE: UnitIn = unit('side-by-side', [
   t('The tokens '),
   el('a', 'macro'),
   el('b', 'macro'),
   t(' and Fig.'),
-  el('s', 'space'),
+  el('s', 'break'),
   el('r', 'ref'),
   t(' here.'),
 ])
@@ -332,13 +332,13 @@ export const GLUED_STOP: UnitIn = unit(
   [t('Every token attends to its left.'), el('f', 'note-mark'), t(' We report two sizes.'), el('g', 'note-mark')],
   true,
 )
-/** a reference's volume tied to "vol.", then its pages and the next sentence, words of our own: the tie after the stop states no
- *  sentence's end there, so the wire sets no boundary marker after "vol." (lane glued-mark, 2026-11-13) */
-export const VOLUME_TIE: UnitIn = unit(
-  'volume-tie',
+/** a volume after "vol." and a thin space of the source's (`\,`, a skip its reader states `other`), then its pages and the next
+ *  sentence, words of our own */
+export const VOLUME: UnitIn = unit(
+  'volume',
   [
     t('A. Author, A title, in Advances in Systems, vol.'),
-    el('s', 'space'),
+    el('s', 'other'),
     el('n', 'number'),
     t(' pp. '),
     el('p', 'number'),
@@ -362,15 +362,21 @@ export const ENTRY: UnitIn = {
     t(', pp. 1--10, 2019.'),
   ],
 }
-/** a tie after a stop, then a forced break, then a word, words of our own: the tie read past what sets no character */
-export const TIE_PAST: UnitIn = unit(
-  'tie-past',
-  [t('It ends here.'), el('s', 'space'), el('b', 'break'), t('Then more words. Then the rest.')],
+/** a skip after a stop, then a forced break, then a word, words of our own */
+export const SKIP_BREAK: UnitIn = unit(
+  'skip-break',
+  [t('It ends here.'), el('s', 'other'), el('b', 'break'), t('Then more words. Then the rest.')],
   true,
 )
-/** the tags wire's fixture units: Google's and the built-in translator's (their behaviour digests are taken over these with
- *  GOOGLE_REPLIES, tests/digests.ts) */
-export const TAGS_UNITS: UnitIn[] = [
+/** no-break spaces after stops, words of our own: after an abbreviation the cutter does not know (no sentence ends there) and
+ *  between a sentence's stop and its note (the boundary marker right after the stop) */
+export const NO_BREAK: UnitIn = unit(
+  'no-break',
+  [t('It is absent from Cfg.\u00a0A here. We search the web.\u00a0'), el('f', 'note-mark'), t(' Then we stop.')],
+  true,
+)
+/** the units the tags wire's fixtures and the LLM wire's share */
+const SHARED_UNITS: UnitIn[] = [
   ...UNITS,
   HEAD_STOP,
   DISPLAY_ENDS,
@@ -380,19 +386,22 @@ export const TAGS_UNITS: UnitIn[] = [
   STYLED_OBJECT,
   GLUED_STOP,
   SIDE_BY_SIDE,
-  VOLUME_TIE,
+  VOLUME,
   /* 26, 27, 28, 29 */ SILENT,
   SILENT_LABEL,
   SILENT_AROUND,
   SILENT_STOP,
   /* 30, 31 */ ENTRY,
-  TIE_PAST,
+  SKIP_BREAK,
   /* 32 */ LABEL_AFTER_BREAK,
   /* 33 */ FORMULA_BEFORE_BREAK,
 ]
-/** the tags fixture units as the LLM wire's digest takes them (tests/digests.ts): each states a kind of the format's, every
+/** the tags wire's fixture units: Google's and the built-in translator's (their behaviour digests are taken over these with
+ *  GOOGLE_REPLIES, tests/digests.ts) */
+export const TAGS_UNITS: UnitIn[] = [...SHARED_UNITS, /* 34 */ NO_BREAK]
+/** the shared fixture units as the LLM wire's digest takes them (tests/digests.ts): each states a kind of the format's, every
  *  kind the LLM wire names in turn, so that each kind's name is in LLM_WIRE_DIGEST */
-export const LLM_UNITS: UnitIn[] = TAGS_UNITS.map((u, i) => {
+export const LLM_UNITS: UnitIn[] = SHARED_UNITS.map((u, i) => {
   const kinds = Object.keys(UNIT_KINDS)
   return { ...u, kind: kinds[i % kinds.length] as string }
 })
@@ -646,7 +655,7 @@ export const GOOGLE_REPLIES: { unit: number; raw: string; taken: boolean; why?: 
     unit: 24,
     raw: '标记 <span id="1" translate="no">x1</span> <span id="2" translate="no">x2</span> 和图 <span id="3" translate="no">x3</span> <span id="4" translate="no">x4</span> 这里。',
     taken: true,
-    why: 'the space between two elements the source sets side by side taken back, beside a tie kept (text.ts glueOf)',
+    why: 'the space between two elements the source sets side by side taken back, beside a forced break kept (text.ts glueOf)',
   },
   {
     unit: 1,
@@ -737,6 +746,12 @@ export const GOOGLE_REPLIES: { unit: number; raw: string; taken: boolean; why?: 
     raw: 'a &lt; b &amp; c &gt; d @ 家 # 95<b translate=no>x1</b>&lt;relleno&gt;准确率。',
     taken: true,
     why: 'a unit whose own text writes `<`: its translation’s tags stay, the paper’s come back translated (tags.ts STRAY)',
+  },
+  {
+    unit: 34,
+    raw: '这里的 Cfg. A 中没有它。<x id="2"/>我们搜索网络。<x id="3"/><b translate=no>x1</b>然后我们停下。',
+    taken: true,
+    why: 'no-break spaces after stops: one sentence round the abbreviation’s, the note its sentence’s (tags.ts glued)',
   },
 ]
 

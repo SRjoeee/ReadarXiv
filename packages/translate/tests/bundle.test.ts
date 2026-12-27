@@ -13,6 +13,7 @@ import {
   utf8,
 } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
+import { projectionOf } from '../src/accept.ts'
 import {
   askedOf,
   type ChromeApi,
@@ -228,6 +229,72 @@ describe('unitInOf: a bundle unit as a translator is given it', () => {
     expect(unitInOf(FULL)).toStrictEqual(EXPECTED)
     // (the bundle's own unit untouched)
     expect(FormatUnitSchema.parse(FULL)).toStrictEqual(FULL)
+  })
+
+  // (TeX's `~` is a space the line does not break at: the typesetter's matter, never a translator's. Sent as an element it was a
+  // marker between "Fig." and its number, which Google moved, doubled or set a stop beside: DESIGN §6.2)
+  describe('a tie, the source’s `~`, goes as the no-break space it is', () => {
+    const tie = (n: string) => ({ t: 'el', id: n, kind: 'space', src: '~' }) as const
+    const ref = { t: 'el', id: 'r', kind: 'ref', src: '\\ref{fig:a}', name: 'Figure', nameLang: 'en' } as const
+    const given = (...content: FormatUnit['content']) => unitInOf({ id: id('e'), kind: 'para', content }).content
+    const sentRef = { t: 'el', id: 'r', kind: 'ref', name: 'Figure', nameLang: 'en' }
+
+    it('one text with the text on either side of it', () => {
+      expect(given({ t: 'text', s: 'by J.' }, tie('1'), { t: 'text', s: 'Doe' })).toStrictEqual([
+        { t: 'text', s: 'by J.\u00a0Doe' },
+      ])
+      expect(given({ t: 'text', s: 'in Fig.' }, tie('1'), ref, { t: 'text', s: '.' })).toStrictEqual([
+        { t: 'text', s: 'in Fig.\u00a0' },
+        sentRef,
+        { t: 'text', s: '.' },
+      ])
+      expect(given(ref, tie('1'), { t: 'text', s: 'shows' })).toStrictEqual([sentRef, { t: 'text', s: '\u00a0shows' }])
+    })
+    it('one of its own between two elements, two in a row two, and at a unit’s edge', () => {
+      expect(given(ref, tie('1'), { ...ref, id: 'q' })).toStrictEqual([
+        sentRef,
+        { t: 'text', s: '\u00a0' },
+        { ...sentRef, id: 'q' },
+      ])
+      expect(given({ t: 'text', s: 'a' }, tie('1'), tie('2'), { t: 'text', s: 'b' }, tie('3'))).toStrictEqual([
+        { t: 'text', s: 'a\u00a0\u00a0b\u00a0' },
+      ])
+    })
+    it('inside a group, and joined to no text past the group’s edge', () => {
+      const span = { t: 'span', id: 's', style: 'italic', open: '{', close: '}' } as const
+      expect(
+        given(
+          { t: 'text', s: 'a' },
+          { ...span, content: [{ t: 'text', s: 'et' }, tie('1'), { t: 'text', s: 'al.' }, tie('2')] },
+          tie('3'),
+          { t: 'text', s: 'b' },
+        ),
+      ).toStrictEqual([
+        { t: 'text', s: 'a' },
+        { t: 'span', id: 's', style: 'italic', content: [{ t: 'text', s: 'et\u00a0al.\u00a0' }] },
+        { t: 'text', s: '\u00a0b' },
+      ])
+    })
+    it('at one character of the unit’s text, as the element was: every offset stays', () => {
+      const content: FormatUnit['content'] = [{ t: 'text', s: 'in Fig.' }, tie('1'), ref, { t: 'text', s: ' we do' }]
+      const plain = projectionOf(given(...content))
+      expect(plain).toBe('in Fig.\u00a0\uFFFC we do')
+      expect(plain.length).toBe(projectionOf(content as unknown as UnitIn['content']).length)
+    })
+    it('texts the source’s reader left apart stay apart where no tie joins them, and a forced break stays an element', () => {
+      const parts: FormatUnit['content'] = [
+        { t: 'text', s: 'a' },
+        { t: 'text', s: 'b' },
+        { t: 'el', id: 'n', kind: 'break', src: '\\\\' },
+        { t: 'text', s: 'c' },
+      ]
+      expect(given(...parts)).toStrictEqual([
+        { t: 'text', s: 'a' },
+        { t: 'text', s: 'b' },
+        { t: 'el', id: 'n', kind: 'break' },
+        { t: 'text', s: 'c' },
+      ])
+    })
   })
 
   it('no wire, adapter or chain step reads a field the projection leaves', async () => {
