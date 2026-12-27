@@ -13299,33 +13299,32 @@ under it and nothing else: a white formula on a coloured title bar, once its mem
 and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
 disc without its tick (2611.33915v1 p5).
 
-- **The rule** (`lay/member.ts` `layOnce`, `lay/clips.ts` WHITE): an ink the blend cannot carry is not moved. A member whose
-  finished layout draws a crop whose stated ink is `0xffffff` is not laid: its state is `unproven`, as a member's with an
-  element whose ink the part does not find, with nothing of its own switched off and nothing drawn. It stays the original's,
-  English with its formulas ("missing acceptable, wrong never").
-- **What states the ink's colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. The
-  crop carries it from where it is made (`Res.fill` for an element's, a nested unit's mark too; the carried label's, a numbered
-  heading's number, the trail's and the end mark's). No pixel is read, and no shade near white is bounded: the ink is white or
-  the member is laid. A part that states no colour is laid as before.
-- **Why after the layout, not with the element that has no ink** (`unit/elements.ts` `crops`, decided as the row is read): only
-  the layout says which crops are drawn. A piece the row leaves out, or draws as text, is none; a label is cut only where its
-  member's laying takes it, which the reading does not know. One condition over the layout's crops covers every kind of them. The
-  one crop no layout holds, the label standing after a name babel wrote (`lay/entry.ts` `nameOf`), has the same test there.
-- **Never half a member.** The refusal is the member's: its text, its elements and its label stay together, on every page it
-  stands on (each page lays the member whole and reads the same colours). A member that follows on the refused one's row, a table
-  cell beside it, a line's other members and the ties of size meet it as they meet any member not laid; a cell across columns
-  leaves its group of cells the original's, as for any other reason.
-- **Not refused**: a white label that stays where TeX set it (its member justified, laid after it); a white element whose piece
-  is drawn as text or is in no row; ink of any other colour, however light.
-- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 16 members of 5 papers on 9 pages, 17
-  crops, all `figure` text, go from laid to the original's; every other member's whole output, and every other crop's place, clip
-  and order (229,315), is the same.
+- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number or an element drawn as its crop, is
+  stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
+  element whose ink the part does not find: its state is `unproven`, nothing of its own is switched off and nothing is drawn. It
+  stays English with its formulas ("missing acceptable, wrong never").
+- **What states the colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. No pixel
+  is read, and no shade near white is bounded. A part that states no colour is laid as before, and so is a white element whose
+  piece is drawn as text or is in no row.
+- **Why as the member is read, before any line is laid**: the member before it on its row must know. A member refused after its
+  layout had already lent out its place: a heading on its row, laid to 200.61 pt, crossed the original text it had come back to
+  from 105 pt (a made part), and so did 21 of 52 pairs taken from 23 papers' real rows with their formulas stated white for the
+  test; read first, none does. No paper of the 574 had such a pair. Whether an element is a crop or text is settled there too:
+  of the 335,091 settled as crops in the members laid (the 574 papers, names and references open), every one is drawn as one.
+- **A number is judged by its statement, not by whether it would move**, on purpose: only the layout knows that a flush-left
+  member's number stays where TeX set it, so such a member stays English although its number was in no danger. Of three titles
+  side by side with white numbers (2608.22985v1 p2) one is centred and would have lost its number; all three stay English.
+- **Never half a member.** The refusal is the member's, on every page it stands on: its text, its elements and its number stay
+  together. A cell across columns leaves its group of cells the original's, as for any other reason.
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): @@COUNT@@
 - **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
   it stands.
-- **Known limits.** The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of
-  which white is the lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or
-  lost as before; among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by
-  another blend was weighed the same day and left (77 lines for 17 places).
+- **Known limits.** Not judged: the ink glued after a member's last glyph (its trail and its end mark, ids `~` and `~$`) and the
+  number of a name babel wrote, which `readMember` does not read; white ones are lost as before, and the 574 papers have none.
+  The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of which white is the
+  lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or lost as before;
+  among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
+  weighed the same day and left (77 lines for 17 places).
 
 ## 19. The engine's contract
 
