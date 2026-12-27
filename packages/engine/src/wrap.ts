@@ -411,10 +411,9 @@ export async function wrapOf(
             : v.toString()
     const order = [...plans.keys()].sort((a, b) => a - b)
     let docFull = false
-    // (a form a page's figures were wrapped in, by its object, and the page: a later page whose figures want it again leaves
-    // them the original's, `shared`; the forms written, for the proof)
-    const rewritten = new Map<string, number>(),
-      formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
+    const shared = onTwoPages(R)
+    // (the forms written, for the proof)
+    const formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
     for (const p of order) {
       const plan = plans.get(p)!
       if (docFull) {
@@ -445,10 +444,10 @@ export async function wrapOf(
       }
       const attempt = (figures: boolean): Attempt => {
         const past = (m: Made) => m.ok && (m.groups.size > groupsPage || m.sequences > sequencesPage)
-        let made = wrapPage(R, p, plan, { merge: false, figures, rewritten })
+        let made = wrapPage(R, p, plan, { merge: false, figures, shared })
         if (past(made)) {
           if (figures) return { made: { ok: false, why: 'past its bounds with its figures' } }
-          made = wrapPage(R, p, plan, { merge: true, figures: false, rewritten })
+          made = wrapPage(R, p, plan, { merge: true, figures: false, shared })
           if (made.ok && (made.groups.size > groupsPage || made.sequences > sequencesPage))
             made = {
               ok: false,
@@ -519,9 +518,8 @@ export async function wrapOf(
       }
       for (const g of [...made.groups].sort()) if (!docGroups.has(g)) docGroups.set(g, next++)
       // each form the page's figures were wrapped in, written again under its own number: its stream ours, its resources its
-      // own with /Properties naming its groups (a form rewritten once in the document: rewritten)
+      // own with /Properties naming its groups (a form is written once in the document: no other page leads to it)
       for (const f of made.forms) {
-        rewritten.set(f.key, p)
         // (a form wrapped is an object of its own, a stream: wrapPage leaves a figure in any other form the original's)
         const fref = f.cont.ref as PdfRef,
           dict = (f.cont.st as PdfStream).dict
@@ -760,23 +758,47 @@ function figureGroupsOf(plan: WrapPlan): Set<string> {
 }
 
 /**
+ * The objects two pages or more lead to, by what their resources and their annotations' appearances name, at any depth: whatever
+ * runs on two pages is among them. The reader turns a page's groups off in the whole document (its compose/groups.ts), so a group
+ * may be written only in a stream its own page alone runs: in one of these it would hide another page's ink, with no translation
+ * there to stand for it
+ */
+function onTwoPages(R: Remover): Set<PdfObject> {
+  const { PDFArray, PDFDict, PDFStream } = R.PL
+  const pageOf = new Map<PdfObject, number>(),
+    shared = new Set<PdfObject>()
+  R.doc.getPages().forEach(({ node }, p) => {
+    const annots = R.get(node, 'Annots')
+    const left = annots instanceof PDFArray ? annots.asArray().map((a) => R.get(R.look(a), 'AP')) : []
+    left.push(node.Resources())
+    while (left.length) {
+      const x = R.look(left.pop())
+      const held = x instanceof PDFStream ? x.dict : x
+      if (!x || !(held instanceof PDFDict || held instanceof PDFArray)) continue
+      // (led to by this page before, or by two others: what it holds is counted already)
+      if (pageOf.get(x) === p || shared.has(x)) continue
+      if (pageOf.has(x)) shared.add(x)
+      else pageOf.set(x, p)
+      for (const v of held instanceof PDFDict ? held.entries().map((e) => e[1]) : held.asArray()) left.push(v)
+    }
+  })
+  return shared
+}
+
+/**
  * One page wrapped (or why not): its walk aligned with PDF.js's facts, each event's group, the page's own operators lexed
  * whole and the runs written. `merge` folds the placeholders' and labels' groups into the text's (the bounds' ladder);
  * `figures` false leaves every figure's group out (its ink the page's). A figure's run inside a form is wrapped in the form's own
- * stream, written again (`forms`), where that form is an object of its own with resources of its own, painted once on the page
- * and rewritten by no page before (`rewritten`), and holds no unit's ink beside the figures'; where it is not, or where the run's
- * font gives no Unicode a reader can trust (remove.ts unicodeOf), the figure's group is left out, its unit the original's
- * (`figureWhy`: group -> 'shared' | 'unicode' | 'bounds')
+ * stream, written again (`forms`), where that form is an object of its own with resources of its own, painted at one place of the
+ * document (once on the page, and no other page leads to it: `shared`, onTwoPages), and holds no unit's ink beside the figures';
+ * where it is not, or where the run's font gives no Unicode a reader can trust (remove.ts unicodeOf), the figure's group is left
+ * out, its unit the original's (`figureWhy`: group -> 'shared' | 'unicode' | 'bounds')
  */
 function wrapPage(
   R: Remover,
   p: number,
   plan: WrapPlan,
-  {
-    merge,
-    figures = true,
-    rewritten = new Map(),
-  }: { merge: boolean; figures?: boolean; rewritten?: Map<string, number> },
+  { merge, figures, shared }: { merge: boolean; figures: boolean; shared: Set<PdfObject> },
 ): Made {
   const budget = pageBudget()
   const al = R.alignPage(p - 1, plan.facts)
@@ -827,8 +849,8 @@ function wrapPage(
       if (e.kind === 'show' && e.state.font?.unicode === false) why = 'unicode'
       else if (e.cont !== pc) {
         for (let c: Container | null = e.cont; c && c !== pc && !why; c = c.parent) {
-          if (!c.ref || !c.ownRes || (walk.uses.get(c.st as PdfObject) ?? 0) !== 1) why = 'shared'
-          else if (rewritten.has(c.key) && rewritten.get(c.key) !== p) why = 'shared'
+          const form = c.st as PdfObject
+          if (!c.ref || !c.ownRes || walk.uses.get(form) !== 1 || shared.has(form)) why = 'shared'
         }
         if (!why && unitInForm.has(top(e.cont))) why = 'shared'
       }
