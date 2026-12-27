@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Kit } from '../src/pdfjs/kit.ts'
 import type { Clock } from '../src/stack/clock.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
-import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { createStack, type PageContent, type Stack, type ViewContent } from '../src/stack/stack.ts'
 
 const INITIAL = 0,
   RUNNING = 1,
@@ -498,5 +498,175 @@ describe("a drawing in the scheduler's turn for a slot's content (a link preview
     }
     expect(await d).toBeNull()
     expect(ran).toEqual(['a'])
+  })
+})
+
+describe('a translation painted stays until another one is drawn (docs/PDF-READER.md §11.8)', () => {
+  let stack: Stack
+  let scroller: HTMLElement
+  let near: Observer, inView: Observer
+  let content: PageContent
+  let freed: string[]
+  let fits: boolean
+  /** the crops drawn anew */
+  let cut: Promise<void>
+  /** a laid page's content whose overlay's end is told, and whose crops kept off the view fit again while `fits` */
+  const translation = (key: string): PageContent => ({
+    ...(laid(key) as ViewContent),
+    away: () => 0,
+    back: () => fits,
+    again: () => cut,
+    free: () => void freed.push(key),
+  })
+  /** the page view page 1 shows */
+  const viewOf = () =>
+    PageView.all.find((v) => v.div === stack.page(1)?.querySelector(':scope > .axt-slot-view > .page')) as PageView
+  const see = (on: boolean) => {
+    const e = [{ target: stack.page(1) as HTMLElement, isIntersecting: on }]
+    if (on) near.cb(e)
+    inView.cb(e)
+    if (!on) near.cb(e)
+  }
+  const drawAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      const busy = PageView.all.filter((v) => v.task)
+      if (!busy.length) return
+      for (const v of busy) v.task?.done(true)
+    }
+  }
+  const ask = (c: PageContent) => {
+    content = c
+    stack.refresh()
+  }
+  beforeEach(async () => {
+    PageView.all = []
+    Observer.all = []
+    freed = []
+    fits = true
+    cut = Promise.resolve()
+    vi.stubGlobal('IntersectionObserver', Observer)
+    scroller = document.createElement('div')
+    document.body.append(scroller)
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock: handClock(),
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 1e9,
+    })
+    content = translation('laid:1')
+    stack.contentOf = (n) => (n === 1 ? content : view('original'))
+    await stack.layout(doc as never, 1)
+    ;[near, inView] = Observer.all as [Observer, Observer]
+    see(true)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:1')
+    viewOf().canvas = { width: 100, height: 100 }
+  })
+  afterEach(() => {
+    stack.dispose()
+    scroller.remove()
+    vi.unstubAllGlobals()
+  })
+
+  it("asked for the original's page, it is left as it is; the next translation takes its place in one task", async () => {
+    const was = viewOf()
+    ask(view('original'))
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    expect(freed).toEqual([])
+    ask(translation('laid:2'))
+    await settle()
+    // (the new one drawing: the old one is still there)
+    expect(viewOf()).toBe(was)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:2')
+    expect(viewOf()).not.toBe(was)
+    expect(freed).toEqual(['laid:1'])
+  })
+
+  it('is never drawn again: a zoom leaves its page view alone (its document may be gone), and the next one is drawn at the new scale', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    stack.setScale(1.5)
+    await drawAll()
+    expect([viewOf(), was.scale, was.painted, was.renderingState]).toEqual([was, 1, 1, FINISHED])
+    ask(translation('laid:2'))
+    await drawAll()
+    expect(viewOf().painted).toBe(1.5)
+  })
+
+  it('the same key from another document is another drawing', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    ask(translation('laid:1'))
+    await drawAll()
+    expect(viewOf()).not.toBe(was)
+    expect(freed).toEqual(['laid:1'])
+  })
+
+  it('two in a row: the one that never got drawn leaves nothing behind', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    ask(translation('laid:2'))
+    await settle()
+    ask(view('original'))
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+    expect(PageView.all.filter((v) => v.renderingState === FINISHED && v.scale === 1 && v.div.isConnected).length).toBe(
+      1,
+    )
+    expect(stack.page(1)?.querySelectorAll('.axt-slot-view').length).toBe(1)
+  })
+
+  it("the reader's own ask lets it go: the original's page takes its place", async () => {
+    ask(view('original'))
+    await drawAll()
+    expect(stack.stays(1)).toBe(true)
+    stack.asked()
+    // (none that stays, at once: the page it goes to is still drawing)
+    expect(stack.stays(1)).toBe(false)
+    await drawAll()
+    expect(stack.showing(1)).toBe('original')
+    expect(freed).toEqual(['laid:1'])
+    // (one drawn since stays as any)
+    ask(translation('laid:2'))
+    await drawAll()
+    ask(view('original'))
+    await drawAll()
+    expect(stack.showing(1)).toMatch(/^laid:2/)
+  })
+
+  it('far and back it is there still', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    see(false)
+    await settle()
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(true)
+    see(true)
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
+  })
+
+  it("kept off the view and its crops no longer fitting as it comes back: the original's page, in the layout tree", async () => {
+    see(false)
+    await settle()
+    fits = false
+    const { promise, resolve } = Promise.withResolvers<void>()
+    cut = promise
+    content = view('original')
+    see(true)
+    await drawAll()
+    resolve()
+    await settle()
+    expect(stack.showing(1)).toBe('original')
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
   })
 })

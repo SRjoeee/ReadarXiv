@@ -506,7 +506,7 @@ export function createComposer(o: ComposerOptions): Composer {
   }
   stack.contentOf = (n) => {
     const c = commits.get(n)
-    if (c && composed && groups && shown) {
+    if (c && composed && groups) {
       const doc = composed,
         g = groups,
         page = c.page
@@ -534,6 +534,8 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     return originalOf(n, settledOriginal(n))
   }
+  /** whether page n shows a translation that stays, its own commit gone (stack.ts `stay`) */
+  const stays = (n: number) => !commits.has(n) && stack.stays(n)
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
     if (disposed) return true
@@ -1312,7 +1314,6 @@ export function createComposer(o: ComposerOptions): Composer {
     setShown(on) {
       if (shown === on) return
       shown = on
-      for (const n of commits.keys()) stack.refresh(n)
       markSoon()
       if (!on) stopAhead()
     },
@@ -1389,7 +1390,7 @@ export function createComposer(o: ComposerOptions): Composer {
     page: (n) => pages.get(n) ?? commits.get(n)?.page ?? null,
     muted: (n) => {
       const c = commits.get(n)
-      return !!c && c.gen !== gen
+      return c ? c.gen !== gen : stays(n)
     },
     settled: (n) => settledOriginal(n),
     member: (ord) => members.get(ord) ?? null,
@@ -1438,7 +1439,7 @@ export function createComposer(o: ComposerOptions): Composer {
     details: () => details,
     probe() {
       return {
-        laidPages: commits.size,
+        laidPages: commits.size + Array.from({ length: stack.pages }, (_, i) => i + 1).filter(stays).length,
         pagesLaid: pages.size,
         parts: parts.size,
         ...counts,

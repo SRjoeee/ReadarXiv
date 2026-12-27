@@ -314,6 +314,10 @@ interface Drawing {
   mirror: MutationObserver | null
   /** a drawing of a page ahead (drawn while its slot is far, kept off the view): told whether it is kept */
   ahead: ((kept: boolean) => void) | null
+  /** a translation left as it is painted until another one's drawing takes its place (`stay`) */
+  stays: boolean
+  /** made before the reader's last ask for something else (Stack.asked): it stays for nothing */
+  past: boolean
 }
 interface Slot {
   n: number
@@ -355,6 +359,11 @@ export interface Stack {
   contentOf: (n: number) => PageContent | null
   /** slot n's content (every slot's without n) asked again: drawn where near and changed */
   refresh(n?: number): void
+  /** the reader asks for something else (another target, other things translated): a translation drawn before gives way to
+   *  whatever its slot is to show */
+  asked(): void
+  /** whether slot n shows a translation that stays until another one is drawn */
+  stays(n: number): boolean
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
   /** the laid drawings kept off the view that `drop` names let go (all by default): another attempt's, another target's */
@@ -620,6 +629,8 @@ export function createStack(o: StackOptions): Stack {
     ac: new AbortController(),
     mirror: null,
     ahead: null,
+    stays: false,
+    past: false,
   })
   /** a drawing of `content` for slot s: a page view in a holder of its own, out of the slot until it has drawn; the left's
    *  drawing (shown at once: its copy, or the left's loading mark until it comes); the skeleton */
@@ -889,6 +900,21 @@ export function createStack(o: StackOptions): Stack {
       /* its document gone */
     }
   }
+  /**
+   * Whether slot s keeps the translation it shows: once painted it gives way to another translation's drawing alone, never to `c`,
+   * a page with none, but at the reader's own ask (`asked`). It is a picture then, which the sheets scale (its page view's own
+   * scale taken off it): its document may be gone, so nothing of it is drawn again, and its key is no content's
+   */
+  function stay(s: Slot, c: PageContent): boolean {
+    const d = s.shown
+    if (!d?.over || d.past || (isView(c) && c.over) || s.div.hasAttribute(KEPT)) return false
+    if (d.stays) return true
+    d.stays = true
+    d.key += ' stays'
+    d.holder.style.removeProperty('--scale-factor')
+    for (const j of [d.job, d.detailJob, d.againJob]) if (j) scheduler.forget(j)
+    return true
+  }
   /** what slot s is to show, drawn (asked of the scheduler) where it is near and not shown or under way */
   function want(s: Slot) {
     if (s.readers.size) drive(s)
@@ -899,6 +925,7 @@ export function createStack(o: StackOptions): Stack {
       release(s.next, s)
       s.next = null
     }
+    if (stay(s, c)) return
     if (s.shown?.key === c.key) {
       // (shown at another scale, or let go by a reset: drawn again in place)
       if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
@@ -927,6 +954,8 @@ export function createStack(o: StackOptions): Stack {
         was.holder.replaceWith(d.holder)
         release(was, s)
       } else s.div.append(d.holder)
+      // (the one before may have been waiting for its crops out of the layout tree: this one is whole)
+      if (!s.kept) s.div.removeAttribute(KEPT)
       // (the left's mark mirrored where this is the left's drawing still to come, and gone for any other: a laid page put in
       // place in the task the left's page is told drawn in leaves none behind)
       markOf(s)
@@ -1164,7 +1193,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !pv || !s.inView) continue
+        if (!d || !pv || d.stays || !s.inView) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1206,7 +1235,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const c = d?.content
-        if (!d?.view || !d.over || !c || !isView(c) || !c.again || !s.near) continue
+        if (!d?.view || d.stays || !d.over || !c || !isView(c) || !c.again || !s.near) continue
         if (d.againJob) scheduler.forget(d.againJob)
         const view = d.view,
           over = d.over,
@@ -1388,7 +1417,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) size(s)
       for (const s of slots) {
         for (const d of [s.shown, s.next]) {
-          if (!d?.view) continue
+          if (!d?.view || d.stays) continue
           d.view.update(drawingDelay >= 0 ? { scale, drawingDelay } : { scale })
         }
       }
@@ -1406,7 +1435,7 @@ export function createStack(o: StackOptions): Stack {
         // zoom's steps scaled it by CSS, or cut its drawing short) drawn again at this one)
         for (const s of slots)
           for (const d of [s.shown, s.next]) {
-            if (!d?.view) continue
+            if (!d?.view || d.stays) continue
             if (d.view.renderingState === FINISHED && d.drawnAt !== d.view.scale) d.view.update({ scale: d.view.scale })
             if (d.view.renderingState === INITIAL) ask(s, d)
           }
@@ -1421,6 +1450,11 @@ export function createStack(o: StackOptions): Stack {
       if (n === undefined) for (const s of slots) want(s)
       else if (slots[n - 1]) want(slots[n - 1] as Slot)
     },
+    asked() {
+      for (const s of slots) for (const d of [s.shown, s.next]) if (d) d.past = true
+      stack.refresh()
+    },
+    stays: (n) => slots[n - 1]?.shown?.stays === true && !slots[n - 1]?.shown?.past,
     leftDrawn(n, ok) {
       const s = slots[n - 1]
       const d = s?.shown

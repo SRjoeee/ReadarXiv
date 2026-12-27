@@ -1125,9 +1125,7 @@ export function openReader(
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
-          composer.on('laid', () =>
-            rt.input({ i: 'panes.laid', laid: composer?.probe().laidPages as number, total: head?.paper.pages ?? 0 }),
-          )
+          composer.on('laid', tellLaid)
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
           void import('./preview/wire.ts').then(
@@ -1499,8 +1497,18 @@ export function openReader(
       () => {},
     )
   }
+  const tellLaid = () =>
+    rt.input({ i: 'panes.laid', laid: Number(composer?.probe().laidPages ?? 0), total: head?.paper.pages ?? 0 })
+  /** what the reader asks for: the target and what to translate */
+  const asksOf = (s: State) => `${targetOf(s)} ${JSON.stringify(s.prefs.value.classes)}`
+  let asked = asksOf(rt.state)
   const onState = (s: State) => {
     warmSoon(s)
+    if (asked !== asksOf(s)) {
+      asked = asksOf(s)
+      panes?.right.asked()
+      tellLaid()
+    }
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
     if (s.layer.s === 'ready' && s.layer.head && wanted(s).length) contentsFor(s.layer.head, wanted(s))

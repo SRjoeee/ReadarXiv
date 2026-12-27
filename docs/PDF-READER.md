@@ -2287,6 +2287,19 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   longest upright lines of eight characters or more that carry a run of the target's script naming no fill of its own, the
   runs this ink rule governs; a page that offers fewer than three fails the check, naming what it offered, so that a title in
   the PDF's own colour never stands in for them (lane harness-weight, 2026-11-13).
+- **A translation painted stays until another one is drawn** (2026-12-27). A paper prepared again is another layer: the composed
+  document goes, and with it every commit, and until the new one's page was drawn the slot showed arXiv's page (0.4 to 1.1 s, as
+  long as the new head took; a layer that then failed left it there). The rule is the page stack's (`packages/reader` stack.ts
+  `stay`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
+  translation's drawing alone, in the one task of every swap, never to a page with none. So a new layer, one that cannot be
+  had, a page the new one lays with nothing, a drawing that failed or stalled are one case. Kept, the drawing is a picture:
+  its document may be destroyed, so no zoom, detail or crop of it is drawn again (PDF.js empties the canvas of a page view
+  updated after its document went), and the sheet scales it. What the reader asks ends it (`Stack.asked`): another target, or
+  other things translated; the original alone hides the pane, and closing takes all. The composer counts such a page as laid
+  (the display stays, no "could not be translated") and as muted (the highlight and the sync's anchors leave it). A selection
+  on it lasts until the new page takes its place. Keeping the document instead, until the new page is drawn, was built beside it:
+  twice the code, and a third document's worker meanwhile (56 MB more on 2509.01799v2, 45 MB of PDF), against the canvases of
+  the pages near the view (9 MB there).
 - **No flash coming back** (the owner's goal of 2026-10-24: a page already seen never shows the original, or an empty place,
   before its translation, coming back to it). A retired page's drawing — its copy, its SVG and its links, detached — is kept off the view,
   and put back in its place in the same task as the page comes near again (`bringBack`), one pane height before it can be
