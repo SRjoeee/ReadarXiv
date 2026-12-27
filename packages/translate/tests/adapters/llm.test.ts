@@ -209,7 +209,7 @@ describe('llm: identity', () => {
   it("its producer's identity is 12 hex, not the free chain's", async () => {
     const p = await producerIdentityOf([make(scriptedFetch(echo).fetch)])
     expect(p).toMatch(/^[0-9a-f]{12}$/)
-    expect(p).not.toBe('064ad25e3aad')
+    expect(p).not.toBe('c45404b5a4fa')
   })
   it('limits as the lead ruled; the host may set inFlight and callMs', () => {
     expect(LLM_LIMITS).toEqual({ chars: 3_000, units: 40, inFlight: 3, callMs: 60_000, reask: 1 })

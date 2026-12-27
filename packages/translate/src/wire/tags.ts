@@ -827,9 +827,16 @@ function offOf(toks: readonly Tok[], plan: TagsPlan): Off {
   return { front, back, heads, tails }
 }
 
+/** a tag a reply wrote in its text, escaped as its text is (none of the wire's own is): Google sets a `<sup>` or a `</sub>`
+ *  of its own beside an element it takes for a note's mark (DESIGN §6.2) */
+const STRAY = /&lt;\/?[a-z][a-z0-9]*&gt;/g
+
 /** A reply → content, and where its marked sentences begin, or null where it cannot be read */
 export function readTags(raw: string, plan: TagsPlan): { content: OutPiece[]; at?: number[] } | null {
-  const { text, marked, ids } = unmark(leadsBack(raw, plan), plan.marks, plan.endMark)
+  // (a tag of the reply's own out, what it holds kept, before anything reads the white space round it; none where the unit's text
+  // writes a `<`: the paper's own tags come back translated, `<pad>` as `<podkładka>`, so none there can be told from them)
+  const own = plan.wire.includes('&lt;') ? raw : raw.replace(STRAY, '')
+  const { text, marked, ids } = unmark(leadsBack(own, plan), plan.marks, plan.endMark)
   const toks: Tok[] = []
   const seen = new Set<number>()
   const stack: { n: number; span: boolean }[] = []

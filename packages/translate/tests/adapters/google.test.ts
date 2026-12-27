@@ -156,6 +156,41 @@ describe('google: an element is a word of its sentence', () => {
   })
 })
 
+// (Google writes a `<sup>` or a `</sub>` of its own beside an element it takes for a note's mark: "Zhou et al.~\\cite{…}" came
+// back "Zhou 等人<sup> [99]", 2312.01091; the element is always back, so nothing is lost with the tag. DESIGN §6.2)
+describe('google: a tag the reply wrote of its own', () => {
+  const tie = unit('tie', [t('J.'), el('s', 'space'), t('Wang and X.'), el('r', 'space'), t('Wu.')], false)
+  const textOf = (raw: string, u = tie) =>
+    readTagged(u, raw)?.content.map((p) => (p.t === 'text' ? p.s : p.t === 'el' ? `[${p.id}]` : p.t))
+  it('is out, a pair or a half, the white space it stood in taken back where the source glued the element', () => {
+    expect(
+      textOf('J. <b translate=no>x1</b> &lt;/sup&gt; Wang 和 X.&lt;sup&gt; <b translate=no>x2</b> &lt;/sup&gt; Wu。'),
+    ).toEqual(['J.', '[s]', 'Wang 和 X.', '[r]', 'Wu。'])
+  })
+  it('leaves what it held', () => {
+    expect(textOf('J.<b translate=no>x1</b>Wang &lt;sup&gt;7&lt;/sup&gt;和 X.<b translate=no>x2</b>Wu。')).toEqual([
+      'J.',
+      '[s]',
+      'Wang 7和 X.',
+      '[r]',
+      'Wu。',
+    ])
+  })
+  it('stays where the unit’s own text writes a `<`: a translator translates the paper’s tags', () => {
+    expect(textOf('&lt;relleno&gt;', unit('pad', [t('<pad>')]))).toEqual(['<relleno>'])
+    expect(textOf('&lt;EOS&gt; 和 &lt;sup&gt;', unit('eos', [t('<EOS> and <sup>')]))).toEqual(['<EOS> 和 <sup>'])
+  })
+  it('is no comparison: `<` alone, a capital, or a name set in brackets stays', () => {
+    expect(textOf('J.<b translate=no>x1</b>Wang p&lt;0.05，X.<b translate=no>x2</b>&lt;Nature&gt;。')).toEqual([
+      'J.',
+      '[s]',
+      'Wang p<0.05，X.',
+      '[r]',
+      '<Nature>。',
+    ])
+  })
+})
+
 // (the shortest element Google keeps whole, design-performance Q5: HTML's `<b>` with `translate=no`, holding the token, no id;
 // its slot is the token's number, the wire's contract. Lane wire-w's probe of 2026-11-15, 45 requests: on the Q5 probe's 280
 // units, the 48 merged cells of lane hdr-lines and 20 units of the HTML page every class read the same as with

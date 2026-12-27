@@ -28,7 +28,7 @@ const googleTarget = (target: Lang): string => REWRITE[target] ?? target
 
 const GOOGLE_LIMITS: Limits = { chars: 8_000, units: 100, inFlight: 2, callMs: 10_000, reask: 0 }
 /** the behaviour digest of write and read over tests/adapters/fixtures.ts */
-export const GOOGLE_DIGEST = '6130b5aa9cf5920d940c950b9b40767d33f3c0c5715f681bd88281a2de7654fc'
+export const GOOGLE_DIGEST = 'eefee0198ab288c9e8d298abface21843b61d6f2d02edbba79727e3682f145f8'
 
 const startOf = (text: string, at: number): number => {
   let i = at
@@ -57,7 +57,7 @@ export function readTagged(unit: UnitIn, raw: string): { content: OutPiece[]; se
 }
 
 /** the behaviour digest of the tags wire with its elements as voids (Chrome's codec, chrome.ts CHROME_DIGEST) */
-export const TAGS_DIGEST = '23e35ad981859d4ea3ec78d6ad5c034035e75dd3493590f947ab07df6ddde2f1'
+export const TAGS_DIGEST = 'f69b4399184de9a8b9ff96f18e23213fdc3bbdaeb6d805228ef2ebcd0855cd2d'
 
 /** The tags wire as a host's own translator that keeps tags writes and reads it (the extension's LLM services): Chrome's
  *  codec, its elements voids (what the prompt tells a model a void tag is), so its behaviour digest is Chrome's; Google

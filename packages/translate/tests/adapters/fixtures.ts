@@ -720,6 +720,24 @@ export const GOOGLE_REPLIES: { unit: number; raw: string; taken: boolean; why?: 
     taken: true,
     why: 'a formula before the break the sentence’s before: the boundary marker between it and the break (text.ts leadsNext)',
   },
+  {
+    unit: 25,
+    raw: 'A. 作者，标题，载于《系统进展》，卷&lt;sup&gt; <b translate=no>x1</b> &lt;/sup&gt; <b translate=no>x2</b>，第 <b translate=no>x3</b> &lt;/sub&gt; 页。<x id="4"/>然后是更多内容。',
+    taken: true,
+    why: 'tags Google wrote of its own beside elements, a pair and a half: out, what they hold kept (tags.ts STRAY)',
+  },
+  {
+    unit: 25,
+    raw: 'A. 作者，标题，载于《系统进展》，卷<b translate=no>x1</b><b translate=no>x2</b>，第 <b translate=no>x3</b> &lt;sup&gt;x3&lt;/sup&gt; 页。<x id="4"/>然后是更多内容。',
+    taken: false,
+    why: 'an element’s token left as text inside such a pair: the wire’s contract broken, with the tags out or in (tags.ts tokensIn)',
+  },
+  {
+    unit: 7,
+    raw: 'a &lt; b &amp; c &gt; d @ 家 # 95<b translate=no>x1</b>&lt;relleno&gt;准确率。',
+    taken: true,
+    why: 'a unit whose own text writes `<`: its translation’s tags stay, the paper’s come back translated (tags.ts STRAY)',
+  },
 ]
 
 /** Replies in the LLM wire's typed tags (adapters/llm-wire.ts) to the tags fixture units, written here in German (no reply
