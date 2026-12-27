@@ -259,12 +259,6 @@ export function glyphsOf(
   const bar = (box: Box, i: number) => {
     if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
   }
-  let walked = 0
-  /** (a figure's lines have a colour each, and none moves text: they are none of the steps that are WALKED) */
-  const outlined = (colour: string) => {
-    s.stroke = colour
-    walked--
-  }
   const on: Record<number, Step> = {
     [ops.save]: save,
     [ops.restore]: restore,
@@ -300,8 +294,8 @@ export function glyphsOf(
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setFillTransparent]: () => (s.fill = ''),
-    [ops.setStrokeRGBColor]: ([hex]: [string]) => outlined(hex),
-    [ops.setStrokeTransparent]: () => outlined(''),
+    [ops.setStrokeRGBColor]: ([hex]: [string]) => (s.stroke = hex),
+    [ops.setStrokeTransparent]: () => (s.stroke = ''),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
@@ -361,7 +355,7 @@ export function glyphsOf(
   const { fnArray, argsArray } = list
   const wait: number[] = []
   const saves: number[] = []
-  let [held, saved] = [0, 0]
+  let [walked, held, saved] = [0, 0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
     if (op === ops.endMarkedContent) shown.pop()
@@ -377,8 +371,12 @@ export function glyphsOf(
     if (op === ops.save) saves[saved++] = held
     wait[held++] = i
     if (op !== ops.showText && op !== ops.constructPath && op !== ops.paintSolidColorImageMask) continue
-    for (const j of wait.slice(0, held)) on[fnArray[j] ?? -1]?.(argsArray[j], j)
-    walked += held
+    for (let k = 0; k < held; k++) {
+      const j = wait[k] ?? 0
+      on[fnArray[j] ?? -1]?.(argsArray[j], j)
+      // (a figure's lines have a colour each, and none moves text)
+      if (fnArray[j] !== ops.setStrokeRGBColor && fnArray[j] !== ops.setStrokeTransparent) walked++
+    }
     held = saved = 0
   }
   return faces ? { glyphs: out, bars, texts } : 'face'
