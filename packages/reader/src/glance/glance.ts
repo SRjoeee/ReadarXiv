@@ -7,10 +7,9 @@
 // is drawn it checks itself (standing): a block whose lines would fall on another block's, or on a line that stays the
 // original's, stays the original's.
 //
-// The glance goes on or is stopped, and nothing else. It goes on while three things hold at once: the document is in the
-// foreground, the right pane shows the translation, and a page has no final page to come (reader.ts `glanceMay` joins them,
-// the one word this module is told: `run`, and of a page, `may`). What was drawn is no matter of that word: it stands until
-// its final page is. Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
+// The glance goes on or is stopped, and nothing else. It goes on while the document is in the foreground and the right pane
+// shows the translation (reader.ts `glanceMay`, the one word this module is told: `run`), and asks only of a page with no
+// final page to come (`may`). What was drawn is no matter of either: it stands until its final page does. Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
 // its way ends by itself, its answer kept (it is charged already), and what is drawn stands. Going on again, it starts from
 // the page the reader is at then: that page at once, any other in view once it has stayed there its time anew. It ends with
 // another target, or with the reader (`dispose`).

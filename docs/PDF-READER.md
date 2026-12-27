@@ -1602,9 +1602,10 @@ reader today: no host is built with it on.
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
   - *What to translate changed*: a glance laid by the choice before is never drawn again. The page is laid anew from the
     answers held, with no ask where a final page is to come; until then what stands stays where it stands.
-- **It goes on, or it is stopped, and nothing else.** It goes on while three things hold at once: the document is in the
-  foreground, the right pane shows the translation, and a page has no final page to come (above). `reader.ts` `glanceMay`
-  joins them into the one word the glance is told (`run`), and says it of a page (`may`). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
+- **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground and the right pane
+  shows the translation, a layer in or not: a glance whose settings changed is laid anew with no page left to ask of.
+  `reader.ts` `glanceMay` is the one word of it the glance is told (`run`), and says of a page whether it may be asked
+  (`may`, above). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
   ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
   server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
   the reader is at then.

@@ -679,7 +679,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     },
   )
 
-  it('is stopped once the layer is in, and not before, nothing of it taken off; and goes on where the layer is withdrawn and the paper prepared again', async () => {
+  it('may ask of no page once a layer is named, its head not read, and not before, nothing of it taken off nor stopped (a page is laid anew by other settings yet); and of each again where the layer is withdrawn and the paper prepared again', async () => {
     const r = await opened()
     drawn()
     await pass()
@@ -697,13 +697,13 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       }),
     )
     await pass()
-    expect([g?.on, g?.disposed, r.state().view.glance]).toEqual([false, 0, true])
+    expect([g?.on, g?.deps.may(1), g?.disposed, r.state().view.glance]).toEqual([true, false, 0, true])
     told?.tell(paperDoc({ rev: 3, prepare: prepareOf({ state: 'running' }), layer: null }))
     await pass()
-    expect([r.state().layer.s, g?.on, g?.disposed]).toEqual(['preparing', true, 0])
+    expect([r.state().layer.s, g?.on, g?.deps.may(1), g?.disposed]).toEqual(['preparing', true, true, 0])
   })
 
-  it('goes on for the pages alone that the layer in the reader’s hands has no part for, by its head once read: whatever the document says of a layer to come, and by the next head once that is read', async () => {
+  it('may ask of the pages alone that the layer in the reader’s hands has no part for, by its head once read: whatever the document says of a layer to come, and by the next head once that is read; it goes on with none left to ask of, for a change of what is translated', async () => {
     const r = await opened()
     drawn()
     await pass()
@@ -734,7 +734,8 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     told?.tell(readyDoc(4, true, true))
     await until(() => may()[1] === false)
     await pass()
-    expect([may(), g?.on, (g?.words.length ?? 0) > steps]).toEqual([[false, false], false, true])
+    // (told at each, so that what waited is judged anew)
+    expect([may(), g?.on, (g?.words.length ?? 0) > steps]).toEqual([[false, false], true, true])
     told?.tell(readyDoc(5, false, true))
     await until(() => may()[0] === true)
     await pass()
