@@ -24,6 +24,17 @@ export function drawing() {
         counted.reads++
         return get(...a)
       }
+      // (a letter's ink is the machine's fonts' word, and one with no font has none: every letter has some here, a blank none)
+      cx.measureText = (said) => {
+        const to = said.trim() ? 50 : 0
+        return {
+          width: 50,
+          actualBoundingBoxLeft: 0,
+          actualBoundingBoxRight: to,
+          actualBoundingBoxAscent: to,
+          actualBoundingBoxDescent: 0,
+        } as TextMetrics
+      }
       pixels.set(one, get)
       behind.set(c, one)
     }
