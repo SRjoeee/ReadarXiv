@@ -1395,8 +1395,23 @@ laid by the reader's own typesetter and drawn over the page: every laid block's 
 covers, their formulas cut from the page's drawing. The covers are one canvas under every translation (each block's own over the
 one before cut that one's last line): each line's ink down to the next line's, made wider only half way to the ink of a line
 beside it that stays arXiv's. A block whose cover would stand over such a line's letters stays arXiv's too, and so does one whose
-translation would stand over them. The crops of a page are laid each darkening the one under it, for
-each brings the white round its ink, and where two lines stand close one wiped the edge of the other's formula.
+translation would stand over them.
+
+**Its formulas are PDF.js's own pixels, cut by the final page's own code** (2026-12-27; `compose/paint.ts` `cropsFor`,
+`detailCropsFor`). The glance had cropped by code of its own, once: after a zoom its formulas stayed as coarse as they were cut. It
+hands `cropsFor` the canvas its slot shows, so that nothing is drawn for them; as the page is drawn at another scale (the stack's
+`area`) they are cut again from that; and where PDF.js's cap on a canvas leaves the page coarser than the screen, those in view, and a
+quarter of the view above and under it, are drawn anew at the screen's own pixels, in the scheduler's turn. No rule tells a page whose
+glance stands for a while from one it stands on for good, and none asks what a formula is painted with. The same formulas cut from a
+drawing of the final page's kind are the same bytes, in three engines. Drawing them as vectors was tried and left: 89 lines more than
+the crops before, and a list of all that a glyph may be painted with, to be kept by hand.
+
+- **The box is the final page's** (`read.ts` `inkOf`): from where the formula's first glyph begins to where the one after its last
+  would, never past half way to another's ink. It had been a tenth of the letters' size wider on every side, and a formula stood 1.6 pt from
+  the words beside it where the final page's stands 0.7 to 0.8 pt (the medians of 326): the words moved as the final page came.
+- **What is not text or a level bar stays where a formula stood** (a sign's slash drawn apart, a letter drawn as a shape, a small
+  picture), as before. Clearing the formula's box by the colours at its side was measured on 3,349 pages and left: cleaner on 22, and
+  worse on 81, for a rule, a fraction's bar or a coloured ground that meets that side is drawn on across the box.
 
 **What a cover shows is the page without its text** (2026-12-27; `glyphs.ts` `bareOf`). The page is painted once more from the list it
 was drawn from, without the text that was read and a formula's own bars, at two pixels a point whatever the screen, and the
@@ -1479,7 +1494,7 @@ the character PDF.js draws, in the font it draws it in (`measureText`); a glyph 
 in a space of its own that may be turned, so every box is set by the whole of its matrix (`boxOf`): by its diagonal alone a minus in a turned
 space had no height, and −20 was sent as 20.
 Against the pixels of 4.2 million glyphs of 652 papers: within 0.02 of the letter's size for 99.99 % in Chromium and Firefox. WebKit's box holds the
-glyph's place on the line besides, so a formula's box is never short there and a little wide. One box serves for
+glyph's place on the line besides, so a formula's ink is never short there. One box serves for
 everything that asked for a height by a list of letters before: which line a root or a large bracket is of, a formula's picture, whether
 another's letters stand in it, and the white. A line the page draws over a formula or under it (a bar, a root's, a fraction's) has no
 letter, and is ink all the same: the page's level lines are read off the same list. Over 1,457 pages 43 of 383

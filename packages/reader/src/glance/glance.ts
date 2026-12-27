@@ -513,7 +513,9 @@ async function layPage(
   const stay = inkBeside(lines, members.map(blockOf))
   // (what stands right by a formula: no edge of it is cut with the formula, paint.ts cropsOf)
   const beside = lines.flatMap(({ runs }) =>
-    runs.filter((r, i) => r.at.length && (runs[i - 1]?.math || runs[i + 1]?.math)).map((r): Ink => [n, ...r.ink, 0]),
+    runs
+      .filter((r, i) => !r.math && r.at.length && (runs[i - 1]?.math || runs[i + 1]?.math))
+      .map((r): Ink => [n, ...r.ink, 0]),
   )
   const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
   const now: Laid[] = []

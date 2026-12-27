@@ -973,7 +973,6 @@ export function createStack(o: StackOptions): Stack {
   /** slot s's cover as what the slot shows and its owner's word make it: the one place a cover comes, stands and goes
    *  (Stack.coverOf) */
   function cover(s: Slot) {
-    if (GLANCE) areaSoon()
     const d = s.shown
     const c = d?.content
     if (c && isView(c) && !c.own && s.inView) s.final = true
@@ -981,12 +980,14 @@ export function createStack(o: StackOptions): Stack {
     const px = base ? pixelsShown(d) : null
     const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
+    if (has) areaSoon()
     if (!has) {
       const ac = new AbortController()
       const el = px && make?.(px, viewportAt(s.n) as PageViewport, ac.signal)
       if (!el) return
       s.div.prepend(el)
       s.cover = { el, out: null, ac }
+      areaSoon()
     } else if (make) {
       has.out?.cancel()
       has.out = null
