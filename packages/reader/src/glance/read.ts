@@ -124,7 +124,7 @@ function linesOf(glyphs: Glyph[]): L[] {
   const runs = cut(glyphs, (b, g) => {
     const p = b[b.length - 1] as Glyph
     const gap = (g.x0 - p.x1) / p.size
-    const face = g.font === p.font && Math.abs(g.size - p.size) < 0.01
+    const face = g.font === p.font && g.math === p.math && Math.abs(g.size - p.size) < 0.01
     return face && !g.apart && Math.abs(g.base - p.base) < 0.25 * p.size && gap > -0.2 && gap <= 0.102
   }).map((b) => ({
     ...(b[0] as Glyph),

@@ -1439,9 +1439,13 @@ underline stays where its word was.
 Known: a Russian page is set small, its
 translation longer than its original (81 % of the original's size on the mean, by a stand-in of 1.2 times its length).
 
-**A letter is one the page paints in its fill, for a reader to see** (`glyphs.ts` `glyphsOf`): that is how a translation is painted. A text
-stroked alone, set aside to clip by, or wholly transparent (the text under a scan's picture) is not read, and stays where it is in the page painted
+**A letter is one the page paints, for a reader to see** (`glyphs.ts` `glyphsOf`). A text set aside to clip by, or wholly
+transparent (the text under a scan's picture) is not read, and stays where it is in the page painted
 without its text. Of 1,609 pages 8 have any; 17 have text filled and stroked, all in one colour, a face made bold, and it is read.
+A letter that is an outline alone is read too, and is a formula's whatever its face, in its outline's colour: no translation is set so, but it is
+cut from the page with what it stands in, and a line of nothing else stays arXiv's. Left unread, it was missing from the formula that was moved,
+and stood in the page painted without its text, under the translation (a paper whose hollow letters are its symbols: 25 of the 304 on its 11 pages, none
+since; the other 2,724 pages compared are read letter for letter as before).
 It has ink, and ink in the box of its figure: a figure cut from a larger one still holds all of that one's words, which no reader sees and
 which were translated over the text beside it (13 pages of 7 papers), and a figure whose words are drawn as lines may have letters
 that draw nothing over them, for a reader to select (one page). The box is the form's or the group's, and that of each it stands in.

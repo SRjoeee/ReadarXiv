@@ -9,7 +9,8 @@ import type { OptionalContentConfig } from '../stack/stack.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
  *  `ink`, the box of its ink; `apart`, whether the page sets a blank before it; its face's name, whether that is bold, and
- *  whether it is of mathematics (a face not in yet has no name, and may be) */
+ *  whether it is of mathematics (a face not in yet has no name, and may be; and a letter that is an outline alone, whatever its
+ *  face: no translation is set so, and what is cut from the page is) */
 export type Glyph = {
   s: string
   x0: number
@@ -81,6 +82,7 @@ const START = {
   mode: 0,
   alpha: 1,
   fill: '#000000',
+  stroke: '#000000',
   shown: [-Infinity, -Infinity, Infinity, Infinity] as Box,
 }
 
@@ -199,10 +201,10 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
 }
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints in its fill for a reader to see, as a
- *  translation is painted (modes 0 and 2, the second a face made bold by its own outline; not wholly transparent), and in the box
- *  of the form it is of (`within`): one stroked alone, set aside to clip by, drawn by nothing over a picture of it, or cut off
- *  with the rest of a figure is none, and stays in the page as it is. A turned, a
+ *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
+ *  2: filled, an outline, or both, a face made bold by its own outline; not wholly transparent), and in the box of the form it is
+ *  of (`within`): one set aside to clip by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none,
+ *  and stays in the page as it is. A turned, a
  *  mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
  *  always all a step shows, so that none is wiped from the page with another. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet) */
@@ -257,6 +259,12 @@ export function glyphsOf(
   const bar = (box: Box, i: number) => {
     if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
   }
+  let walked = 0
+  /** (a figure's lines have a colour each, and none moves text: they are none of the steps that are WALKED) */
+  const outlined = (colour: string) => {
+    s.stroke = colour
+    walked--
+  }
   const on: Record<number, Step> = {
     [ops.save]: save,
     [ops.restore]: restore,
@@ -292,6 +300,8 @@ export function glyphsOf(
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setFillTransparent]: () => (s.fill = ''),
+    [ops.setStrokeRGBColor]: ([hex]: [string]) => outlined(hex),
+    [ops.setStrokeTransparent]: () => outlined(''),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
@@ -304,7 +314,9 @@ export function glyphsOf(
       const text = by(s.at, s.text)
       const [a = 1, b = 0, c = 0, d = 1] = text
       const upright = s.size > 0 && !vertical && a * s.wide > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
-      const painted = faces && [0, 2].includes(s.mode) && s.alpha > 0 && s.fill && !shown.includes(false)
+      const outline = s.mode === 1
+      const fill = outline ? s.stroke : s.fill
+      const painted = faces && s.mode < 3 && s.alpha > 0 && fill && !shown.includes(false)
       // (a size below nothing turns the line about, but not the spacing of a face of pictures; and only such a face's own space
       // may begin off its corner)
       const turn = Math.sign(s.size)
@@ -333,8 +345,9 @@ export function glyphsOf(
               size: d * s.size * s.tall,
               ink: box,
               apart,
-              fill: s.fill,
+              fill,
               ...s.face,
+              math: outline || s.face.math,
             })
           }
           apart = !inked
@@ -348,7 +361,7 @@ export function glyphsOf(
   const { fnArray, argsArray } = list
   const wait: number[] = []
   const saves: number[] = []
-  let [held, saved, walked] = [0, 0, 0]
+  let [held, saved] = [0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
     if (op === ops.endMarkedContent) shown.pop()

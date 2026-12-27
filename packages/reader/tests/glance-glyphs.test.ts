@@ -4,12 +4,14 @@
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bareOf, glyphsOf } from '../src/glance/glyphs.ts'
+import { blocksOfPage } from '../src/glance/read.ts'
 import { pdf } from './export/pdf-build.ts'
 
 /** the fonts the glance's own canvas is set to, and what it tells of every character but a blank: ink from 0.05 left of where the letter
  *  begins to 0.45 right of it, from 0.2 under the baseline to 0.7 over it */
 const fonts = new Set<string>()
 const INK = {
+  width: 50,
   actualBoundingBoxLeft: 5,
   actualBoundingBoxRight: 45,
   actualBoundingBoxAscent: 70,
@@ -26,12 +28,13 @@ beforeAll(() => {
 /** a PDF of one page of these drawing commands: its face /F, a Type 3 face /T whose letter `a` is 600 of its thousand wide
  *  and whose two blanks, 200 wide, are drawn by nothing (one states a box, one a path of no points), nor is its `d`,
  *  a Type 3 face /U whose space has its y down, two whose `a` is a minus (/V, which turns the bar it is; /W, whose box has no
- *  height), and a form /X, `form` in a space of twice the page's size */
+ *  height), two faces as a paper has them (/R, its text's, and /M, its mathematics'), and a form /X, `form` in a space of twice
+ *  the page's size */
 const paper = (content: string, form = '', of = '/BBox [0 0 600 800]') =>
   pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R /V 14 0 R /W 16 0 R >> /XObject << /X 8 0 R >> /ExtGState << /None << /ca 0 >> /Half << /ca .5 >> >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R /V 14 0 R /W 16 0 R /R 18 0 R /M 19 0 R >> /XObject << /X 8 0 R >> /ExtGState << /None << /ca 0 >> /Half << /ca .5 >> >> >> >>',
     { dict: '', data: content },
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 100 /Widths [600 200 200 200] /Encoding << /Differences [97 /a /space /nbspace /d] >> /CharProcs << /a 7 0 R /space 9 0 R /nbspace 10 0 R /d 9 0 R >> /Resources << >> >>',
@@ -52,6 +55,10 @@ const paper = (content: string, form = '', of = '/BBox [0 0 600 800]') =>
     { dict: '', data: '700 0 0 0 700 700 d1 260 0 95 700 re f' },
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 700 0] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 97 /Widths [700] /Encoding << /Differences [97 /minus] >> /CharProcs << /minus 17 0 R >> /Resources << >> >>',
     { dict: '', data: '700 0 d0 0 260 700 95 re f' },
+    ...['CMR10', 'CMMI10'].map(
+      (name) =>
+        `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
+    ),
   ])
 
 /** a canvas's context that draws nothing */
@@ -187,12 +194,24 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(all.texts.size).toBe(4)
   })
 
-  it('are those painted in their fill for a reader to see, and no other: not one stroked alone, set aside to clip by, or wholly transparent; each such stays in the page painted without its text', async () => {
+  it('are those painted for a reader to see, and no other: not one set aside to clip by, or wholly transparent; each such stays in the page painted without its text', async () => {
     const said = async (as: string) => (await glyphs(`q ${as} BT /F 10 Tf 100 700 Td (a) Tj ET Q`)).length
     const modes = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map((mode) => said(`${mode} Tr`)))
     // (filled and stroked too, 2: a face made bold by its own outline)
-    expect(modes).toEqual([1, 0, 1, 0, 0, 0, 0, 0])
+    expect(modes).toEqual([1, 1, 1, 0, 0, 0, 0, 0])
     expect(await Promise.all(['/None gs', '/Half gs', '/None gs /Half gs'].map(said))).toEqual([0, 1, 1])
+  })
+
+  it('are a formula’s where they are outlines alone, whatever their face, in the colour of their outline', async () => {
+    const page = await pageOf('BT /F 10 Tf 100 700 Td 1 0 0 rg 0 0 1 RG (a) Tj 1 Tr (b) Tj 2 Tr (c) Tj ET')
+    await draw(page).promise
+    const all = glyphsOf(page, OPS, ALL)
+    if (typeof all === 'string') throw new Error(`no ${all}`)
+    expect(all.glyphs.map((g) => [g.s, g.math, g.fill])).toEqual([
+      ['a', false, '#ff0000'],
+      ['b', true, '#0000ff'],
+      ['c', false, '#ff0000'],
+    ])
   })
 
   it('are those of a form that stand in its box and in the box of the form it is in, a group or not: what a figure is cut from is in the file still, and nobody sees it', async () => {
@@ -284,16 +303,18 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
   })
 
   it('are read no further than 25,000 steps and glyphs, counted as they are read', async () => {
-    const words = `BT /F 10 Tf 100 700 Td ${'(aaaaaaaaaa) Tj '.repeat(3000)}ET`
-    const n = (await glyphs(words)).length
+    const words = (colour = '') => `BT /F 10 Tf 100 700 Td ${`${colour}(aaaaaaaaaa) Tj `.repeat(3000)}ET`
+    const n = (await glyphs(words())).length
     expect(n).toBeGreaterThan(22_000)
     expect(n).toBeLessThan(25_000)
+    // (the colour of an outline is no such step: a figure of many lines is read as far as one of none)
+    expect(await glyphs(words('1 0 0 RG '))).toHaveLength(n)
   })
 })
 
 describe('a page painted again without its text', () => {
-  /** the page drawn by `annotationMode`, then painted without the text that was read: the letters painted then, and the lists
-   *  asked of the worker for each of the two */
+  /** the page drawn by `annotationMode`, then painted without the text that was read: the page, the letters painted then (their
+   *  outlines too), and the lists asked of the worker for each of the two */
   const again = async (content: string, annotationMode: number) => {
     const page = await pageOf(content)
     const asked = vi.spyOn(page._transport.messageHandler, 'sendWithStream')
@@ -311,14 +332,14 @@ describe('a page painted again without its text', () => {
     const context = blank() as unknown as Record<string, unknown>
     const canvas = Object.assign(document.createElement('canvas'), { getContext: () => context })
     context.canvas = canvas
-    context.fillText = (s: string) => painted.push(s)
+    context.fillText = context.strokeText = (s: string) => painted.push(s)
     const made = vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas)
     const used: number[] = []
     await bareOf(page, all.texts, new AbortController().signal, (c) => used.push(c.width))
     made.mockRestore()
     // (given once, whole, and emptied then)
     expect([used, canvas.width]).toEqual([[1200], 0])
-    return { painted: painted.join(''), first, after: lists() - first }
+    return { page, painted: painted.join(''), first, after: lists() - first }
   }
 
   it.each([
@@ -326,7 +347,7 @@ describe('a page painted again without its text', () => {
     ['the right pane’s own, its links with it', 1],
     ['the right pane’s own', 0],
   ])('asks no list of the worker, by whichever drawing brought the one there is: %s', async (_, mode) => {
-    expect(await again('BT /F 10 Tf 100 700 Td (ab) Tj ET', mode)).toEqual({ painted: '', first: 1, after: 0 })
+    expect(await again('BT /F 10 Tf 100 700 Td (ab) Tj ET', mode)).toMatchObject({ painted: '', first: 1, after: 0 })
   })
 
   it.each([
@@ -335,5 +356,45 @@ describe('a page painted again without its text', () => {
   ])('keeps the text that was not read: %s', async (_, unread) => {
     const { painted } = await again(`BT /F 10 Tf 100 700 Td (ab) Tj ${unread} ET`, 0)
     expect(painted).toBe('cd')
+  })
+
+  /** a letter set as an outline, as a paper's own macro sets one (TeX's `\pdfliteral`s about a box: its text ended before it and
+   *  begun after it, the space moved there and back), then text that goes on at `then` */
+  const outline = (face: string, x: number, then: number) =>
+    `ET 1 0 0 1 ${x} 700 cm 1 Tr 0.3 w 1 0 0 1 ${-x} -700 cm BT /${face} 10 Tf ${x} 700 Td (a) Tj ET ` +
+    `1 0 0 1 ${x + 5} 700 cm 0 Tr 0 w 1 0 0 1 ${-x - 5} -700 cm BT /${face} 10 Tf ${then} 700 Td`
+
+  it('has no letter left of a line whose formula has one set as an outline: that one is the formula’s, cut from the page with it', async () => {
+    // (a line of words; `w`, a formula; the outlined `a` before `= w`, the formula it begins)
+    const { page, painted } = await again(
+      `BT /R 10 Tf 72 700 Td [(A root of the)-333] TJ /M 10 Tf (w) Tj /R 10 Tf [-333 (kind is a)] TJ ${outline('M', 190, 198)} [(=)-318(w)] TJ /R 10 Tf [-333 (and so are the others)] TJ ET`,
+      0,
+    )
+    expect(painted).toBe('')
+    const { blocks } = blocksOfPage(page, OPS, ALL)
+    expect(blocks).toHaveLength(1)
+    const [{ els, unit }] = blocks as [Extract<(typeof blocks)[number], { unit: unknown }>]
+    expect(unit.content.map((c) => ('src' in c ? [c.src] : 's' in c ? c.s : ''))).toEqual([
+      'A root of the ',
+      ['w'],
+      ' kind is a ',
+      ['a = w'],
+      ' and so are the others',
+    ])
+    const [, x0, y0, x1, y1] = els[1]?.[1].ink[0] ?? []
+    expect([x0, y0]).toEqual([expect.closeTo(189.5 - 1.2, 1), expect.closeTo(698 - 1.2, 1)])
+    expect([x1, y1]).toEqual([expect.closeTo(210.7 + 1.2, 1), expect.closeTo(707 + 1.2, 1)])
+  })
+
+  it('has none left where the outline is a sign in a line’s own face, a formula of its own; a line of outlines alone is not read, and stays', async () => {
+    const { page } = await again(
+      `BT /R 10 Tf 72 700 Td (It fell to a) Tj ${outline('R', 128, 133)} (20 degrees at midnight) Tj ET BT /R 14 Tf 1 Tr 72 600 Td (A heading of outlines) Tj ET`,
+      0,
+    )
+    const { blocks, lines } = blocksOfPage(page, OPS, ALL)
+    expect(lines).toHaveLength(2)
+    expect(blocks.map((b) => ('unit' in b ? b.unit.content.filter((c) => c.t === 'el') : []))).toEqual([
+      [expect.objectContaining({ src: 'a20' })],
+    ])
   })
 })

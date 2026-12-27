@@ -93,7 +93,7 @@ const face = (d: Dice, at: number) => {
 /** a sheet no line of the page runs off (PDF.js paints no picture off it) */
 const SHEET = [-4000, -2000, 4000, 2000]
 
-/** what a reader has of a step that shows text: null for one that is not upright in the page's fill; else whether it is slanted,
+/** what a reader has of a step that shows text: null for one that is not upright in a colour of the page's; else whether it is slanted,
  *  and what the page puts between two letters */
 type Read = { slanted: boolean; gap: number } | null
 /** a page of text at random, and of each step that shows some what a reader has */
@@ -104,10 +104,29 @@ function page(d: Dice) {
   let content = ''
   for (let block = 0; block < 12; block++) {
     // (the state at the block's begin, and what of it is changed between two of its texts)
-    const is = { font: 'F', size: 10, tc: 0, tw: 0, tz: 100, ts: 0, tr: 0, gs: 'Full', fill: 'black', wide: 1 }
+    const is = {
+      font: 'F',
+      size: 10,
+      tc: 0,
+      tw: 0,
+      tz: 100,
+      ts: 0,
+      tr: 0,
+      gs: 'Full',
+      fill: 'black',
+      line: 'black',
+      wide: 1,
+    }
     const put = (name: 'tc' | 'tw' | 'tz' | 'ts' | 'tr', as: string, v: number) => {
       is[name] = v
       return `${v} ${as}`
+    }
+    // (a pattern named before the page has a colour: PDF.js fills with nothing from there to the page's first)
+    const colour = (of: 'fill' | 'line', [none, set]: [string, string]) => {
+      const nothing = d.once(3)
+      if (!nothing) is[of] = 'set'
+      else if (is[of] === 'black') is[of] = 'none'
+      return nothing ? none : set
     }
     const set = {
       font: () => {
@@ -124,13 +143,8 @@ function page(d: Dice) {
         is.gs = d.once(4) ? 'None' : 'Full'
         return `/${is.gs} gs`
       },
-      // (a pattern named before the page has a colour: PDF.js fills with nothing from there to the page's first)
-      fill: () => {
-        const none = d.once(3)
-        if (!none) is.fill = 'set'
-        else if (is.fill === 'black') is.fill = 'none'
-        return none ? '/None scn' : '0 g'
-      },
+      fill: () => colour('fill', ['/None scn', '0 g']),
+      line: () => colour('line', ['/None SCN', '0 G']),
     }
     const at = () => `${d.from(150, 400)} ${d.from(200, 600)}`
     let upright = true
@@ -155,7 +169,8 @@ function page(d: Dice) {
       if (d.once(6)) content += `${begin()} `
       if (d.once(6)) content += `${d.from(-20, 20)} ${d.from(-20, 20)} ${d.one(['Td', 'TD'])} `
       const said = () => {
-        const s = Array.from({ length: 1 + Math.floor(d.from(0, 5)) }, () => d.one(LETTERS))
+        // (a letter with ink at its end: where the pen stands after the step is where that one ends)
+        const s = [...Array.from({ length: Math.floor(d.from(0, 5)) }, () => d.one(LETTERS)), d.one(['a', 'b'])]
         return is.font === 'V' ? `<${s.map((c) => `00${c.charCodeAt(0).toString(16)}`).join('')}>` : `(${s.join('')})`
       }
       content += `[${said()} ${d.from(-400, 400)} ${said()}] TJ\n`
@@ -165,9 +180,9 @@ function page(d: Dice) {
           wide > 0 &&
           is.size > 0 &&
           is.font !== 'V' &&
-          [0, 2].includes(is.tr) &&
+          is.tr < 3 &&
           is.gs === 'Full' &&
-          is.fill !== 'none' &&
+          is[is.tr === 1 ? 'line' : 'fill'] !== 'none' &&
           !hidden
           ? { slanted, gap: is.tc * wide }
           : null,
@@ -206,7 +221,8 @@ type Ink = { box: Box; m: DOMMatrix }
 
 type Said = { unicode: string; isInFont: boolean; operatorListId?: string } | number
 
-/** the page drawn by PDF.js: by each step that shows text, the ink of each letter it painted, and the space it painted it in */
+/** the page drawn by PDF.js: by each step that shows text, the ink of each letter it painted, the space it painted it in, and
+ *  where its pen stood after the step */
 async function drawnBy(seed: number) {
   const { file, read } = page(dice(seed))
   const task = getDocument({ data: file, verbosity: 0, disableFontFace: false, CanvasFactory: Smooth })
@@ -214,7 +230,9 @@ async function drawnBy(seed: number) {
   const sheet = await doc.getPage(1)
   const viewport: PageViewport = sheet.getViewport({ scale: SCALE })
   const steps = new Map<number, Ink[]>()
+  const pens = new Map<number, Box>()
   let step = 0
+  let filled = ''
   const draw = async () => {
     steps.clear()
     const canvas = createCanvas(viewport.width, viewport.height)
@@ -226,6 +244,7 @@ async function drawnBy(seed: number) {
     }
     cx.measureText = (char) => told(char, sizeOf(cx.font)) as TextMetrics
     cx.fillText = (char, x, y) => {
+      filled = char
       const m = cx.measureText(char)
       if (!char.trim()) return
       const last = steps.get(step)?.at(-1)
@@ -239,13 +258,25 @@ async function drawnBy(seed: number) {
       const over = range(cx.getTransform(), box)
       last.box = last.box.map((v, i) => (i < 2 ? Math.min : Math.max)(v, over[i] as number)) as Box
     }
+    // (a letter's outline over its fill is no other letter)
+    cx.strokeText = (char, x, y) => {
+      if (filled !== char) cx.fillText(char, x, y)
+      filled = ''
+    }
     cx.fill = ((path: { getBounds(): Box }) => put(path.getBounds())) as never
     await sheet.render({
       canvas: null,
       canvasContext: cx,
       viewport,
       operationsFilter: (i: number) => {
+        const [{ gfx }] = [...[...sheet._intentStates.values()][0].renderTasks]
+        const { textMatrix, x, y, textRise } = gfx.current
+        cx.save()
+        if (textMatrix) cx.transform(...(textMatrix as [number, number, number, number, number, number]))
+        pens.set(step, range(cx.getTransform(), [x, y + textRise, x, y + textRise]))
+        cx.restore()
         step = i
+        filled = ''
         return true
       },
     }).promise
@@ -271,7 +302,7 @@ async function drawnBy(seed: number) {
   const ours = glyphsOf(sheet, OPS, await doc.getOptionalContentConfig())
   if (typeof ours === 'string') throw new Error(`no ${ours}`)
   // (each letter with where it begins, its picture's own space undone, but one drawn in another's place, which is moved for it;
-  // and whether the page shows the next right after it)
+  // whether the page shows the next right after it; and where the pen stood after it, the last of its step)
   const theirs = shows.flatMap((i, k) => {
     const { isType3Font, remeasure, fontMatrix } = faceAt(i)
     const own = isType3Font ? new DOMMatrix(fontMatrix).invertSelf() : new DOMMatrix()
@@ -282,9 +313,11 @@ async function drawnBy(seed: number) {
     const inks = steps.get(i) ?? []
     if (inks.length && inks.length !== painted.length) throw new Error(`step ${i}: ${inks.length} of ${painted.length}`)
     return inks.map(({ box, m }, j) => ({
+      s: (said[painted[j] as number] as Exclude<Said, number>).unicode,
       box,
       start: remeasure ? null : range(m, [own.e, own.f, own.e, own.f]),
       next: painted[j + 1] === (painted[j] as number) + 1,
+      pen: painted[j] === said.length - 1 ? pens.get(i) : undefined,
       step: i,
       ...(read[k] ?? { slanted: false, gap: Number.NaN }),
     }))
@@ -300,7 +333,7 @@ async function drawnBy(seed: number) {
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1)
 
 describe('a page’s letters are where PDF.js draws them', () => {
-  it('on pages at random: each letter that is read is one it painted, its ink and its beginning where it put them, and the next as far on; of a step, all it painted or none, and none only where they are turned, mirrored, set down the page, or not in the page’s fill', async () => {
+  it('on pages at random: each letter that is read is one it painted, its ink and its beginning where it put them, and the next as far on; of a step, all it painted or none, and none only where they are turned, mirrored, set down the page, or in no colour', async () => {
     const wrong: string[] = []
     let letters = 0
     for (const seed of SEEDS) {
@@ -308,17 +341,21 @@ describe('a page’s letters are where PDF.js draws them', () => {
       if (String([...ours.texts]) !== String(steps)) wrong.push(`${seed}: other steps read`)
       if (ours.glyphs.length !== theirs.length) wrong.push(`${seed}: ${ours.glyphs.length} read of ${theirs.length}`)
       letters += theirs.length
-      theirs.forEach(({ box, start, next, step, slanted, gap }, k) => {
+      theirs.forEach(({ s, box, start, next, pen, step, slanted, gap }, k) => {
         const g = ours.glyphs[k]
         if (!g) return
+        // (what is no number is off too)
         const say = (what: string, off: number) =>
-          off > 0.02 && wrong.push(`${seed}: step ${step}, ${g.s}: ${what} ${off.toFixed(2)} off`)
+          off <= 0.02 || wrong.push(`${seed}: step ${step}, ${g.s}: ${what} ${off.toFixed(2)} off`)
+        if (g.s !== s) wrong.push(`${seed}: step ${step}: ${g.s} for ${s}`)
+        if (![g.x0, g.x1, g.base, g.size, ...g.ink].every(Number.isFinite))
+          wrong.push(`${seed}: step ${step}: no number`)
         // (over by what a slant adds to the box of a box; never short)
         const over = box.map((v, j) => (j < 2 ? 1 : -1) * (v - (g.ink[j] as number)))
         say('ink', Math.max(...over.map((v) => (slanted ? -v : Math.abs(v)))))
         if (start) say('begins', Math.hypot(start[0] - g.x0, start[1] - g.base))
-        const after = theirs[k + 1]?.start
-        if (next && after) say('ends', Math.abs(after[0] - gap - g.x1))
+        const after = next ? theirs[k + 1]?.start : pen
+        if (after) say('ends', Math.abs(after[0] - gap - g.x1))
       })
     }
     expect(wrong.slice(0, 12)).toEqual([])
