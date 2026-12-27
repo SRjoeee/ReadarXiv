@@ -584,11 +584,14 @@ function draw(
     const area = { left: to[0] / dpr, top: to[1] / dpr, width: px[0] / dpr, height: px[1] / dpr, px }
     const draw = () => detailCropsFor(page, pageOf, vp, null, area, signal)
     const next = await d.stack.turn(n, d.stack.showing(n) ?? '', signal, draw).catch(() => null)
-    if (next && sharp !== to) return dropCanvas(next)
-    if (!next) return
+    // (another asked for meanwhile, or the formulas cut anew; or none drawn: asked for again as the page is next looked at)
+    if (sharp !== to) return next ? dropCanvas(next) : undefined
+    if (!next) sharp = null
+    if (!next || !base) return
     base.style.clipPath = holeOf(area, vp)
     if (detail) dropCanvas(detail)
-    el.append((detail = next))
+    detail = next
+    el.append(next)
   })
   signal.addEventListener('abort', off)
   // (in the task it is drawn in; a page that cannot have its formulas stays arXiv's)

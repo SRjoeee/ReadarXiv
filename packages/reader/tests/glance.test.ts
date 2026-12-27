@@ -808,6 +808,24 @@ describe('a page’s glance, its slot’s cover', () => {
       expect([fine().width, sees.at(fine(), 60, 40)]).toEqual([120, GREEN])
     })
 
+    it('are asked for at the screen’s own pixels again where they could not be drawn so', async () => {
+      const { p, el } = await moved()
+      p.stack.viewport = () => viewportAt(4) as never
+      const [pixels, turn] = [drawnAt(2), p.stack.turn]
+      p.stack.turn = async () => null
+      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      await settled()
+      expect([crops(el).width, crops(el).style.clipPath, el.querySelector('.axt-crops-detail')]).toEqual([
+        1224,
+        '',
+        null,
+      ])
+      p.stack.turn = turn
+      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      await settled()
+      expect(el.querySelectorAll('.axt-crops-detail')).toHaveLength(1)
+    })
+
     it('are cut no more once the page is gone', async () => {
       const { p } = await moved()
       expect(p.heard.some(([t]) => t === 'area')).toBe(true)
