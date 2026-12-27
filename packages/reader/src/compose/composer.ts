@@ -67,7 +67,7 @@ import {
   dropCanvas,
   holeOf,
   regionAnew,
-  type Rounding,
+  roundOf,
   svgOf,
   turned,
   uprightOf,
@@ -75,18 +75,11 @@ import {
 import { canvasMeasure, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
 import { ATTRIBUTE, decidedFor, decideOnce, renderingOf } from './text-rendering.ts'
 
-/** a page view's box rounding as PDF.js set it on the page box it drew (--scale-round-x, -y; where it set none, its sheet's
- *  1 px): the crops' canvas is floored to it, as that box is (paint.ts cropGrid) */
-function roundingOf(at: SlotAt): Rounding {
-  const st = at.view.div?.style
-  const px = (v: string | undefined) => Number.parseFloat(v ?? '') || 1
-  return { x: px(st?.getPropertyValue('--scale-round-x')), y: px(st?.getPropertyValue('--scale-round-y')) }
-}
 /** the device pixels a CSS px of a slot's page view (its output scale) */
 const outputScaleOf = (at: SlotAt) =>
   (at.view as unknown as { outputScale?: { sx: number; sy: number } }).outputScale ?? { sx: 1, sy: 1 }
 /** the crops' grid of a slot's page view as it stands: its device pixels, its rounding */
-const cropGridOf = (at: SlotAt) => cropGrid(at.viewport, outputScaleOf(at), roundingOf(at))
+const cropGridOf = (at: SlotAt) => cropGrid(at.viewport, outputScaleOf(at), roundOf(at.view.div))
 /** the most device pixels one canvas of page view `view` may hold: PDF.js's cap its canvases are drawn under (its
  *  maxCanvasPixels within capCanvasAreaFactor of the screen, OutputScale.capPixels); none known, no bound */
 function capOf(kit: Kit, view: Drawn['view']): number {
@@ -584,7 +577,15 @@ export function createComposer(o: ComposerOptions): Composer {
     const pdfPage = await doc.getPage(n)
     const out = outputScaleOf(at)
     // (each crop cut from its own page: this one, or another of a member laid across a page break)
-    const crops = await cropsFor(page, (k) => doc.getPage(k), at.viewport, g.crops, out, at.signal, roundingOf(at))
+    const crops = await cropsFor(
+      page,
+      (k) => doc.getPage(k),
+      at.viewport,
+      g.crops,
+      out,
+      at.signal,
+      roundOf(at.view.div),
+    )
     if (crops) el.append(crops)
     const tCrops = performance.now()
     const text = texts.get(n) ?? textContentOf(pdfPage)
@@ -605,7 +606,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const was = el.querySelector<HTMLCanvasElement>(':scope > canvas.axt-crops')
     if (!was) return
     const out = outputScaleOf(at)
-    const round = roundingOf(at)
+    const round = roundOf(at.view.div)
     if (was.width === cropGridOf(at).px[0]) return
     const next = await cropsFor(page, (k) => doc.getPage(k), at.viewport, g.crops, out, at.signal, round)
     if (!next || at.signal.aborted || was.parentNode !== el) return

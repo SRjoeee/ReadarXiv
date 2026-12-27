@@ -366,8 +366,9 @@ function kept(at: L, t: string, c: Ctx): boolean {
 }
 
 /** the ink of a formula of line l, its runs from one to another, and of the page's `bars` over them and under them, nearest
- *  first: one box, a hair wider where there is room. None where another's ink stands in it: they are set over one another,
- *  and no box is the formula's alone */
+ *  first: one box, as wide as the room the final page gives it (El.ink: from where a glyph begins to where the next would),
+ *  but never past half way to another's ink; it is cut by it, and so its measure's own error higher (glyphs.ts inkOf). None
+ *  where another's ink stands in it: they are set over one another, and no box is the formula's alone */
 function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: Box[]): Ink | undefined {
   const own = l.runs.slice(from, to + 1).filter(inked)
   const letters = round(own.map((r) => r.ink))
@@ -382,7 +383,10 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: B
     .flatMap((m) => m.runs.filter((r) => inked(r) && !own.includes(r)).flatMap((r) => r.at.map((g) => g.ink)))
   const most = 0.015 * l.size
   if (others.some((o) => Math.max(...between(box, o)) < -most)) return undefined
-  return [page, ...widened(box, others, near), l.base]
+  const free = widened(box, others, near)
+  const [x0, y0, x1, y1] = round([box, ...own.flatMap((r) => r.at).map((g): Box => [g.x0, box[1], g.x1, box[3]])])
+  const top = Math.min(free[3], y1 + 0.02 * l.size)
+  return [page, Math.max(free[0], x0), Math.max(free[1], y0 - 0.02 * l.size), Math.min(free[2], x1), top, l.base]
 }
 
 /** a text's citations by name and year, both in brackets or the year alone, after its name: a bibliography has none */
@@ -429,7 +433,7 @@ function listed(blocks: Block[]): boolean[] {
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
  *  heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of the page's list it is
- *  painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
+ *  painted again without (glyphs.ts `bareOf`), its words */
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
@@ -487,11 +491,8 @@ export function blocksOfPage(
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
-        const ink = inkOf(n, l, i, last, lines, [...drawn.bars.values()])
+        const ink = inkOf(n, l, i, last, lines, drawn.bars)
         boxed &&= ink !== undefined
-        // (its bars go with it)
-        for (const [k, b] of drawn.bars)
-          if (ink && b[0] >= ink[1] && b[1] >= ink[2] && b[2] <= ink[3] && b[3] <= ink[4]) drawn.texts.add(k)
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
         els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])

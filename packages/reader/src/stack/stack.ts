@@ -227,6 +227,9 @@ export interface StackEvents {
    *  observer has its own (a slot drawn while it was near and scrolled into the view has no other event: nothing of it is
    *  drawn then) */
   view: { n: number; on: boolean }
+  /** what is in view of slot n, which has a cover, told anew as the stack reads it (a scroll, a zoom at rest, a drawing of it):
+   *  its box in the page view's viewport, and the canvas of the original the slot shows, null while that is drawn */
+  area: { n: number; seen: readonly [number, number, number, number]; pixels: HTMLCanvasElement | null }
   /** every page's own size is known */
   sized: { pages: number }
   /** a content swapped in */
@@ -964,19 +967,23 @@ export function createStack(o: StackOptions): Stack {
     if (!d.view) drawnNow(s, d)
     else ask(s, d)
   }
+  /** the canvas of an original's page drawing d shows, once drawn */
+  const pixelsShown = (d: Drawing | null) =>
+    (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) as HTMLCanvasElement | null
   /** slot s's cover as what the slot shows and its owner's word make it: the one place a cover comes, stands and goes
    *  (Stack.coverOf) */
   function cover(s: Slot) {
+    areaSoon()
     const d = s.shown
     const c = d?.content
     if (c && isView(c) && !c.own && s.inView) s.final = true
     const base = !!c && (c.kind === 'left' || (isView(c) && c.own && !c.last))
-    const px = base ? (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) : null
+    const px = base ? pixelsShown(d) : null
     const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (!has) {
       const ac = new AbortController()
-      const el = px && make?.(px as HTMLCanvasElement, viewportAt(s.n) as PageViewport, ac.signal)
+      const el = px && make?.(px, viewportAt(s.n) as PageViewport, ac.signal)
       if (!el) return
       s.div.prepend(el)
       s.cover = { el, out: null, ac }
@@ -1254,13 +1261,15 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !pv || !s.inView) continue
+        if (!d || !(pv || s.cover) || !s.inView) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
           minY = Math.max(0, view.top - r.top) / k
         const maxX = (Math.min(view.right, r.right) - r.left) / k,
           maxY = (Math.min(view.bottom, r.bottom) - r.top) / k
+        if (GLANCE && s.cover) tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
+        if (!pv) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))
         // (no detail canvas now, the page in view whole or under the cap: the crops cut for one go with it)

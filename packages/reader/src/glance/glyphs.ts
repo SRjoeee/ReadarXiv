@@ -163,27 +163,30 @@ function drawnList(page: PDFPageProxy): (List & { flags: number }) | undefined {
 export const onto = (vp: PageViewport, [x0, y0, x1, y1]: Box) =>
   [...vp.convertToViewportPoint(x0, y1), ...vp.convertToViewportPoint(x1, y0)] as Box
 
+/** a page that is drawn, drawn once more as `how` says, from the list it was drawn from: asked for by the flags of the key that
+ *  is held by (64 no annotation, 16 their forms apart), for by others the worker makes a list of its own, its pictures decoded
+ *  again. It throws where the list is gone */
+export function redrawn(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]) {
+  const list = drawnList(page)
+  if (!list) throw new Error('glance: list gone')
+  return page.render({ ...how, annotationMode: list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1 })
+}
 /** the pixels a point of a page painted without its text, whatever the screen's */
 export const BARE_SCALE = 2
 /** a page that is drawn, painted once more without the steps `gone` of its list (glyphsOf): its lines, its pictures and its
- *  colours, given to `use` once they are, and emptied after it, whatever came of them. It asks for the list by the flags of the
- *  key it is held by (64 no annotation, 16 their forms apart): by others the worker makes a list of its own, its pictures
- *  decoded again. Nothing of it is read back. It throws where the page could not be painted: its list gone, or the painting
- *  given up (`signal`) */
+ *  colours, given to `use` once they are, and emptied after it, whatever came of them. Nothing of it is read back. It throws
+ *  where the page could not be painted: its list gone, or the painting given up (`signal`) */
 export async function bareOf(
   page: PDFPageProxy,
   gone: ReadonlySet<number>,
   signal: AbortSignal,
   use: (page: HTMLCanvasElement) => void,
 ): Promise<void> {
-  const list = drawnList(page)
-  if (!list) throw new Error('glance: list gone')
   const viewport = page.getViewport({ scale: BARE_SCALE })
   const canvas = document.createElement('canvas')
   canvas.width = viewport.width
   canvas.height = viewport.height
-  const annotationMode = list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1
-  const task = page.render({ canvas, viewport, annotationMode, operationsFilter: (i) => !gone.has(i) })
+  const task = redrawn(page, { canvas, viewport, operationsFilter: (i) => !gone.has(i) })
   signal.addEventListener('abort', () => task.cancel())
   try {
     await task.promise
@@ -200,8 +203,8 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
   return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
 }
 
-/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
+/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`);
+ *  `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
  *  2: filled, an outline, or both, a face made bold by its own outline; not wholly transparent), and in the box of the form it is
  *  of (`within`): one set aside to clip by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none,
  *  and stays in the page as it is. A turned, a
@@ -212,12 +215,12 @@ export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
-): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
+): { glyphs: Glyph[]; bars: Box[]; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
-  const bars = new Map<number, Box>()
+  const bars: Box[] = []
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
@@ -256,8 +259,8 @@ export function glyphsOf(
     const [left, low, right, high] = s.shown
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
-  const bar = (box: Box, i: number) => {
-    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
+  const bar = (box: Box) => {
+    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.push(boxOf(s.at, box))
   }
   const on: Record<number, Step> = {
     [ops.save]: save,
@@ -274,9 +277,9 @@ export function glyphsOf(
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
-    [ops.constructPath]: ([, , box]: [number, unknown, Box], i) => bar(box, i),
+    [ops.constructPath]: ([, , box]: [number, unknown, Box]) => bar(box),
     // (a rule of dvips's: a picture of one dot, stretched)
-    [ops.paintSolidColorImageMask]: (_, i) => bar([0, 0, 1, 1], i),
+    [ops.paintSolidColorImageMask]: () => bar([0, 0, 1, 1]),
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),

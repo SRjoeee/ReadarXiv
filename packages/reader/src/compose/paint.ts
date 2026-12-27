@@ -349,6 +349,12 @@ export function cropsOf(
 /** a page view's box rounding, CSS px (PDF.js's --scale-round-x and -y on its page box: the denominator of its output scale's
  *  fraction, 1 at an integral pixel ratio) */
 export type Rounding = { x: number; y: number }
+/** the rounding PDF.js set on the page box it drew (where it set none, its sheet's 1 px): the crops' canvas is floored to it, as
+ *  that box is (cropGrid) */
+export function roundOf(box: HTMLElement | null | undefined): Rounding {
+  const px = (side: string) => Number.parseFloat(box?.style.getPropertyValue(`--scale-round-${side}`) ?? '') || 1
+  return { x: px('x'), y: px('y') }
+}
 
 /**
  * The crops' canvas on the page view's own pixel grid: the page view's viewport (its turn and all) floored to its rounding, as
@@ -375,7 +381,7 @@ export function cropGrid(
 async function cropRender(
   pdfPage: PDFPageProxy,
   vp: PageViewport,
-  crops: Promise<OptionalContentConfig>,
+  crops: Promise<OptionalContentConfig> | null,
   scale: { sx: number; sy: number },
   px: [number, number],
   signal?: AbortSignal,
@@ -421,16 +427,18 @@ async function cropRender(
  * device pixels per CSS px (the page view's output scale). `vp`: the page view's own viewport, a turned page's turned: the
  * crops are ink of the page's own, drawn where the page view draws that ink, so they are made in its frame and never turned by
  * CSS (the SVG's text is made upright and turned: B-408); another page's is its own viewport at the same scale and turn, so
- * that its ink stands in this page's frame as this page's own does
+ * that its ink stands in this page's frame as this page's own does. `drawn`: this page as it stands drawn on that grid already
+ * (a glance's: arXiv's own, in its slot), cut from as it is, nothing rendered; `crops` null: the document's own configuration
  */
 export async function cropsFor(
   page: Page,
   pageOf: (n: number) => Promise<PDFPageProxy>,
   vp: PageViewport,
-  crops: Promise<OptionalContentConfig>,
+  crops: Promise<OptionalContentConfig> | null,
   scale: { sx: number; sy: number },
   signal?: AbortSignal,
   round: Rounding = { x: 1, y: 1 },
+  drawn?: HTMLCanvasElement,
 ): Promise<HTMLCanvasElement | null> {
   // (a device pixel of the crop render, PDF units across and up: the page view's scale at its output scale, a quarter turn's
   // across its height)
@@ -485,7 +493,7 @@ export async function cropsFor(
     const pdfPage = await pageOf(from)
     const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: turnOf(vp) })
     const px = from === page.page ? ([w, h] as [number, number]) : cropGrid(v, scale, round).px
-    const source = signal?.aborted ? null : await cropRender(pdfPage, v, crops, scale, px, signal)
+    const source = signal?.aborted ? null : (drawn ?? (await cropRender(pdfPage, v, crops, scale, px, signal)))
     if (!source) {
       out.width = 0
       out.height = 0
@@ -507,6 +515,7 @@ export async function cropsFor(
       ctx.drawImage(source, sx, sy, sw, sh, dx, dy, dw, dh)
       if (c.clip) ctx.restore()
     }
+    if (source === drawn) break
     source.width = 0
     source.height = 0
   }
@@ -529,7 +538,7 @@ export async function detailCropsFor(
   page: Page,
   pageOf: (n: number) => Promise<PDFPageProxy>,
   vp: PageViewport,
-  crops: Promise<OptionalContentConfig>,
+  crops: Promise<OptionalContentConfig> | null,
   area: DetailArea,
   signal?: AbortSignal,
   told?: { srcPx: number },

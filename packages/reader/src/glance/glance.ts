@@ -76,13 +76,13 @@
 import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
-import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
-import { svgOf } from '../compose/paint.ts'
+import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
+import { cropGrid, cropsFor, detailCropsFor, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
-import { BARE_SCALE, type Box, bareOf, onto } from './glyphs.ts'
+import { BARE_SCALE, type Box, bareOf, onto, redrawn } from './glyphs.ts'
 import { between, type Block, blocksOfPage, type L, legible, partOf, widened } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
@@ -511,18 +511,28 @@ async function layPage(
   if (!members.length) return null
   const blockOf = (m: Laid) => blocks[m.ord] as Block
   const stay = inkBeside(lines, members.map(blockOf))
+  // (what stands right by a formula: no edge of it is cut with the formula, paint.ts cropsOf)
+  const beside = lines.flatMap(({ runs }) =>
+    runs.filter((r, i) => r.at.length && (runs[i - 1]?.math || runs[i + 1]?.math)).map((r): Ink => [n, ...r.ink, 0]),
+  )
   const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
   const now: Laid[] = []
   const late: Laid[] = []
   for (const m of members) (legible(part.flows[m.ord]?.[0]?.style.fill) ? now : late).push(m)
-  return { page: { ...page, members }, now: layer(now), late: layer(late), original, gone }
+  return { page: { ...page, members, inks: beside }, now: layer(now), late: layer(late), original, gone }
 }
 
 /** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
  *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
- *  stands on, but one in a colour white does not show, whose original stands until then. Where that could not be painted, the
+ *  stands on, but one in a colour white does not show, whose original stands until then. What was cut with a formula goes with
+ *  it: that ground is cleared of the box it was cut by, whatever is painted there (a stroke through a sign, a letter drawn as a
+ *  shape), by the colours at the box's left. Where that could not be painted, the
  *  covers stay white and those originals stay. That page is this drawing's own, given up with it (`signal`). `hung` hears of
- *  each layer put on the page, at once or later: a page all of whose translations wait has none before it, and says so */
+ *  each layer put on the page, at once or later: a page all of whose translations wait has none before it, and says so.
+ *
+ *  Its formulas are arXiv's page's own pixels, cut by the final page's hand (paint.ts): from the canvas its slot shows, again as
+ *  that is drawn at another scale, and where PDF.js's cap leaves it coarser than the screen, those in view and a quarter of it
+ *  round them from the page drawn anew there at the screen's own, in the scheduler's turn */
 function draw(
   l: Laid1,
   canvas: HTMLCanvasElement,
@@ -540,21 +550,60 @@ function draw(
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
   const layersOf = ({ members, covers }: Layer) =>
-    members.length
-      ? [
-          [
-            underOf(covers, vp),
-            svgOf({ ...l.page, members }, vp, d.served.faces, d.lang()),
-            cropsOf(l.page.page, members, canvas, vp),
-          ] as const,
-        ]
-      : []
+    members.length ? [[underOf(covers, vp), svgOf({ ...l.page, members }, vp, d.served.faces, d.lang())] as const] : []
   const now = layersOf(l.now)
   const late = layersOf(l.late)
+  const page = { ...l.page, members: l.now.members }
+  const pageOf = async () => ({ render: (how) => redrawn(l.original, how) }) as PDFPageProxy
+  let [from, at] = [canvas, vp]
+  /** the formulas as they stand: cut from the slot's canvas, and over them anew for `sharp` (device pixels of the page) */
+  let [base, detail, sharp]: [HTMLCanvasElement | null, HTMLCanvasElement | null, Box | null] = [null, null, null]
+  const cut = async () => {
+    const round = roundOf(from.closest<HTMLElement>('.page'))
+    const [w, h] = cropGrid(at, { sx: 1, sy: 1 }, round).css
+    const scale = { sx: from.width / w, sy: from.height / h }
+    const next = await cropsFor(page, pageOf, at, null, scale, signal, round, from)
+    for (const was of [base, detail]) if (was) dropCanvas(was)
+    ;[base, detail, sharp] = [next, null, null]
+    if (next) el.append(next)
+  }
+  const off = d.stack.on('area', async ({ n, seen, pixels }) => {
+    const vp = d.stack.viewport(n)
+    if (n !== page.page || !pixels || !vp) return
+    if (pixels !== from) {
+      ;[from, at] = [pixels, vp]
+      await cut()
+    }
+    const dpr = devicePixelRatio
+    const [x0, y0, x1, y1] = seen.map((v) => Math.round(v * dpr)) as Box
+    const held = sharp && sharp[0] <= x0 && sharp[1] <= y0 && sharp[2] >= x1 && sharp[3] >= y1
+    // (as sharp as the screen already, or the page to be drawn at this scale still)
+    if (!base || held || vp.scale !== at.scale || from.width > 0.99 * vp.width * dpr) return
+    const more = Math.round((y1 - y0) / 4)
+    const to: Box = [x0, Math.max(0, y0 - more), x1, Math.min(Math.round(vp.height * dpr), y1 + more)]
+    sharp = to
+    const px = [to[2] - to[0], to[3] - to[1]] as const
+    const area = { left: to[0] / dpr, top: to[1] / dpr, width: px[0] / dpr, height: px[1] / dpr, px }
+    const draw = () => detailCropsFor(page, pageOf, vp, null, area, signal)
+    const next = await d.stack.turn(n, d.stack.showing(n) ?? '', signal, draw).catch(() => null)
+    if (next && sharp !== to) return dropCanvas(next)
+    if (!next) return
+    base.style.clipPath = holeOf(area, vp)
+    if (detail) dropCanvas(detail)
+    el.append((detail = next))
+  })
+  signal.addEventListener('abort', off)
+  // (in the task it is drawn in; a page that cannot have its formulas stays arXiv's)
+  const formulas = () =>
+    cut().catch(() => {
+      note('draw.failed')
+      el.remove()
+    })
+  void formulas()
   // (the covers of all under every translation)
-  const hang = ([under, ...over]: (typeof now)[number]) => {
+  const hang = ([under, over]: (typeof now)[number]) => {
     el.prepend(under)
-    el.append(...over)
+    el.append(over)
     note(`shown.b${l.page.members.length}`)
     hung()
   }
@@ -564,14 +613,23 @@ function draw(
   const first = !l.drawn && !l.again
   const fade = (x: Element) => first && x.animate(...FADE)
   fade(el)
-  void bareOf(l.original, l.gone, signal, (page) => {
+  const own = l.original.getViewport({ scale: BARE_SCALE })
+  void bareOf(l.original, l.gone, signal, (ground) => {
     for (const [under] of [...now, ...late]) {
       // (in the covers' own pixels: where the page is white under its text, none of them changes)
       const ctx = under.getContext('2d') as CanvasRenderingContext2D
       ctx.globalCompositeOperation = 'source-atop'
-      ctx.drawImage(page, 0, 0)
+      ctx.drawImage(ground, 0, 0)
+      for (const it of l.page.members.flatMap((m) => m.lines.flatMap((x) => x[3]))) {
+        const [a, b, c, e] = onto(own, ('src' in it ? it.src.slice(1, 5) : [0, 0, 0, 0]) as Box).map(Math.round) as Box
+        ctx.drawImage(ground, a - 1, b - 1, 1, e - b + 2, a, b - 1, c - a + 1, e - b + 2)
+      }
     }
     late.forEach(hang)
+    if (late.length) {
+      page.members = l.page.members
+      void formulas()
+    }
     late.flat().forEach(fade)
   }).then(
     () => note('ground'),
@@ -612,33 +670,6 @@ const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
 function inkBeside(lines: L[], own: Block[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
   return lines.filter((l) => !gone.has(l)).flatMap((l) => l.runs.filter((r) => r.at.length).map((r) => r.ink))
-}
-
-/** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
- *  pixels: the final page's crops' class, so the sheet's (styles.ts `axt-crops`: over the page darkening it, and on dimmed
- *  pages inverted with the page and lightening it; a blend of its own here left a dimmed page's formulas unseen) */
-function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageViewport): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = src.width
-  c.height = src.height
-  c.className = 'axt-crops'
-  const ctx = c.getContext('2d') as CanvasRenderingContext2D
-  const k = src.width / vp.width
-  const P = (x: number, y: number) => vp.convertToViewportPoint(x, y).map((v) => v * k) as [number, number]
-  for (const m of members)
-    for (const [y, , , items] of m.lines)
-      for (const it of items) {
-        if (!('src' in it) || it.src[0] !== n) continue
-        const [, a, b, cc, dd, base] = it.src
-        const [sx, sy] = P(a, dd),
-          [ex, ey] = P(cc, b),
-          [tx, ty] = P(it.x, y + (dd - base) * it.k)
-        if (ex <= sx || ey <= sy) continue
-        // (each crop brings the white round its ink: of two that meet, where lines are set close, the ink of both stays)
-        ctx.globalCompositeOperation = 'darken'
-        ctx.drawImage(src, sx, sy, ex - sx, ey - sy, tx, ty, (ex - sx) * it.k, (ey - sy) * it.k)
-      }
-  return c
 }
 
 const meet = (a: Box, b: Box) =>
