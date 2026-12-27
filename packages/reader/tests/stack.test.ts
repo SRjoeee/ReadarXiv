@@ -625,6 +625,25 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect(stack.page(1)?.querySelectorAll('.axt-slot-view').length).toBe(1)
   })
 
+  it('the next one fails to draw: it is still there, and the one after takes its place', async () => {
+    const was = viewOf()
+    const failed: string[] = []
+    // (the composer's answer to it: the page is arXiv's from now)
+    stack.on('failed', ({ key }) => {
+      failed.push(key)
+      ask(view('original'))
+    })
+    const draw = vi.spyOn(PageView.prototype, 'draw').mockRejectedValue(new Error('the canvas'))
+    ask(translation('laid:2'))
+    await drawAll()
+    draw.mockRestore()
+    await drawAll()
+    expect([failed, viewOf(), stack.stays(1)]).toEqual([['laid:2'], was, true])
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+  })
+
   it("the reader's own ask lets it go: the original's page takes its place", async () => {
     ask(view('original'))
     await drawAll()
