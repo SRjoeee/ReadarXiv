@@ -1538,7 +1538,7 @@ across a fraction's levels), with a glyph of its own out of its box or another's
 a neighbouring line (`lost`), stays the original's: half a formula
 translated with the words reads as another formula. A run is of the line whose ink its baseline is in, a tenth of its size aside
 where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read
-alone it was asked as a heading, 2312.04053v1, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
+alone it was asked as a heading, 2312.04053, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
 axis were read into its caption (2608.00856v1, page 35); against a twentieth for all, over 3,349 pages, no line without
 mathematics is read otherwise (2026-12-28). Known: a limit set under its operator on a line of the text (`\limits`) further than
 0.45 of a size under the baseline is read as a line of its own and stays where it was as the operator goes: 5 of the 3,349 pages.
