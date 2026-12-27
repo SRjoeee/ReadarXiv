@@ -13313,10 +13313,14 @@ disc without its tick (2611.33915v1 p5).
   of the 335,091 settled as crops in the members laid (the 574 papers, names and references open), every one is drawn as one.
 - **A number is judged by its statement, not by whether it would move**, on purpose: only the layout knows that a flush-left
   member's number stays where TeX set it, so such a member stays English although its number was in no danger. Of three titles
-  side by side with white numbers (2608.22985v1 p2) one is centred and would have lost its number; all three stay English.
+  side by side with white numbers (2608.22985v1 p2) two are centred and lost theirs, the third is flush left; all three stay
+  English.
 - **Never half a member.** The refusal is the member's, on every page it stands on: its text, its elements and its number stay
   together. A cell across columns leaves its group of cells the original's, as for any other reason.
-- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): @@COUNT@@
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 17 members of 5 papers on 9 pages, all
+  `figure` text, go from laid to the original's, 17 crops with them (one title loses two, the flush-left one none); every other
+  member's lines, and every other crop's place, clip and order (229,315), are the same. Seven records of these members on the page
+  after their own, where nothing of theirs stands or is drawn, say `unproven` where they said `none`.
 - **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
   it stands.
 - **Known limits.** Not judged: the ink glued after a member's last glyph (its trail and its end mark, ids `~` and `~$`) and the
