@@ -1539,7 +1539,7 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
-arXiv's page where the layer leaves the page as it is. (The fade is the reader's one, `fadeOut`, §11.8.) Its text is rendered as the final pages' is (§11.8's fixed probe): one
+arXiv's page where the layer leaves the page as it is. Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
