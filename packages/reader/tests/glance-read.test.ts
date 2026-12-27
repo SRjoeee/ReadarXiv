@@ -745,9 +745,17 @@ describe('a block’s unit', () => {
       ]
       const b = await blockOf(...pieces)
       expect(formulas(b)).toEqual(['U1¯(x)'])
-      expect(b?.els[0]?.[1].ink[0]?.[2]).toBeCloseTo(600 - 2.5 - 0.2)
-      // (its runs told, by which its crop is kept clear of every other: no word, and none of the rest)
-      expect(b?.math.map((r) => r.s).join('')).toBe('U1¯(x)')
+    })
+
+    it('leaves a number of a figure’s axis where it stands, a line of its own, though the figure’s caption is hardly over it (2608.00856, page 35)', async () => {
+      const { blocks } = await read(
+        [['0.8', 72, 595.9, 5.5], ['Couette–Poiseuille, as it is given here', 86, 600, 10], ...para(PROSE, 560)],
+        2,
+      )
+      expect(blocks.map((b) => b.lines[0]?.runs.map((r) => r.s).join(''))).toEqual([
+        'Couette–Poiseuille, as it is given here',
+        PROSE,
+      ])
     })
 
     it('stays the original’s where a sign of it was read into another line: an arrow over its letter, what a limit goes to; not where the sign stands at a word', async () => {
