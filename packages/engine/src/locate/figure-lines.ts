@@ -615,8 +615,8 @@ function linesOf(
     // gap no space fills parts two texts (1804.02767v1 p2's "Filters" and "Size"), and so does a line near over or under them that
     // starts where the second does (a column under its head). Nothing stays behind: nothing keeps it the original's (judge,
     // setApart, a decorated word); every glyph is on its row's baseline, or held by a decoration with it (a circled digit; a
-    // script goes with its base, not with the row); and no box of the page and no glyph of no line meets a row, from its first ink
-    // to its last over the band a translation is drawn in, but its elements' own and what spans every row (a frame, a ground))
+    // script goes with its base, not with the row); and wherever the words move in a row, what lies under them is the same: no box
+    // of the page and no glyph of no line meets its ink over DRAW_BAND but its elements' own and what holds every row (a ground))
     const whole = (ft: FigureText, rows: readonly { l: Line; read: Read }[]) => {
       const ks = rows.flatMap((r) => acrossOf(r.l.ks))
       if (ks.some((k, i) => i && k !== ks[i - 1]! + 1)) return false
@@ -652,13 +652,13 @@ function linesOf(
       const others = loose.flatMap((g) => (real(glyphs[g]) ? [inkOf(glyphs[g]!)] : []))
       for (let b = 0; 4 * b < boxes.length; b++) {
         if (carried.has(b) || (pages[p - 1]! as FigurePage).unseen?.has(b)) continue
-        const [xa, ya, xb, yb] = boxes.slice(4 * b, 4 * b + 4) as Ink
-        others.push([Math.min(xa, xb), Math.min(ya, yb), Math.max(xa, xb), Math.max(ya, yb)])
+        others.push(boxes.slice(4 * b, 4 * b + 4) as Ink)
       }
-      return others.every(([x0, y0, x1, y1]) => {
-        const met = bands.filter((r) => x0 < r[2] && x1 > r[0] && y0 < r[3] && y1 > r[1])
-        return !met.length || bands.every((r) => met.includes(r) && x0 <= r[0] && x1 >= r[2])
-      })
+      return others.every(
+        ([x0, y0, x1, y1]) =>
+          bands.every((r) => x0 >= r[2] || x1 <= r[0] || y0 >= r[3] || y1 <= r[1]) ||
+          bands.every((r) => x0 <= r[0] && y0 <= r[1] && x1 >= r[2] && y1 >= r[3]),
+      )
     }
     // ---- F3's container step: the lines a closed path holds alone (figure-text.ts containersOf), two or more, a node's label
     // (below), every one a line of words: one text, its lines top to bottom, centred, its room the path's inside (roomIn)
@@ -713,6 +713,9 @@ function linesOf(
         (f, n) => !n || (F[n - 1]!.y - f.y > 0.5 * f.size && F[n - 1]!.y - f.y - F[n - 1]!.band < F[n - 1]!.band),
       )
       const legend = legendOf(h.shape, F, boxes)
+      const goesOn = (k: number) =>
+        endOf(glyphs, rows[k]!.read.gs, rows[k + 1]!.read.gs, sourceOf, true) !== 'space' ||
+        /^\p{Ll}/u.test(textOf(rows[k + 1]!.read.gs, glyphs).replace(/^[\p{P}\p{Z}]+/u, ''))
       const oneFill = F.every((f) => f.fill === F[0]!.fill)
       // (one text of the rows `sub` of the hold, set as `align`, its room the path's inside; the lines they hold taken; where its
       // first row opens an item, its marker its label)
@@ -765,15 +768,17 @@ function linesOf(
       }
       // (centred: the rows' centres one and their left edges not: rows of one length show no alignment, centred or flush)
       const centred = spread((l) => (l.x0 + l.x1) / 2) <= tol && spread((l) => l.x0) > tol
-      // (rows of several colours are one label where a row changes its colour inside it, a word of a sentence set in its own, and
-      // the text is whole; rows each of one colour, the change at their breaks, are each a label: "precision" over "recall")
+      // (rows of several colours are one label where the text goes on at every break, a row changes its colour inside it (a word
+      // of a sentence set in its own) and the text is whole; else each is a label: "Best score" over "Success rate")
       if (
         stacked &&
         F.every((f) => sameFace(F[0]!, { ...f, fill: F[0]!.fill })) &&
         !legend &&
         centred &&
         opens.every((m) => !m.length) &&
-        (oneFill || rows.some((r) => new Set(r.read.gs.map((g) => glyphs[g]!.fill)).size > 1))
+        (oneFill ||
+          (rows.slice(1).every((_, k) => goesOn(k)) &&
+            rows.some((r) => new Set(r.read.gs.map((g) => glyphs[g]!.fill)).size > 1)))
       ) {
         textOfRows(
           rows.map((_, n) => n),
@@ -808,9 +813,6 @@ function linesOf(
           !ledApart(a, b)
         )
       }
-      const goesOn = (k: number) =>
-        endOf(glyphs, rows[k]!.read.gs, rows[k + 1]!.read.gs, sourceOf, true) !== 'space' ||
-        /^\p{Ll}/u.test(textOf(rows[k + 1]!.read.gs, glyphs).replace(/^[\p{P}\p{Z}]+/u, ''))
       // (a blank line the rows show: a step between two rows of one face larger than the rows' own leading (their
       // smallest step, within the tolerance) and no push (at the leading their ink would have come no closer than the rows at
       // the leading do: a taller row set apart is no blank line) is how the path ends a paragraph, and the rows show where each
@@ -927,13 +929,13 @@ function linesOf(
       out.push(ft)
       for (const i of para.of) taken.add(i)
     }
-    // (a line of words alone in several runs, cut where the colour or the face changes: one text where it is whole)
-    const phraseOf = (l: Line, read: Read): FigureText | null => {
-      if (read.kind !== 'plain' || read.marker.length || l.ks.length === 1) return null
+    // (a line of words alone in several runs, cut where the colour or the face changes: one text where it is whole, told so)
+    const phraseOf = (l: Line, read: Read): boolean => {
+      if (read.kind !== 'plain' || read.marker.length || l.ks.length === 1) return false
       const ks = acrossOf(l.ks)
       const ft = Object.assign(textOfRead(l, { ...signsApart(read, l.free, glyphs, true), kind: 'mixed' })!, { ks })
       judge(ft, itemsOf(ks), glyphs)
-      if (!whole(ft, [{ l, read }])) return null
+      if (!whole(ft, [{ l, read }])) return false
       // (where it stands in a translation of another length: in the middle where the path that holds its runs alone has it, as
       // nodesOf reads one run; else from the start its first run is set from, or to the end its last run is set to; else in its
       // middle. What a run read against the next run of its line tells nothing of the line)
@@ -943,16 +945,12 @@ function linesOf(
       const first = fig.units[ks[0]!]!.anchor === 'start'
       const last = fig.units[ks.at(-1)!]!.anchor === 'end'
       const anchor = inMiddle ? 'centre' : first ? 'start' : last ? 'end' : 'centre'
-      return Object.assign(ft, { page: p, under: underOf(ks), anchor })
+      out.push(Object.assign(ft, { page: p, under: underOf(ks), anchor }))
+      return true
     }
     // ---- each other line: F0's, F1's or an item's text; a line of code or of formulas kept whole; else its runs as they were
     lines.forEach((l, i) => {
-      if (taken.has(i)) return
-      const phrase = phraseOf(l, reads[i]!)
-      if (phrase) {
-        out.push(phrase)
-        return
-      }
+      if (taken.has(i) || phraseOf(l, reads[i]!)) return
       const ft = textOfRead(l, reads[i]!)
       // (a tone under a text kept whole, a line of code or a run wholly of one pitch (Rule 1), is nothing to it: the text is the
       // original's, its tones with it)

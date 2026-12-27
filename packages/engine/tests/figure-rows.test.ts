@@ -81,9 +81,11 @@ describe('a sentence set in several colours is one text', () => {
 
 describe('a joined line stands where the original stood, not where its first piece stood against the next', () => {
   const anchorsOf = (name: string) => readingOf(name).texts.flatMap((t) => (t.ks.length > 1 ? [t.anchor] : []))
-  it('in the middle of the box that holds it alone, its last piece drawn first (2608.18685v1 p4)', () => {
-    expect(read('title')).toEqual(['End-to-End Workflow of DocClaw'])
-    expect(anchorsOf('title')).toEqual(['centre'])
+  it('in the middle of the box that holds it alone (2612.05429v3 p8)', () => {
+    expect(read('caption')).toEqual([
+      'Consumer-grade GPUs can perform real-time inference at <1080p> with a 130B+ MoE model.',
+    ])
+    expect(anchorsOf('caption')).toEqual(['centre'])
   })
   it('in their own middles, where neither end was set from an edge (2509.08438v2 p2)', () => {
     expect(read('triples')).toEqual([
@@ -119,10 +121,12 @@ describe('a row that would leave something behind, or run two texts together, ke
     ['arrow2', 'the same, two spaces wide', ['Input', 'Output']],
     ['icon', 'a dot in the space between two words', ['Input', 'Output']],
     ['labels', 'a leader down from each word', ['Input', 'Output']],
+    ['hung', 'an arrow down between two words from a rule over them both', ['Input', 'Output']],
     ['reverse', 'the right word drawn before the left one', ['Output', 'Input']],
     ['tight', 'two labels an eighth of an em apart, no space typed', ['Input', 'Output']],
     ['metrics', 'two labels in a box, each its colour', ['precision', 'recall']],
     ['loss', 'the same, each of two words', ['training loss', 'test loss']],
+    ['scores', 'two labels in a box, the first in two colours', ['Best score', 'Success rate']],
     ['svg', 'two heads of columns 0.05 em apart, printed by Chromium', ['West', 'East']],
     ['tikz1', 'two nodes of TikZ a point apart, a number under each', ['West', 'East']],
     ['tikz0', 'the same, touching', ['West', 'East']],
