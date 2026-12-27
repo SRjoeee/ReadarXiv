@@ -851,6 +851,7 @@ function figureTextOf(
   }
   const f0 = fig.units[t.ks[0]!]!
   const fz = fig.units[t.ks.at(-1)!]!
+  const anchor = t.anchor ?? f0.anchor
   const all = t.order.flatMap((o) => (o.t === 'text' ? o.glyphs : o.t === 'el' ? t.els[o.i]!.glyphs : []))
   const x1 = Math.max(...all.map((g) => G[g]!.x1))
   const x0 = G[all[0]!]!.x0
@@ -869,7 +870,7 @@ function figureTextOf(
         x: x0,
         ...(Number.isFinite(f0.y) ? { y: f0.y } : {}),
         length: x1 - x0,
-        ...(f0.anchor ? { anchor: f0.anchor } : {}),
+        ...(anchor ? { anchor } : {}),
         ...(Number.isFinite(f0.before) ? { before: f0.before } : {}),
         ...(Number.isFinite(fz.after) ? { after: fz.after } : {}),
         ...(typeof f0.under === 'number' && Number.isFinite(f0.under) ? { under: f0.under } : {}),
@@ -895,8 +896,8 @@ function figureTextOf(
       figure: { set, ...(t.para ? { para: t.para.by } : {}), ...room },
       ...(t.para
         ? { align: t.para.justified ? ('j' as const) : (t.para.align ?? ('l' as const)) }
-        : f0.anchor
-          ? { align: ALIGN_OF[f0.anchor as keyof typeof ALIGN_OF] }
+        : anchor
+          ? { align: ALIGN_OF[anchor as keyof typeof ALIGN_OF] }
           : {}),
       ...(t.why
         ? {

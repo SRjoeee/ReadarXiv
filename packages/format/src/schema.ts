@@ -260,7 +260,8 @@ export const LINE_FLAG = Object.freeze({ KEPT: 1, PINNED: 2, SHORTSKIP: 4, RTL: 
 /** an element on A. `kind` the class it is drawn by (stated so that no rule of the typesetter reads a source: cite, num,
  *  display, other, symbol, macro, umacro, space, zero),
  *  `unknown` a paper's own macro no table renders, `copy` its source's plain text (a crop's copy text, its drawing from the
- *  source where no ink is found; a URL's, its glyphs' text on A where it has one, El.text), `sym` a symbol's drawn text and
+ *  source where no ink is found; a URL's, its glyphs' text on A where it has one, El.text; '' where no glyph of its ink is read:
+ *  the text layer writes nothing there), `sym` a symbol's drawn text and
  *  whether it is drawn raised where the source reads as a symbol (phClass2's: the tokens' class; a formula of symbols alone is
  *  `other` with a `sym`), `mark` a footnote's mark (drawn raised whatever its rendering), `literal` a text piece (TeX sets its
  *  characters as written: a code or URL mark; no formula). One of no ink (`ink` []) of a class drawn from its ink (cite, num,

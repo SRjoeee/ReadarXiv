@@ -5537,6 +5537,69 @@
    "reason": "a letter set as an outline alone is read by the glance as a formula's, in its outline's colour (glance/glyphs.ts, read.ts; review 15): unread, it was missing from the formula cut from the page and stood under the translation; four of the lines keep that colour out of the walk's measure, so that a figure of many lines is read as far as before",
    "commit": "a351fc6b591bf3067f5f71b880a2bf91071fbc29",
    "at": "2026-12-27T04:19:28.510Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146271,
+   "reason": "§18.132: what TeX painted for a piece is its ink (a word a shading fills, a glyph not set level, each with its own ink and its place for the wrap), a sign in the ink before it drawn once, a glyph's character judged by its own code in one place, a two-coloured reference renamed",
+   "commit": "f38c9e6773ae33554e8322edcf09f2fbe4f3774b",
+   "at": "2026-12-26T23:15:34.578Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "tenLongest",
+   "from": 13089,
+   "to": 13123,
+   "reason": "§18.132: what TeX painted for a piece is its ink (a word a shading fills, a glyph not set level, each with its own ink and its place for the wrap), a sign in the ink before it drawn once, a glyph's character judged by its own code in one place, a two-coloured reference renamed",
+   "commit": "f38c9e6773ae33554e8322edcf09f2fbe4f3774b",
+   "at": "2026-12-26T23:15:34.578Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146290,
+   "reason": "a figure's sentence in several colours joined into one text and an abstract's title the source names none for, PDF-READER §18.131",
+   "commit": "9e62ed16ffd82b522fb65d58adbbb5d5883ab3e6",
+   "at": "2026-12-27T00:49:33.831Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productModules",
+   "from": 778,
+   "to": 779,
+   "reason": "a figure's sentence in several colours joined into one text and an abstract's title the source names none for, PDF-READER §18.131",
+   "commit": "9e62ed16ffd82b522fb65d58adbbb5d5883ab3e6",
+   "at": "2026-12-27T00:49:33.831Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146154,
+   "reason": "a number or an element drawn as its crop, stated white, keeps its member the original's (docs/PDF-READER.md §18.133): the list of what a member moves and its one condition, +2 in packages/typeset/src/lay/read.ts",
+   "commit": "e57cce2c4b775369f5e8bebb31083b945b3adf8e",
+   "at": "2026-12-27T00:50:44.302Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146167,
+   "reason": "fix/form-on-two-pages (a figure used on two pages lost its text on the second once the first was translated): packages/engine/src/wrap.ts reads which objects two pages lead to before the first page is wrapped (onTwoPages, +18) and keeps such a form's figures the original's on every page; the map of the forms a page had written, which kept only later pages out, is gone (-3). productCode 146,152 -> 146,167, pkg:engine 47,542 -> 47,557. 28 groups that hid text on 6 other pages of 4 papers (of 574) are written no more. No other measure moved.",
+   "commit": "f9964aa2c53f3c92f6b94616daf1e2a481412d68",
+   "at": "2026-12-27T00:59:11.634Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146424,
+   "to": 146426,
+   "reason": "fix/engine-2026-12-27, the final review's second finding: a figure's line or a box's rows that hold a glyph the font vouches for no reading of are not joined into one text (packages/engine/src/locate/figure-lines.ts whole, one condition, and the field it reads). productCode 146,424 -> 146,426, pkg:engine 47,806 -> 47,808.",
+   "commit": "31e9924797eef882233ca549d478a535ea59eb46",
+   "at": "2026-12-27T05:25:08.727Z"
   }
  ]
 }

@@ -214,13 +214,15 @@ describe('the alignment facts\' reader reads every list as it did before it told
   type Reader = { read(fnArray: ArrayLike<number>, argsArray: ArrayLike<unknown>): void; end(): unknown }
   const O = OPS as unknown as Record<string, number>
   const outcome = (f: () => unknown) => { try { return { facts: f() } } catch (e) { return thrown(e) } }
+  /** the facts of the reader as it is now, without the count of shadings it states since the copy (PDF-READER §18.132) */
+  const asBefore = (facts: unknown) => { const { shadings, ...rest } = facts as Rec; expect(Number.isInteger(shadings)).toBe(true); return rest }
   /** where the reader and the one before first part on `list` (null: nowhere): read whole (alignOf), and in pieces of `sizes` */
   function alignDifference(list: List, sizes: readonly number[] = [1, 3, 1000]): string | null {
-    const d = lexedDiff(outcome(() => alignOf(O, list)), outcome(() => alignOfBefore(O, list)))
+    const d = lexedDiff(outcome(() => asBefore(alignOf(O, list))), outcome(() => alignOfBefore(O, list)))
     if (d) return `whole${d}`
     const pieces = (r: Reader, size: number) => { for (let i = 0; i < list.fnArray.length; i += size) r.read(list.fnArray.slice(i, i + size), list.argsArray.slice(i, i + size)); return r.end() }
     for (const size of sizes) {
-      const e = lexedDiff(outcome(() => pieces(alignReader(O), size)), outcome(() => pieces(alignReaderBefore(O), size)))
+      const e = lexedDiff(outcome(() => asBefore(pieces(alignReader(O), size))), outcome(() => pieces(alignReaderBefore(O), size)))
       if (e) return `pieces of ${size}${e}`
     }
     return null

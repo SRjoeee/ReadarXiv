@@ -136,10 +136,12 @@ export interface AlignFacts {
   paths: number
   /** the images the page paints (PDF.js's image operations, their repeats and groups counted one an image) */
   images: number
+  /** the shadings it paints (PDF.js's shadingFill, the content's `sh`) */
+  shadings: number
 }
-/** alignment facts as a page's plan may give them: their image count absent where the plan was made without one (alignPage
- *  then aligns no image, as Number.isInteger of none holds none) */
-export type GivenFacts = Omit<AlignFacts, 'images'> & { images?: number }
+/** alignment facts as a page's plan may give them: their images' and shadings' counts absent where the plan was made without
+ *  them (alignPage then aligns none, as Number.isInteger of none holds none) */
+export type GivenFacts = Omit<AlignFacts, 'images' | 'shadings'> & { images?: number; shadings?: number }
 /** a string operand of a content stream: its bytes and where it stands in the stream (`hex`: written in hexadecimal) */
 export interface LexString {
   t: 'str'
@@ -698,7 +700,7 @@ export const vOf = (x: Operand | undefined) =>
 /** a form nested deeper than this is not walked: the page is refused */
 const FORM_DEPTH = 12
 /** a glyph name that names a code, not a character (a generator's own numbering): its Unicode is not read from it */
-const CODE_NAME = /^(?:g|G|glyph|cid|index|c|C)\d+$/
+export const CODE_NAME = /^(?:g|G|glyph|cid|index|c|C)\d+$/
 /** the operators a page's walk may visit, its forms' as often as they are painted (openRemover's `walkMax`), of those it
  *  keeps (WALK_OPS): past it the page is refused. Forms that paint each other ten times over, eight deep, are 10^8
  *  paints; the heaviest of the 2,793 pages of the 124 papers in data/corpus visits 66,344 (2608.27728 page 15) */
@@ -814,6 +816,7 @@ export interface Aligned {
   shows: ShowEvent[]
   paints: WalkEvent[] | null
   images: WalkEvent[] | null
+  shadings: WalkEvent[] | null
 }
 export interface RemoverOptions {
   PL: PdfLib
@@ -1410,7 +1413,7 @@ export async function openRemover(
    * One page against PDF.js's reading of it: `facts` (alignOf's, what the reading shows and paints), or PDF.js's
    * operator list itself (alignPage(i, OPS, opList), read by alignOf here). Returns { ok, why, walk, shows (the walk's
    * text-showing events by n), paints (its painting operators by m, null where they do not align), images (its images painted,
-   * an XObject's `Do` or an inline image, by j, as many as the reading's: null where they are not, or the facts count none) }. The n-th show of the
+   * an XObject's `Do` or an inline image, by j, as many as the reading's: null where they are not, or the facts count none), shadings (its `sh` alike) }. The n-th show of the
    * reading must be the n-th showing operator of the walk with as many glyphs, their character codes the same (a glyph
    * with no code compared with none); an annotation's own appearance is not the page's. Any difference refuses the page
    * (`why`): nothing on it is removed
@@ -1445,7 +1448,8 @@ export async function openRemover(
           break
         }
     }
-    const images = walk.events.filter((e) => e.kind === 'image' && !e.sh)
+    const images = walk.events.filter((e) => e.kind === 'image' && !e.sh),
+      shadings = walk.events.filter((e) => e.kind === 'image' && e.sh)
     return {
       ok: why.length === 0,
       why,
@@ -1456,6 +1460,7 @@ export async function openRemover(
         Number.isInteger((facts as GivenFacts).images) && (facts as GivenFacts).images === images.length
           ? images
           : null,
+      shadings: (facts as GivenFacts).shadings === shadings.length ? shadings : null,
     }
   }
 
@@ -1488,7 +1493,7 @@ export async function openRemover(
  * character codes (`originalCharCode`; null for a glyph with none, which is not compared; -1 for one that is not a code,
  * which no code equals); `paths`, the number of constructPath operations outside an annotation and a soft mask's group; `images`,
  * the number of images painted there, each image of a repeat or a group PDF.js merged one (ink.ts pageInk's boxes of
- * kind -3, one an image, as many). The facts are what a
+ * kind -3, one an image, as many); `shadings`, the number of shadings painted there. The facts are what a
  * remover with no PDF.js aligns a page by: the page is aligned by them exactly as by the list. Pure
  */
 export function alignOf(OPS: Record<string, number>, opList: OpList): AlignFacts {
@@ -1504,6 +1509,7 @@ export function alignReader(OPS: Record<string, number>): OpsReader<AlignFacts> 
   const codes: (number | null)[][] = []
   let paths = 0,
     images = 0,
+    shadings = 0,
     inAnnot = 0,
     inMask = 0
   const ONE = new Set([
@@ -1544,6 +1550,7 @@ export function alignReader(OPS: Record<string, number>): OpsReader<AlignFacts> 
         codes.push(row)
       } else if (fn === OPS.constructPath) paths++
       else if (ONE.has(fn)) images++
+      else if (fn === OPS.shadingFill) shadings++
       else if (fn === OPS.paintImageXObjectRepeat)
         images += Math.floor(Number(at(at(argsArray[j], 3), 'length') ?? 0) / 2)
       else if (fn === OPS.paintImageMaskXObjectRepeat)
@@ -1557,7 +1564,7 @@ export function alignReader(OPS: Record<string, number>): OpsReader<AlignFacts> 
       }
     }
   }
-  return { read, end: () => ({ codes, paths, images }) }
+  return { read, end: () => ({ codes, paths, images, shadings }) }
 }
 /** a character code is below this (four bytes at most, as codesOf reads one) */
 const CODE_LIMIT = 2 ** 32

@@ -2248,7 +2248,8 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     const textOf = (m: (typeof made)[number]) =>
       L.units[m.unit]!.content.map((p) => (p.t === 'text' ? p.s : '')).join('')
     expect(made.find((m) => /University/.test(textOf(m)))!.kind).toBe('inknames')
-    expect(made.find((m) => /ABSTRACT/.test(textOf(m)))!.kind).not.toBe('inknames')
+    // (the one text right before the abstract's: its title, a name's (§18.131))
+    expect(made.find((m) => /abstract/i.test(textOf(m)))).toMatchObject({ kind: 'name', name: 'abstract' })
   })
 
   it('leaves what a class prints from the author data away from the block the text it is (acmart’s reference format)', () => {
@@ -2540,6 +2541,40 @@ describe("locate takes A's raw pages (lane mem-back)", () => {
     expect(taken.members).toEqual(held.members)
     expect(taken.groups).toEqual(held.groups)
   })
+  it('reads a figure line against its grounds by their boxes, the paths gone: a word on a ground of its own is joined to none (§18.131)', () => {
+    const A = docOf([
+      {
+        lines: [
+          'a paragraph whose word',
+          { text: 'some new right word', y: 640, form: true, font: 'ABCDEF+Helvetica' },
+          { text: 'continues on its last line', y: 600 },
+        ],
+      },
+    ])
+    const at = 'a paragraph whose word'.length
+    const word = A.pages[0]!.glyphs.slice(at + 5, at + 8)
+    for (const g of word) Object.assign(g, { fill: 0xffffff })
+    const { B, ins } = finalOf(A, [unitOf('para', 'a paragraph whose word continues on its last line')])
+    const [x0, x1, y0, y1] = [word[0]!.x0 - 1, word[2]!.x1 + 1, 637, 650]
+    const segs = Float32Array.from([x0, y0, x1, y0, x1, y0, x1, y1, x1, y1, x0, y1, x0, y1, x0, y0])
+    const textsOf = (ground: boolean, take: boolean) => {
+      const raws = rawOf(A).map((r) =>
+        Object.assign(
+          r,
+          ground && {
+            boxes: [x0, y0, x1, y1],
+            paths: [0],
+            boxAt: r.glyphs.map((_, i) => (i < at + 5 ? 0 : 1)),
+            shapes: new Map([[0, { segs, stroke: false, fill: true, hw: 0 }]]),
+          },
+        ),
+      )
+      const L = locate(ins, A, align(B, A), { pages: raws, take })
+      return L.units.filter((u) => u.kind === 'inkfigures').length
+    }
+    expect([textsOf(false, true), textsOf(false, false)]).toEqual([1, 1])
+    expect([textsOf(true, false), textsOf(true, true)]).toEqual([3, 3])
+  })
 })
 
 describe("locate reads A's glyphs off its Doc (lane mem-front)", () => {
@@ -2563,5 +2598,84 @@ describe("locate reads A's glyphs off its Doc (lane mem-front)", () => {
     expect(read.units).toEqual(held.units)
     expect(read.members).toEqual(held.members)
     expect(read.groups).toEqual(held.groups)
+  })
+})
+
+describe('the title of an abstract the source names none for (§18.131)', () => {
+  /** each line's member, in the page's order: a line of a kind the source's text of it, one of none (null) no source's */
+  const made = (lines: { text: string; x?: number; y: number; form?: boolean }[], kinds: (string | null)[]) => {
+    const B = docOf([{ lines }])
+    const units = lines.flatMap((l, i) => (kinds[i] === null ? [] : [unitOf(kinds[i]!, l.text)]))
+    let n = 0
+    const ins = instrumentOf(B, units, [kinds.map((k) => (k === null ? -1 : n++))])
+    const L = locate(ins, B, align(B, B), { pages: rawOf(B) })
+    const at = (m: (typeof L.members)[number]) => Math.min(...m.text)
+    const read = L.members.filter((m) => m.text.length).sort((a, b) => at(a) - at(b))
+    return read.map((m) => [
+      m.kind,
+      m.name ?? null,
+      m.leads === undefined ? null : read.findIndex((o) => o.ord === m.leads),
+    ])
+  }
+  const BODY = { text: 'We show that it holds.', y: 676 }
+  it('is the text right over it, whole the word: a name, whatever its case and its spaces', () => {
+    for (const text of ['Abstract', 'ABSTRACT', 'A BSTRACT'])
+      expect(made([{ text, y: 700 }, BODY], [null, 'abstract'])[0]).toEqual(['name', 'abstract', null])
+  })
+  it('is the text before it on its line, its stop or its colon its own: the abstract’s lead', () => {
+    for (const text of ['Abstract.', 'Abstract:'])
+      expect(
+        made(
+          [
+            { text, y: 676 },
+            { ...BODY, x: 136 },
+          ],
+          [null, 'abstract'],
+        )[0],
+      ).toEqual(['name', 'abstract', 1])
+  })
+  it('is found for each abstract, a paper’s two', () => {
+    const read = made(
+      [{ text: 'Abstract', y: 700 }, BODY, { text: 'Abstract', y: 640 }, { text: 'Il est vrai.', y: 620 }],
+      [null, 'abstract', null, 'abstract'],
+    )
+    expect(read.map((m) => m[1])).toEqual(['abstract', null, 'abstract', null])
+  })
+  it('is none where another text stands between, over no abstract, in a drawing, or of more words', () => {
+    const names = (lines: Parameters<typeof made>[0], kinds: (string | null)[]) =>
+      made(lines, kinds).filter((m) => m[1]).length
+    const title = { text: 'Abstract', y: 700 }
+    expect(names([title, BODY], [null, 'abstract'])).toBe(1)
+    expect(names([title, { text: 'A. Author', y: 688 }, BODY], [null, 'author', 'abstract'])).toBe(0)
+    expect(names([title, BODY], [null, 'para'])).toBe(0)
+    expect(names([{ ...title, form: true }, BODY], [null, 'abstract'])).toBe(0)
+    expect(names([{ text: 'Abstract nonsense', y: 700 }, BODY], [null, 'abstract'])).toBe(0)
+    // (on its line further off than two pieces of one line stand, or over the column beside its own)
+    expect(
+      names(
+        [
+          { text: 'Abstract', y: 676 },
+          { ...BODY, x: 320 },
+        ],
+        [null, 'abstract'],
+      ),
+    ).toBe(0)
+    expect(names([title, { ...BODY, x: 320 }], [null, 'abstract'])).toBe(0)
+    // (one the original's, its letters spread: no unit is drawn for it)
+    expect(names([{ ...title, text: 'A B S T R A C T' }, BODY], [null, 'abstract'])).toBe(0)
+  })
+  it('is none of the source’s own texts: the first word of an abstract, an abstract before it, an item of a list over it', () => {
+    const word = { text: 'Abstract', y: 700 }
+    const concepts = { text: 'concepts play a role in learning.', y: 688 }
+    // (`\\begin{abstract}Abstract\\par concepts …`, and the same in two environments)
+    expect(made([word, concepts], ['abstract', 'abstract'])).toEqual([
+      ['abstract', null, null],
+      ['abstract', null, null],
+    ])
+    // ("Classes of paintings: Concrete, Abstract", each a paragraph, over the abstract, near it and far)
+    for (const y of [676, 604])
+      expect(
+        made([{ text: 'Concrete', y: 712 }, word, { ...BODY, y }], ['para', 'para', 'abstract']).map((m) => m[1]),
+      ).toEqual([null, null, null])
   })
 })

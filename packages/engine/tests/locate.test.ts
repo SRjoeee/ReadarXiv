@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
 import { bundle, stateOf } from '../src/bundle/bundle.ts'
 import type { Doc, DocTurned } from '../src/doc.ts'
-import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../src/instrument.ts'
+import { type Instrument, type InstrumentUnit, ownersOf, type PieceClass, ROLE } from '../src/instrument.ts'
+import { classed } from '../src/locate/work.ts'
 import { eachBetweenPaired, locate } from './helpers/locate.ts'
 import type { AddOn } from '../src/wrap/wrap.ts'
 import { docOf, type PageSpec, pageGlyphsOf } from './helpers/doc.ts'
@@ -2679,6 +2680,50 @@ describe('the element classes the part states', () => {
     expect(els.get('3')).toMatchObject({ ink: [], text: '' })
     expect(els.get('4')!.text).toBeUndefined()
     expect(els.get('4')!.keep).toBeUndefined()
+  })
+
+  it('draws a sign that TeX set in the piece before it no second time: a symbol the instrument states sets nothing', () => {
+    // (TeX let no mark stand between a macro and the sign after it, so the macro's ink holds the sign: 2509.03767v1's `\Ri$\sim$3.9`
+    // was drawn "∼∼", and 2608.03272v1's `\uparrow` "↑↑"; 2608.04948v1's `\nocite{*}`, which sets nothing at all, as a stray "*")
+    for (const [src, sign, set] of [
+      ['$\\sim$', '∼', '∼'],
+      ['$\\uparrow$', '↑', '↑'],
+      ['\\nocite{*}', '*', ''],
+    ] as const) {
+      const shown = `Ri${set}`,
+        B = docOf([{ lines: [`At ${shown} 3.9 we see it.`] }])
+      const content = [
+        text('At '),
+        { t: 'el' as const, id: '1', kind: 'macro', src: '\\Ri' },
+        { t: 'el' as const, id: '2', kind: 'math', src },
+        text(' 3.9 we see it.'),
+      ]
+      const symbol: PieceClass = { cls: 'symbol', copy: sign, sym: [sign] }
+      const units: InstrumentUnit[] = [
+        {
+          id: unitId('para', content),
+          kind: 'para',
+          content,
+          classes: [
+            ['1', { cls: 'umacro' }],
+            ['2', symbol],
+          ],
+        },
+      ]
+      const made = instrumentOf(B, units, [[0]])
+      for (let j = 'At '.length; j < 'At '.length + shown.length; j++) {
+        made.glyphs[0]!.role[j] = ROLE.element
+        made.glyphs[0]!.piece[j] = 1
+      }
+      const ins = { ...made, empty: [{ unit: 0, piece: '2' }] }
+      const els = new Map(locate(ins, B, align(B, B)).members.find((m) => m.unit === 0)!.elements)
+      expect(els.get('1')!.ink).toHaveLength(1)
+      expect(els.get('2')).toMatchObject({ ink: [], text: '' })
+      expect(classed(els.get('2')!, symbol)).toEqual({ kind: 'zero', ink: [] })
+      // (a sign not found and not stated so is drawn from its source as before: two in a row may be the paper's own)
+      const bare = new Map(locate(made, B, align(B, B)).members.find((m) => m.unit === 0)!.elements).get('2')!
+      expect(classed(bare, symbol)).toMatchObject({ kind: 'symbol', sym: [sign] })
+    }
   })
 
   it('states a symbol and a space TeX set before the unit’s start as its edge, El.keep; a symbol inside its text as before', () => {

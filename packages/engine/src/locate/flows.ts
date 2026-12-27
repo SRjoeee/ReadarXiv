@@ -14,7 +14,7 @@ import { assign, BRACKET, field, type Located, type Member, ON_ROW, sameColumn, 
  *  Placed.join states): a run-in head's \quad, a float split's word space. Further apart, two pieces on one baseline are TeX's
  *  boxes set side by side (a running head's title and folio, two minipages' titles, 2609.36054v2 p1's footer "page 1 of 14"
  *  4.3 em after a footnote's last line), not one line of a paragraph */
-const SHARED_SEP = 3
+export const SHARED_SEP = 3
 
 export function flowsAndTies(w: Work): void {
   const { ins, B, NB, m, inkA, pageB, unitB, gA } = w.ix
