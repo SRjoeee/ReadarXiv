@@ -35,6 +35,7 @@
 import { at } from './bounded-reads.ts'
 import { isMemoryError } from './memory.ts'
 import { DELTA_OBJECTS_MAX, deltaSection, UNHIDDEN_MAX } from './delta-wire.ts'
+import { glyphFillOf } from './doc.ts'
 import { alignOf, DecodeLimit, lex, LexLimit, openRemover, vOf } from './remove.ts'
 import { appendSection, concat } from './section.ts'
 import { startxrefOf } from './tail.ts'
@@ -44,6 +45,7 @@ import type {
   Container,
   LexOp,
   LexOps,
+  GivenFacts,
   Operand,
   PdfDict,
   PdfLib,
@@ -60,12 +62,13 @@ import type {
 import type { SectionObject } from './section.ts'
 import type { PdfObjects } from './xref.ts'
 
-/** a page as wrapOf takes it: alignOf's facts of PDF.js's list of it, and planOf's groups of its shows, paths and images */
+/** a page as wrapOf takes it: alignOf's facts of PDF.js's list of it, and planOf's groups of its shows, paths, images and shadings */
 export interface WrapPlan {
-  facts: { codes: (number | null)[][]; paths: number; images?: number }
+  facts: GivenFacts
   shows: Map<number, (string | null | undefined)[]>
   paths: Map<number, string>
   images?: Map<number, string>
+  shadings?: Map<number, string>
   /** the plan's naming where it is not the default (isFigure, textOf): which groups are figure texts' (their runs in a form
    *  are wrapped in the form; true of a group's name alone, never of a glyph of no group), and the text group an element's or
    *  a label's folds into on a page past its bounds */
@@ -286,7 +289,8 @@ const IMAGE_BOX = -3
  * images: Map j -> group, lost }: an image's box (IMAGE_BOX) a placeholder owns is the page's j-th image painted, its boxes
  * of that kind in their order, where they are as many as the reading's (`facts.images`, alignOf's: an image clipped away gives
  * no box, one in an annotation's appearance or a soft mask's group is not the page's); where they are not, none is wrapped and
- * the groups that owned one are `lost` (their units the original's)
+ * the groups that owned one are `lost` (their units the original's). `shadings`: Map j -> group, by each glyphs' fill's own
+ * place among the page's shadings (its kind states it), so that no other shading or image of the page moves it
  */
 export function planOf(
   glyphs: { n?: number; k?: number }[],
@@ -294,10 +298,11 @@ export function planOf(
   paths: ArrayLike<number>,
   groupOfBox: (string | null)[],
   facts: { codes?: unknown; paths?: unknown; images?: number } | null = null,
-): Omit<WrapPlan, 'facts'> & { images: Map<number, string>; lost: Set<string> } {
+): Omit<WrapPlan, 'facts'> & { images: Map<number, string>; shadings: Map<number, string>; lost: Set<string> } {
   const shows = new Map<number, (string | null | undefined)[]>(),
     rules = new Map<number, string>(),
     images = new Map<number, string>(),
+    shadings = new Map<number, string>(),
     lost = new Set<string>()
   glyphs.forEach((g, i) => {
     // (a glyph of no show, its n absent or -1, is in no run; one of no place k in its show has none to take: the row's places alone
@@ -314,13 +319,17 @@ export function planOf(
     if (m === IMAGE_BOX) {
       if (g !== null) images.set(j, g)
       j++
-    } else if (g !== null && m !== undefined && m >= 0) rules.set(m, g)
+    } else if (g !== null && m !== undefined) {
+      const fill = glyphFillOf(m)
+      if (m >= 0) rules.set(m, g)
+      else if (fill !== null) shadings.set(fill, g)
+    }
   })
   if (images.size && j !== facts?.images) {
     for (const g of images.values()) lost.add(g)
     images.clear()
   }
-  return { shows, paths: rules, images, lost }
+  return { shows, paths: rules, images, shadings, lost }
 }
 /** the paths (the reading's numbers) the page's reading gives a box (`paths`: pageInk's, each box's path's number or its kind):
  *  WrapPlan's `painted` */
@@ -791,9 +800,11 @@ function wrapPage(
     pc = walk.pc
   const showN = new Map(al.shows.map((e, n) => [e, n])),
     paintM = new Map((al.paints ?? []).map((e, m) => [e, m])),
-    imageJ = new Map((al.images ?? []).map((e, j) => [e, j]))
+    imageJ = new Map((al.images ?? []).map((e, j) => [e, j])),
+    shadingJ = new Map((al.shadings ?? []).map((e, j) => [e, j]))
   if (!al.paints && plan.paths.size) return { ok: false, why: 'its painted paths do not align' }
   if (!al.images && plan.images?.size) return { ok: false, why: 'its images do not align' }
+  if (!al.shadings && plan.shadings?.size) return { ok: false, why: 'its shadings do not align' }
   const top = (cont: Container) => {
     let c = cont
     while (c.parent && c.parent !== pc) c = c.parent
@@ -811,8 +822,8 @@ function wrapPage(
       const m = paintM.get(e)
       raw.set(e, [(m === undefined ? undefined : plan.paths.get(m)) ?? null])
     } else if (e.kind === 'image') {
-      const j = imageJ.get(e)
-      raw.set(e, [(e.sh ? null : j === undefined ? undefined : plan.images?.get(j)) ?? null])
+      const j = (e.sh ? shadingJ : imageJ).get(e)
+      raw.set(e, [(j === undefined ? undefined : (e.sh ? plan.shadings : plan.images)?.get(j)) ?? null])
     }
   }
   // a figure's groups: kept where its show and its form can carry them, else dropped (its unit the original's)
@@ -857,6 +868,8 @@ function wrapPage(
       const m = paintM.get(e)
       if (m !== undefined && !plan.painted.has(m)) continue
     }
+    // (nor does text shown in a mode that paints none, the glyphs of a clip among it)
+    if (e.kind === 'show' && (e.state.Tr & 3) === 3) continue
     const set = inForm.get(d) ?? inForm.set(d, new Set()).get(d)!
     for (const g of gs) set.add(isFigure(g) ? null : g)
     if (gs.some(isFigure)) groupsOf.set(e, gs)

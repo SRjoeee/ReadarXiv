@@ -569,3 +569,15 @@ describe('figureUnitsOf reads a text alone in a node of its own against that nod
     ])
   })
 })
+
+describe('figureUnitsOf takes no glyph whose character is no reading of it (read.ts noReadingOf)', () => {
+  it('leaves the whole text the original’s: 2608.09169v1’s "[μb/sr]", read "[mb/sr]"', () => {
+    const texts = (nu?: true) => {
+      const p = page('mb/sr', 290)
+      if (nu) Object.assign(p.glyphs[0]!, { nu })
+      return figureUnitsOf([p], null).units.map((u: { text: string }) => u.text)
+    }
+    expect(texts()).toEqual(['mb/sr'])
+    expect(texts(true)).toEqual([])
+  })
+})

@@ -3,9 +3,10 @@
 // (an underline, a fraction's bar, a frame round its own text) lies inside the element's own box, where no other glyph stands,
 // and one whose joining takes in another glyph's centre was set round more than the element (a frame, a float's or a table's
 // rule). Such a box is no ink of the element's at all: not in its segments, not in its group, claimed by no one. The test is
-// against the element's glyphs alone on the line the box would join, each box alone. An element of no glyph, a display and a
-// group TeX set on rows of its own keep their boxes as before. Pages of our own, A the same as B (align(B, B)).
-import { type Piece, unitId } from '@readarxiv/format'
+// against the element's glyphs alone on the line the box would join, each box alone; an element of no glyph is tested against
+// the glyph the page shows before the box and the one after it, unless it is drawn as nothing. A display and a group TeX set on
+// rows of its own keep their boxes. Pages of our own, A the same as B (align(B, B)).
+import { type KnownElClass, type Piece, unitId } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
 import type { Doc } from '../src/doc.ts'
@@ -49,25 +50,27 @@ const ownedBy = (
   tex: {},
   made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
 })
-const paraOf = (content: Piece[]): InstrumentUnit => ({
+const paraOf = (content: Piece[], cls: KnownElClass = 'other'): InstrumentUnit => ({
   id: unitId('para', content),
   kind: 'para',
   content,
-  classes: [['1', { cls: 'other' }]],
+  classes: [['1', { cls }]],
 })
 /** the element `1` of unit 0 as located: its ink's segments, its boxes ([page, index]), and each box's group on page 1;
- *  `more` the units after it, `unseen` the lines whose glyphs are painted where no one sees them (doc.ts DocGlyph.unseen) */
+ *  `more` the units after it, `unseen` the lines whose glyphs are painted where no one sees them (doc.ts DocGlyph.unseen), `cls`
+ *  what it is drawn as */
 function located(
   page: PageSpec,
   content: Piece[],
   lines: [number, number, number][],
   more: InstrumentUnit[] = [],
   unseen: number[] = [],
+  cls: KnownElClass = 'other',
 ) {
   const B = docOf([page])
   for (const g of B.pages[0]!.glyphs) if (unseen.includes(g.n)) g.unseen = true
   const boxes = (page.boxes ?? []).map((): [number, number, number] => [0, E, 1])
-  const L = locate(ownedBy(B, [paraOf(content), ...more], lines, boxes), B, align(B, B))
+  const L = locate(ownedBy(B, [paraOf(content, cls), ...more], lines, boxes), B, align(B, B))
   const mem = L.members.find((x) => x.unit === 0)!
   return {
     ink: new Map(mem.elements).get('1')!.ink,
@@ -80,14 +83,8 @@ const captionLine = (el: string) => [
   { text: 'Overall Procedure of ', x: 72, y: 700 },
   { text: el, x: 204, y: 700 },
 ]
-const rule = (x0: number, x1: number, y: number): [number, number, number, number, number, number] => [
-  99,
-  0,
-  x0,
-  y,
-  x1,
-  y + 0.4,
-]
+type Box = [number, number, number, number, number, number]
+const rule = (x0: number, x1: number, y: number): Box => [99, 0, x0, y, x1, y + 0.4]
 
 describe('a box is an element’s ink only where it brings no other ink into its picture', () => {
   it('leaves out a rule as wide as the column under its line: the element’s ink is its glyphs alone, the rule in no group', () => {
@@ -185,14 +182,77 @@ describe('a box is an element’s ink only where it brings no other ink into its
     expect(r.groups).toEqual(['0.1.e'])
   })
 
-  it('an element of no glyph keeps its box, as before (a proof’s end mark)', () => {
-    const r = located(
-      { lines: [{ text: 'so it holds', x: 72, y: 700 }], boxes: [[99, 0, 72, 690, 400, 712]] },
-      [text('so it holds'), el('1', '\\qed')],
-      [[0, T, -1]],
+  it('an element of no glyph keeps a box no glyph stands before (a proof’s end mark, on its line and on one of its own)', () => {
+    for (const y of [700, 688]) {
+      const r = located(
+        { lines: [{ text: 'so it holds', x: 72, y: 700 }], boxes: [[99, 0, 393, y, 400, y + 7]] },
+        [text('so it holds'), el('1', '\\qed')],
+        [[0, T, -1]],
+      )
+      expect(r.boxes).toEqual([[1, 0]])
+      expect(r.ink.map((s) => s.slice(1, 5))).toEqual([[393, y, 400, y + 7]])
+    }
+  })
+
+  it('of an element of turned glyphs alone, keeps the one set among the words and leaves out one painted in the margin, in the page’s head or in the next column, in either order', () => {
+    // ("This shows that" ends at 162, "holds" starts at 174; the turned letter at 164 its own; the others past words of the page)
+    const lines = [
+      { text: 'words of the unit before it', x: 72, y: 730 },
+      { text: 'This shows that', x: 72, y: 700 },
+      { text: 'holds in the system', x: 174, y: 700 },
+    ]
+    const owner: [number, number, number][] = [
+      [1, T, -1],
+      [0, T, -1],
+      [0, T, -1],
+    ]
+    const own: Box = [42, -4, 164, 699, 171, 706]
+    for (const far of [
+      [42, -4, 30, 699, 37, 706],
+      [42, -4, 166, 760, 173, 767],
+      [42, -4, 430, 699, 437, 706],
+    ] as Box[])
+      for (const boxes of [
+        [own, far],
+        [far, own],
+      ]) {
+        const r = located(
+          { lines, boxes },
+          [text('This shows that '), el('1', '\\tagp'), text(' holds in the system')],
+          owner,
+          [paraOf([text('words of the unit before it')])],
+        )
+        expect(r.boxes).toEqual([[1, boxes.indexOf(own)]])
+        expect(r.ink.map((s) => s.slice(1, 5))).toEqual([[164, 699, 171, 706]])
+      }
+    // (one painted there alone: the element has no ink, and its unit stays the original's)
+    const alone = located(
+      { lines, boxes: [[42, -4, 30, 699, 37, 706]] },
+      [text('This shows that '), el('1', '\\tagp'), text(' holds in the system')],
+      owner,
+      [paraOf([text('words of the unit before it')])],
     )
-    expect(r.boxes).toEqual([[1, 0]])
-    expect(r.ink.map((s) => s.slice(1, 5))).toEqual([[72, 690, 400, 712]])
+    expect(alone.ink).toEqual([])
+    expect(alone.groups).toEqual([null])
+  })
+
+  it('an element drawn as nothing keeps every box, wherever it stands (a figure over its own caption, 2509.02281v3 p9)', () => {
+    // (one the wrap found owned in part had its page refused whole; an element drawn from its ink leaves the figure out)
+    const page = {
+      lines: [
+        { text: 'words over the figure', x: 72, y: 750 },
+        { text: 'so it holds', x: 72, y: 600 },
+      ],
+      boxes: [[21, 0, 100, 620, 300, 740] as Box],
+    }
+    const owner: [number, number, number][] = [
+      [1, T, -1],
+      [0, T, -1],
+    ]
+    const more = [paraOf([text('words over the figure')])]
+    const content = [el('1', '\\includegraphics{plot}'), text('so it holds')]
+    expect(located(page, content, owner, more, [], 'zero').boxes).toEqual([[1, 0]])
+    expect(located(page, content, owner, more).boxes).toEqual([])
   })
 
   it('a display keeps a box that covers another’s glyph, as before', () => {

@@ -2,6 +2,8 @@
 // them (the wrap's options: indices, every painted glyph), each with the character code and the font PDF.js read it by, its
 // painted boxes (rules, images) in stream order with their kinds, and the page's points. Made by read.ts from a PDF, or by a
 // test by hand: align, locate and the wrap's plan read nothing else of a PDF.
+import type { Box4 } from './ink-args.ts'
+import { GLYPH_FILL, type OffLevel } from './ink.ts'
 
 export interface DocGlyph {
   /** its Unicode, as PDF.js reads it */
@@ -33,8 +35,7 @@ export interface DocGlyph {
   pid?: number | undefined
   clipped?: true | undefined
   unseen?: true | undefined
-  /** its Unicode is no reading of it: no character of its font's own map, or none Unicode stands for; read
-   *  where the document was read `mapped` */
+  /** its Unicode is no reading of it (read.ts noReadingOf); read where the document was read `mapped` */
   nu?: true | undefined
   /** its size along the line (PDF.js's text item's: its transform's x scale), where it differs from `size`, the size up it:
    *  a font expanded by pdfTeX's font expansion, a horizontal scale */
@@ -77,6 +78,8 @@ export interface DocTurned {
    *  isInk's reading of a level glyph), and how far its ink reaches across its line; absent, a page read without them */
   up?: number
   down?: number
+  /** its Unicode is no reading of it, as a level glyph's (DocGlyph.nu) */
+  nu?: true
 }
 
 /** the points pageInk keeps apart from the marks' (`points`): TeX's paragraphs' (`q<n>`) and their ends (`qe<n><code>`, with the
@@ -98,10 +101,13 @@ export interface DocPage {
   glyphs: DocGlyph[]
   /** the glyphs set turned, in stream order (none where the page was read without `turned`) */
   turned?: DocTurned[]
+  /** the glyphs not set level by their box, turned or mirrored (none where the page was read without `turned`) */
+  offLevel?: ReadonlyMap<number, OffLevel>
   /** every painted box, x0, y0, x1, y1 a box, in stream order */
   boxes: number[]
   /** each box's kind (pageInk's `paths`): a path by its constructPath's index (≥ 0), an image -3, an annotation -1, a
-   *  shading -2, a turned glyph's -4, a merged box -5 */
+   *  shading -2, a turned glyph's -4, a merged box -5, a shading painted into the shapes of glyphs GLYPH_FILL less its place
+   *  among the page's shadings */
   kinds: number[]
   /** each glyph's boxes before it */
   boxAt: number[]
@@ -122,3 +128,15 @@ export interface Doc {
 const IMAGE_BOX = -3
 export const isPath = (kind: number): boolean => kind >= 0
 export const isImage = (kind: number): boolean => kind === IMAGE_BOX
+/** the place, among the page's shadings, of one painted into the shapes of glyphs; null for a box of any other kind */
+export const glyphFillOf = (kind: number): number | null => (kind <= GLYPH_FILL ? GLYPH_FILL - kind : null)
+/** whether a box is a ground: a shading painted into no glyph, what it is painted for the file does not say */
+export const isGround = (kind: number): boolean => kind === -2
+/** whether a box is ink TeX set for the piece it is painted with: a path, an image, or glyphs PDF.js places as a box (a glyph
+ *  set turned, glyphs filled by a shading) */
+export const isPieceInk = (kind: number): boolean =>
+  isPath(kind) || isImage(kind) || kind === -4 || glyphFillOf(kind) !== null
+/** a painted box's ink on its page: the box itself, and for a glyph not set level, whose box is its face's band, its own. The line
+ *  above stands in the band of a turned "!" raised over a word, and a crop as tall as the band holds the feet of its letters */
+export const inkBoxOf = (pg: Pick<DocPage, 'boxes' | 'offLevel'>, b: number): Box4 =>
+  pg.offLevel?.get(b)?.ink ?? (pg.boxes.slice(4 * b, 4 * b + 4) as Box4)

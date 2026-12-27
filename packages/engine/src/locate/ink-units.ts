@@ -108,6 +108,7 @@ export interface InkGlyph {
   blank?: boolean
   fill?: number
   form?: boolean
+  nu?: true | undefined
 }
 /** a paragraph's end as the compile marks it (pageInk's `paraEnds`, carried by locate: its place on B, `b`) */
 export interface ParaEnd extends TodayPoint {
@@ -519,12 +520,14 @@ function wordsOf(
   for (const g of order) {
     const x = G[g]!,
       f = famOf(fams, x.font)
-    const fam: Fam = f === 'math' ? 'math' : f === 'mono' ? 'mono' : scripts.has(g) ? 'math' : 'text'
+    const fam: Fam =
+      f === 'math' ? 'math' : f === 'mono' ? 'mono' : scripts.has(g) || (x.nu && !joined.has(g)) ? 'math' : 'text'
     if (!cur || (prev !== null && x.x0 - G[prev]!.x1 > WORD_GAP * Math.max(x.size, G[prev]!.size)) || cur.fam !== fam) {
       cur = { gs: [], ts: [], text: '', fam }
       out.push(cur)
     }
-    const t = joined.get(g) ?? x.u
+    // (a glyph whose Unicode is no reading of it is kept as the page sets it, and its character said nowhere: U+FFFD)
+    const t = joined.get(g) ?? (x.nu ? '\uFFFD' : x.u)
     cur.gs.push(g)
     cur.ts.push(t)
     cur.text += t

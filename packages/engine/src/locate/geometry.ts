@@ -9,7 +9,7 @@
 // Phase 10, rooms: each member's room under and after its lines. Reads the index and the record's `members` (their
 // travelling ink, phase 9's end marks among it) and `units`; writes the members' rooms.
 import type { El, Ink, KnownElClass, KnownElKind, Label, Line, Piece, Room } from '@readarxiv/format'
-import type { Doc, DocGlyph } from '../doc.ts'
+import { type Doc, type DocGlyph, inkBoxOf } from '../doc.ts'
 import { ROLE, type TexFrame } from '../instrument.ts'
 import {
   bracketsOf,
@@ -437,7 +437,11 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // segments, out of its lists (ownership.ts dropElBoxes) and so of every group, painted where TeX set it. Each box against
       // the glyphs alone, so no box's answer hangs on another's or on their order. 2608.14632v1 p10's caption, whose \ours
       // took the float's rule under its line and drew the whole line as its crop; 2312.07425v2 p3's, 2608.29181v2 p5's)
-      const tested = !rowsKept(id) && shown.length > 0
+      // (an element with no glyphs of its own stands by the glyphs the page shows before and after its box: the box is its ink
+      // where, joined to one of them, it brings no other glyph in. An end mark at its line's right edge brings none, nor a turned
+      // sign among words; letters painted from here in the margin or the page's head bring the words between. One drawn as nothing
+      // (`zero`: a figure over its own caption, 2509.02281v3 p9) has no picture to bring them into)
+      const tested = !rowsKept(id) && (shown.length > 0 || classOf.get(id)?.cls !== 'zero')
       const glyphInk = tested ? ink.map((r) => [...r] as Ink) : []
       const own = tested ? new Set(gl) : undefined
       /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink and
@@ -466,14 +470,16 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const out = new Set<number>()
       bx.forEach(([ap, ai], q) => {
         const pg = inkA.pages[ap - 1]!
-        const [x0, y0, x1, y1] = [
-          pg.boxes[4 * ai]!,
-          pg.boxes[4 * ai + 1]!,
-          pg.boxes[4 * ai + 2]!,
-          pg.boxes[4 * ai + 3]!,
-        ]
+        const [x0, y0, x1, y1] = inkBoxOf(pg, ai)
         const cx = (x0 + x1) / 2
         const cy = (y0 + y1) / 2
+        const at = tested ? pg.boxAt.filter((n) => n <= ai).length : 0
+        const o = m.offA[ap - 1] as number
+        const beside = [at - 1, at].filter((g) => !shown.length && pg.glyphs[g]).map((g) => o + g)
+        if (tested && beside.length && beside.every((g) => bringsIn(ap, boxOfGlyphs([g], 0), x0, y0, x1, y1))) {
+          out.add(q)
+          return
+        }
         let k = -1
         if (rowsKept(id)) k = ink.findIndex((r) => r[0] === ap && cy >= r[2] && cy <= r[4])
         else {
@@ -638,6 +644,8 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // crop, El.mark). The instrument reads `\footnotemark` from no source of the mark's and states "?", whatever the class sets:
       // "1", "∗" (PDF-READER §18.16: 179 marks of 37 of the 89 papers). One TeX set no glyph for keeps the instrument's)
       if (p0.t === 'unit' && gl.length && !gl.some((a) => gA(a).nu)) el.copy = textOf(gl.map(gA), lineEnds)
+      // (none of its glyphs read, an icon's, nor its source: a copy text of nothing, and the text layer writes none)
+      if (!copy0 && gl.some((a) => gA(a).nu) && gl.every((a) => gA(a).nu || !gA(a).u.trim())) el.copy = ''
       // (a URL's copy text, its crop's: its glyphs' text as the page sets it (urlCopyOf), what the crop shows: no space at a line's end
       // inside it, which TeX's url package breaks without one. The instrument's copy is the source's reading
       // (texToText2), which reads a URL's "_1" as the subscript "₁" and knows no prefix a macro prints (a DOI's, an eprint's): 30
@@ -702,6 +710,9 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // hand-made list, `\noindent\textbullet\ The …`, read "• •")
       else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(`${mem.unit}|${id}`))
         el.keep = 1
+      // (a symbol the instrument states sets nothing of its own (`empty`): TeX let no mark stand between a macro and the sign
+      // after it, and the macro's ink, read to the text after it, holds the sign: 2509.03767v1's `\Ri$\sim$3.9`, its ∼ drawn twice)
+      else if (!ink.length && stated === 'symbol' && emptyPiece.has(`${mem.unit}|${id}`)) el.text = ''
       mem.elements.push([id, el])
     }
     // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'
@@ -713,7 +724,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
           TRAIL,
           {
             kind: 'other',
-            copy: tr.map((a) => gA(a).u).join(''),
+            copy: tr.map((a) => (gA(a).nu ? '' : gA(a).u)).join(''),
             ink: [[L.page, r2(L.x0), r2(L.bottom), r2(L.x1), r2(L.top), L.base]],
             trail: 1,
             ...(trailSep.has(mem.ord) ? { sep: trailSep.get(mem.ord) } : {}),
