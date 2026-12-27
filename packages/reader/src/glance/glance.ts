@@ -524,9 +524,7 @@ async function layPage(
 
 /** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
  *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
- *  stands on, but one in a colour white does not show, whose original stands until then. What was cut with a formula goes with
- *  it: that ground is cleared of the box it was cut by, whatever is painted there (a stroke through a sign, a letter drawn as a
- *  shape), by the colours at the box's left. Where that could not be painted, the
+ *  stands on, but one in a colour white does not show, whose original stands until then. Where that could not be painted, the
  *  covers stay white and those originals stay. That page is this drawing's own, given up with it (`signal`). `hung` hears of
  *  each layer put on the page, at once or later: a page all of whose translations wait has none before it, and says so.
  *
@@ -572,7 +570,7 @@ function draw(
     if (n !== page.page || !pixels || !vp) return
     if (pixels !== from) {
       ;[from, at] = [pixels, vp]
-      await cut()
+      await formulas()
     }
     const dpr = devicePixelRatio
     const [x0, y0, x1, y1] = seen.map((v) => Math.round(v * dpr)) as Box
@@ -613,17 +611,12 @@ function draw(
   const first = !l.drawn && !l.again
   const fade = (x: Element) => first && x.animate(...FADE)
   fade(el)
-  const own = l.original.getViewport({ scale: BARE_SCALE })
-  void bareOf(l.original, l.gone, signal, (ground) => {
+  void bareOf(l.original, l.gone, signal, (bare) => {
     for (const [under] of [...now, ...late]) {
       // (in the covers' own pixels: where the page is white under its text, none of them changes)
       const ctx = under.getContext('2d') as CanvasRenderingContext2D
       ctx.globalCompositeOperation = 'source-atop'
-      ctx.drawImage(ground, 0, 0)
-      for (const it of l.page.members.flatMap((m) => m.lines.flatMap((x) => x[3]))) {
-        const [a, b, c, e] = onto(own, ('src' in it ? it.src.slice(1, 5) : [0, 0, 0, 0]) as Box).map(Math.round) as Box
-        ctx.drawImage(ground, a - 1, b - 1, 1, e - b + 2, a, b - 1, c - a + 1, e - b + 2)
-      }
+      ctx.drawImage(bare, 0, 0)
     }
     late.forEach(hang)
     if (late.length) {

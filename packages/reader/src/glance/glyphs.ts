@@ -203,8 +203,8 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
   return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
 }
 
-/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`);
- *  `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
+/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
+ *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
  *  2: filled, an outline, or both, a face made bold by its own outline; not wholly transparent), and in the box of the form it is
  *  of (`within`): one set aside to clip by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none,
  *  and stays in the page as it is. A turned, a
@@ -215,12 +215,12 @@ export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
-): { glyphs: Glyph[]; bars: Box[]; texts: Set<number> } | 'list' | 'face' {
+): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
-  const bars: Box[] = []
+  const bars = new Map<number, Box>()
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
@@ -259,8 +259,8 @@ export function glyphsOf(
     const [left, low, right, high] = s.shown
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
-  const bar = (box: Box) => {
-    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.push(boxOf(s.at, box))
+  const bar = (box: Box, i: number) => {
+    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
   }
   const on: Record<number, Step> = {
     [ops.save]: save,
@@ -277,9 +277,9 @@ export function glyphsOf(
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
-    [ops.constructPath]: ([, , box]: [number, unknown, Box]) => bar(box),
+    [ops.constructPath]: ([, , box]: [number, unknown, Box], i) => bar(box, i),
     // (a rule of dvips's: a picture of one dot, stretched)
-    [ops.paintSolidColorImageMask]: () => bar([0, 0, 1, 1]),
+    [ops.paintSolidColorImageMask]: (_, i) => bar([0, 0, 1, 1], i),
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),

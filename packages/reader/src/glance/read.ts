@@ -433,7 +433,7 @@ function listed(blocks: Block[]): boolean[] {
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
  *  heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of the page's list it is
- *  painted again without (glyphs.ts `bareOf`), its words */
+ *  painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
@@ -491,8 +491,11 @@ export function blocksOfPage(
         const src = join(l.runs.slice(i, last + 1)).trim()
         if (s) content.push({ t: 'text', s })
         s = ''
-        const ink = inkOf(n, l, i, last, lines, drawn.bars)
+        const ink = inkOf(n, l, i, last, lines, [...drawn.bars.values()])
         boxed &&= ink !== undefined
+        // (its bars go with it)
+        for (const [k, b] of drawn.bars)
+          if (ink && b[0] >= ink[1] && b[1] >= ink[2] && b[2] <= ink[3] && b[3] <= ink[4]) drawn.texts.add(k)
         const id = String(els.length + 1)
         content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
         els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])
