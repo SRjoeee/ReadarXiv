@@ -13317,6 +13317,11 @@ page has no box and no glyph of no line but what the text's own elements carry, 
 it and at both its ends: a ground, a frame. A rule under a line or through it, an arrow, a dot, a ground or a leader of one word
 keeps the line in its pieces (2608.05615v2 p1, 2312.15136v1 p6).
 
+Nor does a glyph its font vouches for no reading of (`nu`, §18.132) come into one: a run that holds one is no text of ours, and
+a joined line had taken it back from between its runs, a µ of a Type 3 face sent as the "m" its code spells, so that "µs" was
+drawn "ms" (9999.40010v1, drawn by hand by the final review; no paper of the 381 shows it). Such a line keeps its pieces:
+2608.18836v2 p36's "pair over grid 𝒬 (Eq. S4)", whose script letter has no reading, is two texts and its letter's ink, as before.
+
 A box is its extent, whatever its path does inside it. The paths known to hold a line (`fig.holds`) were tried in its place: they
 are read off the path itself, and they leave 7 of 67 texts, since a figure's own background, and the stroke beside the fill of one
 frame, hold no line alone. So the extent answers, and it is wrong where a shape's extent holds a line its paint does not: a plate
@@ -13338,7 +13343,7 @@ meeting none, where the text goes on at every break (`goesOn`: a hyphen, or a ro
 colour inside it: a word of a sentence set in its own. "Best score" over "Success rate" is two labels, though the first is in two
 colours, and so is "precision" over "recall", each row of one; a label broken over two lines in two colours stays two with them.
 
-Measured over 381 papers against the build before: 64 texts joined, in 20 papers on 28 pages, none newly kept the original's, and
+Measured over 381 papers against the build before: 63 texts joined, in 19 papers on 27 pages, none newly kept the original's, and
 every changed one looked at on its page. Seven sentences stay in their pieces for the condition's sake: a gridline's box over one
 (2608.24677v1 p5), a dashed line's end in one (2608.06701v1 p10), bars' tops among one's descenders (2610.35877v1 p15), a table's
 rule at one's top (2608.18011v1 p13), the edge of a panel's frame behind the box of two titles that stand astride it (2608.18685v1

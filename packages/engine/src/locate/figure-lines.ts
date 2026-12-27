@@ -49,6 +49,7 @@ interface G {
   blank?: boolean
   unseen?: boolean
   fill?: number
+  nu?: true | undefined
 }
 
 /** a figure text this reading makes or judges anew */
@@ -621,6 +622,8 @@ function linesOf(
       const ks = rows.flatMap((r) => acrossOf(r.l.ks))
       if (ks.some((k, i) => i && k !== ks[i - 1]! + 1)) return false
       if (ft.why || ft.els.some((e) => e.kind === 'cite') || setApart(ft, glyphs)) return false
+      // (nor a glyph its font vouches for no reading of, which no run takes: figureUnitsOf)
+      if (rows.some((r) => r.read.gs.some((g) => glyphs[g]!.nu))) return false
       const gs = ft.order.flatMap((o) => (o.t === 'text' ? o.glyphs : o.t === 'el' ? ft.els[o.i]!.glyphs : []))
       const carried = new Set(ft.els.flatMap((e) => e.boxes))
       const held = new Set(ft.els.flatMap((e) => (e.boxes.length ? e.glyphs : [])))

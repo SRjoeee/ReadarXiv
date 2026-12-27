@@ -28,11 +28,22 @@ const ROWS = JSON.parse(readFileSync(new URL('./fixtures/figure-rows.json', impo
 function readingOf(name: string) {
   const row = ROWS[name]!
   const glyphs = pageGlyphsOf(
-    row.glyphs.map(([u, f, size, x0, x1, y, top, bottom, ix0, ix1, fill, blank, , fid, pid, n], k) => {
+    row.glyphs.map(([u, f, size, x0, x1, y, top, bottom, ix0, ix1, fill, blank, , fid, pid, n, nu], k) => {
       const font = row.faces[f as number]!
       const form = (fid as number) >= 0
       const at = { size, x0, x1, y, top, bottom, ix0, ix1, fill, pid, fid: form ? fid : undefined }
-      return { ...at, u, font, base: font, code: 0, n, k, form, blank: !!blank } as unknown as DocGlyph
+      return {
+        ...at,
+        u,
+        font,
+        base: font,
+        code: 0,
+        n,
+        k,
+        form,
+        blank: !!blank,
+        ...(nu && { nu: true }),
+      } as unknown as DocGlyph
     }),
   )
   const page = {
@@ -133,6 +144,8 @@ describe('a row that would leave something behind, or run two texts together, ke
     ['heads24', 'two heads a typed space apart, a number two lines under each', ['West', 'East']],
     ['heads33', 'the same, nearly three lines under', ['West', 'East']],
     ['ruled', 'the same over a rule', ['West', 'East']],
+    // (9999.40010v1, drawn for it: a µ of a Type 3 face whose map names no letter of it, read as an m)
+    ['unread', 'a glyph no reading of its font vouches for', ['Output rate', 's remains high']],
   ]
   it.each(kept)('%s: %s', (name, _what, texts) => {
     expect(read(name)).toEqual(texts)

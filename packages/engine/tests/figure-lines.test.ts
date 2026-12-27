@@ -2109,8 +2109,9 @@ describe('figure-lines: a line’s runs of words are one text only where that te
   })
   describe('a node’s rows of several colours', () => {
     const RED = 255
-    /** two centred rows in a box, each its runs' words and fills; a ground under the second row's words `on` */
-    const node = (rows: [string, number][][], on?: string) => {
+    /** two centred rows in a box, each its runs' words and fills; a ground under the second row's words `on`; the first letter
+     *  `unread` a glyph no run holds, of a face whose map does not read it */
+    const node = (rows: [string, number][][], on?: string, unread?: string) => {
       const p = pageOf(rows.map((r) => r.map(([text]) => ({ text, font: T }))))
       let at = 0
       rows.forEach((r, n) => {
@@ -2125,6 +2126,11 @@ describe('figure-lines: a line’s runs of words are one text only where that te
             Object.assign(p.page, { boxes: [run[0]!.x0 - 1, 683, run.at(-1)!.x1 + 1, 695], paths: [0] })
         }
       })
+      if (unread) {
+        const at = p.glyphs.findIndex((g) => g.u === unread)
+        Object.assign(p.glyphs[at]!, { nu: true })
+        p.fig.glyphs[0]!.delete(at)
+      }
       p.fig.units.forEach((u) => {
         u.x = p.glyphs[[...p.fig.glyphs[0]!].find(([, k]) => k === u.k)![0]]!.x0
       })
@@ -2137,6 +2143,9 @@ describe('figure-lines: a line’s runs of words are one text only where that te
     ]
     it('are one text where a row changes its colour inside it', () => {
       expect(node([[['the shared mask', 0]], SECOND])).toEqual([[[0, 1, 2], null]])
+    })
+    it('are each their own where a glyph of one is one its font vouches for no reading of, the other row one still', () => {
+      expect(node([[['the shared mask', 0]], SECOND], undefined, 'm')).toEqual([[[1, 2], null]])
     })
     it('are each their own where the colour changes at their breaks alone, whatever letter a row begins with', () => {
       expect(node([[['the shared mask', 0]], [['is then set', RED]]])).toEqual([])
