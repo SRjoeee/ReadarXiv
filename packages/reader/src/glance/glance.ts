@@ -193,10 +193,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   /** the settings the pages are read by; what was laid by those before stands where it stands until its page's own is laid, and
    *  is never drawn again: that is laid of what the host has answered, for a page not to be asked too */
   let by = d.classes()
-  const stale = (n: number) => {
-    const { laid } = pages.get(n) ?? {}
-    return !!laid && laid.by !== by
-  }
+  const stale = (n: number) => (pages.get(n)?.laid ?? { by }).by !== by
   /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
    *  (format's unitId), so a block read again from another opening is asked again only where its words are others */
   const rows = new Map<string, Row | null>()
@@ -356,9 +353,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   function begin(n: number, doc: PDFDocumentProxy) {
     const mine = pages
     const task: Task = {}
-    const at: At = { task, laid: mine.get(n)?.laid }
+    const at: At = { task, units: [], laid: mine.get(n)?.laid }
     mine.set(n, at)
-    const own = () => mine.get(n) === at
     void layPage(
       d,
       doc,
@@ -371,8 +367,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       (x) => note(n, x),
     )
       .then((l) => {
-        at.units ??= []
-        if (!own() || !(l || stale(n))) return
+        if (mine.get(n) !== at || !(l || stale(n))) return
         // (the one before it off, and its own put in its place: one task, nothing of the original seen between)
         const again = !!at.laid
         at.laid = undefined
