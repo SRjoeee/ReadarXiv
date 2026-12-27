@@ -206,8 +206,8 @@ function visit(store: Store, beats: Beat[], refusals: Refusal[] = [], hold = fal
     seen.push({ at: now, capsule: capsuleAt(), card: cardOf(chrome, () => 'reason', WORDS), chrome })
   }
   const react = () => {
-    if (s.layer.s === 'ready' && s.layer.code && !s.layer.loaded) queue.push({ i: 'code.loaded', t: s.layer.code })
-    if (s.layer.s === 'ready' && s.layer.code && !s.layer.head && headRead !== s.layer.catalog.sha256) {
+    if (s.code.t && !s.code.loaded) queue.push({ i: 'code.loaded', t: s.code.t })
+    if (s.layer.s === 'ready' && s.code.t && !s.layer.head && headRead !== s.layer.catalog.sha256) {
       headRead = s.layer.catalog.sha256
       queue.push({ i: 'head', digest: s.layer.catalog.sha256, head: HEAD as never })
     }

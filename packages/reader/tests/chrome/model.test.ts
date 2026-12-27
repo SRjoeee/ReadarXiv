@@ -48,11 +48,6 @@ describe('reduce: the session events folded into the reader state', () => {
 
 // The layer as the reader's only translated view (Stage 5 Task 12): every row of its fallback table, on the events alone
 describe("reduce: the layer's states (Task 12)", () => {
-  it('a paper prepared with a translation on screen is not made this visit: its run holds no original over the pages', () => {
-    const prepare = { type: 'preparing', progress: null } as const
-    expect(reduce(INITIAL, prepare).made).toBe(true)
-    expect(reduce({ ...INITIAL, layer: { laid: 2, total: 4 } }, prepare).made).toBe(false)
-  })
   const phases = (events: SessionEvent[]) => {
     const seen: string[] = []
     events.reduce((state, event) => {

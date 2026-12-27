@@ -158,8 +158,6 @@ export type LayerRegion =
        *  at the first hover over a citation, never by the session */
       cites: Ref | null
       head: Head | null
-      code: Ticket | null
-      loaded: boolean
       composed: Ticket | null
       open: boolean
     }
@@ -243,6 +241,9 @@ export interface State {
   /** how long the prepare has been followed with the tab shown (its deadline's), since when it is now, and the deadline's timer */
   prepare: { spent: number; since: number | null; timer: Ticket | null }
   layer: LayerRegion
+  /** the layer's code, taken with the first layer ready and kept until the visit ends: the pages it drew stand on it (their faces,
+   *  the highlight, the selection's paint) whatever becomes of the layer they were drawn from; `loaded` once it is in */
+  code: { t: Ticket | null; loaded: boolean }
   /** the original the left is taken to show (the digest of the head's original a composed document was opened over), null before */
   bound: string | null
   rows: RowsRegion
@@ -383,6 +384,7 @@ export function init(o: Init): State {
     netTries: 0,
     prepare: { spent: 0, since: null, timer: null },
     layer: { s: 'none' },
+    code: { t: null, loaded: false },
     bound: null,
     rows: { s: 'none', target: '' },
     title: '',
@@ -455,8 +457,6 @@ function layerOfDoc(s: State, d: Doc): LayerRegion {
       units: d.layer.units,
       cites,
       head: null,
-      code: l.s === 'ready' ? l.code : null,
-      loaded: l.s === 'ready' && l.loaded,
       composed: null,
       open: false,
     }
@@ -926,12 +926,12 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
         )
       break
     case 'code.loaded':
-      if (s.layer.s === 'ready' && x.t === s.layer.code) s.layer = { ...s.layer, loaded: true }
+      s.code = { ...s.code, loaded: true }
       break
     case 'code.failed':
     case 'composed.failed':
-      if (s.layer.s === 'ready' && (x.t === s.layer.code || x.t === s.layer.composed))
-        s.layer = failedOf(s, { s: 'refused', why: 'broken', retryAt: null, timer: null })
+      if (x.i === 'code.failed') s.code = { t: null, loaded: false }
+      if (s.layer.s === 'ready') s.layer = failedOf(s, { s: 'refused', why: 'broken', retryAt: null, timer: null })
       break
     case 'composed.opened':
       if (s.layer.s === 'ready' && x.t === s.layer.composed) {
@@ -1100,13 +1100,12 @@ function settle(s0: State): State {
   // 4. the gate (opened by its inputs); 5. the code while ready and the gate open
   if (s.layer.s === 'ready') {
     const l = s.layer
-    let code = l.code
-    if (!code && s.gate.open) code = take('code')
+    if (!s.code.t && s.gate.open) s.code = { t: take('code'), loaded: false }
     // 6. the composed document while the code is in, its head read and drawing, the original open
     let composed = l.composed
-    if (!composed && code && l.loaded && l.head?.addOn && s.original.s === 'open') composed = take('composed')
+    if (!composed && s.code.loaded && l.head?.addOn && s.original.s === 'open') composed = take('composed')
     if (composed && s.original.s !== 'open') composed = null
-    s.layer = { ...l, code, composed, open: composed ? l.open : false }
+    s.layer = { ...l, composed, open: composed ? l.open : false }
   }
   if (s.layer.s === 'refused' && s.layer.retryAt !== null && !s.layer.timer)
     s.layer = { ...s.layer, timer: take('timer') }
@@ -1172,10 +1171,9 @@ export function resources(s: State): Map<Ticket, Spec> {
     })
   if (s.open.t) out.set(s.open.t, { slot: 'open', target: s.open.target })
   if (s.open.timer) out.set(s.open.timer, { slot: 'timer', at: s.open.at ?? s.now })
-  if (s.layer.s === 'ready') {
-    if (s.layer.code) out.set(s.layer.code, { slot: 'code' })
-    if (s.layer.composed && s.layer.head) out.set(s.layer.composed, { slot: 'composed', head: s.layer.head })
-  }
+  if (s.code.t) out.set(s.code.t, { slot: 'code' })
+  if (s.layer.s === 'ready' && s.layer.composed && s.layer.head)
+    out.set(s.layer.composed, { slot: 'composed', head: s.layer.head })
   if (s.layer.s === 'refused' && s.layer.timer) out.set(s.layer.timer, { slot: 'timer', at: s.layer.retryAt ?? s.now })
   if (s.rows.s === 'arriving')
     out.set(s.rows.t, { slot: 'rows', target: s.rows.target, from: s.here ? 'here' : 'server', units: unitsOf(s) })
@@ -1189,7 +1187,7 @@ export function resources(s: State): Map<Ticket, Spec> {
 /** the objects wanted now, content-addressed, in priority order: the catalog (the head) while it is not read, then the layer's
  *  units its head names (layerUnitsOf: the contents' headings, the view's count, the kept units, the rows made here) */
 export function wanted(s: State): ObjectAt[] {
-  if (s.layer.s !== 'ready' || !s.layer.code) return []
+  if (s.layer.s !== 'ready' || !s.code.t) return []
   return s.layer.head ? layerUnitsOf(s.layer.catalog, s.layer.head) : [s.layer.catalog]
 }
 

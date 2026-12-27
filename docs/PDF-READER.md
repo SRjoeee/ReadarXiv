@@ -2290,16 +2290,24 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
 - **A translation painted stays until another one is drawn** (2026-12-27). A paper prepared again is another layer: the composed
   document goes, and with it every commit, and until the new one's page was drawn the slot showed arXiv's page (0.4 to 1.1 s, as
   long as the new head took; a layer that then failed left it there). The rule is the page stack's (`packages/reader` stack.ts
-  `stay`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
+  `stays`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
   translation's drawing alone, in the one task of every swap, never to a page with none. So a new layer, one that cannot be had,
-  a page the new one lays with nothing, a drawing that failed or stalled are one case. Kept, the drawing is a picture: its
-  document may be destroyed, so no zoom, detail or crop of it is drawn again (PDF.js empties the canvas of a page view updated
-  after its document went), and the sheet scales it. What the reader asks ends it (`Stack.asked`): another target, or other
-  things translated; the original alone hides the pane, and closing takes all. The composer counts such a page as laid (the
-  display stays, no "could not be translated", and in a narrow window no original held while the paper is made again) and as
-  muted (the highlight and the sync's anchors leave it). A selection on it lasts until the new page takes its place. Keeping the
-  document instead, until the new page is drawn, was built beside it: twice the code, and a third document's worker meanwhile
-  (56 MB more on 2509.01799v2, 45 MB of PDF), against the canvases of the pages near the view (9 MB there).
+  a page the new one lays with nothing, a drawing that failed or stalled are one case. Once its page's content is no longer the
+  one it was drawn as, the drawing is a picture (`picture`, asked of what stands, never marked): what it was drawn from is gone
+  with its document, or its groups are set for another. That is so of every page in the moment the document goes, in view, near,
+  held for the focus or kept off the view: no zoom, detail or crop of a picture is drawn again (PDF.js empties the canvas of a
+  page view updated after its document went), the sheet scales it, and one kept off the view comes back with its crops on the
+  grid they left. A page whose redraw the document's end cut short has no canvas left, and is arXiv's until the next one. What
+  the reader asks ends it (`Stack.asked`): another target, or other things translated; the original alone hides the pane, and
+  closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
+  window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and
+  as muted until the next one is in place (the highlight and the sync's anchors leave it). What a picture stands on beside its
+  canvas, the served faces of its text, their sheet, the highlight's layer and the selection's paint, lives with the layer's
+  code, which is taken with the first layer ready and let go as the visit ends, never with a layer (`session/machine.ts`
+  `code`; let go with a layer refused, 14 % of a page's pixels changed as its text fell to the system's faces, and a selection
+  lost its paint). A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
+  is drawn, was built beside it: twice the code, and a third document's worker meanwhile (56 MB more on 2509.01799v2, 45 MB of
+  PDF), against the canvases of the pages near the view (9 MB there).
 - **No flash coming back** (the owner's goal of 2026-10-24: a page already seen never shows the original, or an empty place,
   before its translation, coming back to it). A retired page's drawing — its copy, its SVG and its links, detached — is kept off the view,
   and put back in its place in the same task as the page comes near again (`bringBack`), one pane height before it can be

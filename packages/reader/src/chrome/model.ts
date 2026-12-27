@@ -239,7 +239,7 @@ export interface ReaderState {
   /** the reader chose a display this visit (the switch, a chip that shows the translation): a host's hold for the narrow
    *  window is theirs to end (parts.tsx `narrow`) */
   chose: boolean
-  /** the paper's layer was made during this visit (a prepare told with no translation on screen): its run is the making's */
+  /** the paper's layer was made during this visit (a prepare told): its run is the making's */
   made: boolean
   /** a PDF download being made in the page (export/): its file and how far it has come, a whole percent; null while none is.
    *  One at a time (the other download greyed) */
@@ -463,7 +463,7 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const preparing = { progress: event.progress }
       // the phase only before the translation has begun, and over the original on screen (loading stays loading)
       const phase = !state.begun && (state.phase === 'ready' || state.phase === 'preparing') ? 'preparing' : state.phase
-      return { ...state, preparing, unavailable: null, phase, made: !drawn(state) }
+      return { ...state, preparing, unavailable: null, phase, made: true }
     }
     case 'prepared':
       return state.preparing === null && state.phase !== 'preparing'

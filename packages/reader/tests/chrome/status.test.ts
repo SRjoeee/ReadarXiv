@@ -632,6 +632,8 @@ describe("the original held by the host's rules (status.ts heldOf; L11's second 
     expect(
       heldOf(at({ ...narrow, phase: 'preparing', preparing: { progress: null }, layer: { laid: 2, total: 4 } }), rules),
     ).toBe(false)
+    // (and its new run, all of its pages laid or some)
+    expect(heldOf(at({ ...narrow, phase: 'translating', made: true, layer: { laid: 2, total: 4 } }), rules)).toBe(false)
     // (the original still loading: a prepare told meanwhile)
     expect(heldOf(at({ ...narrow, phase: 'loading', preparing: { progress: 0.2 } }), rules)).toBe(true)
     expect(heldOf(at({ ...narrow, phase: 'translating', made: true }), rules)).toBe(true)

@@ -158,8 +158,8 @@ export interface ViewContent {
    *  far page holds one bitmap, its page view's): the device pixels the copy holds */
   away?: ((over: HTMLElement) => number) | null
   /** what `away` let go put back from its copy, in the caller's task, as it was: false where no copy fits (the scale moved while
-   *  it was far), to be drawn anew (`again`) before the drawing is shown */
-  back?: ((over: HTMLElement, at: SlotAt) => boolean) | null
+   *  it was far), to be drawn anew (`again`) before the drawing is shown; `at` null: at the scale it was let go at, always */
+  back?: ((over: HTMLElement, at: SlotAt | null) => boolean) | null
   /** what is laid over let go with its drawing (its text layer out of PDF.js's registry) */
   free?: ((over: HTMLElement) => void) | null
 }
@@ -314,10 +314,8 @@ interface Drawing {
   mirror: MutationObserver | null
   /** a drawing of a page ahead (drawn while its slot is far, kept off the view): told whether it is kept */
   ahead: ((kept: boolean) => void) | null
-  /** a translation left as it is painted until another one's drawing takes its place (`stay`) */
-  stays: boolean
   /** made before the reader's last ask for something else (Stack.asked): it stays for nothing */
-  past: boolean
+  past?: true
 }
 interface Slot {
   n: number
@@ -608,6 +606,11 @@ export function createStack(o: StackOptions): Stack {
 
   // ---------------------------------------------------------------- drawings
   const rankOf = (s: Slot) => (!s.near ? null : s.inView ? 0 : 1)
+  /** whether slot s shows a translation its page's content is no longer: a picture, which the sheets scale and nothing draws
+   *  again, near or far (what it was drawn from is gone with its document, or its groups are another's) */
+  const picture = (s: Slot, d = s.shown) => !!d?.over && d.key !== contentOf(s.n)?.key
+  /** whether it is left there: once painted it gives way to another translation's drawing alone, but at the reader's own ask */
+  const stays = (s: Slot) => picture(s) && !s.shown?.past && !!s.shown?.view?.canvas
   const holderOf = () => {
     const holder = document.createElement('div')
     holder.className = 'axt-slot-view'
@@ -629,8 +632,6 @@ export function createStack(o: StackOptions): Stack {
     ac: new AbortController(),
     mirror: null,
     ahead: null,
-    stays: false,
-    past: false,
   })
   /** a drawing of `content` for slot s: a page view in a holder of its own, out of the slot until it has drawn; the left's
    *  drawing (shown at once: its copy, or the left's loading mark until it comes); the skeleton */
@@ -706,8 +707,8 @@ export function createStack(o: StackOptions): Stack {
           return
         }
         // (a drawing given up is no drawing: nothing is put in place or told, and the reset's own ask draws it at its turn, at
-        // the scale it stands at)
-        if (!finishedAt(at)) return
+        // the scale it stands at; one given up with its document leaves no canvas: its page asked again)
+        if (!finishedAt(at)) return void (picture(s, d) && want(s))
         d.drawMs = performance.now() - td
         if (mine !== gen || disposed) return
         d.drawnAt = at
@@ -868,7 +869,7 @@ export function createStack(o: StackOptions): Stack {
   }
   /** what is kept parsed of page n once drawing d of it has gone: a laid page's document's last WARM_PAGES pages, the oldest
    *  cleaned up past it; an original's page cleaned up where the left does not hold it */
-  const warm = new Map<PDFDocumentProxy, number[]>()
+  const warm = new WeakMap<PDFDocumentProxy, number[]>()
   function parsed(n: number, d: Drawing) {
     const c = d.content
     if (!isView(c) || !d.view) return
@@ -900,21 +901,6 @@ export function createStack(o: StackOptions): Stack {
       /* its document gone */
     }
   }
-  /**
-   * Whether slot s keeps the translation it shows: once painted it gives way to another translation's drawing alone, never to `c`,
-   * a page with none, but at the reader's own ask (`asked`). It is a picture then, which the sheets scale (its page view's own
-   * scale taken off it): its document may be gone, so nothing of it is drawn again, and its key is no content's
-   */
-  function stay(s: Slot, c: PageContent): boolean {
-    const d = s.shown
-    if (!d?.over || d.past || (isView(c) && c.over) || s.div.hasAttribute(KEPT)) return false
-    if (d.stays) return true
-    d.stays = true
-    d.key += ' stays'
-    d.holder.style.removeProperty('--scale-factor')
-    for (const j of [d.job, d.detailJob, d.againJob]) if (j) scheduler.forget(j)
-    return true
-  }
   /** what slot s is to show, drawn (asked of the scheduler) where it is near and not shown or under way */
   function want(s: Slot) {
     if (s.readers.size) drive(s)
@@ -925,7 +911,12 @@ export function createStack(o: StackOptions): Stack {
       release(s.next, s)
       s.next = null
     }
-    if (stay(s, c)) return
+    if (picture(s)) {
+      for (const j of [s.shown?.job, s.shown?.detailJob, s.shown?.againJob]) if (j) scheduler.forget(j)
+      // (one kept off the view and back, waiting for its crops to be cut anew: back with those it was kept with)
+      keep(s, 0)
+      if (stays(s) && !(isView(c) && c.over)) return
+    }
     if (s.shown?.key === c.key) {
       // (shown at another scale, or let go by a reset: drawn again in place)
       if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
@@ -954,8 +945,6 @@ export function createStack(o: StackOptions): Stack {
         was.holder.replaceWith(d.holder)
         release(was, s)
       } else s.div.append(d.holder)
-      // (the one before may have been waiting for its crops out of the layout tree: this one is whole)
-      if (!s.kept) s.div.removeAttribute(KEPT)
       // (the left's mark mirrored where this is the left's drawing still to come, and gone for any other: a laid page put in
       // place in the task the left's page is told drawn in leaves none behind)
       markOf(s)
@@ -1108,8 +1097,8 @@ export function createStack(o: StackOptions): Stack {
     const d = s.shown
     const c = d?.content
     if (!d?.view || !d.over || !c || !isView(c) || !c.back) return true
-    const at: SlotAt = { n: s.n, view: d.view, viewport: d.view.viewport, signal: d.ac.signal }
-    if (c.back(d.over, at)) return true
+    const at = picture(s) ? null : { n: s.n, view: d.view, viewport: d.view.viewport, signal: d.ac.signal }
+    if (c.back(d.over, at) || !at) return true
     if (redrawing.has(d)) return false
     if (!c.again) return true
     redrawing.add(d)
@@ -1193,7 +1182,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !pv || d.stays || !s.inView) continue
+        if (!d || !pv || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1235,7 +1224,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const c = d?.content
-        if (!d?.view || d.stays || !d.over || !c || !isView(c) || !c.again || !s.near) continue
+        if (!d?.view || !d.over || !c || !isView(c) || !c.again || !s.near || picture(s)) continue
         if (d.againJob) scheduler.forget(d.againJob)
         const view = d.view,
           over = d.over,
@@ -1310,7 +1299,6 @@ export function createStack(o: StackOptions): Stack {
     }
     keptForFocus.clear()
     waiting.clear()
-    warm.clear()
   }
   function clear() {
     letAllGo()
@@ -1417,8 +1405,9 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) size(s)
       for (const s of slots) {
         for (const d of [s.shown, s.next]) {
-          if (!d?.view || d.stays) continue
-          d.view.update(drawingDelay >= 0 ? { scale, drawingDelay } : { scale })
+          if (!d?.view) continue
+          if (picture(s, d)) d.holder.style.removeProperty('--scale-factor')
+          else d.view.update(drawingDelay >= 0 ? { scale, drawingDelay } : { scale })
         }
       }
       clock.clear(redrawTimer)
@@ -1435,7 +1424,7 @@ export function createStack(o: StackOptions): Stack {
         // zoom's steps scaled it by CSS, or cut its drawing short) drawn again at this one)
         for (const s of slots)
           for (const d of [s.shown, s.next]) {
-            if (!d?.view || d.stays) continue
+            if (!d?.view || picture(s, d)) continue
             if (d.view.renderingState === FINISHED && d.drawnAt !== d.view.scale) d.view.update({ scale: d.view.scale })
             if (d.view.renderingState === INITIAL) ask(s, d)
           }
@@ -1454,7 +1443,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) for (const d of [s.shown, s.next]) if (d) d.past = true
       stack.refresh()
     },
-    stays: (n) => slots[n - 1]?.shown?.stays === true && !slots[n - 1]?.shown?.past,
+    stays: (n) => !!slots[n - 1] && stays(slots[n - 1] as Slot),
     leftDrawn(n, ok) {
       const s = slots[n - 1]
       const d = s?.shown

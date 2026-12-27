@@ -341,15 +341,16 @@ const notNowBare = (state: ReaderState): boolean =>
  * where `refusal` is `original`: the limit of new papers, our server's fault with its time; never a wait the session goes on from
  * by itself (the queue, the rate, the network: the display the reader chose stands, as in the first-time wait). In a narrow
  * window where `narrow` is `shown`, until the reader chooses a display, while the paper is made (prepared, or translated after a
- * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor; a paper
- * made again under pages laid: those stay). Neither rule given (the extension's): never
+ * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor). Neither rule given
+ * (the extension's): never
  */
 export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal'>): boolean {
   if (state.noPaper) return false
   if (rules.refusal === 'original' && refusedNow(state)) return true
-  if (rules.narrow !== 'shown' || !state.narrow || state.chose) return false
+  if (rules.narrow !== 'shown' || !state.narrow || state.chose || state.layer.laid > 0) return false
   return (
-    (state.layer.laid === 0 && (state.preparing !== null || state.phase === 'preparing')) ||
+    state.preparing !== null ||
+    state.phase === 'preparing' ||
     (state.made && state.phase === 'translating') ||
     notNowBare(state)
   )

@@ -509,13 +509,17 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
   let freed: string[]
   let fits: boolean
   /** the crops drawn anew */
-  let cut: Promise<void>
-  /** a laid page's content whose overlay's end is told, and whose crops kept off the view fit again while `fits` */
+  let cut: Promise<void>, cuts: number
+  /** a laid page's content whose overlay's end is told, and whose crops kept off the view fit again while `fits`, or as they were
+   *  (no page told them to fit) */
   const translation = (key: string): PageContent => ({
     ...(laid(key) as ViewContent),
     away: () => 0,
-    back: () => fits,
-    again: () => cut,
+    back: (_, at) => fits || !at,
+    again: () => {
+      cuts++
+      return cut
+    },
     free: () => void freed.push(key),
   })
   /** the page view page 1 shows */
@@ -545,6 +549,7 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     freed = []
     fits = true
     cut = Promise.resolve()
+    cuts = 0
     vi.stubGlobal('IntersectionObserver', Observer)
     scroller = document.createElement('div')
     document.body.append(scroller)
@@ -599,15 +604,6 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect(viewOf().painted).toBe(1.5)
   })
 
-  it('the same key from another document is another drawing', async () => {
-    const was = viewOf()
-    ask(view('original'))
-    ask(translation('laid:1'))
-    await drawAll()
-    expect(viewOf()).not.toBe(was)
-    expect(freed).toEqual(['laid:1'])
-  })
-
   it('two in a row: the one that never got drawn leaves nothing behind', async () => {
     const was = viewOf()
     ask(view('original'))
@@ -659,7 +655,7 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     await drawAll()
     ask(view('original'))
     await drawAll()
-    expect(stack.showing(1)).toMatch(/^laid:2/)
+    expect(stack.showing(1)).toBe('laid:2')
   })
 
   it('far and back it is there still', async () => {
@@ -674,18 +670,48 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
   })
 
-  it("kept off the view and its crops no longer fitting as it comes back: the original's page, in the layout tree", async () => {
+  it('far, its translation gone, zoomed, and back: it is there as it was painted, its crops with it, nothing of it drawn again', async () => {
+    const was = viewOf()
+    see(false)
+    await settle()
+    // (its document gone while it is kept off the view: nothing asks its slot)
+    ask(view('original'))
+    stack.setScale(1.5)
+    await drawAll()
+    // (its crops fit no page of this scale, and what they were cut from is gone)
+    fits = false
+    see(true)
+    await drawAll()
+    expect([viewOf(), was.scale, was.painted, was.renderingState]).toEqual([was, 1, 1, FINISHED])
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
+    expect([cuts, stack.stays(1)]).toEqual([0, true])
+    // (scaled by the sheets, as its page is)
+    expect((was.div.parentElement as HTMLElement).style.getPropertyValue('--scale-factor')).toBe('')
+  })
+
+  it('its translation gone while its crops are cut anew: back in the layout tree with those it was kept with', async () => {
     see(false)
     await settle()
     fits = false
-    const { promise, resolve } = Promise.withResolvers<void>()
-    cut = promise
-    content = view('original')
+    cut = new Promise(() => {})
     see(true)
-    await drawAll()
-    resolve()
     await settle()
+    expect([cuts, stack.page(1)?.hasAttribute('data-axt-kept')]).toEqual([1, true])
+    const was = viewOf()
+    ask(view('original'))
+    await drawAll()
+    expect([viewOf(), stack.page(1)?.hasAttribute('data-axt-kept')]).toEqual([was, false])
+  })
+
+  it("its document gone while it was drawn again, its canvas with it: the original's page", async () => {
+    stack.setScale(1.5)
+    await settle()
+    const was = viewOf()
+    expect(was.task).not.toBeNull()
+    ask(view('original'))
+    // (PDF.js: a document destroyed cancels its renders, and a render cancelled takes its canvases away)
+    was.task?.done(false)
+    await drawAll()
     expect(stack.showing(1)).toBe('original')
-    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
   })
 })
