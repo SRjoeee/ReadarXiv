@@ -13362,6 +13362,86 @@ of commands stays: this reads what it does not tell. The other names (References
 what they reach): no paper compiles again. The prepare's objects move, as with any change of the build; a row whose unit is
 unchanged is found again, and the joined texts are asked once. `PIPELINE_VERSION`, today's engine's, says nothing of them.
 
+### 18.132 The ink TeX painted for a piece, and a character no font bears out (the coordinator's ruling of 2026-12-27)
+
+**A word filled by a shading.** 2612.29408v1 writes its product's name in a gradient: the word's glyphs shown as a clip
+(`7 Tr`), a shading painted through them. The ink reader read glyphs no one sees and a ground of no one's, so the name had no
+ink, and the ten paragraphs that hold it stayed English, the abstract among them. A shading is now stated by what the file
+says it is painted into (`ink.ts` `glyphClip`): where the clip in force is made of glyphs shown since the last point of the
+compile's, its box is theirs and it is a box of its own kind (`GLYPH_FILL`, less its place among the page's shadings). A
+shading painted into no glyph is a ground, and what it is for the file does not say: it is no piece's ink, no evidence that a
+piece set any, and it stays where it is. An independent review laid grounds under, beside and round such a word nine ways
+(`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
+it.
+
+A piece's marks bracket a glyph not set level in the same way, turned or mirrored, and one test says what they may bracket
+(`doc.ts` `isPieceInk`: a path, an image, a glyph not set level, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!"
+turned over: the sign stood where arXiv set it, over other words, or was cut off; it moves with its formula now. PDF.js places such a
+glyph as a box, its face's band. The reading states by that box what the box does not say (`ink.ts` `OffLevel`): the glyph's show and
+place, by which the wrap hides it, and its own ink. 2509.02485v2's reversed arrows, a `\reflectbox` over a letter, were
+drawn with their letters and left on the page as well. The ink of a glyph not level, and of a word a shading fills, is as tall as the
+glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`): a crop as tall as the band held the feet of
+the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
+nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
+
+What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
+its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone was
+not. It is asked now of the glyph the page shows before the box, or after it: joined to one of them, the box holds no other glyph's
+centre, or it is no ink of the element's and is painted where TeX set it (`locate/geometry.ts`). An element left with no ink leaves its
+unit the original's. One drawn as nothing (`zero`) is not asked, no picture of it being cut: 2509.02281v3's page 9 sets figures over
+their captions in one paragraph, and with their boxes left out the drawing was owned in part and the page refused whole. The question
+moves five boxes of the 532 papers, all of them an `\hline` of a table read as one paragraph (2608.06527v1, 2509.02665v2), drawn where TeX
+set them before and after.
+
+**A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
+sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
+source: "∼∼" at 24 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
+Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
+
+**A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
+code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
+`read.ts` `noReadingOf` asks the glyph's own code, and it alone, one question: does the font bear the character out? It does where
+its entry for the code is the character, the whole of it in its order, or where the code's name is. It does not where the entry or
+the name says something else (`github`, `lessorsimilar`), where a glyph's number was read as a character (`g36`, a composite font with no
+map), where no Unicode stands for it, and where the font says nothing of the code: no entry, and no name or one that is a
+producer's own number (`s46`, dvips's `a33`). The character is then the code itself, proven by nothing: 2608.09169v1's sixth page
+sets "[μb/sr]" with a μ named `s109`, read "m", and a translation would have printed a unit a thousand times over.
+
+One thing in the file vouches for a code so named: a descriptor of the font's own that flags it not symbolic, which makes its
+codes the standard Latin ones (ISO 32000-1 table 123). matplotlib's Times and Arial say so, their names the glyphs' places in the
+typeface (`uni00000037` a T at 84): kept out, 101 labels of 6 papers' figures would have stayed English ("Training Episodes"), and with
+it 4 do, all of 2608.09169v1, whose fonts say nothing of themselves. The 1,109 glyphs so read, in 5 papers, were held against
+Times New Roman, Arial and Comic Sans themselves: each has the width and the outline of its code's character. No font of the 532
+papers has such names, that flag and a map besides, so no map proves the rule; of the 8,269 codes with no name that such
+fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
+codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
+the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
+for one flagged Latin; none of the 532 papers has one.
+
+A glyph so marked (`nu`) is taken for no character anywhere:
+
+- in the text's flow it stays the ink the page set, U+FFFD its character in an ink unit's source;
+- a figure's text that holds one stays the original's whole (`figure-text.ts`);
+- the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
+  which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
+  whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
+  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before.
+
+The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
+verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
+figures by it and reads no verdict.
+
+PDF.js gives two shows of one string one list of glyphs, and the reading wrote its codes into the list twice: a word shown
+again was then read of its own notes. It is told once now.
+
+**A reference in two colours.** `\cref{t,s}` with coloured links is runs of two colours, the spaces round "and" the links'.
+The rename (`breaker/tokens.ts` `renameRuns`) asked ` and ` whole of one run and gave the reference up. The spaces both words
+have at their ends stay where they stand, each its own run's.
+
+**What it moves.** Nothing here is read before TeX: the files the stored instrument is keyed by are the same byte for byte, and no paper
+compiles again. The box's build moves, so every stored prepare is made again at its paper's next open; the units keep their identities, and the
+translator is asked only for those whose text changed. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
 ### 18.133 A member whose crop is of white ink stays the original's whole (the coordinator's ruling of 2026-12-27)
 
 A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
@@ -17831,83 +17911,3 @@ checks: none at open, none at a crop's hover, one over a sweep of every citation
 origin). The file: the fixture's 2,940 bytes (three cites); over the dry run's 101 files 38 KB raw and 13.7 KB gzip on
 average, 152 KB and 50.7 KB at most. The tie: 144 ms over the 148 papers, 9 ms the largest. Not measured: the time from a
 layer to its file on our server, which the website's record states.
-
-### 18.132 The ink TeX painted for a piece, and a character no font bears out (the coordinator's ruling of 2026-12-27)
-
-**A word filled by a shading.** 2612.29408v1 writes its product's name in a gradient: the word's glyphs shown as a clip
-(`7 Tr`), a shading painted through them. The ink reader read glyphs no one sees and a ground of no one's, so the name had no
-ink, and the ten paragraphs that hold it stayed English, the abstract among them. A shading is now stated by what the file
-says it is painted into (`ink.ts` `glyphClip`): where the clip in force is made of glyphs shown since the last point of the
-compile's, its box is theirs and it is a box of its own kind (`GLYPH_FILL`, less its place among the page's shadings). A
-shading painted into no glyph is a ground, and what it is for the file does not say: it is no piece's ink, no evidence that a
-piece set any, and it stays where it is. An independent review laid grounds under, beside and round such a word nine ways
-(`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
-it.
-
-A piece's marks bracket a glyph not set level in the same way, turned or mirrored, and one test says what they may bracket
-(`doc.ts` `isPieceInk`: a path, an image, a glyph not set level, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!"
-turned over: the sign stood where arXiv set it, over other words, or was cut off; it moves with its formula now. PDF.js places such a
-glyph as a box, its face's band. The reading states by that box what the box does not say (`ink.ts` `OffLevel`): the glyph's show and
-place, by which the wrap hides it, and its own ink. 2509.02485v2's reversed arrows, a `\reflectbox` over a letter, were
-drawn with their letters and left on the page as well. The ink of a glyph not level, and of a word a shading fills, is as tall as the
-glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`): a crop as tall as the band held the feet of
-the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
-nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
-
-What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
-its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone was
-not. It is asked now of the glyph the page shows before the box, or after it: joined to one of them, the box holds no other glyph's
-centre, or it is no ink of the element's and is painted where TeX set it (`locate/geometry.ts`). An element left with no ink leaves its
-unit the original's. One drawn as nothing (`zero`) is not asked, no picture of it being cut: 2509.02281v3's page 9 sets figures over
-their captions in one paragraph, and with their boxes left out the drawing was owned in part and the page refused whole. The question
-moves five boxes of the 532 papers, all of them an `\hline` of a table read as one paragraph (2608.06527v1, 2509.02665v2), drawn where TeX
-set them before and after.
-
-**A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
-sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
-source: "∼∼" at 24 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
-Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
-
-**A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
-code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
-`read.ts` `noReadingOf` asks the glyph's own code, and it alone, one question: does the font bear the character out? It does where
-its entry for the code is the character, the whole of it in its order, or where the code's name is. It does not where the entry or
-the name says something else (`github`, `lessorsimilar`), where a glyph's number was read as a character (`g36`, a composite font with no
-map), where no Unicode stands for it, and where the font says nothing of the code: no entry, and no name or one that is a
-producer's own number (`s46`, dvips's `a33`). The character is then the code itself, proven by nothing: 2608.09169v1's sixth page
-sets "[μb/sr]" with a μ named `s109`, read "m", and a translation would have printed a unit a thousand times over.
-
-One thing in the file vouches for a code so named: a descriptor of the font's own that flags it not symbolic, which makes its
-codes the standard Latin ones (ISO 32000-1 table 123). matplotlib's Times and Arial say so, their names the glyphs' places in the
-typeface (`uni00000037` a T at 84): kept out, 101 labels of 6 papers' figures would have stayed English ("Training Episodes"), and with
-it 4 do, all of 2608.09169v1, whose fonts say nothing of themselves. The 1,109 glyphs so read, in 5 papers, were held against
-Times New Roman, Arial and Comic Sans themselves: each has the width and the outline of its code's character. No font of the 532
-papers has such names, that flag and a map besides, so no map proves the rule; of the 8,269 codes with no name that such
-fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
-codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
-the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
-for one flagged Latin; none of the 532 papers has one.
-
-A glyph so marked (`nu`) is taken for no character anywhere:
-
-- in the text's flow it stays the ink the page set, U+FFFD its character in an ink unit's source;
-- a figure's text that holds one stays the original's whole (`figure-text.ts`);
-- the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
-  which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
-  whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
-  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before.
-
-The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
-verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
-figures by it and reads no verdict.
-
-PDF.js gives two shows of one string one list of glyphs, and the reading wrote its codes into the list twice: a word shown
-again was then read of its own notes. It is told once now.
-
-**A reference in two colours.** `\cref{t,s}` with coloured links is runs of two colours, the spaces round "and" the links'.
-The rename (`breaker/tokens.ts` `renameRuns`) asked ` and ` whole of one run and gave the reference up. The spaces both words
-have at their ends stay where they stand, each its own run's.
-
-**What it moves.** Nothing here is read before TeX: the files the stored instrument is keyed by are the same byte for byte, and no paper
-compiles again. The box's build moves, so every stored prepare is made again at its paper's next open; the units keep their identities, and the
-translator is asked only for those whose text changed. `PIPELINE_VERSION`, today's engine's, says nothing of them.
