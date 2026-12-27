@@ -525,13 +525,7 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    // (arXiv's page as the page's last word where the layer lays nothing over it, the rule's: no part, or laid with nothing of
-    // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
-    // another try may mend those; and never once the layer's document has gone, its word with it)
-    const c0 = originalOf(n, settledOriginal(n))
-    if (!GLANCE) return c0
-    const P = recs.get(n)
-    return c0 && composed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
+    return originalOf(n, settledOriginal(n))
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {

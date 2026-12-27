@@ -8,8 +8,9 @@
 // original's, stays the original's.
 //
 // The glance goes on or is stopped, and nothing else. It goes on while three things hold at once: the document is in the
-// foreground, the right pane shows the translation, and no layer is in (reader.ts `glanceMay` joins them, the one word this
-// module is told: `run`). Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
+// foreground, the right pane shows the translation, and a page has no final page to come (reader.ts `glanceMay` joins them,
+// the one word this module is told: `run`, and of a page, `may`). What was drawn is no matter of that word: it stands until
+// its final page is. Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
 // its way ends by itself, its answer kept (it is charged already), and what is drawn stands. Going on again, it starts from
 // the page the reader is at then: that page at once, any other in view once it has stayed there its time anew. It ends with
 // another target, or with the reader (`dispose`).
@@ -26,8 +27,7 @@
 //
 // A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
 // the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
-// page in place under it or to arXiv's page where the layer leaves the page as it is, and comes back whole where that page
-// is taken back. This module reads and lays each page once an opening of the original (a page of the original opened again
+// page in place under it alone, and comes back whole where that page is taken back. This module reads and lays each page once an opening of the original (a page of the original opened again
 // is read again from that opening's own text), and draws it when the stack asks. A failure of any of it leaves arXiv's page,
 // told nothing.
 //
@@ -133,6 +133,8 @@ export interface GlanceDeps {
   lang(): string
   /** the reader's settings of what is shown translated */
   classes(): Parameters<typeof kindShown>[1]
+  /** whether page n may be asked of the host: no final page of it is to come, as the reader knows */
+  may(n: number): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -184,7 +186,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
    *  (the tab's file and our copy, after a mismatch) */
   let pages = new Map<number, At>()
   let of: PDFDocumentProxy | null = null
-  /** the settings the pages are read by; what was laid by those before, each shown until its page's own is laid */
+  /** the settings the pages are read by; what was laid by those before, each standing where it stands until its page's own
+   *  is laid, and never drawn again: that is laid of what the host has answered, for a page not to be asked too */
   let by = d.classes()
   const before = new Map<number, Laid1>()
   /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
@@ -207,9 +210,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const clock = ownedClock()
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
   /** whether page n may be begun now, or asked at its turn */
-  const ready = (n: number) => running && notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now()
-  /** whether work of the opening of `doc` goes on */
-  const live = (doc: PDFDocumentProxy) => running && d.doc() === doc
+  const ready = (n: number) =>
+    running && (d.may(n) ? notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now() : before.has(n))
+  /** whether work of page n of the opening of `doc` goes on */
+  const live = (n: number, doc: PDFDocumentProxy) => running && (d.may(n) || before.has(n)) && d.doc() === doc
   /** page n's turn given up, its task ended */
   const letGo = (n: number, task: Task, why: string) => {
     note(n, `ask.${why}`)
@@ -228,8 +232,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const step = () => {
     clock.clear(alarm)
     const now = clock.now()
-    const why = !running ? 'paused' : notBefore > now ? 'stopped' : 'away'
-    for (const [n, at] of pages) if ('task' in at && at.task.turn && !ready(n)) letGo(n, at.task, why)
+    const why = (n: number) => (!running || !d.may(n) ? 'paused' : notBefore > now ? 'stopped' : 'away')
+    for (const [n, at] of pages) if ('task' in at && at.task.turn && !ready(n)) letGo(n, at.task, why(n))
     if (!running) return
     // (its cover judged again, which begins it: a page drawn before it was ready has no drawing to be begun at)
     for (const n of [...stay.keys()]) if (ready(n) && !pages.has(n)) d.stack.covers(n)
@@ -292,7 +296,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   async function rowsOf(units: readonly Unit[], n: number, task: Task, doc: PDFDocumentProxy): Promise<typeof rows> {
     const todo = () => units.filter((u) => !rows.has(u.id))
     if (!todo().length) note(n, 'ask.held')
-    while (todo().length) {
+    while (todo().length && d.may(n)) {
       // (read late, its opening gone: it takes no turn)
       if (d.doc() !== doc) {
         note(n, 'ask.gone')
@@ -306,7 +310,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       try {
         // (read at its turn: what it lacked as it began to wait may have been answered for another page since)
         const asked = todo()
-        if (!asked.length) {
+        if (!asked.length || !d.may(n)) {
           note(n, 'ask.held')
           break
         }
@@ -325,7 +329,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
           note(n, `ans${i}.ok${asked.filter((u) => rows.get(u.id)?.ok).length}of${asked.length}`)
         } catch (e) {
           const then = refused(e, n, i, late.signal.aborted, doc)
-          if (then !== LET_GO || !ready(n) || !live(doc)) throw then
+          if (then !== LET_GO || !ready(n) || !live(n, doc)) throw then
         } finally {
           clock.clear(timer)
         }
@@ -359,7 +363,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       doc,
       n,
       (units) => rowsOf(units, n, at.task, doc),
-      () => live(doc),
+      () => live(n, doc),
       (x) => note(n, x),
     ).then(
       (l) => write(l ? { laid: l } : { none: true }, true),
@@ -393,6 +397,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
     const l = at && 'laid' in at ? at.laid : before.get(n)
     if (!l) return null
     return (canvas, vp, signal) => {
+      if (l === before.get(n)) return null
       if (vp.rotation % 360 || !canvas.width) {
         note(n, 'draw.turned')
         return null

@@ -548,8 +548,15 @@ export function openReader(
   let glanceTarget: string | null = null
   let glance: { run(on: boolean): void; setClasses(): void; dispose(): void } | null = null
   let glanceRuns = false
-  /** the one word of whether the glance goes on: the document in the foreground, the translation shown, no layer in */
-  const glanceMay = (s: State) => s.visible && translationShown(s) && !s.doc?.layer
+  /** the one word of whether the glance goes on, for page n, or for any: the document in the foreground, the translation shown,
+   *  and no final page to come: the layer the session holds has no part for the page (its head's word, whatever the document
+   *  says meanwhile of a layer to come), or none is held and the document names none */
+  const glanceMay = (n?: number) => {
+    const s = rt.state
+    const parts = layerHead()?.parts
+    const lacks = parts ? (n ? parts[n - 1] === null : parts.includes(null)) : !s.doc?.layer
+    return s.visible && translationShown(s) && lacks
+  }
   const glanceGoes = (on: boolean) => {
     // (kept for the glance's coming where its code is not in yet)
     glanceRuns = on
@@ -570,7 +577,7 @@ export function openReader(
     if (ask && s.doc?.layer) mark('glance.layer')
     const k = kit
     if (glancing || !ask || !panes || !k || !s.doc || s.doc.layer || !s.panes.drawn) return
-    const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay(s) ? '' : 'hidden'
+    const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay() ? '' : 'hidden'
     if (why) return mark(`glance.none.${why}`)
     glancing = true
     const target = targetOf(s)
@@ -592,6 +599,7 @@ export function openReader(
           lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
           lang: () => target,
           classes: () => rt.state.prefs.value.classes,
+          may: glanceMay,
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {
@@ -1669,9 +1677,10 @@ export function openReader(
       panes?.noLayer(s.layer.s === 'refused')
       // (the glance stopped at once, and on again once the panes have their pages back at the reader's place, two frames after
       // a display's change, panes.ts `relayout`)
-      if (GLANCE && !glanceMay(s)) glanceGoes(false)
-      else if (GLANCE && !glanceRuns)
-        clock.frame(() => clock.frame(() => !glanceRuns && glanceMay(rt.state) && glanceGoes(true)))
+      if (GLANCE && glanceRuns !== glanceMay()) {
+        if (glanceRuns) glanceGoes(false)
+        else clock.frame(() => clock.frame(() => !glanceRuns && glanceMay() && glanceGoes(true)))
+      } else if (GLANCE) glance?.run(glanceRuns)
     })
     paintBand(s.prefs.value)
     tellSoon()

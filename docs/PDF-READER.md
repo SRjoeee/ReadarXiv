@@ -1424,12 +1424,17 @@ the crops before, and a list of all that a glyph may be painted with, to be kept
   slot's canvas, its scale, the part in view, the blocks that are hung. Each event writes it and draws nothing; `fit` compares before a
   drawing and after it, and lets one go that comes late. Three paths had each drawn for itself: a zoom on PDF.js's own capped canvas left
   the formulas at the old scale, a text come late with no formula took the sharp ones away, and 25 moves drew 26 times to keep one
-  (two now). A cover that fades out hears of nothing, and once the canvas it was cut from is let go its formulas stand as they are: cut
+  (two now). The part in view is held to the page as it is told, a cut that failed is no drawing (the next word cuts again), and
+  one failed while what is to be changed is run once more at once. A cover that fades out hears of nothing, a text that comes late
+  among them, and once the canvas it was cut from is let go its formulas stand as they are: cut
   again from the final page's own canvas, which hides them, they went out within the fade's first 33 ms.
 - **No letter that is no formula's is cut along with one** (`layPage`, the page's `inks`): any line's, not the words on its own line
   alone, and never a figure or a bold letter of the formula itself, set in the text's face. Of 55,420 formulas on 3,349 pages at 96 dpi,
-  those that brought a stroke of a line beside them went from 1,102 to 241 (266 before the final page's code cut them), and those
-  that lost one of their own from 321 to 130 (46 then).
+  those that brought a stroke of a line beside them went from 1,102 to 238 (266 before the final page's code cut them), and those
+  that lost one of their own from 321 to 130 (46 then): one device pixel of a faint edge as a rule, where another's ink stands right
+  beside it. Whose a sign is `read.ts` says as it cuts the lines (`Block.math`), never the drawing by how much of it a formula's box
+  holds: a subscript's minus that hangs lower than its line's letters went to the line below, and was cut away as a neighbour's.
+  Signs of mathematics standing at a translated line and in no formula of it: 81 before, 38 since, all 38 the neighbouring lines'.
 - **What is not text or a level bar stays where a formula stood** (a sign's slash drawn apart, a letter drawn as a shape, a small
   picture), as before. Clearing the formula's box by the colours at its side was measured on 3,349 pages and left: cleaner on 22, and
   worse on 81, for a rule, a fraction's bar or a coloured ground that meets that side is drawn on across the box.
@@ -1529,7 +1534,8 @@ moves the word and would leave the script behind. A mark raised at a word is a n
 none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
 "Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
-across a fraction's levels), with a glyph of its own out of its box or another's in it, stays the original's: half a formula
+across a fraction's levels), with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
+a neighbouring line (`lost`), stays the original's: half a formula
 translated with the words reads as another formula. One the page breaks at a line's end is whole in its two halves, each cut from its
 own line, where the paragraph's next line begins with the other half (149 blocks over 1,457 pages, English before). A block is a paragraph of the page's (2026-12-26): a line begins another
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
@@ -1563,8 +1569,7 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 (an algorithm) is still asked for.
 
 A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
-once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
-arXiv's page where the layer leaves the page as it is. Its text is rendered as the final pages' is (§11.8's fixed probe): one
+once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it alone. Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -1586,9 +1591,20 @@ reader today: no host is built with it on.
 - **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown in a document in the
   foreground, and the original's first page is drawn (nothing of the glance is asked before that page: the original comes
   first).
+- **What shows is what the page has drawn; what is asked is what the layer in hand lacks** (2026-12-27). Within one language
+  and one choice of what to translate, a glance stands until the page's own final page is drawn and is taken off by that
+  alone, never by a word that arXiv's page is to stay. A page is asked only where no final page of it is to come: the
+  layer the session holds has no part for it (its head's `parts`, read again as each head is), or none is held and the
+  document names none. A layer named whose head is not read yet, or could not be, asks nothing; while a paper is prepared
+  again in the background the layer held says it, whatever the document says meanwhile.
+  - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
+    glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
+    (166 of 11,741 pages of 530 papers, 642 paragraphs).
+  - *What to translate changed*: a glance laid by the choice before is never drawn again. The page is laid anew from the
+    answers held, with no ask where a final page is to come; until then what stands stays where it stands.
 - **It goes on, or it is stopped, and nothing else.** It goes on while three things hold at once: the document is in the
-  foreground, the right pane shows the translation, and no layer is in. `reader.ts` `glanceMay` joins them into the one word
-  the glance is told (`run`). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
+  foreground, the right pane shows the translation, and a page has no final page to come (above). `reader.ts` `glanceMay`
+  joins them into the one word the glance is told (`run`), and says it of a page (`may`). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
   ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
   server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
   the reader is at then.
@@ -1675,11 +1691,8 @@ reader today: no host is built with it on.
 - **A hold shows the original, but not where `view.glance` is true**: a reader who has read a translation keeps the pane,
   whatever page is in view when the hold comes. Where the original is opened again while a hold stands, the word goes with
   the original and the original is shown; the glance goes on once the hold is let go.
-- **A page whose final page its reader has had never has a glance again** (`stack.ts` `Slot.final`), whether they look at
-  the original and come back, the page goes far and comes back, or the original is opened again: arXiv's page may stand
-  there for the moment before the final page is drawn again, as it does with no glance, and a cover over it would step the
-  reader back from the final page to the glance. A final page that came while the pane was out of sight is not one they have
-  had: back in sight, the glance gives way to it as anywhere.
+- **A page taken back from its final page has its glance again until that is drawn anew** (a page far and back, the original
+  opened again), where it had one: never arXiv's page between two translations. No page remembers that it was final once.
 - **Known limits.** A page turned has no glance. A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
@@ -1702,7 +1715,7 @@ reader today: no host is built with it on.
 - **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
   What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
   from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
-  `at.glance.layer` (the paper's document first seen with its layer: nothing of a page is begun while it is in),
+  `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that the layer has no part for is begun),
   `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, the translation or the document out of
   sight the second, said once the original's first
   page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into

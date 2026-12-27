@@ -309,6 +309,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
   classes: () => null,
+  may: () => true,
   // (no stay asked of a page in view, but in the tests of the stay itself)
   stayMs: 0,
   ...o,
@@ -1703,6 +1704,80 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('asks of a page by the reader’s word of it alone: once the layer is in, one it has no part for is asked and drawn as any was; one it has a part for is not begun, nor asked what it waited to ask; what is drawn stands', async () => {
+    vi.useFakeTimers()
+    try {
+      const p = pane(4)
+      const h = host()
+      for (const n of [1, 2, 3, 4]) p.show(n, 'left')
+      p.view(1, 2)
+      let parts: (object | null)[] | null = null
+      const g = glance(deps(p, { ask: h.ask, stayMs: 300, may: (n) => !parts || parts[n - 1] === null }))
+      await vi.advanceTimersByTimeAsync(0)
+      h.all[0]?.answer()
+      await vi.advanceTimersByTimeAsync(300)
+      expect([h.pages(), p.over(1).length]).toEqual([[1, 2], 1])
+      // (page 3 waits its turn as the layer comes, page 2's answer is on its way)
+      p.view(1, 2, 3)
+      await vi.advanceTimersByTimeAsync(300)
+      parts = [{}, {}, {}, null]
+      g.run(true)
+      h.all[1]?.answer()
+      p.view(2, 3, 4)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(h.pages()).toEqual([1, 2, 4])
+      h.all[2]?.answer()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect([h.pages(), [1, 2, 3, 4].map((n) => p.over(n).length)]).toEqual([
+        [1, 2, 4],
+        [1, 0, 0, 1],
+      ])
+      // (another catalog, prepared anew, that lacks page 3 and has page 4)
+      parts = [{}, {}, null, {}]
+      g.run(true)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(h.pages()).toEqual([1, 2, 4, 3])
+      expect(p.over(4)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lays a page not to be asked again by the settings as they change, of what the host has answered: never drawn again by those before, nor asked for what it lacks', async () => {
+    const p = pane()
+    Object.assign(read, { of: ['reference'], second: true })
+    try {
+      let classes: Partial<Prefs['classes']> | null = { references: true }
+      let may = true
+      const h = host()
+      const g = glance(deps(p, { ask: h.ask, classes: () => classes, may: () => may }))
+      p.show(1, 'left')
+      await settled()
+      h.all[0]?.answer()
+      await settled()
+      const [first] = p.over(1)
+      // (its final page in place, then taken back as the settings change)
+      may = false
+      g.run(true)
+      p.show(1, 'laid:1')
+      classes = null
+      g.setClasses()
+      p.show(1, 'left')
+      expect(p.over(1)).toHaveLength(0)
+      await settled()
+      const [second] = p.over(1)
+      expect([!!second && second !== first, h.pages()]).toEqual([true, [1]])
+      // (what was never answered is asked of no page that is to have its final one: it is laid without)
+      read.unit = 'w'
+      classes = { references: true }
+      g.setClasses()
+      await settled()
+      expect([p.over(1).length, p.over(1)[0] === second, h.pages()]).toEqual([1, false, [1]])
+    } finally {
+      Object.assign(read, { of: [], second: false, unit: 'u' })
+    }
+  })
+
   it('begins the visit’s first page at the reader’s at once, and any other only once it has stayed in view for its time without a break: twenty pages scrolled past are read and asked nothing, the page the reader stops at is begun when its time is up, counted from its coming into view, and a page gone before its time and come back stays anew', async () => {
     vi.useFakeTimers()
     try {
@@ -2273,20 +2348,19 @@ describe('a glance’s asks of the host', () => {
       await settled()
       const [first] = p.over(1)
       expect([asks.map((a) => a.ids), !!first, fades.length]).toEqual([[['u2']], true, 1])
-      // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, drawn
-      // again with its page and all)
+      // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, but never
+      // drawn again: by other settings it is no word of theirs)
       set({ references: true })
       await settled()
       expect([asks.map((a) => a.ids), p.over(1)[0] === first]).toEqual([[['u2'], ['u1']], true])
       p.gone(1)
       p.show(1, 'left')
-      expect([p.over(1).length, asks.length]).toEqual([1, 2])
-      const [held] = p.over(1)
+      expect([p.over(1).length, asks.length]).toEqual([0, 2])
       // (changed back before the answer: made of what is held; the answer then writes nothing over it)
       set(null)
       await settled()
       const [back] = p.over(1)
-      expect([!!back && back !== held, asks.length, fades.length]).toEqual([true, 2, 1])
+      expect([!!back && back !== first, asks.length, fades.length]).toEqual([true, 2, 1])
       asks[1]?.answer()
       await settled()
       expect(p.over(1)[0]).toBe(back)

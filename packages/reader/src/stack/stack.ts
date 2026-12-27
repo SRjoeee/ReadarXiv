@@ -165,8 +165,6 @@ export interface ViewContent {
   back?: ((over: HTMLElement, at: SlotAt | null) => boolean) | null
   /** what is laid over let go with its drawing (its text layer out of PDF.js's registry) */
   free?: ((over: HTMLElement) => void) | null
-  /** an original's page that is the page's last word: nothing of a layer is to take its place (its owner's rule) */
-  last?: boolean
 }
 /** what an owner lays over the original's page a slot shows (a glance), made over the page's pixels; null: nothing to draw */
 export type Cover = (pixels: HTMLCanvasElement, viewport: PageViewport, signal: AbortSignal) => HTMLElement | null
@@ -348,8 +346,6 @@ interface Slot {
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
   cover?: { el: HTMLElement; out: Animation | null; ac: AbortController } | null
-  /** its reader has had the page of the layer in view here: no cover of it again */
-  final?: boolean
 }
 /** a read of a slot's drawing of content `key` waiting for it: served with the drawing whole, or null where it will not be */
 interface Reader {
@@ -992,20 +988,11 @@ export function createStack(o: StackOptions): Stack {
       if (stays(s) && !(isView(c) && c.over)) return
     }
     if (s.shown?.key === c.key) {
-      // (its owner's word of it now, whether it is the page's last, and its cover judged by the word where it is another:
-      // here for whoever asks, a refresh as a page back near whose drawing was kept while it was far, for the focus in it,
-      // and its word changed meanwhile)
-      if (GLANCE && isView(c) && isView(s.shown.content) && s.shown.content.last !== c.last) {
-        s.shown.content.last = c.last
-        cover(s)
-      }
       // (shown at another scale, or let go by a reset: drawn again in place)
       if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
       return
     }
     if (!s.next) s.next = drawingOf(s, c)
-    // (one of the same content on its way: its owner's word of it now, the word the cover is judged by when it is put in place)
-    else if (GLANCE && isView(c) && isView(s.next.content)) s.next.content.last = c.last
     const d = s.next
     if (!d) return
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
@@ -1020,10 +1007,9 @@ export function createStack(o: StackOptions): Stack {
   function cover(s: Slot) {
     const d = s.shown
     const c = d?.content
-    if (c && isView(c) && !c.own && s.inView) s.final = true
-    const base = !!c && (c.kind === 'left' || (isView(c) && c.own && !c.last))
+    const base = !!c && (c.kind === 'left' || (isView(c) && c.own))
     const px = base ? pixelsShown(d) : null
-    const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
+    const make = base ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (has) areaSoon()
     if (!has) {
