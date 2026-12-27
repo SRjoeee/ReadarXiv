@@ -43,9 +43,6 @@ export interface InkObjects {
   get(objId: string): unknown
   has?(objId: string): boolean
 }
-/** why a glyph's Unicode is no reading of it (read.ts noReadingOf, which alone tells): it is known to be another, or nothing is
- *  known */
-export type NoReading = 'other' | 'unsaid'
 /** a glyph as PDF.js's canvas places it: its character, its advance across (x0, x1) and baseline, size and the font's
  *  PostScript name (its subset tag kept: the font table strips it); `top` and `bottom` its own ink up and down, `ix0` and
  *  `ix1` across, where PDF.js gives its outline (outlineBox), else its font's declared ascent and descent and its advance */
@@ -80,7 +77,7 @@ export interface Glyph {
   fid?: number
   pid?: number
   /** its Unicode is no reading of it (set by read.ts, where the document is read `mapped`) */
-  nu?: NoReading
+  nu?: true
 }
 /** a point of the marked compile (`/axt-<name> ri`): its name, and the glyphs and boxes the page showed before it */
 export interface InkPoint {
@@ -196,7 +193,7 @@ export interface TurnedGlyph {
   unseen?: true
   fid?: number
   pid?: number
-  nu?: NoReading
+  nu?: true
 }
 /** a glyph not set level, turned or mirrored or sheared alike, by its box (pageInk's `turned`): its show and its place in it, and
  *  its ink on the page as a level glyph's is read, its outline up and down, its advance and its outline across, as far as the clip

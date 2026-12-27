@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module'
+import * as PL from '@cantoo/pdf-lib'
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { type Line, type Piece, unitId } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
@@ -26,7 +29,7 @@ import {
   urlCopyOf,
 } from '../src/locate/facts.ts'
 import { locate, urlBreaks } from './helpers/locate.ts'
-import { noReadingOf } from '../src/read.ts'
+import { noReadingOf, readPdf } from '../src/read.ts'
 import { docOf, type PageSpec } from './helpers/doc.ts'
 
 const g = (u: string, x = 72, y = 700, o: Partial<DocGlyph> = {}): DocGlyph => {
@@ -1182,14 +1185,17 @@ describe('a glyph whose Unicode is no reading of it (A17, today’s nu)', () => 
   it('a character the font’s own map gives its code is a reading, as written or as its text layer writes it', () => {
     const font = { toUnicode: map([1, 'a'], [2, 'ﬁ'], [3, '∑']) }
     expect(['a', 'ﬁ', 'fi', '∑'].map((u, i) => noReadingOf(font, [1, 2, 2, 3][i]!, u))).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
+      false,
+      false,
+      false,
+      false,
     ])
-    expect(noReadingOf(font, 9, ' ')).toBeUndefined()
+    expect(noReadingOf(font, 9, ' ')).toBe(false)
     // (another code's character is no evidence for this one)
-    expect(noReadingOf(font, 1, '∑')).toBe('other')
+    expect(noReadingOf(font, 1, '∑')).toBe(true)
+    // (its characters in their order, every one: not some of them)
+    const two = { toUnicode: map([1, 'ab']) }
+    expect(['ab', 'ba', 'aa', 'a'].map((u) => noReadingOf(two, 1, u))).toEqual([false, true, true, true])
   })
   it('a name that says what the glyph is, no character: the two icons of 2612.29408v1’s first page', () => {
     // (FontAwesome's globe and mark at codes 128 and 167, which PDF.js reads as a control and "§" by the codes themselves; the
@@ -1197,56 +1203,120 @@ describe('a glyph whose Unicode is no reading of it (A17, today’s nu)', () => 
     const names: string[] = []
     names[128] = 'globe'
     names[167] = 'github'
-    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '\u0080')).toBe('other')
-    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '€')).toBe('other')
-    expect(noReadingOf({ toUnicode: map([9, '§']), differences: names }, 167, '§')).toBe('other')
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '\u0080')).toBe(true)
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 128, '€')).toBe(true)
+    expect(noReadingOf({ toUnicode: map([9, '§']), differences: names }, 167, '§')).toBe(true)
   })
-  it('a name that is a number of its producer’s own says nothing, for or against: 2608.09169v1’s Type 3 fonts', () => {
-    // (pages 6 and 8: 25 full stops, 2 l, 2 a, named s46, s108 and s97 at those codes, no map, each right as read. dvips names
-    // its glyphs so too, `a33` an arrow of cmsy, and matplotlib by their places in the font, `uni00000044` an a)
+  it('a name that is a number of its producer’s own bears nothing out: 2608.09169v1’s Type 3 fonts', () => {
+    // (page 6: a full stop named s46 at code 46, right as read, and a μ named s109 at 109, read "m", a thousand times over in
+    // "[μb/sr]"; the file tells the two apart nowhere. dvips names its glyphs so too, `a33` an arrow of cmsy)
     const names: string[] = []
-    for (const c of [46, 97, 108]) names[c] = `s${c}`
+    for (const c of [46, 97, 109]) names[c] = `s${c}`
     names[33] = 'a33'
     names[98] = 'uni00000045'
     const font = { toUnicode: map(), differences: names }
-    for (const u of [...'.'.repeat(25), 'l', 'l', 'a', 'a', '!', 'b'])
-      expect(noReadingOf(font, u.charCodeAt(0), u)).toBe('unsaid')
+    for (const u of ['.', 'm', 'a', '!', 'b']) expect(noReadingOf(font, u.charCodeAt(0), u)).toBe(true)
     // (nor does a simple font's code of no entry and no name)
-    expect(noReadingOf({ toUnicode: map([1, 'a']) }, 2, 'b')).toBe('unsaid')
+    expect(noReadingOf({ toUnicode: map([1, 'a']) }, 2, 'b')).toBe(true)
+  })
+  it('a code named by a number is read where the font’s own descriptor flags it not symbolic, as PDF.js tells of each font', async () => {
+    // (matplotlib's Times and Arial, "Training Episodes" of 2608.22169v1's figures: `uni00000050` at 109 is the m's place in the
+    // typeface. The same glyph in a font that states nothing of itself, as 2608.09169v1's, in one flagged symbolic, and in a
+    // standard font with no descriptor, whose flags, ascent and box PDF.js makes up)
+    const doc = await PL.PDFDocument.create()
+    const { context: ctx } = doc
+    const page = doc.addPage([200, 100])
+    const m = ctx.register(ctx.stream('600 0 0 0 500 500 d1 0 0 500 500 re f'))
+    const Encoding = { Type: 'Encoding', Differences: [96, 'lscript', 109, 'uni00000050'] }
+    const type3 = (flags?: number) => ({
+      Type: 'Font',
+      Subtype: 'Type3',
+      FontMatrix: [0.001, 0, 0, 0.001, 0, 0],
+      FontBBox: [0, 0, 1000, 1000],
+      CharProcs: { lscript: m, uni00000050: m },
+      Encoding,
+      FirstChar: 96,
+      LastChar: 109,
+      Widths: Array.from({ length: 14 }, () => 600),
+      ...(flags === undefined
+        ? {}
+        : {
+            FontDescriptor: { Type: 'FontDescriptor', FontName: 'ArialMT', Flags: flags, Ascent: 906, Descent: -212 },
+          }),
+    })
+    const Font = {
+      Latin: type3(32),
+      Symbolic: type3(4),
+      Silent: type3(),
+      Standard: { Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', Encoding },
+    }
+    page.node.set(PL.PDFName.of('Resources'), ctx.obj({ Font } as never))
+    const content = Object.keys(Font).map((f, i) => `BT /${f} 10 Tf 1 0 0 1 ${20 + 40 * i} 50 Tm (m\`) Tj ET`)
+    page.node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(content.join(' '))))
+    const options = {
+      verbosity: 0,
+      useSystemFonts: false,
+      standardFontDataUrl: createRequire(import.meta.url)
+        .resolve('pdfjs-dist/package.json')
+        .replace('package.json', 'standard_fonts/'),
+    }
+    const read = await readPdf(pdfjs as never, await doc.save({ useObjectStreams: false }), { options, mapped: true })
+    // (each font's m, then the sign its name says is no backquote)
+    expect(read.doc.pages[0]!.glyphs.map((x) => `${x.u}${x.nu ? ' unread' : ''}`)).toEqual([
+      'm',
+      '` unread',
+      ...['m unread', '` unread', 'm unread', '` unread', 'm unread', '` unread'],
+    ])
   })
   it('a name that is the character bears it out, and what is read of a glyph’s number, or of no character, is no reading', () => {
     const names: string[] = []
     names[65] = 'A'
     names[1] = names[2] = 'g36'
-    expect(noReadingOf({ toUnicode: map(), differences: names }, 65, 'A')).toBeUndefined()
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 65, 'A')).toBe(false)
     // (g36, which PDF.js reads as character 36; a map of the file's own says what it is)
-    expect(noReadingOf({ toUnicode: map([1, '$']), differences: names }, 1, '$')).toBe('other')
-    expect(noReadingOf({ toUnicode: map([1, 'C']), differences: names }, 1, 'C')).toBeUndefined()
-    expect(noReadingOf({ toUnicode: map(), differences: names }, 2, '\u0002')).toBe('other')
+    expect(noReadingOf({ toUnicode: map([1, '$']), differences: names }, 1, '$')).toBe(true)
+    expect(noReadingOf({ toUnicode: map([1, 'C']), differences: names }, 1, 'C')).toBe(false)
+    expect(noReadingOf({ toUnicode: map(), differences: names }, 2, '\u0002')).toBe(true)
     // (a composite font's codes are its glyphs' numbers)
-    expect(noReadingOf({ toUnicode: {}, composite: true }, 36, '$')).toBe('other')
-    expect(noReadingOf({ toUnicode: map([1, 'a']), composite: true }, 97, 'a')).toBe('other')
+    expect(noReadingOf({ toUnicode: {}, composite: true }, 36, '$')).toBe(true)
+    expect(noReadingOf({ toUnicode: map([1, 'a']), composite: true }, 97, 'a')).toBe(true)
     // (a simple font read by its own encoding, and one that is not here to ask)
-    expect(noReadingOf({ toUnicode: {} }, 65, 'A')).toBeUndefined()
-    expect(noReadingOf(null, 65, 'A')).toBeUndefined()
-    expect(noReadingOf({ toUnicode: map([1, '\uE001']) }, 1, '\uE001')).toBe('other')
+    expect(noReadingOf({ toUnicode: {} }, 65, 'A')).toBe(false)
+    expect(noReadingOf(null, 65, 'A')).toBe(false)
+    expect(noReadingOf({ toUnicode: map([1, '\uE001']) }, 1, '\uE001')).toBe(true)
   })
   it('its advance is a fixed pitch’s all the same: the pitch is read of every glyph', () => {
     const glyphs = docOf([{ lines: ['iiiimmmm iiiimmmm'] }]).pages[0]!.glyphs
     const plain = fixedFacesOf(glyphs)
-    for (const g of glyphs) g.nu = 'unsaid'
+    for (const g of glyphs) g.nu = true
     expect(fixedFacesOf(glyphs)).toEqual(plain)
     expect(plain.size).toBe(1)
   })
   it('states no text of an element one of whose glyphs is nu: the typesetter crops it (TEX:420)', () => {
     const B = docOf([{ lines: ['see 12 here'] }])
-    B.pages[0]!.glyphs[5]!.nu = 'unsaid'
+    B.pages[0]!.glyphs[5]!.nu = true
     const content: Piece[] = [text('see '), { t: 'el', id: '1', kind: 'ref', src: '\\ref{a}' }, text(' here')]
     const u: InstrumentUnit = { id: unitId('para', content), kind: 'para', content }
     const ins = instrument(B, [u], (_, _n, j) => (j >= 4 && j <= 5 ? [0, ROLE.element, 1] : [0, ROLE.text, -1]))
     const el = locate(ins, B, align(B, B)).members[0]!.elements.find(([id]) => id === '1')?.[1]
     expect(el?.ink).toHaveLength(1)
     expect(el?.text).toBeUndefined()
+  })
+  it('states a copy text of nothing for one none of whose glyphs is read, unless its source’s reading states one', () => {
+    // (the text layer writes nothing over the icon; a sign its source names keeps the source's reading)
+    const copyOf = (unread: number[], copy?: string) => {
+      const B = docOf([{ lines: ['see 12 here'] }])
+      for (const j of unread) B.pages[0]!.glyphs[j]!.nu = true
+      const content: Piece[] = [text('see '), { t: 'el', id: '1', kind: 'math', src: '\\faGithub' }, text(' here')]
+      const classes: InstrumentUnit['classes'] = [['1', { cls: 'other', ...(copy ? { copy } : {}) }]]
+      const u: InstrumentUnit = { id: unitId('para', content), kind: 'para', content, classes }
+      const ins = instrument(B, [u], (_, _n, j) => (j >= 4 && j <= 5 ? [0, ROLE.element, 1] : [0, ROLE.text, -1]))
+      return locate(ins, B, align(B, B)).members[0]!.elements.find(([id]) => id === '1')?.[1].copy
+    }
+    expect(copyOf([4, 5])).toBe('')
+    expect(copyOf([4])).toBeUndefined()
+    expect(copyOf([])).toBeUndefined()
+    expect(copyOf([4, 5], '≲')).toBeUndefined()
   })
 })
 

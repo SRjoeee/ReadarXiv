@@ -33,7 +33,7 @@
 // it on its line is set from its start where no ink of a figure's tells its anchor: TeX's line runs on from there ("Demo
 // Gallery:", its icon wider than its neighbours' and its start off their column, was read centred and drawn an em in). A run is a unit when
 // it spells a word (two letters together) in a face
-// that is no math face, no glyph of it a character known to be another (read.ts noReadingOf); its text the glyphs' Unicode (NFKC, so that
+// that is no math face, every glyph of it read (read.ts noReadingOf); its text the glyphs' Unicode (NFKC, so that
 // a ligature's glyph reads as its letters) with a space where two stand apart by SPACE_GAP of their size.
 // What it is not, a number, a tick's label, a letter alone, a formula's, stays the original's ink; so does a run a glyph of which
 // is not wholly inside the clip in force (an included figure's viewport cuts off what it does not show: pageInk's `clipped`) or
@@ -79,7 +79,7 @@
 //
 // Pure arithmetic over the pages; an original module (no port statement).
 import { glyphFillOf } from '../doc.ts'
-import { displayTextMask, type InkRegion, type NoReading, PICTURE_END, PICTURE_START, regionMask } from '../ink.ts'
+import { displayTextMask, type InkRegion, PICTURE_END, PICTURE_START, regionMask } from '../ink.ts'
 import { classifyFont, familyKeysOf, sameFamily } from './facts.ts'
 import type { OwnerName, TodayPoint } from './ledger.ts'
 
@@ -89,7 +89,7 @@ import type { OwnerName, TodayPoint } from './ledger.ts'
  *  form's and its innermost picture's numbers (`fid`, `pid`) */
 export interface FigureGlyph {
   u: string
-  nu?: NoReading | undefined
+  nu?: true | undefined
   x0: number
   x1: number
   y: number
@@ -114,7 +114,7 @@ export interface FigureGlyph {
  *  (em), its box's index (-1 none) */
 export interface FigureTurned {
   u: string
-  nu?: NoReading | undefined
+  nu?: true | undefined
   n: number
   k: number
   ox: number
@@ -324,7 +324,7 @@ interface StreamBase {
   n: number
   k: number
   u: string
-  nu: NoReading | undefined
+  nu: true | undefined
   blank: boolean
   ox: number
   oy: number
@@ -835,9 +835,7 @@ export function figureUnitsOf(
       if (famOf(r.font) === 'math') continue
       const text = textOf(r.gs, r.frame)
       if (!WORD.test(text.normalize('NFKC'))) continue
-      // (a character its font says nothing of is most often the one its code is: matplotlib's Times and Arial, whose names are
-      // glyphs' numbers, are read so; one known to be no reading keeps the text the original's)
-      if (gs.some((x) => x.nu === 'other') || text.length > FIGURE_TEXT_MAX) continue
+      if (gs.some((x) => x.nu) || text.length > FIGURE_TEXT_MAX) continue
       // (the caps count the figures' text the reading takes, every run that spells a word, shown whole or not: what shows of it
       // never moves where they fall. Were the units alone counted, runs no page shows (2610.19159v1's invisible Type 3 text
       // over its pp. 2-17's pictures) would let the cap fall later, in p67's box, and the lines past it that the ink units

@@ -81,7 +81,7 @@
 //      (its region, pageInk's `regions`) is one block whatever its lines' places, its number with it (CHANGED).
 // Pure arithmetic; an original module (no port statement).
 import type { KnownElKind } from '@readarxiv/format'
-import type { InkRegion, NoReading } from '../ink.ts'
+import type { InkRegion } from '../ink.ts'
 import { unitClass } from './content-classes.ts'
 import { accentTexts } from './accents.ts'
 import { latin1 } from '../bounded-reads.ts'
@@ -108,7 +108,7 @@ export interface InkGlyph {
   blank?: boolean
   fill?: number
   form?: boolean
-  nu?: NoReading | undefined
+  nu?: true | undefined
 }
 /** a paragraph's end as the compile marks it (pageInk's `paraEnds`, carried by locate: its place on B, `b`) */
 export interface ParaEnd extends TodayPoint {

@@ -285,8 +285,8 @@ describe('what a font says of a glyph’s own code, read from the page', () => {
     const text = '(A\\200\\247) Tj'
     const want = [
       ['A', undefined],
-      ['\u0080', 'other'],
-      ['§', 'other'],
+      ['\u0080', true],
+      ['§', true],
     ]
     expect(await shown(`BT /Fi 10 Tf 1 0 0 1 72 700 Tm ${text} ET`)).toEqual(want)
     expect(await shown(`BT /Fi 10 Tf 0 1 -1 0 72 700 Tm ${text} ET`)).toEqual(want)
@@ -296,8 +296,8 @@ describe('what a font says of a glyph’s own code, read from the page', () => {
     expect(twice).toEqual([...'AgentAgent'].map((u) => [u, undefined]))
     const icon = 'BT /Fi 10 Tf 1 0 0 1 72 600 Tm (\\247) Tj ET '
     expect(await shown(icon + icon)).toEqual([
-      ['§', 'other'],
-      ['§', 'other'],
+      ['§', true],
+      ['§', true],
     ])
   })
 })

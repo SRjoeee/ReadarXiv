@@ -19,7 +19,7 @@
 // and let go: no page's whole list is held (2610.40394v1 page 23, 510,506 operations, would be 93 MiB held as one list).
 import type { Doc, DocGlyph, DocMarks, DocPage, DocTurned } from './doc.ts'
 import { PageGlyph } from './glyph.ts'
-import { BOXES_PAGE, GLYPHS_PAGE, inkReader, type PageInk, type NoReading } from './ink.ts'
+import { BOXES_PAGE, GLYPHS_PAGE, inkReader, type PageInk } from './ink.ts'
 import { type OpsPage, type OpsReader, readOps } from './opstream.ts'
 import { isMemoryError } from './memory.ts'
 import { CODE_NAME } from './remove.ts'
@@ -84,41 +84,37 @@ interface ReadOptions<X> {
 
 /** a character no Unicode stands for: private use, a replacement character, a control */
 const NO_UNICODE = /[\p{Co}\p{Cc}\uFFFD]/u
+/** a glyph's name that is a number of its producer's own: `s46`, `a33`, `uni00000044` */
+const NUMBER_NAME = /^(?:uni|[a-z])\d[\da-f]*$/i
 /** a font as PDF.js gives it where the document is read with `fontExtraProperties`: its characters by code (an array, or for
- *  an identity map none), the names its encoding gives its codes, whether it is a composite one */
-interface FontFacts {
-  toUnicode?: { _map?: unknown }
-  differences?: unknown
-  composite?: unknown
+ *  an identity map none), the names its encoding gives its codes, whether it is a composite one, what its descriptor states */
+type FontFacts = { toUnicode?: { _map?: unknown } } & {
+  [K in 'differences' | 'composite' | 'isSymbolicFont' | 'ascent' | 'bbox']?: unknown
 }
 /**
- * How a glyph's character stands to what its font says of the glyph's own code: none where the font bears it out; `other`
- * where it is known to be no reading (the font says the code is another character or a sign it names; the character is a
- * glyph's number read as one; no Unicode stands for it), so that it is put out as text nowhere; `unsaid` where nothing is
- * known (no entry and no name, or a name that is a number of its producer's own: `s46`, `a33`, `uni00000044`), PDF.js's
- * character then the code itself, which is right in most such fonts and proven in none. Nothing else of the glyph (its
- * advance, its face's pitch) is in doubt. Asked of the code, never of the font as a whole: the font of the icon at 167 has a
- * "§" at another code
+ * Whether a glyph's character is no reading of it: not borne out by what its font says of the glyph's own code. It is where no
+ * Unicode stands for it, where the font says the code is other characters, where it is a glyph's number read as a character,
+ * and where the font says nothing of the code (no entry, and no name but a NUMBER_NAME), PDF.js's character then the code
+ * itself: `[μb/sr]` read "[mb/sr]" is a unit a thousand times over. Not where the file's own descriptor of the font flags it
+ * not symbolic, its codes then the standard Latin ones (ISO 32000-1 table 123; the 1,109 such glyphs of 5 papers have each the
+ * outline of its code's character in the typeface itself). Nothing else of the glyph (its advance, its face's pitch) is in
+ * doubt. Asked of the code, never of the font as a whole: the font of the icon at 167 has a "§" at another code
  */
-export function noReadingOf(font: FontFacts | null, code: number, u: string): NoReading | undefined {
-  if (!/\S/.test(u)) return undefined
-  if (NO_UNICODE.test(u)) return 'other'
-  if (!font) return undefined
-  const map = font.toUnicode?._map
+export function noReadingOf(font: FontFacts | null, code: number, u: string): boolean {
+  if (!/\S/.test(u)) return false
+  if (NO_UNICODE.test(u)) return true
+  const map = font?.toUnicode?._map
   // (a composite font's codes are its glyphs' numbers; a simple font with no map is read by its own encoding)
-  if (!Array.isArray(map)) return font.composite ? 'other' : undefined
+  if (!font || !Array.isArray(map)) return !!font?.composite
   const own = map[code] as unknown,
-    name = Array.isArray(font.differences) ? (font.differences[code] as unknown) : undefined,
-    // (a producer's name for a glyph it knew no character of, `g36`: PDF.js reads the glyph's number as a character's)
-    numbered = typeof name === 'string' && CODE_NAME.test(name)
-  if (typeof own === 'string') {
-    if (numbered && own.codePointAt(0) === Number(/\d+$/.exec(name)?.[0])) return 'other'
-    const said = own + own.normalize('NFKC')
-    return [...u].every((c) => !/\S/.test(c) || said.includes(c)) ? undefined : 'other'
-  }
-  if (name === u) return undefined
-  if (typeof name === 'string') return numbered || !/\d/.test(name) ? 'other' : 'unsaid'
-  return font.composite ? 'other' : 'unsaid'
+    name = Array.isArray(font.differences) ? (font.differences[code] as unknown) : undefined
+  // (a descriptor in the file: with none, PDF.js gives a Type 3 font an ascent of NaN and a standard font no box. One flagged
+  // neither way, against the standard, passes for one flagged Latin: none of 532 papers')
+  const latin = font.isSymbolicFont === false && font.bbox && Number.isFinite(font.ascent)
+  if (typeof own !== 'string') return name !== u && !(latin && NUMBER_NAME.test(String(name)))
+  // (a producer's name for a glyph it knew no character of, `g36`: PDF.js reads the glyph's number as a character's)
+  const number = typeof name === 'string' && CODE_NAME.test(name) ? Number(/\d+$/.exec(name)?.[0]) : null
+  return own.codePointAt(0) === number || u.normalize('NFKC') !== own.normalize('NFKC')
 }
 
 /** what PDF.js recovered from while a document was read (warnings.ts): each site heard, how often, and its first reason */
@@ -286,7 +282,7 @@ function glyphTagger(
         const g = arr[j] as { unicode?: unknown; originalCharCode?: unknown; fontChar?: unknown } | null
         // (a word shown again as written comes as the one list PDF.js made of it, told already)
         if (g && typeof g === 'object' && typeof g.unicode === 'string' && !g.unicode.includes(SEP)) {
-          const nu = (fontOf && noReadingOf(font, Number(g.originalCharCode), g.unicode)) ?? ''
+          const nu = fontOf && noReadingOf(font, Number(g.originalCharCode), g.unicode) ? '1' : ''
           arr[j] = {
             ...g,
             unicode: `${g.unicode}${SEP}${g.originalCharCode ?? ''}${SEP}${g.fontChar ?? ''}${SEP}${nu}`,
@@ -297,14 +293,9 @@ function glyphTagger(
   }
 }
 
-const split = (u: string): [string, number, NoReading | undefined] => {
-  const at = u.indexOf(SEP)
-  if (at < 0) return [u, -1, undefined]
-  const at2 = u.indexOf(SEP, at + SEP.length)
-  const code = u.slice(at + SEP.length, at2)
-  const at3 = u.indexOf(SEP, at2 + SEP.length)
-  const nu = at3 < 0 ? '' : u.slice(at3 + SEP.length)
-  return [u.slice(0, at), code === '' ? -1 : Number(code), nu === '' ? undefined : (nu as NoReading)]
+const split = (u: string): [string, number, boolean] => {
+  const [text = '', code, , nu] = u.split(SEP)
+  return [text, code ? Number(code) : -1, nu === '1']
 }
 
 /** pageInk's result with each glyph's Unicode restored (and its blank flag read again from it), and the Doc page of it */
@@ -338,7 +329,7 @@ function docPageOf(
   for (const g of ink.glyphs) {
     const [u, code, nu] = split(g.u)
     g.u = u
-    if (nu) g.nu = nu
+    if (nu) g.nu = true
     if (!/\S/.test(u)) g.blank = true
     else delete g.blank
     if (unread) continue
@@ -367,7 +358,7 @@ function docPageOf(
         pid: (g as { pid?: number }).pid,
         clipped: g.clipped,
         unseen: g.unseen,
-        ...(nu ? { nu } : {}),
+        ...(nu ? { nu: true as const } : {}),
         ...((g as { along?: number }).along !== undefined ? { along: (g as { along?: number }).along } : {}),
       }),
     )
@@ -376,7 +367,7 @@ function docPageOf(
   for (const t of ink.turned ?? []) {
     const [u, code, nu] = split(t.u)
     t.u = u
-    if (nu) t.nu = nu
+    if (nu) t.nu = true
     if (!/\S/.test(u)) t.blank = true
     else delete t.blank
     const font = String(t.font)
@@ -401,7 +392,7 @@ function docPageOf(
       fill: t.fill ?? -1,
       up: t.up,
       down: t.down,
-      ...(nu ? { nu } : {}),
+      ...(nu ? { nu: true as const } : {}),
     })
   }
   const page: DocPage = {

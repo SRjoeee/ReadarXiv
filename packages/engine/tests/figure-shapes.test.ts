@@ -570,16 +570,14 @@ describe('figureUnitsOf reads a text alone in a node of its own against that nod
   })
 })
 
-describe('figureUnitsOf takes no character known to be another (read.ts noReadingOf)', () => {
-  const texts = (nu?: 'other' | 'unsaid') => {
-    const p = page('level.', 290)
-    if (nu) Object.assign(p.glyphs.at(-1)!, { nu })
-    return figureUnitsOf([p], null).units.map((u: { text: string }) => u.text)
-  }
-  it('leaves the text the original’s; one its font says nothing of is read by its code', () => {
-    // (2608.09169v1's figures: `s46` a full stop, `s108` an l, `s97` an a, their words translated as before)
-    expect(texts()).toEqual(['level.'])
-    expect(texts('unsaid')).toEqual(['level.'])
-    expect(texts('other')).toEqual([])
+describe('figureUnitsOf takes no glyph whose character is no reading of it (read.ts noReadingOf)', () => {
+  it('leaves the whole text the original’s: 2608.09169v1’s "[μb/sr]", read "[mb/sr]"', () => {
+    const texts = (nu?: true) => {
+      const p = page('mb/sr', 290)
+      if (nu) Object.assign(p.glyphs[0]!, { nu })
+      return figureUnitsOf([p], null).units.map((u: { text: string }) => u.text)
+    }
+    expect(texts()).toEqual(['mb/sr'])
+    expect(texts(true)).toEqual([])
   })
 })
