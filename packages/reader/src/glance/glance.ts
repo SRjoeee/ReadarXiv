@@ -552,9 +552,12 @@ function draw(
   vp: PageViewport,
   d: GlanceDeps,
   note: (step: string) => void,
-  signal: AbortSignal,
+  over: AbortSignal,
   hung: () => void,
 ): HTMLElement {
+  // (given up by the stack, or by itself where its formulas cannot be had)
+  const given = new AbortController()
+  const signal = AbortSignal.any([over, given.signal])
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -599,26 +602,34 @@ function draw(
     const { page, from, vp } = want
     if (signal.aborted || !from.width) return
     if (had?.page !== page || had.from !== from) {
-      had = want
+      const mine = want
+      had = mine
       const round = roundOf(from.closest<HTMLElement>('.page'))
       const [w, h] = cropGrid(vp, { sx: 1, sy: 1 }, round).css
       const scale = { sx: from.width / w, sy: from.height / h }
-      const next = await cropsFor(page, pageOf, vp, null, scale, signal, round, from)
+      const next = await cropsFor(page, pageOf, vp, null, scale, signal, round, from).catch((e) => {
+        // (what stands is of those before: cut anew as they are next told)
+        if (had === mine) had = null
+        throw e
+      })
+      if (signal.aborted || had !== mine) return next ? dropCanvas(next) : undefined
       for (const was of [base, fine?.el]) if (was) dropCanvas(was)
       ;[base, fine] = [next, null]
       if (next) el.append(next)
     }
     if (busy || !lacks(fine)) return
     busy = true
+    let asked = want
     const draw = async () => {
-      const [to, of, { page, vp }] = [lacks(fine), base, want]
+      asked = want
+      const [to, of, { page, vp }] = [lacks(fine), base, asked]
       const el = to && (await detailCropsFor(page, pageOf, vp, null, to.area, signal))
       return el && of && { ...to, el, of, hole: holeOf(to.area, vp) }
     }
     const next = await d.stack.turn(page.page, d.stack.showing(page.page) ?? '', signal, draw).catch(() => null)
     busy = false
-    // (none drawn: asked for again as the page is next looked at)
-    if (!next) return
+    // (none drawn: asked for again where another part is to be meanwhile, else as the page is next looked at)
+    if (!next) return want === asked ? undefined : fit()
     if (signal.aborted || !want.from.width || next.of !== base || lacks(next)) {
       dropCanvas(next.el)
       return fit()
@@ -633,15 +644,26 @@ function draw(
     want = { ...want, ...now }
     fit().catch(() => {
       note('draw.failed')
+      if (had || base) return
       el.remove()
+      given.abort()
     })
   }
-  const off = d.stack.on('area', ({ n, seen, pixels }) => {
+  const off = d.stack.on('area', ({ n, seen: [x0, y0, x1, y1], pixels }) => {
     const vp = d.stack.viewport(n)
-    if (n === l.page.page && pixels && vp) told({ from: pixels, vp, seen: [...seen] })
+    if (n !== l.page.page || !pixels || !vp) return
+    // (what is on the page of it: no drawing reaches past the page's edge to hold more)
+    told({
+      from: pixels,
+      vp,
+      seen: [Math.max(0, x0), Math.max(0, y0), Math.min(vp.width, x1), Math.min(vp.height, y1)],
+    })
   })
   signal.addEventListener('abort', off)
-  signal.addEventListener('abort', () => dropAll(el))
+  signal.addEventListener('abort', () => {
+    dropAll(el)
+    for (const [under] of late) dropCanvas(under)
+  })
   told({})
   // (the covers of all under every translation)
   const hang = ([under, over]: (typeof now)[number]) => {
@@ -657,6 +679,8 @@ function draw(
   const fade = (x: Element) => first && x.animate(...FADE)
   fade(el)
   void bareOf(l.original, l.gone, signal, (bare) => {
+    // (on its way out over the final page: it goes as it stands, its formulas too)
+    if (!want.from.width) return
     for (const [under] of [...now, ...late]) {
       // (in the covers' own pixels: where the page is white under its text, none of them changes)
       const ctx = under.getContext('2d') as CanvasRenderingContext2D

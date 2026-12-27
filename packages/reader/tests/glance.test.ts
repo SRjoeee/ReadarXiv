@@ -907,6 +907,64 @@ describe('a page’s glance, its slot’s cover', () => {
       painted()
       await settled()
       expect([crops(el), fineOf(el), was.width, el.parentNode]).toEqual([was, fine, 1224, p.slot(1)])
+      // (nor that text)
+      expect(el.querySelectorAll('svg')).toHaveLength(1)
+    })
+
+    it('are drawn once for a part told past the page’s edge: what is on the page of it', async () => {
+      const { p, el } = await moved()
+      p.stack.viewport = () => viewportAt(4) as never
+      const begun = ground.begun.length
+      p.tell('area', { n: 1, seen: [-1, -1, 2449, 3169], pixels: drawnAt(2) })
+      await settled()
+      expect([ground.begun.length - begun, fineOf(el)?.width]).toEqual([1, 1000])
+    })
+
+    it('stand as they were where they cannot be cut from the page drawn anew, and are cut from it as the page is next looked at', async () => {
+      const { p, el } = await moved()
+      const was = crops(el)
+      const pixels = drawnAt(2)
+      const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
+      const real = context.getMockImplementation() as () => unknown
+      context.mockImplementation((() => null) as never)
+      p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
+      await settled()
+      context.mockImplementation(real as never)
+      expect([p.over(1), crops(el), was.width]).toEqual([[el], was, 612])
+      p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
+      await settled()
+      expect([p.over(1)[0], crops(el).width]).toEqual([el, 1224])
+    })
+
+    it('are drawn for the scale told while a drawing that then failed was waited for, with no scroll; one that failed with nothing told since waits for the next', async () => {
+      const { p, el } = await moved()
+      const [pixels, turn] = [drawnAt(2), p.stack.turn]
+      let turns = 0
+      let fail = () => {}
+      p.stack.turn = async (...a) => {
+        if (turns++) return turn(...a)
+        await a[3]()
+        return new Promise((_, no) => {
+          fail = () => no(new Error('the page let go'))
+        })
+      }
+      p.stack.viewport = () => viewportAt(4) as never
+      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      await settled()
+      p.stack.viewport = () => viewportAt(5) as never
+      p.tell('area', { n: 1, seen: [0, 0, 750, 1000], pixels })
+      await settled()
+      fail()
+      await settled()
+      expect([turns, fineOf(el)?.dataset.axtScale]).toEqual([2, '5'])
+      p.stack.turn = async () => {
+        turns++
+        throw new Error('the page let go')
+      }
+      p.stack.viewport = () => viewportAt(6) as never
+      p.tell('area', { n: 1, seen: [0, 0, 900, 1200], pixels })
+      await settled()
+      expect(turns).toBe(3)
     })
 
     it('are drawn for where the reader is, and no more: once as they move on while it is drawn, whatever they pass by', async () => {
