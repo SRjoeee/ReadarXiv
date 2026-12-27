@@ -39,12 +39,12 @@ export function standInOf(kind: string): 'annotation' | 'citation' | string | un
   if (kind === 'note-mark' || kind === 'footnote') return 'annotation'
   if (kind === 'ref' || kind === 'eqref') return '1'
   if (kind === 'math') return 'x'
-  if (kind === 'break' || kind === 'space') return ' '
+  if (kind === 'break') return ' '
   return undefined
 }
 
 /** whether an element of this kind sets no word of the text: one its reader states nothing of (`other`: the PDF's source
- *  reader's kind for a skip, a switch) or one the cutter reads as white space (a space, a forced break) */
+ *  reader's kind for a skip, a switch) or one the cutter reads as white space (a forced break) */
 export const setsNoWord = (kind: string): boolean => kind === 'other' || (standInOf(kind) ?? 'x').trim() === ''
 
 /** an element's stop that is white space alone: a line end it states (a forced break a run-in label follows, no stop ending
@@ -73,9 +73,8 @@ export const DISPLAY = 'display'
 /**
  * Whether an element can stand inside a word, its characters the word's: one that reads as a word to the sentence splitter
  * (standInOf: a formula; a macro, an escaped character, code, which it reads as none). Never one its reader states
- * nothing of (`other`: the PDF's source reader's kind for a skip, a switch, which set no character; a tie is its `space`, a
- * forced break its `break`),
- * a display, a space or a break, a reference's number or an annotation
+ * nothing of (`other`: the PDF's source reader's kind for a skip, a switch, which set no character; a forced break is its
+ * `break`), a display or a break, a reference's number or an annotation
  */
 export const inWord = (q: { kind: string }): boolean =>
   q.kind !== 'other' && q.kind !== DISPLAY && (standInOf(q.kind) ?? 'x') === 'x'
@@ -89,9 +88,9 @@ export const endsOf = (els: readonly GlueEl[]): { first: GlueEl; last: GlueEl } 
  *  edge or a group's), or another element, set with nothing between them */
 export type Beside = string | GlueEl
 /** two elements the source sets one right after the other, nothing between: TeX sets no space between them, unless one of them
- *  is its own space or breaks the line (a tie, the source reader's `space`; a forced `break`, or one that states a line end) */
+ *  breaks the line (a forced `break`, or one that states a line end) */
 const joined = (a: GlueEl, b: GlueEl): boolean =>
-  [a, b].every((q) => q.kind !== 'space' && q.kind !== 'break' && !LINE_END.test(q.stop ?? ''))
+  [a, b].every((q) => q.kind !== 'break' && !LINE_END.test(q.stop ?? ''))
 
 /**
  * Where the source set an element glued to the piece beside it, one definition for both wires and every pair of pieces

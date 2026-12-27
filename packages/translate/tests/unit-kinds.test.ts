@@ -32,6 +32,6 @@ describe("the free adapters do not read a unit's kind", () => {
       }
     })
   it("the free chain's identity is the website's: google, then microsoft", async () => {
-    expect(await producerIdentityOf([google({ fetch }), microsoft({ fetch })])).toBe('064ad25e3aad')
+    expect(await producerIdentityOf([google({ fetch }), microsoft({ fetch })])).toBe('b8e8b854b022')
   })
 })

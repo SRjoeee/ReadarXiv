@@ -37,7 +37,7 @@ type OpenFace = {
  *  the line TeX opened it on; it sets nothing and stands in the translation's projection as a group's edge does, for none */
 export type V0Piece =
   | { t: 'text'; s: string; k?: number }
-  | { t: 'ph'; src: string; k?: number }
+  | { t: 'ph'; src: string; k?: number; tied?: true }
   | {
       t: 'open'
       src?: string
@@ -62,7 +62,7 @@ export type V0Piece =
       }
     }
   | { t: 'close'; src?: string; id?: unknown; k?: number }
-  | { t: 'nested'; src?: string; k?: number }
+  | { t: 'nested'; src?: string; k?: number; tied?: true }
   | { t: 'par'; next: number; src?: undefined; k?: undefined }
 /** where a break ends a line: the file's line after it, TeX's room after it in pitches and its frame's pitch (null where the
  *  next line opens another frame), and whether it is a group's paragraph */

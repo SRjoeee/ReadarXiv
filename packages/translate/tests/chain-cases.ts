@@ -104,7 +104,7 @@ const table = (identity: string, rows: Readonly<Record<string, string>>) =>
 
 const withMath = unit('m', [t('We fix '), el('x'), t(' here.')])
 const plain = unit('p', [t('Plain words only.')])
-const tie: Piece = { t: 'el', id: '1', kind: 'space' }
+const brk: Piece = { t: 'el', id: '1', kind: 'break' }
 const figure: Piece = { t: 'el', id: '2', kind: 'ref', name: 'Figure' }
 const backrefs: Piece = { t: 'el', id: 'l', kind: 'macro', after: ' ' }
 const lead = unit('u', [t('First, '), span('3', 'bold', [t('the hierarchical structure')]), t(' keeps the order.')])
@@ -273,7 +273,7 @@ export const CASES: readonly ChainCase[] = [
     rule: 'names',
     name: "an abbreviation before a reference sent as the item's name",
     target: 'de',
-    units: [unit('f', [t('As shown in Fig.'), tie, figure, t(', it holds.')])],
+    units: [unit('f', [t('As shown in Fig.'), brk, figure, t(', it holds.')])],
     translators: () => [upper()],
   },
   // ---- references: a phrase group a markers-wire translator's reply did not bring back placed by its reference

@@ -42,7 +42,7 @@ const block = (page: number, top: number, n: number, width = 200, pitch = 12): F
 const face: Face = { family: 'serif', weight: 400, style: 'normal', oblique: 0, stand: 'serif', caps: false, size: S }
 const word = (s: string): Token => ({ s, cls: 'latin', w100: 50 * s.length, st: {}, face }) as unknown as Token
 const space = { space: true, w100: 25 } as unknown as Token
-/** the tie's space (unit/elements.ts Res.tie, breaker/tokens.ts) */
+/** the tie's space (breaker/tokens.ts Token.tie) */
 const tie = { space: true, tie: true, w100: 25 } as unknown as Token
 const rules = resolveRules('de').params as unknown as FitParams
 const P: FitParams = {

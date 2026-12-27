@@ -16,6 +16,7 @@ import { ATTRIBUTE, decidedFor, renderingOf } from '../src/compose/text-renderin
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
 import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
+import { pass } from './helpers/pass.ts'
 
 /** each glance the reader made (what it was given, its disposes), and the panes' listeners; each source of the original's
  *  own word that it is refused, and what an opening of the original waits for (none: opened at once) */
@@ -192,13 +193,6 @@ const COLD = paperDoc({ prepare: prepareOf({ state: 'running', stage: 'compiling
 let reader: Reader | null = null
 /** the server of the reader last opened: a test tells it the paper's next document */
 let told: ReturnType<typeof server> | null = null
-async function pass(ms = 0) {
-  await vi.advanceTimersByTimeAsync(ms)
-  for (let i = 0; i < 200; i++) {
-    await vi.advanceTimersByTimeAsync(0)
-    await new Promise<void>((r) => setImmediate(r))
-  }
-}
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null

@@ -18056,6 +18056,48 @@ await check(
   },
 )
 
+// the page number of each pane is of what is in view, which a pane's height is part of as its scroll is (§17.9)
+await check(
+  `resize: two panes at 100 %, their window made taller, nothing scrolled: each side's page number is the page the taller pane shows most of (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s1-columns', {}, { viewport: { width: 1400, height: 500 } })
+    try {
+      await page.evaluate(() => window.__c.controller.setDisplay('bilingual'))
+      await page.waitForTimeout(400)
+      await page.evaluate(() => window.__c.controller.zoomTo(1))
+      await page.waitForTimeout(500)
+      await page.evaluate(() => {
+        const c = document.getElementById('right')
+        c.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true }))
+        c.scrollTop = 740
+      })
+      await page.waitForTimeout(1500)
+      const read = () =>
+        page.evaluate(() => {
+          const { left, right } = window.__c.reader.state().view.sides
+          return {
+            left: left.page,
+            right: right.page,
+            at: ['left', 'right'].map((id) => document.getElementById(id).scrollTop),
+          }
+        })
+      const out = { from: await read() }
+      await page.setViewportSize({ width: 1400, height: 950 })
+      await page.waitForTimeout(1000)
+      out.taller = await read()
+      assert(out.from.left === 1 && out.from.right === 1, `not on page 1 to begin with: ${JSON.stringify(out)}`)
+      assert(
+        out.taller.left === 2 && out.taller.right === 2,
+        `a side's page number left behind: ${JSON.stringify(out)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
 // ---------------------------------------------------------------- the paper's text known wherever the reader is (§6.8)
 // The text's width (T) is the extent of the measures of the paper's first page that has a part. A reader who left that page
 // before the layer came (a slow link, a quick scroll, a jump from the contents, a place opened at) had none for the visit, and

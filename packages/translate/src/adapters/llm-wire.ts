@@ -102,7 +102,7 @@ const LENGTH_FROM = 200
 const LENGTH_FLOOR = 0.2
 
 /** the behaviour digest of writeUnit and readTyped over the tags fixtures, each stating a kind (tests/digests.ts) */
-export const LLM_WIRE_DIGEST = '03194b4239cabccc297bbbbf99afea6f59c4bb8f3e48b1a20dcb7d1bb66bb7a0'
+export const LLM_WIRE_DIGEST = '3967417fc749a07c37c4717426a55bb32202ae59de14344df439f97700ef0ce9'
 
 const kindsOf = (ps: readonly Piece[], out = new Map<string, string>()): Map<string, string> => {
   for (const p of ps) {

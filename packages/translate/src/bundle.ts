@@ -11,6 +11,9 @@ import { sha256Hex } from './sha256.ts'
  *  mark (locate.ts). Its text is a unit of its own, with its own row */
 export const NESTED_KIND = 'note-mark'
 
+/** the kind the source reader states TeX's `~` (engine's instrument, `isTie`): a word space no line breaks at */
+const TIE_KIND = 'space'
+
 /**
  * A bundle's unit as a translator is given it: every field format states that the contract declares, which is what the wires
  * read (a wire reads a piece through the contract's type), and none that only names the unit or a piece: an element's TeX
@@ -18,11 +21,30 @@ export const NESTED_KIND = 'note-mark'
  * (what the reader's options read of it); and `kept`, which no translator is given (the caller leaves a kept unit out: it is
  * never translated). A field format adds that the contract declares reaches the wire
  * with no change here; one it does not declare is a field of identity, to be left here too (tests/bundle.test.ts holds both:
- * the fixture states every field of format's schema, and no wire reads a field left)
+ * the fixture states every field of format's schema, and no wire reads a field left). A tie goes as the space it is, part of
+ * the text beside it: where a line may break is the typesetter's matter (its rule: docs/PDF-READER.md §18.16), and nothing
+ * past this projection knows of one. It is one character of the unit's text either way, so every offset stays
  */
 export function unitInOf(unit: BundleUnit): UnitIn {
   const { depth: _depth, kept: _kept, of: _of, content, ...rest } = unit
-  return { ...rest, content: content.map(pieceOf) }
+  return { ...rest, content: piecesOf(content) }
+}
+
+/** a content's pieces, each tie a space joined to the texts beside it (texts the source's reader left apart stay apart: a unit
+ *  that holds no tie states what it stated) */
+function piecesOf(content: readonly BundlePiece[]): Piece[] {
+  const out: Piece[] = []
+  let afterTie = false
+  for (const p of content) {
+    const tie = p.t === 'el' && p.kind === TIE_KIND
+    const piece: Piece = tie ? { t: 'text', s: '\u00a0' } : pieceOf(p)
+    const last = out.at(-1)
+    if (piece.t === 'text' && last?.t === 'text' && (tie || afterTie))
+      out[out.length - 1] = { t: 'text', s: last.s + piece.s }
+    else out.push(piece)
+    afterTie = tie
+  }
+  return out
 }
 
 function pieceOf(p: BundlePiece): Piece {
@@ -32,7 +54,7 @@ function pieceOf(p: BundlePiece): Piece {
   }
   if (p.t === 'span') {
     const { open: _open, close: _close, content, ...span } = p
-    return { ...span, content: content.map(pieceOf) }
+    return { ...span, content: piecesOf(content) }
   }
   if (p.t === 'unit') return { t: 'el', id: p.id, kind: NESTED_KIND }
   return p

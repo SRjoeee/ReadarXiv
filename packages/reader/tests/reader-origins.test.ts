@@ -16,6 +16,7 @@ import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
 import { backoff } from '../src/session/machine.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
+import { pass } from './helpers/pass.ts'
 
 /** each source the reader made, by its factory, with the options it was given; each head the reader read of an object, by
  *  the catalog's digest */
@@ -154,13 +155,6 @@ function server() {
 }
 
 let reader: Reader | null = null
-async function pass(ms = 0) {
-  await vi.advanceTimersByTimeAsync(ms)
-  for (let i = 0; i < 200; i++) {
-    await vi.advanceTimersByTimeAsync(0)
-    await new Promise<void>((r) => setImmediate(r))
-  }
-}
 /** the digests under way: an object is held to its digest, crypto.subtle's, off the main thread */
 let digesting = 0
 let digest: { mockRestore(): void } | null = null

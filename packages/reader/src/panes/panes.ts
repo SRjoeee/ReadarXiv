@@ -892,9 +892,11 @@ export function createPanes(o: PanesOptions): Panes {
       // (the resize handled, whatever it laid, a fixed zoom's included: each pane's place is the pane as it now is, so that
       // no later reading, a zoom's or a jump's, takes it for a resize under way)
       for (const s of resized) if (s) placedAt.set(s, { height: s.container.clientHeight, top: s.container.scrollTop })
-      // (the part of the left in view is PDF.js's to draw: its viewer reads it on a scroll and a new scale alone, and its own
-      // application has it read again as the window is resized)
+      // (each pane resized asked what it has in view. The left is PDF.js's: its viewer reads that, the part to draw and the page
+      // shown, on a scroll and a new scale alone, and its own application has it read again as the window is resized. The right's
+      // page is told here, its part in view the stack's to ask)
       if (laid && resized.includes(L) && shown(L)) viewer.update()
+      if (laid && resized.includes(R)) tellRightPage(true)
     }),
   )
   for (const s of sides) refit.observe(s.container)
