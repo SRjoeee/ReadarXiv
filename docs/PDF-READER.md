@@ -13318,9 +13318,10 @@ keeps the line in its pieces (2608.05615v2 p1, 2312.15136v1 p6).
 
 A box is its extent, whatever its path does inside it. The paths known to hold a line (`fig.holds`) were tried in its place: they
 are read off the path itself, and they leave 7 of 67 texts, since a figure's own background, and the stroke beside the fill of one
-frame, hold no line alone. So the extent answers, and it is wrong where a shape's extent holds a line its paint does not: a plate in
-the shape of an L, a bent connector whose ends stand over and under the line, a picture or a gradient of two tones, a mitred tip that
-stands out of its stroke's extent; and a mark that stands just under the band is under no part of it. Each was drawn by hand, by an independent review; in a paper none has been met.
+frame, hold no line alone. So the extent answers, and it is wrong where a shape's extent holds a line its paint does not: a plate
+in the shape of an L, a bent connector whose ends stand over and under the line, a picture or a gradient of two tones, a mitred
+tip that stands out of its stroke's extent. Nor is a mark that stands just under the band seen. Each was drawn by hand, by an
+independent review; in a paper none has been met.
 
 A piece of no word goes with the sentence as an element, its circle with it, or as its word's text where it touches one (a stop in
 another colour). Where the condition does not hold, the pieces are what they were.
