@@ -392,25 +392,25 @@ async function cropRender(
   source.height = px[1]
   const sctx = source.getContext('2d', { alpha: false }) as CanvasRenderingContext2D
   // (a crop render of a page that leaves the view is cancelled before it is drawn: its drawing let go)
-  const task = pdfPage.render({
-    canvas: source,
-    canvasContext: sctx,
-    viewport: vp,
-    // (a region of the page from `origin`, its device pixels: a detail's sources; the whole page from its corner else)
-    transform:
-      scale.sx !== 1 || scale.sy !== 1 || origin[0] || origin[1]
-        ? [scale.sx, 0, 0, scale.sy, -origin[0], -origin[1]]
-        : undefined,
-    optionalContentConfigPromise: crops,
-    annotationMode: 0,
-  } as Parameters<PDFPageProxy['render']>[0])
-  const stop = () => task.cancel()
-  signal?.addEventListener('abort', stop, { once: true })
+  let stop = () => {}
   try {
+    const task = pdfPage.render({
+      canvas: source,
+      canvasContext: sctx,
+      viewport: vp,
+      // (a region of the page from `origin`, its device pixels: a detail's sources; the whole page from its corner else)
+      transform:
+        scale.sx !== 1 || scale.sy !== 1 || origin[0] || origin[1]
+          ? [scale.sx, 0, 0, scale.sy, -origin[0], -origin[1]]
+          : undefined,
+      optionalContentConfigPromise: crops,
+      annotationMode: 0,
+    } as Parameters<PDFPageProxy['render']>[0])
+    stop = () => task.cancel()
+    signal?.addEventListener('abort', stop, { once: true })
     await task.promise
   } catch (e) {
-    source.width = 0
-    source.height = 0
+    dropCanvas(source)
     if (signal?.aborted) return null
     throw e
   } finally {
@@ -495,8 +495,7 @@ export async function cropsFor(
     const px = from === page.page ? ([w, h] as [number, number]) : cropGrid(v, scale, round).px
     const source = signal?.aborted ? null : (drawn ?? (await cropRender(pdfPage, v, crops, scale, px, signal)))
     if (!source) {
-      out.width = 0
-      out.height = 0
+      dropCanvas(out)
       return null
     }
     const src = devOf(v)
@@ -516,8 +515,7 @@ export async function cropsFor(
       if (c.clip) ctx.restore()
     }
     if (source === drawn) break
-    source.width = 0
-    source.height = 0
+    dropCanvas(source)
   }
   return out
 }
@@ -591,11 +589,6 @@ export async function detailCropsFor(
   out.setAttribute('aria-hidden', 'true')
   const ctx = out.getContext('2d') as CanvasRenderingContext2D
   ctx.globalCompositeOperation = 'darken'
-  const fail = () => {
-    out.width = 0
-    out.height = 0
-    return null
-  }
   for (const from of new Set(list.map((c) => c.from))) {
     const pdfPage = await pageOf(from)
     const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: turnOf(vp) })
@@ -619,8 +612,14 @@ export async function detailCropsFor(
       if (rw <= 0 || rh <= 0) continue
       const source = signal?.aborted
         ? null
-        : await cropRender(pdfPage, v, crops, { sx, sy }, [rw, rh], signal, [rx, ry])
-      if (!source) return fail()
+        : await cropRender(pdfPage, v, crops, { sx, sy }, [rw, rh], signal, [rx, ry]).catch((e) => {
+            dropCanvas(out)
+            throw e
+          })
+      if (!source) {
+        dropCanvas(out)
+        return null
+      }
       if (told) told.srcPx += rw * rh
       for (const c of g) {
         const [cx, cy, cw, ch] = src(c.src),
@@ -638,8 +637,7 @@ export async function detailCropsFor(
         ctx.drawImage(source, cx - rx, cy - ry, cw, ch, dx - ox, dy - oy, dw, dh)
         if (c.clip) ctx.restore()
       }
-      source.width = 0
-      source.height = 0
+      dropCanvas(source)
     }
   }
   return out
@@ -737,6 +735,10 @@ export function dropCanvas(c: HTMLCanvasElement) {
   c.remove()
   c.width = 0
   c.height = 0
+}
+/** every canvas in `el` let go */
+export function dropAll(el: HTMLElement) {
+  for (const c of el.querySelectorAll('canvas')) dropCanvas(c)
 }
 /** each overlay's last detail cut asked (a count): a cut is its overlay's only while no later one is asked and its crops are
  *  not let go */
@@ -849,8 +851,7 @@ export function cropsBack(over: HTMLElement, grid: readonly [number, number] | n
     x.globalCompositeOperation = 'source-over'
     x.imageSmoothingEnabled = false
     x.drawImage(h.copy, 0, 0, h.box.w, h.box.h, h.box.x, h.box.y, h.box.w, h.box.h)
-    h.copy.width = 0
-    h.copy.height = 0
+    dropCanvas(h.copy)
   }
   return true
 }
@@ -872,8 +873,5 @@ export function cropsFree(over: HTMLElement) {
   const h = c && held.get(c)
   if (!c || !h) return
   held.delete(c)
-  if (h.copy) {
-    h.copy.width = 0
-    h.copy.height = 0
-  }
+  if (h.copy) dropCanvas(h.copy)
 }

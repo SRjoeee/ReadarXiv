@@ -20,6 +20,7 @@ import { drawing } from './drawing.ts'
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
  *  first; `formula`: with an element, whose ink this is; `first`: the colour of its letters; `second`: a second block under it, its letters in `colour`; `lacks`: what of the page's
  *  drawing was not there to read its letters' places off; `beside`: the baselines of lines of the page that are of no block.
+ *  `figure`: the ink of a number of that element's, in the text's face.
  *  Every line as wide as another, of 10 pt, its ink 2.2 under its baseline and 6.9 over it */
 const read = vi.hoisted(() => ({
   name: false,
@@ -31,6 +32,7 @@ const read = vi.hoisted(() => ({
   unit: 'u',
   lacks: undefined as 'list' | 'face' | undefined,
   beside: [] as number[],
+  figure: undefined as number[] | undefined,
   of: [] as string[],
 }))
 const line = (base: number, fill = '#000000') => {
@@ -40,6 +42,8 @@ const line = (base: number, fill = '#000000') => {
 vi.mock('../src/glance/read.ts', async (real) => ({
   ...(await real<object>()),
   blocksOfPage: (page: { pageNumber?: number }) => {
+    const first = [700, ...read.more].map((base) => line(base, read.first))
+    if (read.figure) first[0]?.runs.push({ s: '7', ink: read.figure, at: [{ ink: read.figure }], fill: read.first })
     const blocks = [
       {
         ...(read.name
@@ -51,7 +55,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
                 content: [{ t: 'text', s: 'A line of the page.' }],
               },
             }),
-        lines: [700, ...read.more].map((base) => line(base, read.first)),
+        lines: first,
         of: read.of,
         els: read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : [],
       },
@@ -96,14 +100,14 @@ const lay: Lay = (part) =>
     links: [],
   }) as unknown as Page
 
-/** the same lay, its line with these formulas of the page's: the box each is cut from, and where it stands now */
+/** the same lay, its line with these formulas of the page's: the box each is cut from, where it stands now, and its ink */
 const laying =
-  (...formulas: [box: number[], x: number][]): Lay =>
+  (...formulas: [box: number[], x: number, ink?: number[][]][]): Lay =>
   (part, rows) => {
     const page = lay(part, rows)
     for (const m of page.members)
       for (const [, , , items] of (m as { lines: [number, number, number, object[]][] }).lines)
-        for (const [box, x] of formulas) items.push({ src: [1, ...box, 700], x, k: 1 })
+        for (const [box, x, ink] of formulas) items.push({ src: [1, ...box, 700], x, k: 1, ink })
     return page
   }
 
@@ -331,7 +335,7 @@ beforeEach(() => {
   Object.assign(ground, { bands: [], wait: false, fails: false, painted: [], begun: [], ended: [], on: [] })
   read.name = read.second = false
   read.first = read.colour = '#000000'
-  read.formula = undefined
+  read.formula = read.figure = undefined
   read.lacks = undefined
   read.beside = []
   read.more = []
@@ -728,6 +732,7 @@ describe('a page’s glance, its slot’s cover', () => {
       [100, 690, 130, 710],
       [200, 690, 240, 710],
     ]
+    let last: HTMLCanvasElement
     /** arXiv's page drawn at `k` pixels a point, a band of colour where each formula stands */
     const drawnAt = (k: number, a = 'red', b = 'blue', canvas = document.createElement('canvas')) => {
       canvas.width = 612 * k
@@ -742,13 +747,13 @@ describe('a page’s glance, its slot’s cover', () => {
         cx.fillStyle = is
         cx.fillRect((x0 as number) * k, 82 * k, ((x1 as number) - (x0 as number)) * k, 20 * k)
       }
+      last = canvas
       return canvas
     }
     /** page 1's glance, its two formulas in the other order than arXiv's: B at 80, A at 300 */
-    const moved = async () => {
+    const moved = async (lays = laying([B, 80], [A, 300])) => {
       const p = pane()
-      const lays = Promise.resolve(laying([B, 80], [A, 300]))
-      glance(deps(p, { lay: lays }))
+      glance(deps(p, { lay: Promise.resolve(lays) }))
       p.show(1, 'left')
       drawnAt(1, 'red', 'blue', p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement)
       await settled()
@@ -761,6 +766,27 @@ describe('a page’s glance, its slot’s cover', () => {
       expect([is(100), is(315)]).toEqual([BLUE, RED])
       // (nothing where they stood, and nothing of the page beside them)
       expect([is(135)[3], is(220)[3], is(340)[3]]).toEqual([0, 0, 0])
+    })
+
+    it('bring no ink of the lines above and below along, and lose none of their own that is set in the text’s face', async () => {
+      // (a line whose descenders come down to the formula's top, and a figure of the formula itself, in the text's own letters)
+      read.formula = A
+      read.beside = [712.2]
+      read.figure = [100, 695, 110, 710]
+      const { p, el } = await moved(laying([A, 300, [[...A]]]))
+      const page = drawnAt(4)
+      const cx = page.getContext('2d') as CanvasRenderingContext2D
+      cx.fillStyle = 'green'
+      cx.fillRect(0, 81 * 4, 612 * 4, 4)
+      p.stack.viewport = () => viewportAt(4) as never
+      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels: page })
+      await settled()
+      // (the row over the formula, where the device pixel round it is; the formula's own first and last)
+      expect([327, 328, 407].map((y) => sees.at(crops(el), 1220, y))).toEqual([NONE, RED, RED])
+      read.beside = []
+      const { el: alone } = await moved(laying([A, 300, [[...A]]]))
+      // (at one pixel a point: the pixel over its figure is its own edge)
+      expect(sees.at(crops(alone), 305, 81)).toEqual(WHITE)
     })
 
     it('lie on the page as the final page’s do, light and dimmed: the sheet’s one rule for both', async () => {
@@ -806,6 +832,97 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(el.querySelectorAll('.axt-crops-detail')).toHaveLength(1)
       // (the other, 30 wide)
       expect([fine().width, sees.at(fine(), 60, 40)]).toEqual([120, GREEN])
+    })
+
+    /** the one drawing of them at the screen's own pixels that stands */
+    const fineOf = (el: HTMLElement) => {
+      const all = el.querySelectorAll<HTMLCanvasElement>('.axt-crops-detail')
+      expect(all.length).toBeLessThan(2)
+      return all[0]
+    }
+
+    it('are drawn at the screen’s own pixels again after a zoom that leaves arXiv’s page on the canvas it had', async () => {
+      const { p, el } = await moved()
+      const pixels = drawnAt(2)
+      for (const k of [4, 5]) {
+        p.stack.viewport = () => viewportAt(k) as never
+        p.tell('area', { n: 1, seen: [0, 0, 150 * k, 200 * k], pixels })
+        await settled()
+        expect([k, fineOf(el)?.dataset.axtScale, fineOf(el)?.width]).toEqual([k, String(k), 40 * k])
+      }
+      expect(crops(el).width).toBe(1224)
+    })
+
+    /** the same page with a second block under it, in white: it waits for the page without its text, its line with these formulas */
+    const waiting = async (...formulas: [box: number[], x: number][]) => {
+      read.second = true
+      read.colour = '#ffffff'
+      ground.wait = true
+      const { p, el } = await moved((part, rows) => {
+        const page = laying([B, 80])(part, rows)
+        const [m] = laying(...formulas)({ ...part, base: 400 } as never, rows).members
+        return { ...page, members: [...page.members, { ...m, ord: 1 } as never] }
+      })
+      p.stack.viewport = () => viewportAt(4) as never
+      p.tell('area', { n: 1, seen: [0, 0, 1600, 2000], pixels: drawnAt(2) })
+      await settled()
+      ground.painted[1]?.()
+      await settled()
+      expect(fineOf(el)?.width).toBe(160)
+      return { p, el, fine: fineOf(el), ground: ground.painted[0] as () => void }
+    }
+
+    it('stand as sharp as they are where a text that waited for its ground comes without one', async () => {
+      const { el, fine, ground: painted } = await waiting()
+      const was = crops(el)
+      painted()
+      await settled()
+      expect(el.querySelectorAll('svg')).toHaveLength(2)
+      expect([crops(el), fineOf(el)]).toEqual([was, fine])
+      expect([was.style.clipPath, ground.begun.length]).toEqual([expect.stringContaining('polygon'), 2])
+    })
+
+    it('are all as sharp, with no scroll, where such a text brings one', async () => {
+      const { el, ground: painted } = await waiting([A, 300])
+      painted()
+      await settled()
+      ground.painted[2]?.()
+      await settled()
+      // (from the first's left edge, at 80, to the second's right, at 330)
+      expect(fineOf(el)?.width).toBe(1000)
+      expect(crops(el).style.clipPath).toContain('polygon')
+    })
+
+    it('are left as they stand once arXiv’s page is let go under them, whatever comes then: the cover fades as it was', async () => {
+      const { p, el, fine, ground: painted } = await waiting([A, 300])
+      const was = crops(el)
+      // (its final page put in place: the canvas they were cut from emptied, a text of theirs only now on its ground)
+      p.tell('area', { n: 1, seen: [0, 0, 1600, 2000], pixels: null })
+      await settled()
+      for (const c of [p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement, last]) c.width = 0
+      painted()
+      await settled()
+      expect([crops(el), fineOf(el), was.width, el.parentNode]).toEqual([was, fine, 1224, p.slot(1)])
+    })
+
+    it('are drawn for where the reader is, and no more: once as they move on while it is drawn, whatever they pass by', async () => {
+      const { p, el } = await moved()
+      ground.wait = true
+      p.stack.viewport = () => viewportAt(4) as never
+      const pixels = drawnAt(2)
+      const begun = ground.begun.length
+      for (let x = 0; x <= 25; x++) {
+        p.tell('area', { n: 1, seen: [x, 0, 600 + x, 800], pixels })
+        await settled()
+      }
+      expect([ground.begun.length - begun, fineOf(el)]).toEqual([1, undefined])
+      ground.painted[0]?.()
+      await settled()
+      // (the first, of a part they have left: let go, and emptied; the one drawing after it is of the last)
+      expect([ground.begun.length - begun, ground.on.at(-2)?.width, fineOf(el)]).toEqual([2, 0, undefined])
+      ground.painted[1]?.()
+      await settled()
+      expect([ground.begun.length - begun, fineOf(el)?.width]).toEqual([2, 160])
     })
 
     it('are asked for at the screen’s own pixels again where they could not be drawn so', async () => {

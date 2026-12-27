@@ -64,6 +64,7 @@ import {
   detailCropsFor,
   detailKept,
   detailPixels,
+  dropAll,
   dropCanvas,
   holeOf,
   regionAnew,
@@ -86,10 +87,6 @@ function capOf(kit: Kit, view: Drawn['view']): number {
   const lib = (kit as { lib?: Partial<Kit['lib']> }).lib
   const cap: unknown = lib?.OutputScale?.capPixels(view.maxCanvasPixels ?? -1, view.capCanvasAreaFactor ?? -1)
   return typeof cap === 'number' && cap > 0 ? cap : Number.POSITIVE_INFINITY
-}
-/** every canvas of a link preview's region let go */
-function dropAll(el: HTMLElement) {
-  for (const c of el.querySelectorAll('canvas')) dropCanvas(c)
 }
 /** what the right draws of page n inside `box` at `scale` (a link preview's copy of a region, Composer.region), copied from
  *  its drawing `d` read whole (stack.read): its page view's pixels, its crops (their canvas, or while the page is parked off
@@ -614,8 +611,7 @@ export function createComposer(o: ComposerOptions): Composer {
     if (det && det.dataset.axtScale === String(at.viewport.scale)) next.style.clipPath = was.style.clipPath
     else if (det) detailAway(el)
     was.replaceWith(next)
-    was.width = 0
-    was.height = 0
+    dropCanvas(was)
   }
   /** a laid page's crops cut again for the area its page view's detail canvas draws, at that canvas's resolution (past PDF.js's
    *  canvas cap); `area` null where it draws none any more. Whether its crops for that area stand once it is done (false: let

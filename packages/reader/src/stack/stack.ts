@@ -228,7 +228,8 @@ export interface StackEvents {
    *  drawn then) */
   view: { n: number; on: boolean }
   /** what is in view of slot n, which has a cover, told anew as the stack reads it (a scroll, a zoom at rest, a drawing of it):
-   *  its box in the page view's viewport, and the canvas of the original the slot shows, null while that is drawn */
+   *  its box in the page view's viewport, and the canvas of the original the slot shows, null while that is drawn. Nothing while
+   *  a zoom goes on or the left's page is still to be drawn at its scale, and nothing once the cover fades out */
   area: { n: number; seen: readonly [number, number, number, number]; pixels: HTMLCanvasElement | null }
   /** every page's own size is known */
   sized: { pages: number }
@@ -851,6 +852,7 @@ export function createStack(o: StackOptions): Stack {
     stopMirror(s, d)
     const was = d.copy
     d.copy = c
+    if (GLANCE) d.drawnAt = scale
     if (was?.parentNode === d.holder) was.replaceWith(c)
     else d.holder.replaceChildren(c)
     if (was) {
@@ -1306,7 +1308,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !(pv || s.cover) || !s.inView || picture(s)) continue
+        if (!d || !(pv || (GLANCE && s.cover)) || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1315,7 +1317,9 @@ export function createStack(o: StackOptions): Stack {
           maxY = (Math.min(view.bottom, r.bottom) - r.top) / k
         // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
         if (!(maxX > minX && maxY > minY)) continue
-        if (GLANCE && s.cover) tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
+        // (its page at rest at this scale, the left's copy taken anew; a cover on its way out is left as it is)
+        if (GLANCE && s.cover && !s.cover.out && !redrawTimer && !(d.copy && d.drawnAt !== scale))
+          tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
         if (!pv) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))

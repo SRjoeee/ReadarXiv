@@ -5,6 +5,7 @@
 // page's drawing up by 170 ms.
 import { bareFontName, readFontName } from '@readarxiv/text'
 import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
+import { dropCanvas } from '../compose/paint.ts'
 import type { OptionalContentConfig } from '../stack/stack.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
@@ -186,14 +187,14 @@ export async function bareOf(
   const canvas = document.createElement('canvas')
   canvas.width = viewport.width
   canvas.height = viewport.height
-  const task = redrawn(page, { canvas, viewport, operationsFilter: (i) => !gone.has(i) })
-  signal.addEventListener('abort', () => task.cancel())
   try {
+    const task = redrawn(page, { canvas, viewport, operationsFilter: (i) => !gone.has(i) })
+    signal.addEventListener('abort', () => task.cancel())
     await task.promise
     signal.throwIfAborted()
     use(canvas)
   } finally {
-    canvas.width = 0
+    dropCanvas(canvas)
   }
 }
 

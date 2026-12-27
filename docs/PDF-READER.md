@@ -1420,6 +1420,16 @@ the crops before, and a list of all that a glyph may be painted with, to be kept
 - **The box is the final page's** (`read.ts` `inkOf`): from where the formula's first glyph begins to where the one after its last
   would, never past half way to another's ink. It had been a tenth of the letters' size wider on every side, and a formula stood 1.6 pt from
   the words beside it where the final page's stands 0.7 to 0.8 pt (the medians of 326): the words moved as the final page came.
+- **One place cuts them, by what is to be against what stands** (`glance.ts` `fit`). What is to be is four things as last told: the
+  slot's canvas, its scale, the part in view, the blocks that are hung. Each event writes it and draws nothing; `fit` compares before a
+  drawing and after it, and lets one go that comes late. Three paths had each drawn for itself: a zoom on PDF.js's own capped canvas left
+  the formulas at the old scale, a text come late with no formula took the sharp ones away, and 25 moves drew 26 times to keep one
+  (two now). A cover that fades out hears of nothing, and once the canvas it was cut from is let go its formulas stand as they are: cut
+  again from the final page's own canvas, which hides them, they went out within the fade's first 33 ms.
+- **No letter that is no formula's is cut along with one** (`layPage`, the page's `inks`): any line's, not the words on its own line
+  alone, and never a figure or a bold letter of the formula itself, set in the text's face. Of 55,420 formulas on 3,349 pages at 96 dpi,
+  those that brought a stroke of a line beside them went from 1,102 to 241 (266 before the final page's code cut them), and those
+  that lost one of their own from 321 to 130 (46 then).
 - **What is not text or a level bar stays where a formula stood** (a sign's slash drawn apart, a letter drawn as a shape, a small
   picture), as before. Clearing the formula's box by the colours at its side was measured on 3,349 pages and left: cleaner on 22, and
   worse on 81, for a rule, a fraction's bar or a coloured ground that meets that side is drawn on across the box.

@@ -77,7 +77,17 @@ import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
-import { cropGrid, cropsFor, detailCropsFor, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
+import {
+  cropGrid,
+  cropsFor,
+  cropsOf,
+  detailCropsFor,
+  dropAll,
+  dropCanvas,
+  holeOf,
+  roundOf,
+  svgOf,
+} from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
@@ -511,17 +521,21 @@ async function layPage(
   if (!members.length) return null
   const blockOf = (m: Laid) => blocks[m.ord] as Block
   const stay = inkBeside(lines, members.map(blockOf))
-  // (what stands right by a formula: no edge of it is cut with the formula, paint.ts cropsOf)
-  const beside = lines.flatMap(({ runs }) =>
-    runs
-      .filter((r, i) => !r.math && r.at.length && (runs[i - 1]?.math || runs[i + 1]?.math))
-      .map((r): Ink => [n, ...r.ink, 0]),
-  )
+  // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
+  const cut = blocks.flatMap((b) => b.els.flatMap(([, e]) => e.ink))
+  const ours = (ink: Box) => cut.some(([, a, b, c, e]) => meet(ink, [a, b, c, e]) > meet(ink, ink) / 2)
+  const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !ours(r.ink)))
   const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
   const now: Laid[] = []
   const late: Laid[] = []
   for (const m of members) (legible(part.flows[m.ord]?.[0]?.style.fill) ? now : late).push(m)
-  return { page: { ...page, members, inks: beside }, now: layer(now), late: layer(late), original, gone }
+  return {
+    page: { ...page, members, inks: words.map((r): Ink => [n, ...r.ink, 0]) },
+    now: layer(now),
+    late: layer(late),
+    original,
+    gone,
+  }
 }
 
 /** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
@@ -553,56 +567,80 @@ function draw(
     members.length ? [[underOf(covers, vp), svgOf({ ...l.page, members }, vp, d.served.faces, d.lang())] as const] : []
   const now = layersOf(l.now)
   const late = layersOf(l.late)
-  const page = { ...l.page, members: l.now.members }
   const pageOf = async () => ({ render: (how) => redrawn(l.original, how) }) as PDFPageProxy
-  let [from, at] = [canvas, vp]
-  /** the formulas as they stand: cut from the slot's canvas, and over them anew for `sharp` (device pixels of the page) */
-  let [base, detail, sharp]: [HTMLCanvasElement | null, HTMLCanvasElement | null, Box | null] = [null, null, null]
-  const cut = async () => {
-    const round = roundOf(from.closest<HTMLElement>('.page'))
-    const [w, h] = cropGrid(at, { sx: 1, sy: 1 }, round).css
-    const scale = { sx: from.width / w, sy: from.height / h }
-    const next = await cropsFor(page, pageOf, at, null, scale, signal, round, from)
-    for (const was of [base, detail]) if (was) dropCanvas(was)
-    ;[base, detail, sharp] = [next, null, null]
-    if (next) el.append(next)
-  }
-  const off = d.stack.on('area', async ({ n, seen, pixels }) => {
-    const vp = d.stack.viewport(n)
-    if (n !== page.page || !pixels || !vp) return
-    if (pixels !== from) {
-      ;[from, at] = [pixels, vp]
-      await formulas()
-    }
+  /** what its formulas are to be cut for, as last told: the blocks that are hung, the canvas the slot shows and its place there,
+   *  and the part of it in view */
+  let want = { page: { ...l.page, members: l.now.members }, from: canvas, vp, seen: null as Box | null }
+  /** what they are cut for: the whole page's (`base`) from that canvas, and those of a part of it drawn anew over them (`at`,
+   *  device pixels at `scale`) */
+  let had: typeof want | null = null
+  let base: HTMLCanvasElement | null = null
+  let fine: { scale: number; at: Box; el: HTMLCanvasElement } | null = null
+  let busy = false
+  /** the part to be drawn anew now: none where the slot's canvas is as sharp as the screen, or `has` holds all that is in view */
+  const lacks = (has: typeof fine) => {
+    const { from, vp, seen } = want
     const dpr = devicePixelRatio
+    if (!base || !seen || from.width > 0.99 * vp.width * dpr) return null
     const [x0, y0, x1, y1] = seen.map((v) => Math.round(v * dpr)) as Box
-    const held = sharp && sharp[0] <= x0 && sharp[1] <= y0 && sharp[2] >= x1 && sharp[3] >= y1
-    // (as sharp as the screen already, or the page to be drawn at this scale still)
-    if (!base || held || vp.scale !== at.scale || from.width > 0.99 * vp.width * dpr) return
+    const scale = vp.scale * dpr
+    if (has?.scale === scale && has.at[0] <= x0 && has.at[1] <= y0 && has.at[2] >= x1 && has.at[3] >= y1) return null
     const more = Math.round((y1 - y0) / 4)
-    const to: Box = [x0, Math.max(0, y0 - more), x1, Math.min(Math.round(vp.height * dpr), y1 + more)]
-    sharp = to
-    const px = [to[2] - to[0], to[3] - to[1]] as const
-    const area = { left: to[0] / dpr, top: to[1] / dpr, width: px[0] / dpr, height: px[1] / dpr, px }
-    const draw = () => detailCropsFor(page, pageOf, vp, null, area, signal)
-    const next = await d.stack.turn(n, d.stack.showing(n) ?? '', signal, draw).catch(() => null)
-    // (another asked for meanwhile, or the formulas cut anew; or none drawn: asked for again as the page is next looked at)
-    if (sharp !== to) return next ? dropCanvas(next) : undefined
-    if (!next) sharp = null
-    if (!next || !base) return
-    base.style.clipPath = holeOf(area, vp)
-    if (detail) dropCanvas(detail)
-    detail = next
-    el.append(next)
-  })
-  signal.addEventListener('abort', off)
+    const at: Box = [x0, Math.max(0, y0 - more), x1, Math.min(Math.round(vp.height * dpr), y1 + more)]
+    const px = [at[2] - at[0], at[3] - at[1]] as const
+    return { scale, at, area: { left: at[0] / dpr, top: at[1] / dpr, width: px[0] / dpr, height: px[1] / dpr, px } }
+  }
+  /** the one place they are cut: what is to be against what stands, before a cut and after it. One that comes late is let go, and
+   *  the next is by the latest told. None once the canvas they are cut from is let go (the final page in its place, the cover on
+   *  its way out): they stand as they are */
+  const fit = async (): Promise<void> => {
+    const { page, from, vp } = want
+    if (signal.aborted || !from.width) return
+    if (had?.page !== page || had.from !== from) {
+      had = want
+      const round = roundOf(from.closest<HTMLElement>('.page'))
+      const [w, h] = cropGrid(vp, { sx: 1, sy: 1 }, round).css
+      const scale = { sx: from.width / w, sy: from.height / h }
+      const next = await cropsFor(page, pageOf, vp, null, scale, signal, round, from)
+      for (const was of [base, fine?.el]) if (was) dropCanvas(was)
+      ;[base, fine] = [next, null]
+      if (next) el.append(next)
+    }
+    if (busy || !lacks(fine)) return
+    busy = true
+    const draw = async () => {
+      const [to, of, { page, vp }] = [lacks(fine), base, want]
+      const el = to && (await detailCropsFor(page, pageOf, vp, null, to.area, signal))
+      return el && of && { ...to, el, of, hole: holeOf(to.area, vp) }
+    }
+    const next = await d.stack.turn(page.page, d.stack.showing(page.page) ?? '', signal, draw).catch(() => null)
+    busy = false
+    // (none drawn: asked for again as the page is next looked at)
+    if (!next) return
+    if (signal.aborted || !want.from.width || next.of !== base || lacks(next)) {
+      dropCanvas(next.el)
+      return fit()
+    }
+    next.of.style.clipPath = next.hole
+    if (fine) dropCanvas(fine.el)
+    fine = next
+    el.append(next.el)
+  }
   // (in the task it is drawn in; a page that cannot have its formulas stays arXiv's)
-  const formulas = () =>
-    cut().catch(() => {
+  const told = (now: Partial<typeof want>) => {
+    want = { ...want, ...now }
+    fit().catch(() => {
       note('draw.failed')
       el.remove()
     })
-  void formulas()
+  }
+  const off = d.stack.on('area', ({ n, seen, pixels }) => {
+    const vp = d.stack.viewport(n)
+    if (n === l.page.page && pixels && vp) told({ from: pixels, vp, seen: [...seen] })
+  })
+  signal.addEventListener('abort', off)
+  signal.addEventListener('abort', () => dropAll(el))
+  told({})
   // (the covers of all under every translation)
   const hang = ([under, over]: (typeof now)[number]) => {
     el.prepend(under)
@@ -624,10 +662,7 @@ function draw(
       ctx.drawImage(bare, 0, 0)
     }
     late.forEach(hang)
-    if (late.length) {
-      page.members = l.page.members
-      void formulas()
-    }
+    if (cropsOf({ ...l.page, members: l.late.members }, { x: 1, y: 1 }).length) told({ page: l.page })
     late.flat().forEach(fade)
   }).then(
     () => note('ground'),
