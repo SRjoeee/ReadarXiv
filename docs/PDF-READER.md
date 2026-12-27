@@ -17735,22 +17735,48 @@ glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyp
 the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
 nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
 
+What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
+its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone was
+not. It is asked now of the glyph the page shows before the box, or after it: joined to one of them, the box holds no other glyph's
+centre, or it is no ink of the element's and is painted where TeX set it (`locate/geometry.ts`). An element left with no ink leaves its
+unit the original's. One drawn as nothing (`zero`) is not asked, no picture of it being cut: 2509.02281v3's page 9 sets figures over
+their captions in one paragraph, and with their boxes left out the drawing was owned in part and the page refused whole. The question
+moves five boxes of the 532 papers, all of them an `\hline` of a table read as one paragraph (2608.06527v1, 2509.02665v2), drawn where TeX
+set them before and after.
+
 **A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
 sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
-source: "∼∼" at 41 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
+source: "∼∼" at 24 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
 Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
 
 **A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
 code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
-`read.ts` `noReadingOf` asks the glyph's own code, and it alone:
+`read.ts` `noReadingOf` asks the glyph's own code, and it alone, one question: does the font bear the character out? It does where
+its entry for the code is the character, the whole of it in its order, or where the code's name is. It does not where the entry or
+the name says something else (`github`, `lessorsimilar`), where a glyph's number was read as a character (`g36`, a composite font with no
+map), where no Unicode stands for it, and where the font says nothing of the code: no entry, and no name or one that is a
+producer's own number (`s46`, dvips's `a33`). The character is then the code itself, proven by nothing: 2608.09169v1's sixth page
+sets "[μb/sr]" with a μ named `s109`, read "m", and a translation would have printed a unit a thousand times over.
 
-- *borne out*: the font's entry for the code is the character, or its name is. Text, as before.
-- `other`: known to be no reading. The entry or the name says something else (`github`, `lessorsimilar`), a glyph's number was
-  read as a character (`g36`, a composite font with no map), or no Unicode stands for it. It is put out nowhere: the glyph is
-  kept as the page sets it, U+FFFD its character in an ink unit's source, which draws no symbol and says nothing in the copied text.
-- `unsaid`: no entry, and no name or one that is a producer's own number (`s46`, dvips's `a33`, matplotlib's `uni00000044`). The
-  character is the code itself, right in most such fonts and proven in none. In the text's flow the glyph is kept; in a figure
-  its text is read as before, or every chart matplotlib set in Times or Arial would go back to English.
+One thing in the file vouches for a code so named: a descriptor of the font's own that flags it not symbolic, which makes its
+codes the standard Latin ones (ISO 32000-1 table 123). matplotlib's Times and Arial say so, their names the glyphs' places in the
+typeface (`uni00000037` a T at 84): kept out, 101 labels of 6 papers' figures would have stayed English ("Training Episodes"), and with
+it 4 do, all of 2608.09169v1, whose fonts say nothing of themselves. The 1,109 glyphs so read, in 5 papers, were held against
+Times New Roman, Arial and Comic Sans themselves: each has the width and the outline of its code's character. No font of the 532
+papers has such names, that flag and a map besides, so no map proves the rule; of the 8,269 codes with no name that such
+fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
+codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
+the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
+for one flagged Latin; none of the 532 papers has one.
+
+A glyph so marked (`nu`) is taken for no character anywhere:
+
+- in the text's flow it stays the ink the page set, U+FFFD its character in an ink unit's source;
+- a figure's text that holds one stays the original's whole (`figure-text.ts`);
+- the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
+  which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
+  whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
+  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before.
 
 The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
 verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
