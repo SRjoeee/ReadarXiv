@@ -2385,20 +2385,12 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
   })
 })
 
-describe('a crop of white ink, which the reader darkens into the page and loses: its member stays the original’s (PDF-READER §18.131)', () => {
+describe('an element of white ink drawn as its crop, which the reader darkens into the page and loses: its member stays the original’s (PDF-READER §18.131)', () => {
   // (2608.22985v1 p2, 2608.27577v1 p13 and p23, 2609.10522v1 p27 to p30, 2611.26380v3 p6, 2611.33915v1 p2 and p5: white
-  // formulas, marks and labels in figures' dark boxes, each gone from the translation. The colour is the part's own statement
-  // (El.style, Label.style); any other than white itself is drawn as before)
-  const WHITE = 0xffffff
-  const idB = 'b'.repeat(64)
-  const style = (fill?: number): Placed['style'] => ({
-    role: 'serif',
-    size: 10,
-    ...(fill === undefined ? {} : { fill }),
-  })
-  const line = (page: number, x0: number, x1: number, y = 700): Placed['lines'][number] => [
-    page,
-    0,
+  // formulas and marks in figures' dark boxes, each gone from the translation)
+  const line = (x0: number, x1: number, y: number, flags = 0): Placed['lines'][number] => [
+    1,
+    flags,
     x0,
     x1,
     y,
@@ -2409,140 +2401,60 @@ describe('a crop of white ink, which the reader darkens into the page and loses:
     0,
     10,
   ]
-  const formula = (fill?: number, kind: El['kind'] = 'other', o: Partial<El> = {}): Partial<Placed> => ({
-    els: [['0', { kind, copy: 'x', ink: [[1, 100, 698, 110, 707, 700]], style: style(fill), ...o }]],
+  const formula = (fill: number, o: Partial<El> = {}): Partial<Placed> => ({
+    els: [
+      [
+        '0',
+        {
+          kind: 'other',
+          copy: 'x',
+          ink: [[1, 120, 698, 130, 707, 700]],
+          style: { role: 'serif', size: 10, fill },
+          ...o,
+        },
+      ],
+    ],
   })
   const said = row([
     { t: 'text', s: 'Ein ' },
     { t: 'el', id: '0' },
     { t: 'text', s: ' Satz' },
   ])
-  const second = { ...row([{ t: 'text', s: 'Zwei' }]), id: idB }
-  const lay = (flows: Placed[][], first: Row = said, o: Partial<Part> = {}) =>
-    layPage({ ...part(flows[0]![0]!), flows, ...o }, rowsOf([first, second], true), rules, metrics()).members
-  const crops = (m: { lines: [number, number, number, Item[]][] }) =>
-    m.lines.flatMap((l) => l[3]).filter((it) => 'src' in it)
-  /** the original's whole: nothing of it off, nothing drawn */
-  const original = { state: 'unproven', off: 0, lines: [] }
-
-  it('keeps the member of a white formula whole; one of any other colour, or of none stated, is laid with its crop', () => {
-    expect(lay([[member(formula(WHITE))]])[0]).toMatchObject(original)
-    for (const fill of [undefined, 0, 0xfefefe, 0xbfbfbf]) {
-      const [m] = lay([[member(formula(fill))]])
-      expect([m!.state, m!.off, crops(m!).length]).toEqual(['laid', 3, 1])
-    }
+  it('keeps the member whole; one of another colour, however light, or drawn as text, is laid', () => {
+    const lay = (o: Partial<Placed>) => layPage(part(member(o)), rowsOf([said], true), rules, metrics()).members[0]
+    for (const o of [{}, { kind: 'num', mark: 1, nested: 1 }] as Partial<El>[])
+      expect(lay(formula(0xffffff, o))).toMatchObject({ state: 'unproven', off: 0, lines: [] })
+    for (const m of [formula(0), formula(0xfefefe), formula(0xffffff, { kind: 'cite', text: '[1]' })])
+      expect(lay(m)).toMatchObject({ state: 'laid', off: 3 })
   })
-  it('keeps it whole for a white mark of a nested unit, a footnote’s in its text', () => {
-    const [marked] = lay([[member(formula(0, 'num', { mark: 1, nested: 1 }))]])
-    expect([marked!.state, crops(marked!).length]).toEqual(['laid', 1])
-    expect(lay([[member(formula(WHITE, 'num', { mark: 1, nested: 1 }))]])[0]).toMatchObject(original)
-  })
-  it('lays a member whose white piece it draws as text, or whose row does not hold it: no crop of it is cut', () => {
-    const [cited] = lay([[member(formula(WHITE, 'cite', { text: '[1]' }))]])
-    expect([cited!.state, crops(cited!).length]).toEqual(['laid', 0])
-    const [without] = lay([[member(formula(WHITE))]], row([{ t: 'text', s: 'Ein Satz' }]))
-    expect([without!.state, crops(without!).length]).toEqual(['laid', 0])
-  })
-  it('keeps it whole on every page it stands on, whichever holds the white ink', () => {
-    const m = member({ ...formula(WHITE), lines: [line(1, 72, 300, 100), line(2, 72, 300)] })
-    for (const page of [1, 2]) expect(lay([[m]], said, { page })[0]).toMatchObject({ ...original, page })
-  })
-  it('keeps the member of a white label its text carries, its text of another colour; a label that stays where it stands moves nothing', () => {
-    const label = (fill?: number): Placed['label'] => ({
-      kind: 'number',
-      ink: [1, 66, 698, 70, 707, 700],
-      style: { ...style(fill), size: 6 },
-      num: ['2', [1, 66, 698, 70, 707, 700]],
-      line: 0,
+  it('draws the heading before it on its row clear of its original text', () => {
+    // (the heading's last line and the paragraph's first on one baseline; the paragraph kept, the row's rest is not the heading's)
+    const heading = member({
+      kind: 'heading',
+      lines: [line(72, 300, 712), line(72, 100, 700, 2)],
+      room: { below: 0, next: 300 },
     })
-    const at = (align: Placed['align'], fill?: number) =>
-      lay(
-        [[member({ kind: 'inknotes', align, label: label(fill), lines: [line(1, 72, 300)] })]],
-        row([{ t: 'text', s: 'Abteilung' }]),
-      )[0]!
-    expect(at('c', WHITE)).toMatchObject(original)
-    expect(crops(at('c')).length).toBe(1)
-    expect(at('j', WHITE)).toMatchObject({ state: 'laid', off: 1 })
-  })
-  it('keeps a heading whose white number would go down with its lines', () => {
-    const heading = (fill?: number) =>
+    const after = (fill: number) =>
       member({
-        kind: 'heading',
-        align: 'l',
-        label: {
-          kind: 'head',
-          ink: [1, 72, 698, 80, 707, 700],
-          style: style(fill),
-          num: ['1', [1, 72, 698, 80, 707, 700]],
-          line: 0,
-        },
-        lines: [line(1, 90, 300), line(1, 90, 200, 688)],
+        ord: 1,
+        text: 'b'.repeat(64),
+        join: [5],
+        lines: [line(105, 300, 700, 2), line(72, 300, 688)],
+        ...formula(fill),
       })
-    const short = row([{ t: 'text', s: 'Kurz' }])
-    const [moved] = lay([[heading()]], short)
-    expect(crops(moved!).map((it) => 'src' in it && it.piece)).toEqual(['label'])
-    expect(lay([[heading(WHITE)]], short)[0]).toMatchObject(original)
-  })
-  it('keeps a name whose white trail would go after it, the member after it on the row laid from its own start', () => {
-    const name = (fill?: number) =>
-      member({
-        kind: 'author',
-        align: 'l',
-        lines: [line(1, 72, 158.4)],
-        els: [
-          ['~', { kind: 'other', copy: '1', ink: [[1, 144, 701.8, 158.4, 707.2, 703]], trail: 1, style: style(fill) }],
-        ],
-      })
-    const after = member({ ord: 1, kind: 'author', align: 'l', text: idB, join: [3], lines: [line(1, 161.4, 233.4)] })
-    const jia = row([{ t: 'text', s: 'Jia' }])
-    expect(lay([[name(), after]], jia).map((m) => m.state)).toEqual(['laid', 'laid'])
-    const [kept, next] = lay([[name(WHITE), after]], jia)
-    expect(kept).toMatchObject(original)
-    expect([next!.state, next!.lines[0]![1]]).toEqual(['laid', 161.4])
-  })
-  it('keeps a babel name whose white number is drawn with it', () => {
-    const name = (fill?: number) =>
-      member({
-        kind: 'name',
-        text: { name: 'ref' },
-        plain: 'References',
-        align: 'j',
-        label: {
-          kind: 'head',
-          ink: [1, 138, 698, 150, 707, 700],
-          style: style(fill),
-          num: ['9', [1, 138, 698, 150, 707, 700]],
-          line: 0,
-        },
-        lines: [line(1, 156, 216)],
-      })
-    expect(crops(lay([[name()]])[0]!).length).toBe(1)
-    expect(lay([[name(WHITE)]])[0]).toMatchObject(original)
-  })
-  it('keeps a cell of a white formula alone, the table’s others laid; one that spans keeps its table whole, as any cell not drawn', () => {
-    const cell = (ord: number, x0: number, o: Partial<Placed>) =>
-      member({
-        ord,
-        kind: 'cell',
-        align: 'l',
-        lines: [line(1, x0, x0 + 60)],
-        room: { below: 0, next: 300, side: [x0 - 2, x0 + 120] },
-        ...o,
-      })
-    const cells = [[cell(0, 72, formula(WHITE))], [cell(1, 200, { text: idB })]]
-    const states = (spanning?: number[]) =>
-      lay(cells, said, { ties: [{ rule: 'cells', cells: [[0, 1]], ...(spanning ? { spanning } : {}) }] }).map((m) => [
-        m.state,
-        m.off,
-      ])
-    expect(states()).toEqual([
-      ['unproven', 0],
-      ['laid', 1],
-    ])
-    expect(states([0])).toEqual([
-      ['unproven', 0],
-      ['cells', 0],
-    ])
+    const lay = (fill: number) =>
+      layPage(
+        { ...part(heading), flows: [[heading, after(fill)]] },
+        rowsOf([row([{ t: 'text', s: 'Ein Vergleich mit den Varianten' }]), { ...said, id: 'b'.repeat(64) }], true),
+        rules,
+        metrics(),
+      ).members
+    const onRow = (m: { lines: [number, number, number, Item[]][] }) => m.lines.filter((l) => l[0] === 700)
+    const [free] = lay(0)
+    expect(onRow(free!)[0]![2]).toBeGreaterThan(105)
+    const [title, kept] = lay(0xffffff)
+    expect([title!.state, kept!.state]).toEqual(['laid', 'unproven'])
+    for (const l of onRow(title!)) expect(l[2]).toBeLessThanOrEqual(105)
   })
 })
 

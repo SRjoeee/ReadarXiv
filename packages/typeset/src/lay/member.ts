@@ -19,7 +19,6 @@ import { settleLayout } from '../shared/settle.ts'
 import { type Share, shareOf } from '../shared/share.ts'
 import type { Json, RuleParams, Unlaid } from '../types.ts'
 import { type Band, cellBands } from '../unit/params.ts'
-import { WHITE } from './clips.ts'
 import { fin, layoutOf, linesOf, stateOf, type Trace } from './trace.ts'
 
 type Clear = { cap: number; bands: Map<number, Band[]> } | null
@@ -221,8 +220,6 @@ function layOnce(p: Prepared, R: RuleParams, trace: Trace | null): MemberLay {
         : null,
     })
   }
-  // (a crop of white ink the layout draws, whichever set it: an element's, a label's, a trail's: clips.ts WHITE)
-  if (layout.lines.some((l) => l.items.some((it) => it.t.crop?.fill === WHITE))) return { state: 'unproven' as Unlaid }
   put('out', 'X.walk', { layout: layoutOf(layout), lines: linesOf(layout) })
   // L9 S.fill.leads: each run's, then the unit's as one (its fit before its runs)
   const unit: FillLaid = {

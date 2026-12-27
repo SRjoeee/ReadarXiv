@@ -5,16 +5,23 @@
 // Its inputs: the unit's layout, tokens, blocks, size and parameters as laid; whether U.decor took it as numbered; its
 // label's characters (the number TeX set before its first line ← Placed.label), read into the number's crop.
 import { median } from '../util.ts'
-import { type DecorChar, type DecorLabel, type LabelCrop, originalLines } from '../unit/decor.ts'
+import { originalLines } from '../unit/decor.ts'
 import type { Token } from '../breaker/tokens.ts'
 import type { FitBlock, FitParams, Layout } from './types.ts'
 
 type Walk = (tokens: readonly Token[], blocks: readonly FitBlock[], s: number, P: FitParams) => Layout | null
-export type NumberCrop = LabelCrop['crop']
+export type NumberCrop = {
+  mode: 'crop'
+  page: number
+  crop: [number, number, number, number]
+  baseline: number
+  text: string
+}
 
 /** the number's crop: its glyphs' box, the space its class set after it to the line's start */
 export function numberCrop(
-  { chars, text, fill }: DecorLabel & { chars: readonly DecorChar[] },
+  chars: readonly { x0: number; x1: number; yb: number; size: number }[],
+  text: string,
   b0: Pick<FitBlock, 'page' | 'x0' | 'indent'>,
 ): NumberCrop {
   const start = b0.x0 + b0.indent
@@ -31,7 +38,6 @@ export function numberCrop(
     ],
     baseline: median(chars.map((c) => c.yb)),
     text,
-    fill,
   }
 }
 
