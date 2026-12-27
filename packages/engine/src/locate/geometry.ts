@@ -437,11 +437,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
       // segments, out of its lists (ownership.ts dropElBoxes) and so of every group, painted where TeX set it. Each box against
       // the glyphs alone, so no box's answer hangs on another's or on their order. 2608.14632v1 p10's caption, whose \ours
       // took the float's rule under its line and drew the whole line as its crop; 2312.07425v2 p3's, 2608.29181v2 p5's)
-      // (an element with no glyphs of its own stands by the glyphs the page shows before and after its box: the box is its ink
-      // where, joined to one of them, it brings no other glyph in. An end mark at its line's right edge brings none, nor a turned
-      // sign among words; letters painted from here in the margin or the page's head bring the words between. One drawn as nothing
-      // (`zero`: a figure over its own caption, 2509.02281v3 p9) has no picture to bring them into)
-      const tested = !rowsKept(id) && (shown.length > 0 || classOf.get(id)?.cls !== 'zero')
+      const tested = !rowsKept(id) && shown.length > 0
       const glyphInk = tested ? ink.map((r) => [...r] as Ink) : []
       const own = tested ? new Set(gl) : undefined
       /** the box, its centre outside the glyphs' rectangle `base`, brings inside it the centre of a glyph that is ink and
@@ -473,13 +469,6 @@ export function lineGeometry(w: Work, owned: Claims): void {
         const [x0, y0, x1, y1] = inkBoxOf(pg, ai)
         const cx = (x0 + x1) / 2
         const cy = (y0 + y1) / 2
-        const at = tested ? pg.boxAt.filter((n) => n <= ai).length : 0
-        const o = m.offA[ap - 1] as number
-        const beside = [at - 1, at].filter((g) => !shown.length && pg.glyphs[g]).map((g) => o + g)
-        if (tested && beside.length && beside.every((g) => bringsIn(ap, boxOfGlyphs([g], 0), x0, y0, x1, y1))) {
-          out.add(q)
-          return
-        }
         let k = -1
         if (rowsKept(id)) k = ink.findIndex((r) => r[0] === ap && cy >= r[2] && cy <= r[4])
         else {

@@ -13385,13 +13385,10 @@ the letters of the line above. The wrap hides a shading by its own count (`WrapP
 nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
 
 What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
-its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone was
-not. It is asked now of the glyph the page shows before the box, or after it: joined to one of them, the box holds no other glyph's
-centre, or it is no ink of the element's and is painted where TeX set it (`locate/geometry.ts`). An element left with no ink leaves its
-unit the original's. One drawn as nothing (`zero`) is not asked, no picture of it being cut: 2509.02281v3's page 9 sets figures over
-their captions in one paragraph, and with their boxes left out the drawing was owned in part and the page refused whole. The question
-moves five boxes of the 532 papers, all of them an `\hline` of a table read as one paragraph (2608.06527v1, 2509.02665v2), drawn where TeX
-set them before and after.
+its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone is
+not, a known limit: a turned word painted in the margin from inside a paragraph, beside a turned sign among its words, is cut into the
+sign's crop and carried into the text. None of the 532 papers sets one. Asking each such box alone was written and taken back the
+same day: a drawing of two parts, one far from its place, was owned in part, and the wrap refused its page whole.
 
 **A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
 sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
