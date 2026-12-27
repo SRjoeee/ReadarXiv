@@ -45,7 +45,7 @@ async function documentOf(pages: (make: Make) => PageOf[]) {
 }
 
 /** the pages `planned` wrapped, page p's line the group `u<p>`, each show after it the group `form` gives (its figure's `f<p>`) */
-async function wrapPages(bytes: Uint8Array, planned: number[], form: (p: number, n: number) => string | null = (p) => `f${p}`) {
+async function wrapPages(bytes: Uint8Array, planned: number[], form: (p: number, n: number) => string | null | undefined = (p) => `f${p}`) {
   const task = getDocument({ ...DOCUMENT_OPTIONS, data: bytes.slice() } as never)
   const doc = await task.promise
   const plans = new Map()

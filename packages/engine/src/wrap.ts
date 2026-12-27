@@ -13,12 +13,13 @@
 // group's); the `/axt-… ri` points kept where they are. A run is one group's operators with no operator between them but those
 // that set state. A text-showing operator two groups share is split as the remover's hide mode splits one (variant (a) of E4: a
 // number stays with the chunk before it, the codes kept, written in hex); a rule's path object is wrapped whole, from its first
-// construction operator to its painting; a form XObject whose ink is all one group's has its `Do` wrapped.
+// construction operator to its painting; a form XObject whose ink is all one group's has its `Do` wrapped,
+// any other its runs in its own stream, written again.
 //
 // A page is refused, its streams left as they are and its units the original's (`page`), where it does not align with PDF.js's
 // reading, passes the walk's bounds or the wrap's (WRAP_DECODED_PAGE, WRAP_HELD_PAGE: every read of the page, the proof's too,
 // under one budget), fails its proof, its own /Properties already name a group of ours (the page's own entries are kept, never
-// dropped), holds a form partly owned, an owned run in a clipping text mode (Tr ≥ 4: hiding the only
+// dropped), holds a form partly a unit's that may not be written (wrapPage), an owned run in a clipping text mode (Tr ≥ 4: hiding the only
 // clipping run lifts the clip, E5), or a split in a vertical font or a Type 3 font without widths. A page past GROUPS_PAGE
 // groups or SEQUENCES_PAGE sequences has its placeholders' and labels' groups merged into the text's (a unit with a placeholder
 // there `bounds`), and is refused if still past; past GROUPS_DOC groups in the document, the later pages are refused.
@@ -421,15 +422,8 @@ export async function wrapOf(
     const order = [...plans.keys()].sort((a, b) => a - b)
     let docFull = false
     // (read once, for the first page that asks to write in a form; where a page's dictionary fails the reading, no form is written)
-    let read: Set<PdfObject> | null | undefined
-    const shared = () => {
-      if (read === undefined) {
-        read = null
-        read = onTwoPages(R)
-      }
-      if (!read) throw new Error('what two pages lead to is not told')
-      return read
-    }
+    let read: Set<PdfObject> | undefined
+    const shared = () => (read ??= onTwoPages(R))
     // (the forms written, for the proof)
     const formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
     for (const p of order) {

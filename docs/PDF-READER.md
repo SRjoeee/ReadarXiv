@@ -12538,7 +12538,8 @@ name a definition defines a macro the walk visits (`latex-front.ts` `deferredOut
 **B: a path the reading gives no box.** A logo cut by `\includegraphics[trim=…,clip]` is a form whose stream paints every path of
 its file; its clip shows a few. The page's reading (`ink.ts` `pageInk`) cuts each box to the clip in force and leaves out one
 wholly outside it, so those paths have no box and no unit can own them; the wrap counted them as ink no unit owns beside an
-owned path and refused the page, `a form partly owned`. Such a path paints nothing anyone sees: it is no one's ink and does not
+owned path and refused the page, `a form partly owned` (a refusal of its day: §19.12's rule of where a form may be written has
+the form's own stream written since 2026-12-28). Such a path paints nothing anyone sees: it is no one's ink and does not
 count toward a form's owners (`wrap.ts` `paintedOf`, WrapPlan's `painted`, the forms' groups in `wrapPage`). Visible ink no unit
 owns keeps the rule. Tests: `packages/engine/tests/wrap-clipped.test.ts`.
 
@@ -15874,7 +15875,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   wrap's, the proof's of the new stream, the proof's of the unwrapped page — under these bounds of its own, in turn, so that a
   plot of millions of path operators is a refused page and never the process), fails its proof (below), or fails in any
   other way (anything thrown but a failed allocation is the page's, never the paper's),
-  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly owned, an owned run in a clipping text mode (Tr 4 to 6: hiding
+  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly a
+  unit's that no group may be written in (`a form partly owned`: §19.12, "Where a form is written"), an owned run in a clipping text mode (Tr 4 to 6: hiding
   the only clipping run lifts the clip; Tr 7 glyphs are never ink, so never owned), a split in a vertical font or a Type 3 font
   without widths, or PDF.js read it past its bounds. Past `GROUPS_PAGE` 512 groups or `SEQUENCES_PAGE` 2000 sequences the
   page's `.p` and `.l` groups are merged into the text's (a unit with a placeholder there `bounds`), and refused if still past;
@@ -16859,8 +16861,7 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
-  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  where its form may not be written (`shared`: "Where a form is written", below), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
   figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
@@ -16944,6 +16945,12 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
   page's figure text shares, as `classes.figures`.
+- **Where a form is written.** A form whose ink is all one unit's is wrapped at its `Do`. In any other each run is wrapped where
+  it is shown, in the form's own stream, a unit's as a figure's: where every form it stands in, up to the page, is an object of
+  its own with resources of its own, painted once on its page and led to by no other page. Where one is not, a figure's group is
+  left out (`shared`) and a unit's page is refused (`a form partly owned`): a unit's text over several pages is hidden whole or not
+  at all. Until 2026-12-28 the units' text was held to the `Do` alone, as the first wrap wrote no form's stream and the figures'
+  text, which brought the writing, asked it for itself: a paper bound into another file (each page one form) was refused whole.
 - **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
   `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
   a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
