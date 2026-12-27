@@ -20,6 +20,8 @@ interface PageOf {
 type Make = (dict: object, stream?: string, res?: Record<string, unknown>) => PL.PDFRef
 const FORM = { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 400, 100] }
 const FIGURE = 'BT /F1 20 Tf 10 10 Td (Performance drop) Tj ET'
+const CELL = { PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 400, 100], XStep: 400, YStep: 100 }
+const PATTERN = '/Pattern cs /P1 scn 0 0 400 200 re f'
 const painted = (Fm: PL.PDFRef): PageOf => ({ res: { XObject: { Fm } }, paint: '/Fm Do' })
 
 /** a document of `pages`, each with a line of its own; `make` gives an object, a stream with its resources where it has one */
@@ -98,9 +100,8 @@ describe('a form two pages lead to', () => {
       [[1]],
       (make) => {
         const In = make(FORM, FIGURE)
-        const cell = { PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 400, 100], XStep: 400, YStep: 100 }
-        const P1 = make(cell, '/In Do', { XObject: { In } })
-        return [painted(In), { res: { Pattern: { P1 } }, paint: '/Pattern cs /P1 scn 0 0 400 200 re f' }]
+        const P1 = make(CELL, '/In Do', { XObject: { In } })
+        return [painted(In), { res: { Pattern: { P1 } }, paint: PATTERN }]
       },
     ],
     [
@@ -222,6 +223,75 @@ describe("a form that holds units' text beside other ink", () => {
       expect(made.pages.get(1)).toMatchObject({ ok: false })
       expect(made.groups.size).toBe(0)
     })
+  // (a second way to the form that its page's own operators do not take: the walk meets one Do, and the ink stands in two places)
+  const again: [string, (make: Make, form: PL.PDFRef) => PageOf][] = [
+    [
+      'a soft mask',
+      (make, G) => ({
+        res: { ExtGState: { Mask: make({ Type: 'ExtGState', SMask: { S: 'Alpha', G } }) } },
+        paint: '/Mask gs 0 0 400 100 re f',
+      }),
+    ],
+    [
+      'a pattern',
+      (make, In) => ({ res: { Pattern: { P1: make(CELL, '/In Do', { XObject: { In } }) } }, paint: PATTERN }),
+    ],
+    [
+      "a form of a pattern's",
+      (make, In) => {
+        const Out = make(FORM, '/In Do', { XObject: { In } })
+        return { res: { Pattern: { P1: make(CELL, '/Out Do', { XObject: { Out } }) } }, paint: PATTERN }
+      },
+    ],
+    [
+      'a Type 3 glyph',
+      (make, In) => {
+        const glyphs = { Type: 'Font', Subtype: 'Type3', FontBBox: [0, 0, 400, 100], FontMatrix: [0.001, 0, 0, 0.001, 0, 0] }
+        const codes = { FirstChar: 65, LastChar: 65, Widths: [400], Encoding: { Type: 'Encoding', Differences: [65, 'A'] } }
+        const T3 = make({ ...glyphs, ...codes, CharProcs: { A: make({}, '400 0 d0 /In Do') }, Resources: { XObject: { In } } })
+        const Aux = make(FORM, 'BT /T3 1000 Tf (A) Tj ET', { Font: { T3 } })
+        return { res: { XObject: { Aux } }, paint: '/Aux Do' }
+      },
+    ],
+  ]
+  for (const [name, use] of again) {
+    /** the form painted once at its place, and 100 up by `use`: the same object, or (`apart`) another of the same stream */
+    const document = (apart: boolean) =>
+      documentOf((make) => {
+        const group = { ...FORM, Group: { S: 'Transparency', CS: 'DeviceRGB', I: true } }
+        const Fm = make(group, BODY),
+          { res, paint } = use(make, apart ? make(group, BODY) : Fm)
+        const XObject = { Fm, ...(res.XObject as object | undefined) }
+        return [{ res: { ...res, XObject }, paint: `/Fm Do 1 0 0 1 0 100 cm ${paint}` }]
+      })
+    const unit = (p: number, n: number) => (n < 4 ? texts(p, n) : null)
+    const figure = (p: number, n: number) => (n === 1 ? `f${p}` : null)
+    it(`painted once and by ${name} of its page: the page is the original's, a figure's text alone left out`, async () => {
+      expect((await wrapPages(await document(false), [1], unit)).pages.get(1)).toMatchObject({ ok: false })
+      const made = await wrapPages(await document(false), [1], figure)
+      expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 0, figureWhy: new Map([['f1', 'shared']]) })
+    })
+    it(`painted once, another of the same text by ${name}: wrapped, and the other stays`, async () => {
+      for (const groups of [unit, figure])
+        expect((await wrapPages(await document(true), [1], groups)).pages.get(1)).toMatchObject({ ok: true, forms: 1 })
+    })
+  }
+  it('whose own /Properties name a group of ours is not written, and costs no other page', async () => {
+    const named = (key: string) =>
+      documentOf((make) => [
+        painted(make(FORM, BODY, { Properties: { [key]: make({ Type: 'Span' }) } })),
+        painted(make(FORM, BODY)),
+      ])
+    const unit = await wrapPages(await named('axtu1a'), [1, 2], texts)
+    expect(unit.pages.get(1)).toMatchObject({ ok: false })
+    expect(unit.pages.get(2)).toMatchObject({ ok: true, forms: 1 })
+    const figures = (p: number, n: number) => (n === 1 ? `f${p}` : null)
+    const figure = await wrapPages(await named('axtf1'), [1, 2], figures)
+    expect(figure.pages.get(1)).toMatchObject({ ok: true, forms: 0, figureWhy: new Map([['f1', 'shared']]) })
+    expect(figure.pages.get(2)).toMatchObject({ ok: true, forms: 1 })
+    const near = await wrapPages(await named('axtfoo'), [1, 2], texts)
+    for (const p of [1, 2]) expect(near.pages.get(p)).toMatchObject({ ok: true, forms: 1 })
+  })
   it("a form all of one unit's ink is hidden whole at its place, one two pages paint too", async () => {
     const bytes = await documentOf((make) => [make(FORM, FIGURE)].flatMap((form) => [painted(form), painted(form)]))
     const made = await wrapPages(bytes, [1], (p) => `u${p}`)
