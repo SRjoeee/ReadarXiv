@@ -563,6 +563,9 @@ function draw(
   const [x0, y0, x1, y1] = vp.viewBox as Box
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
+  // (its box the frame too, not the page's, floored: the formulas drawn anew lie in it by shares of the frame)
+  el.style.width = 'var(--axt-frame-w)'
+  el.style.height = 'var(--axt-frame-h)'
   const layersOf = ({ members, covers }: Layer) =>
     members.length ? [[underOf(covers, vp), svgOf({ ...l.page, members }, vp, d.served.faces, d.lang())] as const] : []
   const now = layersOf(l.now)

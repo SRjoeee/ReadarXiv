@@ -373,6 +373,8 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([el.className, el.style.zIndex]).toEqual(['axt-over', '1'])
     expect(SHEET).toMatch(/\.axt-over \{[^}]*position: absolute/)
     expect(el.style.getPropertyValue('--axt-frame-w')).toBe('calc(var(--total-scale-factor) * 612px)')
+    // (its box that frame, which PDF.js floors the page's by: what lies in it by its shares lies where its text does)
+    expect([el.style.width, el.style.height]).toEqual(['var(--axt-frame-w)', 'var(--axt-frame-h)'])
   })
 
   /** the first page's glance, and where its cover stands down the page at `x` and across it at `y` (each a stretch, in
