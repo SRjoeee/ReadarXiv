@@ -611,11 +611,11 @@ export function readMember(i: ReadInput): ReadOut {
     ...(i.inked?.size ? { inked: i.inked } : {}),
   })
   const res = el.resolutions
-  // (what the member moves as a crop, its label and its elements so drawn: one the part states white, the reader darkens into the
-  // page and loses, so the member is the original's, `unproven`, as one of an element with no ink. The label by its statement
-  // alone, whether or not its laying would move it: docs/PDF-READER.md §18.133)
-  const moved = [...res].flatMap(([k, r]) => (r.mode === 'crop' ? [els.get(String(pieces[k]?.k))?.style] : []))
-  const white = [m.label?.style, ...moved].some((st) => st?.fill === 0xffffff)
+  // (what the member moves as a crop, its label, its trail and end mark, and its elements so drawn: one the part states white, the
+  // reader darkens into the page and loses, so the member is the original's, `unproven`, as one of an element with no ink. The
+  // label by its statement alone, whether or not its laying would move it: docs/PDF-READER.md §18.133)
+  const moved = [...res].flatMap(([k, r]) => (r.mode === 'crop' ? [els.get(String(pieces[k]?.k))] : []))
+  const white = [m.label, els.get('~'), els.get('~$'), ...moved].some((x) => x?.style?.fill === 0xffffff)
   // U.breaks: TeX's forced breaks and the paragraphs it opened, paired with the row in its order; the kept lines in runs, each
   // kept resolution's region
   const kept = new Map<number, string[]>()

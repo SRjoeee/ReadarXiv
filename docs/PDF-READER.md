@@ -13448,8 +13448,8 @@ under it and nothing else: a white formula on a coloured title bar, once its mem
 and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
 disc without its tick (2611.33915v1 p5).
 
-- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number or an element drawn as its crop, is
-  stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
+- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number, an element drawn as its crop, or the ink
+  glued after its last glyph (its trail and its end mark, ids `~` and `~$`), is stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
   element whose ink the part does not find: its state is `unproven`, nothing of its own is switched off and nothing is drawn. It
   stays English with its formulas ("missing acceptable, wrong never").
 - **What states the colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. No pixel
@@ -13472,8 +13472,8 @@ disc without its tick (2611.33915v1 p5).
   after their own, where nothing of theirs stands or is drawn, say `unproven` where they said `none`.
 - **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
   it stands.
-- **Known limits.** Not judged: the ink glued after a member's last glyph (its trail and its end mark, ids `~` and `~$`) and the
-  number of a name babel wrote, which `readMember` does not read; white ones are lost as before, and the 574 papers have none.
+- **Known limits.** Not judged: the number of a name babel wrote, which `readMember` does not read; a white one is lost as
+  before, and the 574 papers have none.
   The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of which white is the
   lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or lost as before;
   among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was

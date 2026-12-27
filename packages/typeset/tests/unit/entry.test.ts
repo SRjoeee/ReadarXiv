@@ -2427,6 +2427,33 @@ describe('a number or an element drawn as its crop, stated white, which the read
     for (const m of [formula(0), formula(0xfefefe), formula(0xffffff, { kind: 'cite', text: '[1]' })])
       expect(lay(m)).toMatchObject({ state: 'laid', off: 3 })
   })
+  it('keeps the member of a white mark after its last glyph whole, its trail or its end mark', () => {
+    for (const [id, end] of [
+      ['~', {}],
+      ['~$', { end: 1 }],
+    ] as const)
+      for (const [fill, state] of [
+        [0, 'laid'],
+        [0xffffff, 'unproven'],
+      ] as const) {
+        const style = { role: 'serif', size: 10, fill } as const
+        const mark: Partial<El> = {
+          kind: 'other',
+          copy: '*',
+          ink: [[1, 201, 701, 206, 707, 700]],
+          trail: 1,
+          style,
+          ...end,
+        }
+        const [laid] = layPage(
+          part(member({ lines: [line(120, 200, 700)], els: [[id, mark as El]] })),
+          rowsOf([row([{ t: 'text', s: 'Ein Satz' }])], true),
+          rules,
+          metrics(),
+        ).members
+        expect([id, laid!.state]).toEqual([id, state])
+      }
+  })
   it('keeps the member of a white number whole, wherever the number would stand', () => {
     // (2608.22985v1 p2: "(a) Extract once" centred, its number carried with its translation; "(c) Match evidence to claims"
     // flush left, its number where it stands)
