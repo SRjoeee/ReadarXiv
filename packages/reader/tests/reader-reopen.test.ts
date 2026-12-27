@@ -16,6 +16,7 @@ import { DEFAULTS } from '../src/prefs.ts'
 import type { Host, Reader } from '../src/reader.ts'
 import { backoff } from '../src/session/machine.ts'
 import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
+import { pass } from './helpers/pass.ts'
 
 /** each proven source the reader made, with the options it was given and the heads' originals it was proven against; the
  *  sources (by their order) whose proof refuses at once, as a source's does whose held chunk is not the head's */
@@ -195,13 +196,6 @@ function server() {
 }
 
 let reader: Reader | null = null
-async function pass(ms = 0) {
-  await vi.advanceTimersByTimeAsync(ms)
-  for (let i = 0; i < 200; i++) {
-    await vi.advanceTimersByTimeAsync(0)
-    await new Promise<void>((r) => setImmediate(r))
-  }
-}
 /** turns passed until `ok`, bounded by 3 s of real time (an object is held to its digest off the main thread); `said` the state
  *  in the failure's message */
 async function until(ok: () => boolean, said: () => string) {
