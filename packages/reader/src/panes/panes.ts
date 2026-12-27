@@ -1241,6 +1241,8 @@ export function createPanes(o: PanesOptions): Panes {
         at: 0,
         h: lineHeight,
         k: viewer.currentScale,
+        w: c.clientWidth,
+        x: c.scrollLeft,
       }
     if (!shown(s) || !pageCount(s)) return place
     const y = scroll + lineHeight * readingLine,
@@ -1713,9 +1715,13 @@ export function createPanes(o: PanesOptions): Panes {
         return
       }
       counts.layouts++
-      const fit = openingFit()
-      zoomChosen = fit
-      fitShown(fit)
+      const c = readSide().container,
+        asWide = at?.read.w === c.clientWidth
+      // (the zoom the reader chose stands in a pane as wide, a fit reckoned anew all the same: the text's width may have come
+      // since, §6.8; the place across too, where nothing is rescaled, §3)
+      if (!asWide) zoomChosen = openingFit()
+      if (typeof zoomChosen === 'string') fitShown(zoomChosen)
+      if (asWide && at.read.k === viewer.currentScale) c.scrollLeft = at.read.x
       // (the fit chosen told where its scale is the one held: PDF.js tells no scale it already holds)
       tellScale(viewer.currentScale)
       clock.frame(() => {

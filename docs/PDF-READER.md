@@ -94,7 +94,14 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   `page-actual`, `text-width`) is the reader's state, the zoom chosen, which the menu checks, never PDF.js's. At the open, a
   resize, a display or a narrow window chosen, a fit chosen in the zoom menu, a double tap's return, a link's destination on
   either pane and the original opened again at a place kept, PDF.js's viewer is given the scale as a number (panes.ts
-  `fitScale`). **Why** (the harness, s1-columns: a letter page, then a landscape one of 792 × 612 pt): wherever the left was
+  `fitScale`). **A fit is reckoned from the pane's width, so a display that leaves the pane shown as wide (the original and the
+  translation alone, a narrow window's two) leaves the zoom the reader chose, a scale or a fit** (a step, a pinch, a double tap's,
+  a number or a fit of the menu), as it stands, chosen still, at the place read down and across: a reader who zooms into a
+  formula and shows the translation beside it reads the same spot at the same size, and a turn after it keeps the scale, or fits
+  by the fit chosen, as it does without one. The fit is reckoned anew there too: the text's width may have come since (§6.8). A
+  display whose pane is of another width (side by side and one side alone) lays the opening fit (the owner, 2026-12-27;
+  `relayout`). **Why** (the harness, s1-columns:
+  a letter page, then a landscape one of 792 × 612 pt): wherever the left was
   shown the panes had handed PDF.js the fit's name, and PDF.js's preset fits the page its viewer calls current
   (pdf_viewer.mjs `#setScale`, `_pages[_currentPageNumber - 1]`), where the right alone was fitted by the reader to the first
   page. Refitted with the landscape page in view, two panes at 1100 × 700 stood at 0.4792 (that page's fit) where the first
@@ -1028,7 +1035,7 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
   coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
   (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, the place read
-  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit
+  before the resize kept, §11.7, ended by another zoom chosen, which a display whose pane is as wide keeps, §3) is max(the page fit, min(1, (the pane − 40) / T)): the page fit
   the first page's (its page-width, bounded by the reading width in a single display: one scale for the paper, §3), 1 the
   page's natural size, 40 px PDF.js's own page-width padding (its
   SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
