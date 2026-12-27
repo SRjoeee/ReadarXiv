@@ -1035,14 +1035,17 @@ export function classesOf(
     // asks TeX about (marks.ts classOf `macro`: ownNoInk, or a paper's macro of the table's spelling): the paper's macro its
     // definition makes it, a class drawn from its ink (`umacro`, as a command no table knows), unless TeX answered that it sets
     // none (`inkless`, the marking's), where the table's class stands as before (PDF-READER §18.122)
-    const table = phClassProven(as)
+    // (a run read off the ink that holds a glyph with no reading (locate/ink-units.ts wordsOf: U+FFFD): its ink alone says what
+    // it is, so no symbol is drawn for it, and its copy text passes over that glyph)
+    const unread = src.includes('\uFFFD')
+    const table = unread ? { cls: 'other' } : phClassProven(as)
     const c =
         INKLESS_CLASSES.has(table.cls) && ownReading(p) !== undefined && classOf(p) === 'macro' && !inkless?.has(p.src)
           ? { cls: 'umacro', unknown: true as const }
           : table,
-      copy = copyOf(as) || ''
+      copy = (copyOf(as) || '').replaceAll('\uFFFD', '')
     const x: PieceClass = { cls: c.cls, ...(c.unknown ? { unknown: true } : {}), ...(copy ? { copy } : {}) }
-    if (phClass2(as).cls === 'symbol') {
+    if (!unread && phClass2(as).cls === 'symbol') {
       const own = symbolText(as)
       x.sym =
         own !== null
@@ -1064,6 +1067,8 @@ export function classesOf(
     const said = (c.cls === 'macro' || c.cls === 'umacro') && told ? (told.get(p.src) ?? told.get(src)) : undefined
     if (typeof said === 'string' && /\S/.test(said)) x.told = said
     Object.assign(x, sourceFactsOf(src, k, first, colours, statedBreak(p), statedGlue(p)))
+    // (two such runs of one source may be two signs)
+    if (unread) delete x.same
     // (a piece that sets a URL \urldef stored: the \url piece's class and copy, a text piece, a URL)
     if (shown.has(k)) {
       const u = unicodeOf(pieces[shown.get(k)!]!.src),

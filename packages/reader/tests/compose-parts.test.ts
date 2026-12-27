@@ -270,6 +270,34 @@ describe('the laid text layer (§11.11)', () => {
     const dritte = texts.find((x) => x.str === 'dritte') as { hasEOL?: boolean }
     expect(dritte.hasEOL).toBe(true)
   })
+  it('an icon no glyph of which is read (an element whose copy text is empty) writes nothing before its words; a formula beside it, the text the original holds there', () => {
+    // (2612.29408v1 p. 1: FontAwesome's mark at code 167, which PDF.js reads as "§")
+    const iconAt: [number, number, number, number, number, number] = [1, 50, 698, 58, 708, 700]
+    const sumAt: [number, number, number, number, number, number] = [1, 150, 698, 170, 708, 700]
+    const line: Laid['lines'] = [
+      [
+        700,
+        50,
+        300,
+        [
+          { s: '', x: 50, src: iconAt, k: 1, piece: '0' },
+          { s: 'Kode', x: 60, face: 'sans', size: 10 },
+          { s: '', x: 90, src: sumAt, k: 1, piece: '3' },
+        ],
+      ],
+    ]
+    const content = contentOf([OC, item('§', 50, 700, 8), item('Code', 60, 700, 30), item('a+b', 150, 700, 20), EMC])
+    const page: Page = { page: 1, wait: { rows: [], faces: [] }, links: [], members: [laid(1, line)] }
+    const m = placed(1, [[700, 50, 300]], [['3', sumAt]])
+    const read = (copy?: string) => {
+      const els = [...(m.els ?? []), ['0', { kind: 'other', ink: [iconAt], ...(copy === undefined ? {} : { copy }) }]]
+      const r = laidText(content, page, new Map([[1, { ...m, els } as Placed]]), facesStub, measure)
+      return (r.content.items as { str?: string }[]).map((x) => x.str).filter((x) => x !== undefined)
+    }
+    expect(read('')).toEqual(['Kode', 'a+b'])
+    // (an element that states no copy text, a formula's crop as any: what the original holds there)
+    expect(read()[0]).toBe('§')
+  })
   it("a run over two of its member's lines is the member's, though its middle falls between them (I8: a title in two lines)", () => {
     // (lines at 700 from 50 to 300 and at 680 from 50 to 100, boxes 698-708 and 678-688; the run's items stand on both, its
     // middle at x 175, y 690 on neither: 1706.03762v7 p. 4, 2609.26457v1, 2307.16209v1 and 2610.20030v1 p. 1)

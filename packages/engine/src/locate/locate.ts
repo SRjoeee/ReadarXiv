@@ -23,6 +23,7 @@
 import type { Mapping } from '../align/align.ts'
 import type { Doc } from '../doc.ts'
 import type { Instrument } from '../instrument.ts'
+import { abstractTitles } from './abstract-titles.ts'
 import { END, TRAIL } from './facts.ts'
 import { factsOf } from './facts-pass.ts'
 import { keepArtefacts } from './artefacts.ts'
@@ -188,6 +189,7 @@ export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions 
   claimTrails(w, claims) // 2
   keepArtefacts(w, claims) // 3
   unitsMadeOnA(w, claims, o) // 4 (5, the units born on A, went with PIPELINE 135: page-units.ts)
+  abstractTitles(w) // 4b
   lineGeometry(w, claims) // 6: reads an ownership still open
   groupBoxes(w, claims) // 6b: a group's fill and frame, claimed with its member's text
   sentenceStarts(w) // 7

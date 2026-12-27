@@ -257,7 +257,8 @@ function frameElements(w: Work, mem: Member, p: number, ux: number, uy: number, 
     // macro: geometry.ts's TEXT_CLASSES), drawn here as its crop: its copy text its glyphs' as a level element's text is read
     // (facts.ts textOf), what selecting and copying the crop gives, never the source's reading of the command ("?", "[·]"))
     const cls = classOf.get(id)?.cls
-    if (shown.length && cls !== undefined && TEXT_CLASSES.has(cls)) el.copy = textOf(shown.map(({ g }) => g))
+    if (shown.length && cls !== undefined && TEXT_CLASSES.has(cls) && !shown.some(({ t }) => t.nu))
+      el.copy = textOf(shown.map(({ g }) => g))
     // (a symbol, drawn as its reading's character, only where its turned ink is that symbol so drawn: no letter or digit among
     // its glyphs, each on its line's baseline, or over it where its reading raises it; else drawn as its ink, a formula's, as
     // geometry.ts reads a level element: Member.asInk)
@@ -282,6 +283,7 @@ function frameElements(w: Work, mem: Member, p: number, ux: number, uy: number, 
       if (emptyPiece.has(key)) el.text = ''
       else if (outsidePiece.has(key)) el.keep = 1
     } else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(key)) el.keep = 1
+    else if (!ink.length && stated === 'symbol' && emptyPiece.has(key)) el.text = ''
     mem.elements.push([id, el])
   }
 }

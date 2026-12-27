@@ -212,8 +212,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   (2026-11-12) every inline formula of a translated paragraph was a blank gap, the display equations, the canvas's own, still
   there. Lightened, a crop's ink comes out as the canvas's own does (`#c00000`: rgb(255 163 163) both) and its paper lies on
   its equal, no box; only a channel the filter takes under the ground's 29 is lifted to it (`#00ffff`: rgb(0 113 113) on the
-  canvas, rgb(29 113 113) in a crop, luma 89 and 95). The highlight's bands keep their colours, screened over the dark page
-  as they are multiplied over a white one. Off, the pages stay white in the dark chrome.
+  canvas, rgb(29 113 113) in a crop, luma 89 and 95). White ink neither blend carries: its member is not laid (§18.133). The
+  highlight's bands keep their colours, screened over the dark page as they are multiplied over a white one. Off, the pages
+  stay white in the dark chrome.
 - **Where the marks are read** (the website's v2 page on staging, 2026-11-12: the translation drawn black on the dimmed
   page): the appearance is the page's, written by the chrome on `<html>` (`data-theme`, `data-axt-dim`:
   chrome/appearance.ts); the reader's root, the element that carries `.axt-reader`, is the element a host gives `openReader`
@@ -4284,7 +4285,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'144'`: a call of soul's highlight, underline or strike whose argument soul sets
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a figure two pages paint, one form, is no page's figure units, and the
+figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
 read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
@@ -4765,6 +4767,16 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
+  Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
+  pages lead to (§19.12): such a figure's text is no unit there, and the figure units after it are numbered on without it. In
+  four papers the numbers hold other text: 2608.27577v1 (454 units → 447), 2509.03767v1 (754 → 752), 2608.01260v2 (779 → 769),
+  2509.05289v3 (429 → 425), 394 of the numbers a text to translate before and after, and another: 2608.01260v2's 754 was
+  "R@10 drop (%)" and is "Worst-seed". Under 144 a translation stored for the one would have been given to the other. The
+  recorded cut held no figure two pages paint, so the move passed it unseen; it holds one now (`unit-cut.test.ts`, `shared`).
+  The rebuilt engine's prepare reads no `PIPELINE_VERSION`: its compiles, its stored prepares and its translations are found by
+  the names they had.
 - 144: lanes fb10-soul, fb10-asks and fb10-tail (on rebuild/v2 at e8f431a95, integrated as rebuild/fb10-round), no field added
   (FORMAT 1: a group's `box` and `rules` were there); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
   otherwise); LAYOUT 53 stays by the lead's ruling, as at 139 (today's layout maker reads the source reader's cut, which moves in
@@ -13290,6 +13302,201 @@ lab's 1,818 pairs unless said:
 A name on a line of its own ("Preface.", "Glossary:"), a right-aligned one, and folding a run-in name into its member's
 label in the engine are not this section's.
 
+### 18.131 A figure's sentence in several colours is one text, and an abstract's title is its name (the coordinator's ruling of 2026-12-27)
+
+**The sentence.** The figure reading cuts a line where its colour or face changes, and drops a piece with no word in it. The
+line reading (`locate/figure-lines.ts`) gathered the pieces again, saw a line of words alone, and threw what it saw away: each
+piece was sent alone, in its own place. 2612.05429v3 p1's strip, "130B+ MoE parameters; ② Real-time 1080p on consumer GPUs;
+③ …", was seven texts, its circled numbers and "1080p" none's; its translations were drawn over each other and over them.
+
+A line of words alone in several runs is one text (`phraseOf`) on one condition (`whole`): the file draws its runs one after
+another, and nothing of it stays behind.
+
+One after another is read three ways. From the left, each run is the next the file draws: a row whose right half is drawn first
+keeps its pieces, whose styles would else change places. Each run begins where the text before it ends (`CROWD_PAD`), the space
+glyphs the file types between them counted: over the 71 texts joined by hand the joints lie from -0.063 to 0.028 em, and the next
+candidate's stand at 0.099, so two labels an eighth of an em apart are two. A gap no space fills parts two texts: a table's two
+heads ("Filters", "Size": 1804.02767v1 p2), a value set to its box's edge ("+8.25 pp": 2611.03178v1 p3), two labels under two
+icons (2608.05615v2 p4); a file that types no spaces at all keeps its pieces as they were. And no line of the page starts, within
+`COLUMN_REACH` over or under, where a run after the first does: such a run heads a column, and two TikZ nodes may touch.
+
+Nothing stays behind: nothing keeps the text the original's (a label of several texts must not go English whole for having been
+joined); each of its glyphs stands on the line's baseline, or is held by a decoration with it (a script goes with its base:
+2608.03319v1 p8); and a translation moves its words along the line, so what lies under them must be the same wherever they come to
+stand. In the line's rectangle, from its first ink to its last over the band a translation is drawn in, its descenders with it, the
+page has no box and no glyph of no line but what the text's own elements carry, and what holds the whole rectangle, over and under
+it and at both its ends: a ground, a frame. A rule under a line or through it, an arrow, a dot, a ground or a leader of one word
+keeps the line in its pieces (2608.05615v2 p1, 2312.15136v1 p6).
+
+Nor does a glyph its font vouches for no reading of (`nu`, §18.132) come into one: a run that holds one is no text of ours, and
+a joined line had taken it back from between its runs, a µ of a Type 3 face sent as the "m" its code spells, so that "µs" was
+drawn "ms" (9999.40010v1, drawn by hand by the final review; no paper of the 381 shows it). Such a line keeps its pieces:
+2608.18836v2 p36's "pair over grid 𝒬 (Eq. S4)", whose script letter has no reading, is two texts and its letter's ink, as before.
+
+A box is its extent, whatever its path does inside it. The paths known to hold a line (`fig.holds`) were tried in its place: they
+are read off the path itself, and they leave 7 of 67 texts, since a figure's own background, and the stroke beside the fill of one
+frame, hold no line alone. So the extent answers, and it is wrong where a shape's extent holds a line its paint does not: a plate
+in the shape of an L, a bent connector whose ends stand over and under the line, a picture or a gradient of two tones, a mitred
+tip that stands out of its stroke's extent. Nor is a mark that stands just under the band seen. Each was drawn by hand, by an
+independent review; in a paper none has been met.
+
+A piece of no word goes with the sentence as an element, its circle with it, or as its word's text where it touches one (a stop in
+another colour). Where the condition does not hold, the pieces are what they were.
+
+Where the line stands moves with it too. A run read its anchor against the ink beside it, and beside a joined line's first run that
+ink is the next one: 2612.05429v3 p8's title, centred in its bar, would be set from its start. The line is centred where the
+path that holds its runs alone has it in its middle; set from its start where its first run is, to its end where its last run is;
+else on its middle. Its free room is its first run's before it and its last run's after it, by their places and not by the order
+they were drawn in.
+
+A box's centred rows of one face in several colours are one label on the same condition, a box of the page holding every row or
+meeting none, where the text goes on at every break (`goesOn`: a hyphen, or a row that opens in lower case) and a row changes its
+colour inside it: a word of a sentence set in its own. "Best score" over "Success rate" is two labels, though the first is in two
+colours, and so is "precision" over "recall", each row of one; a label broken over two lines in two colours stays two with them.
+
+Measured over 381 papers against the build before: 63 texts joined, in 19 papers on 27 pages, none newly kept the original's, and
+every changed one looked at on its page. Seven sentences stay in their pieces for the condition's sake: a gridline's box over one
+(2608.24677v1 p5), a dashed line's end in one (2608.06701v1 p10), bars' tops among one's descenders (2610.35877v1 p15), a table's
+rule at one's top (2608.18011v1 p13), the edge of a panel's frame behind the box of two titles that stand astride it (2608.18685v1
+p4), and one whose second run starts under a word two lines up (2608.21615v1 p6). A column whose figures stand off its head's
+start, or centred under it, is not seen. `packages/engine/tests/figure-rows.test.ts` holds the rows found, cut out of their pages,
+and hand-made ones of an independent review.
+
+**The abstract's title.** LaTeX's classes set it by `\abstractname`, and TeX's marks name it. A class that writes the word
+itself, or sets it in a box, names nothing: "Abstract" was then a unit of its own, sent alone and answered with the adjective.
+The page tells it (`locate/abstract-titles.ts`, phase 4b): for each abstract's text, the one text right before it, on its first
+line or nearest over it, whose whole text is the word, with a stop or a colon or without, is its name, drawn in the target's
+word (`names`), its mark kept, and on the abstract's own line its lead (§18.130). Only a text the source does not
+state is read so: a paragraph, a list's item or the first word of an abstract is what the source says it is, though it be the one
+word over an abstract ("Classes of paintings: Concrete, Abstract"), and so a title the author sets by hand in the body stays the
+paragraph it is. None is read in a drawing the paper includes, and each abstract is asked for itself, so a paper of two has two.
+Of 38 titles the marks missed in 363 papers, 32 are named so, none that is no title, and none of the 256 the marks name is lost;
+the other six stand before no text TeX told an abstract's. The marks' table
+of commands stays: this reads what it does not tell. The other names (References, Contents) are not read so.
+
+**What it moves.** Both are read after TeX, outside the files the stored instrument is keyed by (`compiled.ts`, `plan.ts` and
+what they reach): no paper compiles again. The prepare's objects move, as with any change of the build; a row whose unit is
+unchanged is found again, and the joined texts are asked once. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
+### 18.132 The ink TeX painted for a piece, and a character no font bears out (the coordinator's ruling of 2026-12-27)
+
+**A word filled by a shading.** 2612.29408v1 writes its product's name in a gradient: the word's glyphs shown as a clip
+(`7 Tr`), a shading painted through them. The ink reader read glyphs no one sees and a ground of no one's, so the name had no
+ink, and the ten paragraphs that hold it stayed English, the abstract among them. A shading is now stated by what the file
+says it is painted into (`ink.ts` `glyphClip`): where the clip in force is made of glyphs shown since the last point of the
+compile's, its box is theirs and it is a box of its own kind (`GLYPH_FILL`, less its place among the page's shadings). A
+shading painted into no glyph is a ground, and what it is for the file does not say: it is no piece's ink, no evidence that a
+piece set any, and it stays where it is. An independent review laid grounds under, beside and round such a word nine ways
+(`packages/engine/tests/piece-paint.test.ts`): judged by where a shading stands, a ground the word shares with its neighbours moved away with
+it.
+
+A piece's marks bracket a glyph not set level in the same way, turned or mirrored, and one test says what they may bracket
+(`doc.ts` `isPieceInk`: a path, an image, a glyph not set level, glyphs filled). 2608.17790v1 writes a Koszul dual with a "!"
+turned over: the sign stood where arXiv set it, over other words, or was cut off; it moves with its formula now. PDF.js places such a
+glyph as a box, its face's band. The reading states by that box what the box does not say (`ink.ts` `OffLevel`): the glyph's show and
+place, by which the wrap hides it, and its own ink. 2509.02485v2's reversed arrows, a `\reflectbox` over a letter, were
+drawn with their letters and left on the page as well. The ink of a glyph not level, and of a word a shading fills, is as tall as the
+glyphs' own outlines, as a level glyph's is (`doc.ts` `inkBoxOf`, `ink.ts` `glyphClip`): a crop as tall as the band held the feet of
+the letters of the line above. The wrap hides a shading by its own count (`WrapPlan.shadings`), so a page's ground, clipped by
+nothing and given no box, moves no image's number, and it reads text shown in a mode that paints none as no one's ink in a form.
+
+What stands between two marks is not all set where they stand: a macro may paint into the margin or the page's head and set a sign in
+its words. An element of glyphs has long been asked whether a box brings other ink into its picture (§19.9); one of boxes alone is
+not, a known limit: a turned word painted in the margin from inside a paragraph, beside a turned sign among its words, is cut into the
+sign's crop and carried into the text. None of the 532 papers sets one. Asking each such box alone was written and taken back the
+same day: a drawing of two parts, one far from its place, was owned in part, and the wrap refused its page whole.
+
+**A sign in the ink before it.** TeX lets no mark stand between a macro and the sign after it; the instrument states such a
+sign's piece `empty`, its ink the macro's. A piece of an inked class so stated drew nothing, a symbol was drawn from its
+source: "∼∼" at 24 places of 2509.03767v1, "↑↑" at 2 of 2608.03272v1, a stray "*" for 2608.04948v1's `\nocite{*}`. It draws nothing now.
+Two signs that stand side by side in the source are two pieces with ink, and are drawn as before: the characters are never compared.
+
+**A character its font does not bear out.** The reading asked whether the character stood anywhere in its font's map, so a "§" at one
+code vouched for the mark of a code host at another, and 2612.29408v1's first page printed "€" and "§" for two icons.
+`read.ts` `noReadingOf` asks the glyph's own code, and it alone, one question: does the font bear the character out? It does where
+its entry for the code is the character, the whole of it in its order, or where the code's name is. It does not where the entry or
+the name says something else (`github`, `lessorsimilar`), where a glyph's number was read as a character (`g36`, a composite font with no
+map), where no Unicode stands for it, and where the font says nothing of the code: no entry, and no name or one that is a
+producer's own number (`s46`, dvips's `a33`). The character is then the code itself, proven by nothing: 2608.09169v1's sixth page
+sets "[μb/sr]" with a μ named `s109`, read "m", and a translation would have printed a unit a thousand times over.
+
+One thing in the file vouches for a code so named: a descriptor of the font's own that flags it not symbolic, which makes its
+codes the standard Latin ones (ISO 32000-1 table 123). matplotlib's Times and Arial say so, their names the glyphs' places in the
+typeface (`uni00000037` a T at 84): kept out, 101 labels of 6 papers' figures would have stayed English ("Training Episodes"), and with
+it 4 do, all of 2608.09169v1, whose fonts say nothing of themselves. The 1,109 glyphs so read, in 5 papers, were held against
+Times New Roman, Arial and Comic Sans themselves: each has the width and the outline of its code's character. No font of the 532
+papers has such names, that flag and a map besides, so no map proves the rule; of the 8,269 codes with no name that such
+fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
+codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
+the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
+for one flagged Latin; none of the 532 papers has one. A name that is a glyph's
+number as PDF.js reads numbers (`g109`, `c109`: `remove.ts` `CODE_NAME`) is vouched for by no flag: the character may be the name's.
+
+A glyph so marked (`nu`) is taken for no character anywhere:
+
+- in the text's flow it stays the ink the page set, U+FFFD its character in an ink unit's source;
+- a figure's text that holds one stays the original's whole (`figure-text.ts`);
+- the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
+  which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
+  whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
+  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before. Known limit:
+  an icon and a letter of one Type 3 font that PDF.js reads as one text item are dropped together, so that the letter is not copied or
+  found there; the page's picture is as printed. A made page alone does so.
+
+The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
+verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
+figures by it and reads no verdict.
+
+PDF.js gives two shows of one string one list of glyphs, and the reading wrote its codes into the list twice: a word shown
+again was then read of its own notes. It is told once now.
+
+**A reference in two colours.** `\cref{t,s}` with coloured links is runs of two colours, the spaces round "and" the links'.
+The rename (`breaker/tokens.ts` `renameRuns`) asked ` and ` whole of one run and gave the reference up. The spaces both words
+have at their ends stay where they stand, each its own run's.
+
+**What it moves.** Nothing here is read before TeX: the files the stored instrument is keyed by are the same byte for byte, and no paper
+compiles again. The box's build moves, so every stored prepare is made again at its paper's next open; the units keep their identities, and the
+translator is asked only for those whose text changed. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
+### 18.133 A member whose crop is of white ink stays the original's whole (the coordinator's ruling of 2026-12-27)
+
+A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
+dimmed page's mirror in §4.3). Darken keeps the darker of the two at every pixel, so it carries an ink darker than what lies
+under it and nothing else: a white formula on a coloured title bar, once its member was laid, was erased from where TeX set it
+and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
+disc without its tick (2611.33915v1 p5).
+
+- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number, an element drawn as its crop, or the ink
+  glued after its last glyph (its trail and its end mark, ids `~` and `~$`), is stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
+  element whose ink the part does not find: its state is `unproven`, nothing of its own is switched off and nothing is drawn. It
+  stays English with its formulas ("missing acceptable, wrong never").
+- **What states the colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. No pixel
+  is read, and no shade near white is bounded. A part that states no colour is laid as before, and so is a white element whose
+  piece is drawn as text or is in no row.
+- **Why as the member is read, before any line is laid**: the member before it on its row must know. A member refused after its
+  layout had already lent out its place: a heading on its row, laid to 200.61 pt, crossed the original text it had come back to
+  from 105 pt (a made part), and so did 21 of 52 pairs taken from 23 papers' real rows with their formulas stated white for the
+  test; read first, none does. No paper of the 574 had such a pair. Whether an element is a crop or text is settled there too:
+  of the 335,091 settled as crops in the members laid (the 574 papers, names and references open), every one is drawn as one.
+- **A number is judged by its statement, not by whether it would move**, on purpose: only the layout knows that a flush-left
+  member's number stays where TeX set it, so such a member stays English although its number was in no danger. Of three titles
+  side by side with white numbers (2608.22985v1 p2) two are centred and lost theirs, the third is flush left; all three stay
+  English.
+- **Never half a member.** The refusal is the member's, on every page it stands on: its text, its elements and its number stay
+  together. A cell across columns leaves its group of cells the original's, as for any other reason.
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 17 members of 5 papers on 9 pages, all
+  `figure` text, go from laid to the original's, 17 crops with them (one title loses two, the flush-left one none); every other
+  member's lines, and every other crop's place, clip and order (229,315), are the same. Seven records of these members on the page
+  after their own, where nothing of theirs stands or is drawn, say `unproven` where they said `none`.
+- **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
+  it stands.
+- **Known limits.** Not judged: the number of a name babel wrote, which `readMember` does not read; a white one is lost as
+  before, and the 574 papers have none.
+  The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of which white is the
+  lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or lost as before;
+  among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
+  weighed the same day and left (77 lines for 17 places).
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -16278,9 +16485,9 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, has no resources of its own, holds a unit's ink, or was written again by an
-  earlier page (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its
-  figures, so a figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
+  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
+  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
   x, y, ux, uy, length, ascent, descent, anchor, form, set, before, after), stats (units, drawn, each why, letters, forms,
@@ -16362,9 +16569,17 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   settings: a figure's text is shown translated, and a label that does not fit stays the original's). The extension's reader passes
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
-  page's figure text shares, as `classes.figures`. A form one page wrote again and another paints: the other
-  page's figures in it are `shared`, the original's, and its render shows the form's groups ON, since each render sets the
-  visibility of its own page's drawn groups alone (visibility.mjs).
+  page's figure text shares, as `classes.figures`.
+- **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
+  `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
+  a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
+  translation stands for it. Which objects two pages lead to is read before the first page is wrapped (`packages/engine/src/wrap.ts`
+  `onTwoPages`): every object the resources and the annotations' appearances of every page name, at any depth, a page with no
+  plan too, so that a form in another form, in a pattern or in an appearance counts as one a page paints. The first page used to
+  write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
+  them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
+  now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
+  on the largest (2509.01799v2, 99,640 objects).
 - **Measured** (2026-10-25, `lab/pdf/spikes/figure-gate.mjs`, record `lab/pdf/records/figure-gate.md`): on the gate pack's 7
   bases (the pack `09208b43`, LAYOUT 21: 1810.04805v2's pgfplots axis between its points), 846 of 1,030 figure units drawn, 184
   crowded, 60 forms written again; on 23 of the 25-paper set compiled again under LAYOUT 21

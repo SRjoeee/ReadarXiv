@@ -1,5 +1,7 @@
 import * as PL from '@cantoo/pdf-lib'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { lex } from '@readarxiv/engine'
@@ -83,13 +85,15 @@ export async function markedSample({ pages = [1, 2, 3, 4], edit = null as null |
   return { bytes: new Uint8Array(await doc.save({ useObjectStreams: false })), units: first }
 }
 
+const STANDARD_FONTS = `${dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))}/standard_fonts/`
 export const DOCUMENT_OPTIONS = { verbosity: 0, useSystemFonts: false, isEvalSupported: false, fontExtraProperties: true }
 export const deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b, { level: 6 }))
 export const inflate = (b: Uint8Array, limit: number) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 }))
 
 /** a page rendered by PDF.js in Node at `scale`, groups `off(name)` hidden: its RGBA pixels */
 export async function renderPage(bytes: Uint8Array, p: number, { off = null as null | ((name: string) => boolean), scale = 2 } = {}) {
-  const task = getDocument({ ...DOCUMENT_OPTIONS, data: bytes.slice(), isImageDecoderSupported: false } as never)
+  // (a font the file does not carry is drawn from PDF.js's own, never the machine's: CI's has none, and the text was not drawn)
+  const task = getDocument({ ...DOCUMENT_OPTIONS, data: bytes.slice(), isImageDecoderSupported: false, standardFontDataUrl: STANDARD_FONTS } as never)
   const doc = await task.promise
   try {
     const page = await doc.getPage(p)

@@ -546,8 +546,9 @@ export function caseRuns(
   }
   return out.map(({ src, k, at: a, n }) => ({ s: k === 1 ? src : upper(src), k, at: a, n }))
 }
-/** a rendering's runs with the names a package generated in it in the target's */
-function renameRuns<R extends { text: string }>(
+/** a rendering's runs with the names a package generated in it in the target's, each in its own run's style; null where a name
+ *  lies over two runs */
+export function renameRuns<R extends { text: string }>(
   runs: readonly R[],
   rename: readonly [number, number, string][],
 ): R[] | null {
@@ -558,7 +559,13 @@ function renameRuns<R extends { text: string }>(
     from += r.text.length
     return s
   })
-  for (const [a, b, w] of [...rename].sort((x, y) => y[0] - x[0])) {
+  const text = runs.map((r) => r.text).join('')
+  for (const [from0, to0, word] of [...rename].sort((x, y) => y[0] - x[0])) {
+    // (the spaces both words have at either end stay where they stand, each its own run's: a conjunction's. 2612.29408v1's
+    // `Tab. 1 and Sec. 6.1`, its links coloured and its "and" not, a space the link's)
+    let [a, b, w] = [from0, to0, word]
+    while (a < b && w.startsWith(' ') && text[a] === ' ') [a, w] = [a + 1, w.slice(1)]
+    while (a < b && w.endsWith(' ') && text[b - 1] === ' ') [b, w] = [b - 1, w.slice(0, -1)]
     const i = starts.findIndex((s, j) => a >= s && b <= s + out[j]!.text.length)
     if (i < 0) return null
     const s = starts[i]!

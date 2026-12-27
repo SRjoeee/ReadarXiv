@@ -2385,6 +2385,134 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
   })
 })
 
+describe('a number or an element drawn as its crop, stated white, which the reader darkens into the page and loses: its member stays the original’s (PDF-READER §18.133)', () => {
+  // (2608.22985v1 p2, 2608.27577v1 p13 and p23, 2609.10522v1 p27 to p30, 2611.26380v3 p6, 2611.33915v1 p2 and p5: white
+  // formulas and marks in figures' dark boxes, each gone from the translation)
+  const line = (x0: number, x1: number, y: number, flags = 0): Placed['lines'][number] => [
+    1,
+    flags,
+    x0,
+    x1,
+    y,
+    y + 7,
+    y - 2,
+    72,
+    300,
+    0,
+    10,
+  ]
+  const formula = (fill: number, o: Partial<El> = {}): Partial<Placed> => ({
+    els: [
+      [
+        '0',
+        {
+          kind: 'other',
+          copy: 'x',
+          ink: [[1, 120, 698, 130, 707, 700]],
+          style: { role: 'serif', size: 10, fill },
+          ...o,
+        },
+      ],
+    ],
+  })
+  const said = row([
+    { t: 'text', s: 'Ein ' },
+    { t: 'el', id: '0' },
+    { t: 'text', s: ' Satz' },
+  ])
+  it('keeps the member whole; one of another colour, however light, or drawn as text, is laid', () => {
+    const lay = (o: Partial<Placed>) => layPage(part(member(o)), rowsOf([said], true), rules, metrics()).members[0]
+    for (const o of [{}, { kind: 'num', mark: 1, nested: 1 }] as Partial<El>[])
+      expect(lay(formula(0xffffff, o))).toMatchObject({ state: 'unproven', off: 0, lines: [] })
+    for (const m of [formula(0), formula(0xfefefe), formula(0xffffff, { kind: 'cite', text: '[1]' })])
+      expect(lay(m)).toMatchObject({ state: 'laid', off: 3 })
+  })
+  it('keeps the member of a white mark after its last glyph whole, its trail or its end mark', () => {
+    for (const [id, end] of [
+      ['~', {}],
+      ['~$', { end: 1 }],
+    ] as const)
+      for (const [fill, state] of [
+        [0, 'laid'],
+        [0xffffff, 'unproven'],
+      ] as const) {
+        const style = { role: 'serif', size: 10, fill } as const
+        const mark: Partial<El> = {
+          kind: 'other',
+          copy: '*',
+          ink: [[1, 201, 701, 206, 707, 700]],
+          trail: 1,
+          style,
+          ...end,
+        }
+        const [laid] = layPage(
+          part(member({ lines: [line(120, 200, 700)], els: [[id, mark as El]] })),
+          rowsOf([row([{ t: 'text', s: 'Ein Satz' }])], true),
+          rules,
+          metrics(),
+        ).members
+        expect([id, laid!.state]).toEqual([id, state])
+      }
+  })
+  it('keeps the member of a white number whole, wherever the number would stand', () => {
+    // (2608.22985v1 p2: "(a) Extract once" centred, its number carried with its translation; "(c) Match evidence to claims"
+    // flush left, its number where it stands)
+    const lay = (align: Placed['align'], fill: number) =>
+      layPage(
+        part(
+          member({
+            kind: 'figure',
+            align,
+            lines: [line(120, 200, 700)],
+            label: {
+              kind: 'number',
+              ink: [1, 105, 698, 115, 707, 700],
+              style: { role: 'sans', size: 10, fill },
+              name: ['a', [1, 105, 698, 115, 707, 700]],
+              line: 0,
+            },
+          }),
+        ),
+        rowsOf([row([{ t: 'text', s: 'Einmal' }])], true),
+        rules,
+        metrics(),
+      ).members[0]
+    for (const align of ['c', 'l'] as const) {
+      expect(lay(align, 0)).toMatchObject({ state: 'laid' })
+      expect(lay(align, 0xffffff)).toMatchObject({ state: 'unproven', off: 0, lines: [] })
+    }
+  })
+  it('draws the heading before it on its row clear of its original text', () => {
+    // (the heading's last line and the paragraph's first on one baseline; the paragraph kept, the row's rest is not the heading's)
+    const heading = member({
+      kind: 'heading',
+      lines: [line(72, 300, 712), line(72, 100, 700, 2)],
+      room: { below: 0, next: 300 },
+    })
+    const after = (fill: number) =>
+      member({
+        ord: 1,
+        text: 'b'.repeat(64),
+        join: [5],
+        lines: [line(105, 300, 700, 2), line(72, 300, 688)],
+        ...formula(fill),
+      })
+    const lay = (fill: number) =>
+      layPage(
+        { ...part(heading), flows: [[heading, after(fill)]] },
+        rowsOf([row([{ t: 'text', s: 'Ein Vergleich mit den Varianten' }]), { ...said, id: 'b'.repeat(64) }], true),
+        rules,
+        metrics(),
+      ).members
+    const onRow = (m: { lines: [number, number, number, Item[]][] }) => m.lines.filter((l) => l[0] === 700)
+    const [free] = lay(0)
+    expect(onRow(free!)[0]![2]).toBeGreaterThan(105)
+    const [title, kept] = lay(0xffffff)
+    expect([title!.state, kept!.state]).toEqual(['laid', 'unproven'])
+    for (const l of onRow(title!)) expect(l[2]).toBeLessThanOrEqual(105)
+  })
+})
+
 describe('a theorem-like head in the target, laid as the reader lays a page (PDF-READER §19.14: no options)', () => {
   // (today's headOf: translator's or ctex's word for the head (the rule set's heads), else the paper's own name unit's
   // translation (its row, through the part's paper.names); triage-1 S4: the reader called layPage with neither, every head
