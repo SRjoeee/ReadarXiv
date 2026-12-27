@@ -21,8 +21,8 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 146269,
-    "productModules": 778,
+    "productCode": 146407,
+    "productModules": 779,
     "contentVersions": 9,
     "budgetsUnmeasured": 274,
     "longestFunction": 1933,
@@ -603,7 +603,7 @@
     },
     "productCode": {
      "extension": 19058,
-     "pkg:engine": 47653,
+     "pkg:engine": 47791,
      "pkg:format": 1239,
      "pkg:reader": 24901,
      "pkg:text": 803,
@@ -614,7 +614,7 @@
     },
     "productModules": {
      "extension": 279,
-     "pkg:engine": 106,
+     "pkg:engine": 107,
      "pkg:format": 8,
      "pkg:reader": 106,
      "pkg:text": 8,
@@ -5212,6 +5212,24 @@
    "reason": "§18.132: what TeX painted for a piece is its ink (a word a shading fills, a glyph not set level, each with its own ink and its place for the wrap), a sign in the ink before it drawn once, a glyph's character judged by its own code in one place, a two-coloured reference renamed",
    "commit": "f38c9e6773ae33554e8322edcf09f2fbe4f3774b",
    "at": "2026-12-26T23:15:34.578Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146290,
+   "reason": "a figure's sentence in several colours joined into one text and an abstract's title the source names none for, PDF-READER §18.131",
+   "commit": "9e62ed16ffd82b522fb65d58adbbb5d5883ab3e6",
+   "at": "2026-12-27T00:49:33.831Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productModules",
+   "from": 778,
+   "to": 779,
+   "reason": "a figure's sentence in several colours joined into one text and an abstract's title the source names none for, PDF-READER §18.131",
+   "commit": "9e62ed16ffd82b522fb65d58adbbb5d5883ab3e6",
+   "at": "2026-12-27T00:49:33.831Z"
   }
  ]
 }
