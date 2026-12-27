@@ -96,8 +96,20 @@ const lay: Lay = (part) =>
     links: [],
   }) as unknown as Page
 
+/** the same lay, its line with these formulas of the page's: the box each is cut from, and where it stands now */
+const laying =
+  (...formulas: [box: number[], x: number][]): Lay =>
+  (part, rows) => {
+    const page = lay(part, rows)
+    for (const m of page.members)
+      for (const [, , , items] of (m as { lines: [number, number, number, object[]][] }).lines)
+        for (const [box, x] of formulas) items.push({ src: [1, ...box, 700], x, k: 1 })
+    return page
+  }
+
 /** a page's place on a drawing of `scale` pixels a point */
 const viewportAt = (scale: number) => ({
+  scale,
   viewBox: [0, 0, 612, 792],
   rotation: 0,
   width: 612 * scale,
@@ -123,7 +135,15 @@ const drawnPage = (pageNumber: number) => ({
   pageNumber,
   getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
   _intentStates: new Map([['0_', { displayReadyCapability: {}, operatorList: { lastChunk: true } }]]),
-  render: ({ canvas, viewport }: { canvas: HTMLCanvasElement; viewport: Viewport }) => {
+  render: ({
+    canvas,
+    viewport,
+    transform,
+  }: {
+    canvas: HTMLCanvasElement
+    viewport: Viewport
+    transform?: [number, number, number, number, number, number]
+  }) => {
     let cancel = () => {}
     const cancelled = new Promise<never>((_, no) => {
       cancel = () => {
@@ -137,6 +157,7 @@ const drawnPage = (pageNumber: number) => ({
       if (ground.wait) await new Promise<void>((f) => ground.painted.push(f))
       if (ground.fails) throw new Error('not painted')
       const cx = canvas.getContext('2d') as CanvasRenderingContext2D
+      if (transform) cx.setTransform(...transform)
       const k = viewport.width / 612
       cx.fillStyle = '#fff'
       cx.fillRect(0, 0, viewport.width, viewport.height)
@@ -223,6 +244,8 @@ function pane(pages = 3) {
       judged.push(n ?? 0)
       for (let m = 1; m <= pages; m++) if (!n || m === n) cover(m)
     },
+    showing: (n: number) => keys.get(n) ?? null,
+    turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
     refresh: () => void refreshed++,
     on: (type: string, f: (e: object) => void) => {
       const one: [string, (e: object) => void] = [type, f]
@@ -382,7 +405,7 @@ describe('a page’s glance, its slot’s cover', () => {
     read.more = [680]
     read.formula = [320, 690, 350, 712]
     const { el, down, across } = await covered()
-    expect([...(el?.children ?? [])].map((x) => x.tagName.toLowerCase())).toEqual(['canvas', 'svg', 'canvas'])
+    expect([...(el?.children ?? [])].map((x) => x.tagName.toLowerCase())).toEqual(['canvas', 'svg'])
     expect(el?.querySelectorAll('svg path')).toHaveLength(0)
     // (72..300 across; its ink from 706.9 down to the next line's foot, at 677.8, the leading between the two with it)
     expect(down(100)).toEqual([near(792 - 706.9 - 1.5, 792 - 677.8 + 1.5)])
@@ -496,14 +519,14 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(el.textContent).toBe('textesuite')
       // (its cover under every translation, as the first's)
       const at = [...el.children].map((x) => x.tagName.toLowerCase())
-      expect(at).toEqual(['canvas', 'canvas', 'svg', 'canvas', 'svg', 'canvas'])
+      expect(at).toEqual(['canvas', 'canvas', 'svg', 'svg'])
       expect(sees.at(el.children[0] as HTMLCanvasElement, 200, 780)).toEqual(WHITE)
-      expect([fades.length - was, steps.at(-1)]).toEqual([3, 'p1.ground'])
+      expect([fades.length - was, steps.at(-1)]).toEqual([2, 'p1.ground'])
       p.gone(1)
       p.show(1, 'left')
       ground.painted[1]?.()
       await settled()
-      expect([p.over(1)[0]?.textContent, fades.length - was]).toEqual(['textesuite', 3])
+      expect([p.over(1)[0]?.textContent, fades.length - was]).toEqual(['textesuite', 2])
     })
 
     it.each(['the page', 'a canvas of it'])(
@@ -523,7 +546,7 @@ describe('a page’s glance, its slot’s cover', () => {
         await settled()
         expect([el.textContent, el.children.length, cover(el, 100, 90), cover(el, 100, 390)]).toEqual([
           'texte',
-          3,
+          2,
           WHITE,
           NONE,
         ])
@@ -539,17 +562,17 @@ describe('a page’s glance, its slot’s cover', () => {
       const drawn = () => p.over(1).flatMap((el) => [el, ...el.querySelectorAll('canvas')].map((x) => new WeakRef(x)))
       const { steps } = await shown({}, p)
       const had = drawn()
-      expect([had.length, fades.length]).toEqual([3, 1])
+      expect([had.length, fades.length]).toEqual([2, 1])
       p.gone(1)
       // (what the stand-ins of this file hold of what they were called on)
       vi.clearAllMocks()
       Object.assign(ground, { painted: [], begun: [], on: [] })
       await settled()
       gc()
-      expect(had.map((x) => x.deref())).toEqual([undefined, undefined, undefined])
+      expect(had.map((x) => x.deref())).toEqual([undefined, undefined])
       p.show(1, 'left')
       await settled()
-      expect([p.over(1)[0]?.textContent, drawn().length, fades.length]).toEqual(['textesuite', 3, 1])
+      expect([p.over(1)[0]?.textContent, drawn().length, fades.length]).toEqual(['textesuite', 2, 1])
       expect(steps.filter((x) => x.includes('ask') || x.includes('laid'))).toHaveLength(2)
     })
 
@@ -673,19 +696,12 @@ describe('a page’s glance, its slot’s cover', () => {
   })
 
   it.each(['covers', 'formulas'])(
-    'leaves arXiv’s page where the device gives no canvas for its %s, and says so: nothing of it fails in the stack’s task, no page is painted for it; drawn at the next asking that has them',
+    'leaves arXiv’s page where the device gives no canvas for its %s, and says so: nothing of it fails in the stack’s task; drawn as the page comes back to where it has them',
     async (what) => {
       const p = pane()
       const steps: string[] = []
-      // (a line with a formula of the page's)
-      const cut: Lay = (part, rows) => {
-        const page = lay(part, rows)
-        for (const m of page.members)
-          for (const [, , , items] of (m as { lines: [number, number, number, object[]][] }).lines)
-            items.push({ src: [1, 310, 690, 340, 710, 700], x: 310, k: 1 })
-        return page
-      }
-      glance(deps(p, { lay: Promise.resolve(cut), note: (x) => steps.push(x) }))
+      const lays = Promise.resolve(laying([[310, 690, 340, 710], 310]))
+      glance(deps(p, { lay: lays, note: (x) => steps.push(x) }))
       const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
       const real = context.getMockImplementation() as () => unknown
       context.mockImplementation(function (this: HTMLCanvasElement) {
@@ -693,25 +709,111 @@ describe('a page’s glance, its slot’s cover', () => {
       } as never)
       p.show(1, 'left')
       await settled()
-      expect([p.over(1).length, steps.at(-1), fades.length, ground.begun]).toEqual([0, 'p1.draw.failed', 0, []])
+      expect([p.over(1).length, steps.includes('p1.draw.failed')]).toEqual([0, true])
       context.mockImplementation(real as never)
-      p.stack.covers(1)
-      expect([p.over(1)[0]?.textContent, fades.length]).toEqual(['texte', 1])
+      p.gone(1)
+      p.show(1, 'left')
+      await settled()
+      expect(p.over(1)[0]?.textContent).toBe('texte')
     },
   )
 
-  it('cuts its formulas onto the canvas the final page’s are cut onto: the sheet’s blend and its dimmed pages’, none of its own', async () => {
-    const p = pane()
-    glance(deps(p))
-    p.show(1, 'left')
-    await settled()
-    const cut = crops(p.over(1)[0])
-    expect(cut.className).toBe('axt-crops')
-    expect(cut.getAttribute('style')).toBeNull()
-    // (and the sheet's rules for it, light and dimmed: styles.ts)
-    expect(SHEET).toMatch(/\.axt-over > canvas\.axt-crops \{[^}]*mix-blend-mode: darken/)
-    expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ filter: invert/)
-    expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ mix-blend-mode: lighten/)
+  describe('its formulas', () => {
+    const [RED, BLUE, GREEN] = [
+      [255, 0, 0, 255],
+      [0, 0, 255, 255],
+      [0, 128, 0, 255],
+    ]
+    const [A, B] = [
+      [100, 690, 130, 710],
+      [200, 690, 240, 710],
+    ]
+    /** arXiv's page drawn at `k` pixels a point, a band of colour where each formula stands */
+    const drawnAt = (k: number, a = 'red', b = 'blue', canvas = document.createElement('canvas')) => {
+      canvas.width = 612 * k
+      canvas.height = 792 * k
+      const cx = canvas.getContext('2d') as CanvasRenderingContext2D
+      cx.fillStyle = 'white'
+      cx.fillRect(0, 0, 612 * k, 792 * k)
+      for (const [[x0, , x1], is] of [
+        [A, a],
+        [B, b],
+      ] as [number[], string][]) {
+        cx.fillStyle = is
+        cx.fillRect((x0 as number) * k, 82 * k, ((x1 as number) - (x0 as number)) * k, 20 * k)
+      }
+      return canvas
+    }
+    /** page 1's glance, its two formulas in the other order than arXiv's: B at 80, A at 300 */
+    const moved = async () => {
+      const p = pane()
+      const lays = Promise.resolve(laying([B, 80], [A, 300]))
+      glance(deps(p, { lay: lays }))
+      p.show(1, 'left')
+      drawnAt(1, 'red', 'blue', p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement)
+      await settled()
+      return { p, el: p.over(1)[0] as HTMLElement }
+    }
+
+    it('are arXiv’s own pixels, each where the translation says it, whatever their order there', async () => {
+      const { el } = await moved()
+      const is = (x: number) => sees.at(crops(el), x, 92)
+      expect([is(100), is(315)]).toEqual([BLUE, RED])
+      // (nothing where they stood, and nothing of the page beside them)
+      expect([is(135)[3], is(220)[3], is(340)[3]]).toEqual([0, 0, 0])
+    })
+
+    it('lie on the page as the final page’s do, light and dimmed: the sheet’s one rule for both', async () => {
+      const cut = crops((await moved()).el)
+      expect([cut.className, cut.style.mixBlendMode]).toEqual(['axt-crops', ''])
+      expect(SHEET).toMatch(/\.axt-over > canvas\.axt-crops \{[^}]*mix-blend-mode: darken/)
+      expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ filter: invert/)
+      expect(SHEET).toMatch(/\[data-axt-dim\][^{]*\.axt-over > canvas\.axt-crops[^{]*\{ mix-blend-mode: lighten/)
+    })
+
+    it('are as sharp as arXiv’s page beside them after a zoom: cut again once that is drawn, the ones before standing until then', async () => {
+      const { p, el } = await moved()
+      p.stack.viewport = () => viewportAt(2) as never
+      const seen = [0, 0, 612, 792] as const
+      p.tell('area', { n: 1, seen, pixels: null })
+      await settled()
+      expect(crops(el).width).toBe(612)
+      p.tell('area', { n: 1, seen, pixels: drawnAt(2) })
+      await settled()
+      expect(el.querySelectorAll('svg ~ canvas')).toHaveLength(1)
+      expect([crops(el).width, sees.at(crops(el), 200, 184), sees.at(crops(el), 630, 184)]).toEqual([1224, BLUE, RED])
+    })
+
+    it('are drawn at the screen’s own pixels where they are in view and arXiv’s page is past what one canvas may hold; and again as the reader moves on', async () => {
+      const { p, el } = await moved()
+      ground.bands = [{ from: 82, to: 102, is: '#008000' }]
+      p.stack.viewport = () => viewportAt(4) as never
+      // (four times the size, on a canvas of two: the top left of the page in view)
+      const pixels = drawnAt(2)
+      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      await settled()
+      const fine = () => el.querySelector('.axt-crops-detail') as HTMLCanvasElement
+      // (the one formula in view, 40 points wide, at four pixels a point)
+      expect([fine().width, fine().height, sees.at(fine(), 80, 40)]).toEqual([160, 80, GREEN])
+      // (the coarse ones not under it)
+      expect(crops(el).style.clipPath).toContain('polygon')
+      const first = fine()
+      p.tell('area', { n: 1, seen: [0, 100, 600, 900], pixels })
+      await settled()
+      expect(fine()).toBe(first)
+      p.tell('area', { n: 1, seen: [900, 0, 1500, 800], pixels })
+      await settled()
+      expect(el.querySelectorAll('.axt-crops-detail')).toHaveLength(1)
+      // (the other, 30 wide)
+      expect([fine().width, sees.at(fine(), 60, 40)]).toEqual([120, GREEN])
+    })
+
+    it('are cut no more once the page is gone', async () => {
+      const { p } = await moved()
+      expect(p.heard.some(([t]) => t === 'area')).toBe(true)
+      p.gone(1)
+      expect(p.heard.some(([t]) => t === 'area')).toBe(false)
+    })
   })
 
   it('reads nothing of a page before its pixels are in its slot, and names no cover before the page is laid', async () => {
@@ -3100,12 +3202,12 @@ describe('the record of a page’s glance (note)', () => {
     }
   })
 
-  it('keeps nothing where the reader gives no note: the stack’s `view` alone listened to, for the pages to begin; with a note, the pages shown too; both let go with the glance', async () => {
+  it('keeps nothing where the reader gives no note: the pages shown listened to with a note alone; all let go with the glance', async () => {
     const p = pane()
     const g = glance(deps(p))
     p.show(1, 'left')
     await settled()
-    expect(p.heard.map(([t]) => t)).toEqual(['view'])
+    expect(p.heard.map(([t]) => t)).not.toContain('shown')
     g.dispose()
     expect(p.heard).toEqual([])
     const r = record()

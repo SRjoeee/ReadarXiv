@@ -382,8 +382,8 @@ describe('a page painted again without its text', () => {
       ' and so are the others',
     ])
     const [, x0, y0, x1, y1] = els[1]?.[1].ink[0] ?? []
-    expect([x0, y0]).toEqual([expect.closeTo(189.5 - 1.2, 1), expect.closeTo(698 - 1.2, 1)])
-    expect([x1, y1]).toEqual([expect.closeTo(210.7 + 1.2, 1), expect.closeTo(707 + 1.2, 1)])
+    expect([x0, y0]).toEqual([expect.closeTo(189.5, 1), expect.closeTo(698 - 0.2, 1)])
+    expect([x1, y1]).toEqual([expect.closeTo(211.2, 1), expect.closeTo(707 + 0.2, 1)])
   })
 
   it('has none left where the outline is a sign in a line’s own face, a formula of its own; a line of outlines alone is not read, and stays', async () => {

@@ -744,6 +744,41 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(asked).toEqual([[2, true]])
   })
 
+  it("'s owner is told what of the page is in view and the pixels its slot shows: as the cover comes, and as the page is drawn at another scale; nothing of a slot with no cover, nor of one out of view", async () => {
+    const told: [n: number, seen: readonly number[], pixels: HTMLCanvasElement | null][] = []
+    stack.on('area', ({ n, seen, pixels }) => told.push([n, seen, pixels]))
+    const box = (top: number, bottom: number) => () =>
+      ({ left: 0, right: 100, width: 100, top, bottom, height: bottom - top }) as DOMRect
+    const pane = document.body.lastElementChild as HTMLElement
+    pane.getBoundingClientRect = box(0, 200)
+    ;(stack.page(1) as HTMLElement).getBoundingClientRect = box(-50, 90)
+    ;(stack.page(2) as HTMLElement).getBoundingClientRect = box(100, 240)
+    const pixels = () => stack.page(1)?.querySelector('canvas') ?? null
+    const inView = (on: boolean) =>
+      (Observer.all[1] as Observer).cb(
+        [1, 2].map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: on })),
+      )
+    near(1, 2)
+    inView(true)
+    leftDraws(2)
+    expect(told).toEqual([])
+    leftDraws(1)
+    frame()
+    expect(told.at(-1)).toEqual([1, [0, 50, 100, 140], pixels()])
+    // (the left's page drawn again: other pixels)
+    const was = pixels()
+    leftDraws(1)
+    frame()
+    expect(told.at(-1)?.[2]).toBe(pixels())
+    expect(pixels()).not.toBe(was)
+    expect(told.every(([n]) => n === 1)).toBe(true)
+    inView(false)
+    told.length = 0
+    leftDraws(1)
+    frame()
+    expect(told).toEqual([])
+  })
+
   it("is not made over a page's own view still being drawn (the left's drawing failed, or the page drawn again at another scale): its owner asked with no pixels, the cover made in the task the view is drawn", async () => {
     has.clear()
     leftDraws(1)
