@@ -15447,7 +15447,7 @@ if (browserName !== 'firefox') {
   )
 
   await check(
-    `fit: one scale for a paper of mixed page sizes under a finger, its first page's whatever page is in view: two panes sideways (734 x 340), a double tap in and out on page 1's column, the landscape page brought into view and the window widened (760 x 340); the original alone there at the text's fit and at the page's width, the translation alone likewise (s1-columns, ${browserName})`,
+    `fit: one scale for a paper of mixed page sizes under a finger, its first page's whatever page is in view: two panes sideways (734 x 340), a double tap in and out on page 1's column, the landscape page brought into view and the window widened (760 x 340); the original alone there at the text's fit, the translation alone likewise, at the page's width once it is chosen, and the original alone then too (s1-columns, ${browserName})`,
     async () => {
       const { page, context, errors } = await chromeLaid(
         's1-columns',
@@ -15492,9 +15492,10 @@ if (browserName !== 'firefox') {
         await at('landscape', () => page.evaluate(() => window.__c.reader.do({ do: 'page', side: 'left', page: 2 })))
         await at('wider', () => page.setViewportSize({ width: 760, height: 340 }))
         await at('original', () => page.evaluate(() => window.__c.controller.setDisplay('original')))
-        await at('originalWidth', () => page.evaluate(() => window.__c.controller.zoomTo('page-width')))
         await at('translation', () => page.evaluate(() => window.__c.controller.setDisplay('translation')))
         await at('translationWidth', () => page.evaluate(() => window.__c.controller.zoomTo('page-width')))
+        // (one side as before: the fit chosen stands, §3)
+        await at('originalWidth', () => page.evaluate(() => window.__c.controller.setDisplay('original')))
         const T = t.block[1] - t.block[0]
         const pane = (v) => v.left ?? v.right
         const wants = {
@@ -17623,6 +17624,480 @@ await check(
   },
 )
 
+// ---------------------------------------------------------------- the reader's own zoom through a display (§3)
+/** the pane shown (the right's where both are): its width, its page's, how far across it is scrolled, the place it reads, and
+ *  the reader's zoom */
+const zoomLook = async (page) => {
+  const look = await page.evaluate(() => {
+    const c = ['right', 'left'].map((s) => document.getElementById(s)).find((x) => x.clientWidth > 0)
+    const { scale, zoom } = window.__c.reader.state().view
+    const w = Math.round(c.querySelector('.page').getBoundingClientRect().width)
+    return { side: c.id, pane: c.clientWidth, w, x: Math.round(c.scrollLeft), scale, zoom }
+  })
+  return { ...look, at: await placeIn(page, look.side) }
+}
+for (const [who, o, turned, fit] of [
+  ['a phone', sidewaysAt(390, 844), { width: 844, height: 390 }, 'text-width'],
+  ['a wide window', { viewport: { width: 1440, height: 900 } }, { width: 1200, height: 900 }, 'page-width'],
+])
+  await check(
+    `resize: ${who}: a zoom of the reader's own (200 %, a step, the page's own size) is kept by a display that shows as many sides, at the place read, there and back, and through a turn after it; so is a fit of the menu, a turn fitting by it; another count of sides lays the opening fit (s7-long, ${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s7-long', {}, o)
+      const put = async (d) => {
+        await page.evaluate((x) => window.__c.controller.setDisplay(x), d)
+        await page.waitForTimeout(400)
+        return zoomLook(page)
+      }
+      const zoom = async (what, x) => {
+        await page.evaluate(([f, v]) => window.__c.controller[f](v), [what, x])
+        await page.waitForTimeout(500)
+      }
+      // (the place within the page, not the scroll: PDF.js rounds the left's page boxes to its canvases' pixels, a few px a page)
+      const same = (a, b) =>
+        a.scale === b.scale &&
+        Math.abs(a.x - b.x) <= 1 &&
+        a.at?.page === b.at?.page &&
+        Math.abs(a.at.share - b.at.share) < 0.002
+      const out = {}
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        await put('translation')
+        for (const [name, what, x] of [
+          ['200 %', 'zoomTo', 2],
+          ['a step', 'zoomBy', 1.4],
+          ['its own size', 'zoomTo', 'page-actual'],
+        ]) {
+          await zoom('zoomTo', 'page-width')
+          await zoom(what, x)
+          await page.evaluate(() => {
+            const c = document.getElementById('right')
+            c.scrollTo(Math.min(120, (c.scrollWidth - c.clientWidth) / 2), c.scrollHeight / 2)
+          })
+          await page.waitForTimeout(400)
+          const from = await zoomLook(page)
+          const there = await put('original')
+          const back = await put('translation')
+          await page.setViewportSize(turned)
+          await page.waitForTimeout(500)
+          const after = await zoomLook(page)
+          await page.setViewportSize(o.viewport)
+          await page.waitForTimeout(500)
+          out[name] = { from, there, back, turned: after }
+          const says = `${name} ${JSON.stringify(out[name])}`
+          assert(there.side === 'left' && back.side === 'right', `not the display asked: ${says}`)
+          assert(same(from, there) && there.zoom === from.zoom, `not kept by the original: ${says}`)
+          assert(same(from, back) && back.zoom === from.zoom, `not kept back in the translation: ${says}`)
+          assert(after.scale === from.scale && after.zoom === from.zoom, `not kept by the turn: ${says}`)
+        }
+        // (a fit of the menu: laid as it was, and by its own rule after a turn)
+        for (const z of ['page-width', 'page-fit']) {
+          await zoom('zoomTo', z)
+          const from = await zoomLook(page)
+          const there = await put('original')
+          const back = await put('translation')
+          await page.setViewportSize(turned)
+          await page.waitForTimeout(500)
+          const after = await zoomLook(page)
+          await zoom('zoomTo', z)
+          const anew = await zoomLook(page)
+          await page.setViewportSize(o.viewport)
+          await page.waitForTimeout(500)
+          out[z] = { from, there, back, turned: after }
+          const says = `${z} ${JSON.stringify({ ...out[z], anew })}`
+          const near = (a, b) => a.zoom === z && b.zoom === z && Math.abs(a.scale - b.scale) < 0.002
+          assert(near(from, there) && near(from, back), `the fit not kept: ${says}`)
+          assert(near(after, anew), `not fitted by it at the turn: ${says}`)
+        }
+        if (who === 'a wide window') {
+          await zoom('zoomTo', 2)
+          const both = await put('bilingual')
+          await zoom('zoomTo', 2)
+          const alone = await put('original')
+          out.widths = { both, alone }
+          const says = JSON.stringify(out.widths)
+          assert(both.zoom === fit && Math.abs(both.w - (both.pane - 40)) <= 1, `side by side not fitted: ${says}`)
+          assert(alone.zoom === fit && Math.abs(alone.w - 1060) <= 1, `one side not fitted: ${says}`)
+        }
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+/** in the page, before a paper is opened: the first page's answer of PDF.js's worker held, and given in the microtasks after the
+ *  reader marks the original shown, so that the pages are laid between a display's change and its frame */
+const heldToSwitch = () => {
+  let held = []
+  let open = false
+  const add = Worker.prototype.addEventListener
+  Worker.prototype.addEventListener = function (type, fn, ...rest) {
+    if (type !== 'message') return add.call(this, type, fn, ...rest)
+    return add.call(
+      this,
+      type,
+      function (e) {
+        if (!open && e.data?.data?.view && e.data.data.ref !== undefined) held.push(() => fn.call(this, e))
+        else fn.call(this, e)
+      },
+      ...rest,
+    )
+  }
+  window.__held = () => held.length
+  const set = Element.prototype.setAttribute
+  Element.prototype.setAttribute = function (name, value) {
+    set.call(this, name, value)
+    if (name !== 'data-axt-pdf-mode' || value !== 'original' || !held.length) return
+    queueMicrotask(() => {
+      open = true
+      for (const f of held) f()
+      held = []
+    })
+  }
+}
+await check(
+  `resize: the first page laid in the very frame of a display's change: the zoom the reader pressed before it stands (Ctrl and + at 390 px under a finger, at 700 and 1440 px under a mouse; the page's width at 390 px, whose opening fit is the text's) (s1-columns, ${browserName})`,
+  async () => {
+    const out = {}
+    for (const [who, o, key] of [
+      ['phone', sidewaysAt(390, 844), 'Control+='],
+      ['phone, its width', sidewaysAt(390, 844), null],
+      ['tile', { viewport: { width: 700, height: 900 } }, 'Control+='],
+      ['wide', { viewport: { width: 1440, height: 900 } }, 'Control+='],
+    ]) {
+      const { page, context, errors } = await newPage({ ...o, path: 'chrome.html' })
+      try {
+        await page.evaluate(heldToSwitch)
+        await page.evaluate(() => window.__c.open('s1-columns', {}))
+        await waitFor(page, () => window.__held() > 0)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        await page.waitForTimeout(200)
+        if (key) await page.keyboard.press(key)
+        else await page.evaluate(() => window.__c.controller.zoomTo('page-width'))
+        await page.waitForTimeout(100)
+        await page.locator('.seg.display [role=radio]').first().click()
+        await waitFor(page, () => window.__c.reader.probe()['at.leftDrawn'] != null)
+        await page.waitForTimeout(400)
+        const v = await zoomLook(page)
+        out[who] = v
+        const fit = Math.min(v.pane - 40, 1060)
+        const says = JSON.stringify(out)
+        assert(v.side === 'left', `not the original: ${says}`)
+        if (!key) assert(v.zoom === 'page-width' && Math.abs(v.scale * 816 - fit) < 1, `${who}: not kept: ${says}`)
+        else assert(v.zoom === null && v.w > fit * 1.05, `${who}: the step taken back: ${says}`)
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
+for (const [who, o, cut] of [
+  ['a finger', sidewaysAt(944, 844), 720],
+  ['a mouse', { viewport: { width: 944, height: 844 } }, 840],
+])
+  await check(
+    `resize: ${who}: one side shown stays one side whatever its pane's width does, across the narrow window's bound (${cut} px) and as the contents open and close: the zoom of the reader's own stands at its place, a fit is laid by its own rule; two sides become one, or one two, and the opening fit is laid; one pane a pixel narrower than the other is as good as another (s7-long, ${browserName})`,
+    async () => {
+      const { page, context, errors } = await chromeLaid('s7-long', {}, o)
+      const does = async (f, ...a) => {
+        await page.evaluate(([g, x]) => window.__c.controller[g](...x), [f, a])
+        await page.waitForTimeout(400)
+      }
+      const wide = async (width) => {
+        await page.setViewportSize({ width, height: 844 })
+        await page.waitForTimeout(500)
+        return zoomLook(page)
+      }
+      const contents = async () => {
+        await page.locator('button[aria-controls="axt-contents"]').first().click()
+        await page.waitForTimeout(600)
+        return zoomLook(page)
+      }
+      const opening = o.touch ? 'text-width' : 'page-width'
+      const out = {}
+      try {
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        for (const d of ['original', 'translation']) {
+          await does('setDisplay', d)
+          await wide(cut)
+          await does('zoomTo', 2)
+          await page.evaluate(() => {
+            const c = ['right', 'left'].map((s) => document.getElementById(s)).find((x) => x.clientWidth > 0)
+            c.scrollTo(120, c.scrollHeight / 2)
+          })
+          await page.waitForTimeout(300)
+          const from = await zoomLook(page)
+          const seen = [await wide(cut - 1), await wide(cut), await wide(944), await contents(), await contents()]
+          out[d] = { from, seen }
+          const says = `${d} ${JSON.stringify(out[d])}`
+          assert(seen[3].pane < cut && seen[4].pane === 944, `the contents took no width: ${says}`)
+          assert(
+            seen.every(
+              (v) => v.scale === 2 && v.zoom === 2 && Math.abs(v.x - from.x) <= 1 && v.at.page === from.at.page,
+            ),
+            `the reader's own zoom not kept: ${says}`,
+          )
+          await does('zoomTo', 'page-width')
+          const fits = [await wide(cut - 1), await wide(cut), await wide(944), await contents(), await contents()]
+          out[`${d}, its width`] = fits
+          assert(
+            fits.every((v) => v.zoom === 'page-width' && Math.abs(v.scale * 816 - Math.min(v.pane - 40, 1060)) < 1),
+            `not at the fit chosen: ${d} ${JSON.stringify(fits)}`,
+          )
+        }
+        // (two sides and one, by the display and by the window's bound)
+        const counted = []
+        const moved = async (what, f) => {
+          await does('zoomTo', 2)
+          await f()
+          await page.waitForTimeout(300)
+          counted.push([what, await zoomLook(page)])
+        }
+        await moved('one to two', () => does('setDisplay', 'bilingual'))
+        await moved('two to one', () => wide(cut - 1))
+        await moved('one to two at the bound', () => wide(cut))
+        await moved('two to the original', () => does('setDisplay', 'original'))
+        out.counted = counted
+        assert(
+          counted.every(([, v]) => v.zoom === opening && v.scale < 2),
+          `the opening fit not laid: ${JSON.stringify(counted)}`,
+        )
+        await wide(944)
+        await page.addStyleTag({ content: '#left { right: 1px !important; }' })
+        await page.waitForTimeout(300)
+        await does('zoomTo', 2)
+        const pixel = [await zoomLook(page)]
+        for (const d of ['translation', 'original']) {
+          await does('setDisplay', d)
+          pixel.push(await zoomLook(page))
+        }
+        out.pixel = pixel
+        assert(pixel[0].pane === pixel[1].pane - 1, `the panes as wide: ${JSON.stringify(pixel)}`)
+        assert(
+          pixel.every((v) => v.scale === 2 && v.zoom === 2),
+          `fitted for a pixel: ${JSON.stringify(pixel)}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return out
+      } finally {
+        await context.close()
+      }
+    },
+  )
+
+// ---------------------------------------------------------------- the part in view sharp, whatever its pane does (§11.8)
+/** pane `side`'s pages in view, past PDF.js's canvas cap: each one's page and crops at the screen's own pixels where it is seen
+ *  (the whole page's canvas so, or its detail canvas over the part in view; the crops' canvas alike), and how many are not */
+const coarseIn = (page, side) =>
+  page.evaluate((id) => {
+    const view = document.getElementById(id).getBoundingClientRect()
+    const own = (c) => c.width / c.getBoundingClientRect().width >= 0.95 * devicePixelRatio
+    const out = { pages: [], detailed: 0, coarse: 0 }
+    for (const div of document.querySelectorAll(`#${id} .pdfViewer > .page`)) {
+      const b = div.getBoundingClientRect()
+      const seen = [
+        Math.max(b.left, view.left),
+        Math.max(b.top, view.top),
+        Math.min(b.right, view.right),
+        Math.min(b.bottom, view.bottom),
+      ]
+      if (seen[2] - seen[0] < 8 || seen[3] - seen[1] < 8) continue
+      const over = (c) => {
+        const r = c.getBoundingClientRect()
+        return r.left <= seen[0] + 2 && r.top <= seen[1] + 2 && r.right >= seen[2] - 2 && r.bottom >= seen[3] - 2
+      }
+      const [whole, detail] = div.querySelectorAll('.canvasWrapper canvas')
+      const [crops, cut] = ['axt-crops', 'axt-crops-detail'].map((k) => div.querySelector(`canvas.${k}`))
+      const isSharp = !!whole && (own(whole) || (!!detail && detail.width > 0 && own(detail) && over(detail)))
+      // (the crops cut for the detail canvas stand over the hole its area leaves in the page's)
+      const cropsSharp =
+        !crops || own(crops) || (isSharp && !!cut && cut.width > 0 && own(cut) && !!crops.style.clipPath)
+      out.pages.push({ n: Number(div.dataset.pageNumber), page: isSharp, crops: cropsSharp })
+      if (cut) out.detailed++
+      if (!isSharp || !cropsSharp) out.coarse++
+    }
+    return out
+  }, side)
+/** pane `side` once its part in view is sharp, or as it stands after `ms` */
+const sharpened = async (page, side, ms = 3000) => {
+  const until = performance.now() + ms
+  let seen = await coarseIn(page, side)
+  while ((!seen.pages.length || seen.coarse) && performance.now() < until) {
+    await page.waitForTimeout(50)
+    seen = await coarseIn(page, side)
+  }
+  return seen
+}
+/** `display` alone at a zoom past PDF.js's canvas cap, a formula's page read, the translation's pane out of the original's
+ *  display at no width, as the website's sheet takes it out (web/src/v2/reader.css) */
+const SIDE_OF = { original: 'left', translation: 'right' }
+const pastCap = async (o, zoom, display = 'translation') => {
+  const opened = await chromeLaid('s1-columns', {}, o)
+  const { page } = opened
+  await page.addStyleTag({
+    content:
+      ':root body[data-axt-pdf-mode="original"] .pane[data-side="right"] { display: block; position: absolute; inset-block: 0; inline-size: 0; visibility: hidden }',
+  })
+  await page.evaluate((d) => window.__c.controller.setDisplay(d), display)
+  await page.waitForTimeout(400)
+  await page.evaluate((z) => window.__c.controller.zoomTo(z), zoom)
+  await page.waitForTimeout(500)
+  await page.evaluate((id) => {
+    const c = document.getElementById(id)
+    c.scrollTo((c.scrollWidth - c.clientWidth) / 4, 500)
+  }, SIDE_OF[display])
+  return opened
+}
+await check(
+  `resize: a phone at 200 %: the translation left for the original as it scrolls, its pane then at no width, and back: the part in view is drawn at the screen's own pixels, the page and its formulas (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await pastCap(sidewaysAt(390, 844), 2)
+    try {
+      const from = await sharpened(page, 'right')
+      const out = { from, back: [] }
+      assert(!from.coarse && from.detailed > 0, `not sharp to begin with: ${JSON.stringify(out)}`)
+      for (let i = 0; i < 3; i++) {
+        await page.evaluate(
+          () =>
+            new Promise((done) => {
+              const c = document.getElementById('right')
+              c.addEventListener('scroll', () => done(window.__c.controller.setDisplay('original')), { once: true })
+              c.scrollTop += 12
+            }),
+        )
+        await page.waitForTimeout(500)
+        await page.evaluate(() => window.__c.controller.setDisplay('translation'))
+        out.back.push(await sharpened(page, 'right'))
+      }
+      assert(
+        out.back.every((v) => v.pages.length && !v.coarse),
+        `the part in view left coarse: ${JSON.stringify(out)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+for (const [who, o, zoom, wider] of [
+  ['a phone at 200 % turned on its side', sidewaysAt(390, 844), 2, { width: 844, height: 390 }],
+  ['a window at 400 % widened', { viewport: { width: 700, height: 900 }, dpr: 2 }, 4, { width: 1400, height: 900 }],
+])
+  for (const display of ['translation', 'original'])
+    await check(
+      `resize: ${who}, the reader's zoom kept, the ${display} alone: what the wider pane shows is drawn at the screen's own pixels, the page and its formulas (s1-columns, ${browserName})`,
+      async () => {
+        const { page, context, errors } = await pastCap(o, zoom, display)
+        const side = SIDE_OF[display]
+        try {
+          // (at rest first: what the scroll and the zoom still have asked would draw the wider pane's part too)
+          await page.waitForTimeout(1500)
+          const from = await sharpened(page, side)
+          await page.setViewportSize(wider)
+          await page.waitForTimeout(300)
+          const scale = await page.evaluate(() => window.__c.reader.state().view.scale)
+          const out = { from, scale, wider: await sharpened(page, side) }
+          assert(!from.coarse && from.pages.length, `not sharp to begin with: ${JSON.stringify(out)}`)
+          assert(scale === zoom, `the reader's zoom not kept: ${JSON.stringify(out)}`)
+          assert(out.wider.pages.length && !out.wider.coarse, `the part in view left coarse: ${JSON.stringify(out)}`)
+          assert(!errors.length, errors.join('; '))
+          return out
+        } finally {
+          await context.close()
+        }
+      },
+    )
+await check(
+  `resize: a phone zoomed from the page's width to 200 %, the page below out of the view by it, then scrolled to: it is drawn at the screen's own pixels, the page and its formulas (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await pastCap(sidewaysAt(390, 844), 2)
+    try {
+      await page.evaluate(() => window.__c.controller.zoomTo('page-width'))
+      await page.waitForTimeout(500)
+      await page.evaluate(() => document.getElementById('right').scrollTo(0, 0))
+      await page.waitForTimeout(500)
+      const from = (await coarseIn(page, 'right')).pages.map((p) => p.n)
+      await page.evaluate(() => window.__c.controller.zoomTo(2))
+      await page.waitForTimeout(500)
+      const zoomed = (await coarseIn(page, 'right')).pages.map((p) => p.n)
+      await page.evaluate(async () => {
+        const c = document.getElementById('right')
+        const p = c.querySelector('.axt-slot[data-page-number="2"]')
+        while (p.getBoundingClientRect().top > c.getBoundingClientRect().top + 20) {
+          const was = c.scrollTop
+          c.scrollTop += 200
+          await new Promise((r) => requestAnimationFrame(r))
+          if (c.scrollTop === was) break
+        }
+        // (its one formula is by its right edge)
+        c.scrollLeft = c.scrollWidth * 0.75
+      })
+      await page.waitForTimeout(300)
+      const out = { from, zoomed, there: await sharpened(page, 'right') }
+      assert(
+        from.includes(2) && !zoomed.includes(2),
+        `page 2 not put out of the view by the zoom: ${JSON.stringify(out)}`,
+      )
+      assert(
+        out.there.pages.some((p) => p.n === 2),
+        `page 2 not scrolled to: ${JSON.stringify(out)}`,
+      )
+      assert(!out.there.coarse && out.there.detailed > 0, `page 2 left coarse: ${JSON.stringify(out)}`)
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
+// the page number of each pane is of what is in view, which a pane's height is part of as its scroll is (§17.9)
+await check(
+  `resize: two panes at 100 %, their window made taller, nothing scrolled: each side's page number is the page the taller pane shows most of (s1-columns, ${browserName})`,
+  async () => {
+    const { page, context, errors } = await chromeLaid('s1-columns', {}, { viewport: { width: 1400, height: 500 } })
+    try {
+      await page.evaluate(() => window.__c.controller.setDisplay('bilingual'))
+      await page.waitForTimeout(400)
+      await page.evaluate(() => window.__c.controller.zoomTo(1))
+      await page.waitForTimeout(500)
+      await page.evaluate(() => {
+        const c = document.getElementById('right')
+        c.dispatchEvent(new WheelEvent('wheel', { deltaY: 1, bubbles: true }))
+        c.scrollTop = 740
+      })
+      await page.waitForTimeout(1500)
+      const read = () =>
+        page.evaluate(() => {
+          const { left, right } = window.__c.reader.state().view.sides
+          return {
+            left: left.page,
+            right: right.page,
+            at: ['left', 'right'].map((id) => document.getElementById(id).scrollTop),
+          }
+        })
+      const out = { from: await read() }
+      await page.setViewportSize({ width: 1400, height: 950 })
+      await page.waitForTimeout(1000)
+      out.taller = await read()
+      assert(out.from.left === 1 && out.from.right === 1, `not on page 1 to begin with: ${JSON.stringify(out)}`)
+      assert(
+        out.taller.left === 2 && out.taller.right === 2,
+        `a side's page number left behind: ${JSON.stringify(out)}`,
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
+
 // ---------------------------------------------------------------- the paper's text known wherever the reader is (§6.8)
 // The text's width (T) is the extent of the measures of the paper's first page that has a part. A reader who left that page
 // before the layer came (a slow link, a quick scroll, a jump from the contents, a place opened at) had none for the visit, and
@@ -17667,6 +18142,58 @@ async function textOpen(n) {
   const head = JSON.parse(readFileSync(join(fixtures['s7-long'].bundle, 'head.json'), 'utf8'))
   return { ...opened, objects, firstPart: head.parts.find(Boolean) }
 }
+await check(
+  `text: the display changed there and back while the paper is made (its parts held, its text's width unknown: the page's fit), one side each time: the first display after the width is known lands at the text's fit, where the reader chose no zoom; a fit chosen meanwhile stands (s7-long, ${browserName})`,
+  async () => {
+    const t = textOf('s7-long')
+    const put = async (page, d) => {
+      await page.evaluate((x) => window.__c.controller.setDisplay(x), d)
+      await page.waitForTimeout(500)
+      return zoomLook(page)
+    }
+    const out = {}
+    for (const chosen of [null, 'page-width']) {
+      const { page, context, errors } = await newPage({ ...sidewaysAt(393, 760), path: 'chrome.html' })
+      const { parts } = JSON.parse(readFileSync(join(fixtures['s7-long'].bundle, 'head.json'), 'utf8'))
+      const routes = []
+      const part = (url) => parts.some((digest) => digest && url.pathname.endsWith(`/fx/${digest}`))
+      await context.route(part, (route) => {
+        routes.push(route)
+      })
+      try {
+        await page.evaluate(([name, x]) => window.__c.open(name, x), ['s7-long', { lazy: true }])
+        await waitFor(page, () => document.querySelectorAll('#right .page').length >= 24, null, 25_000)
+        await page.waitForTimeout(400)
+        await put(page, 'translation')
+        if (chosen) await page.evaluate((z) => window.__c.controller.zoomTo(z), chosen)
+        const seen = [await put(page, 'original'), await put(page, 'translation')]
+        const held = { seen, known: await page.evaluate(() => window.__c.reader.probe()['at.text'] ?? null) }
+        await context.unroute(part)
+        for (const r of routes) await r.continue()
+        await waitFor(page, () => window.__c.reader.probe()['at.text'] != null)
+        const after = [await put(page, 'original'), await put(page, 'translation')]
+        out[chosen ?? 'none'] = { held, after }
+        const says = JSON.stringify(out)
+        const zoom = chosen ?? 'text-width'
+        const pageFit = (v) => (v.pane - 40) / (t.pageW * (96 / 72))
+        const want = (v) => (chosen ? pageFit(v) : fitRule(v.pane, t.pageW, t.block[1] - t.block[0]))
+        assert(routes.length && held.known === null, `the text's width known early: ${says}`)
+        assert(
+          held.seen.every((v) => v.zoom === zoom && Math.abs(v.scale - pageFit(v)) < 0.002),
+          `not the page's fit while the text is unknown: ${says}`,
+        )
+        assert(
+          after.every((v) => v.zoom === zoom && Math.abs(v.scale - want(v)) < 0.002),
+          `not at its fit once the text is known: ${says}`,
+        )
+        assert(!errors.length, errors.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    return out
+  },
+)
 await check(
   `text: a reader who left the first page before the layer came (its code held, the pane at page 12, then let in) has the paper's text width at the next fit: a phone turned 393 x 760 to 734 x 340 and back lands at the text's fit, in two panes and in one (s7-long, ${browserName})`,
   async () => {
@@ -18482,7 +19009,7 @@ for (const [where, page0, phone] of [
           assert(each.every((k) => k === 1) && new Set(asks).size === asks.length, `not each page once: ${asks}`)
         }
         // (the translation's pane out of the original's display as the website's sheet takes it out, web/src/v2/reader.css: at no
-        // width, its slots still near, so that arXiv's pages take their final pages' place there)
+        // width, its slots still near)
         await page.addStyleTag({
           content:
             ':root body[data-axt-pdf-mode="original"] .pane[data-side="right"] { display: block; position: absolute; inset-block: 0; inline-size: 0; visibility: hidden }',
@@ -18517,12 +19044,8 @@ for (const [where, page0, phone] of [
           `a step back: ${JSON.stringify(first.went)}`,
         )
         await press('original')
-        // (until arXiv's page has taken the final one's place in the slot out of sight: it stands there at the return, until the
-        // final page is drawn anew)
-        await waitFor(
-          page,
-          () => !document.querySelector('#right .axt-slot[data-page-number="2"] .axt-slot-view .axt-over > svg'),
-        )
+        // (a while out of sight: the final page stays in its slot, and is there in the first frame of the return)
+        await page.waitForTimeout(500)
         await page.evaluate(() => {
           window.__glance.went = {}
         })
@@ -18530,7 +19053,7 @@ for (const [where, page0, phone] of [
         await shows(2, 'F')
         await page.waitForTimeout(500)
         const { went, asks } = await seen()
-        assert(went[2]?.at(-1) === 'F', `page 2 not final at the return: ${JSON.stringify(went)}`)
+        assert(went[2]?.join('') === 'F', `page 2 not final all through the return: ${JSON.stringify(went)}`)
         assert(!Object.values(went).flat().includes('G'), `a glance over a page read: ${JSON.stringify(went)}`)
         once(asks)
         assert(asks.length === first.asks.length, `asked after the layer: ${asks}`)

@@ -270,14 +270,14 @@ function visit(
   }
   /** the layer's head read, its units with it, as reader.ts reads them once the code is in */
   const readHead = () => {
-    if (s.layer.s === 'ready' && s.layer.code && !s.layer.head && headRead !== s.layer.catalog.sha256) {
+    if (s.layer.s === 'ready' && s.code.t && !s.layer.head && headRead !== s.layer.catalog.sha256) {
       headRead = s.layer.catalog.sha256
       queue.push({ i: 'head', digest: s.layer.catalog.sha256, head: HEAD() })
     }
   }
   /** what reader.ts does after a step: the resources it holds answered, our server's rows read */
   const react = () => {
-    const code = s.layer.s === 'ready' && s.layer.code && !s.layer.loaded ? s.layer.code : null
+    const code = s.code.loaded ? null : s.code.t
     if (code) queue.push({ i: 'code.loaded', t: code })
     if (!o.lateHead) readHead()
     const composed = live('composed')

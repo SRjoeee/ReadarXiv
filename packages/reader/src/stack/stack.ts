@@ -161,8 +161,8 @@ export interface ViewContent {
    *  far page holds one bitmap, its page view's): the device pixels the copy holds */
   away?: ((over: HTMLElement) => number) | null
   /** what `away` let go put back from its copy, in the caller's task, as it was: false where no copy fits (the scale moved while
-   *  it was far), to be drawn anew (`again`) before the drawing is shown */
-  back?: ((over: HTMLElement, at: SlotAt) => boolean) | null
+   *  it was far), to be drawn anew (`again`) before the drawing is shown; `at` null: at the scale it was let go at, always */
+  back?: ((over: HTMLElement, at: SlotAt | null) => boolean) | null
   /** what is laid over let go with its drawing (its text layer out of PDF.js's registry) */
   free?: ((over: HTMLElement) => void) | null
   /** an original's page that is the page's last word: nothing of a layer is to take its place (its owner's rule) */
@@ -312,6 +312,8 @@ interface Drawing {
   copy: HTMLCanvasElement | null
   /** the scale its canvas was last drawn at */
   drawnAt: number
+  /** the canvas it shows where its page view's last drawing was given up, until it is drawn again (`drawKept`) */
+  was: HTMLCanvasElement | null
   job: Job | null
   detailJob: Job | null
   /** whether its overlay holds crops cut for its page view's detail canvas */
@@ -325,6 +327,8 @@ interface Drawing {
   mirror: MutationObserver | null
   /** a drawing of a page ahead (drawn while its slot is far, kept off the view): told whether it is kept */
   ahead: ((kept: boolean) => void) | null
+  /** made before the reader's last ask for something else (Stack.asked): it stays for nothing */
+  past?: true
 }
 interface Slot {
   n: number
@@ -380,6 +384,11 @@ export interface Stack {
   coverOf: ((n: number, drawn: boolean) => Cover | null) | null
   /** slot n's content and cover (every slot's without n) asked again: drawn where near and changed */
   refresh(n?: number): void
+  /** the reader asks for something else (another target, other things translated): a translation drawn before gives way to
+   *  whatever its slot is to show */
+  asked(): void
+  /** whether slot n shows a translation that stays until another one is drawn */
+  stays(n: number): boolean
   /** slot n's cover alone (every slot's without n) judged again by its owner's word now: the entry of the covers' owner.
    *  Nothing of what the slot shows is asked again, so no drawing on its way is given up for it (a `refresh` of a near
    *  slot chooses its content anew, and gives up a drawing on its way where the content named now is another than that
@@ -437,6 +446,28 @@ export interface Stack {
   dispose(): void
 }
 
+/** drawing d's canvas: its page view's (PDF.js's types say it never has one), else the one put back */
+const canvasOf = (d: Drawing | null | undefined) =>
+  (d?.view?.canvas as unknown as HTMLCanvasElement | null | undefined) ?? d?.was ?? null
+/** drawing d's page view drawn; false where that was given up, the canvas it had shown put back in the same task, so that a page
+ *  is never without one, a zoom turned back while it draws or its document gone. PDF.js takes that canvas away with the new
+ *  one, and nothing it can be told keeps it; its detail view puts its own back (PDFPageDetailView#draw). The view has it again
+ *  as it is drawn, to put the new one in its place, and not before: it scales none whose viewport it has let go */
+async function drawKept(d: Drawing, view: PDFPageView): Promise<boolean> {
+  const was = canvasOf(d)
+  const wrapper = was?.parentNode
+  Object.assign(view, { canvas: was })
+  d.was = null
+  await view.draw()
+  if (view.canvas) return true
+  if (was && wrapper) wrapper.prepend(was)
+  d.was = was
+  return false
+}
+/** a drawing's work, over as well once the drawing is let go: what it waits for of a document destroyed, PDF.js never answers, and
+ *  one drawing runs at a time */
+const untilGone = (gone: AbortSignal, work: () => Promise<void>) => () =>
+  Promise.race([work(), new Promise<void>((done) => gone.addEventListener('abort', () => done(), { once: true }))])
 /** what the stack reads of a page view's detail view (PDF.js's PDFPageDetailView): its state, its canvas once drawn, its draw */
 type DetailView = { renderingState: number; canvas?: HTMLCanvasElement | null; draw(): Promise<unknown> }
 /** a page view's detail view, as the stack reads it */
@@ -642,6 +673,11 @@ export function createStack(o: StackOptions): Stack {
 
   // ---------------------------------------------------------------- drawings
   const rankOf = (s: Slot) => (!s.near ? null : s.inView ? 0 : 1)
+  /** whether slot s shows a translation its page's content is no longer: a picture, which the sheets scale and nothing draws
+   *  again, near or far (what it was drawn from is gone with its document, or its groups are another's) */
+  const picture = (s: Slot, d = s.shown) => !!d?.over && d.key !== contentOf(s.n)?.key
+  /** whether it is left there: once painted it gives way to another translation's drawing alone, but at the reader's own ask */
+  const stays = (s: Slot) => picture(s) && !s.shown?.past
   const holderOf = () => {
     const holder = document.createElement('div')
     holder.className = 'axt-slot-view'
@@ -655,6 +691,7 @@ export function createStack(o: StackOptions): Stack {
     over: null,
     copy: null,
     drawnAt: 0,
+    was: null,
     job: null,
     detailJob: null,
     detailCrops: false,
@@ -716,14 +753,14 @@ export function createStack(o: StackOptions): Stack {
     d.job = {
       rank: () => (s.next === d || s.shown === d ? ((d.ahead || wanted(s, d.key)) && !s.near ? 2 : rankOf(s)) : null),
       order: () => s.n,
-      run: async () => {
+      run: untilGone(d.ac.signal, async () => {
         if (mine !== gen || (s.next !== d && s.shown !== d)) return
         if (!view.pdfPage) view.setPdfPage(await content.doc.getPage(s.n))
         if (view.renderingState !== INITIAL) return
         const at = view.scale
         const td = performance.now()
         try {
-          await view.draw()
+          if (!(await drawKept(d, view))) return
         } catch (e) {
           // (a drawing that fails, not one cancelled: let go and told, the slot keeping what it shows)
           if (mine !== gen || disposed || /cancel/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`)) return
@@ -778,7 +815,7 @@ export function createStack(o: StackOptions): Stack {
         // (reset again while its overlay was made or the left's page drew: drawn again at its turn, put in place then)
         if (!finishedAt(d.drawnAt)) return
         drawnNow(s, d)
-      },
+      }),
     }
     return d
   }
@@ -901,7 +938,7 @@ export function createStack(o: StackOptions): Stack {
   }
   /** what is kept parsed of page n once drawing d of it has gone: a laid page's document's last WARM_PAGES pages, the oldest
    *  cleaned up past it; an original's page cleaned up where the left does not hold it */
-  const warm = new Map<PDFDocumentProxy, number[]>()
+  const warm = new WeakMap<PDFDocumentProxy, number[]>()
   function parsed(n: number, d: Drawing) {
     const c = d.content
     if (!isView(c) || !d.view) return
@@ -942,6 +979,12 @@ export function createStack(o: StackOptions): Stack {
     if (s.next && s.next.key !== c.key) {
       release(s.next, s)
       s.next = null
+    }
+    if (picture(s)) {
+      for (const j of [s.shown?.job, s.shown?.detailJob, s.shown?.againJob]) if (j) scheduler.forget(j)
+      // (one kept off the view and back, waiting for its crops to be cut anew: back with those it was kept with)
+      keep(s, 0)
+      if (stays(s) && !(isView(c) && c.over)) return
     }
     if (s.shown?.key === c.key) {
       // (its owner's word of it now, whether it is the page's last, and its cover judged by the word where it is another:
@@ -1169,8 +1212,8 @@ export function createStack(o: StackOptions): Stack {
     const d = s.shown
     const c = d?.content
     if (!d?.view || !d.over || !c || !isView(c) || !c.back) return true
-    const at: SlotAt = { n: s.n, view: d.view, viewport: d.view.viewport, signal: d.ac.signal }
-    if (c.back(d.over, at)) return true
+    const at = picture(s) ? null : { n: s.n, view: d.view, viewport: d.view.viewport, signal: d.ac.signal }
+    if (c.back(d.over, at) || !at) return true
     if (redrawing.has(d)) return false
     if (!c.again) return true
     redrawing.add(d)
@@ -1216,7 +1259,7 @@ export function createStack(o: StackOptions): Stack {
   }
   /** a drawing's bitmaps: its page view's canvas and, past PDF.js's cap, the detail canvas PDF.js keeps with it */
   const pixelsOf = (d: Drawing) => {
-    const c = d.view?.canvas as unknown as HTMLCanvasElement | undefined
+    const c = canvasOf(d)
     const dc = detailViewOf(d.view)?.canvas
     return (c ? c.width * c.height : 0) + (dc ? dc.width * dc.height : 0)
   }
@@ -1238,6 +1281,7 @@ export function createStack(o: StackOptions): Stack {
   document.addEventListener('focusout', focusMoved, true)
 
   // ---------------------------------------------------------------- the visible area (PDF.js's detail view)
+  // (the part in view is the scroll's, the scale's and the pane's size: asked again as any of the three changes)
   let areaFrame = 0
   function areaSoon() {
     if (areaFrame || disposed || nearHeld) return
@@ -1254,13 +1298,15 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !pv || !s.inView) continue
+        if (!d || !pv || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
           minY = Math.max(0, view.top - r.top) / k
         const maxX = (Math.min(view.right, r.right) - r.left) / k,
           maxY = (Math.min(view.bottom, r.bottom) - r.top) / k
+        // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
+        if (!(maxX > minX && maxY > minY)) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))
         // (no detail canvas now, the page in view whole or under the cap: the crops cut for one go with it)
@@ -1287,6 +1333,8 @@ export function createStack(o: StackOptions): Stack {
     })
   }
   scroller.addEventListener('scroll', areaSoon, { passive: true })
+  const resized = new ResizeObserver(areaSoon)
+  resized.observe(scroller)
 
   // ---------------------------------------------------------------- a laid page's own drawings again after a zoom
   function againSoon() {
@@ -1296,7 +1344,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const c = d?.content
-        if (!d?.view || !d.over || !c || !isView(c) || !c.again || !s.near) continue
+        if (!d?.view || !d.over || !c || !isView(c) || !c.again || !s.near || picture(s)) continue
         if (d.againJob) scheduler.forget(d.againJob)
         const view = d.view,
           over = d.over,
@@ -1371,7 +1419,6 @@ export function createStack(o: StackOptions): Stack {
     }
     keptForFocus.clear()
     waiting.clear()
-    warm.clear()
   }
   function clear() {
     letAllGo()
@@ -1509,7 +1556,8 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         for (const d of [s.shown, s.next]) {
           if (!d?.view) continue
-          d.view.update(drawingDelay >= 0 ? { scale, drawingDelay } : { scale })
+          if (picture(s, d)) d.holder.style.removeProperty('--scale-factor')
+          else d.view.update(drawingDelay >= 0 ? { scale, drawingDelay } : { scale })
         }
       }
       clock.clear(redrawTimer)
@@ -1526,8 +1574,9 @@ export function createStack(o: StackOptions): Stack {
         // zoom's steps scaled it by CSS, or cut its drawing short) drawn again at this one)
         for (const s of slots)
           for (const d of [s.shown, s.next]) {
-            if (!d?.view) continue
-            if (d.view.renderingState === FINISHED && d.drawnAt !== d.view.scale) d.view.update({ scale: d.view.scale })
+            if (!d?.view || picture(s, d)) continue
+            if (d.view.renderingState === FINISHED && (d.was || d.drawnAt !== d.view.scale))
+              d.view.update({ scale: d.view.scale })
             if (d.view.renderingState === INITIAL) ask(s, d)
           }
         tell('scale', { scale })
@@ -1542,6 +1591,11 @@ export function createStack(o: StackOptions): Stack {
       else if (slots[n - 1]) want(slots[n - 1] as Slot)
       if (GLANCE) stack.covers(n)
     },
+    asked() {
+      for (const s of slots) for (const d of [s.shown, s.next]) if (d) d.past = true
+      stack.refresh()
+    },
+    stays: (n) => !!slots[n - 1] && stays(slots[n - 1] as Slot),
     leftDrawn(n, ok) {
       const s = slots[n - 1]
       const d = s?.shown
@@ -1724,7 +1778,7 @@ export function createStack(o: StackOptions): Stack {
           kept++
           keptPixels += s.kept
         }
-        const c = s.shown?.view?.canvas as unknown as HTMLCanvasElement | undefined
+        const c = canvasOf(s.shown)
         if (c) pixels += c.width * c.height
       }
       return {
@@ -1767,6 +1821,7 @@ export function createStack(o: StackOptions): Stack {
       unround()
       near.disconnect()
       inView.disconnect()
+      resized.disconnect()
       clear()
       if (given) {
         element.replaceChildren()

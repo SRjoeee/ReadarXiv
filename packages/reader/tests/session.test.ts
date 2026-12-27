@@ -1209,6 +1209,33 @@ describe('the session: a layer shown stays while our server prepares its replace
     expect(holdOf(now.s)).toBeNull()
   })
 
+  it("the layer's code, once taken, lives until the visit ends: the pages it drew stand on it (the faces, the selection)", () => {
+    const ends: ((m: ReturnType<typeof machine>) => Input)[] = [
+      () => ({ i: 'object.refused', digest: CATALOG2.sha256, why: 'network' }),
+      () => ({ i: 'object.refused', digest: CATALOG2.sha256, why: 'gone' }),
+      () => ({ i: 'object.refused', digest: CATALOG2.sha256, why: 'bad' }),
+      (m) => ({ i: 'paper', t: m.live('link'), doc: unoffered(3, { state: 'running', attempt: 2 }) }),
+      (m) => ({ i: 'paper', t: m.live('link'), doc: unoffered(3, { state: 'failed', why: 'internal', attempt: 2 }) }),
+    ]
+    for (const end of ends) {
+      const m = shown()
+      const code = m.live('code')
+      m.feed({ i: 'paper', t: m.live('link'), doc: ready(2, CATALOG2) })
+      const x = end(m)
+      m.feed(x)
+      expect([x, m.s.layer.s]).not.toEqual([x, 'ready'])
+      expect([x, m.live('code'), m.has('composed')]).toEqual([x, code, false])
+      // (the next catalog, heard after a retry where the look stopped: the same code)
+      m.feed({ i: 'cmd.retry' })
+      m.feed({ i: 'paper', t: m.live('link'), doc: ready(4, ref('c')) })
+      m.feed({ i: 'head', digest: ref('c').sha256, head: HEAD })
+      expect([x, m.live('code'), m.has('composed')]).toEqual([x, code, true])
+    }
+    const m = shown()
+    m.feed({ i: 'close' })
+    expect(m.has('code')).toBe(false)
+  })
+
   it('a layer held that fails (its composed document, its code, an object) is let go to the prepare, and the follow goes on to the new catalog', () => {
     const fails: ((m: ReturnType<typeof machine>) => Input)[] = [
       (m) => ({ i: 'composed.failed', t: m.live('composed') }),
