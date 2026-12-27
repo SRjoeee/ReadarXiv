@@ -34,9 +34,9 @@
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
-// Whether a page of an opening is done is kept nowhere (`At`, `due`): it is where every unit it asks has its answer, none being
-// one. A page laid of the rows held, while it was not to be asked (its final page to come, its settings changed), has units
-// without, and is worked on again once it may be asked; what is drawn of it stands until then.
+// A page laid of the rows held, while it was not to be asked (its final page to come, its settings changed), says whether it
+// lacked an answer (`lacks`; none is one). It is laid again once it may be asked, though another page's ask has brought the
+// answer since; what is drawn of it stands until then.
 // Whose a page is is said by the document of its opening, the glance itself (one target's), its number and its task: a task
 // writes the page only while the page is still its own, and a page laid is named to the stack whatever else is so.
 //
@@ -167,11 +167,10 @@ type Laid1 = {
 }
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
-/** a page of an opening: the work on it now (`task`: read, asked, laid), what is laid of it, and the units it asks of the host,
- *  once read (none of a page with no block, nor of one refused for good). It is done where nobody works on it and each of its
- *  units is answered, and by nothing else that is kept: one laid of the rows held while it was not to be asked goes on when it
- *  is, its glance standing meanwhile */
-type At = { task?: Task; units?: readonly Unit[]; laid?: Laid1 }
+/** a page of an opening: the work on it now (`task`: read, asked, laid), what is laid of it, and whether the host had no answer
+ *  yet for a unit of it as that was (`lacks`; none told: let go before). One laid of the rows held while it was not to be asked
+ *  is laid again when it may be, its glance standing meanwhile, whichever page's ask brings what it lacked */
+type At = { task?: Task; lacks?: boolean; laid?: Laid1 }
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
@@ -216,10 +215,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   /** whether page n may be begun now, or asked at its turn */
   const ready = (n: number) =>
     running && (d.may(n) ? notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now() : stale(n))
-  /** whether page n is to be begun, or begun again: ready, with nobody at it, and not done */
+  /** whether page n is to be begun, or begun again: ready, with nobody at it, and not laid of all its answers */
   const due = (n: number) => {
     const at = pages.get(n)
-    return ready(n) && !at?.task && !at?.units?.every((u) => rows.has(u.id))
+    return ready(n) && !at?.task && at?.lacks !== false
   }
   /** whether work of page n of the opening of `doc` goes on */
   const live = (n: number, doc: PDFDocumentProxy) => running && (d.may(n) || stale(n)) && d.doc() === doc
@@ -301,7 +300,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   /** the host's rows with page n's units in: those it has not answered asked of it at the page's turn, and again while it is
    *  refused for a while, none where the host has answered all of it already. Throws LET_GO where the page is let go: unasked at
    *  its turn, or its opening gone */
-  async function rowsOf(units: readonly Unit[], n: number, task: Task, doc: PDFDocumentProxy): Promise<typeof rows> {
+  async function rowsOf(units: readonly Unit[], n: number, at: At, doc: PDFDocumentProxy): Promise<typeof rows> {
     const todo = () => units.filter((u) => !rows.has(u.id))
     if (!todo().length) note(n, 'ask.held')
     while (todo().length && d.may(n)) {
@@ -312,7 +311,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       }
       if (asking) note(n, 'wait')
       const late = await new Promise<AbortController>((go, drop) => {
-        task.turn = { go, drop }
+        at.task = { turn: { go, drop } }
         step()
       })
       try {
@@ -346,23 +345,20 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         step()
       }
     }
+    at.lacks = todo().length > 0
     return rows
   }
   /** page n of the opening of `doc` begun: read, asked and laid by a task of its own, which writes the page only while the
    *  page is still its own. What is laid of it already stands meanwhile, and after where no other comes of it */
   function begin(n: number, doc: PDFDocumentProxy) {
     const mine = pages
-    const task: Task = {}
-    const at: At = { task, units: [], laid: mine.get(n)?.laid }
+    const at: At = { task: {}, lacks: false, laid: mine.get(n)?.laid }
     mine.set(n, at)
     void layPage(
       d,
       doc,
       n,
-      (units) => {
-        at.units = units
-        return rowsOf(units, n, task, doc)
-      },
+      (units) => rowsOf(units, n, at, doc),
       () => live(n, doc),
       (x) => note(n, x),
     )
@@ -378,12 +374,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       })
       // (let go: to be read again; failed, or refused for good: nothing more is asked of it)
       .catch((e) => {
-        at.units = e === LET_GO ? undefined : []
+        at.lacks = e === LET_GO ? undefined : false
       })
       .finally(() => {
         at.task = undefined
         // (what it was laid without may be asked by now)
-        if (at.units && due(n)) d.stack.covers(n)
+        if (at.lacks && due(n)) d.stack.covers(n)
       })
   }
   /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked for its cover

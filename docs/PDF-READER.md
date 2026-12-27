@@ -1537,7 +1537,8 @@ the 10 that were the formula's before and no more. Known: a word an author types
 across a fraction's levels), with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
 a neighbouring line (`lost`), stays the original's: half a formula
 translated with the words reads as another formula. A run is of the line whose ink its baseline is in, a tenth of its size aside
-where one of the two is mathematics (a minus is thin), a twentieth otherwise: with a tenth for all, the numbers of a figure's
+where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read
+alone it was asked as a heading, 2312.04053v1, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
 axis were read into its caption (2608.00856v1, page 35); against a twentieth for all, over 3,349 pages, no line without
 mathematics is read otherwise (2026-12-28). Known: a limit set under its operator on a line of the text (`\limits`) further than
 0.45 of a size under the baseline is read as a line of its own and stays where it was as the operator goes: 5 of the 3,349 pages.
@@ -1655,11 +1656,11 @@ reader today: no host is built with it on.
   page's, asked again a second later. The
   count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
   held once the glance goes on.
-- **Whether a page is done is read off its answers, and kept nowhere** (2026-12-28): it is where every unit it asks is
-  answered, "none" being an answer; one with no block, or refused for good, asks nothing. A page that is not is worked on
-  again as soon as it may be asked, by whatever word it was let go or laid without, and what is drawn of it stands until
-  then. It had been marked done by its lay, one laid while it was not to be asked too, whose paragraphs then stayed the
-  original's for the visit (2608.01465v1, page 11: two of nine). One task works on a page at a time. A task
+- **A page is laid again where its lay lacked an answer** (2026-12-28), said by the lay itself (`lacks`, "none" being an
+  answer; a page with no block, or refused for good, lacks nothing) and never read off the answers held since: another page's
+  ask may have brought it. It is laid again once, as soon as the page may be asked, only what no page was answered being
+  asked, and what is drawn of it stands until then. A page laid while it was not to be asked had been done, and its
+  paragraphs stayed the original's for the visit (2608.01465v1, page 11: two of nine; page 13: the header page 11 has too). One task works on a page at a time. A task
   writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
   task), and a page laid is named to the stack whatever else is so.
 - **`view.glance` says a page of the glance has been before the reader in this opening of the original, and that the word

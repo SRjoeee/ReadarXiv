@@ -1878,6 +1878,32 @@ describe('a glance’s asks of the host', () => {
       expect([text(1), text(2), asked().length]).toEqual(['P1 R', 'P2 R', 3])
     }, 2))
 
+  it('lays a page with what another was answered while it was out of view, its own ask not needed: a header both have, asked once and drawn on both (2608.01465, pages 11 and 13)', () =>
+    settings(async ({ p, h, may, set, asked, text }) => {
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await turn()
+      h.all[0]?.answer()
+      await turn()
+      h.all[1]?.answer()
+      await turn()
+      may(false)
+      set(true)
+      await turn()
+      expect([text(1), text(2)]).toEqual(['P1', 'P2'])
+      p.view(2)
+      p.gone(1)
+      may(true)
+      await turn()
+      h.all[2]?.answer()
+      await turn()
+      expect([asked(), text(2)]).toEqual([[['P1'], ['P2'], ['R']], 'P2 R'])
+      p.view(1)
+      p.show(1, 'left')
+      await turn()
+      expect([asked().length, text(1)]).toEqual([3, 'P1 R'])
+    }, 2))
+
   it('asks what a page lacks once it may, where the page was not to be asked any more while it was refused for a while', () =>
     settings(async ({ p, h, may, set, asked, text }) => {
       p.show(1, 'left')

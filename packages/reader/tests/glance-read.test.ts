@@ -6,6 +6,7 @@ import { type Placed, unitId } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { kindShown } from '../src/compose/classes.ts'
 import type { Box } from '../src/glance/glyphs.ts'
 import { blocksOfPage, legible, partOf } from '../src/glance/read.ts'
 
@@ -756,6 +757,14 @@ describe('a block’s unit', () => {
         'Couette–Poiseuille, as it is given here',
         PROSE,
       ])
+      // (nor is it in anything asked where the figures' text stays the original's: it is of none but them, or of no block)
+      const asked = blocks.filter((b) => b.of.every((kind) => kindShown(kind, { figures: false, tables: false })))
+      expect(JSON.stringify(asked.map((b) => ('unit' in b ? b.unit.content : [])))).not.toContain('0.8')
+    })
+
+    it('asks no function’s name out of its formula, whose other letters are as close under it (2312.04053, page 16: cos)', async () => {
+      const { blocks } = await read([['yn', 72, 605.75, 6.35], ['cos', 82, 600, 11], ...para(PROSE, 560)], 2)
+      expect(blocks.map((b) => ('unit' in b ? b.unit.content : []))).not.toContainEqual([{ t: 'text', s: 'cos' }])
     })
 
     it('stays the original’s where a sign of it was read into another line: an arrow over its letter, what a limit goes to; not where the sign stands at a word', async () => {

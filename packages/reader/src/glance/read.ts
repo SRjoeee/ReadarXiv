@@ -118,12 +118,12 @@ function lineOf(all: Run[]): L {
 /** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
  *  upright text alone. A run goes on with the line before it while its baseline is in the ink of one of that line's runs, or
  *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), a twentieth of a size aside, a tenth where
- *  one of the two is mathematics (a minus is thin: the index of U′₋ hangs clear of its letter by a twentieth and more; the
- *  numbers of a figure's axis stand as close, and are lines of their own), and it stands no further right than a word's gap;
- *  nothing is sorted, so what the page keeps apart stays apart */
+ *  one of the two is mathematics, a function's name too (a minus is thin: the index of U′₋ hangs clear of its letter by a
+ *  twentieth and more; the numbers of a figure's axis stand as close, and are lines of their own), and it stands no further
+ *  right than a word's gap; nothing is sorted, so what the page keeps apart stays apart */
 function linesOf(glyphs: Glyph[]): L[] {
   const stands = (p: Run, q: Run) => {
-    const by = (p.math || q.math ? 0.1 : 0.05) * q.size
+    const by = ([p, q].some((r) => r.math || NAME.test(r.s)) ? 0.1 : 0.05) * q.size
     return p.base > Math.min(q.base, q.ink[1]) - by && p.base < Math.max(q.base, q.ink[3]) + by
   }
   const runs = cut(glyphs, (b, g) => {
