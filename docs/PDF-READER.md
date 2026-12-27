@@ -212,8 +212,9 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   (2026-11-12) every inline formula of a translated paragraph was a blank gap, the display equations, the canvas's own, still
   there. Lightened, a crop's ink comes out as the canvas's own does (`#c00000`: rgb(255 163 163) both) and its paper lies on
   its equal, no box; only a channel the filter takes under the ground's 29 is lifted to it (`#00ffff`: rgb(0 113 113) on the
-  canvas, rgb(29 113 113) in a crop, luma 89 and 95). The highlight's bands keep their colours, screened over the dark page
-  as they are multiplied over a white one. Off, the pages stay white in the dark chrome.
+  canvas, rgb(29 113 113) in a crop, luma 89 and 95). White ink neither blend carries: its member is not laid (§18.133). The
+  highlight's bands keep their colours, screened over the dark page as they are multiplied over a white one. Off, the pages
+  stay white in the dark chrome.
 - **Where the marks are read** (the website's v2 page on staging, 2026-11-12: the translation drawn black on the dimmed
   page): the appearance is the page's, written by the chrome on `<html>` (`data-theme`, `data-axt-dim`:
   chrome/appearance.ts); the reader's root, the element that carries `.axt-reader`, is the element a host gives `openReader`
@@ -13360,6 +13361,45 @@ of commands stays: this reads what it does not tell. The other names (References
 **What it moves.** Both are read after TeX, outside the files the stored instrument is keyed by (`compiled.ts`, `plan.ts` and
 what they reach): no paper compiles again. The prepare's objects move, as with any change of the build; a row whose unit is
 unchanged is found again, and the joined texts are asked once. `PIPELINE_VERSION`, today's engine's, says nothing of them.
+
+### 18.133 A member whose crop is of white ink stays the original's whole (the coordinator's ruling of 2026-12-27)
+
+A laid member's formulas, marks and number are cut from the page's crop render and darkened into the translated page (§11.8, the
+dimmed page's mirror in §4.3). Darken keeps the darker of the two at every pixel, so it carries an ink darker than what lies
+under it and nothing else: a white formula on a coloured title bar, once its member was laid, was erased from where TeX set it
+and drawn nowhere. A translated title stood beside a gap (2611.26380v3 p6, four without their `R_fact`, `R_time`, …), a tick's
+disc without its tick (2611.33915v1 p5).
+
+- **The rule** (`lay/read.ts` `readMember`): where anything the member moves, its number or an element drawn as its crop, is
+  stated pure white (`0xffffff`), the member stays the original's whole. One condition, at the place and by the exit of an
+  element whose ink the part does not find: its state is `unproven`, nothing of its own is switched off and nothing is drawn. It
+  stays English with its formulas ("missing acceptable, wrong never").
+- **What states the colour**: the part, as it always has: an element's `El.style.fill`, a label's `Label.style.fill`. No pixel
+  is read, and no shade near white is bounded. A part that states no colour is laid as before, and so is a white element whose
+  piece is drawn as text or is in no row.
+- **Why as the member is read, before any line is laid**: the member before it on its row must know. A member refused after its
+  layout had already lent out its place: a heading on its row, laid to 200.61 pt, crossed the original text it had come back to
+  from 105 pt (a made part), and so did 21 of 52 pairs taken from 23 papers' real rows with their formulas stated white for the
+  test; read first, none does. No paper of the 574 had such a pair. Whether an element is a crop or text is settled there too:
+  of the 335,091 settled as crops in the members laid (the 574 papers, names and references open), every one is drawn as one.
+- **A number is judged by its statement, not by whether it would move**, on purpose: only the layout knows that a flush-left
+  member's number stays where TeX set it, so such a member stays English although its number was in no danger. Of three titles
+  side by side with white numbers (2608.22985v1 p2) two are centred and lost theirs, the third is flush left; all three stay
+  English.
+- **Never half a member.** The refusal is the member's, on every page it stands on: its text, its elements and its number stay
+  together. A cell across columns leaves its group of cells the original's, as for any other reason.
+- **Counted** (574 papers' bundles, 12,684 pages, every unit's row its own source, zh): 17 members of 5 papers on 9 pages, all
+  `figure` text, go from laid to the original's, 17 crops with them (one title loses two, the flush-left one none); every other
+  member's lines, and every other crop's place, clip and order (229,315), are the same. Seven records of these members on the page
+  after their own, where nothing of theirs stands or is drawn, say `unproven` where they said `none`.
+- **Versions.** None moves: the lay is the reader's, no stored object changes, and a paper prepared before is read by the rule as
+  it stands.
+- **Known limits.** Not judged: the ink glued after a member's last glyph (its trail and its end mark, ids `~` and `~$`) and the
+  number of a name babel wrote, which `readMember` does not read; white ones are lost as before, and the 574 papers have none.
+  The colour is the one the part states for the element, its glyphs' most common: a formula of two colours of which white is the
+  lesser loses its white part as before. An ink that is not white and stands on a darker ground is dulled or lost as before;
+  among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
+  weighed the same day and left (77 lines for 17 places).
 
 ## 19. The engine's contract
 

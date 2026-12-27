@@ -21,7 +21,7 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 146407,
+    "productCode": 146409,
     "productModules": 779,
     "contentVersions": 9,
     "budgetsUnmeasured": 274,
@@ -608,7 +608,7 @@
      "pkg:reader": 24901,
      "pkg:text": 803,
      "pkg:translate": 6299,
-     "pkg:typeset": 16641,
+     "pkg:typeset": 16643,
      "pkg:ui": 3237,
      "today-engine": 26438
     },
@@ -5230,6 +5230,15 @@
    "reason": "a figure's sentence in several colours joined into one text and an abstract's title the source names none for, PDF-READER §18.131",
    "commit": "9e62ed16ffd82b522fb65d58adbbb5d5883ab3e6",
    "at": "2026-12-27T00:49:33.831Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 146152,
+   "to": 146154,
+   "reason": "a number or an element drawn as its crop, stated white, keeps its member the original's (docs/PDF-READER.md §18.133): the list of what a member moves and its one condition, +2 in packages/typeset/src/lay/read.ts",
+   "commit": "e57cce2c4b775369f5e8bebb31083b945b3adf8e",
+   "at": "2026-12-27T00:50:44.302Z"
   }
  ]
 }
