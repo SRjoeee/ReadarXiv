@@ -13413,7 +13413,8 @@ papers has such names, that flag and a map besides, so no map proves the rule; o
 fonts do map, in 68 papers, 8,260 are their codes' characters, and the other 9, WinAnsi's punctuation at 0x85 to 0x97, are controls as
 codes, no reading already. PDF.js hands on the symbolic flag alone, and makes flags up for a font with no descriptor, so
 the descriptor is asked for by what it fills in there, the ascent and the box. A font flagged neither way, against the standard, passes
-for one flagged Latin; none of the 532 papers has one.
+for one flagged Latin; none of the 532 papers has one. A name that is a glyph's
+number as PDF.js reads numbers (`g109`, `c109`: `remove.ts` `CODE_NAME`) is vouched for by no flag: the character may be the name's.
 
 A glyph so marked (`nu`) is taken for no character anywhere:
 

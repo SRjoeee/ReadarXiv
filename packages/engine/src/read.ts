@@ -97,8 +97,9 @@ type FontFacts = { toUnicode?: { _map?: unknown } } & {
  * and where the font says nothing of the code (no entry, and no name but a NUMBER_NAME), PDF.js's character then the code
  * itself: `[μb/sr]` read "[mb/sr]" is a unit a thousand times over. Not where the file's own descriptor of the font flags it
  * not symbolic, its codes then the standard Latin ones (ISO 32000-1 table 123; the 1,109 such glyphs of 5 papers have each the
- * outline of its code's character in the typeface itself). Nothing else of the glyph (its advance, its face's pitch) is in
- * doubt. Asked of the code, never of the font as a whole: the font of the icon at 167 has a "§" at another code
+ * outline of its code's character in the typeface itself) and its name is no CODE_NAME, whose number PDF.js may have read for the
+ * character. Nothing else of the glyph (its advance, its face's pitch) is in doubt. Asked of the code, never of the font as a
+ * whole: the font of the icon at 167 has a "§" at another code
  */
 export function noReadingOf(font: FontFacts | null, code: number, u: string): boolean {
   if (!/\S/.test(u)) return false
@@ -111,9 +112,9 @@ export function noReadingOf(font: FontFacts | null, code: number, u: string): bo
   // (a descriptor in the file: with none, PDF.js gives a Type 3 font an ascent of NaN and a standard font no box. One flagged
   // neither way, against the standard, passes for one flagged Latin: none of 532 papers')
   const latin = font.isSymbolicFont === false && font.bbox && Number.isFinite(font.ascent)
-  if (typeof own !== 'string') return name !== u && !(latin && NUMBER_NAME.test(String(name)))
   // (a producer's name for a glyph it knew no character of, `g36`: PDF.js reads the glyph's number as a character's)
   const number = typeof name === 'string' && CODE_NAME.test(name) ? Number(/\d+$/.exec(name)?.[0]) : null
+  if (typeof own !== 'string') return name !== u && !(latin && number === null && NUMBER_NAME.test(String(name)))
   return own.codePointAt(0) === number || u.normalize('NFKC') !== own.normalize('NFKC')
 }
 

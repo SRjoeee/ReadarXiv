@@ -1277,6 +1277,15 @@ describe('a glyph whose Unicode is no reading of it (A17, today’s nu)', () => 
     expect(noReadingOf({ toUnicode: map([1, '$']), differences: names }, 1, '$')).toBe(true)
     expect(noReadingOf({ toUnicode: map([1, 'C']), differences: names }, 1, 'C')).toBe(false)
     expect(noReadingOf({ toUnicode: map(), differences: names }, 2, '\u0002')).toBe(true)
+    // (nor does the descriptor of a font flagged Latin vouch for one: `g109` is a glyph's number, and PDF.js reads an m of it)
+    const latin = { toUnicode: map(), isSymbolicFont: false, ascent: 0.9, bbox: [0, 0, 1, 1] }
+    for (const [name, unread] of [
+      ['uni00000050', false],
+      ['s109', false],
+      ['g109', true],
+      ['c109', true],
+    ] as const)
+      expect(noReadingOf({ ...latin, differences: Object.assign([], { 109: name }) }, 109, 'm')).toBe(unread)
     // (a composite font's codes are its glyphs' numbers)
     expect(noReadingOf({ toUnicode: {}, composite: true }, 36, '$')).toBe(true)
     expect(noReadingOf({ toUnicode: map([1, 'a']), composite: true }, 97, 'a')).toBe(true)
