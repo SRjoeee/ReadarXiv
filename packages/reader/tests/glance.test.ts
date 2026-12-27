@@ -58,6 +58,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
         lines: first,
         of: read.of,
         els: read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : [],
+        math: read.figure ? first[0]?.runs.slice(1) : [],
       },
       ...(read.second
         ? [
@@ -65,6 +66,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
               unit: { id: 'u2', kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
               lines: [line(400, read.colour)],
               els: [],
+              math: [],
               of: [],
             },
           ]

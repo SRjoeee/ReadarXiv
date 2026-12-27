@@ -522,9 +522,8 @@ async function layPage(
   const blockOf = (m: Laid) => blocks[m.ord] as Block
   const stay = inkBeside(lines, members.map(blockOf))
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
-  const cut = blocks.flatMap((b) => b.els.flatMap(([, e]) => e.ink))
-  const ours = (ink: Box) => cut.some(([, a, b, c, e]) => meet(ink, [a, b, c, e]) > meet(ink, ink) / 2)
-  const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !ours(r.ink)))
+  const math = new Set(blocks.flatMap((b) => b.math))
+  const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
   const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
   const now: Laid[] = []
   const late: Laid[] = []

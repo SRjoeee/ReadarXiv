@@ -734,6 +734,40 @@ describe('a block’s unit', () => {
       expect(ink?.[4]).toBeCloseTo(607.5 + 0.4 + 0.2)
     })
 
+    it('holds an index as thin as a minus, whose ink hangs clear of its letter’s, with all that comes after it (2608.01465, page 9: U′₋(x))', async () => {
+      // (the ink of ¯, from 0.6 to 0.65 of its size: here its top 0.05 of the line’s size under the letter’s foot)
+      const pieces: Piece[] = [
+        'Since U',
+        ['1', MATH, 8, 4],
+        ['¯', MATH, 8, -5.9, 4],
+        ['(x)', MATH],
+        ' is what was given.',
+      ]
+      const b = await blockOf(...pieces)
+      expect(formulas(b)).toEqual(['U1¯(x)'])
+      expect(b?.els[0]?.[1].ink[0]?.[2]).toBeCloseTo(600 - 2.5 - 0.2)
+      // (its runs told, by which its crop is kept clear of every other: no word, and none of the rest)
+      expect(b?.math.map((r) => r.s).join('')).toBe('U1¯(x)')
+    })
+
+    it('stays the original’s where a sign of it was read into another line: an arrow over its letter, what a limit goes to; not where the sign stands at a word', async () => {
+      const line = ['We take the force ', ['F', MATH], ' as it is given to us here.'] as Piece[]
+      const with_ = async (...signs: Item[]) => {
+        const { blocks } = await read([...signs, ...para(PROSE, 720), ...lineOf(...line), ...para(PROSE, 500)], 2)
+        return blocks.some((b) => b.lines[0]?.base === 600)
+      }
+      const f = 72 + 18 * 5
+      expect(await with_()).toBe(true)
+      expect(await with_(['→', f, 607, 5, MATH])).toBe(false)
+      expect(await with_(['→', f - 60, 607, 5, MATH])).toBe(true)
+      // (the next line’s, a line’s height off, is that line’s own)
+      expect(await with_(['→', f, 612, 5, MATH])).toBe(true)
+      const limit = async (up: number) =>
+        read([...para(PROSE, 720), ['We take here the lim', 72, 600, 10], ['n→∞', 158, 600 + up, 7, MATH]], 2)
+      expect((await limit(-6)).blocks.map((b) => b.lines[0]?.base)).toEqual([720])
+      expect((await limit(-20)).blocks.map((b) => b.lines[0]?.base)).toEqual([720, 600])
+    })
+
     it('holds a level of a fraction over the line; and stays the original’s where a large sign of another line hangs into it', async () => {
       const level = await inkOf('We take the half ', ['1', MATH, 10, 6], ['x', MATH], ' as it is given to us here.')
       expect(level?.[2]).toBeCloseTo(600 - 0.2 - 0.2)
