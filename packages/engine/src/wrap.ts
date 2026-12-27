@@ -45,6 +45,7 @@ import type {
   Container,
   LexOp,
   LexOps,
+  GivenFacts,
   Operand,
   PdfDict,
   PdfLib,
@@ -63,7 +64,7 @@ import type { PdfObjects } from './xref.ts'
 
 /** a page as wrapOf takes it: alignOf's facts of PDF.js's list of it, and planOf's groups of its shows, paths, images and shadings */
 export interface WrapPlan {
-  facts: { codes: (number | null)[][]; paths: number; images?: number; shadings?: number }
+  facts: GivenFacts
   shows: Map<number, (string | null | undefined)[]>
   paths: Map<number, string>
   images?: Map<number, string>

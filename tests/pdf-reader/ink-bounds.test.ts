@@ -99,13 +99,25 @@ function diff(a: unknown, b: unknown, at = ''): string | null {
       !(((ADDED.has(k) && 'segs' in o) || (PAGE.has(k) && 'boxes' in o && 'glyphs' in o)) && !(k in other))
     const ka = Object.keys(a).filter(added(a, b)), kb = Object.keys(b)
     if (ka.join() !== kb.join()) return `${at}: keys ${ka.join()} against ${kb.join()}`
+    const now = withoutTheFill(a as Rec)
     for (const k of ka) {
-      const d = diff((a as Rec)[k], (b as Rec)[k], `${at}.${k}`)
+      const d = diff(now[k], (b as Rec)[k], `${at}.${k}`)
       if (d) return d
     }
     return null
   }
   return `${at}: ${String(a)} against ${String(b)}`
+}
+/** the one seeded page (of the 3,000 below) that paints a shading into the shapes of glyphs, those glyphs' ink since the copy
+ *  (PDF-READER §18.132): its number, the box that paint now has, the page's only one and after its glyphs, where the copy had
+ *  none; whether it is being compared, and the readings it was met in */
+const FILLED = { n: 1326, box: [3692.2799999999997, 180.58, 4336.26, 190.28], on: false, met: 0 }
+/** the walk's reading of that page without that one box; every other value, and every other reading, as it is */
+function withoutTheFill(a: Rec): Rec {
+  if (!FILLED.on || String(a.boxes) !== String(FILLED.box)) return a
+  FILLED.met++
+  if (a.paths) expect((a.paths as number[]).map(glyphFillOf)).toEqual([0])
+  return { ...a, boxes: [], ...(a.paths ? { paths: [] } : {}) }
 }
 /** what a call gave, or what it threw (its class and message) */
 const outcome = (f: () => unknown) => {
@@ -408,24 +420,15 @@ function listOf(next: () => number): List {
   return { fnArray, argsArray }
 }
 
-/** the list without the shadings it paints */
-const withoutShadings = (list: List): List => {
-  const kept = list.fnArray.map((_, i) => i).filter(i => list.fnArray[i] !== O.shadingFill)
-  return { fnArray: kept.map(i => list.fnArray[i]!), argsArray: kept.map(i => list.argsArray[i]) }
-}
-
 describe("pageInk's walk reads every list as it did before it read PDF.js's values through its readers", () => {
   it('on 3,000 seeded synthetic pages of every shape, whole and in pieces, under every reading', () => {
     const next = rng(20261113)
-    let glyphs = 0, boxes = 0, shapes = 0, type3 = 0, capped = 0, degraded = 0, filled = 0
+    let glyphs = 0, boxes = 0, shapes = 0, type3 = 0, capped = 0, degraded = 0
     for (let n = 0; n < 3000; n++) {
       const list = listOf(next)
       const objs = objectsOf(n % 40, n % 7 !== 0)
-      // (a shading painted into the shapes of glyphs is those glyphs' ink since the copy, PDF-READER §18.132: a page that
-      // paints one is held without its shadings)
-      const fills = (NOW.pageInk(O, list, objs, { ...READINGS[2]![1] }).paths as number[]).some(k => glyphFillOf(k) !== null)
-      if (fills) filled++
-      expect(inkDifference(fills ? withoutShadings(list) : list, objs), `list ${n}`).toBeNull()
+      FILLED.on = n === FILLED.n
+      expect(inkDifference(list, objs), `list ${n}`).toBeNull()
       const ink = BEFORE.pageInk(O, list, objs, { rotate: 0, indices: true, turned: true, shapesAll: true })
       glyphs += (ink.glyphs as unknown[]).length
       boxes += (ink.boxes as unknown[]).length / 4
@@ -442,8 +445,7 @@ describe("pageInk's walk reads every list as it did before it read PDF.js's valu
     expect(type3).toBeGreaterThan(1000)
     expect(capped).toBeGreaterThan(10)
     expect(degraded).toBeGreaterThan(10)
-    expect(filled).toBeGreaterThan(0)
-    expect(filled).toBeLessThan(30)
+    expect(FILLED.met).toBeGreaterThan(0)
   }, 120_000)
 
   it('at each bound: the graphics state past STACK_MAX, a Type 3 procedure past its bound, a merged page, a long path', () => {
