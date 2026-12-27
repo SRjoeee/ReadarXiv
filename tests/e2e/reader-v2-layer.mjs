@@ -20,6 +20,29 @@ export async function layerChecks(t) {
   /** a laid page's translation on the right (its text layer is built after the page is put in place) */
   const echoed = (page, timeout = 15_000) => page.waitForFunction(sel => (document.querySelector(sel)?.textContent ?? '').includes('[echo]'), RIGHT, { timeout }).then(() => true, () => false)
   const asks = kind => api.asked(kind).length
+  /** from now on, each original's picture going out over its translation on the right: what is under it in the task it is put
+   *  there, what the pointer meets, its opacity then and in each frame after, and the last
+   *  frame that had any of it (a busy page takes the element out late, never the picture: the browser runs the fade by itself) */
+  const watchGoing = page => page.evaluate(sel => {
+    window.__going = []
+    new MutationObserver(records => {
+      for (const el of records.flatMap(r => [...r.addedNodes])) {
+        if (el.localName !== 'canvas' || !el.inert) continue
+        const slot = el.parentElement, box = slot.getBoundingClientRect(), pane = slot.closest(sel).getBoundingClientRect()
+        const at = document.elementFromPoint(box.left + box.width / 2, Math.max(box.top, pane.top) + 80), t0 = performance.now()
+        const one = { laid: !!slot.querySelector('.axt-over'), pointer: slot.contains(at) && at !== el, seen: [Number(getComputedStyle(el).opacity)] }
+        const frame = () => {
+          if (!el.isConnected) return Object.assign(one, { width: el.width })
+          if (one.seen[one.seen.push(Number(getComputedStyle(el).opacity)) - 1] > 0) one.last = performance.now() - t0
+          requestAnimationFrame(frame)
+        }
+        window.__going.push(one)
+        requestAnimationFrame(frame)
+      }
+    }).observe(document.querySelector(sel), { childList: true, subtree: true })
+  }, RIGHT)
+  /** the first of them once it is gone, or null where none came */
+  const wentOut = page => page.waitForFunction(() => window.__going[0]?.width === undefined ? null : window.__going[0], null, { timeout: 15_000 }).then(h => h.jsonValue(), () => null)
 
   // ------------------------------------------------------------------------------------------------ the reader on the layer
   section('the reader on the layer: prepared, laid on the right as the extension translates, the original until then; the contents, a link out of the paper, the original\'s download')
@@ -37,9 +60,14 @@ export async function layerChecks(t) {
     const preparing = await page.waitForFunction(() => window.__reader.reader.state().layer.s === 'preparing', null, { timeout: 10_000 }).then(() => true, () => false)
     const during = { laid: (await probe(page)).laidPages, phase: (await readerState(page)).phase }
     check('while the paper is prepared, the reader says it is preparing and lays nothing', preparing && during.laid === 0 && during.phase === 'preparing', JSON.stringify(during))
+    await watchGoing(page)
     const wasLaid = (await laid(page)) && (await echoed(page))
     const text = await rightText(page)
     check('the extension\'s translation taken: a page laid on the right, its translation the echo service\'s', wasLaid && /\[echo\]/.test(text) && echo.seen.post > postsBefore, `${(await probe(page)).laidPages} laid; ${echo.seen.post - postsBefore} asks of the service; ${text.slice(0, 80)}`)
+    // the original seen until then goes out over the translation: which is there whole under it, takes the pointer, and shows from
+    // the first picture on; no picture has any of the original after 0.3 s, and nothing of it is kept
+    const went = await wentOut(page)
+    check('the original that stood on the right goes out over its translation, which is in place at once under it, has the pointer and shows from the first picture; no picture has any of it after 0.3 s', !!went && went.laid && went.pointer && went.seen[0] < 1 && went.seen.every((o, i) => !i || o <= went.seen[i - 1]) && (went.last ?? 0) <= 300 && went.width === 0, JSON.stringify(went))
     control('a page the layer has not laid shows no translation (before the prepare ended)', { ok: during.laid > 0, detail: `${during.laid} laid then` })
     const mine = since(), opensSeen = mine.filter(r => r.path === '/api/v2/open'), objects = mine.filter(r => r.path.startsWith('/api/v2/o/')).map(r => r.path)
     check('our server asked as the reader asks it: opens naming no target (rows made here), the paper followed until its layer, each object once (the store keeps it)', opensSeen.length >= 1 && opensSeen.every(r => r.body?.includes('"target":null')) && mine.some(r => r.path.startsWith('/api/v2/papers/')) && new Set(objects).size === objects.length, `${opensSeen.length} open(s) ${opensSeen[0]?.body}; ${mine.filter(r => r.path.startsWith('/api/v2/papers/')).length} follow(s); ${objects.length} object asks, ${new Set(objects).size} distinct`)

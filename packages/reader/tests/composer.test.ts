@@ -691,30 +691,6 @@ describe("what stays the original's", () => {
     const p3 = w.composer.laid(3) as Page
     expect(p3.members.map((m) => m.state)).toEqual(['laid', 'unwrapped'])
     expect(w.settled()(3)).toBe(false)
-    // (arXiv's page is the page's last word where the layer names no part of it; never where a row of it did not come)
-    expect([1, 2].map((n) => (w.stack.contentOf(n) as ViewContent).last)).toEqual([undefined, true])
-  })
-  it("takes back its word that a page is arXiv's for good where the layer's document goes (the layer refused): the word said no more, each page it was said of asked again", async () => {
-    const w = world({
-      pages: new Map([
-        [1, partOf(1, [member(10, 1, 0)])],
-        [2, null as unknown as Part],
-      ]),
-    })
-    w.stack.setNear([1, 2])
-    open(w, rowsOf('de', ['u10'], true))
-    await settle()
-    w.stack.put(1)
-    await settle()
-    w.clock.advance(HOLD_MS)
-    await settle()
-    expect(w.composer.laid(1)).not.toBeNull()
-    expect((w.stack.contentOf(2) as ViewContent).last).toBe(true)
-    const asked = vi.spyOn(w.stack, 'refresh')
-    w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
-    expect((w.stack.contentOf(2) as ViewContent).last).toBeUndefined()
-    // (every page)
-    expect(asked).toHaveBeenCalledWith()
   })
   it('a page whose every translated member is held as the original is told settled, its Page read by page(n) (Codex on #689)', async () => {
     // (both rows accepted, both members' groups missing from the composed document: each member unwrapped, the page hides
@@ -732,37 +708,7 @@ describe("what stays the original's", () => {
     expect(laid).toEqual([])
     expect(told).toEqual([{ n: 1 }])
     expect(w.composer.page(1)?.members.map((m) => m.state)).toEqual(['unwrapped', 'unwrapped'])
-    // (every row in, nothing of its own laid: arXiv's page is the page's last word, the layer's rule)
-    expect((w.stack.contentOf(1) as ViewContent).last).toBe(true)
   })
-  for (const [said, rows] of [
-    ['the first in and held as the original, the second failed', ['in', 'failed']],
-    ['the first failed, the second in and held as the original', ['failed', 'in']],
-    ['the first in and held as the original, the second never come', ['in', 'none']],
-    ['the first never come, the second in and held as the original', ['none', 'in']],
-  ] as const)
-    it(`a page one row of which failed or did not come is not said arXiv's for good, whichever row it is (${said}): every row of the page is asked, not its first or its last alone`, async () => {
-      const w = world({ pages: new Map([[1, partOf(1, [member(10, 1, 0), member(11, 1, 1)])]]), holds: () => false })
-      w.stack.setNear([1])
-      const ids = ['u10', 'u11']
-      const source = rowsOf(
-        'de',
-        ids.filter((_, i) => rows[i] === 'in'),
-        true,
-      )
-      const failed = ids.filter((_, i) => rows[i] === 'failed')
-      open(w, {
-        ...source,
-        get: (id) => (failed.includes(id) ? ({ id, ok: false, why: { kind: 'refused' } } as Row) : source.get(id)),
-      })
-      await settle()
-      w.clock.advance(HOLD_MS)
-      await settle()
-      expect(w.composer.laid(1)).toBeNull()
-      expect(w.settled()(1)).toBe(true)
-      // (nothing of the layer's laid over the page, as where both rows are in; but another try may mend the row: no last word)
-      expect((w.stack.contentOf(1) as ViewContent).last).toBeUndefined()
-    })
   it('a member left unwrapped keeps its links at A’s boxes, over the original’s text (Codex on #626)', async () => {
     // (Page.links held the unwrapped member's links where its translation, now not drawn, had moved them: over the original's
     // text, opening from words they are not on; the laid member's stay moved, a link of no member's at its box; each with its
@@ -827,8 +773,6 @@ describe('the stall clock and failures', () => {
     await settle()
     expect(w.settled()(1)).toBe(true)
     expect(w.warns).toEqual(['a page of the layer'])
-    // (a failure is no last word of the page: another try may mend it)
-    expect((w.stack.contentOf(1) as ViewContent).last).toBeUndefined()
     w.failing.delete(1)
     w.stack.setNear([])
     w.stack.setNear([1])
@@ -2298,7 +2242,6 @@ describe('the toggles turned and turned back: the drawing a function of the part
     expect(w.composer.laid(1)).toBeNull()
     expect(w.settled()(1)).toBe(true)
     expect(w.composer.page(1)?.members.map((m) => m.state)).toEqual(['refused'])
-    expect((w.stack.contentOf(1) as ViewContent).last).toBeUndefined()
     // (translated after all: its page is laid)
     rows.state([ROWS_Q])
     await settle()
