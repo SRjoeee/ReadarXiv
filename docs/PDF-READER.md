@@ -13423,7 +13423,9 @@ A glyph so marked (`nu`) is taken for no character anywhere:
 - the reader's text layer writes none for it. The layer takes a crop's text from what PDF.js reads under it on the original,
   which for the icon is the code again: copied, found and read aloud before the link's words. An element none of whose glyphs is read, and
   whose source gives no reading, states an empty copy text (format's `El.copy`), as do a trail and an end mark so made, and the layer drops
-  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before.
+  what PDF.js read there (`compose/text.ts`). A formula that holds one such glyph among others keeps its text as before. Known limit:
+  an icon and a letter of one Type 3 font that PDF.js reads as one text item are dropped together, so that the letter is not copied or
+  found there; the page's picture is as printed. A made page alone does so.
 
 The verdict says nothing of a glyph's advance: a face's pitch is read of every glyph it sets. `figure-text.ts` reads the
 verdict too, its own pattern of private characters gone. The wrap's test of a font as a whole (`remove.ts` `unicodeOf`) stays: today's engine wraps its
