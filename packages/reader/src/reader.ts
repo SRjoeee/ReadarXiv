@@ -365,31 +365,6 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
-/** one thing and those who hold it (the served faces, `servedHeld`): made at the first hold, kept while anyone holds it, let go
- *  when the last holder does and not before, made anew at a hold after that. `end`: what lets the thing go, called once for each
- *  one made. Used where GLANCE is; here and in no file of its own, which a build without the glance would name among its files */
-export function keeper<T>(end: (it: T) => void) {
-  let now: { it: T; holders: number } | null = null
-  return {
-    /** the thing held (made by `make` where no one holds it), and this holder's letting go of it (once) */
-    hold(make: () => T): { it: T; letGo(): void } {
-      now ??= { it: make(), holders: 0 }
-      const mine = now
-      mine.holders++
-      let holding = true
-      return {
-        it: mine.it,
-        letGo() {
-          if (!holding) return
-          holding = false
-          if (--mine.holders) return
-          now = null
-          end(mine.it)
-        },
-      }
-    },
-  }
-}
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
  *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
 function originCounts(list: readonly ProvenSource[]): Record<string, number | string | null> {
@@ -533,27 +508,18 @@ export function openReader(
     composer: Composer | null = null,
     highlight: Highlight | null = null,
     previews: import('./preview/previews.ts').Previews | null = null
-  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's), with the
-   *  code. Held by whoever shows text in them, the glance from its start until it is taken off and the layer's code while it
-   *  is loaded (`servedHeld`): they leave the document, and their classes with them, when the last of the two lets go
-   *  and not before. A glance still read keeps its faces when the layer's code is let go under it (the layer refused), and the
-   *  code loaded again finds them as they were */
+  /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's): the visit's,
+   *  made by whichever wants them first, the glance or the layer's code, and out of the document, their classes with them, once,
+   *  as the reader closes */
   let served: import('./compose/served.ts').Served | null = null
-  const servedHeld = keeper<import('./compose/served.ts').Served>((s) => {
-    s.faces.dispose()
-    if (served === s) served = null
-  })
   const narrowNow = () => documentReads > 0
   const lostNow = () => {
     if (facesLost) return
     facesLost = true
     tellSoon()
   }
-  const holdServed = (S: typeof import('./compose/served.ts')) => {
-    const h = servedHeld.hold(() => S.createServed({ fetch: host.fetch, root, lost: lostNow, narrow: narrowNow }))
-    served = h.it
-    return h
-  }
+  const servedOf = (S: typeof import('./compose/served.ts')) =>
+    (served ??= S.createServed({ fetch: host.fetch, root, lost: lostNow, narrow: narrowNow }))
   /** the typesetter's chunk, asked with the code; the target its first reads were asked ahead for (warmSoon) */
   let typesetCode: Promise<typeof import('./compose/typeset.ts')> | null = null
   let warmed = ''
@@ -574,14 +540,13 @@ export function openReader(
   })
   /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
    *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
-   *  comes first). Its chunk, the served faces (the composer's own, held from now: one set of classes, and the
+   *  comes first). Its chunk, the served faces (the visit's, the composer's own: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
-   *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, its hold
-   *  of the faces with it, and nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
+   *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, and
+   *  nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
   let glancing = false
   let glanceTarget: string | null = null
   let glance: { run(on: boolean): void; setClasses(): void; dispose(): void } | null = null
-  let glanceHold: { letGo(): void } | null = null
   let glanceRuns = false
   /** the one word of whether the glance goes on: the document in the foreground, the translation shown, no layer in */
   const glanceMay = (s: State) => s.visible && translationShown(s) && !s.doc?.layer
@@ -598,7 +563,6 @@ export function openReader(
     if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
       glanceTarget = null
       glance?.dispose()
-      glanceHold?.letGo()
       rt.input({ i: 'panes.glanced', on: false })
     }
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
@@ -616,9 +580,7 @@ export function openReader(
       .then(([G, S, T]) => {
         if (closed || !panes || glanceTarget !== target) return
         mark('glance.code')
-        const h = holdServed(S)
-        glanceHold = h
-        const sv = h.it
+        const sv = servedOf(S)
         const p = panes
         T.warmTypeset(sv, target)
         glance = G.glance({
@@ -1212,8 +1174,6 @@ export function openReader(
       // patterns, faces' index and CJK tables are asked once a translation is to be shown (warmSoon; on staging, asked later,
       // three round trips in a row before composedOpen)
       mark('codeAsked')
-      let faces: import('./compose/faces.ts').Faces | null = null
-      let hold: { letGo(): void } | null = null
       void import('./compose/groups.ts').catch(() => {})
       typesetCode = o.engine ? null : import('./compose/typeset.ts')
       typesetCode?.catch(() => {})
@@ -1226,19 +1186,19 @@ export function openReader(
       ]).then(
         async ([C, F, H, k, S]) => {
           if (!k || signal.aborted || !panes) return
-          const narrow = () => documentReads > 0
-          const lost = () => {
-            if (facesLost) return
-            facesLost = true
-            tellSoon()
-          }
+          const faces = S
+            ? servedOf(S).faces
+            : F.createFaces({
+                table: o.engine?.faces ?? {},
+                fetch: host.fetch,
+                root,
+                lost: lostNow,
+                narrow: narrowNow,
+              })
           if (S) {
-            if (GLANCE) hold = holdServed(S)
-            else served = S.createServed({ fetch: host.fetch, root, lost, narrow })
-            faces = (served as import('./compose/served.ts').Served).faces
             warmSoon(rt.state)
             warmFirst()
-          } else faces = F.createFaces({ table: o.engine?.faces ?? {}, fetch: host.fetch, root, lost, narrow })
+          }
           waves = faces
           // (the lay itself is made once the head is read: the composed document's open, whose own it is)
           const lay: Lay = (part, rs) => (composed?.lay ?? none)(part, rs)
@@ -1269,9 +1229,7 @@ export function openReader(
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
-          composer.on('laid', () =>
-            rt.input({ i: 'panes.laid', laid: composer?.probe().laidPages as number, total: head?.paper.pages ?? 0 }),
-          )
+          composer.on('laid', tellLaid)
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
           void import('./preview/wire.ts').then(
@@ -1308,16 +1266,8 @@ export function openReader(
         previews = null
         composer?.dispose()
         highlight?.dispose()
-        // (the faces out of the document with the code that added them, faces.ts's promise; the served ones with the last
-        // that holds them, a glance still read before the code: servedHeld)
-        if (GLANCE && hold) hold.letGo()
-        else faces?.dispose()
         composer = null
         highlight = null
-        faces = null
-        if (!GLANCE) served = null
-        typesetCode = null
-        warmed = ''
       }
     },
     composed(spec, t, emit, signal) {
@@ -1645,8 +1595,18 @@ export function openReader(
       () => {},
     )
   }
+  const tellLaid = () =>
+    rt.input({ i: 'panes.laid', laid: Number(composer?.probe().laidPages ?? 0), total: head?.paper.pages ?? 0 })
+  /** what the reader asks for: the target and what to translate */
+  const asksOf = (s: State) => `${targetOf(s)} ${JSON.stringify(s.prefs.value.classes)}`
+  let asked = asksOf(rt.state)
   const onState = (s: State) => {
     warmSoon(s)
+    if (asked !== asksOf(s)) {
+      asked = asksOf(s)
+      panes?.right.asked()
+      tellLaid()
+    }
     if (GLANCE) glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
@@ -1980,10 +1940,7 @@ export function openReader(
     close() {
       if (closed) return
       closed = true
-      if (GLANCE) {
-        glance?.dispose()
-        glanceHold?.letGo()
-      }
+      if (GLANCE) glance?.dispose()
       unstate()
       reads.abort()
       unwatch()
@@ -2008,6 +1965,8 @@ export function openReader(
         if (GLANCE) root.removeAttribute('data-axt-layer-text')
         for (const k of BAND_VARS) root.style.removeProperty(k)
       })
+      // (the faces, once what drew text in them has gone: the visit's, or the table's of a host's own engine)
+      ;(served?.faces ?? waves)?.dispose()
       listeners.clear()
     },
   }

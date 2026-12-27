@@ -2399,6 +2399,13 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the original alone, then side by side, landed while the right's page 1 drew: put in place undrawn, its translation over no
   page, in view until a zoom; a host that takes the right's pane out at no width (laid out still) keeps its slots near and in
   view, so no observer asked them again (lane switch-blank's record).
+  A redraw given up leaves the page the canvas it had (2026-12-27): PDF.js takes that one away with the new one, and nothing it
+  can be told keeps it (its `PDFPageDetailView#draw` puts its own back in the same case), so the stack puts it back in the same
+  task and draws the page again at the scale it stands at. A step back within the redraw of the step before (0.4 s after it, for
+  10 to 95 ms) had left a page's figures and rules out until another zoom, the scale being the one the page was drawn at.
+  One drawing runs at a time, and a drawing let go is over there and then (`untilGone`): PDF.js answers nothing of a document
+  destroyed, and one that waited for its page's text of the layer replaced had kept the right pane from drawing any page again
+  (9 of 19 runs of a glance, its layer and a newer one, on a phone; none of 11 since).
 - **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
   his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
   as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a
@@ -2587,6 +2594,28 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   longest upright lines of eight characters or more that carry a run of the target's script naming no fill of its own, the
   runs this ink rule governs; a page that offers fewer than three fails the check, naming what it offered, so that a title in
   the PDF's own colour never stands in for them (lane harness-weight, 2026-11-13).
+- **A translation painted stays until another one is drawn** (2026-12-27). A paper prepared again is another layer: the composed
+  document goes, and with it every commit, and until the new one's page was drawn the slot showed arXiv's page (0.4 to 1.1 s, as
+  long as the new head took; a layer that then failed left it there). The rule is the page stack's (`packages/reader` stack.ts
+  `stays`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
+  translation's drawing alone, in the one task of every swap, never to a page with none. So a new layer, one that cannot be had,
+  a page the new one lays with nothing, a drawing that failed or stalled are one case. Once its page's content is no longer the
+  one it was drawn as, the drawing is a picture (`picture`, asked of what stands, never marked): what it was drawn from is gone
+  with its document, or its groups are set for another. That is so of every page in the moment the document goes, in view, near,
+  held for the focus or kept off the view: no zoom, detail or crop of a picture is drawn again (PDF.js empties the canvas of a
+  page view updated after its document went), the sheet scales it, and one kept off the view comes back with its crops on the
+  grid they left. A page whose redraw the document's end cuts short keeps the canvas it had (§11.7). What
+  the reader asks ends it (`Stack.asked`): another target, or other things translated; the original alone hides the pane, and
+  closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
+  window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and
+  as muted until the next one is in place (the highlight and the sync's anchors leave it). What a picture stands on beside its
+  canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
+  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
+  their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
+  closes (`reader.ts` `servedOf`). Let go with a layer refused, 14 % of a page's pixels changed as its text fell to the
+  system's faces, and a selection lost its paint. A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
+  is drawn, was built beside it: twice the code, and a third document's worker meanwhile (56 MB more on 2509.01799v2, 45 MB of
+  PDF), against the canvases of the pages near the view (9 MB there).
 - **No flash coming back** (the owner's goal of 2026-10-24: a page already seen never shows the original, or an empty place,
   before its translation, coming back to it). A retired page's drawing — its copy, its SVG and its links, detached — is kept off the view,
   and put back in its place in the same task as the page comes near again (`bringBack`), one pane height before it can be

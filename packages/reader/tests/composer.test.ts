@@ -62,6 +62,8 @@ type FakeStack = Omit<Stack, 'ahead'> & {
   ahead: ReturnType<typeof vi.fn<(n: number, signal: AbortSignal) => Promise<boolean>>>
   setNear(ns: number[]): void
   put(n: number): void
+  /** the slots whose drawing is left as it is (the stack's `stay`) */
+  left: Set<number>
   refreshed: number[]
   /** each slot's drawing as the stack's read gives it (whole, in view or parked) */
   drawn: Map<number, Drawn>
@@ -78,6 +80,7 @@ function fakeStack(pages: number): FakeStack {
     return d
   })
   const near = new Set<number>()
+  const left = new Set<number>()
   const shown = new Map<number, string>()
   const listeners = new Map<string, Set<(e: unknown) => void>>()
   const tell = <K extends keyof StackEvents>(type: K, e: StackEvents[K]) => {
@@ -148,6 +151,8 @@ function fakeStack(pages: number): FakeStack {
           tell('near', { n, on: true })
         }
     },
+    left,
+    stays: (n: number) => left.has(n),
     /** the slot's content put in place, as the stack's swap tells it */
     put(n: number) {
       const c = contentOf(n)
@@ -689,7 +694,7 @@ describe("what stays the original's", () => {
     // (arXiv's page is the page's last word where the layer names no part of it; never where a row of it did not come)
     expect([1, 2].map((n) => (w.stack.contentOf(n) as ViewContent).last)).toEqual([undefined, true])
   })
-  it("takes back its word that a page is arXiv's for good where it ends (the layer refused, its code let go): the word said no more, each page it was said of asked again", async () => {
+  it("takes back its word that a page is arXiv's for good where the layer's document goes (the layer refused): the word said no more, each page it was said of asked again", async () => {
     const w = world({
       pages: new Map([
         [1, partOf(1, [member(10, 1, 0)])],
@@ -705,10 +710,11 @@ describe("what stays the original's", () => {
     await settle()
     expect(w.composer.laid(1)).not.toBeNull()
     expect((w.stack.contentOf(2) as ViewContent).last).toBe(true)
-    w.stack.refreshed.length = 0
-    w.composer.dispose()
+    const asked = vi.spyOn(w.stack, 'refresh')
+    w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
     expect((w.stack.contentOf(2) as ViewContent).last).toBeUndefined()
-    expect(w.stack.refreshed).toEqual([2])
+    // (every page)
+    expect(asked).toHaveBeenCalledWith()
   })
   it('a page whose every translated member is held as the original is told settled, its Page read by page(n) (Codex on #689)', async () => {
     // (both rows accepted, both members' groups missing from the composed document: each member unwrapped, the page hides
@@ -864,6 +870,37 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     expect(w.stack.contentOf(1)?.key).not.toBe(was)
     expect(w.composer.muted(1)).toBe(false)
+  })
+  it("the document gone with a translation shown: counted and muted while the stack leaves it there, until the next document's commit", async () => {
+    const w = world()
+    w.stack.setNear([1])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    w.stack.put(1)
+    w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
+    w.stack.left.add(1)
+    expect(w.composer.laid(1)).toBeNull()
+    expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([true, 1])
+    w.composer.setDocuments({ original: {} as never, composed: {} as never, groups: groupsStub() })
+    await settle()
+    // (the next one's page committed, its drawing still to come: the page on screen is the one before)
+    expect(w.composer.laid(1)).not.toBeNull()
+    expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([true, 1])
+    w.stack.left.clear()
+    w.stack.put(1)
+    expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([false, 1])
+  })
+  it('the original alone chosen and left again: the page asked for is the one shown, nothing drawn for it', async () => {
+    const w = world()
+    w.stack.setNear([1])
+    open(w, rowsOf('de', allIds(w)))
+    await settle()
+    w.stack.put(1)
+    const was = w.stack.showing(1)
+    w.composer.setShown(false)
+    expect(w.stack.contentOf(1)?.key).toBe(was)
+    w.composer.setShown(true)
+    expect(w.stack.contentOf(1)?.key).toBe(was)
   })
   it("a page the new target lays with nothing, or whose rows will not come, goes back to the original's", async () => {
     const w = world()

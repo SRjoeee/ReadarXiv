@@ -18482,7 +18482,7 @@ for (const [where, page0, phone] of [
           assert(each.every((k) => k === 1) && new Set(asks).size === asks.length, `not each page once: ${asks}`)
         }
         // (the translation's pane out of the original's display as the website's sheet takes it out, web/src/v2/reader.css: at no
-        // width, its slots still near, so that arXiv's pages take their final pages' place there)
+        // width, its slots still near)
         await page.addStyleTag({
           content:
             ':root body[data-axt-pdf-mode="original"] .pane[data-side="right"] { display: block; position: absolute; inset-block: 0; inline-size: 0; visibility: hidden }',
@@ -18517,12 +18517,8 @@ for (const [where, page0, phone] of [
           `a step back: ${JSON.stringify(first.went)}`,
         )
         await press('original')
-        // (until arXiv's page has taken the final one's place in the slot out of sight: it stands there at the return, until the
-        // final page is drawn anew)
-        await waitFor(
-          page,
-          () => !document.querySelector('#right .axt-slot[data-page-number="2"] .axt-slot-view .axt-over > svg'),
-        )
+        // (a while out of sight: the final page stays in its slot, and is there in the first frame of the return)
+        await page.waitForTimeout(500)
         await page.evaluate(() => {
           window.__glance.went = {}
         })
@@ -18530,7 +18526,7 @@ for (const [where, page0, phone] of [
         await shows(2, 'F')
         await page.waitForTimeout(500)
         const { went, asks } = await seen()
-        assert(went[2]?.at(-1) === 'F', `page 2 not final at the return: ${JSON.stringify(went)}`)
+        assert(went[2]?.join('') === 'F', `page 2 not final all through the return: ${JSON.stringify(went)}`)
         assert(!Object.values(went).flat().includes('G'), `a glance over a page read: ${JSON.stringify(went)}`)
         once(asks)
         assert(asks.length === first.asks.length, `asked after the layer: ${asks}`)
