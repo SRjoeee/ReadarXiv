@@ -138,15 +138,16 @@ export interface GlanceDeps {
 type Layer = { members: Laid[]; covers: Box[] }
 /** a page's glance: its page laid, of the blocks its self-check lets stand: those that can be read on white (`now`), and the
  *  others, which wait for their ground (`late`); the original, and the steps of its text (`gone`), which that ground is
- *  painted without; its last drawing (`drawn`), and whether its reader has had a translation of it before them (`told`); `again`:
- *  in the place of the page's glance by other settings */
+ *  painted without; whether it has been drawn (`drawn`), and its reader has had a translation of it before them (`told`); `again`:
+ *  in the place of the page's glance by other settings. It is kept for the visit, and so holds no node and no canvas: those are a
+ *  drawing's own, its slot's while it stands there and nobody's after */
 type Laid1 = {
   page: Page
   now: Layer
   late: Layer
   original: PDFPageProxy
   gone: ReadonlySet<number>
-  drawn?: HTMLElement
+  drawn?: boolean
   told?: boolean
   again?: boolean
 }
@@ -236,8 +237,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
     const at = pages.get(main)
     const doc = of
     const laid = at && 'laid' in at ? at.laid : null
-    // (a translation is before its reader once a line of it hangs on the page: its drawing in the slot, and something in that)
-    if (laid && !laid.told && laid.drawn?.parentNode && laid.drawn.firstChild && d.doc() === doc) {
+    // (a translation is before its reader once a line of it hangs on the page: something in the drawing its slot has)
+    if (laid && !laid.told && d.stack.page(main)?.querySelector('[data-axt-glance] > *') && d.doc() === doc) {
       laid.told = true
       // (a turn later: the stack may be putting it in place, and nothing of its own is to be asked from within that)
       queueMicrotask(() => d.doc() === doc && d.told?.(main))
@@ -401,7 +402,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
         // original, with something of it to draw)
         if (!l.drawn && !l.again) el.animate(...FADE)
-        l.drawn = el
+        l.drawn = true
         return el
       } catch {
         note(n, 'draw.failed')

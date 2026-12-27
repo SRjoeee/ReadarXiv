@@ -40,6 +40,16 @@ const by = ([a = 1, b = 0, c = 0, d = 1, e = 0, f = 0]: Matrix, [p = 1, q = 0, r
   a * t + c * u + e,
   b * t + d * u + f,
 ]
+/** a box as matrix `m` sets it, whatever that turns, mirrors or slants: the range of its four corners */
+const boxOf = (m: Matrix, [x0 = 0, y0 = 0, x1 = 0, y1 = 0]: readonly number[]): Box => {
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(m, [x1 - x0, 0, 0, y1 - y0, x0, y0])
+  return [
+    e + Math.min(0, a) + Math.min(0, c),
+    f + Math.min(0, b) + Math.min(0, d),
+    e + Math.max(0, a) + Math.max(0, c),
+    f + Math.max(0, b) + Math.max(0, d),
+  ]
+}
 const START = {
   at: ONE,
   text: ONE,
@@ -66,11 +76,13 @@ const START = {
 
 const inks = new WeakMap<object, Map<string, Box | null>>()
 let pen: CanvasRenderingContext2D | null = null
-/** the ink of a glyph of a face, y up, its size one; null for one that has none. The browser's measure of the character PDF.js
- *  draws, in the face and by the font it draws it in (CanvasGraphics.setFont): over 4.2 million glyphs of 652 papers within
- *  0.02 of its pixels for 99.99 in 100 in Chromium, and in Firefox; WebKit's holds the glyph's own place on the line besides
- *  (from where it begins to where the next would, on the baseline), and in no engine is ink left out of it. A Type 3 face has
- *  no such font: its glyph states its own box, or the face one for all */
+/** the ink of a glyph of a face, y up, its size one; null for one that is known to have none: PDF.js draws nothing of it, or it
+ *  is a blank. The browser's measure of the character PDF.js draws, in the face and by the font it draws it in
+ *  (CanvasGraphics.setFont): over 4.2 million glyphs of 652 papers within 0.02 of its pixels for 99.99 in 100 in Chromium, and in
+ *  Firefox; WebKit's holds the glyph's own place on the line besides (from where it begins to where the next would, on the
+ *  baseline), and in no engine is ink left out of it. A Type 3 face has no such font: its glyph states its own box, or the face
+ *  one for all. A letter whose box says nothing (no height or no width, or none there) is a letter still, in a box of its size:
+ *  a minus lost is a number gone wrong */
 // biome-ignore lint/suspicious/noExplicitAny: PDF.js's own font, which its types do not tell
 function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | null {
   const known = inks.get(face) ?? new Map<string, Box | null>()
@@ -78,30 +90,28 @@ function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | nul
   const key = g.operatorListId ?? g.fontChar
   const had = known.get(key)
   if (had !== undefined) return had
-  let [left, bottom, right, top] = [0, 0, 0, 0]
   const own = face.charProcOperatorList?.get(key)
   const says = [ops.setCharWidth, ops.setCharWidthAndBounds]
   // (a picture that draws nothing may state a box, or draw a path of no points: a blank's, or a letter's of a text laid over a
   // figure whose words are drawn as lines, for a reader to select)
   const marks = (fn: number, i: number) => (fn === ops.constructPath ? own.argsArray[i][2] : !says.includes(fn))
-  if (face.isType3Font ? !own?.fnArray.some(marks) : !g.isInFont && !face.missingFile) {
-    // (nothing is drawn)
-  } else if (face.isType3Font) {
-    const box: number[] = own.fnArray[0] === ops.setCharWidthAndBounds ? own.argsArray[0].slice(2) : face.bbox
-    // (its space may have its y down)
-    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box.map((v, i) => v * face.fontMatrix[i % 2 ? 3 : 0])
-    ;[left, bottom, right, top] = [x0, Math.min(y0, y1), x1, Math.max(y0, y1)]
-  } else {
-    pen ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
-    const family = face.systemFontInfo?.css ?? `"${face.loadedName}", ${face.fallbackName}`
-    pen.font = `${face.italic ? 'italic' : 'normal'} ${face.black ? 900 : face.bold ? 'bold' : 'normal'} 100px ${family}`
-    const m = pen.measureText(g.fontChar)
-    left = -m.actualBoundingBoxLeft / 100
-    bottom = -m.actualBoundingBoxDescent / 100
-    right = m.actualBoundingBoxRight / 100
-    top = m.actualBoundingBoxAscent / 100
+  let ink: Box | null = null
+  if (face.isType3Font ? !own || own.fnArray.some(marks) : g.isInFont || face.missingFile) {
+    if (face.isType3Font)
+      ink = boxOf(
+        face.fontMatrix,
+        own?.fnArray[0] === ops.setCharWidthAndBounds ? own.argsArray[0].slice(2) : face.bbox,
+      )
+    else {
+      pen ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
+      const family = face.systemFontInfo?.css ?? `"${face.loadedName}", ${face.fallbackName}`
+      pen.font = `${face.italic ? 'italic' : 'normal'} ${face.black ? 900 : face.bold ? 'bold' : 'normal'} 100px ${family}`
+      const m = pen.measureText(g.fontChar)
+      ink = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxDescent, m.actualBoundingBoxRight, m.actualBoundingBoxAscent]
+      ink = ink.map((v) => v / 100) as Box
+    }
+    if (!(ink[2] > ink[0] && ink[3] > ink[1])) ink = own || g.unicode.trim() ? [0, 0, 1, 1] : null
   }
-  const ink: Box | null = top > bottom ? [left, bottom, right, top] : null
   known.set(key, ink)
   return ink
 }
@@ -212,25 +222,19 @@ export function glyphsOf(
     s.face = { font: name, bold, math: !name || fam === 'math' }
     s.of = face
     // (a face of pictures, set at a size of one or less, states its size in its box alone)
-    s.tall = face.isType3Font && size <= 1 ? Math.abs((face.bbox[3] - face.bbox[1]) * face.fontMatrix[3]) || 1 : 1
+    const box = face.isType3Font && size <= 1 ? boxOf(face.fontMatrix, face.bbox) : null
+    s.tall = box ? box[3] - box[1] || 1 : 1
   }
   /** a form shows what is in its box alone, and in the box of the form it stands in: a figure cut from a larger one holds all of
    *  that one's words still, and no reader sees them. PDF.js states the box with the form, or with the group it is */
   const within = (m: Matrix | null, box: Box | null) => {
     if (!box) return
-    const [x0, y0, x1, y1] = box
-    const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(by(s.at, m ?? ONE), [x1 - x0, 0, 0, y1 - y0, x0, y0])
+    const [x0, y0, x1, y1] = boxOf(by(s.at, m ?? ONE), box)
     const [left, low, right, high] = s.shown
-    s.shown = [
-      Math.max(left, e + Math.min(0, a) + Math.min(0, c)),
-      Math.max(low, f + Math.min(0, b) + Math.min(0, d)),
-      Math.min(right, e + Math.max(0, a) + Math.max(0, c)),
-      Math.min(high, f + Math.max(0, b) + Math.max(0, d)),
-    ]
+    s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
-  const bar = ([x0, y0, x1, y1]: Box, i: number) => {
-    const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = s.at
-    if (!b && !c) bars.set(i, [a * x0 + e, Math.min(d * y0, d * y1) + f, a * x1 + e, Math.max(d * y0, d * y1) + f])
+  const bar = (box: Box, i: number) => {
+    if (!s.at[1] && !s.at[2]) bars.set(i, boxOf(s.at, box))
   }
   const on: Record<number, Step> = {
     [ops.save]: save,
@@ -272,7 +276,8 @@ export function glyphsOf(
     [ops.setTextRise]: ([v]: [number]) => (s.rise = v),
     [ops.setTextRenderingMode]: ([v]: [number]) => (s.mode = v),
     [ops.showText]: ([glyphs]: [Drawn[]], i) => {
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = by(s.at, s.text)
+      const text = by(s.at, s.text)
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = text
       const upright =
         s.upright && [0, 2].includes(s.mode) && s.alpha > 0 && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
       const base = d * (s.y + s.rise) + f
@@ -282,18 +287,9 @@ export function glyphsOf(
         else {
           const x = s.x + g.width * s.em * s.wide
           const ink = upright && faces ? inkOf(s.of, g, ops) : null
-          // (a slanted page's ink goes to the right with its height)
-          const [x0, y0, x1, y1] = ink ?? [0, 0, 0, 0]
-          const [low, high] = [y0 * d * s.size, y1 * d * s.size]
-          const [across, lean] = [a * s.size * s.wide, c / d]
-          const box: Box = [
-            a * s.x + at + x0 * across + Math.min(lean * low, lean * high),
-            base + low,
-            a * s.x + at + x1 * across + Math.max(lean * low, lean * high),
-            base + high,
-          ]
+          const box = ink && boxOf(by(text, [s.size * s.wide, 0, 0, s.size, s.x, s.y + s.rise]), ink)
           const [left, bottom, right, top] = s.shown
-          const inked = !!ink && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
+          const inked = !!box && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
           if (inked) {
             texts.add(i)
             out.push({

@@ -24,12 +24,13 @@ beforeAll(() => {
 
 /** a PDF of one page of these drawing commands: its face /F, a Type 3 face /T whose letter `a` is 600 of its thousand wide
  *  and whose two blanks, 200 wide, are drawn by nothing (one states a box, one a path of no points), nor is its `d`,
- *  a Type 3 face /U whose space has its y down, and a form /X, `form` in a space of twice the page's size */
+ *  a Type 3 face /U whose space has its y down, two whose `a` is a minus (/V, which turns the bar it is; /W, whose box has no
+ *  height), and a form /X, `form` in a space of twice the page's size */
 const paper = (content: string, form = '', of = '/BBox [0 0 600 800]') =>
   pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R >> /XObject << /X 8 0 R >> /ExtGState << /None << /ca 0 >> /Half << /ca .5 >> >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R /T 6 0 R /U 11 0 R /V 14 0 R /W 16 0 R >> /XObject << /X 8 0 R >> /ExtGState << /None << /ca 0 >> /Half << /ca .5 >> >> >> >>',
     { dict: '', data: content },
     `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
     '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 100 /Widths [600 200 200 200] /Encoding << /Differences [97 /a /space /nbspace /d] >> /CharProcs << /a 7 0 R /space 9 0 R /nbspace 10 0 R /d 9 0 R >> /Resources << >> >>',
@@ -46,6 +47,10 @@ const paper = (content: string, form = '', of = '/BBox [0 0 600 800]') =>
       dict: '/Type /XObject /Subtype /Form /BBox [0 0 600 800] /Resources << /Font << /F 5 0 R >> >>',
       data: 'BT /F 10 Tf 40 50 Td (abc) Tj ET',
     },
+    '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 700 700] /FontMatrix [0 .001 -.001 0 .7 0] /FirstChar 97 /LastChar 97 /Widths [700] /Encoding << /Differences [97 /minus] >> /CharProcs << /minus 15 0 R >> /Resources << >> >>',
+    { dict: '', data: '700 0 0 0 700 700 d1 260 0 95 700 re f' },
+    '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 700 0] /FontMatrix [.001 0 0 .001 0 0] /FirstChar 97 /LastChar 97 /Widths [700] /Encoding << /Differences [97 /minus] >> /CharProcs << /minus 17 0 R >> /Resources << >> >>',
+    { dict: '', data: '700 0 d0 0 260 700 95 re f' },
   ])
 
 /** a canvas's context that draws nothing */
@@ -176,6 +181,17 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
       ['a', 108, 114, 700, 10],
       ['a', 116, 122, 700, 10],
     ])
+  })
+
+  it('are never left out for a box that says nothing of them: a minus its face turns has the box as it is turned, one whose face states no height a box of its size', async () => {
+    for (const [face, right, top] of [
+      ['V', 107, 707],
+      ['W', 110, 710],
+    ] as const) {
+      const page = `BT /${face} 10 Tf 100 700 Td (a) Tj /F 10 Tf 10 0 Td (2) Tj ET`
+      expect((await glyphs(page)).map((g) => g[0])).toEqual(['−', '2'])
+      expect((await boxes(page)).ink[0]).toEqual([100, 700, right, top])
+    }
   })
 
   it('have the colour the page sets them in, taken back where the page takes its state back; and are none where the page does not draw them (a scan’s text, laid under its picture)', async () => {

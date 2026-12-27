@@ -1423,8 +1423,10 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **Nothing of it is read back**: no pixel of a page is read for the glance.
 - **It is the drawing's, not the page's.** What was laid is kept for the visit; the painting is begun by the drawing that needs it, and given
   up with it by the one signal of its slot's cover (`stack.ts` `uncover`): the page far, its final page in, another language, the reader closed. Its canvas (7.8 MB)
-  is emptied as soon as the covers have it, or as it is given up. Kept with what was laid, a painting its page was scrolled away from was held for the visit
-  (six of them, 44 MiB). The page back, it is painted again, its translation there in the first frame.
+  is emptied as soon as the covers have it, or as it is given up. The page back, it is painted again from what was laid.
+  What was laid holds no node and no canvas, only whether it has been drawn: held with it, the drawings of 28 pages scrolled past
+  kept 28 canvases (201 MiB), and where a device gives eight the ninth page's translation could not be drawn. None is held since, and a page
+  come back to has its translation in 15 ms on the median (24 returns, 34 at the most; 16 and 35 with the drawings held).
 - **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
   formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
 
@@ -1443,6 +1445,9 @@ without its text. Of 1,609 pages 8 have any; 17 have text filled and stroked, al
 It has ink, and ink in the box of its figure: a figure cut from a larger one still holds all of that one's words, which no reader sees and
 which were translated over the text beside it (13 pages of 7 papers), and a figure whose words are drawn as lines may have letters
 that draw nothing over them, for a reader to select (one page). The box is the form's or the group's, and that of each it stands in.
+A letter is left out only where it is known to have no ink. One whose box has no height or no width, or is not there, is read as a
+letter of its size: a word too many is a word of English translated, a minus too few is another number. Known: what a soft mask
+all black, or a clip that is no box, hides is read.
 A path that clips (`W n`) hides no letter more on any of the 1,609 pages, and is not followed.
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
@@ -1460,7 +1465,9 @@ no longer has (`read.noface`) is the same thing: the page is let go and begun ag
 laid and the rest stayed English for the visit.
 
 **How far a letter's ink goes is measured, never guessed** (`glyphs.ts` `inkOf`, 2026-12-26). The canvas is asked for the box of
-the character PDF.js draws, in the font it draws it in (`measureText`); a glyph drawn as a picture (Type 3) states its own.
+the character PDF.js draws, in the font it draws it in (`measureText`); a glyph drawn as a picture (Type 3) states its own,
+in a space of its own that may be turned, so every box is set by the whole of its matrix (`boxOf`): by its diagonal alone a minus in a turned
+space had no height, and −20 was sent as 20.
 Against the pixels of 4.2 million glyphs of 652 papers: within 0.02 of the letter's size for 99.99 % in Chromium and Firefox. WebKit's box holds the
 glyph's place on the line besides, so a formula's box is never short there and a little wide. One box serves for
 everything that asked for a height by a list of letters before: which line a root or a large bracket is of, a formula's picture, whether

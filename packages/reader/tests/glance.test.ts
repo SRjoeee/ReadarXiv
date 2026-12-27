@@ -4,6 +4,8 @@
 // simplest: over arXiv's page with its pixels (the contents `left`, the left pane's copy, and `original`, the page's own view)
 // the cover its owner names is made once and kept, and it is taken off at once over anything else (`laid:<tick>`, a page of
 // the layer) or where its owner names none. The page's read is a block of one line, its lay a line of text.
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
 import { createServed } from '../src/compose/served.ts'
@@ -517,6 +519,28 @@ describe('a page’s glance, its slot’s cover', () => {
         expect([steps.at(-1), ground.on.map((c) => c.width)]).toEqual(['p1.noground', [0]])
       },
     )
+
+    it('leaves nothing drawn behind where the page is gone: what is kept of it is where its words stand, and it is drawn from that as it comes back, with no fade', async () => {
+      setFlagsFromString('--expose_gc')
+      const gc = runInNewContext('gc') as () => void
+      const p = pane()
+      /** what is drawn over page 1, held by nothing here */
+      const drawn = () => p.over(1).flatMap((el) => [el, ...el.querySelectorAll('canvas')].map((x) => new WeakRef(x)))
+      const { steps } = await shown({}, p)
+      const had = drawn()
+      expect([had.length, fades.length]).toEqual([3, 1])
+      p.gone(1)
+      // (what the stand-ins of this file hold of what they were called on)
+      vi.clearAllMocks()
+      Object.assign(ground, { painted: [], begun: [], on: [] })
+      await settled()
+      gc()
+      expect(had.map((x) => x.deref())).toEqual([undefined, undefined, undefined])
+      p.show(1, 'left')
+      await settled()
+      expect([p.over(1)[0]?.textContent, drawn().length, fades.length]).toEqual(['textesuite', 3, 1])
+      expect(steps.filter((x) => x.includes('ask') || x.includes('laid'))).toHaveLength(2)
+    })
 
     it('is waited for by every text of a page that white shows none of: the page is told read once they stand on it, and once', async () => {
       read.first = read.colour = '#ffffff'
