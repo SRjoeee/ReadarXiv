@@ -1,9 +1,11 @@
 // Where a page's every glyph stands: the text state walked over the list of what PDF.js drew of the page, as its canvas walks
-// it (CanvasGraphics.showText and showType3Text, PDF.js 6.3.289), nothing drawn. PDF.js's own reading of a
-// page's text (getTextContent) states a place at an item's two ends alone, and has the worker parse the page anew: a page of a
-// large figure held the next page's drawing up by 170 ms.
+// it (CanvasGraphics.setFont, showText and showType3Text, PDF.js 6.3.289), nothing drawn: glance-pen.test.ts holds the walk to
+// PDF.js's own drawing, and tells at an upgrade where the two part. PDF.js's own reading of a page's text (getTextContent)
+// states a place at an item's two ends alone, and has the worker parse the page anew: a page of a large figure held the next
+// page's drawing up by 170 ms.
 import { bareFontName, readFontName } from '@readarxiv/text'
 import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
+import type { OptionalContentConfig } from '../stack/stack.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
  *  `ink`, the box of its ink; `apart`, whether the page sets a blank before it; its face's name, whether that is bold, and
@@ -29,7 +31,17 @@ type List = { fnArray: number[]; argsArray: unknown[]; lastChunk: boolean }
 /** a step of the list, by what stands beside it, which its name tells: a method's type, for its argument to be told so */
 type Step = { of(args: unknown, i: number): unknown }['of']
 type Drawn =
-  | { unicode: string; fontChar: string; operatorListId?: string; width: number; isSpace: boolean; isInFont: boolean }
+  | {
+      originalCharCode: number
+      unicode: string
+      fontChar: string
+      accent: { fontChar: string; offset: { x: number; y: number } } | null
+      operatorListId?: string
+      width: number
+      vmetric?: number[]
+      isSpace: boolean
+      isInFont: boolean
+    }
   | number
 const ONE: Matrix = [1, 0, 0, 1, 0, 0]
 const by = ([a = 1, b = 0, c = 0, d = 1, e = 0, f = 0]: Matrix, [p = 1, q = 0, r = 0, s = 1, t = 0, u = 0]: Matrix) => [
@@ -57,12 +69,10 @@ const START = {
   y: 0,
   lineX: 0,
   lineY: 0,
-  em: 0,
   size: 0,
-  upright: false,
   tall: 1,
   face: { font: '', bold: false, math: true },
-  of: {} as object,
+  of: {} as { vertical?: boolean; isType3Font?: boolean; fontMatrix?: Matrix },
   char: 0,
   word: 0,
   wide: 1,
@@ -74,7 +84,7 @@ const START = {
   shown: [-Infinity, -Infinity, Infinity, Infinity] as Box,
 }
 
-const inks = new WeakMap<object, Map<string, Box | null>>()
+const inks = new WeakMap<object, Map<number, Box | null>>()
 let pen: CanvasRenderingContext2D | null = null
 /** the ink of a glyph of a face, y up, its size one; null for one that is known to have none: PDF.js draws nothing of it, or it
  *  is a blank. The browser's measure of the character PDF.js draws, in the face and by the font it draws it in
@@ -85,34 +95,43 @@ let pen: CanvasRenderingContext2D | null = null
  *  a minus lost is a number gone wrong */
 // biome-ignore lint/suspicious/noExplicitAny: PDF.js's own font, which its types do not tell
 function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | null {
-  const known = inks.get(face) ?? new Map<string, Box | null>()
+  const known = inks.get(face) ?? new Map<number, Box | null>()
   inks.set(face, known)
-  const key = g.operatorListId ?? g.fontChar
-  const had = known.get(key)
+  const had = known.get(g.originalCharCode)
   if (had !== undefined) return had
-  const own = face.charProcOperatorList?.get(key)
+  // (PDF.js moves on over a picture that has no program, and draws nothing)
+  const own = face.charProcOperatorList?.get(g.operatorListId)
   const says = [ops.setCharWidth, ops.setCharWidthAndBounds]
   // (a picture that draws nothing may state a box, or draw a path of no points: a blank's, or a letter's of a text laid over a
   // figure whose words are drawn as lines, for a reader to select)
   const marks = (fn: number, i: number) => (fn === ops.constructPath ? own.argsArray[i][2] : !says.includes(fn))
   let ink: Box | null = null
-  if (face.isType3Font ? !own || own.fnArray.some(marks) : g.isInFont || face.missingFile) {
-    if (face.isType3Font)
-      ink = boxOf(
-        face.fontMatrix,
-        own?.fnArray[0] === ops.setCharWidthAndBounds ? own.argsArray[0].slice(2) : face.bbox,
-      )
+  if (face.isType3Font ? own?.fnArray.some(marks) : g.isInFont || face.missingFile) {
+    if (own)
+      ink = boxOf(face.fontMatrix, own.fnArray[0] === ops.setCharWidthAndBounds ? own.argsArray[0].slice(2) : face.bbox)
     else {
       pen ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
       const family = face.systemFontInfo?.css ?? `"${face.loadedName}", ${face.fallbackName}`
       pen.font = `${face.italic ? 'italic' : 'normal'} ${face.black ? 900 : face.bold ? 'bold' : 'normal'} 100px ${family}`
+      const of = (m: TextMetrics, { x, y } = { x: 0, y: 0 }): Box => [
+        x - m.actualBoundingBoxLeft / 100,
+        y - m.actualBoundingBoxDescent / 100,
+        x + m.actualBoundingBoxRight / 100,
+        y + m.actualBoundingBoxAscent / 100,
+      ]
       const m = pen.measureText(g.fontChar)
-      ink = [-m.actualBoundingBoxLeft, -m.actualBoundingBoxDescent, m.actualBoundingBoxRight, m.actualBoundingBoxAscent]
-      ink = ink.map((v) => v / 100) as Box
+      ink = of(m)
+      // (a letter and its accent may be two characters, the second set off from the first)
+      const over = g.accent && of(pen.measureText(g.accent.fontChar), g.accent.offset)
+      if (over) ink = ink.map((v, i) => (i < 2 ? Math.min : Math.max)(v, over[i] as number)) as Box
+      // (a face in another's place is drawn narrower where it is the wider, and else in the middle of the glyph's own place)
+      const wide = m.width * 10
+      if (face.remeasure && g.width > 0)
+        ink = boxOf(g.width < wide ? [g.width / wide] : [1, 0, 0, 1, (g.width - wide) / 2000], ink)
     }
     if (!(ink[2] > ink[0] && ink[3] > ink[1])) ink = own || g.unicode.trim() ? [0, 0, 1, 1] : null
   }
-  known.set(key, ink)
+  known.set(g.originalCharCode, ink)
   return ink
 }
 
@@ -130,7 +149,7 @@ const WALKED = 25_000
  *  anew, its images decoded again, and hand it over whole: over the ten pages of the most paths in 599 papers that held the
  *  main thread 158 to 942 ms at a quarter of its speed and put the next page's drawing off by up to 267 ms, where this list
  *  is read in 4 to 10. At an upgrade of PDF.js: that the field is there and so made (glance-glyphs.test.ts draws a page with
- *  the real one), and that showText and showType3Text still move the pen as `glyphsOf` does */
+ *  the real one) */
 function drawnList(page: PDFPageProxy): (List & { flags: number }) | undefined {
   const states: Map<string, { displayReadyCapability?: unknown; operatorList?: List }> | undefined = page._intentStates
   for (const [key, { displayReadyCapability, operatorList }] of states ?? [])
@@ -184,11 +203,13 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
  *  translation is painted (modes 0 and 2, the second a face made bold by its own outline; not wholly transparent), and in the box
  *  of the form it is of (`within`): one stroked alone, set aside to clip by, drawn by nothing over a picture of it, or cut off
  *  with the rest of a figure is none, and stays in the page as it is. A turned, a
- *  mirrored or a vertical one is left out, and what comes after the WALKED steps. Else what is not there: the `list`, or
+ *  mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
+ *  always all a step shows, so that none is wiped from the page with another. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet) */
 export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
+  layers: Pick<OptionalContentConfig, 'isVisible'>,
 ): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
@@ -198,6 +219,8 @@ export function glyphsOf(
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
+  /** the marked contents the step is in: whether each is shown */
+  const shown: boolean[] = []
   const states: (typeof s)[] = []
   const save = () => states.push({ ...s })
   const restore = () => {
@@ -215,8 +238,6 @@ export function glyphsOf(
     faces &&= page.commonObjs.has(id)
     const face = faces ? page.commonObjs.get(id) : {}
     s.size = size
-    s.em = size * (face.fontMatrix?.[0] ?? 0.001)
-    s.upright = size > 0 && !face.vertical
     const name = bareFontName(face.name ?? '')
     const { bold, fam } = readFontName(name)
     s.face = { font: name, bold, math: !name || fam === 'math' }
@@ -234,7 +255,7 @@ export function glyphsOf(
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
   const bar = (box: Box, i: number) => {
-    if (!s.at[1] && !s.at[2]) bars.set(i, boxOf(s.at, box))
+    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
   }
   const on: Record<number, Step> = {
     [ops.save]: save,
@@ -270,33 +291,45 @@ export function glyphsOf(
         else if (key === 'ca') s.alpha = value as number
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
+    [ops.setFillTransparent]: () => (s.fill = ''),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
     [ops.setTextRise]: ([v]: [number]) => (s.rise = v),
     [ops.setTextRenderingMode]: ([v]: [number]) => (s.mode = v),
     [ops.showText]: ([glyphs]: [Drawn[]], i) => {
+      const { vertical, isType3Font, fontMatrix } = s.of
+      // (PDF.js's pen stays where it is then)
+      if (!s.size || (isType3Font && s.mode === 3)) return
       const text = by(s.at, s.text)
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = text
-      const upright =
-        s.upright && [0, 2].includes(s.mode) && s.alpha > 0 && a > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
-      const base = d * (s.y + s.rise) + f
-      const at = c * (s.y + s.rise) + e
+      const [a = 1, b = 0, c = 0, d = 1] = text
+      const upright = s.size > 0 && !vertical && a * s.wide > 0 && Math.abs(b) < 1e-3 && Math.abs(c) < 0.5 * d
+      const painted = faces && [0, 2].includes(s.mode) && s.alpha > 0 && s.fill && !shown.includes(false)
+      // (a size below nothing turns the line about, but not the spacing of a face of pictures; and only such a face's own space
+      // may begin off its corner)
+      const turn = Math.sign(s.size)
+      const [em = 0.001, , , , off = 0] = fontMatrix ?? []
+      const here = () => by(text, [s.size * s.wide, 0, 0, s.size, s.x, s.y + s.rise])
+      const go = (by: number) => {
+        if (vertical) s.y += by * turn
+        else s.x += by * s.wide
+      }
       for (const g of glyphs) {
-        if (typeof g === 'number') s.x -= (g / 1000) * s.size * s.wide
+        if (typeof g === 'number') go((-g / 1000) * s.size)
         else {
-          const x = s.x + g.width * s.em * s.wide
-          const ink = upright && faces ? inkOf(s.of, g, ops) : null
-          const box = ink && boxOf(by(text, [s.size * s.wide, 0, 0, s.size, s.x, s.y + s.rise]), ink)
+          const ink = upright && painted ? inkOf(s.of, g, ops) : null
+          const from = here()
+          const box = ink && boxOf(from, ink)
           const [left, bottom, right, top] = s.shown
           const inked = !!box && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
+          go(((vertical ? (g.vmetric?.[0] ?? 0) : g.width) * em + (isType3Font ? off : 0)) * s.size)
           if (inked) {
             texts.add(i)
             out.push({
               s: told(g.unicode),
-              x0: a * s.x + at,
-              x1: a * x + at,
-              base,
+              x0: from[4] as number,
+              x1: here()[4] as number,
+              base: from[5] as number,
               size: d * s.size * s.tall,
               ink: box,
               apart,
@@ -305,7 +338,7 @@ export function glyphsOf(
             })
           }
           apart = !inked
-          s.x = x + (s.char + (g.isSpace ? s.word : 0)) * s.wide
+          go((s.char + (g.isSpace ? s.word : 0)) * (isType3Font ? turn : 1))
         }
       }
     },
@@ -318,6 +351,11 @@ export function glyphsOf(
   let [held, saved, walked] = [0, 0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
+    if (op === ops.endMarkedContent) shown.pop()
+    if (op === ops.beginMarkedContent || op === ops.beginMarkedContentProps) {
+      const [tag, layer] = argsArray[i] as [string, unknown]
+      shown.push(tag !== 'OC' || layers.isVisible(layer))
+    }
     if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as Path, ops))) continue
     if (op === ops.restore && saved) {
       held = saves[--saved] ?? 0

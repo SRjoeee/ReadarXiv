@@ -433,8 +433,9 @@ function listed(blocks: Block[]): boolean[] {
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
+  layers: Parameters<typeof glyphsOf>[2],
 ): { blocks: Block[]; lines: L[]; gone: ReadonlySet<number>; lacks?: 'list' | 'face' } {
-  const drawn = glyphsOf(page, ops)
+  const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
   const lines = linesOf(drawn.glyphs)

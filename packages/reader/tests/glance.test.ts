@@ -259,8 +259,14 @@ function pane(pages = 3) {
   }
 }
 
+/** a document that hides no layer */
+const ALL = async () => ({ isVisible: () => true })
 /** the original open: a document of a file (PDF.js's fingerprint of it `id`), each page of it asked for told */
-const fileOf = (id: string) => ({ fingerprints: [id, null], getPage: vi.fn(async (n: number) => drawnPage(n)) })
+const fileOf = (id: string) => ({
+  fingerprints: [id, null],
+  getOptionalContentConfig: ALL,
+  getPage: vi.fn(async (n: number) => drawnPage(n)),
+})
 const FILE = fileOf('a')
 /** the fades of the test, each ended when the test says */
 let fades: (() => void)[] = []
@@ -478,11 +484,11 @@ describe('a page’s glance, its slot’s cover', () => {
       expect([ask.mock.calls.length, FILE.getPage.mock.calls.length, ground.begun.length]).toEqual([1, 1, 1])
     })
 
-    it('leaves the original of a text white does not show until that page is painted: it comes then, on its ground, in the one fade; the other blocks are never kept waiting', async () => {
+    it('leaves the original of a text white does not show until that page is painted: it comes then, on its ground, in the one fade, and with none on the page come back to; the other blocks are never kept waiting', async () => {
       read.colour = '#ffffff'
       ground.wait = true
       ground.bands.push({ from: 380, to: 400, is: '#0a64c8' })
-      const { el, steps } = await shown()
+      const { p, el, steps } = await shown()
       expect([el.textContent, cover(el, 100, 90), cover(el, 100, 390)]).toEqual(['texte', WHITE, NONE])
       const was = fades.length
       ground.painted[0]?.()
@@ -493,6 +499,11 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(at).toEqual(['canvas', 'canvas', 'svg', 'canvas', 'svg', 'canvas'])
       expect(sees.at(el.children[0] as HTMLCanvasElement, 200, 780)).toEqual(WHITE)
       expect([fades.length - was, steps.at(-1)]).toEqual([3, 'p1.ground'])
+      p.gone(1)
+      p.show(1, 'left')
+      ground.painted[1]?.()
+      await settled()
+      expect([p.over(1)[0]?.textContent, fades.length - was]).toEqual(['textesuite', 3])
     })
 
     it.each(['the page', 'a canvas of it'])(
@@ -1004,6 +1015,7 @@ describe('a page’s glance, its slot’s cover', () => {
     let late: () => void = () => {}
     const first = {
       fingerprints: ['a', null],
+      getOptionalContentConfig: ALL,
       getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
     }
     let file: object = first
@@ -1031,6 +1043,7 @@ describe('a page’s glance, its slot’s cover', () => {
     let late: () => void = () => {}
     const first = {
       fingerprints: ['a', null],
+      getOptionalContentConfig: ALL,
       getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
     }
     let file: object = first
@@ -2022,6 +2035,7 @@ describe('a glance’s asks of the host', () => {
     let reads = 0
     let asks = 0
     const file = {
+      getOptionalContentConfig: ALL,
       getPage: async (n: number) => {
         if (++reads > 1) throw new Error('the page read twice')
         return { pageNumber: n }
@@ -2377,6 +2391,7 @@ describe('a glance’s asks of the host', () => {
     let read: () => void = () => {}
     const doc = {
       fingerprints: ['a', null],
+      getOptionalContentConfig: ALL,
       getPage: (n: number) => (n === 2 ? new Promise((f) => (read = () => f({}))) : Promise.resolve({})),
     }
     const g = glance(deps(p, { ask: h.ask, lay: Promise.resolve(counted), doc: () => doc as never }))
@@ -2442,6 +2457,7 @@ describe('a glance’s asks of the host', () => {
       let read5: () => void = () => {}
       const doc = {
         fingerprints: ['a', null],
+        getOptionalContentConfig: ALL,
         getPage: vi.fn((n: number) =>
           n === 5 ? new Promise((f) => (read5 = () => f({ pageNumber: 5 }))) : Promise.resolve({ pageNumber: n }),
         ),

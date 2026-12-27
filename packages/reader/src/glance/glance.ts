@@ -399,9 +399,6 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
           signal,
           () => queueMicrotask(step),
         )
-        // (its text and its formulas come in one fade at the first drawing of this read of the page: once an opening of the
-        // original, with something of it to draw)
-        if (!l.drawn && !l.again) el.animate(...FADE)
         l.drawn = true
         return el
       } catch {
@@ -461,8 +458,8 @@ async function layPage(
   live: () => boolean,
   note: (step: string) => void,
 ): Promise<Laid1 | null> {
-  const original = await doc.getPage(n)
-  const { blocks: all, lines, gone, lacks } = blocksOfPage(original, d.ops)
+  const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
+  const { blocks: all, lines, gone, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
   // once drawn)
   if (lacks) {
@@ -562,6 +559,11 @@ function draw(
     hung()
   }
   now.forEach(hang)
+  // (its text and its formulas come in one fade at the first drawing of this read of the page, those that wait for their ground
+  // as they come: once an opening of the original, with something of it to draw)
+  const first = !l.drawn && !l.again
+  const fade = (x: Element) => first && x.animate(...FADE)
+  fade(el)
   void bareOf(l.original, l.gone, signal, (page) => {
     for (const [under] of [...now, ...late]) {
       // (in the covers' own pixels: where the page is white under its text, none of them changes)
@@ -570,7 +572,7 @@ function draw(
       ctx.drawImage(page, 0, 0)
     }
     late.forEach(hang)
-    for (const x of late.flat()) x.animate(...FADE)
+    late.flat().forEach(fade)
   }).then(
     () => note('ground'),
     () => note('noground'),

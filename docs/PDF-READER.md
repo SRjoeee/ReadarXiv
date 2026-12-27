@@ -1447,7 +1447,9 @@ which were translated over the text beside it (13 pages of 7 papers), and a figu
 that draw nothing over them, for a reader to select (one page). The box is the form's or the group's, and that of each it stands in.
 A letter is left out only where it is known to have no ink. One whose box has no height or no width, or is not there, is read as a
 letter of its size: a word too many is a word of English translated, a minus too few is another number. Known: what a soft mask
-all black, or a clip that is no box, hides is read.
+all black, or a clip that is no box, hides is read. Known to have none is also what PDF.js draws nothing of: a glyph drawn as a picture
+(Type 3) whose face has no program for it, a fill of nothing, and what stands in a layer the document hides. Of a step that shows text
+all that is drawn is read or none, so no letter goes from the page with another's.
 A path that clips (`W n`) hides no letter more on any of the 1,609 pages, and is not followed.
 
 **The page is read off one thing: the list PDF.js drew it from** (`glyphs.ts`, 2026-12-26). Its letters, their places, their
@@ -1456,8 +1458,11 @@ faces and the blanks between them are all the list's, and the worker is asked fo
 large figure (210 and 224 ms on a machine slowed four times, 42 and 40 ms since). The places are the drawing's own (3.97 million glyphs, 99.94 % found
 where MuPDF has them, the median 0.0003 pt off); PDF.js's text states a place at an item's two ends alone, and by the widths
 of the letters between "224 × 224" was drawn "24 × 224". The list is a private part of PDF.js, so what the letters are and where they stand
-is held to the engine's own reading of the same page (`tests/pdf-reader/glance-one-list.test.ts`): an upgrade that moves it is
-seen there. The list goes with the page: a reader who jumps far as a page is begun leaves it with no list to read (5 of 810
+is held to the engine's own reading of the same page (`tests/pdf-reader/glance-one-list.test.ts`), and to PDF.js's own drawing: pages
+at random, of faces turned, slanted, set off or lacking a program, of every spacing, scale, rise and sign of a size, are drawn by it
+on a canvas that tells where each letter's ink came to lie (`packages/reader/tests/glance-pen.test.ts`). By hand, case for case, the walk
+had parted from it twelve times, two of them found by a review: −20 cut to −2, and words on an empty page. An upgrade that moves either
+is seen there. The list goes with the page: a reader who jumps far as a page is begun leaves it with no list to read (5 of 810
 reads in the reader itself, by wheel, finger and keys). Such a page is let go, never held as one with nothing to draw, and is begun again
 once it is drawn and has stayed again. Its record says `read.nolist`, and there is no second way of reading it: were the list never
 there, the page would be read once a drawing and once a coming of its reader's, and stay arXiv's. A face the page

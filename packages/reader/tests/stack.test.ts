@@ -1302,7 +1302,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   const TITLE_OPS = { beginText: 1, setFont: 2, setTextMatrix: 3, showText: 4 }
   const titled = (n: number) => {
     const letters = [...'A sufficiently large title on the first page']
-    const shown = letters.map((unicode) => ({
+    const shown = letters.map((unicode, originalCharCode) => ({
+      originalCharCode,
       unicode,
       fontChar: unicode,
       width: 400,
@@ -1328,6 +1329,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       /** the page, had once the test says */
       let read = () => {}
       const pdf = {
+        getOptionalContentConfig: async () => ({ isVisible: () => true }),
         getPage: (n: number) =>
           new Promise((f) => {
             read = () => f(titled(n))
@@ -1391,7 +1393,10 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     }
     const t = [...M.resources(s)].find(([, spec]) => spec.slot === 'original')?.[0] as string
     feed({ i: 'original.opened', t, pages: 2, bytes: 1 })
-    const pdf = { getPage: async (n: number) => titled(n) }
+    const pdf = {
+      getPage: async (n: number) => titled(n),
+      getOptionalContentConfig: async () => ({ isVisible: () => true }),
+    }
     const one = { page: 1, members: [{ ord: 0, state: 'laid', lines: [] }], links: [], wait: { rows: [], faces: [] } }
     const told: number[] = []
     // (happy-dom lays nothing out: the page the reader is at)

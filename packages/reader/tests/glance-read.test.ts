@@ -21,7 +21,14 @@ type Item = [
   slant?: number,
   fill?: string,
 ]
-type Glyph = { unicode: string; fontChar: string; width: number; isSpace: boolean; isInFont: boolean }
+type Glyph = {
+  originalCharCode: number
+  unicode: string
+  fontChar: string
+  width: number
+  isSpace: boolean
+  isInFont: boolean
+}
 /** a letter's ink under and over its baseline, in its size: the browser's measure, stood in for (the glyphs of a face say their
  *  letter and their width). TeX's face of large signs hangs from its baseline */
 const inkOf = (c: string, face: string): [under: number, over: number] =>
@@ -46,6 +53,8 @@ beforeAll(() => {
   }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ font: '', measureText } as never)
 })
+/** a document that hides no layer */
+const ALL = { isVisible: () => true }
 /** a page drawn with these items, each as wide as it says, or as its letters at half its size a letter; its glyphs the items'
  *  letters, each an equal part of its item, or as wide as `letters` says */
 const page = (items: Item[], n: number, bars: Box[] = []) => {
@@ -66,6 +75,7 @@ const page = (items: Item[], n: number, bars: Box[] = []) => {
       OPS.showText,
       [...s].map(
         (unicode, k): Glyph => ({
+          originalCharCode: k,
           unicode,
           fontChar: `${unicode}${width(k) / 1000}`,
           width: width(k),
@@ -91,7 +101,7 @@ const PROSE = 'We study the problem of reading a paper in a language that is not
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
 async function read(items: Item[], n = 1, bars: Box[] = []) {
-  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS)
+  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS, ALL)
   const members = partOf(n, blocks, lines).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
@@ -775,7 +785,7 @@ describe('a block’s unit', () => {
       const { fnArray } = [...drawn._intentStates.values()][0].operatorList as { fnArray: number[] }
       const steps = (fn: number) => fnArray.flatMap((x, i) => (x === fn ? [i] : []))
       const [first] = steps(OPS.constructPath)
-      expect([...blocksOfPage(drawn, OPS).gone].sort((a, b) => a - b)).toEqual([...steps(OPS.showText), first])
+      expect([...blocksOfPage(drawn, OPS, ALL).gone].sort((a, b) => a - b)).toEqual([...steps(OPS.showText), first])
     })
 
     it('is in the way of no root of the line below, which hangs from its baseline; nor of a letter of its own line that leans on it', async () => {
@@ -854,9 +864,9 @@ describe('a block’s unit', () => {
           },
         },
       } as unknown as PDFPageProxy
-      expect(blocksOfPage(late, OPS)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'face' })
+      expect(blocksOfPage(late, OPS, ALL)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'face' })
       const undrawn = { ...page(items, 2), _intentStates: new Map() } as unknown as PDFPageProxy
-      expect(blocksOfPage(undrawn, OPS)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'list' })
+      expect(blocksOfPage(undrawn, OPS, ALL)).toEqual({ blocks: [], lines: [], gone: new Set(), lacks: 'list' })
     })
 
     it('is where the page sets it, whatever widths the letters before it in their run have (224 × 224)', async () => {

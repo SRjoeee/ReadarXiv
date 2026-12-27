@@ -1,5 +1,6 @@
 // Where a page's glyphs stand (glance/glyphs.ts), off the list the real PDF.js drew the page from: a page of a PDF written
-// here, drawn on a context that draws nothing. Every letter of its face is a half of its size wide, a blank a quarter.
+// here, drawn on a context that draws nothing (where each stands beside the others, glance-pen.test.ts holds to PDF.js's own
+// drawing). Every letter of its face is a half of its size wide, a blank a quarter.
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bareOf, glyphsOf } from '../src/glance/glyphs.ts'
@@ -69,6 +70,8 @@ const blank = () => {
   })
   return context as CanvasRenderingContext2D
 }
+/** a document that hides no layer */
+const ALL = { isVisible: () => true }
 const open: { destroy(): Promise<void> }[] = []
 afterAll(() => Promise.all(open.map((t) => t.destroy())))
 const pageOf = async (content: string, form?: string, of?: string) => {
@@ -90,39 +93,19 @@ const glyphs = async (content: string, form?: string, of?: string) => {
 const boxes = async (content: string, form?: string) => {
   const page = await pageOf(content, form)
   await draw(page).promise
-  const all = glyphsOf(page, OPS)
+  const all = glyphsOf(page, OPS, ALL)
   if (typeof all === 'string') throw new Error(`no ${all}`)
   const close = (b: number[]) => b.map((v) => Math.round(v * 1000) / 1000)
   return { ink: all.glyphs.map((g) => close(g.ink)), bars: [...all.bars.values()].map(close) }
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
-  const all = glyphsOf(page, OPS)
+  const all = glyphsOf(page, OPS, ALL)
   return typeof all === 'string'
     ? all
     : all.glyphs.map((g) => [g.s, ...[g.x0, g.x1, g.base, g.size].map((v) => Math.round(v * 1000) / 1000)])
 }
 
 describe('a page’s glyphs, off the list it was drawn from', () => {
-  it('stand where the page sets them, one after another by their widths and what the page moves between them', async () => {
-    expect(await glyphs('BT /F 10 Tf 100 700 Td [(ab) -200 (c)] TJ ET')).toEqual([
-      ['a', 100, 105, 700, 10],
-      ['b', 105, 110, 700, 10],
-      ['c', 112, 117, 700, 10],
-    ])
-  })
-
-  it('stand apart by the page’s character and word spacing and its horizontal scale, and over the line by its rise', async () => {
-    expect(await glyphs('BT /F 10 Tf 1 Tc 2 Tw 100 700 Td (a b) Tj ET')).toEqual([
-      ['a', 100, 105, 700, 10],
-      ['b', 111.5, 116.5, 700, 10],
-    ])
-    expect(await glyphs('BT /F 10 Tf 50 Tz 1 Tc 100 700 Td (ab) Tj 100 Tz 0 Tc 4 Ts (c) Tj ET')).toEqual([
-      ['a', 100, 102.5, 700, 10],
-      ['b', 103, 105.5, 700, 10],
-      ['c', 106, 111, 704, 10],
-    ])
-  })
-
   it('follow the page from line to line, and take its state back where it does', async () => {
     const lines = 'BT /F 10 Tf 100 700 Td (a) Tj 0 -12 TD (b) Tj T* (c) Tj 1 0 0 1 300 400 Tm (d) Tj ET'
     expect((await glyphs(lines)).map((g) => [g[0], g[1], g[3]])).toEqual([
@@ -147,13 +130,6 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(await glyphs('/X Do BT /F 10 Tf 100 700 Td (b) Tj ET', 'BT /F 10 Tf 40 50 Td (a) Tj ET')).toEqual([
       ['a', 90, 100, 120, 20],
       ['b', 100, 105, 700, 10],
-    ])
-  })
-
-  it('are as wide as their own space says where the page draws them as pictures (Type 3)', async () => {
-    expect(await glyphs('BT /T 10 Tf 100 700 Td (aa) Tj ET')).toEqual([
-      ['a', 100, 106, 700, 10],
-      ['a', 106, 112, 700, 10],
     ])
   })
 
@@ -199,7 +175,7 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
       'BT /F 10 Tf 100 700 Td (a) Tj 1 0 0 rg (b) Tj ET q 1 1 1 rg BT 100 600 Td (c) Tj ET Q BT 100 500 Td (d) Tj 3 Tr (e) Tj ET',
     )
     await draw(page).promise
-    const all = glyphsOf(page, OPS)
+    const all = glyphsOf(page, OPS, ALL)
     if (typeof all === 'string') throw new Error(`no ${all}`)
     expect(all.glyphs.map((g) => [g.s, g.fill])).toEqual([
       ['a', '#000000'],
@@ -278,7 +254,7 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page).promise
     const late = { _intentStates: page._intentStates, commonObjs: { has: () => false } }
-    expect(glyphsOf(late as unknown as typeof page, OPS)).toBe('face')
+    expect(glyphsOf(late as unknown as typeof page, OPS, ALL)).toBe('face')
   })
 
   it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; one with no ink is none', async () => {
@@ -287,8 +263,8 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     const list = [...page._intentStates.values()][0].operatorList
     const show = list.argsArray[list.fnArray.indexOf(OPS.showText)][0]
     const first = (unicode: string, isInFont = true) => {
-      show[0] = { ...show[0], unicode, fontChar: `${unicode}${isInFont}`, isInFont }
-      const all = glyphsOf(page, OPS)
+      show[0] = { ...show[0], originalCharCode: `${unicode}${isInFont}`, unicode, isInFont }
+      const all = glyphsOf(page, OPS, ALL)
       return typeof all === 'string' ? undefined : all.glyphs[0]
     }
     const { commonObjs } = page
@@ -329,7 +305,7 @@ describe('a page painted again without its text', () => {
     }).promise
     const lists = () => asked.mock.calls.filter(([what]) => what === 'GetOperatorList').length
     const first = lists()
-    const all = glyphsOf(page, OPS)
+    const all = glyphsOf(page, OPS, ALL)
     if (typeof all === 'string') throw new Error(`no ${all}`)
     const painted: string[] = []
     const context = blank() as unknown as Record<string, unknown>
