@@ -1104,8 +1104,6 @@ export function createPanes(o: PanesOptions): Panes {
     follower.reset()
   }
   function showMode() {
-    // (an original going out over its translation goes with the display it was seen in: none to be met on the way back)
-    right.endFades()
     root.setAttribute('data-axt-pdf-mode', mode)
     readShown()
     tell('display', { display: mode })

@@ -21,26 +21,28 @@ export async function layerChecks(t) {
   const echoed = (page, timeout = 15_000) => page.waitForFunction(sel => (document.querySelector(sel)?.textContent ?? '').includes('[echo]'), RIGHT, { timeout }).then(() => true, () => false)
   const asks = kind => api.asked(kind).length
   /** from now on, each original's picture going out over its translation on the right: what is under it in the task it is put
-   *  there, what the pointer meets, and its opacity in each frame after */
+   *  there, what the pointer meets, its opacity then and in each frame after, and the last
+   *  frame that had any of it (a busy page takes the element out late, never the picture: the browser runs the fade by itself) */
   const watchGoing = page => page.evaluate(sel => {
-    const w = { list: [], on: null }
-    window.__going = w
+    window.__going = []
     new MutationObserver(records => {
       for (const el of records.flatMap(r => [...r.addedNodes])) {
-        if (!el.inert || !el.parentElement?.matches('.axt-slot')) continue
+        if (el.localName !== 'canvas' || !el.inert) continue
         const slot = el.parentElement, box = slot.getBoundingClientRect(), pane = slot.closest(sel).getBoundingClientRect()
-        const canvas = el.querySelector('canvas')
-        const at = document.elementFromPoint(box.left + box.width / 2, Math.max(box.top, pane.top) + 80)
-        const one = { el, canvas, laid: !!slot.querySelector('.axt-over'), pointer: slot.contains(at) && !el.contains(at), seen: [] }
-        w.list.push(one)
-        const frame = () => { if (!el.isConnected) return; one.seen.push(Number(getComputedStyle(el).opacity)); requestAnimationFrame(frame) }
+        const at = document.elementFromPoint(box.left + box.width / 2, Math.max(box.top, pane.top) + 80), t0 = performance.now()
+        const one = { laid: !!slot.querySelector('.axt-over'), pointer: slot.contains(at) && at !== el, seen: [Number(getComputedStyle(el).opacity)] }
+        const frame = () => {
+          if (!el.isConnected) return Object.assign(one, { width: el.width })
+          if (one.seen[one.seen.push(Number(getComputedStyle(el).opacity)) - 1] > 0) one.last = performance.now() - t0
+          requestAnimationFrame(frame)
+        }
+        window.__going.push(one)
         requestAnimationFrame(frame)
-        w.on?.()
       }
     }).observe(document.querySelector(sel), { childList: true, subtree: true })
   }, RIGHT)
-  /** the nth of them once it is gone, or null where none came */
-  const wentOut = (page, n) => page.waitForFunction(n => { const o = window.__going.list[n]; return o && !o.el.isConnected ? { laid: o.laid, pointer: o.pointer, seen: o.seen, left: o.el.isConnected, canvas: o.canvas.width } : null }, n, { timeout: 15_000 }).then(h => h.jsonValue(), () => null)
+  /** the first of them once it is gone, or null where none came */
+  const wentOut = page => page.waitForFunction(() => window.__going[0]?.width === undefined ? null : window.__going[0], null, { timeout: 15_000 }).then(h => h.jsonValue(), () => null)
 
   // ------------------------------------------------------------------------------------------------ the reader on the layer
   section('the reader on the layer: prepared, laid on the right as the extension translates, the original until then; the contents, a link out of the paper, the original\'s download')
@@ -62,10 +64,10 @@ export async function layerChecks(t) {
     const wasLaid = (await laid(page)) && (await echoed(page))
     const text = await rightText(page)
     check('the extension\'s translation taken: a page laid on the right, its translation the echo service\'s', wasLaid && /\[echo\]/.test(text) && echo.seen.post > postsBefore, `${(await probe(page)).laidPages} laid; ${echo.seen.post - postsBefore} asks of the service; ${text.slice(0, 80)}`)
-    // the original seen until then goes out over the translation: which is there whole under it, takes the pointer, and shows in
-    // the first frame after the swap; nothing of the original is kept once it is gone
-    const went = await wentOut(page, 0)
-    check('the original that stood on the right goes out over its translation, which is in place at once under it, has the pointer, and shows through in the first frame', !!went && went.laid && went.pointer && went.seen[0] < 1 && went.seen.every((o, i) => !i || o <= went.seen[i - 1]) && !went.left && went.canvas === 0, JSON.stringify(went))
+    // the original seen until then goes out over the translation: which is there whole under it, takes the pointer, and shows from
+    // the first picture on; no picture has any of the original after 0.3 s, and nothing of it is kept
+    const went = await wentOut(page)
+    check('the original that stood on the right goes out over its translation, which is in place at once under it, has the pointer and shows from the first picture; no picture has any of it after 0.3 s', !!went && went.laid && went.pointer && went.seen[0] < 1 && went.seen.every((o, i) => !i || o <= went.seen[i - 1]) && (went.last ?? 0) <= 300 && went.width === 0, JSON.stringify(went))
     control('a page the layer has not laid shows no translation (before the prepare ended)', { ok: during.laid > 0, detail: `${during.laid} laid then` })
     const mine = since(), opensSeen = mine.filter(r => r.path === '/api/v2/open'), objects = mine.filter(r => r.path.startsWith('/api/v2/o/')).map(r => r.path)
     check('our server asked as the reader asks it: opens naming no target (rows made here), the paper followed until its layer, each object once (the store keeps it)', opensSeen.length >= 1 && opensSeen.every(r => r.body?.includes('"target":null')) && mine.some(r => r.path.startsWith('/api/v2/papers/')) && new Set(objects).size === objects.length, `${opensSeen.length} open(s) ${opensSeen[0]?.body}; ${mine.filter(r => r.path.startsWith('/api/v2/papers/')).length} follow(s); ${objects.length} object asks, ${new Set(objects).size} distinct`)
@@ -150,15 +152,7 @@ export async function layerChecks(t) {
     await laid(page)
     await page.evaluate(() => { window.__notReloaded = true })
     const opensBefore = asks('open')
-    // (the original stands meanwhile, and goes out over the new target's page: put away while it does, by the original alone)
-    await watchGoing(page)
-    await page.evaluate(() => {
-      const { controller } = window.__reader, w = window.__going
-      w.on = () => { w.on = null; controller.setDisplay('original'); requestAnimationFrame(() => requestAnimationFrame(() => controller.setDisplay('bilingual'))) }
-    })
     await setConfig({ targetLanguage: 'fra' })
-    const cut = await wentOut(page, 0)
-    check('the original put away while it goes out over a translation, and back: none of it is left', !!cut && cut.laid && cut.seen.length <= 1 && !cut.left && cut.canvas === 0, JSON.stringify(cut))
     const retargeted = await page.waitForFunction(() => window.__reader.reader.state().rows.target === 'fr' && window.__reader.reader.state().rows.s === 'complete', null, { timeout: 30_000 }).then(() => true, () => false)
     await page.waitForFunction(sel => !!document.querySelector(`${sel} [lang^="fr"]`), RIGHT, { timeout: 15_000 }).catch(() => undefined)
     const lang = await page.evaluate(sel => document.querySelector(`${sel} [lang^="fr"]`)?.getAttribute('lang') ?? null, RIGHT)

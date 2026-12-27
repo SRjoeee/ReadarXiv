@@ -70,7 +70,7 @@ const RECOPY_MS = 600
 const LEFT_WAIT_MS = 1500
 /** the pages of a laid page's document kept parsed (operator lists, decoded images) after their drawings go */
 const WARM_PAGES = 4
-/** the fade of what goes out over the page that took its place (`fadeOut`) */
+/** a cover's fade over what took its place */
 const COVER_OUT_MS = 240
 /** the mark of a slot whose drawing is kept off the view: the reader's sheet holds the drawing out of the layout tree */
 const KEPT = 'data-axt-kept'
@@ -329,7 +329,7 @@ interface Drawing {
   ahead: ((kept: boolean) => void) | null
   /** made before the reader's last ask for something else (Stack.asked): it stays for nothing */
   past?: true
-  /** the time of the frame (`frameNow`) its pixels were first in its slot */
+  /** the document's time as its pixels were first in its slot */
   since?: number
 }
 interface Slot {
@@ -346,8 +346,6 @@ interface Slot {
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
   cover?: { el: HTMLElement; out: Animation | null; ac: AbortController } | null
-  /** ends the original's picture going out over its translation (`leave`), at once: there while one is */
-  leaving?: (() => void) | null
   /** its reader has had the page of the layer in view here: no cover of it again */
   final?: boolean
 }
@@ -391,8 +389,6 @@ export interface Stack {
   /** the reader asks for something else (another target, other things translated): a translation drawn before gives way to
    *  whatever its slot is to show */
   asked(): void
-  /** what is still fading out over the pages that took its place is gone, now: the pane is about to show or stop showing */
-  endFades(): void
   /** whether slot n shows a translation that stays until another one is drawn */
   stays(n: number): boolean
   /** slot n's cover alone (every slot's without n) judged again by its owner's word now: the entry of the covers' owner.
@@ -452,7 +448,6 @@ export interface Stack {
   dispose(): void
 }
 
-/** the time of the frame the document is in, 0 where it keeps none */
 const frameNow = () => Number(document.timeline?.currentTime ?? 0)
 /** drawing d's canvas: its page view's (PDF.js's types say it never has one), else the one put back */
 const canvasOf = (d: Drawing | null | undefined) =>
@@ -611,7 +606,7 @@ export function createStack(o: StackOptions): Stack {
       if (!s) continue
       if (GLANCE && s.inView !== e.isIntersecting) turned.push(s)
       s.inView = e.isIntersecting
-      if (!s.inView) s.leaving?.()
+      if (!s.inView) s.div.querySelector(':scope > canvas[inert]')?.getAnimations()[0]?.finish()
       if (s.inView && waiting.delete(s))
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
@@ -898,10 +893,7 @@ export function createStack(o: StackOptions): Stack {
   /** a drawing's end: its canvas released, its holder out, its overlay's work aborted */
   function release(d: Drawing | null, s?: Slot) {
     if (!d) return
-    if (s?.shown === d) {
-      if (GLANCE) uncover(s)
-      s.leaving?.()
-    }
+    if (GLANCE && s?.shown === d) uncover(s)
     d.ac.abort()
     if (d.ahead) {
       const told = d.ahead
@@ -1044,56 +1036,35 @@ export function createStack(o: StackOptions): Stack {
       has.out?.cancel()
       uncover(s)
     } else if (!has.out) {
+      // (to nothing from where it stands, one keyframe: over a fade of its own still coming in it goes on from that fade's
+      // value, never a step up in the task its page comes; taken back, it stands as that fade has it)
       has.out = fadeOut(has.el, () => s.cover === has && uncover(s))
     }
   }
-  /** the one fade of what goes out over the page that took its place, then `gone`. To nothing from where it stands, one
-   *  keyframe: over a fade of its own still coming in it goes on from that fade's value, never a step up in the task its page
-   *  comes; taken back, it stands as that fade has it. Its end holds (`fill`) until `gone` is told: WebKit read it whole again
-   *  between the two */
   function fadeOut(el: HTMLElement, gone: () => void): Animation {
+    // (its end held until `gone`: WebKit showed it whole again between the two)
     const out = el.animate({ opacity: 0 }, { duration: COVER_OUT_MS, fill: 'forwards' })
     out.onfinish = gone
     return out
   }
-  /**
-   * The original's page `was` gives way to its translation `d`, in slot s: its canvas, and nothing else of it, taken over the
-   * translation and faded out. The translation is in place whole in this same task, under it, and has the pointer, the selection
-   * and a screen reader to itself (`inert`). Only over an original that a reader may have seen: in its slot since an earlier
-   * frame than this one (as near as the document's time tells: two tasks of one frame have one time), its page in view, the
-   * pane and the document shown. Else, and under a cover, the page changes at once
-   */
+  /** an original a reader may have seen (there since an earlier frame, in view) gives way to its translation: its canvas alone,
+   *  over the translation and out of its way, fades, is emptied and goes by itself; its page out of view alone ends it sooner (PDF-READER §11.8) */
   function leave(s: Slot, was: Drawing, d: Drawing) {
-    if (!d.over) return s.leaving?.()
     const px = was.copy ?? (was.view?.renderingState === FINISHED ? canvasOf(was) : null)
     const now = frameNow()
-    if (!px || was.over || s.cover || !s.inView || (was.since ?? now) >= now) return
-    if (document.hidden || !s.div.checkVisibility({ visibilityProperty: true })) return
-    // (its own from here: `release` empties the canvases a drawing still has)
+    if (!px || !d.over || was.over || s.cover || !s.inView || (was.since ?? now) >= now) return
+    if (document.hidden || !s.div.checkVisibility({ checkVisibilityCSS: true })) return
     if (was.copy) was.copy = null
     else Object.assign(was.view as PDFPageView, { canvas: null })
-    const el = holderOf()
-    el.inert = true
-    el.style.zIndex = '1'
-    px.className = 'axt-slot-copy'
-    el.append(px)
-    s.div.prepend(el)
-    const end = () => {
-      el.remove()
-      px.width = 0
-      px.height = 0
-      if (s.leaving === end) s.leaving = null
-    }
-    s.leaving = end
-    // (counted from this frame, not from the first one drawn after it, which would show the original whole once more)
-    fadeOut(el, end).startTime = now
+    px.inert = true
+    // (over the links, under the highlight; begun under 1 and at this frame's time: the first picture shows the translation)
+    px.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; opacity: 0.95'
+    s.div.prepend(px)
+    fadeOut(px, () => {
+      px.remove()
+      Object.assign(px, { width: 0, height: 0 })
+    }).startTime = now
   }
-  /** every original still going out gone, now */
-  function endFades() {
-    for (const s of slots) s.leaving?.()
-  }
-  // (a hidden document's time may stand still: nothing goes out behind the reader's back, nor on their return)
-  document.addEventListener('visibilitychange', endFades)
   /** a cover's end, the one there is: out of its slot, what is still being made of it given up (its signal) */
   function uncover(s: Slot) {
     s.cover?.ac.abort()
@@ -1611,7 +1582,6 @@ export function createStack(o: StackOptions): Stack {
         element.setAttribute('data-axt-scaling', '')
       }
       element.style.setProperty('--scale-factor', String(scale * PDF_TO_CSS))
-      endFades()
       for (const s of slots) size(s)
       for (const s of slots) {
         for (const d of [s.shown, s.next]) {
@@ -1651,9 +1621,7 @@ export function createStack(o: StackOptions): Stack {
       else if (slots[n - 1]) want(slots[n - 1] as Slot)
       if (GLANCE) stack.covers(n)
     },
-    endFades,
     asked() {
-      endFades()
       for (const s of slots) for (const d of [s.shown, s.next]) if (d) d.past = true
       stack.refresh()
     },
@@ -1871,7 +1839,6 @@ export function createStack(o: StackOptions): Stack {
       disposed = true
       gen++
       pending = null
-      document.removeEventListener('visibilitychange', endFades)
       document.removeEventListener('focusin', giveUp, true)
       document.removeEventListener('focusin', focusMoved, true)
       document.removeEventListener('focusout', focusMoved, true)
