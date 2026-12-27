@@ -2403,6 +2403,9 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   can be told keeps it (its `PDFPageDetailView#draw` puts its own back in the same case), so the stack puts it back in the same
   task and draws the page again at the scale it stands at. A step back within the redraw of the step before (0.4 s after it, for
   10 to 95 ms) had left a page's figures and rules out until another zoom, the scale being the one the page was drawn at.
+  One drawing runs at a time, and a drawing let go is over there and then (`untilGone`): PDF.js answers nothing of a document
+  destroyed, and one that waited for its page's text of the layer replaced had kept the right pane from drawing any page again
+  (9 of 19 runs of a glance, its layer and a newer one, on a phone; none of 11 since).
 - **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
   his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
   as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a

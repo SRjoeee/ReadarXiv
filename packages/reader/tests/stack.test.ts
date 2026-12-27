@@ -1651,6 +1651,17 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect(stack.showing(1)).toBe('laid:3')
   })
 
+  it('the next one let go while its overlay waits for what never comes (PDF.js answers nothing of a document destroyed): the one after is drawn', async () => {
+    const waits = translation('laid:2')
+    let asked = 0
+    ask({ ...waits, over: () => new Promise(() => void asked++) } as ViewContent)
+    await drawAll()
+    expect([asked, stack.showing(1)]).toEqual([1, 'laid:1'])
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+  })
+
   it("the reader's own ask lets it go: the original's page takes its place", async () => {
     ask(view('original'))
     await drawAll()

@@ -464,6 +464,10 @@ async function drawKept(d: Drawing, view: PDFPageView): Promise<boolean> {
   d.was = was
   return false
 }
+/** a drawing's work, over as well once the drawing is let go: what it waits for of a document destroyed, PDF.js never answers, and
+ *  one drawing runs at a time */
+const untilGone = (gone: AbortSignal, work: () => Promise<void>) => () =>
+  Promise.race([work(), new Promise<void>((done) => gone.addEventListener('abort', () => done(), { once: true }))])
 /** what the stack reads of a page view's detail view (PDF.js's PDFPageDetailView): its state, its canvas once drawn, its draw */
 type DetailView = { renderingState: number; canvas?: HTMLCanvasElement | null; draw(): Promise<unknown> }
 /** a page view's detail view, as the stack reads it */
@@ -749,7 +753,7 @@ export function createStack(o: StackOptions): Stack {
     d.job = {
       rank: () => (s.next === d || s.shown === d ? ((d.ahead || wanted(s, d.key)) && !s.near ? 2 : rankOf(s)) : null),
       order: () => s.n,
-      run: async () => {
+      run: untilGone(d.ac.signal, async () => {
         if (mine !== gen || (s.next !== d && s.shown !== d)) return
         if (!view.pdfPage) view.setPdfPage(await content.doc.getPage(s.n))
         if (view.renderingState !== INITIAL) return
@@ -811,7 +815,7 @@ export function createStack(o: StackOptions): Stack {
         // (reset again while its overlay was made or the left's page drew: drawn again at its turn, put in place then)
         if (!finishedAt(d.drawnAt)) return
         drawnNow(s, d)
-      },
+      }),
     }
     return d
   }
