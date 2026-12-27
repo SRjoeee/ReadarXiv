@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { classesOf } from '../src/instrument/instrument.ts'
 import { inkUnitsOf } from '../src/locate/ink-units.ts'
 
 // A unit read off the ink keeps the forced line ends TeX set inside it (locate/ink-units.ts rule 3b): B's point `kb<n>` (marks.ts
@@ -179,5 +180,47 @@ describe('a forced break that arXiv’s page sets at its page’s end and our co
     const [u] = entry([[['Ann Lee. A Title.', 100]], [['In: Proc. 2025.', 700]]], [[], [0]])
     expect(shape(u!)).toBe('Ann Lee. A Title.| In: Proc. 2025.')
     expect(u!.glyphs.breaks).toEqual([[1, one - 1]])
+  })
+})
+
+describe('a glyph whose Unicode is no reading of it, in a line read off the ink', () => {
+  // (2612.29408v1's first page: "§ Code" printed where the mark of a code host stands, its font's code 167 read as "§")
+  const line = (nu?: string) => {
+    const glyphs = run('§ Code is here', 100, 100)
+    if (nu) glyphs[0]!.nu = nu
+    const L = {
+      page: 1,
+      cls: 'notes',
+      gs: glyphs.map((_, i) => i),
+      region: 0,
+      zone: null,
+      para: null,
+      opens: false,
+      entry: null,
+      entryFrom: null,
+      listed: undefined,
+      y: 100,
+      size: 10,
+      x0: 100,
+      x1: 170,
+      letters: glyphs.length,
+    }
+    const page = { glyphs, points: [], paras: [], paraEnds: [], breaks: [], view: [0, 0, 612, 792] }
+    return inkUnitsOf([page] as never, { lines: [L] } as never)
+  }
+  it('is a kept piece, drawn as the page sets it, its character in no text and no source', () => {
+    for (const nu of ['other', 'unsaid']) {
+      const [u] = line(nu)
+      expect(shape(u!)).toBe('<ph> Code is here')
+      const [[, stated] = []] = classesOf(u!.pieces as never)
+      expect(stated).toMatchObject({ cls: 'other' })
+      expect([stated?.sym, stated?.copy]).toEqual([undefined, undefined])
+      expect(Buffer.from(JSON.stringify(u!.pieces), 'latin1').toString()).not.toContain('§')
+    }
+    // (two of them on one page: two signs, for all their sources say)
+    const two = classesOf([0, 1].map(() => line('other')[0]!.pieces[0]) as never)
+    expect(two.map(([, c]) => c.same)).toEqual([undefined, undefined])
+    const [read] = line()
+    expect(Buffer.from(shape(read!), 'latin1').toString()).toBe('§ Code is here')
   })
 })

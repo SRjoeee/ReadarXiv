@@ -207,7 +207,6 @@ describe("decideOnce: decided once a reader from a fixed probe in a served face,
 
   it('keeps geometricPrecision where auto rounds the advances (Linux), and where no served face can be had', async () => {
     const linux = fakeHost(rounded)
-    linux.attributes.set(ATTRIBUTE, 'auto')
     expect(await decideOnce(linux.host, probeFaces('400 100px "axt-cmun-serif"').faces)).toBe('precise')
     expect(linux.attributes.has(ATTRIBUTE)).toBe(false)
     const none = fakeHost(linear)
@@ -218,6 +217,13 @@ describe("decideOnce: decided once a reader from a fixed probe in a served face,
     const closed = fakeHost(linear)
     expect(await decideOnce(closed.host, probeFaces('400 100px "axt-cmun-serif"').faces, () => false)).toBeNull()
     expect([closed.state.probes, closed.attributes.size]).toEqual([0, 0])
+  })
+
+  it('takes no answer off the root: a probe that fails leaves the one that stands (a next reader’s, on the same root), whose taking off is the reader’s that closes', async () => {
+    const next = fakeHost(linear)
+    next.attributes.set(ATTRIBUTE, 'auto')
+    expect(await decideOnce(next.host, probeFaces(null).faces)).toBeNull()
+    expect(next.attributes.get(ATTRIBUTE)).toBe('auto')
   })
 })
 

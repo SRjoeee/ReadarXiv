@@ -581,7 +581,8 @@ type ReadOut = {
   /** U.breaks' maps the blocks read (the kept lines in runs, a break's region or its frame's pitch on its next line, a
    *  paragraph's first line), by the lines' rectangles' keys */
   breaks: Pick<Breaks, 'regionOf' | 'breakAt' | 'joinAt' | 'paraAt'>
-  /** T4: the first placeholder the file cannot draw (U.admit refuses the unit `unproven`), or -1 */
+  /** T4: the first placeholder the file cannot draw, or 0 where the reader cannot (white ink; U.admit refuses the unit
+   *  `unproven`), or -1 */
   unproven: number
   resolutions: Map<number, Res>
 }
@@ -610,6 +611,11 @@ export function readMember(i: ReadInput): ReadOut {
     ...(i.inked?.size ? { inked: i.inked } : {}),
   })
   const res = el.resolutions
+  // (what the member moves as a crop, its label, its trail and end mark, and its elements so drawn: one the part states white, the
+  // reader darkens into the page and loses, so the member is the original's, `unproven`, as one of an element with no ink. The
+  // label by its statement alone, whether or not its laying would move it: docs/PDF-READER.md §18.133)
+  const moved = [...res].flatMap(([k, r]) => (r.mode === 'crop' ? [els.get(String(pieces[k]?.k))] : []))
+  const white = [m.label, els.get('~'), els.get('~$'), ...moved].some((x) => x?.style?.fill === 0xffffff)
   // U.breaks: TeX's forced breaks and the paragraphs it opened, paired with the row in its order; the kept lines in runs, each
   // kept resolution's region
   const kept = new Map<number, string[]>()
@@ -765,7 +771,7 @@ export function readMember(i: ReadInput): ReadOut {
     cjkSize,
     referenced: br.referenced,
     breaks: { regionOf: br.regionOf, breakAt: br.breakAt, joinAt: br.joinAt, paraAt: br.paraAt },
-    unproven: el.unproven,
+    unproven: white ? 0 : el.unproven,
     resolutions: res,
   }
 }

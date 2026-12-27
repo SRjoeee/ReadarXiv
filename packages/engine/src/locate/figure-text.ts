@@ -33,7 +33,7 @@
 // it on its line is set from its start where no ink of a figure's tells its anchor: TeX's line runs on from there ("Demo
 // Gallery:", its icon wider than its neighbours' and its start off their column, was read centred and drawn an em in). A run is a unit when
 // it spells a word (two letters together) in a face
-// that is no math face, every glyph of it a character a reader can trust (UNREAD); its text the glyphs' Unicode (NFKC, so that
+// that is no math face, every glyph of it read (read.ts noReadingOf); its text the glyphs' Unicode (NFKC, so that
 // a ligature's glyph reads as its letters) with a space where two stand apart by SPACE_GAP of their size.
 // What it is not, a number, a tick's label, a letter alone, a formula's, stays the original's ink; so does a run a glyph of which
 // is not wholly inside the clip in force (an included figure's viewport cuts off what it does not show: pageInk's `clipped`) or
@@ -78,6 +78,7 @@
 // direction's band and room, ROOM_MAX at most.
 //
 // Pure arithmetic over the pages; an original module (no port statement).
+import { glyphFillOf } from '../doc.ts'
 import { displayTextMask, type InkRegion, PICTURE_END, PICTURE_START, regionMask } from '../ink.ts'
 import { classifyFont, familyKeysOf, sameFamily } from './facts.ts'
 import type { OwnerName, TodayPoint } from './ledger.ts'
@@ -88,6 +89,7 @@ import type { OwnerName, TodayPoint } from './ledger.ts'
  *  form's and its innermost picture's numbers (`fid`, `pid`) */
 export interface FigureGlyph {
   u: string
+  nu?: true | undefined
   x0: number
   x1: number
   y: number
@@ -112,6 +114,7 @@ export interface FigureGlyph {
  *  (em), its box's index (-1 none) */
 export interface FigureTurned {
   u: string
+  nu?: true | undefined
   n: number
   k: number
   ox: number
@@ -321,6 +324,7 @@ interface StreamBase {
   n: number
   k: number
   u: string
+  nu: true | undefined
   blank: boolean
   ox: number
   oy: number
@@ -434,14 +438,14 @@ export const DRAW_BAND = Object.freeze([-0.15, 0.88] as const)
 const BAND = DRAW_BAND[1] - DRAW_BAND[0]
 /** a unit's band inside its box, shrunk by this share of its size at each edge before other ink is looked for in it (an
  *  antialiased edge, a glyph's side bearing) */
-const CROWD_PAD = 0.04
+export const CROWD_PAD = 0.04
 /** a font subset's name: a tag of six capital letters and a plus sign before the face's PostScript name (PDF 32000-1 9.6.4) */
 const SUBSET_TAG = /^[A-Z]{6}\+/
 /** two runs of one figure, one size and one direction share an edge (a column's start, end or middle) where theirs lie on one
  *  line within this share of their size (a legend's entries, an axis's labels set against it) */
-const ALIGN_TOL = 0.08
+export const ALIGN_TOL = 0.08
 /** a level unit's column: the text lines within this many of its sizes above and below its baseline (columnAnchorOf) */
-const COLUMN_REACH = 3
+export const COLUMN_REACH = 3
 /** a unit's room, the free line before and after its box that a longer translation may take: at most this many of its sizes a
  *  side, and this share of its size short of other ink (a translation never touches another's ink) */
 const ROOM_MAX = 6,
@@ -459,8 +463,6 @@ const FIGURE_TEXT_MAX = 400
 export const figureGroup = (k: number): string => `f${k}`
 
 const WORD = /\p{L}{2}/u
-/** a glyph's Unicode no reader can trust: none, a private use's, a replacement character, a control */
-const UNREAD = /[\uE000-\uF8FF\uFFFD\p{Cc}]|[\u{F0000}-\u{10FFFF}]/u
 
 /**
  * A page's glyphs as one stream, level and turned, in the order the content shows them (by show and place in it), each with its
@@ -508,6 +510,7 @@ function streamOf(pg: FigurePage, owners: readonly (OwnerName | null | undefined
       n: x.n,
       k: x.k,
       u: x.u ?? '',
+      nu: x.nu,
       blank: !!x.blank || !/\S/u.test(x.u ?? ''),
       ox: x.x0,
       oy: x.y,
@@ -543,6 +546,7 @@ function streamOf(pg: FigurePage, owners: readonly (OwnerName | null | undefined
       n: t.n,
       k: t.k,
       u: t.u ?? '',
+      nu: t.nu,
       blank: !!t.blank || !/\S/u.test(t.u ?? ''),
       ox: t.ox,
       oy: t.oy,
@@ -831,7 +835,7 @@ export function figureUnitsOf(
       if (famOf(r.font) === 'math') continue
       const text = textOf(r.gs, r.frame)
       if (!WORD.test(text.normalize('NFKC'))) continue
-      if (gs.some((x) => UNREAD.test(x.u)) || text.length > FIGURE_TEXT_MAX) continue
+      if (gs.some((x) => x.nu) || text.length > FIGURE_TEXT_MAX) continue
       // (the caps count the figures' text the reading takes, every run that spells a word, shown whole or not: what shows of it
       // never moves where they fall. Were the units alone counted, runs no page shows (2610.19159v1's invisible Type 3 text
       // over its pp. 2-17's pictures) would let the cap fall later, in p67's box, and the lines past it that the ink units
@@ -1870,7 +1874,7 @@ function roomOf(pg: FigurePage, f: Frame, u: FigureUnit, own: readonly StreamGly
     }
     const kind = pg.paths?.[b / 4]
     const holds =
-      !(after && (kind === -2 || kind === -3)) &&
+      !(after && kind !== undefined && (kind === -2 || kind === -3 || glyphFillOf(kind) !== null)) &&
       e[0] <= 0 &&
       e[2] >= u.length &&
       e[1] <= u.descent * u.size &&

@@ -27,7 +27,7 @@
 // and said so).
 import type { Doc, DocPage } from '../doc.ts'
 import type { Instrument } from '../instrument.ts'
-import { isImage, isPath } from '../doc.ts'
+import { glyphFillOf, isImage, isPath, isPieceInk } from '../doc.ts'
 import { lcs } from './myers.ts'
 
 export const HUNK = Object.freeze({ none: 0, hyphen: 1, aonly: 2, bonly: 3, font: 4, char: 5 })
@@ -665,7 +665,7 @@ export function align(inkB: Doc, inkA: Doc, o: AlignOptions = {}): Mapping {
     let same = false
     for (let x = 0; x < b.kinds.length; x++) {
       const kind = b.kinds[x] as number
-      if (!isPath(kind) && !isImage(kind)) continue
+      if (!isPieceInk(kind)) continue
       while (k < n && (b.boxAt[k] as number) <= x) k++
       const prev = k > 0 ? (bToA[(offB[p] as number) + k - 1] as number) : null
       const next = k < n ? (bToA[(offB[p] as number) + k] as number) : null
@@ -690,7 +690,11 @@ export function align(inkB: Doc, inkA: Doc, o: AlignOptions = {}): Mapping {
           const kb = b.kinds[SB0 + q] as number
           const ka = pa.kinds[SA0 + q] as number
           const ok =
-            (isPath(kb) && isPath(ka)) || (isImage(kb) && isImage(ka)) || (isPath(kb) && isImage(ka)) || kb === ka
+            (isPath(kb) && isPath(ka)) ||
+            (isImage(kb) && isImage(ka)) ||
+            (isPath(kb) && isImage(ka)) ||
+            (glyphFillOf(kb) !== null && glyphFillOf(ka) !== null) ||
+            kb === ka
           if (!ok) same = false
         }
       }

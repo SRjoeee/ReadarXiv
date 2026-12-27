@@ -409,6 +409,26 @@ describe("reduce: the layer's states (Task 12)", () => {
     expect(fetchFailed).toMatchObject({ phase: 'ready', failure: null })
   })
 
+  it("a failure over the glance's pages (a translation to read on the right before any page of the layer) leaves them readable, as laid pages are: no card over them, the notice with its retry; the card as ever where no glance stands, or it was taken off before the failure", () => {
+    const seen = { noticeClosed: 0, narrowShown: false, refusalsSeen: 0 }
+    const glance: SessionEvent = { type: 'glance', on: true }
+    // (a run stopped short with nothing laid)
+    const stop: SessionEvent = { type: 'translated', got: 0, total: 40, lost: 40, stopped: 'network' }
+    const stopped = fold([opened, glance, stop])
+    expect(stopped).toMatchObject({ phase: 'ready', failure: 'network', failedUnits: 40 })
+    expect(cardOf(stopped, PARTS.reason)).toBeNull()
+    expect(capsuleOf(stopped, seen, PARTS.languages)).toMatchObject({ kind: 'notice', action: 'retry' })
+    expect(fold([opened, glance, { type: 'glance', on: false }, stop])).toMatchObject({ phase: 'failed' })
+    // (a service's failure)
+    const fail: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'no-key' }
+    expect(fold([opened, glance, fail])).toMatchObject({ phase: 'ready', failure: 'no-key' })
+    expect(fold([opened, fail])).toMatchObject({ phase: 'failed', failure: 'no-key' })
+    // (the original's own failure mended by its open, a service's still standing: no card kept over the glance)
+    const pdf: SessionEvent = { type: 'fail', event: 'fetch failed', text: '', kind: 'network' }
+    expect(fold([pdf, fail, glance, opened])).toMatchObject({ phase: 'ready', failure: 'no-key' })
+    expect(fold([pdf, fail, opened])).toMatchObject({ phase: 'failed', failure: 'no-key' })
+  })
+
   it("a stop told `unknown` (the service's own abort, the run's toldKind) is the card and its retry over nothing laid, the notice and its retry over pages laid; `aborted`, the reader's own cancel, shows neither (UI.md §3.4)", () => {
     const seen = { noticeClosed: 0, narrowShown: false, refusalsSeen: 0 }
     const none = fold([opened, { type: 'translated', got: 0, total: 7, lost: 7, stopped: 'unknown' }])

@@ -89,6 +89,10 @@ const compilerNamed = []
 const TEX_HOST = /tex\.readarxiv\.org/
 const LATEX_FRONT = /AXT-FONTS rm=/
 const viewNamed = [], texNamed = [], frontNamed = [], stagingNamed = []
+// The reader's glance (docs/PDF-READER.md §8.2) is no part of the extension: its build says so (wxt.config.ts `__AXT_GLANCE__`),
+// and each line the reader's other files have for it stands behind that constant, so that no file of the package names it. A
+// guard left out shows here where its line says the word
+const glanceNamed = []
 for (const path of filesUnder(OUT)) {
   const content = readFileSync(path).toString('latin1')
   if (COMPILER_PATH.test(relative(OUT, path)) || COMPILER_FILES.test(content)) compilerNamed.push(path)
@@ -97,6 +101,7 @@ for (const path of filesUnder(OUT)) {
   if (TEX_HOST.test(content)) texNamed.push(path)
   if (LATEX_FRONT.test(content)) frontNamed.push(path)
   if (!staging && content.includes(STAGING)) stagingNamed.push(path)
+  if (/glance/i.test(content)) glanceNamed.push(path)
 }
 // The style sheets are made from the product's own files alone: a utility class that no file under `src/` or
 // `packages/<name>/src/` names came from text that is not the product's — a test, a document, a lab file, a model's
@@ -161,6 +166,7 @@ for (const [what, ok] of [
   [`the host permissions are exactly ${HOSTS.join(', ')} (${staging ? 'a staging build' : 'production'})`, sameList(manifest.host_permissions ?? [], HOSTS)],
   [`${OUT} names no TeX page${texNamed.length > 0 ? ` (${texNamed.join(', ')})` : ''}, and holds nothing of the LaTeX front end${frontNamed.length > 0 ? ` (${frontNamed.join(', ')})` : ''}`, texNamed.length === 0 && frontNamed.length === 0],
   [`a production build names no staging host${stagingNamed.length > 0 ? ` (${stagingNamed.join(', ')})` : ''}`, stagingNamed.length === 0],
+  [`${OUT} names the reader's glance nowhere${glanceNamed.length > 0 ? ` (${glanceNamed.join(', ')})` : ''}`, glanceNamed.length === 0],
   [`the web-accessible resources are popup.html and pdf-reader.html, to https://arxiv.org/* alone, at the session's dynamic address`, war.length === 2 && war.every(entry => entry.resources.length === 1 && sameList(entry.matches, ['https://arxiv.org/*']) && entry.use_dynamic_url === true) && sameList(war.map(entry => entry.resources[0]), ['popup.html', 'pdf-reader.html'])],
   // the harness's copy alone may let a reader that is no frame act (src/entrypoints/pdf-reader/main.tsx TOP_LEVEL_READER_KEY)
   [`the manifest does not let a reader that is no frame act (no axt_top_level_reader)`, manifest.axt_top_level_reader === undefined],

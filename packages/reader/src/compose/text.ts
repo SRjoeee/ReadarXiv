@@ -6,7 +6,7 @@
 // - a crop's text is the original's text under its source, moved to where the crop is drawn (a formula's text where its ink is
 //   drawn); a crop with none under it carries its own plain text. A crop cut between two glyphs (a URL the typesetter broke
 //   over lines) takes, in each part, the characters under that part's source, whatever items PDF.js gave the URL as: its text
-//   read once, whole, in order;
+//   read once, whole, in order; one none of whose glyphs is read (its element's copy text is empty: an icon) carries none;
 // - a run laid along a direction (a figure text the original sets turned) is placed turned, its matrix its direction, where it
 //   is drawn (the original's own turned text stays out of the layer: the left's layer has it);
 // - a kept item the stream sets between two of one member's dropped items (a display the unit keeps, a float set inside its
@@ -139,6 +139,12 @@ function groupOf(run: TextItem[], at: (x: number, y: number) => [number, number]
   return best?.g ?? null
 }
 
+/** whether an item stands under an ink of the page, PAD to spare: its middle, or, of a crop cut between two glyphs, its line */
+const isUnder = (it: TextItem, [, x0, y0, x1, y1]: Ink, cut = 0): boolean => {
+  const [cx, y] = placeOf(it),
+    cy = y + 0.3 * sizeOf(it)
+  return cy >= y0 - PAD && cy <= y1 + PAD && (!!cut || (cx >= x0 - PAD && cx <= x1 + PAD))
+}
 /**
  * The items of a crop's source among the dropped items of its member (each item's middle inside the source's ink), moved by
  * the crop's map to where it is drawn: x from the crop's place, the source's baseline on the line's. A part of a crop cut
@@ -148,22 +154,17 @@ function groupOf(run: TextItem[], at: (x: number, y: number) => [number, number]
  * middle stands in one part alone, and every character is then one part's, in order
  */
 function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number, cut = 0): TextItem[] {
-  const [, x0, y0, x1, y1, base] = src
+  const [, x0, , x1, , base] = src
   const lo = x0 - (cut & 1 ? 0 : PAD),
     hi = x1 + (cut & 2 ? 0 : PAD)
   const out: TextItem[] = []
   for (const it of dropped) {
-    if (!it.str.trim()) continue
+    if (!it.str.trim() || !isUnder(it, src, cut)) continue
     const [a, , , d, e, f] = it.transform as number[]
-    const cy = (f as number) + 0.3 * sizeOf(it)
-    if (cy < y0 - PAD || cy > y1 + PAD) continue
     let str = it.str,
       left = e as number,
       width = it.width
-    if (!cut) {
-      const cx = (e as number) + it.width / 2
-      if (cx < lo || cx > hi) continue
-    } else {
+    if (cut) {
       const chars = Array.from(it.str)
       const step = it.width / chars.length
       const inside = (i: number) => {
@@ -272,6 +273,9 @@ export function laidText(
   /** each translated font name's face: the CSS font its runs are measured in (Faces.fontOf) and the class they are drawn in */
   const measured: Record<string, { font: string; cls: string | null }> = {}
   // ---- the stream, its runs read: each entry kept, or a run dropped under one member's group that is off
+  // (an element that states a copy text of nothing, an icon's: what PDF.js reads there, by the glyph's code, is no text)
+  const isUnread = (m: Placed | undefined, it: TextItem) =>
+    m?.els?.some(([, el]) => el.copy === '' && el.ink.some((i) => i[0] === page.page && isUnder(it, i)))
   type Piece = { kind: 'kept'; e: Entry } | { kind: 'run'; ord: number; bit: number; items: TextItem[] }
   const stream: Piece[] = []
   const entries = content.items as Entry[]
@@ -295,7 +299,7 @@ export function laidText(
     const m = g ? laid.get(g[0]) : undefined
     if (m && g && m.off & g[1]) {
       dropped += run.length
-      stream.push({ kind: 'run', ord: m.ord, bit: g[1], items: run })
+      stream.push({ kind: 'run', ord: m.ord, bit: g[1], items: run.filter((it) => !isUnread(here.get(m.ord), it)) })
       i = j
       continue
     }

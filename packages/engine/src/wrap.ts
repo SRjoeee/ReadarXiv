@@ -35,6 +35,7 @@
 import { at } from './bounded-reads.ts'
 import { isMemoryError } from './memory.ts'
 import { DELTA_OBJECTS_MAX, deltaSection, UNHIDDEN_MAX } from './delta-wire.ts'
+import { glyphFillOf } from './doc.ts'
 import { alignOf, DecodeLimit, lex, LexLimit, openRemover, vOf } from './remove.ts'
 import { appendSection, concat } from './section.ts'
 import { startxrefOf } from './tail.ts'
@@ -44,6 +45,7 @@ import type {
   Container,
   LexOp,
   LexOps,
+  GivenFacts,
   Operand,
   PdfDict,
   PdfLib,
@@ -60,12 +62,13 @@ import type {
 import type { SectionObject } from './section.ts'
 import type { PdfObjects } from './xref.ts'
 
-/** a page as wrapOf takes it: alignOf's facts of PDF.js's list of it, and planOf's groups of its shows, paths and images */
+/** a page as wrapOf takes it: alignOf's facts of PDF.js's list of it, and planOf's groups of its shows, paths, images and shadings */
 export interface WrapPlan {
-  facts: { codes: (number | null)[][]; paths: number; images?: number }
+  facts: GivenFacts
   shows: Map<number, (string | null | undefined)[]>
   paths: Map<number, string>
   images?: Map<number, string>
+  shadings?: Map<number, string>
   /** the plan's naming where it is not the default (isFigure, textOf): which groups are figure texts' (their runs in a form
    *  are wrapped in the form; true of a group's name alone, never of a glyph of no group), and the text group an element's or
    *  a label's folds into on a page past its bounds */
@@ -286,7 +289,8 @@ const IMAGE_BOX = -3
  * images: Map j -> group, lost }: an image's box (IMAGE_BOX) a placeholder owns is the page's j-th image painted, its boxes
  * of that kind in their order, where they are as many as the reading's (`facts.images`, alignOf's: an image clipped away gives
  * no box, one in an annotation's appearance or a soft mask's group is not the page's); where they are not, none is wrapped and
- * the groups that owned one are `lost` (their units the original's)
+ * the groups that owned one are `lost` (their units the original's). `shadings`: Map j -> group, by each glyphs' fill's own
+ * place among the page's shadings (its kind states it), so that no other shading or image of the page moves it
  */
 export function planOf(
   glyphs: { n?: number; k?: number }[],
@@ -294,10 +298,11 @@ export function planOf(
   paths: ArrayLike<number>,
   groupOfBox: (string | null)[],
   facts: { codes?: unknown; paths?: unknown; images?: number } | null = null,
-): Omit<WrapPlan, 'facts'> & { images: Map<number, string>; lost: Set<string> } {
+): Omit<WrapPlan, 'facts'> & { images: Map<number, string>; shadings: Map<number, string>; lost: Set<string> } {
   const shows = new Map<number, (string | null | undefined)[]>(),
     rules = new Map<number, string>(),
     images = new Map<number, string>(),
+    shadings = new Map<number, string>(),
     lost = new Set<string>()
   glyphs.forEach((g, i) => {
     // (a glyph of no show, its n absent or -1, is in no run; one of no place k in its show has none to take: the row's places alone
@@ -314,13 +319,17 @@ export function planOf(
     if (m === IMAGE_BOX) {
       if (g !== null) images.set(j, g)
       j++
-    } else if (g !== null && m !== undefined && m >= 0) rules.set(m, g)
+    } else if (g !== null && m !== undefined) {
+      const fill = glyphFillOf(m)
+      if (m >= 0) rules.set(m, g)
+      else if (fill !== null) shadings.set(fill, g)
+    }
   })
   if (images.size && j !== facts?.images) {
     for (const g of images.values()) lost.add(g)
     images.clear()
   }
-  return { shows, paths: rules, images, lost }
+  return { shows, paths: rules, images, shadings, lost }
 }
 /** the paths (the reading's numbers) the page's reading gives a box (`paths`: pageInk's, each box's path's number or its kind):
  *  WrapPlan's `painted` */
@@ -411,10 +420,17 @@ export async function wrapOf(
             : v.toString()
     const order = [...plans.keys()].sort((a, b) => a - b)
     let docFull = false
-    // (a form a page's figures were wrapped in, by its object, and the page: a later page whose figures want it again leaves
-    // them the original's, `shared`; the forms written, for the proof)
-    const rewritten = new Map<string, number>(),
-      formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
+    // (asked for figures alone; where a page's dictionary fails the asking, no page's figures are wrapped)
+    let figured = [...plans.values()].some(planHasFigures),
+      shared = new Set<PdfObject>()
+    try {
+      if (figured) shared = onTwoPages(R)
+    } catch (e) {
+      if (isMemoryError(e)) throw e
+      figured = false
+    }
+    // (the forms written, for the proof)
+    const formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
     for (const p of order) {
       const plan = plans.get(p)!
       if (docFull) {
@@ -427,7 +443,7 @@ export async function wrapOf(
       // without its figures' groups (their units `bounds`: a figure never costs the page); then with its placeholders' and
       // labels' groups merged into the text's)
       const page = (): Attempt => {
-        if (!planHasFigures(plan)) return attempt(false)
+        if (!figured || !planHasFigures(plan)) return attempt(false)
         let first: Attempt
         try {
           first = attempt(true)
@@ -445,10 +461,10 @@ export async function wrapOf(
       }
       const attempt = (figures: boolean): Attempt => {
         const past = (m: Made) => m.ok && (m.groups.size > groupsPage || m.sequences > sequencesPage)
-        let made = wrapPage(R, p, plan, { merge: false, figures, rewritten })
+        let made = wrapPage(R, p, plan, { merge: false, figures, shared })
         if (past(made)) {
           if (figures) return { made: { ok: false, why: 'past its bounds with its figures' } }
-          made = wrapPage(R, p, plan, { merge: true, figures: false, rewritten })
+          made = wrapPage(R, p, plan, { merge: true, figures: false, shared })
           if (made.ok && (made.groups.size > groupsPage || made.sequences > sequencesPage))
             made = {
               ok: false,
@@ -519,9 +535,8 @@ export async function wrapOf(
       }
       for (const g of [...made.groups].sort()) if (!docGroups.has(g)) docGroups.set(g, next++)
       // each form the page's figures were wrapped in, written again under its own number: its stream ours, its resources its
-      // own with /Properties naming its groups (a form rewritten once in the document: rewritten)
+      // own with /Properties naming its groups (a form is written once in the document: no other page leads to it)
       for (const f of made.forms) {
-        rewritten.set(f.key, p)
         // (a form wrapped is an object of its own, a stream: wrapPage leaves a figure in any other form the original's)
         const fref = f.cont.ref as PdfRef,
           dict = (f.cont.st as PdfStream).dict
@@ -760,23 +775,47 @@ function figureGroupsOf(plan: WrapPlan): Set<string> {
 }
 
 /**
+ * The objects two pages or more lead to, by their contents and by what their resources and their annotations' appearances name,
+ * at any depth: whatever runs on two pages is among them. The reader turns a page's groups off in the whole document (its
+ * compose/groups.ts), so a group may be written only in a stream its own page alone runs: in one of these it would hide another
+ * page's ink, with no translation there to stand for it
+ */
+function onTwoPages(R: Remover): Set<PdfObject> {
+  const { PDFArray, PDFDict, PDFStream } = R.PL
+  const pageOf = new Map<PdfObject, number>(),
+    shared = new Set<PdfObject>()
+  R.doc.getPages().forEach(({ node }, p) => {
+    const annots = R.get(node, 'Annots')
+    const left = annots instanceof PDFArray ? annots.asArray().map((a) => R.get(R.look(a), 'AP')) : []
+    left.push(node.Resources(), R.get(node, 'Contents'))
+    while (left.length) {
+      const x = R.look(left.pop())
+      const held = x instanceof PDFStream ? x.dict : x
+      if (!x || !(held instanceof PDFDict || held instanceof PDFArray)) continue
+      // (led to by this page before, or by two others: what it holds is counted already)
+      if (pageOf.get(x) === p || shared.has(x)) continue
+      if (pageOf.has(x)) shared.add(x)
+      else pageOf.set(x, p)
+      for (const v of held instanceof PDFDict ? held.entries().map((e) => e[1]) : held.asArray()) left.push(v)
+    }
+  })
+  return shared
+}
+
+/**
  * One page wrapped (or why not): its walk aligned with PDF.js's facts, each event's group, the page's own operators lexed
  * whole and the runs written. `merge` folds the placeholders' and labels' groups into the text's (the bounds' ladder);
  * `figures` false leaves every figure's group out (its ink the page's). A figure's run inside a form is wrapped in the form's own
- * stream, written again (`forms`), where that form is an object of its own with resources of its own, painted once on the page
- * and rewritten by no page before (`rewritten`), and holds no unit's ink beside the figures'; where it is not, or where the run's
- * font gives no Unicode a reader can trust (remove.ts unicodeOf), the figure's group is left out, its unit the original's
- * (`figureWhy`: group -> 'shared' | 'unicode' | 'bounds')
+ * stream, written again (`forms`), where that form is an object of its own with resources of its own, painted at one place of the
+ * document (once on the page, and no other page leads to it: `shared`, onTwoPages), and holds no unit's ink beside the figures';
+ * where it is not, or where the run's font gives no Unicode a reader can trust (remove.ts unicodeOf), the figure's group is left
+ * out, its unit the original's (`figureWhy`: group -> 'shared' | 'unicode' | 'bounds')
  */
 function wrapPage(
   R: Remover,
   p: number,
   plan: WrapPlan,
-  {
-    merge,
-    figures = true,
-    rewritten = new Map(),
-  }: { merge: boolean; figures?: boolean; rewritten?: Map<string, number> },
+  { merge, figures, shared }: { merge: boolean; figures: boolean; shared: Set<PdfObject> },
 ): Made {
   const budget = pageBudget()
   const al = R.alignPage(p - 1, plan.facts)
@@ -791,9 +830,11 @@ function wrapPage(
     pc = walk.pc
   const showN = new Map(al.shows.map((e, n) => [e, n])),
     paintM = new Map((al.paints ?? []).map((e, m) => [e, m])),
-    imageJ = new Map((al.images ?? []).map((e, j) => [e, j]))
+    imageJ = new Map((al.images ?? []).map((e, j) => [e, j])),
+    shadingJ = new Map((al.shadings ?? []).map((e, j) => [e, j]))
   if (!al.paints && plan.paths.size) return { ok: false, why: 'its painted paths do not align' }
   if (!al.images && plan.images?.size) return { ok: false, why: 'its images do not align' }
+  if (!al.shadings && plan.shadings?.size) return { ok: false, why: 'its shadings do not align' }
   const top = (cont: Container) => {
     let c = cont
     while (c.parent && c.parent !== pc) c = c.parent
@@ -811,8 +852,8 @@ function wrapPage(
       const m = paintM.get(e)
       raw.set(e, [(m === undefined ? undefined : plan.paths.get(m)) ?? null])
     } else if (e.kind === 'image') {
-      const j = imageJ.get(e)
-      raw.set(e, [(e.sh ? null : j === undefined ? undefined : plan.images?.get(j)) ?? null])
+      const j = (e.sh ? shadingJ : imageJ).get(e)
+      raw.set(e, [(j === undefined ? undefined : (e.sh ? plan.shadings : plan.images)?.get(j)) ?? null])
     }
   }
   // a figure's groups: kept where its show and its form can carry them, else dropped (its unit the original's)
@@ -827,8 +868,8 @@ function wrapPage(
       if (e.kind === 'show' && e.state.font?.unicode === false) why = 'unicode'
       else if (e.cont !== pc) {
         for (let c: Container | null = e.cont; c && c !== pc && !why; c = c.parent) {
-          if (!c.ref || !c.ownRes || (walk.uses.get(c.st as PdfObject) ?? 0) !== 1) why = 'shared'
-          else if (rewritten.has(c.key) && rewritten.get(c.key) !== p) why = 'shared'
+          const form = c.st as PdfObject
+          if (!c.ref || !c.ownRes || walk.uses.get(form) !== 1 || shared.has(form)) why = 'shared'
         }
         if (!why && unitInForm.has(top(e.cont))) why = 'shared'
       }
@@ -857,6 +898,8 @@ function wrapPage(
       const m = paintM.get(e)
       if (m !== undefined && !plan.painted.has(m)) continue
     }
+    // (nor does text shown in a mode that paints none, the glyphs of a clip among it)
+    if (e.kind === 'show' && (e.state.Tr & 3) === 3) continue
     const set = inForm.get(d) ?? inForm.set(d, new Set()).get(d)!
     for (const g of gs) set.add(isFigure(g) ? null : g)
     if (gs.some(isFigure)) groupsOf.set(e, gs)
