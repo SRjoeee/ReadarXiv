@@ -292,6 +292,20 @@ describe("a form that holds units' text beside other ink", () => {
     const near = await wrapPages(await named('axtfoo'), [1, 2], texts)
     for (const p of [1, 2]) expect(near.pages.get(p)).toMatchObject({ ok: true, forms: 1 })
   })
+  // (an entry of no value is an entry: the writer keeps it beside ours, and the document's proof refused the paper for the two)
+  it('a name of ours that stands for null, in the page or in its form, costs no other page', async () => {
+    const Properties = { axtu1a: null }
+    const both = [{ res: { Properties }, own: {} }, { res: {}, own: { Properties } }]
+    for (const { res, own } of both) {
+      const bytes = await documentOf((make) => {
+        const first = painted(make(FORM, BODY, own))
+        return [{ ...first, res: { ...first.res, ...res } }, painted(make(FORM, BODY))]
+      })
+      const made = await wrapPages(bytes, [1, 2], texts)
+      expect(made.pages.get(1)).toMatchObject({ ok: false })
+      expect(made.pages.get(2)).toMatchObject({ ok: true, forms: 1 })
+    }
+  })
   it("a form all of one unit's ink is hidden whole at its place, one two pages paint too", async () => {
     const bytes = await documentOf((make) => [make(FORM, FIGURE)].flatMap((form) => [painted(form), painted(form)]))
     const made = await wrapPages(bytes, [1], (p) => `u${p}`)

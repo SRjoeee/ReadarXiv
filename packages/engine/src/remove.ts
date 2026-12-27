@@ -45,7 +45,6 @@ export interface PdfArray extends PdfObject {
 }
 export interface PdfDict extends PdfObject {
   get(key: PdfName): PdfObject | undefined
-  has(key: PdfName): boolean
   entries(): [PdfName, PdfObject][]
 }
 /** a stream as the layer holds one: its dictionary and its contents decoded (`getContents`) */

@@ -769,7 +769,9 @@ function figureGroupsOf(plan: WrapPlan): Set<string> {
 /** whether resources already name one of these groups among their /Properties */
 function namesOurs(R: Remover, res: PdfObject | undefined, groups: (string | null | undefined)[]): boolean {
   const own = R.get(res, 'Properties')
-  return own instanceof R.PL.PDFDict && groups.some((g) => g && own.has(R.PL.PDFName.of(propName(g))))
+  // (by the entries the writer keeps, one of no value among them)
+  const names = own instanceof R.PL.PDFDict ? own.entries().map(([k]) => k.toString()) : []
+  return groups.some((g) => g && names.includes(`/${propName(g)}`))
 }
 
 /**
