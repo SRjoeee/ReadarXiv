@@ -1,5 +1,5 @@
 {
- "pipeline": "144",
+ "pipeline": "145",
  "units": {
   "sample-1": [
    "heading: text",
@@ -178,6 +178,11 @@
    "figure: hidden state",
    "figure: Signal strength",
    "figure: Noise floor"
+  ],
+  "shared": [
+   "figure: Observed history length",
+   "figure: Worst-seed",
+   "figure: Rank promotion"
   ]
  }
 }

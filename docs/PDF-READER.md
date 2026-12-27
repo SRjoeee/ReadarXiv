@@ -4285,7 +4285,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'144'`: a call of soul's highlight, underline or strike whose argument soul sets
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a figure two pages paint, one form, is no page's figure units, and the
+figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
 read by that text where TeX set it, its ink the glyphs there or its text none, §18.80; 142 a box an element is handed is its ink
@@ -4766,6 +4767,16 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
+  Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
+  pages lead to (§19.12): such a figure's text is no unit there, and the figure units after it are numbered on without it. In
+  four papers the numbers hold other text: 2608.27577v1 (454 units → 447), 2509.03767v1 (754 → 752), 2608.01260v2 (779 → 769),
+  2509.05289v3 (429 → 425), 394 of the numbers a text to translate before and after, and another: 2608.01260v2's 754 was
+  "R@10 drop (%)" and is "Worst-seed". Under 144 a translation stored for the one would have been given to the other. The
+  recorded cut held no figure two pages paint, so the move passed it unseen; it holds one now (`unit-cut.test.ts`, `shared`).
+  The rebuilt engine's prepare reads no `PIPELINE_VERSION`: its compiles, its stored prepares and its translations are found by
+  the names they had.
 - 144: lanes fb10-soul, fb10-asks and fb10-tail (on rebuild/v2 at e8f431a95, integrated as rebuild/fb10-round), no field added
   (FORMAT 1: a group's `box` and `rules` were there); TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
   otherwise); LAYOUT 53 stays by the lead's ruling, as at 139 (today's layout maker reads the source reader's cut, which moves in
