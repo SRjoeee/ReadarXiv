@@ -539,12 +539,11 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
     const wireAt = (c: number) => Math.min(wire.length, Math.max(0, (cutAt[c] as number) - lead))
     /** the stretch of elements right before projection offset `q` (only elements and white space between them and `q`), where
      *  it leads the sentence that begins at `q` (text.ts leadsNext): the sentence before ended right before it, by its stop
-     *  (`stopped`: a stop of the text, with its closing marks, and nothing but a no-break space between it and the stretch's
-     *  first element), or by
-     *  the line end one of its elements states, the stretch then the elements right before `q` that set no word (text.ts
-     *  setsNoWord), back to one that sets something or its own stop, which is the sentence's before. The first's offset, each
-     *  one's id, and whether a stop of the text ended it; null where it leads none */
-    const glued = (q: number): { first: number; ids: string[]; stopped: boolean } | null => {
+     *  (`stopped`: a stop of the text, with its closing marks, and the stretch's first element or a no-break space right after
+     *  it), or by the line end one of its elements states, the stretch then the elements right before `q` that set no word (text.ts
+     *  setsNoWord), back to one that sets something or its own stop, which is the sentence's before. The first's offset and
+     *  each one's id; null where it leads none */
+    const glued = (q: number): { first: number; ids: string[] } | null => {
       let k = q - 1
       let first = -1
       let after = -1
@@ -561,7 +560,7 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
       }
       if (first < 0) return null
       let s = k
-      const against = /^\u00a0*$/.test(projection.slice(k + 1, first))
+      const against = k + 1 === first || projection[k + 1] === '\u00a0'
       if (against) while (s >= 0 && CLOSER.test(projection[s] as string)) s--
       const stopped = against && s >= 0 && STOP.test(projection[s] as string)
       const from = stopped ? first : after
@@ -581,7 +580,7 @@ export function planTags(unit: UnitIn, as: TagSpelling = 'void'): TagsPlan {
         const r = riding.get(o)
         ids.push(...(r?.before ?? []), idAt.get(o) as string, ...(r?.after ?? []))
       }
-      return { first: from, ids, stopped }
+      return { first: from, ids }
     }
     const mark = (w: number) => {
       marks.push(slots.length + marks.length + 1)
@@ -801,16 +800,16 @@ function offOf(toks: readonly Tok[], plan: TagsPlan): Off {
   return { front, back, heads, tails }
 }
 
-/** a tag a reply wrote in its text, escaped as its text is (none of the wire's own is): Google sets a `<sup>` or a `</sub>`
- *  of its own beside an element it takes for a note's mark (DESIGN §6.2) */
-const STRAY = /&lt;\/?[a-z][a-z0-9]*&gt;/g
+/** a `<sup>` or a `<sub>` a reply wrote in its text, escaped as its text is: Google sets one of its own beside an element it
+ *  takes for a note's mark (DESIGN §6.2). Or a tag as the wire writes its own, a `<b>` with what it holds, kept (group 1) */
+const STRAY = /(<b\b[^<>]*>[^<]*|<[^<>]*>)|&lt;\/?su[bp]&gt;/g
 
 /** A reply → content, and where its marked sentences begin, or null where it cannot be read */
-export function readTags(raw: string, plan: TagsPlan): { content: OutPiece[]; at?: number[] } | null {
-  // (a tag of the reply's own out, what it holds kept, before anything reads the white space round it; none where the unit's text
-  // writes a `<`: the paper's own tags come back translated, `<pad>` as `<podkładka>`, so none there can be told from them)
-  const own = plan.wire.includes('&lt;') ? raw : raw.replace(STRAY, '')
-  const { text, marked, ids } = unmark(leadsBack(own, plan), plan.marks, plan.endMark)
+export function readTags(reply: string, plan: TagsPlan): { content: OutPiece[]; at?: number[] } | null {
+  // (what a reader would see, and all that is judged below: a tag of the reply's own out of its text, what it holds kept, before
+  // anything reads the white space round it)
+  const raw = reply.replace(STRAY, '$1')
+  const { text, marked, ids } = unmark(leadsBack(raw, plan), plan.marks, plan.endMark)
   const toks: Tok[] = []
   const seen = new Set<number>()
   const stack: { n: number; span: boolean }[] = []

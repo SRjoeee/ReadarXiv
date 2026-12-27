@@ -178,9 +178,28 @@ describe('google: a tag the reply wrote of its own', () => {
       'Wu。',
     ])
   })
-  it('stays where the unit’s own text writes a `<`: a translator translates the paper’s tags', () => {
+  // (61,611 stored replies: `sup` is the one name Google made up, in 12 of them, and no unit of 53,463 writes it itself)
+  it('is `sup` or `sub` alone: a name in brackets is the paper’s, whatever brackets its text wrote', () => {
     expect(textOf('&lt;relleno&gt;', unit('pad', [t('<pad>')]))).toEqual(['<relleno>'])
-    expect(textOf('&lt;EOS&gt; 和 &lt;sup&gt;', unit('eos', [t('<EOS> and <sup>')]))).toEqual(['<EOS> 和 <sup>'])
+    expect(textOf('Usar &lt;mask&gt; aquí.', unit('mask', [t('Use \uff1cmask\uff1e here.')]))).toEqual([
+      'Usar <mask> aquí.',
+    ])
+  })
+  it('is out beside the paper’s own tags too', () => {
+    const own = unit('own', [t('<EOS> of'), el('s', 'cite'), t('ends.')], false)
+    expect(textOf('&lt;EOS&gt; de&lt;sup&gt;<b translate=no>x1</b>&lt;/sup&gt; termina.', own)).toEqual([
+      '<EOS> de',
+      '[s]',
+      'termina.',
+    ])
+  })
+  // (the reply is judged by what a reader would see, the tag out)
+  it('makes no token and no tag of the wire’s: such a reply is unread', () => {
+    const cite = unit('cite', [t('See '), el('s', 'cite')], false)
+    expect(textOf('Ver <b translate=no>x1</b>, x&lt;sup&gt;1&lt;/sup&gt;', cite)).toBeUndefined()
+    expect(textOf('Ver <b translate=no>x&lt;sup&gt;1&lt;/sup&gt;</b>', cite)).toBeUndefined()
+    expect(textOf('Ver <x id="&lt;sup&gt;1"/>', cite)).toBeUndefined()
+    expect(textOf('Ver <x id="&lt;z&gt;1"/>', cite)).toBeUndefined()
   })
   it('is no comparison: `<` alone, a capital, or a name set in brackets stays', () => {
     expect(textOf('J.<b translate=no>x1</b>Wang p&lt;0.05，X.<b translate=no>x2</b>&lt;Nature&gt;。')).toEqual([
@@ -567,6 +586,13 @@ describe('google: a tie of the source is a space of the text it is sent', () => 
       `We search the web. <x id="2"/>${w(1)} Then we encode.`,
     )
     expect(sent(words('We search the web.'), tie('s'), mark)).toBe(`We search the web. <x id="2"/>${w(1)}`)
+  })
+  // (2509.05371, `… at scale.~ \\cite{…}`: the tie stands right before the plain space, and the mark is set against neither)
+  it('a stop, a tie and a plain space, its citation: the marker right after the stop', () => {
+    const cite = { t: 'el', id: 'a', kind: 'cite', src: '\\cite{a}' } as const
+    expect(sent(words('We search the web.'), tie('s'), words(' '), cite, words(' Then we encode.'))).toBe(
+      `We search the web. <x id="2"/>${w(1)} Then we encode.`,
+    )
   })
 })
 

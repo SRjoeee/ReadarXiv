@@ -2,6 +2,7 @@
 // repository's own tests (tests/pdf-reader/mt-wire.test.ts, the comparison of 2026-10-05 over 2610.02069 and of
 // 2026-10-07 over 1706.03762; the reading table of the website's own tests); none is fetched here.
 import { UNIT_KINDS } from '../../src/adapters/llm-wire.ts'
+import { unitInOf } from '../../src/bundle.ts'
 import type { UnitIn } from '../../src/contract.ts'
 import { el, quiet, span, t, unit } from '../pieces.ts'
 
@@ -368,15 +369,25 @@ export const SKIP_BREAK: UnitIn = unit(
   [t('It ends here.'), el('s', 'other'), el('b', 'break'), t('Then more words. Then the rest.')],
   true,
 )
-/** no-break spaces after stops, words of our own: after an abbreviation the cutter does not know (no sentence ends there) and
- *  between a sentence's stop and its note (the boundary marker right after the stop) */
-export const NO_BREAK: UnitIn = unit(
-  'no-break',
-  [t('It is absent from Cfg.\u00a0A here. We search the web.\u00a0'), el('f', 'note-mark'), t(' Then we stop.')],
-  true,
-)
-/** the units the tags wire's fixtures and the LLM wire's share */
-const SHARED_UNITS: UnitIn[] = [
+/** the source's ties after stops, words of our own, as a bundle's unit comes to a translator (src/bundle.ts): after an
+ *  abbreviation the cutter does not know (no sentence ends there) and between a sentence's stop and its note (the boundary
+ *  marker right after the stop) */
+export const NO_BREAK: UnitIn = unitInOf({
+  id: 'no-break',
+  kind: 'para',
+  sentences: true,
+  content: [
+    { t: 'text', s: 'It is absent from Cfg.' },
+    { t: 'el', id: 's', kind: 'space', src: '~' },
+    { t: 'text', s: 'A here. We search the web.' },
+    { t: 'el', id: 'v', kind: 'space', src: '~' },
+    { t: 'el', id: 'f', kind: 'note-mark', src: '\\footnotemark' },
+    { t: 'text', s: ' Then we stop.' },
+  ],
+})
+/** the tags wire's fixture units: Google's and the built-in translator's (their behaviour digests are taken over these with
+ *  GOOGLE_REPLIES, tests/digests.ts) */
+export const TAGS_UNITS: UnitIn[] = [
   ...UNITS,
   HEAD_STOP,
   DISPLAY_ENDS,
@@ -395,13 +406,11 @@ const SHARED_UNITS: UnitIn[] = [
   SKIP_BREAK,
   /* 32 */ LABEL_AFTER_BREAK,
   /* 33 */ FORMULA_BEFORE_BREAK,
+  /* 34 */ NO_BREAK,
 ]
-/** the tags wire's fixture units: Google's and the built-in translator's (their behaviour digests are taken over these with
- *  GOOGLE_REPLIES, tests/digests.ts) */
-export const TAGS_UNITS: UnitIn[] = [...SHARED_UNITS, /* 34 */ NO_BREAK]
-/** the shared fixture units as the LLM wire's digest takes them (tests/digests.ts): each states a kind of the format's, every
+/** the tags wire's fixture units as the LLM wire's digest takes them (tests/digests.ts): each states a kind of the format's, every
  *  kind the LLM wire names in turn, so that each kind's name is in LLM_WIRE_DIGEST */
-export const LLM_UNITS: UnitIn[] = SHARED_UNITS.map((u, i) => {
+export const LLM_UNITS: UnitIn[] = TAGS_UNITS.map((u, i) => {
   const kinds = Object.keys(UNIT_KINDS)
   return { ...u, kind: kinds[i % kinds.length] as string }
 })

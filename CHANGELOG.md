@@ -5,7 +5,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 ## Unreleased
 
 - Fixed: in the PDF reader, a reference such as “Section 5.1” no longer comes back from Google's free translation with its number out of place.
-- Fixed: a translation no longer shows a tag such as “<sup>” or “</sub>” that Google's free translation wrote into it beside a citation, a formula or a name; the words stay as they were. A paper that writes such tags in its own text keeps them.
+- Fixed: a translation no longer shows a tag such as “<sup>” or “</sub>” that Google's free translation wrote into it beside a citation, a formula or a name; the words stay as they were. Any other name a paper sets in angle brackets, such as “<mask>”, stays.
 - Fixed: in the PDF reader, a paragraph holding a word set in a gradient, such as a product's name filled from one colour to another, is translated, the word kept in its colours. Such a paragraph had stayed in the original language, and with it the abstract of a paper that writes its own name so.
 - Fixed: in the PDF reader, an icon the paper prints from a font of signs, such as a globe or a code host's mark before a link, is shown as printed; it had been shown as another character, “€” or “§”. Copying, searching or having the page read aloud no longer meets that character there either. A sign set right after a command of the paper's, such as the ∼ of “x ∼ 3.9”, is shown once where it had been doubled.
 - Fixed: in the PDF reader, a sign the paper sets turned over, on its side or mirrored inside a formula, such as the “¡” of a Koszul dual or a reversed arrow over a letter, moves with its formula; it had stayed at its old place, over other words of the translation.

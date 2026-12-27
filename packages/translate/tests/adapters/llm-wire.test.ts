@@ -17,7 +17,7 @@ import { goldenOf } from '../../src/testing/golden.ts'
 import { planTags } from '../../src/wire/tags.ts'
 import { DIGESTS } from '../digests.ts'
 import { el, span, t, unit } from '../pieces.ts'
-import { ENTRY, LLM_REPLIES, LLM_UNITS, TAGS_UNITS } from './fixtures.ts'
+import { ENTRY, LLM_REPLIES, LLM_UNITS, NO_BREAK, TAGS_UNITS } from './fixtures.ts'
 
 const FW_OPEN = String.fromCharCode(0xff1c)
 const FW_CLOSE = String.fromCharCode(0xff1e)
@@ -41,6 +41,16 @@ describe('writeTyped', () => {
   it('a boundary marker is `x`; nested pairs close by their own numbers', () => {
     expect(writeTyped(TAGS_UNITS[0] as never)).toBe('We study the problem. <x1/>It is hard.')
     expect(writeTyped(TAGS_UNITS[2] as never)).toBe('<s1>Bold words</s1> and <s2>a link <s3>inside</s3></s2> end.')
+  })
+})
+
+// (what a model is sent for a tie is in its identity: an answer made for a wire with a marker there is asked again)
+describe('a tie of the source', () => {
+  it('is a space of the text, no tag', () => {
+    expect(writeTyped(NO_BREAK)).toBe('It is absent from Cfg. A here. <x2/>We search the web. <x3/><f1/> Then we stop.')
+  })
+  it('is in the LLM wire’s behaviour digest', () => {
+    expect(LLM_UNITS.map((u) => u.id)).toContain(NO_BREAK.id)
   })
 })
 
@@ -167,7 +177,7 @@ describe('digests', () => {
   it('LLM_WIRE_DIGEST is the golden outputs of writeUnit and readTyped over the tags fixtures, each stating a kind', () => {
     // (the fixture units are the tags wire's, each given a kind of the format's in turn: every kind's name is in the digest)
     expect(new Set(LLM_UNITS.map((u) => u.kind))).toEqual(new Set(Object.keys(UNIT_KINDS)))
-    expect(LLM_UNITS.map(({ kind: _kind, ...u }) => u)).toEqual(TAGS_UNITS.slice(0, LLM_UNITS.length))
+    expect(LLM_UNITS.map(({ kind: _kind, ...u }) => u)).toEqual(TAGS_UNITS.map(({ kind: _kind, ...u }) => u))
     const got = goldenOf(llmWire, { target: 'zh-Hans', units: LLM_UNITS, replies: LLM_REPLIES })
     expect(llmWire.write(LLM_UNITS[0] as never, 'zh-Hans')).toBe(writeUnit(LLM_UNITS[0] as never))
     expect(got).toBe(LLM_WIRE_DIGEST)
