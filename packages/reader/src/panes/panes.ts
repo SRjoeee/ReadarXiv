@@ -37,7 +37,7 @@ export type Display = 'original' | 'bilingual' | 'translation'
 /** a zoom: a fit, or a scale. `text-width` the paper's text fitted to the pane (a touch screen's opening fit, §6.8) */
 export type Zoom = 'page-width' | 'page-fit' | 'page-actual' | 'text-width' | number
 const DISPLAYS: readonly Display[] = ['original', 'bilingual', 'translation']
-/** the fit a paper opens at, and a display or a narrow window lays again: on a touch screen (a coarse primary pointer) its text's
+/** the fit a paper opens at, and one side become two or two one lay again: on a touch screen (a coarse primary pointer) its text's
  *  width, else the page's (§6.8) */
 const openingFit = (): 'text-width' | 'page-width' => (coarsePointer() ? 'text-width' : 'page-width')
 /** a double tap's motion, ms: the reader's entrance time (§4.2; the sheet's, the capsule's), on its one curve */
@@ -1241,7 +1241,6 @@ export function createPanes(o: PanesOptions): Panes {
         at: 0,
         h: lineHeight,
         k: viewer.currentScale,
-        w: c.clientWidth,
         x: c.scrollLeft,
       }
     if (!shown(s) || !pageCount(s)) return place
@@ -1699,7 +1698,9 @@ export function createPanes(o: PanesOptions): Panes {
   }
 
   // ---------------------------------------------------------------- displays
-  function relayout(place: ReturnType<typeof placesNow>) {
+  /** the panes laid again at the next frame after a change of what is shown: `place` the place read and `both` whether both
+   *  sides were shown (`bothShown`) as the change came, the first change's where several come within a frame */
+  function relayout(place: ReturnType<typeof placesNow>, both: boolean) {
     settle()
     if (due) return
     due = true
@@ -1715,13 +1716,11 @@ export function createPanes(o: PanesOptions): Panes {
         return
       }
       counts.layouts++
-      const c = readSide().container,
-        asWide = at?.read.w === c.clientWidth
-      // (the zoom the reader chose stands in a pane as wide, a fit reckoned anew all the same: the text's width may have come
-      // since, §6.8; the place across too, where nothing is rescaled, §3)
-      if (!asWide) zoomChosen = openingFit()
+      // (as many sides shown as before: the zoom the reader chose stands, at its place across, and a fit is reckoned anew, the
+      // pane's width or the text's another by now (§6.8). Another count: the opening fit, §3)
+      if (both !== bothShown()) zoomChosen = openingFit()
+      else if (at) readSide().container.scrollLeft = at.read.x
       if (typeof zoomChosen === 'string') fitShown(zoomChosen)
-      if (asWide && at.read.k === viewer.currentScale) c.scrollLeft = at.read.x
       // (the fit chosen told where its scale is the one held: PDF.js tells no scale it already holds)
       tellScale(viewer.currentScale)
       clock.frame(() => {
@@ -1858,17 +1857,19 @@ export function createPanes(o: PanesOptions): Panes {
     setDisplay(d) {
       if (disposed || !DISPLAYS.includes(d) || d === mode) return
       settle()
-      const place = placeNow()
+      const place = placeNow(),
+        both = bothShown()
       mode = d
       showMode()
-      relayout(place)
+      relayout(place, both)
     },
     setNarrow(onNow, x = {}) {
       if (disposed) return
       const next = x.display && DISPLAYS.includes(x.display) ? x.display : mode
       if (narrow === onNow && next === mode) return
       settle()
-      const place = placeNow()
+      const place = placeNow(),
+        both = bothShown()
       narrow = onNow
       root.toggleAttribute('data-axt-narrow', onNow)
       readShown()
@@ -1876,7 +1877,7 @@ export function createPanes(o: PanesOptions): Panes {
         mode = next
         showMode()
       }
-      relayout(place)
+      relayout(place, both)
     },
     setSync(onNow) {
       if (disposed) return
