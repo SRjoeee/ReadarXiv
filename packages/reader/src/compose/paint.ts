@@ -829,16 +829,17 @@ export function cropsAway(over: HTMLElement): number {
   return box.w * box.h
 }
 /**
- * A page coming back: its crops canvas made page-sized again on `grid` (the page view's device pixels now) and its copy drawn
- * at its place, one to one, over nothing, in the caller's task: the canvas holds the pixels it held before it went away, and the
- * compositor never sees another canvas. True where it is whole (put back, or nothing was let go); false where no copy fits (the
- * scale moved while it was away): its crops are then to be drawn anew (the composer's `cropsAgain`)
+ * A page coming back: its crops canvas made page-sized again on `grid` (the page view's device pixels now; null: on the grid it
+ * left, whatever the scale is) and its copy drawn at its place, one to one, over nothing, in the caller's task: the canvas holds
+ * the pixels it held before it went away, and the compositor never sees another canvas. True where it is whole (put back, or
+ * nothing was let go); false where no copy fits (the scale moved while it was away): its crops are then to be drawn anew (the
+ * composer's `cropsAgain`)
  */
-export function cropsBack(over: HTMLElement, grid: readonly [number, number]): boolean {
+export function cropsBack(over: HTMLElement, grid: readonly [number, number] | null): boolean {
   const c = cropsIn(over)
   const h = c && held.get(c)
   if (!c || !h) return true
-  if (h.grid[0] !== grid[0] || h.grid[1] !== grid[1]) return false
+  if (grid && (h.grid[0] !== grid[0] || h.grid[1] !== grid[1])) return false
   held.delete(c)
   delete c.dataset.axtAway
   c.width = h.grid[0]

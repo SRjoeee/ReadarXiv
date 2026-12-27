@@ -94,7 +94,17 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   `page-actual`, `text-width`) is the reader's state, the zoom chosen, which the menu checks, never PDF.js's. At the open, a
   resize, a display or a narrow window chosen, a fit chosen in the zoom menu, a double tap's return, a link's destination on
   either pane and the original opened again at a place kept, PDF.js's viewer is given the scale as a number (panes.ts
-  `fitScale`). **Why** (the harness, s1-columns: a letter page, then a landscape one of 792 × 612 pt): wherever the left was
+  `fitScale`). **The zoom the reader chose, a scale or a fit** (a step, a pinch, a double tap's, a number or
+  a fit of the menu), **stands while as many sides are shown: one side to the other, or one side as its pane widens and narrows**
+  (a turn, the window dragged, the contents opened and closed), whether or not that crosses the narrow window's bound (§5), which
+  is nothing the reader sees in one side. The scale stays as it is and a fit is laid by its own rule at the pane's new width; one
+  side in the other's place is read at the same spot, down and across (the text's fit has its text in the pane's middle). So a reader who zooms into a formula and shows the
+  translation beside it reads the same words at the same size, and a turn takes nothing back. **One side become two, or two become
+  one, lays the opening fit**: the reader's scale was for panes of another kind (the owner, 2026-12-27). The count is the reader's
+  own state, the display and the narrow window (`bothShown`), taken as the change comes and never measured (`relayout`): a pane's
+  width read there was not known yet where the first page came in the frame of the change, was the new one already where the
+  window's bound told it, and differed by a pixel between two panes, and each took the reader's zoom away or kept it wrongly.
+  **Why one scale** (the harness, s1-columns: a letter page, then a landscape one of 792 × 612 pt): wherever the left was
   shown the panes had handed PDF.js the fit's name, and PDF.js's preset fits the page its viewer calls current
   (pdf_viewer.mjs `#setScale`, `_pages[_currentPageNumber - 1]`), where the right alone was fitted by the reader to the first
   page. Refitted with the landscape page in view, two panes at 1100 × 700 stood at 0.4792 (that page's fit) where the first
@@ -1031,7 +1041,8 @@ exactly (§10.1). The scale the reader states (the toolbar's value) is its commi
   at the text's width, and a double tap fits a column). A touch screen is the primary pointer being a finger (`pointer:
   coarse`, `@readarxiv/ui` coarsePointer, read when asked); a fine pointer keeps the page's fit. **The text fit**
   (`text-width`, a fit as `page-width` is: fitted again at a resize, a rotation, a display or a narrow window, the place read
-  before the resize kept, §11.7, ended by the reader's own zoom) is max(the page fit, min(1, (the pane − 40) / T)): the page fit
+  before the resize kept, §11.7, ended by another zoom chosen, which stands while as many sides are shown, §3) is
+  max(the page fit, min(1, (the pane − 40) / T)): the page fit
   the first page's (its page-width, bounded by the reading width in a single display: one scale for the paper, §3), 1 the
   page's natural size, 40 px PDF.js's own page-width padding (its
   SCROLLBAR_PADDING, which fitWidth and fitRight subtract: the block stands 20 px off each edge as a page fitted does), T the
@@ -2414,6 +2425,13 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the original alone, then side by side, landed while the right's page 1 drew: put in place undrawn, its translation over no
   page, in view until a zoom; a host that takes the right's pane out at no width (laid out still) keeps its slots near and in
   view, so no observer asked them again (lane switch-blank's record).
+  A redraw given up leaves the page the canvas it had (2026-12-27): PDF.js takes that one away with the new one, and nothing it
+  can be told keeps it (its `PDFPageDetailView#draw` puts its own back in the same case), so the stack puts it back in the same
+  task and draws the page again at the scale it stands at. A step back within the redraw of the step before (0.4 s after it, for
+  10 to 95 ms) had left a page's figures and rules out until another zoom, the scale being the one the page was drawn at.
+  One drawing runs at a time, and a drawing let go is over there and then (`untilGone`): PDF.js answers nothing of a document
+  destroyed, and one that waited for its page's text of the layer replaced had kept the right pane from drawing any page again
+  (9 of 19 runs of a glance, its layer and a newer one, on a phone; none of 11 since).
 - **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
   his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
   as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a
@@ -2602,6 +2620,28 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   longest upright lines of eight characters or more that carry a run of the target's script naming no fill of its own, the
   runs this ink rule governs; a page that offers fewer than three fails the check, naming what it offered, so that a title in
   the PDF's own colour never stands in for them (lane harness-weight, 2026-11-13).
+- **A translation painted stays until another one is drawn** (2026-12-27). A paper prepared again is another layer: the composed
+  document goes, and with it every commit, and until the new one's page was drawn the slot showed arXiv's page (0.4 to 1.1 s, as
+  long as the new head took; a layer that then failed left it there). The rule is the page stack's (`packages/reader` stack.ts
+  `stays`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
+  translation's drawing alone, in the one task of every swap, never to a page with none. So a new layer, one that cannot be had,
+  a page the new one lays with nothing, a drawing that failed or stalled are one case. Once its page's content is no longer the
+  one it was drawn as, the drawing is a picture (`picture`, asked of what stands, never marked): what it was drawn from is gone
+  with its document, or its groups are set for another. That is so of every page in the moment the document goes, in view, near,
+  held for the focus or kept off the view: no zoom, detail or crop of a picture is drawn again (PDF.js empties the canvas of a
+  page view updated after its document went), the sheet scales it, and one kept off the view comes back with its crops on the
+  grid they left. A page whose redraw the document's end cuts short keeps the canvas it had (§11.7). What
+  the reader asks ends it (`Stack.asked`): another target, or other things translated; the original alone hides the pane, and
+  closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
+  window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and
+  as muted until the next one is in place (the highlight and the sync's anchors leave it). What a picture stands on beside its
+  canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
+  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
+  their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
+  closes (`reader.ts` `servedOf`). Let go with a layer refused, 14 % of a page's pixels changed as its text fell to the
+  system's faces, and a selection lost its paint. A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
+  is drawn, was built beside it: twice the code, and a third document's worker meanwhile (56 MB more on 2509.01799v2, 45 MB of
+  PDF), against the canvases of the pages near the view (9 MB there).
 - **No flash coming back** (the owner's goal of 2026-10-24: a page already seen never shows the original, or an empty place,
   before its translation, coming back to it). A retired page's drawing — its copy, its SVG and its links, detached — is kept off the view,
   and put back in its place in the same task as the page comes near again (`bringBack`), one pane height before it can be
@@ -2690,6 +2730,17 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   crops in view at the detail canvas's pixels a CSS px, within its area, the base's coarser and cut away under the whole area;
   a ring one base pixel wide round the detail's box, within the area, the same with the crops shown and hidden; back at
   100 %, none left and the base whole).
+  **The area in view is asked for again as any of the three things it is made of changes**: the scroll, the scale and the
+  pane's size (`areaSoon`, a ResizeObserver of the pane beside the scroll and the scale; for the original's side, PDF.js's own
+  viewer, `viewer.update()` as the pane is resized, which PDF.js's application calls as its window is). The size was asked by
+  nobody: a display chosen or a phone turned had laid the pages at another scale, which asked, until the reader's zoom was kept
+  through both (§3), and the part a wider pane brought into view then stood at the capped canvas's resolution, a fifth of the
+  screen's on a phone at 200 %, until the next scroll. **It is asked of a page some of which is seen alone**: a pane at no
+  width (the website's sheet, the other side shown alone) asked for an area of no width and lost the sharp one it stood with;
+  a page the zoom itself put out of the view, in the frame before the observer tells it, asked for one of a negative height,
+  whose square root PDF.js takes, and an area that is no number is never found to be another: its page stayed blurred for as
+  long as the zoom stood (every time on a phone, 2509.01284v1 zoomed from the page's width to 200 % and scrolled to page 2).
+  Held by the harness's "the part in view sharp" checks, in both engines.
 - **The faces, in one wave** (`layer-proto/warm.mjs`). v0 checks and loads the faces of a unit as it lays it, one unit after
   another (E2), so a page whose units brought new characters waited a round trip a unit: 2602.23285v2 in Chinese asked 38
   font files in 12 waves before its first page, 4.3 to 9.2 s of a cold visit (production, 2026-10-24). The side asks the

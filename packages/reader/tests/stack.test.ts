@@ -7,7 +7,7 @@ import { createMarks } from '../src/compose/marks.ts'
 import type { Kit } from '../src/pdfjs/kit.ts'
 import type { Clock } from '../src/stack/clock.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
-import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { createStack, type PageContent, type Stack, type ViewContent } from '../src/stack/stack.ts'
 import { READER_CSS } from '../src/styles.ts'
 import { drawing } from './drawing.ts'
 
@@ -46,13 +46,17 @@ class PageView {
   scale: number
   viewport: Viewport
   pdfPage: unknown = null
-  canvas: object | null = null
+  canvas: HTMLCanvasElement | null = null
+  wrapper = document.createElement('div')
+  /** the viewport its canvas was drawn at, which a step scales it by (`#originalViewport`): let go with the canvas */
+  drawn: Viewport | null = null
   painted: number | null = null
   detailView = null
   /** the drawing under way: finished by the test, or given up */
   task: { done(drawn: boolean): void } | null = null
   constructor(o: { container: HTMLElement; scale: number; defaultViewport: Viewport }) {
     this.div.className = 'page'
+    this.div.append(this.wrapper)
     o.container.append(this.div)
     this.scale = o.scale
     this.viewport = o.defaultViewport
@@ -64,7 +68,10 @@ class PageView {
   draw(): Promise<void> {
     this.renderingState = RUNNING
     // (_createCanvas: the new canvas is the view's from now; the one before stays shown until the new one is whole)
-    this.canvas = {}
+    const before = this.canvas
+    const canvas = document.createElement('canvas')
+    this.canvas = canvas
+    this.drawn = this.viewport
     const at = this.scale
     this.div.setAttribute('data-loaded', 'true')
     return new Promise<void>((resolve) => {
@@ -73,11 +80,14 @@ class PageView {
           this.task = null
           if (drawn) {
             this.renderingState = FINISHED
+            before?.remove()
+            this.wrapper.prepend(canvas)
             this.painted = at
           } else {
             // (the cancel's onCancel: the canvas before and the new one removed, `_resetCanvas`; `_drawCanvas` returns)
+            before?.remove()
             this.canvas = null
-            this.painted = null
+            this.drawn = null
           }
           resolve()
         },
@@ -94,6 +104,7 @@ class PageView {
         this.task?.done(false)
         this.renderingState = FINISHED
       }
+      if (this.canvas && !this.drawn) throw new TypeError('no viewport to scale its canvas by (cssTransform)')
       return
     }
     this.reset()
@@ -283,6 +294,37 @@ describe('the stack: a page view reset by a new scale while it draws (staging, 2
     expect(viewIn(1)?.painted).toBe(1.1)
   })
 
+  it.each([
+    ['at another scale', [1.2]],
+    ['at the scale the page was drawn at', [1]],
+    ['at the scale the drawing cut short was of', [1.2, 1.1]],
+  ])(
+    'a zoom whose redraw the next step cuts short (PDF.js takes both canvases and marks the view finished), ending %s: the page keeps the canvas it had until it is drawn again there',
+    async (_, steps) => {
+      content = (n) => laid(`laid:${n}`)
+      stack.refresh()
+      await drawAll()
+      const was = [1, 2].map((n) => viewIn(n)?.canvas)
+      const canvases = () => [1, 2].map((n) => viewIn(n)?.wrapper.firstElementChild)
+      expect(canvases()).toEqual(was)
+      stack.setScale(1.1, 400)
+      clock.tick(400)
+      await settle()
+      expect(viewIn(1)?.renderingState).toBe(RUNNING)
+      for (const scale of steps) stack.setScale(scale, 400)
+      await settle()
+      expect(viewIn(1)?.renderingState).not.toBe(RUNNING)
+      expect(canvases()).toEqual(was)
+      clock.tick(400)
+      await settle()
+      expect(canvases()).toEqual(was)
+      await drawAll()
+      for (const n of [1, 2]) expect([viewIn(n)?.renderingState, viewIn(n)?.painted]).toEqual([FINISHED, steps.at(-1)])
+      expect(canvases()).toEqual([1, 2].map((n) => viewIn(n)?.canvas))
+      expect(canvases()[0]).not.toBe(was[0])
+    },
+  )
+
   it("the scale changed while a new content's overlay is made, its page view drawn: drawn again at the new scale before it is put in place", async () => {
     const overlay: { made?: () => void } = {}
     content = (n) =>
@@ -345,7 +387,7 @@ describe("a kept page's pixels: its page view's, its detail canvas's past PDF.js
     expect(stack.showing(1)).toBe('t')
     // (page 1's page view: a canvas of 100 x 100 and, past the cap, a detail canvas of 30 x 20)
     const pv = PageView.all.find((v) => v.div === stack.page(1)?.querySelector(':scope > .axt-slot-view > .page'))!
-    pv.canvas = { width: 100, height: 100 }
+    pv.canvas = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
     ;(pv as unknown as { detailView: unknown }).detailView = {
       renderingState: FINISHED,
       canvas: { width: 30, height: 20 },
@@ -371,6 +413,8 @@ describe("a crop-only detail cut dropped while its page was out of view is asked
     vi.stubGlobal('IntersectionObserver', Observer)
     const scroller = document.createElement('div')
     document.body.append(scroller)
+    // (a pane and pages of a size: the visible area is asked of a page some of which is seen alone)
+    scroller.getBoundingClientRect = () => new DOMRect(0, 0, 400, 800)
     // (a clock whose frames run when the test says: the visible area's turn)
     const clock = handClock()
     const frames = new Map<number, () => void>()
@@ -408,6 +452,7 @@ describe("a crop-only detail cut dropped while its page was out of view is asked
     await stack.layout(doc as never, 1)
     const [near, inView] = Observer.all as [Observer, Observer]
     const slots = [stack.page(1), stack.page(2)] as HTMLElement[]
+    for (const slot of slots) slot.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300)
     near.cb(slots.map((target) => ({ target, isIntersecting: true })))
     inView.cb(slots.map((target, i) => ({ target, isIntersecting: i === 0 })))
     // (page 1 drawn and put in place; page 2's drawing then running, left unfinished: the page views in the order made)
@@ -744,7 +789,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(asked).toEqual([[2, true]])
   })
 
-  it("'s owner is told what of the page is in view and the pixels its slot shows: as the cover comes, and as the page is drawn at another scale; nothing of a slot with no cover, nor of one out of view", async () => {
+  it("'s owner is told what of the page is in view and the pixels its slot shows: as the cover comes, and as the page is drawn at another scale; nothing of a slot with no cover, nor of one no part of which is seen", async () => {
     const told: [n: number, seen: readonly number[], pixels: HTMLCanvasElement | null][] = []
     stack.on('area', ({ n, seen, pixels }) => told.push([n, seen, pixels]))
     const box = (top: number, bottom: number) => () =>
@@ -772,8 +817,17 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(told.at(-1)?.[2]).toBe(pixels())
     expect(pixels()).not.toBe(was)
     expect(told.every(([n]) => n === 1)).toBe(true)
-    inView(false)
+    // (no part of it seen, though not told out of view yet: its pane at no width, or the page moved past its edge)
     told.length = 0
+    pane.getBoundingClientRect = () => new DOMRect(0, 0, 0, 200)
+    leftDraws(1)
+    frame()
+    pane.getBoundingClientRect = box(100, 200)
+    leftDraws(1)
+    frame()
+    expect(told).toEqual([])
+    pane.getBoundingClientRect = box(0, 200)
+    inView(false)
     leftDraws(1)
     frame()
     expect(told).toEqual([])
@@ -900,7 +954,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     stack.refresh(1)
     await drawAll()
     expect(fades).toHaveLength(1)
-    // (the laid page taken back: arXiv's page in the slot again, in the same task)
+    // (the laid page taken back, its reader's own doing: arXiv's page in the slot again, in the same task)
+    stack.asked()
     content = leftOf
     stack.refresh(1)
     expect(stack.showing(1)).toBe('left')
@@ -915,6 +970,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     fades.at(-1)?.end()
     await settle()
     expect(coverOf(1)).toBeNull()
+    stack.asked()
     content = leftOf
     stack.refresh(1)
     expect(coverOf(1)).toBe(made[1])
@@ -1073,7 +1129,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       [c2, true],
       [c1, true],
     ])
-    // (page 2's taken back: its fade given up, its cover whole; page 1's runs on)
+    // (page 2's taken back, its reader's own doing: its fade given up, its cover whole; page 1's runs on)
+    stack.asked()
     keys.delete(2)
     stack.refresh(2)
     expect(fades.map((f) => f.live)).toEqual([false, true])
@@ -1098,7 +1155,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   // and lays them again over the newer document; a page that had a cover shows the original under it meanwhile (final page,
   // glance, final page: never the original bare), a page that never had one shows the original as it always did. The rule
   // that a page only goes forward (the original, the glance, the final page) is of one document, and does not count this.
-  it("known and kept, one step back where the layer's document is replaced: a page whose final page was put in place out of its reader's view has the original under its cover again, whole in the task the page is taken back, until the next document's page takes its place; a page with no cover shows the original bare", async () => {
+  it("is not made again where the layer's document is replaced: the pages laid stay in their slots, a page that had a cover and one that had none, and the next document's pages take their places with nothing faded over them", async () => {
     near(1, 2)
     leftDraws(1)
     leftDraws(2)
@@ -1108,29 +1165,24 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     await drawAll()
     fades[0]?.end()
     await settle()
-    expect([stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]).toEqual(['laid:A', 'laid:A', null, null])
-    // (the document replaced: its pages taken back, the cover made again with no fade in of the stack's)
+    const pages = [stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]
+    expect(pages).toEqual(['laid:A', 'laid:A', null, null])
+    // (the document replaced: its pages kept, no original in between and no cover)
     keys.clear()
     stack.refresh()
-    expect([stack.showing(1), stack.showing(2)]).toEqual(['left', 'left'])
-    expect([coverOf(1), coverOf(2)]).toEqual([made[1], null])
-    expect(fades).toHaveLength(1)
-    // (the next document's pages laid: each in its slot, the cover fading over its own)
+    expect([stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]).toEqual(pages)
+    // (the next document's pages laid)
     for (const n of [1, 2]) keys.set(n, 'laid:B')
     stack.refresh()
     await drawAll()
-    expect([stack.showing(1), stack.showing(2)]).toEqual(['laid:B', 'laid:B'])
-    expect([fades.length, fades[1]?.el, fades[1]?.ms]).toEqual([2, made[1], 240])
-    fades[1]?.end()
-    await settle()
-    expect(coverOf(1)).toBeNull()
+    expect([stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]).toEqual(['laid:B', 'laid:B', null, null])
+    expect([made.length, fades.length]).toEqual([1, 1])
   })
-
   it.each([
     ['in view as it came', true],
     ['put in place out of view and scrolled to', false],
   ])(
-    "is never made again over a page whose laid page its reader has had before them (%s): not as the page is taken back (its reader looks at the original and comes back, the layer's document replaced), nor far and back; the page beside it, laid and not yet looked at, has its cover back",
+    "is never made again over a page whose laid page its reader has had before them (%s): not as the page is taken back by its reader's own doing (another language, what to translate), nor far and back; the page beside it, laid and not yet looked at, has its cover back",
     async (_, first) => {
       has.add(2)
       near(1, 2)
@@ -1147,6 +1199,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       await settle()
       expect([coverOf(1), coverOf(2)]).toEqual([null, null])
       const n = made.length
+      stack.asked()
       content = leftOf
       stack.refresh()
       expect([stack.showing(1), coverOf(1)]).toEqual(['left', null])
@@ -1254,7 +1307,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       [c1, true, 240],
       [c2, true, 240],
     ])
-    // (page 3's taken back: its fade given up, its cover whole; the other two run on)
+    // (page 3's taken back, its reader's own doing: its fade given up, its cover whole; the other two run on)
+    stack.asked()
     keys.delete(3)
     stack.refresh(3)
     expect(fades.map((f) => f.live)).toEqual([false, true, true])
@@ -1502,5 +1556,242 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(stack.showing(1)).toBe('skeleton')
     expect(stack.page(1)?.querySelector('p')).toBeNull()
     expect(fades).toEqual([])
+  })
+})
+
+describe('a translation painted stays until another one is drawn (docs/PDF-READER.md §11.8)', () => {
+  let stack: Stack
+  let scroller: HTMLElement
+  let near: Observer, inView: Observer
+  let content: PageContent
+  let freed: string[]
+  let fits: boolean
+  /** the crops drawn anew */
+  let cut: Promise<void>, cuts: number
+  /** a laid page's content whose overlay's end is told, and whose crops kept off the view fit again while `fits`, or as they were
+   *  (no page told them to fit) */
+  const translation = (key: string): PageContent => ({
+    ...(laid(key) as ViewContent),
+    away: () => 0,
+    back: (_, at) => fits || !at,
+    again: () => {
+      cuts++
+      return cut
+    },
+    free: () => void freed.push(key),
+  })
+  /** the page view page 1 shows */
+  const viewOf = () =>
+    PageView.all.find((v) => v.div === stack.page(1)?.querySelector(':scope > .axt-slot-view > .page')) as PageView
+  const see = (on: boolean) => {
+    const e = [{ target: stack.page(1) as HTMLElement, isIntersecting: on }]
+    if (on) near.cb(e)
+    inView.cb(e)
+    if (!on) near.cb(e)
+  }
+  const drawAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      const busy = PageView.all.filter((v) => v.task)
+      if (!busy.length) return
+      for (const v of busy) v.task?.done(true)
+    }
+  }
+  const ask = (c: PageContent) => {
+    content = c
+    stack.refresh()
+  }
+  beforeEach(async () => {
+    PageView.all = []
+    Observer.all = []
+    freed = []
+    fits = true
+    cut = Promise.resolve()
+    cuts = 0
+    vi.stubGlobal('IntersectionObserver', Observer)
+    scroller = document.createElement('div')
+    document.body.append(scroller)
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock: handClock(),
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 1e9,
+    })
+    content = translation('laid:1')
+    stack.contentOf = (n) => (n === 1 ? content : view('original'))
+    await stack.layout(doc as never, 1)
+    ;[near, inView] = Observer.all as [Observer, Observer]
+    see(true)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:1')
+    Object.assign(viewOf().canvas ?? {}, { width: 100, height: 100 })
+  })
+  afterEach(() => {
+    stack.dispose()
+    scroller.remove()
+    vi.unstubAllGlobals()
+  })
+
+  it("asked for the original's page, it is left as it is; the next translation takes its place in one task", async () => {
+    const was = viewOf()
+    ask(view('original'))
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    expect(freed).toEqual([])
+    ask(translation('laid:2'))
+    await settle()
+    // (the new one drawing: the old one is still there)
+    expect(viewOf()).toBe(was)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:2')
+    expect(viewOf()).not.toBe(was)
+    expect(freed).toEqual(['laid:1'])
+  })
+
+  it('is never drawn again: a zoom leaves its page view alone (its document may be gone), and the next one is drawn at the new scale', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    stack.setScale(1.5)
+    await drawAll()
+    expect([viewOf(), was.scale, was.painted, was.renderingState]).toEqual([was, 1, 1, FINISHED])
+    ask(translation('laid:2'))
+    await drawAll()
+    expect(viewOf().painted).toBe(1.5)
+  })
+
+  it('two in a row: the one that never got drawn leaves nothing behind', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    ask(translation('laid:2'))
+    await settle()
+    ask(view('original'))
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+    expect(PageView.all.filter((v) => v.renderingState === FINISHED && v.scale === 1 && v.div.isConnected).length).toBe(
+      1,
+    )
+    expect(stack.page(1)?.querySelectorAll('.axt-slot-view').length).toBe(1)
+  })
+
+  it('the next one fails to draw: it is still there, and the one after takes its place', async () => {
+    const was = viewOf()
+    const failed: string[] = []
+    // (the composer's answer to it: the page is arXiv's from now)
+    stack.on('failed', ({ key }) => {
+      failed.push(key)
+      ask(view('original'))
+    })
+    const draw = vi.spyOn(PageView.prototype, 'draw').mockRejectedValue(new Error('the canvas'))
+    ask(translation('laid:2'))
+    await drawAll()
+    draw.mockRestore()
+    await drawAll()
+    expect([failed, viewOf(), stack.stays(1)]).toEqual([['laid:2'], was, true])
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+  })
+
+  it('the next one let go while its overlay waits for what never comes (PDF.js answers nothing of a document destroyed): the one after is drawn', async () => {
+    const waits = translation('laid:2')
+    let asked = 0
+    ask({ ...waits, over: () => new Promise(() => void asked++) } as ViewContent)
+    await drawAll()
+    expect([asked, stack.showing(1)]).toEqual([1, 'laid:1'])
+    ask(translation('laid:3'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:3')
+  })
+
+  it("the reader's own ask lets it go: the original's page takes its place", async () => {
+    ask(view('original'))
+    await drawAll()
+    expect(stack.stays(1)).toBe(true)
+    stack.asked()
+    // (none that stays, at once: the page it goes to is still drawing)
+    expect(stack.stays(1)).toBe(false)
+    await drawAll()
+    expect(stack.showing(1)).toBe('original')
+    expect(freed).toEqual(['laid:1'])
+    // (one drawn since stays as any)
+    ask(translation('laid:2'))
+    await drawAll()
+    ask(view('original'))
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:2')
+  })
+
+  it('far and back it is there still', async () => {
+    const was = viewOf()
+    ask(view('original'))
+    see(false)
+    await settle()
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(true)
+    see(true)
+    await drawAll()
+    expect(viewOf()).toBe(was)
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
+  })
+
+  it('far, its translation gone, zoomed, and back: it is there as it was painted, its crops with it, nothing of it drawn again', async () => {
+    const was = viewOf()
+    see(false)
+    await settle()
+    // (its document gone while it is kept off the view: nothing asks its slot)
+    ask(view('original'))
+    stack.setScale(1.5)
+    await drawAll()
+    // (its crops fit no page of this scale, and what they were cut from is gone)
+    fits = false
+    see(true)
+    await drawAll()
+    expect([viewOf(), was.scale, was.painted, was.renderingState]).toEqual([was, 1, 1, FINISHED])
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(false)
+    expect([cuts, stack.stays(1)]).toEqual([0, true])
+    // (scaled by the sheets, as its page is)
+    expect((was.div.parentElement as HTMLElement).style.getPropertyValue('--scale-factor')).toBe('')
+  })
+
+  it('its translation gone while its crops are cut anew: back in the layout tree with those it was kept with', async () => {
+    see(false)
+    await settle()
+    fits = false
+    cut = new Promise(() => {})
+    see(true)
+    await settle()
+    expect([cuts, stack.page(1)?.hasAttribute('data-axt-kept')]).toEqual([1, true])
+    const was = viewOf()
+    ask(view('original'))
+    await drawAll()
+    expect([viewOf(), stack.page(1)?.hasAttribute('data-axt-kept')]).toEqual([was, false])
+  })
+
+  it('its document gone while it was drawn again (PDF.js cancels the drawing and takes both canvases): there still, the canvas it had put back', async () => {
+    const was = viewOf()
+    const canvas = was.canvas
+    stack.setScale(1.5)
+    await settle()
+    expect(was.task).not.toBeNull()
+    ask(view('original'))
+    was.task?.done(false)
+    await drawAll()
+    expect([viewOf(), was.wrapper.firstElementChild]).toEqual([was, canvas])
+    expect(stack.stays(1)).toBe(true)
+    // (and kept as any while it is far)
+    see(false)
+    await settle()
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(true)
+    see(true)
+    await drawAll()
+    expect([viewOf(), was.wrapper.firstElementChild]).toEqual([was, canvas])
+    ask(translation('laid:2'))
+    await drawAll()
+    expect([stack.showing(1), viewOf().painted]).toEqual(['laid:2', 1.5])
   })
 })

@@ -347,7 +347,7 @@ const notNowBare = (state: ReaderState): boolean =>
 export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal'>): boolean {
   if (state.noPaper) return false
   if (rules.refusal === 'original' && refusedNow(state)) return true
-  if (rules.narrow !== 'shown' || !state.narrow || state.chose) return false
+  if (rules.narrow !== 'shown' || !state.narrow || state.chose || state.layer.laid > 0) return false
   return (
     state.preparing !== null ||
     state.phase === 'preparing' ||

@@ -502,7 +502,7 @@ export function createComposer(o: ComposerOptions): Composer {
   }
   stack.contentOf = (n) => {
     const c = commits.get(n)
-    if (c && composed && groups && shown) {
+    if (c && composed && groups) {
       const doc = composed,
         g = groups,
         page = c.page
@@ -520,7 +520,7 @@ export function createComposer(o: ComposerOptions): Composer {
           detailKept(el)
           return cropsAway(el) + detailPixels(el)
         },
-        back: (el, at) => cropsBack(el, cropGridOf(at).px),
+        back: (el, at) => cropsBack(el, at && cropGridOf(at).px),
         free: (el) => {
           releaseText(el)
           detailAway(el)
@@ -530,11 +530,11 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     // (arXiv's page as the page's last word where the layer lays nothing over it, the rule's: no part, or laid with nothing of
     // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
-    // another try may mend those; and never once the composer has ended, its layer's word with it)
+    // another try may mend those; and never once the layer's document has gone, its word with it)
     const c0 = originalOf(n, settledOriginal(n))
     if (!GLANCE) return c0
     const P = recs.get(n)
-    return c0 && !disposed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
+    return c0 && composed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -1322,7 +1322,6 @@ export function createComposer(o: ComposerOptions): Composer {
     setShown(on) {
       if (shown === on) return
       shown = on
-      for (const n of commits.keys()) stack.refresh(n)
       markSoon()
       if (!on) stopAhead()
     },
@@ -1399,7 +1398,7 @@ export function createComposer(o: ComposerOptions): Composer {
     page: (n) => pages.get(n) ?? commits.get(n)?.page ?? null,
     muted: (n) => {
       const c = commits.get(n)
-      return !!c && c.gen !== gen
+      return stack.stays(n) || (!!c && c.gen !== gen)
     },
     settled: (n) => settledOriginal(n),
     member: (ord) => members.get(ord) ?? null,
@@ -1448,7 +1447,8 @@ export function createComposer(o: ComposerOptions): Composer {
     details: () => details,
     probe() {
       return {
-        laidPages: commits.size,
+        laidPages: Array.from({ length: stack.pages }, (_, i) => i + 1).filter((n) => commits.has(n) || stack.stays(n))
+          .length,
         pagesLaid: pages.size,
         parts: parts.size,
         ...counts,
@@ -1477,8 +1477,6 @@ export function createComposer(o: ComposerOptions): Composer {
       commits.clear()
       pages.clear()
       listeners.clear()
-      // (its word that a page is arXiv's for good ended with it: each such page asked again, once it hears the stack no more)
-      if (GLANCE) for (const [n, P] of recs) if (P.nothing) stack.refresh(n)
     },
   }
 }
