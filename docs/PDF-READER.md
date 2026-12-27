@@ -2399,6 +2399,10 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the original alone, then side by side, landed while the right's page 1 drew: put in place undrawn, its translation over no
   page, in view until a zoom; a host that takes the right's pane out at no width (laid out still) keeps its slots near and in
   view, so no observer asked them again (lane switch-blank's record).
+  A redraw given up leaves the page the canvas it had (2026-12-27): PDF.js takes that one away with the new one, and nothing it
+  can be told keeps it (its `PDFPageDetailView#draw` puts its own back in the same case), so the stack puts it back in the same
+  task and draws the page again at the scale it stands at. A step back within the redraw of the step before (0.4 s after it, for
+  10 to 95 ms) had left a page's figures and rules out until another zoom, the scale being the one the page was drawn at.
 - **The place a resize keeps is the one the reader was at before it** (the lead's ruling of 2026-11-30, the owner to turn
   his phone on the trial): what stood at the reading line of the pane as it last stood, put at the reading line of the pane
   as it now is, wherever a resize changes a pane's height with its scale (a phone turned, a window maximised or snapped, a
@@ -2597,7 +2601,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   with its document, or its groups are set for another. That is so of every page in the moment the document goes, in view, near,
   held for the focus or kept off the view: no zoom, detail or crop of a picture is drawn again (PDF.js empties the canvas of a
   page view updated after its document went), the sheet scales it, and one kept off the view comes back with its crops on the
-  grid they left. A page whose redraw the document's end cut short has no canvas left, and is arXiv's until the next one. What
+  grid they left. A page whose redraw the document's end cuts short keeps the canvas it had (§11.7). What
   the reader asks ends it (`Stack.asked`): another target, or other things translated; the original alone hides the pane, and
   closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
   window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and

@@ -46,13 +46,17 @@ class PageView {
   scale: number
   viewport: Viewport
   pdfPage: unknown = null
-  canvas: object | null = null
+  canvas: HTMLCanvasElement | null = null
+  wrapper = document.createElement('div')
+  /** the viewport its canvas was drawn at, which a step scales it by (`#originalViewport`): let go with the canvas */
+  drawn: Viewport | null = null
   painted: number | null = null
   detailView = null
   /** the drawing under way: finished by the test, or given up */
   task: { done(drawn: boolean): void } | null = null
   constructor(o: { container: HTMLElement; scale: number; defaultViewport: Viewport }) {
     this.div.className = 'page'
+    this.div.append(this.wrapper)
     o.container.append(this.div)
     this.scale = o.scale
     this.viewport = o.defaultViewport
@@ -64,7 +68,10 @@ class PageView {
   draw(): Promise<void> {
     this.renderingState = RUNNING
     // (_createCanvas: the new canvas is the view's from now; the one before stays shown until the new one is whole)
-    this.canvas = {}
+    const before = this.canvas
+    const canvas = document.createElement('canvas')
+    this.canvas = canvas
+    this.drawn = this.viewport
     const at = this.scale
     this.div.setAttribute('data-loaded', 'true')
     return new Promise<void>((resolve) => {
@@ -73,11 +80,14 @@ class PageView {
           this.task = null
           if (drawn) {
             this.renderingState = FINISHED
+            before?.remove()
+            this.wrapper.prepend(canvas)
             this.painted = at
           } else {
             // (the cancel's onCancel: the canvas before and the new one removed, `_resetCanvas`; `_drawCanvas` returns)
+            before?.remove()
             this.canvas = null
-            this.painted = null
+            this.drawn = null
           }
           resolve()
         },
@@ -94,6 +104,7 @@ class PageView {
         this.task?.done(false)
         this.renderingState = FINISHED
       }
+      if (this.canvas && !this.drawn) throw new TypeError('no viewport to scale its canvas by (cssTransform)')
       return
     }
     this.reset()
@@ -283,6 +294,37 @@ describe('the stack: a page view reset by a new scale while it draws (staging, 2
     expect(viewIn(1)?.painted).toBe(1.1)
   })
 
+  it.each([
+    ['at another scale', [1.2]],
+    ['at the scale the page was drawn at', [1]],
+    ['at the scale the drawing cut short was of', [1.2, 1.1]],
+  ])(
+    'a zoom whose redraw the next step cuts short (PDF.js takes both canvases and marks the view finished), ending %s: the page keeps the canvas it had until it is drawn again there',
+    async (_, steps) => {
+      content = (n) => laid(`laid:${n}`)
+      stack.refresh()
+      await drawAll()
+      const was = [1, 2].map((n) => viewIn(n)?.canvas)
+      const canvases = () => [1, 2].map((n) => viewIn(n)?.wrapper.firstElementChild)
+      expect(canvases()).toEqual(was)
+      stack.setScale(1.1, 400)
+      clock.tick(400)
+      await settle()
+      expect(viewIn(1)?.renderingState).toBe(RUNNING)
+      for (const scale of steps) stack.setScale(scale, 400)
+      await settle()
+      expect(viewIn(1)?.renderingState).not.toBe(RUNNING)
+      expect(canvases()).toEqual(was)
+      clock.tick(400)
+      await settle()
+      expect(canvases()).toEqual(was)
+      await drawAll()
+      for (const n of [1, 2]) expect([viewIn(n)?.renderingState, viewIn(n)?.painted]).toEqual([FINISHED, steps.at(-1)])
+      expect(canvases()).toEqual([1, 2].map((n) => viewIn(n)?.canvas))
+      expect(canvases()[0]).not.toBe(was[0])
+    },
+  )
+
   it("the scale changed while a new content's overlay is made, its page view drawn: drawn again at the new scale before it is put in place", async () => {
     const overlay: { made?: () => void } = {}
     content = (n) =>
@@ -345,7 +387,7 @@ describe("a kept page's pixels: its page view's, its detail canvas's past PDF.js
     expect(stack.showing(1)).toBe('t')
     // (page 1's page view: a canvas of 100 x 100 and, past the cap, a detail canvas of 30 x 20)
     const pv = PageView.all.find((v) => v.div === stack.page(1)?.querySelector(':scope > .axt-slot-view > .page'))!
-    pv.canvas = { width: 100, height: 100 }
+    pv.canvas = Object.assign(document.createElement('canvas'), { width: 100, height: 100 })
     ;(pv as unknown as { detailView: unknown }).detailView = {
       renderingState: FINISHED,
       canvas: { width: 30, height: 20 },
@@ -1538,7 +1580,7 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     see(true)
     await drawAll()
     expect(stack.showing(1)).toBe('laid:1')
-    viewOf().canvas = { width: 100, height: 100 }
+    Object.assign(viewOf().canvas ?? {}, { width: 100, height: 100 })
   })
   afterEach(() => {
     stack.dispose()
@@ -1672,15 +1714,26 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect([viewOf(), stack.page(1)?.hasAttribute('data-axt-kept')]).toEqual([was, false])
   })
 
-  it("its document gone while it was drawn again, its canvas with it: the original's page", async () => {
+  it('its document gone while it was drawn again (PDF.js cancels the drawing and takes both canvases): there still, the canvas it had put back', async () => {
+    const was = viewOf()
+    const canvas = was.canvas
     stack.setScale(1.5)
     await settle()
-    const was = viewOf()
     expect(was.task).not.toBeNull()
     ask(view('original'))
-    // (PDF.js: a document destroyed cancels its renders, and a render cancelled takes its canvases away)
     was.task?.done(false)
     await drawAll()
-    expect(stack.showing(1)).toBe('original')
+    expect([viewOf(), was.wrapper.firstElementChild]).toEqual([was, canvas])
+    expect(stack.stays(1)).toBe(true)
+    // (and kept as any while it is far)
+    see(false)
+    await settle()
+    expect(stack.page(1)?.hasAttribute('data-axt-kept')).toBe(true)
+    see(true)
+    await drawAll()
+    expect([viewOf(), was.wrapper.firstElementChild]).toEqual([was, canvas])
+    ask(translation('laid:2'))
+    await drawAll()
+    expect([stack.showing(1), viewOf().painted]).toEqual(['laid:2', 1.5])
   })
 })
