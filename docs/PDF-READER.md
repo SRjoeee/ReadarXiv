@@ -1539,7 +1539,7 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
 once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it, or over
-arXiv's page where the layer leaves the page as it is. Its text is rendered as the final pages' is (§11.8's fixed probe): one
+arXiv's page where the layer leaves the page as it is. (The fade is the reader's one, `fadeOut`, §11.8.) Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -2676,6 +2676,24 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   detail canvas too, which PDF.js keeps with it: #688's review) and its copy.
   Held by the same check (the crops canvas 0 × 0 while far, the budget, the canvas in the jump's frame equal to what it held,
   no crop drawn again; after a zoom while far, the crops at the new grid as the page goes back) and paint.test.ts.
+- **The original goes out over its translation** (the owner, 2026-12-27: as the glance does; `packages/reader` stack.ts
+  `leave`). A page that a reader saw in the original first, on the right or in the one pane a phone shows, changes to its
+  translation by a fade; until then it changed in one frame. The translation is not held up by it: it is put in its slot whole in
+  the task it is drawn, selectable, its links live, and the original's canvas alone, taken from the drawing that goes, lies over
+  it and fades out by the one fade the reader has (`fadeOut`, the glance's cover's too: its length, no other). The canvas is
+  `inert`: the pointer, a selection and a screen reader meet the translation. The fade is counted from the frame the task is in,
+  not from the first frame after it, so that the first frame drawn shows the translation already; a page slow to paint is
+  further on in its first frame, never later.
+  *Only an original that may have been seen*: its pixels in the slot since an earlier frame (`Drawing.since`, by the document's
+  time, which is as near as a page can tell: two tasks of one frame have one time, and what it cannot tell apart changes at
+  once), its page in view, the pane visible (`checkVisibility`: the website's hidden pane stays in the layout, no width and
+  `visibility: hidden`, and its pages count as in view) and the document in the foreground. A page under a glance has the glance's
+  fade instead. *Gone at once* (`endFades`, its canvas let go) where the scale changes, the reader asks for something else, the
+  panes change what they show (called as the display changes, before any observer hears of it) and the document is hidden or
+  shown again; one page's as it leaves the view, or its slot shows no translation any more. It keeps nothing else of the
+  original: the whole drawing kept instead stood at the old size on a phone zoomed or turned while it faded (its page view is
+  no longer the stack's to scale), and held a second text layer and a detail canvas of some 27 MiB (Codex's trial, 2026-12-28).
+  Its opacity is no movement: it is the same under reduced motion.
 - **Crops past the canvas cap.** PDF.js draws a page view in one canvas up to a cap (PDF.js 6.3: `maxCanvasPixels`, 2^25,
   and three screens' pixels, `capCanvasAreaFactor`; a side at most 32,767): past it the page view's canvas is drawn at the
   cap and its resolution halved again, and the area in view is drawn at the device's ratio in a detail canvas of its own,

@@ -668,12 +668,12 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   let has: Set<number>
   let asked: [n: number, drawn: boolean][]
   let made: HTMLElement[]
-  /** the fades begun (`kf`, `ms`: the keyframes and the length as given), each ended or given up when the test or the stack says */
+  /** the fades begun (`kf`: the keyframes as given), each ended or given up when the test or the stack says */
   type Fade = {
     el: Element
     kf: unknown
-    ms: unknown
     live: boolean
+    startTime?: number
     onfinish: (() => void) | null
     end(): void
     cancel(): void
@@ -708,11 +708,10 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     Observer.all = []
     vi.stubGlobal('IntersectionObserver', Observer)
     fades = []
-    Element.prototype.animate = function (this: Element, kf: unknown, ms: unknown) {
+    Element.prototype.animate = function (this: Element, kf: unknown) {
       const fade: Fade = {
         el: this,
         kf,
-        ms,
         live: true,
         onfinish: null,
         // (an animation given up never finishes)
@@ -841,8 +840,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     await drawAll()
     expect(stack.showing(1)).toBe('laid:1')
     expect(fades).toHaveLength(1)
-    // (a quarter of a second: the two pages are seen together, in place)
-    expect(fades[0]?.ms).toBe(240)
+    expect(fades[0]?.live).toBe(true)
     expect(coverOf(1)).toBe(made[0])
     content = () => laid('laid:2')
     stack.refresh(1)
@@ -1258,10 +1256,10 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       await drawAll()
     }
     expect([1, 2, 3].map((n) => stack.showing(n))).toEqual(['laid:A', 'laid:A', 'laid:A'])
-    expect(fades.map((f) => [f.el, f.live, f.ms])).toEqual([
-      [c3, true, 240],
-      [c1, true, 240],
-      [c2, true, 240],
+    expect(fades.map((f) => [f.el, f.live])).toEqual([
+      [c3, true],
+      [c1, true],
+      [c2, true],
     ])
     // (page 3's taken back, its reader's own doing: its fade given up, its cover whole; the other two run on)
     stack.asked()
@@ -1295,7 +1293,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     keys.set(3, 'laid:B')
     stack.refresh(3)
     await drawAll()
-    expect([fades.length, fades[3]?.el, fades[3]?.live, fades[3]?.ms]).toEqual([4, again, true, 240])
+    expect([fades.length, fades[3]?.el, fades[3]?.live]).toEqual([4, again, true])
     fades[3]?.end()
     await settle()
     expect(document.querySelectorAll('[data-cover]')).toHaveLength(0)
@@ -1481,6 +1479,150 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect([over(), told, s.panes.glanced]).toEqual([1, [1], true])
     g.dispose()
     canvases.end()
+  })
+
+  describe("the original's picture going out over the translation that takes its place (docs/PDF-READER.md §11.8)", () => {
+    /** the time of the frame the document is in */
+    let now: number
+    let hidden: boolean
+    /** the original's pictures still over page n: the canvases first in its slot, before what it shows */
+    const going = (n = 1) => [
+      ...(stack.page(n)?.querySelectorAll<HTMLCanvasElement>(':scope > [inert] > canvas') ?? []),
+    ]
+    const sizes = (cs: (HTMLCanvasElement | undefined)[]) => cs.map((c) => [c?.width, c?.height])
+    /** the original's picture of page 1 seen for a frame, then its translation put in place */
+    const swap = async () => {
+      leftDraws(1)
+      now += 16
+      content = () => laid('laid:1')
+      stack.refresh(1)
+      await drawAll()
+      expect(stack.showing(1)).toBe('laid:1')
+    }
+    const inView = (on: boolean) =>
+      (Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: on }])
+    beforeEach(() => {
+      now = 1000
+      hidden = false
+      Object.defineProperty(document, 'timeline', { configurable: true, get: () => ({ currentTime: now }) })
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+      stack.coverOf = null
+      stack.covers()
+      inView(true)
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'timeline')
+      Reflect.deleteProperty(document, 'hidden')
+    })
+
+    it("the translation is in its slot whole in the task it is drawn, the original's own canvas over it, out of the pointer's, the selection's and a screen reader's way, on its way out since the frame the task is in", async () => {
+      await swap()
+      const [px] = going()
+      const over = stack.page(1)?.querySelector('.axt-over')
+      expect([!!over, going().length, ...sizes([px])]).toEqual([true, 1, [10, 10]])
+      expect(stack.page(1)?.firstElementChild).toBe(px?.parentElement)
+      // (counted from the frame before the first that has the translation: that one shows it already)
+      expect(fades.map((f) => [f.el, f.live, f.startTime])).toEqual([[px?.parentElement, true, now]])
+      fades[0]?.end()
+      expect([going().length, ...sizes([px])]).toEqual([0, [0, 0]])
+    })
+
+    it('is not there where no frame has had the original in its slot: drawn and given way in one frame, the page changes at once', async () => {
+      leftDraws(1)
+      content = () => laid('laid:1')
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), going().length, fades.length]).toEqual(['laid:1', 0, 0])
+    })
+
+    it('is not there where the reader does not see the pane or the document: a pane of no width kept in the layout and out of sight, one out of the layout, a tab behind another', async () => {
+      const pane = stack.page(1)?.parentElement?.parentElement as HTMLElement
+      for (const hide of [
+        () => pane.style.setProperty('visibility', 'hidden'),
+        () => pane.style.setProperty('display', 'none'),
+        () => {
+          hidden = true
+        },
+      ]) {
+        content = leftOf
+        stack.asked()
+        await settle()
+        hide()
+        await swap()
+        expect([going().length, fades.length]).toEqual([0, 0])
+        pane.removeAttribute('style')
+        hidden = false
+      }
+    })
+
+    it.each<[string, () => void]>([
+      ['the pane is shown or put away (endFades: the panes, at a display change)', () => stack.endFades()],
+      ['the document is hidden', () => document.dispatchEvent(new Event('visibilitychange'))],
+      ['the scale changes', () => stack.setScale(2)],
+      ['the page leaves the view', () => inView(false)],
+      ['the page is far', () => near()],
+      ['the reader asks for something else', () => stack.asked()],
+      ['the document is let go', () => stack.blank()],
+      ['the reader is closed', () => stack.dispose()],
+      [
+        'the original takes its place again',
+        () => {
+          content = leftOf
+          stack.asked()
+        },
+      ],
+    ])('is gone at once, its canvas let go, where %s', async (_when, act) => {
+      await swap()
+      const [px] = going()
+      expect(sizes([px])).toEqual([[10, 10]])
+      act()
+      expect([px?.isConnected, ...sizes([px])]).toEqual([false, [0, 0]])
+      // (the end of a fade given up told late: nothing of the next one's)
+      fades[0]?.end()
+    })
+
+    it('is one fade whatever translations of the page follow meanwhile, and a fade given up ends no later one', async () => {
+      await swap()
+      const [first] = going()
+      content = () => laid('laid:2')
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), going()[0] === first, fades.length]).toEqual(['laid:2', true, 1])
+      content = leftOf
+      stack.asked()
+      await swap()
+      const [second] = going()
+      expect([second === first, fades.length]).toEqual([false, 2])
+      fades[0]?.end()
+      expect([going()[0] === second, ...sizes([second])]).toEqual([true, [10, 10]])
+      stack.endFades()
+      expect([going().length, ...sizes([second])]).toEqual([0, [0, 0]])
+    })
+
+    it("is the page's own view's canvas where one pane draws the original itself (a phone's)", async () => {
+      content = () => view('original')
+      stack.refresh(1)
+      await drawAll()
+      const own = PageView.all.at(-1)?.canvas as HTMLCanvasElement
+      Object.assign(own, { width: 30, height: 40 })
+      now += 16
+      content = () => laid('laid:1')
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), going()[0] === own, ...sizes([own])]).toEqual(['laid:1', true, [30, 40]])
+      stack.endFades()
+      expect(sizes([own])).toEqual([[0, 0]])
+    })
+
+    it("is not there under a cover: the cover's own fade is the page's", async () => {
+      stack.coverOf = () => () => {
+        const el = document.createElement('div')
+        el.dataset.cover = String(made.push(el))
+        return el
+      }
+      await swap()
+      expect([going().length, fades.map((f) => f.el)]).toEqual([0, [made[0]]])
+    })
   })
 
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
