@@ -16,8 +16,9 @@ type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: 
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
  *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
- *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose */
-export type Block = { lines: L[]; els: El[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
+ *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose. `math`:
+ *  the runs its formulas are of */
+export type Block = { lines: L[]; els: El[]; math: Run[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
 
 /** the one box round these */
 const round = (all: readonly Box[]) =>
@@ -116,11 +117,15 @@ function lineOf(all: Run[]): L {
 }
 /** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
  *  upright text alone. A run goes on with the line before it while its baseline is in the ink of one of that line's runs, or
- *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), and it stands no further right than a
- *  word's gap; nothing is sorted, so what the page keeps apart stays apart */
+ *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), a twentieth of a size aside, a tenth where
+ *  one of the two is mathematics, a function's name too (a minus is thin: the index of U′₋ hangs clear of its letter by a
+ *  twentieth and more; the numbers of a figure's axis stand as close, and are lines of their own), and it stands no further
+ *  right than a word's gap; nothing is sorted, so what the page keeps apart stays apart */
 function linesOf(glyphs: Glyph[]): L[] {
-  const stands = (p: Run, q: Run) =>
-    p.base > Math.min(q.base, q.ink[1]) - 0.05 * q.size && p.base < Math.max(q.base, q.ink[3]) + 0.05 * q.size
+  const stands = (p: Run, q: Run) => {
+    const by = ([p, q].some((r) => r.math || NAME.test(r.s)) ? 0.1 : 0.05) * q.size
+    return p.base > Math.min(q.base, q.ink[1]) - by && p.base < Math.max(q.base, q.ink[3]) + by
+  }
   const runs = cut(glyphs, (b, g) => {
     const p = b[b.length - 1] as Glyph
     const gap = (g.x0 - p.x1) / p.size
@@ -285,6 +290,14 @@ const levels = (l: L, m: L) => {
   const off = Math.abs(m.base - l.base) / Math.max(l.size, m.size)
   return l !== m && off < 0.6 && Math.max(l.x0, m.x0) - Math.min(l.x1, m.x1) < (off > 0.05 ? 0.3 : -1) * l.size
 }
+/** whether a sign of line m is of one of l's formulas, which has not taken it: it stands at it, level with l (an arrow over a
+ *  letter, what a limit goes to, a sum drawn after its bounds) */
+const lost = (l: L, m: L) =>
+  m.runs.some((r) => {
+    const up = ((r.ink[1] + r.ink[3]) / 2 - l.base) / l.size
+    const at = (q: Run) => inked(q) && (q.math || NAME.test(q.s)) && between(q.ink, r.ink)[0] < 0.15 * l.size
+    return r.math && up > -0.45 && up < 0.95 && l.runs.some(at)
+  })
 
 type Ctx = { body: number; page: number; frontTop: number; frontBottom: number }
 /** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
@@ -366,8 +379,9 @@ function kept(at: L, t: string, c: Ctx): boolean {
 }
 
 /** the ink of a formula of line l, its runs from one to another, and of the page's `bars` over them and under them, nearest
- *  first: one box, a hair wider where there is room. None where another's ink stands in it: they are set over one another,
- *  and no box is the formula's alone */
+ *  first: one box, as wide as the room the final page gives it (El.ink: from where a glyph begins to where the next would),
+ *  but never past half way to another's ink; it is cut by it, and so its measure's own error higher (glyphs.ts inkOf). None
+ *  where another's ink stands in it: they are set over one another, and no box is the formula's alone */
 function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: Box[]): Ink | undefined {
   const own = l.runs.slice(from, to + 1).filter(inked)
   const letters = round(own.map((r) => r.ink))
@@ -382,7 +396,10 @@ function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: B
     .flatMap((m) => m.runs.filter((r) => inked(r) && !own.includes(r)).flatMap((r) => r.at.map((g) => g.ink)))
   const most = 0.015 * l.size
   if (others.some((o) => Math.max(...between(box, o)) < -most)) return undefined
-  return [page, ...widened(box, others, near), l.base]
+  const free = widened(box, others, near)
+  const [x0, y0, x1, y1] = round([box, ...own.flatMap((r) => r.at).map((g): Box => [g.x0, box[1], g.x1, box[3]])])
+  const top = Math.min(free[3], y1 + 0.02 * l.size)
+  return [page, Math.max(free[0], x0), Math.max(free[1], y0 - 0.02 * l.size), Math.min(free[2], x1), top, l.base]
 }
 
 /** a text's citations by name and year, both in brackets or the year alone, after its name: a bibliography has none */
@@ -457,11 +474,12 @@ export function blocksOfPage(
       continue
     const name = heading ? nameOf(b, text) : undefined
     if (name) {
-      out.push({ name, lines: b, els: [], of: [] })
+      out.push({ name, lines: b, els: [], math: [], of: [] })
       continue
     }
     const content: Unit['content'][number][] = []
     const els: El[] = []
+    const math: Run[] = []
     let s = ''
     let boxed = true
     // (the formulas' sources, the two halves of one the page breaks at a line's end as one; the line one ended last)
@@ -485,6 +503,7 @@ export function blocksOfPage(
           continue
         }
         const src = join(l.runs.slice(i, last + 1)).trim()
+        math.push(...l.runs.slice(i, last + 1))
         if (s) content.push({ t: 'text', s })
         s = ''
         const ink = inkOf(n, l, i, last, lines, [...drawn.bars.values()])
@@ -508,7 +527,7 @@ export function blocksOfPage(
       !boxed ||
       letters(words) < (heading ? 3 : 12) ||
       !srcs.every(whole) ||
-      b.some((l) => lines.some((m) => levels(l, m))) ||
+      b.some((l) => lines.some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (white.length > 0 && (white.length < all.filter(inked).length || els.length > 0))
@@ -525,7 +544,7 @@ export function blocksOfPage(
     if (b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
-    out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els, of })
+    out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els, math, of })
   }
   listed(out).forEach((is, i) => {
     if (is) out[i]?.of.push('reference')

@@ -4,7 +4,11 @@
 // where the target changes or the reader closes; out of sight whatever puts it there (the reader looks at the original, a rule
 // holds it, before a page of the glance is drawn or after), it asks nothing, and it goes on as it is seen again. PDF.js, the panes, the original's source, the
 // glance's module and what it is given stood in for.
-import type { PaperDoc as Doc } from '@readarxiv/format'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { type PaperDoc as Doc, type Head, read, write } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL } from '../src/chrome/model.ts'
 import { heldOf } from '../src/chrome/status.ts'
@@ -27,6 +31,7 @@ const { seen } = vi.hoisted(() => ({
         lang(): string
         served: { faces: object }
         note?(step: string): void
+        may(n: number): boolean
       }
       disposed: number
       /** whether it goes on, by the reader's word, and how often it was told to anew */
@@ -148,9 +153,26 @@ vi.mock('../src/compose/served.ts', () => ({
   },
 }))
 vi.mock('../src/compose/typeset.ts', () => ({ warmTypeset: () => [], typesetLay: () => new Promise(() => {}) }))
+// (the stand-in's composed document has no groups: a layer is held and open, nothing of it laid)
+vi.mock('../src/compose/groups.ts', () => ({ groupsOf: () => ({ ready: Promise.resolve() }) }))
 const { openReader } = await import('../src/reader.ts')
 
-/** our server stood in for: the follow's stream, each document a frame the test writes; anything else never answered */
+/** the heads the server has, by their path: each a sample's over other parts */
+const heads = new Map<string, Uint8Array>()
+const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../e2e/fixtures/s1-columns/bundle/')
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+/** the document of a paper whose layer is in, its head's parts these (null: none for the page) */
+function readyDoc(rev: number, ...has: boolean[]) {
+  const file = new Uint8Array(readFileSync(FIXTURE + readdirSync(FIXTURE).find((f) => f.endsWith('.head'))))
+  const head = read('head', file, sha(file)) as Head
+  const bytes = write('head', { ...head, parts: has.map((x) => (x ? (head.parts.find(Boolean) ?? null) : null)) }).bytes
+  const catalog = { path: `p/2600_00001v1/x/${sha(bytes)}`, sha256: sha(bytes), bytes: bytes.length }
+  heads.set(`/api/v2/o/${catalog.path}`, bytes)
+  return paperDoc({ rev, prepare: prepareOf({ state: 'done' }), layer: layerOf({ catalog }) })
+}
+
+/** our server stood in for: the follow's stream, each document a frame the test writes, and the heads; anything else never
+ *  answered */
 function server() {
   const streams: ReadableStreamDefaultController<Uint8Array>[] = []
   return {
@@ -159,7 +181,9 @@ function server() {
         ? new Response(new ReadableStream<Uint8Array>({ start: (c) => void streams.push(c) }), {
             headers: { 'content-type': 'text/event-stream' },
           })
-        : new Promise(() => {}),
+        : heads.has(url.split('?')[0] as string)
+          ? new Response(heads.get(url.split('?')[0] as string)?.slice())
+          : new Promise(() => {}),
     tell: (d: Doc) => streams.at(-1)?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`)),
   }
 }
@@ -545,13 +569,13 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     drawn()
     await pass()
     const g = seen.glances[0]
-    const [settings, words] = [g?.settings ?? 0, g?.words.length]
+    const settings = g?.settings ?? 0
     r.do({
       do: 'set',
       prefs: { classes: { figures: true, tables: true, heads: true, references: true, names: false } },
     })
     await pass()
-    expect([(g?.settings ?? 0) > settings, g?.words.length, g?.disposed]).toEqual([true, words, 0])
+    expect([(g?.settings ?? 0) > settings, g?.on, g?.disposed]).toEqual([true, true, 0])
   })
 
   it('is taken off where another language is asked while its reader looks at the original, though the first is asked again before they come back: none of it there at the return, and none begun', async () => {
@@ -655,7 +679,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     },
   )
 
-  it('is stopped once the layer is in, and not before, nothing of it taken off; and goes on where the layer is withdrawn and the paper prepared again', async () => {
+  it('may ask of no page once a layer is named, its head not read, and not before, nothing of it taken off nor stopped (a page is laid anew by other settings yet); and of each again where the layer is withdrawn and the paper prepared again', async () => {
     const r = await opened()
     drawn()
     await pass()
@@ -673,10 +697,50 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       }),
     )
     await pass()
-    expect([g?.on, g?.disposed, r.state().view.glance]).toEqual([false, 0, true])
+    expect([g?.on, g?.deps.may(1), g?.disposed, r.state().view.glance]).toEqual([true, false, 0, true])
     told?.tell(paperDoc({ rev: 3, prepare: prepareOf({ state: 'running' }), layer: null }))
     await pass()
-    expect([r.state().layer.s, g?.on, g?.disposed]).toEqual(['preparing', true, 0])
+    expect([r.state().layer.s, g?.on, g?.deps.may(1), g?.disposed]).toEqual(['preparing', true, true, 0])
+  })
+
+  it('may ask of the pages alone that the layer in the reader’s hands has no part for, by its head once read: whatever the document says of a layer to come, and by the next head once that is read; it goes on with none left to ask of, for a change of what is translated', async () => {
+    const r = await opened()
+    drawn()
+    await pass()
+    const g = seen.glances[0]
+    const may = () => [1, 2].map((n) => g?.deps.may(n))
+    const until = async (ok: () => boolean) => {
+      // (an object is held to its digest off the main thread: bounded by real time)
+      const end = Number(process.hrtime.bigint() / 1_000_000n) + 3_000
+      while (!ok() && Number(process.hrtime.bigint() / 1_000_000n) < end) await pass()
+      expect(ok()).toBe(true)
+    }
+    expect([g?.on, may()]).toEqual([true, [true, true]])
+    const first = readyDoc(2, true, false)
+    told?.tell(first)
+    await pass()
+    // (its head not read yet or read: page 1 is to have its final page either way)
+    expect(may()[0]).toBe(false)
+    await until(() => may()[1] === true)
+    expect([may(), g?.on]).toEqual([[false, true], true])
+    await pass()
+    // (prepared anew in the background, the document naming no layer meanwhile: the one held says it still)
+    const running = prepareOf({ state: 'running', stage: 'compiling', attempt: 2 })
+    told?.tell(paperDoc({ rev: 3, prepare: running }))
+    await pass()
+    expect([r.state().layer.s, may(), g?.on]).toEqual(['ready', [false, true], true])
+    // (the next one has both)
+    told?.tell(readyDoc(4, true, true))
+    await until(() => may()[1] === false)
+    await pass()
+    expect([may(), g?.on]).toEqual([[false, false], true])
+    told?.tell(readyDoc(5, false, true))
+    await until(() => may()[0] === true)
+    await pass()
+    expect([may(), g?.on]).toEqual([[true, false], true])
+    r.do({ do: 'set', prefs: { display: 'original' } })
+    await pass()
+    expect([may(), g?.on]).toEqual([[false, false], false])
   })
 
   it('is stopped while the document is in the background and goes on once it is back; one whose first page is drawn there is begun as it comes to the foreground', async () => {

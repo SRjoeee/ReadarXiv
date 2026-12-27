@@ -7,9 +7,9 @@
 // is drawn it checks itself (standing): a block whose lines would fall on another block's, or on a line that stays the
 // original's, stays the original's.
 //
-// The glance goes on or is stopped, and nothing else. It goes on while three things hold at once: the document is in the
-// foreground, the right pane shows the translation, and no layer is in (reader.ts `glanceMay` joins them, the one word this
-// module is told: `run`). Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
+// The glance goes on or is stopped, and nothing else. It goes on while the document is in the foreground and the right pane
+// shows the translation (reader.ts `glanceMay`, the one word this module is told: `run`), and asks only of a page with no
+// final page to come (`may`). What was drawn is no matter of either: it stands until its final page does. Stopped, no page is begun, asked or asked again, none is told as read and no timer waits; an ask on
 // its way ends by itself, its answer kept (it is charged already), and what is drawn stands. Going on again, it starts from
 // the page the reader is at then: that page at once, any other in view once it has stayed there its time anew. It ends with
 // another target, or with the reader (`dispose`).
@@ -26,8 +26,7 @@
 //
 // A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
 // the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way, fading, to its final
-// page in place under it or to arXiv's page where the layer leaves the page as it is, and comes back whole where that page
-// is taken back. This module reads and lays each page once an opening of the original (a page of the original opened again
+// page in place under it alone, and comes back whole where that page is taken back. This module reads and lays each page once an opening of the original (a page of the original opened again
 // is read again from that opening's own text), and draws it when the stack asks. A failure of any of it leaves arXiv's page,
 // told nothing.
 //
@@ -35,7 +34,9 @@
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
-// A page of an opening is in one state (`At`): not begun (no entry), worked on by one task, laid, or with nothing to draw.
+// A page laid of the rows held, while it was not to be asked (its final page to come, its settings changed), says whether it
+// lacked an answer (`lacks`; none is one). It is laid again once it may be asked, though another page's ask has brought the
+// answer since; what is drawn of it stands until then.
 // Whose a page is is said by the document of its opening, the glance itself (one target's), its number and its task: a task
 // writes the page only while the page is still its own, and a page laid is named to the stack whatever else is so.
 //
@@ -76,13 +77,23 @@
 import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
-import { type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
-import { svgOf } from '../compose/paint.ts'
+import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
+import {
+  cropGrid,
+  cropsFor,
+  cropsOf,
+  detailCropsFor,
+  dropAll,
+  dropCanvas,
+  holeOf,
+  roundOf,
+  svgOf,
+} from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
-import { BARE_SCALE, type Box, bareOf, onto } from './glyphs.ts'
+import { BARE_SCALE, type Box, bareOf, onto, redrawn } from './glyphs.ts'
 import { between, type Block, blocksOfPage, type L, legible, partOf, widened } from './read.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
@@ -123,6 +134,8 @@ export interface GlanceDeps {
   lang(): string
   /** the reader's settings of what is shown translated */
   classes(): Parameters<typeof kindShown>[1]
+  /** whether page n may be asked of the host: no final page of it is to come, as the reader knows */
+  may(n: number): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -138,8 +151,8 @@ export interface GlanceDeps {
 type Layer = { members: Laid[]; covers: Box[] }
 /** a page's glance: its page laid, of the blocks its self-check lets stand: those that can be read on white (`now`), and the
  *  others, which wait for their ground (`late`); the original, and the steps of its text (`gone`), which that ground is
- *  painted without; whether it has been drawn (`drawn`), and its reader has had a translation of it before them (`told`); `again`:
- *  in the place of the page's glance by other settings. It is kept for the visit, and so holds no node and no canvas: those are a
+ *  painted without; the settings it was read by (`by`); whether it has been drawn (`drawn`), and its reader has had a translation of
+ *  it before them (`told`); `again`: in the place of another glance of the page. It is kept for the visit, and so holds no node and no canvas: those are a
  *  drawing's own, its slot's while it stands there and nobody's after */
 type Laid1 = {
   page: Page
@@ -147,15 +160,17 @@ type Laid1 = {
   late: Layer
   original: PDFPageProxy
   gone: ReadonlySet<number>
+  by: ReturnType<GlanceDeps['classes']>
   drawn?: boolean
   told?: boolean
   again?: boolean
 }
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
-/** a page of an opening: worked on by `task` (read, asked, laid), laid, or read with nothing of it to draw (no block, no lay,
- *  refused for good). No entry: not begun, or let go to be begun again */
-type At = { task: Task } | { laid: Laid1 } | { none: true }
+/** a page of an opening: the work on it now (`task`: read, asked, laid), what is laid of it, and whether the host had no answer
+ *  yet for a unit of it as that was (`lacks`; none told: let go before). One laid of the rows held while it was not to be asked
+ *  is laid again when it may be, its glance standing meanwhile, whichever page's ask brings what it lacked */
+type At = { task?: Task; lacks?: boolean; laid?: Laid1 }
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
@@ -174,9 +189,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
    *  (the tab's file and our copy, after a mismatch) */
   let pages = new Map<number, At>()
   let of: PDFDocumentProxy | null = null
-  /** the settings the pages are read by; what was laid by those before, each shown until its page's own is laid */
+  /** the settings the pages are read by; what was laid by those before stands where it stands until its page's own is laid, and
+   *  is never drawn again: that is laid of what the host has answered, for a page not to be asked too */
   let by = d.classes()
-  const before = new Map<number, Laid1>()
+  const stale = (n: number) => (pages.get(n)?.laid ?? { by }).by !== by
   /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
    *  (format's unitId), so a block read again from another opening is asked again only where its words are others */
   const rows = new Map<string, Row | null>()
@@ -197,9 +213,15 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const clock = ownedClock()
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
   /** whether page n may be begun now, or asked at its turn */
-  const ready = (n: number) => running && notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now()
-  /** whether work of the opening of `doc` goes on */
-  const live = (doc: PDFDocumentProxy) => running && d.doc() === doc
+  const ready = (n: number) =>
+    running && (d.may(n) ? notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now() : stale(n))
+  /** whether page n is to be begun, or begun again: ready, with nobody at it, and not laid of all its answers */
+  const due = (n: number) => {
+    const at = pages.get(n)
+    return ready(n) && !at?.task && at?.lacks !== false
+  }
+  /** whether work of page n of the opening of `doc` goes on */
+  const live = (n: number, doc: PDFDocumentProxy) => running && (d.may(n) || stale(n)) && d.doc() === doc
   /** page n's turn given up, its task ended */
   const letGo = (n: number, task: Task, why: string) => {
     note(n, `ask.${why}`)
@@ -218,15 +240,15 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const step = () => {
     clock.clear(alarm)
     const now = clock.now()
-    const why = !running ? 'paused' : notBefore > now ? 'stopped' : 'away'
-    for (const [n, at] of pages) if ('task' in at && at.task.turn && !ready(n)) letGo(n, at.task, why)
+    const why = (n: number) => (!running || !d.may(n) ? 'paused' : notBefore > now ? 'stopped' : 'away')
+    for (const [n, { task }] of pages) if (task?.turn && !ready(n)) letGo(n, task, why(n))
     if (!running) return
     // (its cover judged again, which begins it: a page drawn before it was ready has no drawing to be begun at)
-    for (const n of [...stay.keys()]) if (ready(n) && !pages.has(n)) d.stack.covers(n)
+    for (const n of [...stay.keys()]) if (due(n)) d.stack.covers(n)
     const main = d.stack.main()
     const early = (n: number) => (notYet.get(n) ?? 0) > now
     const [next] = [...pages]
-      .flatMap(([n, at]) => ('task' in at && at.task.turn ? [{ n, task: at.task }] : []))
+      .flatMap(([n, { task }]) => (task?.turn ? [{ n, task }] : []))
       .filter(({ n }) => !early(n) && !(early(main) && notYet.has(n)) && d.stack.stands(n))
       .sort((a, b) => Number(b.n === main) - Number(a.n === main) || a.n - b.n)
     if (next && !asking) {
@@ -234,9 +256,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       next.task.turn?.go(asking)
       next.task.turn = undefined
     }
-    const at = pages.get(main)
+    const laid = pages.get(main)?.laid
     const doc = of
-    const laid = at && 'laid' in at ? at.laid : null
     // (a translation is before its reader once a line of it hangs on the page: something in the drawing its slot has)
     if (laid && !laid.told && d.stack.page(main)?.querySelector('[data-axt-glance] > *') && d.doc() === doc) {
       laid.told = true
@@ -279,10 +300,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   /** the host's rows with page n's units in: those it has not answered asked of it at the page's turn, and again while it is
    *  refused for a while, none where the host has answered all of it already. Throws LET_GO where the page is let go: unasked at
    *  its turn, or its opening gone */
-  async function rowsOf(units: readonly Unit[], n: number, task: Task, doc: PDFDocumentProxy): Promise<typeof rows> {
+  async function rowsOf(units: readonly Unit[], n: number, at: At, doc: PDFDocumentProxy): Promise<typeof rows> {
     const todo = () => units.filter((u) => !rows.has(u.id))
     if (!todo().length) note(n, 'ask.held')
-    while (todo().length) {
+    while (todo().length && d.may(n)) {
       // (read late, its opening gone: it takes no turn)
       if (d.doc() !== doc) {
         note(n, 'ask.gone')
@@ -290,13 +311,13 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       }
       if (asking) note(n, 'wait')
       const late = await new Promise<AbortController>((go, drop) => {
-        task.turn = { go, drop }
+        at.task = { turn: { go, drop } }
         step()
       })
       try {
         // (read at its turn: what it lacked as it began to wait may have been answered for another page since)
         const asked = todo()
-        if (!asked.length) {
+        if (!asked.length || !d.may(n)) {
           note(n, 'ask.held')
           break
         }
@@ -315,7 +336,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
           note(n, `ans${i}.ok${asked.filter((u) => rows.get(u.id)?.ok).length}of${asked.length}`)
         } catch (e) {
           const then = refused(e, n, i, late.signal.aborted, doc)
-          if (then !== LET_GO || !ready(n) || !live(doc)) throw then
+          if (then !== LET_GO || !ready(n) || !live(n, doc)) throw then
         } finally {
           clock.clear(timer)
         }
@@ -324,37 +345,42 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         step()
       }
     }
+    at.lacks = todo().length > 0
     return rows
   }
   /** page n of the opening of `doc` begun: read, asked and laid by a task of its own, which writes the page only while the
-   *  page is still its own */
+   *  page is still its own. What is laid of it already stands meanwhile, and after where no other comes of it */
   function begin(n: number, doc: PDFDocumentProxy) {
     const mine = pages
-    const at: At = { task: {} }
+    const at: At = { task: {}, lacks: false, laid: mine.get(n)?.laid }
     mine.set(n, at)
-    const write = (x: At | null, read = false) => {
-      if (mine.get(n) !== at) return
-      // (the one before it off, and its own put in its place below: one task, nothing of the original seen between)
-      const again = read && before.delete(n)
-      if (again) d.stack.covers(n)
-      if (x) mine.set(n, x)
-      else mine.delete(n)
-      // (a page with nothing to draw has no word for the stack)
-      if (!x || !('laid' in x)) return
-      x.laid.again = again
-      d.stack.covers(n)
-    }
     void layPage(
       d,
       doc,
       n,
-      (units) => rowsOf(units, n, at.task, doc),
-      () => live(doc),
+      (units) => rowsOf(units, n, at, doc),
+      () => live(n, doc),
       (x) => note(n, x),
-    ).then(
-      (l) => write(l ? { laid: l } : { none: true }, true),
-      (e) => write(e === LET_GO ? null : { none: true }),
     )
+      .then((l) => {
+        if (mine.get(n) !== at || !(l || stale(n))) return
+        // (the one before it off, and its own put in its place: one task, nothing of the original seen between)
+        const again = !!at.laid
+        at.laid = undefined
+        if (again) d.stack.covers(n)
+        if (!l) return
+        at.laid = { ...l, by, again }
+        d.stack.covers(n)
+      })
+      // (let go: to be read again; failed, or refused for good: nothing more is asked of it)
+      .catch((e) => {
+        at.lacks = e === LET_GO ? undefined : false
+      })
+      .finally(() => {
+        at.task = undefined
+        // (what it was laid without may be asked by now)
+        if (at.lacks && due(n)) d.stack.covers(n)
+      })
   }
   /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked for its cover
    *  again when it is, and for nothing else: `covers`, never `refresh`), then drawn at each asking, over the pixels the
@@ -365,14 +391,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       // (another opening, or none: the pages of the one before are no page of this one; what was still asked for them
       // writes no page, tells nothing, and takes no turn of its own: those that waited are let go, and what refused one
       // of them for a while was said of that ask, no word of this opening's page)
-      for (const [m, at] of pages) if ('task' in at && at.task.turn) letGo(m, at.task, 'gone')
+      for (const [m, { task }] of pages) if (task?.turn) letGo(m, task, 'gone')
       pages = new Map()
-      before.clear()
       of = doc
       notYet.clear()
     }
-    const at = pages.get(n)
-    if (!at && drawn && ready(n)) {
+    if (drawn && due(n)) {
       // (a page drawn, ready and not begun says why: no original)
       if (!doc) note(n, 'skip.nodoc')
       else {
@@ -380,9 +404,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         begin(n, doc)
       }
     }
-    const l = at && 'laid' in at ? at.laid : before.get(n)
+    const l = pages.get(n)?.laid
     if (!l) return null
     return (canvas, vp, signal) => {
+      if (l.by !== by) return null
       if (vp.rotation % 360 || !canvas.width) {
         note(n, 'draw.turned')
         return null
@@ -415,10 +440,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const setClasses = () => {
     if (sameClasses(by, d.classes())) return
     by = d.classes()
-    for (const [n, at] of pages)
-      if ('laid' in at) before.set(n, at.laid)
-      else if ('task' in at && at.task.turn) letGo(n, at.task, 'classes')
-    pages.clear()
+    for (const [n, { task, laid }] of pages) {
+      if (task?.turn) letGo(n, task, 'classes')
+      pages.set(n, { laid })
+    }
     step()
   }
   const run = (on: boolean) => {
@@ -457,7 +482,7 @@ async function layPage(
   rowsOf: (units: readonly Unit[]) => Promise<ReadonlyMap<string, Row | null>>,
   live: () => boolean,
   note: (step: string) => void,
-): Promise<Laid1 | null> {
+): Promise<Omit<Laid1, 'by'> | null> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
   const { blocks: all, lines, gone, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
@@ -511,27 +536,43 @@ async function layPage(
   if (!members.length) return null
   const blockOf = (m: Laid) => blocks[m.ord] as Block
   const stay = inkBeside(lines, members.map(blockOf))
+  // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
+  const math = new Set(blocks.flatMap((b) => b.math))
+  const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
   const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
   const now: Laid[] = []
   const late: Laid[] = []
   for (const m of members) (legible(part.flows[m.ord]?.[0]?.style.fill) ? now : late).push(m)
-  return { page: { ...page, members }, now: layer(now), late: layer(late), original, gone }
+  return {
+    page: { ...page, members, inks: words.map((r): Ink => [n, ...r.ink, 0]) },
+    now: layer(now),
+    late: layer(late),
+    original,
+    gone,
+  }
 }
 
 /** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
  *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
  *  stands on, but one in a colour white does not show, whose original stands until then. Where that could not be painted, the
  *  covers stay white and those originals stay. That page is this drawing's own, given up with it (`signal`). `hung` hears of
- *  each layer put on the page, at once or later: a page all of whose translations wait has none before it, and says so */
+ *  each layer put on the page, at once or later: a page all of whose translations wait has none before it, and says so.
+ *
+ *  Its formulas are arXiv's page's own pixels, cut by the final page's hand (paint.ts): from the canvas its slot shows, again as
+ *  that is drawn at another scale, and where PDF.js's cap leaves it coarser than the screen, those in view and a quarter of it
+ *  round them from the page drawn anew there at the screen's own, in the scheduler's turn */
 function draw(
   l: Laid1,
   canvas: HTMLCanvasElement,
   vp: PageViewport,
   d: GlanceDeps,
   note: (step: string) => void,
-  signal: AbortSignal,
+  over: AbortSignal,
   hung: () => void,
 ): HTMLElement {
+  // (given up by the stack, or by itself where its formulas cannot be had)
+  const given = new AbortController()
+  const signal = AbortSignal.any([over, given.signal])
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -539,22 +580,110 @@ function draw(
   const [x0, y0, x1, y1] = vp.viewBox as Box
   el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${x1 - x0}px)`)
   el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${y1 - y0}px)`)
+  // (its box the frame too, not the page's, floored: the formulas drawn anew lie in it by shares of the frame)
+  el.style.width = 'var(--axt-frame-w)'
+  el.style.height = 'var(--axt-frame-h)'
   const layersOf = ({ members, covers }: Layer) =>
-    members.length
-      ? [
-          [
-            underOf(covers, vp),
-            svgOf({ ...l.page, members }, vp, d.served.faces, d.lang()),
-            cropsOf(l.page.page, members, canvas, vp),
-          ] as const,
-        ]
-      : []
+    members.length ? [[underOf(covers, vp), svgOf({ ...l.page, members }, vp, d.served.faces, d.lang())] as const] : []
   const now = layersOf(l.now)
   const late = layersOf(l.late)
+  const pageOf = async () => ({ render: (how) => redrawn(l.original, how) }) as PDFPageProxy
+  /** what its formulas are to be cut for, as last told: the blocks that are hung, the canvas the slot shows and its place there,
+   *  and the part of it in view */
+  let want = { page: { ...l.page, members: l.now.members }, from: canvas, vp, seen: null as Box | null }
+  /** what they are cut for: the whole page's (`base`) from that canvas, and those of a part of it drawn anew over them (`at`,
+   *  device pixels at `scale`) */
+  let had: typeof want | null = null
+  let base: HTMLCanvasElement | null = null
+  let fine: { scale: number; at: Box; el: HTMLCanvasElement } | null = null
+  let busy = false
+  /** the part to be drawn anew now: none where the slot's canvas is as sharp as the screen, or `has` holds all that is in view */
+  const lacks = (has: typeof fine) => {
+    const { from, vp, seen } = want
+    const dpr = devicePixelRatio
+    if (!base || !seen || from.width > 0.99 * vp.width * dpr) return null
+    const [x0, y0, x1, y1] = seen.map((v) => Math.round(v * dpr)) as Box
+    const scale = vp.scale * dpr
+    if (has?.scale === scale && has.at[0] <= x0 && has.at[1] <= y0 && has.at[2] >= x1 && has.at[3] >= y1) return null
+    const more = Math.round((y1 - y0) / 4)
+    const at: Box = [x0, Math.max(0, y0 - more), x1, Math.min(Math.round(vp.height * dpr), y1 + more)]
+    const px = [at[2] - at[0], at[3] - at[1]] as const
+    return { scale, at, area: { left: at[0] / dpr, top: at[1] / dpr, width: px[0] / dpr, height: px[1] / dpr, px } }
+  }
+  /** the one place they are cut: what is to be against what stands, before a cut and after it. One that comes late is let go, and
+   *  the next is by the latest told. None once the canvas they are cut from is let go (the final page in its place, the cover on
+   *  its way out): they stand as they are */
+  const fit = async (): Promise<void> => {
+    const { page, from, vp } = want
+    if (signal.aborted || !from.width) return
+    if (had?.page !== page || had.from !== from) {
+      const mine = want
+      had = mine
+      const round = roundOf(from.closest<HTMLElement>('.page'))
+      const [w, h] = cropGrid(vp, { sx: 1, sy: 1 }, round).css
+      const scale = { sx: from.width / w, sy: from.height / h }
+      const next = await cropsFor(page, pageOf, vp, null, scale, signal, round, from).catch((e) => {
+        // (what stands is of those before: cut anew as they are next told)
+        if (had === mine) had = null
+        throw e
+      })
+      if (signal.aborted || had !== mine) return next ? dropCanvas(next) : undefined
+      for (const was of [base, fine?.el]) if (was) dropCanvas(was)
+      ;[base, fine] = [next, null]
+      if (next) el.append(next)
+    }
+    if (busy || !lacks(fine)) return
+    busy = true
+    let asked = want
+    const draw = async () => {
+      asked = want
+      const [to, of, { page, vp }] = [lacks(fine), base, asked]
+      const el = to && (await detailCropsFor(page, pageOf, vp, null, to.area, signal))
+      return el && of && { ...to, el, of, hole: holeOf(to.area, vp) }
+    }
+    const next = await d.stack.turn(page.page, d.stack.showing(page.page) ?? '', signal, draw).catch(() => null)
+    busy = false
+    // (none drawn: asked for again where another part is to be meanwhile, else as the page is next looked at)
+    if (!next) return want === asked ? undefined : fit()
+    if (signal.aborted || !want.from.width || next.of !== base || lacks(next)) {
+      dropCanvas(next.el)
+      return fit()
+    }
+    next.of.style.clipPath = next.hole
+    if (fine) dropCanvas(fine.el)
+    fine = next
+    el.append(next.el)
+  }
+  // (in the task it is drawn in; a page that cannot have its formulas stays arXiv's)
+  const told = (now: Partial<typeof want>) => {
+    want = { ...want, ...now }
+    fit().catch(() => {
+      note('draw.failed')
+      if (had || base) return
+      el.remove()
+      given.abort()
+    })
+  }
+  const off = d.stack.on('area', ({ n, seen: [x0, y0, x1, y1], pixels }) => {
+    const vp = d.stack.viewport(n)
+    if (n !== l.page.page || !pixels || !vp) return
+    // (what is on the page of it: no drawing reaches past the page's edge to hold more)
+    told({
+      from: pixels,
+      vp,
+      seen: [Math.max(0, x0), Math.max(0, y0), Math.min(vp.width, x1), Math.min(vp.height, y1)],
+    })
+  })
+  signal.addEventListener('abort', off)
+  signal.addEventListener('abort', () => {
+    dropAll(el)
+    for (const [under] of late) dropCanvas(under)
+  })
+  told({})
   // (the covers of all under every translation)
-  const hang = ([under, ...over]: (typeof now)[number]) => {
+  const hang = ([under, over]: (typeof now)[number]) => {
     el.prepend(under)
-    el.append(...over)
+    el.append(over)
     note(`shown.b${l.page.members.length}`)
     hung()
   }
@@ -564,14 +693,17 @@ function draw(
   const first = !l.drawn && !l.again
   const fade = (x: Element) => first && x.animate(...FADE)
   fade(el)
-  void bareOf(l.original, l.gone, signal, (page) => {
+  void bareOf(l.original, l.gone, signal, (bare) => {
+    // (on its way out over the final page: it goes as it stands, its formulas too)
+    if (!want.from.width) return
     for (const [under] of [...now, ...late]) {
       // (in the covers' own pixels: where the page is white under its text, none of them changes)
       const ctx = under.getContext('2d') as CanvasRenderingContext2D
       ctx.globalCompositeOperation = 'source-atop'
-      ctx.drawImage(page, 0, 0)
+      ctx.drawImage(bare, 0, 0)
     }
     late.forEach(hang)
+    if (cropsOf({ ...l.page, members: l.late.members }, { x: 1, y: 1 }).length) told({ page: l.page })
     late.flat().forEach(fade)
   }).then(
     () => note('ground'),
@@ -612,33 +744,6 @@ const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
 function inkBeside(lines: L[], own: Block[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
   return lines.filter((l) => !gone.has(l)).flatMap((l) => l.runs.filter((r) => r.at.length).map((r) => r.ink))
-}
-
-/** each element's crop cut from the slot's canvas (the original, as drawn) to where its item stands, on a canvas of the same
- *  pixels: the final page's crops' class, so the sheet's (styles.ts `axt-crops`: over the page darkening it, and on dimmed
- *  pages inverted with the page and lightening it; a blend of its own here left a dimmed page's formulas unseen) */
-function cropsOf(n: number, members: Laid[], src: HTMLCanvasElement, vp: PageViewport): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = src.width
-  c.height = src.height
-  c.className = 'axt-crops'
-  const ctx = c.getContext('2d') as CanvasRenderingContext2D
-  const k = src.width / vp.width
-  const P = (x: number, y: number) => vp.convertToViewportPoint(x, y).map((v) => v * k) as [number, number]
-  for (const m of members)
-    for (const [y, , , items] of m.lines)
-      for (const it of items) {
-        if (!('src' in it) || it.src[0] !== n) continue
-        const [, a, b, cc, dd, base] = it.src
-        const [sx, sy] = P(a, dd),
-          [ex, ey] = P(cc, b),
-          [tx, ty] = P(it.x, y + (dd - base) * it.k)
-        if (ex <= sx || ey <= sy) continue
-        // (each crop brings the white round its ink: of two that meet, where lines are set close, the ink of both stays)
-        ctx.globalCompositeOperation = 'darken'
-        ctx.drawImage(src, sx, sy, ex - sx, ey - sy, tx, ty, (ex - sx) * it.k, (ey - sy) * it.k)
-      }
-  return c
 }
 
 const meet = (a: Box, b: Box) =>
