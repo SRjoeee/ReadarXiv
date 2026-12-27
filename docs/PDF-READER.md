@@ -2602,10 +2602,11 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
   window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and
   as muted until the next one is in place (the highlight and the sync's anchors leave it). What a picture stands on beside its
-  canvas, the served faces of its text, their sheet, the highlight's layer and the selection's paint, lives with the layer's
-  code, which is taken with the first layer ready and let go as the visit ends, never with a layer (`session/machine.ts`
-  `code`; let go with a layer refused, 14 % of a page's pixels changed as its text fell to the system's faces, and a selection
-  lost its paint). A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
+  canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
+  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
+  their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
+  closes (`reader.ts` `servedOf`). Let go with a layer refused, 14 % of a page's pixels changed as its text fell to the
+  system's faces, and a selection lost its paint. A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
   is drawn, was built beside it: twice the code, and a third document's worker meanwhile (56 MB more on 2509.01799v2, 45 MB of
   PDF), against the canvases of the pages near the view (9 MB there).
 - **No flash coming back** (the owner's goal of 2026-10-24: a page already seen never shows the original, or an empty place,

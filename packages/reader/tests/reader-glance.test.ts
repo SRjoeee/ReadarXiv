@@ -37,6 +37,8 @@ const { seen } = vi.hoisted(() => ({
       settings: number
     }[],
     on: [] as [string, (e: object) => void][],
+    /** the served faces made, each by how often it was let go */
+    faces: [] as number[],
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
     order: [] as string[],
   },
@@ -134,7 +136,16 @@ vi.mock('../src/glance/glance.ts', () => ({
     }
   },
 }))
-vi.mock('../src/compose/served.ts', () => ({ createServed: () => ({ faces: { dispose: () => {} } }) }))
+vi.mock('../src/compose/served.ts', () => ({
+  createServed: () => {
+    seen.faces.push(0)
+    const n = seen.faces.length - 1
+    const dispose = () => {
+      seen.faces[n] = (seen.faces[n] ?? 0) + 1
+    }
+    return { faces: { dispose } }
+  },
+}))
 vi.mock('../src/compose/typeset.ts', () => ({ warmTypeset: () => [], typesetLay: () => new Promise(() => {}) }))
 const { openReader } = await import('../src/reader.ts')
 
@@ -165,7 +176,7 @@ async function pass(ms = 0) {
   }
 }
 beforeEach(() => {
-  seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = 0
+  seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
@@ -179,8 +190,13 @@ afterEach(async () => {
 /** what the host's glance was asked, each ask as it came */
 const asks: [units: readonly object[], o: object][] = []
 /** a reader of the paper being prepared (or of the document given) on `root`, its original open; `glance` whether its host
- *  gives one */
-async function opened(glance = true, doc: Doc = COLD, root = document.createElement('div')) {
+ *  gives one; `engine` the host's typesetter (null: the reader's own, its code with the served faces) */
+async function opened(
+  glance = true,
+  doc: Doc = COLD,
+  root = document.createElement('div'),
+  engine: object | null = {},
+) {
   const s = server()
   told = s
   document.body.append(root)
@@ -206,7 +222,7 @@ async function opened(glance = true, doc: Doc = COLD, root = document.createElem
     },
     paper: '2600.00001v1',
     visit: { display: 'bilingual' },
-    engine: {},
+    ...(engine ? { engine } : {}),
   })
   reader = r
   await pass()
@@ -754,5 +770,84 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     reader = null
     await pass()
     expect(seen.glances[0]?.disposed).toBe(1)
+  })
+})
+
+describe('the served faces, the visit’s own: made by the first that asks, the glance or the layer’s code, let go once as the reader closes', () => {
+  const READY = (rev: number) =>
+    paperDoc({
+      rev,
+      prepare: prepareOf({ state: 'done' }),
+      layer: layerOf({ catalog: { path: 'c', sha256: 'a'.repeat(64), bytes: 1 } }),
+    })
+  const HIGHLIGHT = '../src/compose/highlight.ts'
+  const begun = async (doc: Doc = COLD) => {
+    const r = await opened(true, doc, undefined, null)
+    drawn()
+    await pass()
+    return r
+  }
+  const shut = async (r: Reader) => {
+    r.close()
+    r.close()
+    reader = null
+    await pass()
+  }
+
+  it('the glance alone, no code ever asked', async () => {
+    const r = await begun()
+    expect(['at.codeAsked' in r.probe(), seen.glances.length, seen.faces]).toEqual([false, 1, [0]])
+    await shut(r)
+    expect(seen.faces).toEqual([1])
+  })
+
+  it('the glance, then the layer’s code, which cannot be loaded: the glance reads on in its faces', async () => {
+    vi.doMock(HIGHLIGHT, () => {
+      throw new Error('the network')
+    })
+    try {
+      const r = await begun()
+      told?.tell(READY(2))
+      await pass()
+      expect(['at.codeAsked' in r.probe(), 'at.code' in r.probe(), r.state().layer]).toMatchObject([
+        true,
+        false,
+        { s: 'refused', why: 'broken' },
+      ])
+      expect([seen.glances[0]?.disposed, seen.faces]).toEqual([0, [0]])
+      await shut(r)
+      expect(seen.faces).toEqual([1])
+    } finally {
+      vi.doUnmock(HIGHLIGHT)
+    }
+  })
+
+  it('the glance, then the layer’s code; and the code first, the glance after it, the paper prepared anew: one set of faces', async () => {
+    const r = await begun()
+    told?.tell(READY(2))
+    await pass()
+    expect(['at.code' in r.probe(), seen.faces]).toEqual([true, [0]])
+    await shut(r)
+    expect(seen.faces).toEqual([1])
+    seen.glances.length = seen.on.length = seen.faces.length = 0
+    const back = await begun(READY(1))
+    expect(['at.code' in back.probe(), seen.glances.length, seen.faces]).toEqual([true, 0, [0]])
+    told?.tell({ ...COLD, rev: 2 })
+    await pass()
+    expect([seen.glances.length, seen.faces]).toEqual([1, [0]])
+    await shut(back)
+    expect(seen.faces).toEqual([1])
+  })
+
+  it('another language asked: the glance taken off, the faces kept for what comes after it', async () => {
+    const r = await begun()
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    await pass()
+    expect([seen.glances[0]?.disposed, seen.faces]).toEqual([1, [0]])
+    told?.tell(READY(2))
+    await pass()
+    expect(['at.code' in r.probe(), seen.faces]).toEqual([true, [0]])
+    await shut(r)
+    expect(seen.faces).toEqual([1])
   })
 })
