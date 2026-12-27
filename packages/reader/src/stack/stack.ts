@@ -973,7 +973,7 @@ export function createStack(o: StackOptions): Stack {
   /** slot s's cover as what the slot shows and its owner's word make it: the one place a cover comes, stands and goes
    *  (Stack.coverOf) */
   function cover(s: Slot) {
-    areaSoon()
+    if (GLANCE) areaSoon()
     const d = s.shown
     const c = d?.content
     if (c && isView(c) && !c.own && s.inView) s.final = true
