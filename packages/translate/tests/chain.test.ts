@@ -1324,9 +1324,8 @@ describe('the contract: a host withdrawing its calls one after another starts no
 })
 
 describe('the chain: a word tied to a reference that abbreviates its item’s name goes to every translator as the name', () => {
-  const tie: Piece = { t: 'el', id: '1', kind: 'space' }
   const fig: Piece = { t: 'el', id: '2', kind: 'ref', name: 'Figure' }
-  const u = unit('f', [t('As shown in Fig.'), tie, fig, t(', it holds. Then it ends.')], true)
+  const u = unit('f', [t('As shown in Fig. '), fig, t(', it holds. Then it ends.')], true)
   it('sends the full name on each translator’s wire, the store key its wire’s, and gives the sentences back in the unit’s projection', async () => {
     const sentences = (out: OutPiece[]) => {
       const s = projectionOf(out)
@@ -1336,7 +1335,7 @@ describe('the chain: a word tied to a reference that abbreviates its item’s na
     const rs = await all(chainOf({ clock: fakeClock() }).translate([u], 'ja', { translators: [a] }))
     expect(a.calls.flat().join('')).toContain('As shown in Figure')
     expect(a.calls.flat().join('')).not.toContain('Fig.')
-    const own = 'As shown in Fig.\uFFFC\uFFFC, it holds. Then it ends.'
+    const own = 'As shown in Fig. \uFFFC, it holds. Then it ends.'
     expect(rs[0]).toMatchObject({ id: 'f', ok: true, sentences: { src: [own.indexOf('Then')] } })
     // (the unit given is the unit kept: its text is the original's)
     expect(JSON.stringify(u.content)).toContain('As shown in Fig.')

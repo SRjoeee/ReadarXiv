@@ -175,7 +175,7 @@ describe("a model's checks are the host's, beside the policy (passing)", () => {
     const r = parsePolicy(p)
     if (!r.ok) throw new Error(r.issues.map(issueLineOf).join('; '))
     // the literal adapters/llm.test.ts holds for the same entry
-    expect(llmIdentityOf(r.policy.models[0] as ModelEntry)).toBe('llm:c6c40ee7a1fb4887')
+    expect(llmIdentityOf(r.policy.models[0] as ModelEntry)).toBe('llm:49860dbe5ca5c57b')
   })
 })
 

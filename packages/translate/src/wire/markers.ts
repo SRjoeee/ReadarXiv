@@ -22,7 +22,7 @@
 // - a marker touching a word is read as part of it, and one right after a full stop leaves the last word untranslated: a
 //   space of ours around it, taken back on reading wherever the reply kept it on that side of the marker: the space is the
 //   wire's, not the page's (DESIGN §6.2, as the HTML page's rehydrate takes it), and the source set the element glued there,
-//   a mark, a script or an accent to its word, a tie to its neighbours, not only a stop or a digit (2610.20967v1's names
+//   a mark, a script or an accent to its word, not only a stop or a digit (2610.20967v1's names
 //   read back a space TeX never set before each name's marks, 4.3 pt where TeX's is 1.35). Not around an element
 //   inside a word (a letter right before it and right after it, an element that reads as part of a word: `inWord`): there
 //   the word is one token of the source, and spaced it went out as two words (2608.25210v2's `str\_s`: `str @a# s` came

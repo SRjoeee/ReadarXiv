@@ -40,8 +40,6 @@ export type Res = {
   breaks?: readonly (readonly [number, number])[]
   /** a mark's crop (lay/read.ts readingsOf's `mark`): glued to what precedes it, as TeX sets a mark, no glue between */
   mark?: true
-  /** a tie's space (ElementReading.tie): no line breaks at it (breaker/tokens.ts, break.ts) */
-  tie?: true
   proof?: true
   empty?: true
   inPlace?: true
@@ -64,8 +62,6 @@ export type ElementReading = {
   fixed: Res | null
   /** a space TeX set ink for */
   inked: boolean
-  /** a tie (El.tie, the source's `~`): TeX's \penalty10000 and interword glue, a space no line breaks at */
-  tie?: true
   /** a symbol's drawing, and whether the page shows its mark just before the unit's first line */
   symbol: { leads: boolean; res: Res } | null
   /** a footnote's mark, drawn raised whatever its rendering */
@@ -159,8 +155,7 @@ export function elements(i: ElementsInput): Elements {
     const e = el(k)
     if (e.fixed) out.set(k, { ...e.fixed })
     else if (e.cls === 'zero') out.set(k, { mode: 'none', text: '' })
-    else if (e.cls === 'space' && !e.inked)
-      out.set(k, { mode: 'none', text: ' ', ...(e.tie ? { tie: true as const } : {}) })
+    else if (e.cls === 'space' && !e.inked) out.set(k, { mode: 'none', text: ' ' })
     else if (e.cls === 'symbol') {
       // U.leadMark: the row's first placeholder, nothing visible before it, whose mark the page shows before line 1
       const first =

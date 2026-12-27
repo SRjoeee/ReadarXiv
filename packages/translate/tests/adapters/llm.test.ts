@@ -209,7 +209,7 @@ describe('llm: identity', () => {
   it("its producer's identity is 12 hex, not the free chain's", async () => {
     const p = await producerIdentityOf([make(scriptedFetch(echo).fetch)])
     expect(p).toMatch(/^[0-9a-f]{12}$/)
-    expect(p).not.toBe('064ad25e3aad')
+    expect(p).not.toBe('b8e8b854b022')
   })
   it('limits as the lead ruled; the host may set inFlight and callMs', () => {
     expect(LLM_LIMITS).toEqual({ chars: 3_000, units: 40, inFlight: 3, callMs: 60_000, reask: 1 })
@@ -227,9 +227,9 @@ describe('llm: identity', () => {
     expect(tr.context).toBe(true)
     expect(tr.wire).toBe('tags')
   })
-  it('the identity of the staging entry, moved by a person’s name kept as written (was llm:6faa3a4d275a0960, its producer 6d7cfab841d4; before the lines by kind llm:6fa7b06ca5ba979f, c0d3426399c1; before the request stated each unit’s kind llm:b759c91127a4414c, 42b880cf97d0)', async () => {
-    expect(llmIdentityOf(haiku)).toBe('llm:c6c40ee7a1fb4887')
-    expect(await producerIdentityOf([make(scriptedFetch(echo).fetch)])).toBe('3379bce75fdb')
+  it('the identity of the staging entry, moved by a tie sent as a space, no tag (was llm:c6c40ee7a1fb4887, its producer 3379bce75fdb; before a person’s name kept as written llm:6faa3a4d275a0960, 6d7cfab841d4; before the lines by kind llm:6fa7b06ca5ba979f, c0d3426399c1; before the request stated each unit’s kind llm:b759c91127a4414c, 42b880cf97d0)', async () => {
+    expect(llmIdentityOf(haiku)).toBe('llm:49860dbe5ca5c57b')
+    expect(await producerIdentityOf([make(scriptedFetch(echo).fetch)])).toBe('161fa5b2f33e')
   })
 })
 

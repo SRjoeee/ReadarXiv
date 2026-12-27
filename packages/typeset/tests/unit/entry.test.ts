@@ -2340,8 +2340,8 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     // with the mark, the paragraph's last line before it ending in its word)
     const tied = member({
       els: [
-        ['2', { kind: 'space', copy: ' ', ink: [], tie: 1 }],
-        ['1', { kind: 'num', mark: 1, ink: [ink], text: '7', style: { role: 'serif', size: 7 } }],
+        ['1', { kind: 'space', copy: ' ', ink: [], tie: 1 }],
+        ['2', { kind: 'num', mark: 1, ink: [ink], text: '7', style: { role: 'serif', size: 7 } }],
       ],
       lines: two.lines,
     })
@@ -2352,8 +2352,8 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     ] as const) {
       const r = row([
         { t: 'text', s },
+        { t: 'text', s: ' ' },
         { t: 'el', id: '2' },
-        { t: 'el', id: '1' },
         { t: 'text', s: `${after}${'\u4e2d'.repeat(30)}` },
       ])
       const [laid] = layPage(part(tied), rowsOf([r]), zh, metrics()).members
@@ -2365,8 +2365,8 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     for (const k of [8, 9]) {
       const r = row([
         { t: 'text', s: `${'aaaa '.repeat(k)}Abbildung` },
+        { t: 'text', s: ' ' },
         { t: 'el', id: '2' },
-        { t: 'el', id: '1' },
         { t: 'text', s: ' weiter und so fort und so weiter und so fort' },
       ])
       const [laid] = layPage(part(member({ els: tied.els })), rowsOf([r]), rules, metrics()).members

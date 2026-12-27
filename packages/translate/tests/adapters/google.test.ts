@@ -1,8 +1,10 @@
+import type { Unit as BundleUnit } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { CHROME_DIGEST, chrome } from '../../src/adapters/chrome.ts'
 import { google, readTagged, tagsWire } from '../../src/adapters/google.ts'
 import { GLUED_LEAD, GLUED_SPACE, SENTINEL } from '../../src/wire/text.ts'
 import { accept } from '../../src/accept.ts'
+import { unitInOf } from '../../src/bundle.ts'
 import { chainOf } from '../../src/chain.ts'
 import type { FetchInit, OutPiece, Piece, Result } from '../../src/contract.ts'
 import { echo, NEVER, scriptedFetch } from '../../src/testing/fakes.ts'
@@ -153,6 +155,60 @@ describe('google: an element is a word of its sentence', () => {
     expect(chrome({ api: null }).write(u, 'zh-Hans')).toBe(tagsWire.write(u))
     // (Chrome's codec, so Chrome's behaviour digest: the LLM services' identity moves with it)
     expect(tagsWire.digest).toBe(CHROME_DIGEST)
+  })
+})
+
+// (Google writes a `<sup>` or a `</sub>` of its own beside an element it takes for a note's mark: "Zhou et al.~\\cite{…}" came
+// back "Zhou 等人<sup> [99]", 2312.01091; the element is always back, so nothing is lost with the tag. DESIGN §6.2)
+describe('google: a tag the reply wrote of its own', () => {
+  const glued = unit('glued', [t('J.'), el('s', 'cite'), t('Wang and X.'), el('r', 'cite'), t('Wu.')], false)
+  const textOf = (raw: string, u = glued) =>
+    readTagged(u, raw)?.content.map((p) => (p.t === 'text' ? p.s : p.t === 'el' ? `[${p.id}]` : p.t))
+  it('is out, a pair or a half, the white space it stood in taken back where the source glued the element', () => {
+    expect(
+      textOf('J. <b translate=no>x1</b> &lt;/sup&gt; Wang 和 X.&lt;sup&gt; <b translate=no>x2</b> &lt;/sup&gt; Wu。'),
+    ).toEqual(['J.', '[s]', 'Wang 和 X.', '[r]', 'Wu。'])
+  })
+  it('leaves what it held', () => {
+    expect(textOf('J.<b translate=no>x1</b>Wang &lt;sup&gt;7&lt;/sup&gt;和 X.<b translate=no>x2</b>Wu。')).toEqual([
+      'J.',
+      '[s]',
+      'Wang 7和 X.',
+      '[r]',
+      'Wu。',
+    ])
+  })
+  // (61,611 stored replies: `sup` is the one name Google made up, in 12 of them, and no unit of 53,463 writes it itself)
+  it('is `sup` or `sub` alone: a name in brackets is the paper’s, whatever brackets its text wrote', () => {
+    expect(textOf('&lt;relleno&gt;', unit('pad', [t('<pad>')]))).toEqual(['<relleno>'])
+    expect(textOf('Usar &lt;mask&gt; aquí.', unit('mask', [t('Use \uff1cmask\uff1e here.')]))).toEqual([
+      'Usar <mask> aquí.',
+    ])
+  })
+  it('is out beside the paper’s own tags too', () => {
+    const own = unit('own', [t('<EOS> of'), el('s', 'cite'), t('ends.')], false)
+    expect(textOf('&lt;EOS&gt; de&lt;sup&gt;<b translate=no>x1</b>&lt;/sup&gt; termina.', own)).toEqual([
+      '<EOS> de',
+      '[s]',
+      'termina.',
+    ])
+  })
+  // (the reply is judged by what a reader would see, the tag out)
+  it('makes no token and no tag of the wire’s: such a reply is unread', () => {
+    const cite = unit('cite', [t('See '), el('s', 'cite')], false)
+    expect(textOf('Ver <b translate=no>x1</b>, x&lt;sup&gt;1&lt;/sup&gt;', cite)).toBeUndefined()
+    expect(textOf('Ver <b translate=no>x&lt;sup&gt;1&lt;/sup&gt;</b>', cite)).toBeUndefined()
+    expect(textOf('Ver <x id="&lt;sup&gt;1"/>', cite)).toBeUndefined()
+    expect(textOf('Ver <x id="&lt;z&gt;1"/>', cite)).toBeUndefined()
+  })
+  it('is no comparison: `<` alone, a capital, or a name set in brackets stays', () => {
+    expect(textOf('J.<b translate=no>x1</b>Wang p&lt;0.05，X.<b translate=no>x2</b>&lt;Nature&gt;。')).toEqual([
+      'J.',
+      '[s]',
+      'Wang p<0.05，X.',
+      '[r]',
+      '<Nature>。',
+    ])
   })
 })
 
@@ -440,12 +496,12 @@ describe('google: an element glued after a stop goes back to its sentence when t
     // (the boundary after the element, as from a reply that kept it there)
     expect(r?.sentences).toEqual({ src: [34], tr: [12] })
   })
-  it('a tie and a mark glued after the stop: the mark the reply moved goes back after the tie it kept; the next mark stays', () => {
+  it('two elements glued after the stop: the one the reply moved goes back after the one it kept; the next mark stays', () => {
     const u = unit(
       'tm',
       [
         t('We search the web.'),
-        el('s', 'space'),
+        el('s', 'cite'),
         el('a', 'note-mark'),
         t(' Then we apply an encoder'),
         el('b', 'note-mark'),
@@ -505,101 +561,57 @@ describe('google: an element glued after a stop goes back to its sentence when t
   })
 })
 
-// (a tie after a stop is TeX's own statement that the space there is a word space, not a sentence's end: `~` is
-// `\penalty10000\ `, no end-of-sentence space is set at it. Where a word or a number follows the tie, the wire marks no sentence
-// end; a tie and then a mark, which annotates the sentence before (a note's mark, a footnote's call, a citation), keeps it. No
-// word list, no language's case. Over the lab's Google store at RB1, 533 such markers stood after an initial or an abbreviation,
-// none a sentence's end; after "vol." on round B15's wire Google wrote a volume, an issue and pages the paper lacks in 42
-// bibliography units, none on B14's. Lane glued-mark, 2026-11-13, DESIGN §6.2)
-describe('google: a stop followed by a tie and a word or a number ends no sentence', () => {
+// (TeX's `~` goes as the no-break space it is, src/bundle.ts: no marker stands between "Fig." and its number, or between two
+// words, for Google to move, double or set a stop beside. 149 of 2,991 references after a tie came back broken in zh while the
+// tie was a marker of its own, none of 797 after a plain space: 2026-12-27, DESIGN §6.2)
+// (the wire writes white space as one space, a no-break one too)
+describe('google: a tie of the source is a space of the text it is sent', () => {
   const g = google({ fetch: scriptedFetch(googleEcho).fetch })
   const w = (n: number) => `<b translate=no>x${n}</b>`
-  it('a one-letter initial, its surname after the tie (`and~M.~Casals`)', () => {
-    const u = unit(
-      'ini',
-      [t('E. Berti and'), el('o', 'other'), t('M.'), el('s', 'space'), t('Casals, Phys. Rev. D.')],
-      true,
-    )
-    expect(g.write(u, 'zh-Hans')).toBe(`E. Berti and${w(1)}M.${w(2)}Casals, Phys. Rev. D.`)
-  })
-  it('"vol." and its number (an element): no marker after "vol.", inside the unit or at its end', () => {
-    const u = unit(
-      'vol',
-      [
-        t('In Advances in Systems, vol.'),
-        el('s', 'space'),
-        el('n', 'number'),
-        t(' pp. '),
-        el('p', 'number'),
-        t('. Then more.'),
-      ],
-      true,
-    )
-    expect(g.write(u, 'zh-Hans')).toBe(`In Advances in Systems, vol.${w(1)}${w(2)} pp. ${w(3)}. <x id="4"/>Then more.`)
-    const end = unit('vol-end', [t('In Advances in Systems, vol.'), el('s', 'space'), el('n', 'number')], true)
-    expect(g.write(end, 'zh-Hans')).toBe(`In Advances in Systems, vol.${w(1)}${w(2)}`)
-  })
-  it('a lower-case initial (`J. a.~P. Cavalcante`)', () => {
-    const u = unit('low', [t('B. da Cunha and J. a.'), el('s', 'space'), t('P. Cavalcante, submitted.')], true)
-    expect(g.write(u, 'zh-Hans')).toBe(`B. da Cunha and J. a.${w(1)}P. Cavalcante, submitted.`)
-  })
-  it('a journal’s abbreviations tied in a chain (`Amer.~Math.~Soc.`)', () => {
-    const u = unit(
-      'soc',
-      [
-        t('Isoparametric hypersurfaces, Amer.'),
-        el('s', 'space'),
-        t('Math.'),
-        el('t', 'space'),
-        t('Soc., Providence, 1990.'),
-      ],
-      true,
-    )
-    expect(g.write(u, 'zh-Hans')).toBe(`Isoparametric hypersurfaces, Amer.${w(1)}Math.${w(2)}Soc., Providence, 1990.`)
-  })
-  it('a reference tied after a stop the author typed in the sentence (`Definition.~\\ref{…}.`)', () => {
-    const u = unit(
-      'def',
-      [t('It is an ingredient in Definition.'), el('s', 'space'), el('r', 'ref'), t('. It holds.')],
-      true,
-    )
-    expect(g.write(u, 'zh-Hans')).toBe(`It is an ingredient in Definition.${w(1)}${w(2)}. <x id="3"/>It holds.`)
-  })
-  it('a tie and then a mark keeps the end: the marker right after the stop (`search.~\\footnote{…}`)', () => {
-    const u = unit('fn', [t('We search the web.'), el('s', 'space'), el('a', 'note-mark'), t(' Then we encode.')], true)
-    expect(g.write(u, 'zh-Hans')).toBe(`We search the web.<x id="3"/>${w(1)}${w(2)} Then we encode.`)
-  })
-  it('a stop and a space, then a word: the end stays', () => {
-    expect(g.write(unit('sp', [t('We search the web. Then we encode.')], true), 'zh-Hans')).toBe(
-      'We search the web. <x id="1"/>Then we encode.',
+  const words = (s: string) => ({ t: 'text', s }) as const
+  const tie = (n: string) => ({ t: 'el', id: n, kind: 'space', src: '~' }) as const
+  const ref = (n: string) => ({ t: 'el', id: n, kind: 'ref', src: '\\ref{a}' }) as const
+  const sent = (...content: BundleUnit['content']) =>
+    g.write(unitInOf({ id: 'u', kind: 'para', sentences: true, content }), 'zh-Hans')
+  it('a word and its number, an initial and its surname: the number alone a marker', () => {
+    expect(sent(words('As Fig.'), tie('s'), ref('r'), words(' shows, M.'), tie('v'), words('Casals agrees.'))).toBe(
+      `As Fig. ${w(1)} shows, M. Casals agrees.`,
     )
   })
-  // (the tie read past what sets no character, lane glued-mark §5: a skip or a switch, kind `other`; a space or a forced break,
-  // which the cutter reads as white space; what is stated `silent`, off the wire's projection already. The first piece after
-  // the tie that sets something decides)
-  it('a tie, then an element that sets no character, then a mark: the end stays, the marker right after the stop', () => {
-    const u = unit(
-      'om',
-      [t('We search the web.'), el('s', 'space'), el('o', 'other'), el('a', 'note-mark'), t(' Then we encode.')],
-      true,
+  // (Google keeps a stop before a mark only where the boundary marker stands right after the stop, 77 of 80 such places against
+  // none: lane reply-dots, 2026-11-13, DESIGN §6.2)
+  it('a sentence’s stop, a tie, its note: the marker right after the stop, before the mark the tie sets against it', () => {
+    const mark = { t: 'el', id: 'a', kind: 'note-mark', src: '\\footnotemark' } as const
+    expect(sent(words('We search the web.'), tie('s'), mark, words(' Then we encode.'))).toBe(
+      `We search the web. <x id="2"/>${w(1)} Then we encode.`,
     )
-    expect(g.write(u, 'zh-Hans')).toBe(`We search the web.<x id="4"/>${w(1)}${w(2)}${w(3)} Then we encode.`)
+    expect(sent(words('We search the web.'), tie('s'), mark)).toBe(`We search the web. <x id="2"/>${w(1)}`)
   })
-  it('a tie, then a forced break, then a word: no sentence ends there', () => {
-    const u = unit(
-      'bw',
-      [t('It ends here.'), el('s', 'space'), el('b', 'break'), t('Then more words. Then the rest.')],
-      true,
+  // (2509.05371, `… at scale.~ \\cite{…}`: the tie stands right before the plain space, and the mark is set against neither)
+  it('a stop, a tie and a plain space, its citation: the marker right after the stop', () => {
+    const cite = { t: 'el', id: 'a', kind: 'cite', src: '\\cite{a}' } as const
+    expect(sent(words('We search the web.'), tie('s'), words(' '), cite, words(' Then we encode.'))).toBe(
+      `We search the web. <x id="2"/>${w(1)} Then we encode.`,
     )
-    expect(g.write(u, 'zh-Hans')).toBe(`It ends here.${w(1)}${w(2)}Then more words. <x id="3"/>Then the rest.`)
   })
-  it('a tie, then an element that sets nothing, then a number: no sentence ends there', () => {
-    const u = unit(
-      'sn',
-      [t('In Systems, vol.'), el('s', 'space'), quiet('q'), el('n', 'number'), t('. Then more.')],
-      true,
+})
+
+// (TeX sets no sentence space at a no-break one, and an author writes it after an abbreviation: no sentence ends there. The
+// cutter reads "Cfg. A", "p. 7" and "i.i.d. Gaussian" as two sentences, and with a boundary marker between them Google ends the
+// first with a full stop of its own and makes a number up for "p.": "(cit. on p. 7)" came back "（引自第 199 页）。7）")
+describe('google: no sentence ends at a no-break space', () => {
+  const g = google({ fetch: scriptedFetch(googleEcho).fetch })
+  const sent = (s: string) => g.write(unit('u', [t(s)], true), 'zh-Hans')
+  it('an abbreviation the cutter does not know, and what follows it', () => {
+    expect(sent('It is absent from Cfg.\u00a0A here. Then it ends.')).toBe(
+      'It is absent from Cfg. A here. <x id="1"/>Then it ends.',
     )
-    expect(g.write(u, 'zh-Hans')).toBe(`In Systems, vol.${w(1)}${w(2)}. <x id="3"/>Then more.`)
+    expect(sent('It is cited there (p.\u00a0137). Then it ends.')).toBe(
+      'It is cited there (p. 137). <x id="1"/>Then it ends.',
+    )
+  })
+  it('a no-break space and a plain one: the plain one ends the sentence', () => {
+    expect(sent('Vision Encoder.\u00a0 We use it.')).toBe('Vision Encoder. <x id="1"/>We use it.')
   })
 })
 
@@ -701,7 +713,7 @@ describe('google: an element the source glued to its word comes back glued', () 
 })
 
 // (two elements the source sets one right after the other, nothing between, are glued as an element and its word are: TeX
-// sets no space between them, so the white space a reply puts there is taken back; a tie or a forced break between them is
+// sets no space between them, so the white space a reply puts there is taken back; a forced break between them is
 // the source's own space, and what the reply sets beside it stays. Google spaced 3,384 of 3,493 such pairs over the lab's 90
 // pairs (B14's store), 2111.09276v1's `\hlyellow{high}\hlblue{lighted}` drawn "high lighted")
 describe('google: two elements the source sets side by side come back side by side', () => {
@@ -724,10 +736,8 @@ describe('google: two elements the source sets side by side come back side by si
       { t: 'text', s: ' 这里。' },
     ])
   })
-  it('a tie or a forced break between them in the source: the reply’s white space beside it stays', () => {
+  it('a forced break between them in the source: the reply’s white space beside it stays', () => {
     const show = (c: OutPiece[] | undefined) => c?.map((p) => (p.t === 'text' ? p.s : `#${p.id}`)).join('')
-    const tie = unit('t', [t('Values '), el('a', 'math'), el('s', 'space'), el('b', 'math'), t(' hold.')])
-    expect(show(readTagged(tie, `数值 ${w(1)} ${w(2)} ${w(3)} 成立。`)?.content)).toBe('数值 #a #s #b 成立。')
     const brk = unit('k', [t('Values '), el('a', 'math'), el('n', 'break'), el('b', 'math'), t(' hold.')])
     expect(show(readTagged(brk, `数值 ${w(1)} ${w(2)} ${w(3)} 成立。`)?.content)).toBe('数值 #a #n #b 成立。')
   })

@@ -4,6 +4,8 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, a reference such as “Section 5.1” no longer comes back from Google's free translation with its number out of place.
+- Fixed: a translation no longer shows a tag such as “<sup>” or “</sub>” that Google's free translation wrote into it beside a citation, a formula or a name; the words stay as they were. Any other name a paper sets in angle brackets, such as “<mask>”, stays.
 - Fixed: in the PDF reader, a translated page stays as it is while a newer version of the paper's translation comes, and is replaced in place once the new page is drawn; where the newer version cannot be had, the page stays translated. The original had shown in its place for about a second, or until the page was loaded again.
 - Fixed: in the PDF reader, zooming in and at once back out no longer takes the figures and the original's lines off a translated page. The page had been left with its translated text alone until it was zoomed again.
 - Fixed: in the PDF reader, the translated pages go on being drawn when a newer version of the paper's translation comes while one of them is still being drawn. Now and then, mostly on a phone, no further page had been drawn until the page was loaded again.

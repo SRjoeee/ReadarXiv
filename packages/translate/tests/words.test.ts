@@ -294,8 +294,8 @@ describe('the letters and marks that touch an element’s text are its word’s'
     expect(sent).toEqual(['See <b translate=no>x1</b><span id="2">cd</span> now.'])
     expect(ok(result).content).toEqual([tx('See '), { t: 'el', id: 'g' }, tx('ab'), sp('2', [tx('cd')]), tx(' now.')])
   })
-  it('letters after an element of no text (a tie) and before one of their word: back before that one, not after the tie', async () => {
-    const u = unit('t', [t('Work by'), el('s', 'space'), t('M'), mac('k', 'ą'), t('dry.')])
+  it('letters after an element of no text (a break) and before one of their word: back before that one, not after the break', async () => {
+    const u = unit('t', [t('Work by'), el('s', 'break'), t('M'), mac('k', 'ą'), t('dry.')])
     const { sent, result } = await viaGoogle(u, () => '由<b translate=no>x1</b>作者<b translate=no>x2</b>。')
     expect(sent).toEqual(['Work by<b translate=no>x1</b><b translate=no>x2</b>.'])
     expect(ok(result).content).toEqual([tx('由'), { t: 'el', id: 's' }, tx('作者M'), { t: 'el', id: 'k' }, tx('dry。')])

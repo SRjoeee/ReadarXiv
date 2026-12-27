@@ -7,7 +7,7 @@
 // (read as a label), "App." 2 of 5, and every one of them as the full name ("Eq.", "Sec." read alike both ways).
 //
 // The rule, a definition with no word list and no language's table: where the word a unit's text ends in right before a
-// reference (white space, a tie or a break alone between them) is a case-insensitive proper prefix of the full name the paper
+// reference (white space or a break alone between them) is a case-insensitive proper prefix of the full name the paper
 // gives the referenced item's type (the element's `name`, read in its marked compile from its own TeX: the label's type and
 // cleveref's, hyperref's or LaTeX's name for it), followed by a full stop, the translator is sent that name instead, in the
 // word's case, where the language TeX declared for the name (babel's tag) is the one the translator translates from (SOURCE), or
@@ -44,8 +44,8 @@ const ofSource = (tag: string | undefined): boolean =>
   tag.toLowerCase() === SOURCE.toLowerCase() ||
   tag.toLowerCase().startsWith(`${SOURCE.toLowerCase()}-`)
 
-/** the reference a text piece at `k` is tied to: the next piece past white space alone (an element read as a space or a
- *  break, a text of white space), where it states a name of the language translated from (or of none declared) */
+/** the reference a text piece at `k` is tied to: the next piece past white space alone (a break, a text of white
+ *  space), where it states a name of the language translated from (or of none declared) */
 function tiedTo(ps: readonly Piece[], k: number): string | null {
   for (let j = k + 1; j < ps.length; j++) {
     const q = ps[j] as Piece
