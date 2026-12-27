@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
 import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
+import { pass } from './helpers/pass.ts'
 
 /** what the panes were asked to do, by name */
 const asked: { name: string; args: unknown[] }[] = []
@@ -136,13 +137,6 @@ let reader: Reader | null = null
 async function until(done: () => boolean) {
   while (!done()) {
     await vi.advanceTimersByTimeAsync(16)
-    await new Promise<void>((r) => setImmediate(r))
-  }
-}
-async function pass(ms = 0) {
-  await vi.advanceTimersByTimeAsync(ms)
-  for (let i = 0; i < 400; i++) {
-    await vi.advanceTimersByTimeAsync(0)
     await new Promise<void>((r) => setImmediate(r))
   }
 }
