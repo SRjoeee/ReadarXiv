@@ -34,7 +34,9 @@
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
-// A page of an opening is in one state (`At`): not begun (no entry), worked on by one task, laid, or with nothing to draw.
+// Whether a page of an opening is done is kept nowhere (`At`, `due`): it is where every unit it asks has its answer, none being
+// one. A page laid of the rows held, while it was not to be asked (its final page to come, its settings changed), has units
+// without, and is worked on again once it may be asked; what is drawn of it stands until then.
 // Whose a page is is said by the document of its opening, the glance itself (one target's), its number and its task: a task
 // writes the page only while the page is still its own, and a page laid is named to the stack whatever else is so.
 //
@@ -149,8 +151,8 @@ export interface GlanceDeps {
 type Layer = { members: Laid[]; covers: Box[] }
 /** a page's glance: its page laid, of the blocks its self-check lets stand: those that can be read on white (`now`), and the
  *  others, which wait for their ground (`late`); the original, and the steps of its text (`gone`), which that ground is
- *  painted without; whether it has been drawn (`drawn`), and its reader has had a translation of it before them (`told`); `again`:
- *  in the place of the page's glance by other settings. It is kept for the visit, and so holds no node and no canvas: those are a
+ *  painted without; the settings it was read by (`by`); whether it has been drawn (`drawn`), and its reader has had a translation of
+ *  it before them (`told`); `again`: in the place of another glance of the page. It is kept for the visit, and so holds no node and no canvas: those are a
  *  drawing's own, its slot's while it stands there and nobody's after */
 type Laid1 = {
   page: Page
@@ -158,15 +160,18 @@ type Laid1 = {
   late: Layer
   original: PDFPageProxy
   gone: ReadonlySet<number>
+  by: ReturnType<GlanceDeps['classes']>
   drawn?: boolean
   told?: boolean
   again?: boolean
 }
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
-/** a page of an opening: worked on by `task` (read, asked, laid), laid, or read with nothing of it to draw (no block, no lay,
- *  refused for good). No entry: not begun, or let go to be begun again */
-type At = { task: Task } | { laid: Laid1 } | { none: true }
+/** a page of an opening: the work on it now (`task`: read, asked, laid), what is laid of it, and the units it asks of the host,
+ *  once read (none of a page with no block, nor of one refused for good). It is done where nobody works on it and each of its
+ *  units is answered, and by nothing else that is kept: one laid of the rows held while it was not to be asked goes on when it
+ *  is, its glance standing meanwhile */
+type At = { task?: Task; units?: readonly Unit[]; laid?: Laid1 }
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
@@ -185,10 +190,13 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
    *  (the tab's file and our copy, after a mismatch) */
   let pages = new Map<number, At>()
   let of: PDFDocumentProxy | null = null
-  /** the settings the pages are read by; what was laid by those before, each standing where it stands until its page's own
-   *  is laid, and never drawn again: that is laid of what the host has answered, for a page not to be asked too */
+  /** the settings the pages are read by; what was laid by those before stands where it stands until its page's own is laid, and
+   *  is never drawn again: that is laid of what the host has answered, for a page not to be asked too */
   let by = d.classes()
-  const before = new Map<number, Laid1>()
+  const stale = (n: number) => {
+    const { laid } = pages.get(n) ?? {}
+    return !!laid && laid.by !== by
+  }
   /** the host's answer for each unit asked (null: it answered none), kept for the glance: a unit's id is of its content
    *  (format's unitId), so a block read again from another opening is asked again only where its words are others */
   const rows = new Map<string, Row | null>()
@@ -210,9 +218,14 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
   /** whether page n may be begun now, or asked at its turn */
   const ready = (n: number) =>
-    running && (d.may(n) ? notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now() : before.has(n))
+    running && (d.may(n) ? notBefore <= clock.now() && (stay.get(n) ?? Infinity) <= clock.now() : stale(n))
+  /** whether page n is to be begun, or begun again: ready, with nobody at it, and not done */
+  const due = (n: number) => {
+    const at = pages.get(n)
+    return ready(n) && !at?.task && !at?.units?.every((u) => rows.has(u.id))
+  }
   /** whether work of page n of the opening of `doc` goes on */
-  const live = (n: number, doc: PDFDocumentProxy) => running && (d.may(n) || before.has(n)) && d.doc() === doc
+  const live = (n: number, doc: PDFDocumentProxy) => running && (d.may(n) || stale(n)) && d.doc() === doc
   /** page n's turn given up, its task ended */
   const letGo = (n: number, task: Task, why: string) => {
     note(n, `ask.${why}`)
@@ -232,14 +245,14 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
     clock.clear(alarm)
     const now = clock.now()
     const why = (n: number) => (!running || !d.may(n) ? 'paused' : notBefore > now ? 'stopped' : 'away')
-    for (const [n, at] of pages) if ('task' in at && at.task.turn && !ready(n)) letGo(n, at.task, why(n))
+    for (const [n, { task }] of pages) if (task?.turn && !ready(n)) letGo(n, task, why(n))
     if (!running) return
     // (its cover judged again, which begins it: a page drawn before it was ready has no drawing to be begun at)
-    for (const n of [...stay.keys()]) if (ready(n) && !pages.has(n)) d.stack.covers(n)
+    for (const n of [...stay.keys()]) if (due(n)) d.stack.covers(n)
     const main = d.stack.main()
     const early = (n: number) => (notYet.get(n) ?? 0) > now
     const [next] = [...pages]
-      .flatMap(([n, at]) => ('task' in at && at.task.turn ? [{ n, task: at.task }] : []))
+      .flatMap(([n, { task }]) => (task?.turn ? [{ n, task }] : []))
       .filter(({ n }) => !early(n) && !(early(main) && notYet.has(n)) && d.stack.stands(n))
       .sort((a, b) => Number(b.n === main) - Number(a.n === main) || a.n - b.n)
     if (next && !asking) {
@@ -247,9 +260,8 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       next.task.turn?.go(asking)
       next.task.turn = undefined
     }
-    const at = pages.get(main)
+    const laid = pages.get(main)?.laid
     const doc = of
-    const laid = at && 'laid' in at ? at.laid : null
     // (a translation is before its reader once a line of it hangs on the page: something in the drawing its slot has)
     if (laid && !laid.told && d.stack.page(main)?.querySelector('[data-axt-glance] > *') && d.doc() === doc) {
       laid.told = true
@@ -340,34 +352,44 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
     return rows
   }
   /** page n of the opening of `doc` begun: read, asked and laid by a task of its own, which writes the page only while the
-   *  page is still its own */
+   *  page is still its own. What is laid of it already stands meanwhile, and after where no other comes of it */
   function begin(n: number, doc: PDFDocumentProxy) {
     const mine = pages
-    const at: At = { task: {} }
+    const task: Task = {}
+    const at: At = { task, laid: mine.get(n)?.laid }
     mine.set(n, at)
-    const write = (x: At | null, read = false) => {
-      if (mine.get(n) !== at) return
-      // (the one before it off, and its own put in its place below: one task, nothing of the original seen between)
-      const again = read && before.delete(n)
-      if (again) d.stack.covers(n)
-      if (x) mine.set(n, x)
-      else mine.delete(n)
-      // (a page with nothing to draw has no word for the stack)
-      if (!x || !('laid' in x)) return
-      x.laid.again = again
-      d.stack.covers(n)
-    }
+    const own = () => mine.get(n) === at
     void layPage(
       d,
       doc,
       n,
-      (units) => rowsOf(units, n, at.task, doc),
+      (units) => {
+        at.units = units
+        return rowsOf(units, n, task, doc)
+      },
       () => live(n, doc),
       (x) => note(n, x),
-    ).then(
-      (l) => write(l ? { laid: l } : { none: true }, true),
-      (e) => write(e === LET_GO ? null : { none: true }),
     )
+      .then((l) => {
+        at.units ??= []
+        if (!own() || !(l || stale(n))) return
+        // (the one before it off, and its own put in its place: one task, nothing of the original seen between)
+        const again = !!at.laid
+        at.laid = undefined
+        if (again) d.stack.covers(n)
+        if (!l) return
+        at.laid = { ...l, by, again }
+        d.stack.covers(n)
+      })
+      // (let go: to be read again; failed, or refused for good: nothing more is asked of it)
+      .catch((e) => {
+        at.units = e === LET_GO ? undefined : []
+      })
+      .finally(() => {
+        at.task = undefined
+        // (what it was laid without may be asked by now)
+        if (at.units && due(n)) d.stack.covers(n)
+      })
   }
   /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked for its cover
    *  again when it is, and for nothing else: `covers`, never `refresh`), then drawn at each asking, over the pixels the
@@ -378,14 +400,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
       // (another opening, or none: the pages of the one before are no page of this one; what was still asked for them
       // writes no page, tells nothing, and takes no turn of its own: those that waited are let go, and what refused one
       // of them for a while was said of that ask, no word of this opening's page)
-      for (const [m, at] of pages) if ('task' in at && at.task.turn) letGo(m, at.task, 'gone')
+      for (const [m, { task }] of pages) if (task?.turn) letGo(m, task, 'gone')
       pages = new Map()
-      before.clear()
       of = doc
       notYet.clear()
     }
-    const at = pages.get(n)
-    if (!at && drawn && ready(n)) {
+    if (drawn && due(n)) {
       // (a page drawn, ready and not begun says why: no original)
       if (!doc) note(n, 'skip.nodoc')
       else {
@@ -393,10 +413,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
         begin(n, doc)
       }
     }
-    const l = at && 'laid' in at ? at.laid : before.get(n)
+    const l = pages.get(n)?.laid
     if (!l) return null
     return (canvas, vp, signal) => {
-      if (l === before.get(n)) return null
+      if (l.by !== by) return null
       if (vp.rotation % 360 || !canvas.width) {
         note(n, 'draw.turned')
         return null
@@ -429,10 +449,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   const setClasses = () => {
     if (sameClasses(by, d.classes())) return
     by = d.classes()
-    for (const [n, at] of pages)
-      if ('laid' in at) before.set(n, at.laid)
-      else if ('task' in at && at.task.turn) letGo(n, at.task, 'classes')
-    pages.clear()
+    for (const [n, { task, laid }] of pages) {
+      if (task?.turn) letGo(n, task, 'classes')
+      pages.set(n, { laid })
+    }
     step()
   }
   const run = (on: boolean) => {
@@ -471,7 +491,7 @@ async function layPage(
   rowsOf: (units: readonly Unit[]) => Promise<ReadonlyMap<string, Row | null>>,
   live: () => boolean,
   note: (step: string) => void,
-): Promise<Laid1 | null> {
+): Promise<Omit<Laid1, 'by'> | null> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
   const { blocks: all, lines, gone, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again

@@ -1601,7 +1601,8 @@ reader today: no host is built with it on.
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
   - *What to translate changed*: a glance laid by the choice before is never drawn again. The page is laid anew from the
-    answers held, with no ask where a final page is to come; until then what stands stays where it stands.
+    answers held, with no ask where a final page is to come; until then what stands stays where it stands. What it was laid
+    without is asked once the page may be (the layer read since has no part for it).
 - **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground and the right pane
   shows the translation, a layer in or not: a glance whose settings changed is laid anew with no page left to ask of.
   `reader.ts` `glanceMay` is the one word of it the glance is told (`run`), and says of a page whether it may be asked
@@ -1648,7 +1649,11 @@ reader today: no host is built with it on.
   page's, asked again a second later. The
   count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
   held once the glance goes on.
-- **A page of an opening is in one state**: not begun, worked on by one task, laid, or with nothing to draw. A task
+- **Whether a page is done is read off its answers, and kept nowhere** (2026-12-28): it is where every unit it asks is
+  answered, "none" being an answer; one with no block, or refused for good, asks nothing. A page that is not is worked on
+  again as soon as it may be asked, by whatever word it was let go or laid without, and what is drawn of it stands until
+  then. It had been marked done by its lay, one laid while it was not to be asked too, whose paragraphs then stayed the
+  original's for the visit (2608.01465v1, page 11: two of nine). One task works on a page at a time. A task
   writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
   task), and a page laid is named to the stack whatever else is so.
 - **`view.glance` says a page of the glance has been before the reader in this opening of the original, and that the word

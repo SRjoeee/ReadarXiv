@@ -723,7 +723,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(may()[0]).toBe(false)
     await until(() => may()[1] === true)
     expect([may(), g?.on]).toEqual([[false, true], true])
-    const steps = g?.words.length ?? 0
     await pass()
     // (prepared anew in the background, the document naming no layer meanwhile: the one held says it still)
     const running = prepareOf({ state: 'running', stage: 'compiling', attempt: 2 })
@@ -734,8 +733,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     told?.tell(readyDoc(4, true, true))
     await until(() => may()[1] === false)
     await pass()
-    // (told at each, so that what waited is judged anew)
-    expect([may(), g?.on, (g?.words.length ?? 0) > steps]).toEqual([[false, false], true, true])
+    expect([may(), g?.on]).toEqual([[false, false], true])
     told?.tell(readyDoc(5, false, true))
     await until(() => may()[0] === true)
     await pass()

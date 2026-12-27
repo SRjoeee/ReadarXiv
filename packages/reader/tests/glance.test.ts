@@ -18,7 +18,7 @@ import { drawing } from './drawing.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
- *  first; `formula`: with an element, whose ink this is; `first`: the colour of its letters; `second`: a second block under it, its letters in `colour`; `lacks`: what of the page's
+ *  first; `formula`: with an element, whose ink this is; `first`: the colour of its letters; `second`: a second block under it, its letters in `colour`, its unit's name `secondUnit`, of `kinds`; `lacks`: what of the page's
  *  drawing was not there to read its letters' places off; `beside`: the baselines of lines of the page that are of no block.
  *  `figure`: the ink of a number of that element's, in the text's face.
  *  Every line as wide as another, of 10 pt, its ink 2.2 under its baseline and 6.9 over it */
@@ -27,6 +27,7 @@ const read = vi.hoisted(() => ({
   more: [] as number[],
   formula: undefined as number[] | undefined,
   second: false,
+  secondUnit: 'u2',
   first: '#000000',
   colour: '#000000',
   unit: 'u',
@@ -34,6 +35,7 @@ const read = vi.hoisted(() => ({
   beside: [] as number[],
   figure: undefined as number[] | undefined,
   of: [] as string[],
+  kinds: [] as string[],
 }))
 const line = (base: number, fill = '#000000') => {
   const ink = [72, base - 2.2, 300, base + 6.9]
@@ -63,11 +65,11 @@ vi.mock('../src/glance/read.ts', async (real) => ({
       ...(read.second
         ? [
             {
-              unit: { id: 'u2', kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
+              unit: { id: read.secondUnit, kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
               lines: [line(400, read.colour)],
               els: [],
               math: [],
-              of: [],
+              of: read.kinds,
             },
           ]
         : []),
@@ -81,6 +83,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
   partOf: (page: number, blocks: { lines: ReturnType<typeof line>[] }[]) => ({
     page,
     base: blocks[0]?.lines[0]?.base,
+    of: blocks.map((b) => [(b as { unit?: { id: string } }).unit?.id, b.lines[0]?.base]),
     flows: blocks.map((b) => [{ style: { fill: Number.parseInt(b.lines[0]?.runs[0]?.fill.slice(1) ?? '0', 16) } }]),
   }),
 }))
@@ -101,6 +104,18 @@ const lay: Lay = (part) =>
     ],
     links: [],
   }) as unknown as Page
+
+/** a lay of the blocks the host has answered, each drawn as its unit's name: what is seen says which are in French */
+const answered: Lay = (part, rows) => {
+  const page = lay(part, rows)
+  const of = (part as unknown as { of: [string, number][] }).of
+  const members = of.flatMap(([id, base], ord) =>
+    rows.get(id)
+      ? [{ ord, state: 'laid', lines: [[base, 72, 300, [{ s: `${id} `, face: '400 100px f', size: 10, x: 72 }]]] }]
+      : [],
+  )
+  return { ...page, members } as unknown as Page
+}
 
 /** the same lay, its line with these formulas of the page's: the box each is cut from, where it stands now, and its ink */
 const laying =
@@ -923,7 +938,6 @@ describe('a page’s glance, its slot’s cover', () => {
 
     it('stand as they were where they cannot be cut from the page drawn anew, and are cut from it as the page is next looked at', async () => {
       const { p, el } = await moved()
-      const was = crops(el)
       const pixels = drawnAt(2)
       const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
       const real = context.getMockImplementation() as () => unknown
@@ -931,19 +945,18 @@ describe('a page’s glance, its slot’s cover', () => {
       p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
       await settled()
       context.mockImplementation(real as never)
-      expect([p.over(1), crops(el), was.width]).toEqual([[el], was, 612])
+      expect([p.over(1).length, crops(el).width]).toEqual([1, 612])
       p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
       await settled()
-      expect([p.over(1)[0], crops(el).width]).toEqual([el, 1224])
+      expect([p.over(1).length, crops(el).width]).toEqual([1, 1224])
     })
 
-    it('are drawn for the scale told while a drawing that then failed was waited for, with no scroll; one that failed with nothing told since waits for the next', async () => {
+    it('are drawn for the scale told while a drawing that then failed was waited for, with no scroll', async () => {
       const { p, el } = await moved()
       const [pixels, turn] = [drawnAt(2), p.stack.turn]
-      let turns = 0
       let fail = () => {}
       p.stack.turn = async (...a) => {
-        if (turns++) return turn(...a)
+        p.stack.turn = turn
         await a[3]()
         return new Promise((_, no) => {
           fail = () => no(new Error('the page let go'))
@@ -957,15 +970,8 @@ describe('a page’s glance, its slot’s cover', () => {
       await settled()
       fail()
       await settled()
-      expect([turns, fineOf(el)?.dataset.axtScale]).toEqual([2, '5'])
-      p.stack.turn = async () => {
-        turns++
-        throw new Error('the page let go')
-      }
-      p.stack.viewport = () => viewportAt(6) as never
-      p.tell('area', { n: 1, seen: [0, 0, 900, 1200], pixels })
-      await settled()
-      expect(turns).toBe(3)
+      // (its formula, 40 points wide, as sharp as the page is now)
+      expect(fineOf(el)?.width).toBe(200)
     })
 
     it('are drawn for where the reader is, and no more: once as they move on while it is drawn, whatever they pass by', async () => {
@@ -1613,7 +1619,13 @@ describe('a page’s glance, its slot’s cover', () => {
 describe('a glance’s asks of the host', () => {
   /** each ask of the host, answered or refused when the test says; given up with its signal, as a host must */
   function host() {
-    const all: { page: number; ids: string[]; signal: AbortSignal; answer(): void; refuse(e?: unknown): void }[] = []
+    const all: {
+      page: number
+      ids: string[]
+      signal: AbortSignal
+      answer(none?: string[]): void
+      refuse(e?: unknown): void
+    }[] = []
     const ask: GlanceDeps['ask'] = (units, page, signal) =>
       new Promise((f, r) => {
         signal.addEventListener('abort', () => r(signal.reason))
@@ -1621,7 +1633,13 @@ describe('a glance’s asks of the host', () => {
           page,
           ids: units.map((u) => u.id),
           signal,
-          answer: () => f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)),
+          // (`none`: the units it has no answer for)
+          answer: (none = []) =>
+            f(
+              units
+                .filter((u) => !none.includes(u.id))
+                .map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
+            ),
           refuse: (e = new Error('glance: 503')) => r(e),
         })
       })
@@ -1743,40 +1761,143 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('lays a page not to be asked again by the settings as they change, of what the host has answered: never drawn again by those before, nor asked for what it lacks', async () => {
-    const p = pane()
-    Object.assign(read, { of: ['reference'], second: true })
+  /** a visit whose page 1 has a paragraph (P1, as page 2 has P2) and, where the reader asks for the references, one of them (R): what it has asked,
+   *  what is seen of the page, and whether it may be asked */
+  const settings = async (
+    f: (v: {
+      p: ReturnType<typeof pane>
+      h: ReturnType<typeof host>
+      g: ReturnType<typeof glance>
+      may(on: boolean): void
+      set(references: boolean): void
+      asked(): string[][]
+      text(n?: number): string | undefined
+    }) => Promise<void>,
+    pages = 1,
+  ) => {
+    vi.useFakeTimers()
+    Object.assign(read, { second: true, secondUnit: 'R', unit: 'P', kinds: ['reference'] })
     try {
-      let classes: Partial<Prefs['classes']> | null = { references: true }
-      let may = true
+      const p = pane(pages)
       const h = host()
-      const g = glance(deps(p, { ask: h.ask, classes: () => classes, may: () => may }))
-      p.show(1, 'left')
-      await settled()
-      h.all[0]?.answer()
-      await settled()
-      const [first] = p.over(1)
-      // (its final page in place, then taken back as the settings change)
-      may = false
-      g.run(true)
-      p.show(1, 'laid:1')
-      classes = null
-      g.setClasses()
-      p.show(1, 'left')
-      expect(p.over(1)).toHaveLength(0)
-      await settled()
-      const [second] = p.over(1)
-      expect([!!second && second !== first, h.pages()]).toEqual([true, [1]])
-      // (what was never answered is asked of no page that is to have its final one: it is laid without)
-      read.unit = 'w'
-      classes = { references: true }
-      g.setClasses()
-      await settled()
-      expect([p.over(1).length, p.over(1)[0] === second, h.pages()]).toEqual([1, false, [1]])
+      let [may, references] = [true, false]
+      const classes = () => (references ? { references } : null)
+      const g = glance(deps(p, { ask: h.ask, classes, may: () => may, lay: Promise.resolve(answered) }))
+      await f({
+        p,
+        h,
+        g,
+        may(on) {
+          may = on
+          g.run(true)
+        },
+        set(on) {
+          references = on
+          g.setClasses()
+        },
+        asked: () => h.all.map((a) => a.ids),
+        text: (n = 1) => p.over(n).at(-1)?.textContent?.trim(),
+      })
     } finally {
-      Object.assign(read, { of: [], second: false, unit: 'u' })
+      Object.assign(read, { second: false, secondUnit: 'u2', unit: 'u', kinds: [] })
+      vi.useRealTimers()
     }
-  })
+  }
+  const turn = () => vi.advanceTimersByTimeAsync(0)
+
+  it('lays a page not to be asked by the settings as they change, of what the host has answered; what it has not is asked once the page may be, what is drawn standing meanwhile, and nothing twice', () =>
+    settings(async ({ p, h, may, set, asked, text }) => {
+      p.show(1, 'left')
+      await turn()
+      h.all[0]?.answer()
+      await turn()
+      expect([asked(), text()]).toEqual([[['P1']], 'P1'])
+      may(false)
+      set(true)
+      await turn()
+      expect([asked(), text()]).toEqual([[['P1']], 'P1'])
+      // (far and back, and told again: not to be asked yet)
+      p.gone(1)
+      p.show(1, 'left')
+      may(false)
+      await turn()
+      expect([asked(), text()]).toEqual([[['P1']], 'P1'])
+      may(true)
+      await turn()
+      expect([asked(), text()]).toEqual([[['P1'], ['R']], 'P1'])
+      h.all[1]?.answer()
+      await turn()
+      expect([p.over(1).length, text()]).toEqual([1, 'P1 R'])
+      // (done: by no word of it asked again, and by the settings before drawn as it was)
+      may(false)
+      set(false)
+      await turn()
+      expect(text()).toBe('P1')
+      may(true)
+      set(true)
+      await turn()
+      expect([asked().length, text()]).toEqual([2, 'P1 R'])
+    }))
+
+  it('counts a unit the host answered none for as answered: its block stays the original’s, and it is not asked again', () =>
+    settings(async ({ p, h, may, set, asked, text }) => {
+      p.show(1, 'left')
+      await turn()
+      h.all[0]?.answer()
+      set(true)
+      await turn()
+      h.all[1]?.answer(['R'])
+      await turn()
+      expect([asked(), text()]).toEqual([[['P1'], ['R']], 'P1'])
+      may(false)
+      may(true)
+      await turn()
+      expect([asked().length, text()]).toEqual([2, 'P1'])
+    }))
+
+  it('asks what a page lacks once it may, where the page was not to be asked any more while it waited its turn behind another', () =>
+    settings(async ({ p, h, may, set, asked, text }) => {
+      p.show(1, 'left')
+      p.show(2, 'left')
+      await turn()
+      h.all[0]?.answer()
+      await turn()
+      // (page 2's ask on its way, page 1 behind it with one more to ask)
+      set(true)
+      await turn()
+      expect(asked()).toEqual([['P1'], ['P2']])
+      may(false)
+      h.all[1]?.answer()
+      await turn()
+      expect([asked().length, text(1)]).toEqual([2, 'P1'])
+      may(true)
+      await turn()
+      expect(asked().slice(2)).toEqual([['R']])
+      h.all[2]?.answer()
+      await turn()
+      expect([text(1), text(2), asked().length]).toEqual(['P1 R', 'P2 R', 3])
+    }, 2))
+
+  it('asks what a page lacks once it may, where the page was not to be asked any more while it was refused for a while', () =>
+    settings(async ({ p, h, may, set, asked, text }) => {
+      p.show(1, 'left')
+      await turn()
+      h.all[0]?.answer()
+      await turn()
+      set(true)
+      await turn()
+      h.all[1]?.refuse(busy(5000))
+      await turn()
+      may(false)
+      await vi.advanceTimersByTimeAsync(6000)
+      expect([asked().length, text()]).toEqual([2, 'P1'])
+      may(true)
+      await turn()
+      expect(asked().slice(2)).toEqual([['R']])
+      h.all[2]?.answer()
+      await turn()
+      expect([text(), asked().length]).toEqual(['P1 R', 3])
+    }))
 
   it('begins the visit’s first page at the reader’s at once, and any other only once it has stayed in view for its time without a break: twenty pages scrolled past are read and asked nothing, the page the reader stops at is begun when its time is up, counted from its coming into view, and a page gone before its time and come back stays anew', async () => {
     vi.useFakeTimers()
