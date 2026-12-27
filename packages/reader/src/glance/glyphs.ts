@@ -5,6 +5,7 @@
 // page's drawing up by 170 ms.
 import { bareFontName, readFontName } from '@readarxiv/text'
 import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
+import { dropCanvas } from '../compose/paint.ts'
 import type { OptionalContentConfig } from '../stack/stack.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
@@ -163,34 +164,37 @@ function drawnList(page: PDFPageProxy): (List & { flags: number }) | undefined {
 export const onto = (vp: PageViewport, [x0, y0, x1, y1]: Box) =>
   [...vp.convertToViewportPoint(x0, y1), ...vp.convertToViewportPoint(x1, y0)] as Box
 
+/** a page that is drawn, drawn once more as `how` says, from the list it was drawn from: asked for by the flags of the key that
+ *  is held by (64 no annotation, 16 their forms apart), for by others the worker makes a list of its own, its pictures decoded
+ *  again. It throws where the list is gone */
+export function redrawn(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]) {
+  const list = drawnList(page)
+  if (!list) throw new Error('glance: list gone')
+  return page.render({ ...how, annotationMode: list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1 })
+}
 /** the pixels a point of a page painted without its text, whatever the screen's */
 export const BARE_SCALE = 2
 /** a page that is drawn, painted once more without the steps `gone` of its list (glyphsOf): its lines, its pictures and its
- *  colours, given to `use` once they are, and emptied after it, whatever came of them. It asks for the list by the flags of the
- *  key it is held by (64 no annotation, 16 their forms apart): by others the worker makes a list of its own, its pictures
- *  decoded again. Nothing of it is read back. It throws where the page could not be painted: its list gone, or the painting
- *  given up (`signal`) */
+ *  colours, given to `use` once they are, and emptied after it, whatever came of them. Nothing of it is read back. It throws
+ *  where the page could not be painted: its list gone, or the painting given up (`signal`) */
 export async function bareOf(
   page: PDFPageProxy,
   gone: ReadonlySet<number>,
   signal: AbortSignal,
   use: (page: HTMLCanvasElement) => void,
 ): Promise<void> {
-  const list = drawnList(page)
-  if (!list) throw new Error('glance: list gone')
   const viewport = page.getViewport({ scale: BARE_SCALE })
   const canvas = document.createElement('canvas')
   canvas.width = viewport.width
   canvas.height = viewport.height
-  const annotationMode = list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1
-  const task = page.render({ canvas, viewport, annotationMode, operationsFilter: (i) => !gone.has(i) })
-  signal.addEventListener('abort', () => task.cancel())
   try {
+    const task = redrawn(page, { canvas, viewport, operationsFilter: (i) => !gone.has(i) })
+    signal.addEventListener('abort', () => task.cancel())
     await task.promise
     signal.throwIfAborted()
     use(canvas)
   } finally {
-    canvas.width = 0
+    dropCanvas(canvas)
   }
 }
 

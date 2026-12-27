@@ -165,8 +165,6 @@ export interface ViewContent {
   back?: ((over: HTMLElement, at: SlotAt | null) => boolean) | null
   /** what is laid over let go with its drawing (its text layer out of PDF.js's registry) */
   free?: ((over: HTMLElement) => void) | null
-  /** an original's page that is the page's last word: nothing of a layer is to take its place (its owner's rule) */
-  last?: boolean
 }
 /** what an owner lays over the original's page a slot shows (a glance), made over the page's pixels; null: nothing to draw */
 export type Cover = (pixels: HTMLCanvasElement, viewport: PageViewport, signal: AbortSignal) => HTMLElement | null
@@ -227,6 +225,10 @@ export interface StackEvents {
    *  observer has its own (a slot drawn while it was near and scrolled into the view has no other event: nothing of it is
    *  drawn then) */
   view: { n: number; on: boolean }
+  /** what is in view of slot n, which has a cover, told anew as the stack reads it (a scroll, a zoom at rest, a drawing of it):
+   *  its box in the page view's viewport, and the canvas of the original the slot shows, null while that is drawn. Nothing while
+   *  a zoom goes on or the left's page is still to be drawn at its scale, and nothing once the cover fades out */
+  area: { n: number; seen: readonly [number, number, number, number]; pixels: HTMLCanvasElement | null }
   /** every page's own size is known */
   sized: { pages: number }
   /** a content swapped in */
@@ -329,6 +331,8 @@ interface Drawing {
   ahead: ((kept: boolean) => void) | null
   /** made before the reader's last ask for something else (Stack.asked): it stays for nothing */
   past?: true
+  /** the document's time as its pixels were first in its slot */
+  since?: number
 }
 interface Slot {
   n: number
@@ -344,8 +348,6 @@ interface Slot {
   readers: Set<Reader>
   /** the cover over its original's page (`cover`), and its fade where it is going out */
   cover?: { el: HTMLElement; out: Animation | null; ac: AbortController } | null
-  /** its reader has had the page of the layer in view here: no cover of it again */
-  final?: boolean
 }
 /** a read of a slot's drawing of content `key` waiting for it: served with the drawing whole, or null where it will not be */
 interface Reader {
@@ -446,6 +448,7 @@ export interface Stack {
   dispose(): void
 }
 
+const frameNow = () => Number(document.timeline?.currentTime ?? 0)
 /** drawing d's canvas: its page view's (PDF.js's types say it never has one), else the one put back */
 const canvasOf = (d: Drawing | null | undefined) =>
   (d?.view?.canvas as unknown as HTMLCanvasElement | null | undefined) ?? d?.was ?? null
@@ -603,6 +606,7 @@ export function createStack(o: StackOptions): Stack {
       if (!s) continue
       if (GLANCE && s.inView !== e.isIntersecting) turned.push(s)
       s.inView = e.isIntersecting
+      if (!s.inView) s.div.querySelector(':scope > canvas[inert]')?.getAnimations()[0]?.finish()
       if (s.inView && waiting.delete(s))
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
@@ -848,6 +852,8 @@ export function createStack(o: StackOptions): Stack {
     stopMirror(s, d)
     const was = d.copy
     d.copy = c
+    d.since ??= frameNow()
+    if (GLANCE) d.drawnAt = scale
     if (was?.parentNode === d.holder) was.replaceWith(c)
     else d.holder.replaceChildren(c)
     if (was) {
@@ -987,42 +993,37 @@ export function createStack(o: StackOptions): Stack {
       if (stays(s) && !(isView(c) && c.over)) return
     }
     if (s.shown?.key === c.key) {
-      // (its owner's word of it now, whether it is the page's last, and its cover judged by the word where it is another:
-      // here for whoever asks, a refresh as a page back near whose drawing was kept while it was far, for the focus in it,
-      // and its word changed meanwhile)
-      if (GLANCE && isView(c) && isView(s.shown.content) && s.shown.content.last !== c.last) {
-        s.shown.content.last = c.last
-        cover(s)
-      }
       // (shown at another scale, or let go by a reset: drawn again in place)
       if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
       return
     }
     if (!s.next) s.next = drawingOf(s, c)
-    // (one of the same content on its way: its owner's word of it now, the word the cover is judged by when it is put in place)
-    else if (GLANCE && isView(c) && isView(s.next.content)) s.next.content.last = c.last
     const d = s.next
     if (!d) return
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
     if (!d.view) drawnNow(s, d)
     else ask(s, d)
   }
+  /** the canvas of an original's page drawing d shows, once drawn */
+  const pixelsShown = (d: Drawing | null) =>
+    (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) as HTMLCanvasElement | null
   /** slot s's cover as what the slot shows and its owner's word make it: the one place a cover comes, stands and goes
    *  (Stack.coverOf) */
   function cover(s: Slot) {
     const d = s.shown
     const c = d?.content
-    if (c && isView(c) && !c.own && s.inView) s.final = true
-    const base = !!c && (c.kind === 'left' || (isView(c) && c.own && !c.last))
-    const px = base ? (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) : null
-    const make = base && !s.final ? stack.coverOf?.(s.n, !!px) : null
+    const base = !!c && (c.kind === 'left' || (isView(c) && c.own))
+    const px = base ? pixelsShown(d) : null
+    const make = base ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
+    if (has) areaSoon()
     if (!has) {
       const ac = new AbortController()
-      const el = px && make?.(px as HTMLCanvasElement, viewportAt(s.n) as PageViewport, ac.signal)
+      const el = px && make?.(px, viewportAt(s.n) as PageViewport, ac.signal)
       if (!el) return
       s.div.prepend(el)
       s.cover = { el, out: null, ac }
+      areaSoon()
     } else if (make) {
       has.out?.cancel()
       has.out = null
@@ -1033,9 +1034,32 @@ export function createStack(o: StackOptions): Stack {
     } else if (!has.out) {
       // (to nothing from where it stands, one keyframe: over a fade of its own still coming in it goes on from that fade's
       // value, never a step up in the task its page comes; taken back, it stands as that fade has it)
-      has.out = has.el.animate({ opacity: 0 }, COVER_OUT_MS)
-      has.out.onfinish = () => s.cover === has && uncover(s)
+      has.out = fadeOut(has.el, () => s.cover === has && uncover(s))
     }
+  }
+  function fadeOut(el: HTMLElement, gone: () => void): Animation {
+    // (its end held until `gone`: WebKit showed it whole again between the two)
+    const out = el.animate({ opacity: 0 }, { duration: COVER_OUT_MS, fill: 'forwards' })
+    out.onfinish = gone
+    return out
+  }
+  /** an original a reader may have seen (there since an earlier frame, in view) gives way to its translation: its canvas alone,
+   *  over the translation and out of its way, fades, is emptied and goes by itself; its page out of view alone ends it sooner (PDF-READER §11.8) */
+  function leave(s: Slot, was: Drawing, d: Drawing) {
+    const px = was.copy ?? (was.view?.renderingState === FINISHED ? canvasOf(was) : null)
+    const now = frameNow()
+    if (!px || !d.over || was.over || s.cover || !s.inView || (was.since ?? now) >= now) return
+    if (document.hidden || !s.div.checkVisibility({ checkVisibilityCSS: true })) return
+    if (was.copy) was.copy = null
+    else Object.assign(was.view as PDFPageView, { canvas: null })
+    px.inert = true
+    // (over the links, under the highlight; begun under 1 and at this frame's time: the first picture shows the translation)
+    px.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; opacity: 0.95'
+    s.div.prepend(px)
+    fadeOut(px, () => {
+      px.remove()
+      Object.assign(px, { width: 0, height: 0 })
+    }).startTime = now
   }
   /** a cover's end, the one there is: out of its slot, what is still being made of it given up (its signal) */
   function uncover(s: Slot) {
@@ -1056,6 +1080,7 @@ export function createStack(o: StackOptions): Stack {
       s.next = null
       s.shown = d
       if (was) {
+        leave(s, was, d)
         was.holder.replaceWith(d.holder)
         release(was, s)
       } else s.div.append(d.holder)
@@ -1067,6 +1092,7 @@ export function createStack(o: StackOptions): Stack {
       keepFocus(s, focus)
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
+    if (d.view) d.since ??= frameNow()
     if (GLANCE) cover(s)
     if (!d.view) {
       if (d.copy) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
@@ -1298,7 +1324,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !pv || !s.inView || picture(s)) continue
+        if (!d || !(pv || (GLANCE && s.cover)) || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1307,6 +1333,10 @@ export function createStack(o: StackOptions): Stack {
           maxY = (Math.min(view.bottom, r.bottom) - r.top) / k
         // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
         if (!(maxX > minX && maxY > minY)) continue
+        // (its page at rest at this scale, the left's copy taken anew; a cover on its way out is left as it is)
+        if (GLANCE && s.cover && !s.cover.out && !redrawTimer && !(d.copy && d.drawnAt !== scale))
+          tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
+        if (!pv) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))
         // (no detail canvas now, the page in view whole or under the cap: the crops cut for one go with it)

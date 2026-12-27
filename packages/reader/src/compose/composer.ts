@@ -64,10 +64,11 @@ import {
   detailCropsFor,
   detailKept,
   detailPixels,
+  dropAll,
   dropCanvas,
   holeOf,
   regionAnew,
-  type Rounding,
+  roundOf,
   svgOf,
   turned,
   uprightOf,
@@ -75,28 +76,17 @@ import {
 import { canvasMeasure, laidText, releaseText, type TextContent, textContentOf, textLayerOf } from './text.ts'
 import { ATTRIBUTE, decidedFor, decideOnce, renderingOf } from './text-rendering.ts'
 
-/** a page view's box rounding as PDF.js set it on the page box it drew (--scale-round-x, -y; where it set none, its sheet's
- *  1 px): the crops' canvas is floored to it, as that box is (paint.ts cropGrid) */
-function roundingOf(at: SlotAt): Rounding {
-  const st = at.view.div?.style
-  const px = (v: string | undefined) => Number.parseFloat(v ?? '') || 1
-  return { x: px(st?.getPropertyValue('--scale-round-x')), y: px(st?.getPropertyValue('--scale-round-y')) }
-}
 /** the device pixels a CSS px of a slot's page view (its output scale) */
 const outputScaleOf = (at: SlotAt) =>
   (at.view as unknown as { outputScale?: { sx: number; sy: number } }).outputScale ?? { sx: 1, sy: 1 }
 /** the crops' grid of a slot's page view as it stands: its device pixels, its rounding */
-const cropGridOf = (at: SlotAt) => cropGrid(at.viewport, outputScaleOf(at), roundingOf(at))
+const cropGridOf = (at: SlotAt) => cropGrid(at.viewport, outputScaleOf(at), roundOf(at.view.div))
 /** the most device pixels one canvas of page view `view` may hold: PDF.js's cap its canvases are drawn under (its
  *  maxCanvasPixels within capCanvasAreaFactor of the screen, OutputScale.capPixels); none known, no bound */
 function capOf(kit: Kit, view: Drawn['view']): number {
   const lib = (kit as { lib?: Partial<Kit['lib']> }).lib
   const cap: unknown = lib?.OutputScale?.capPixels(view.maxCanvasPixels ?? -1, view.capCanvasAreaFactor ?? -1)
   return typeof cap === 'number' && cap > 0 ? cap : Number.POSITIVE_INFINITY
-}
-/** every canvas of a link preview's region let go */
-function dropAll(el: HTMLElement) {
-  for (const c of el.querySelectorAll('canvas')) dropCanvas(c)
 }
 /** what the right draws of page n inside `box` at `scale` (a link preview's copy of a region, Composer.region), copied from
  *  its drawing `d` read whole (stack.read): its page view's pixels, its crops (their canvas, or while the page is parked off
@@ -535,13 +525,7 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    // (arXiv's page as the page's last word where the layer lays nothing over it, the rule's: no part, or laid with nothing of
-    // its own from rows that are all in. Never a failure's or a stall's, nor a page a row of which did not come or failed:
-    // another try may mend those; and never once the layer's document has gone, its word with it)
-    const c0 = originalOf(n, settledOriginal(n))
-    if (!GLANCE) return c0
-    const P = recs.get(n)
-    return c0 && composed && P?.nothing && ![...P.read.values()].some((r) => !r?.ok) ? { ...c0, last: true } : c0
+    return originalOf(n, settledOriginal(n))
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -584,7 +568,15 @@ export function createComposer(o: ComposerOptions): Composer {
     const pdfPage = await doc.getPage(n)
     const out = outputScaleOf(at)
     // (each crop cut from its own page: this one, or another of a member laid across a page break)
-    const crops = await cropsFor(page, (k) => doc.getPage(k), at.viewport, g.crops, out, at.signal, roundingOf(at))
+    const crops = await cropsFor(
+      page,
+      (k) => doc.getPage(k),
+      at.viewport,
+      g.crops,
+      out,
+      at.signal,
+      roundOf(at.view.div),
+    )
     if (crops) el.append(crops)
     const tCrops = performance.now()
     const text = texts.get(n) ?? textContentOf(pdfPage)
@@ -605,7 +597,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const was = el.querySelector<HTMLCanvasElement>(':scope > canvas.axt-crops')
     if (!was) return
     const out = outputScaleOf(at)
-    const round = roundingOf(at)
+    const round = roundOf(at.view.div)
     if (was.width === cropGridOf(at).px[0]) return
     const next = await cropsFor(page, (k) => doc.getPage(k), at.viewport, g.crops, out, at.signal, round)
     if (!next || at.signal.aborted || was.parentNode !== el) return
@@ -613,8 +605,7 @@ export function createComposer(o: ComposerOptions): Composer {
     if (det && det.dataset.axtScale === String(at.viewport.scale)) next.style.clipPath = was.style.clipPath
     else if (det) detailAway(el)
     was.replaceWith(next)
-    was.width = 0
-    was.height = 0
+    dropCanvas(was)
   }
   /** a laid page's crops cut again for the area its page view's detail canvas draws, at that canvas's resolution (past PDF.js's
    *  canvas cap); `area` null where it draws none any more. Whether its crops for that area stand once it is done (false: let
