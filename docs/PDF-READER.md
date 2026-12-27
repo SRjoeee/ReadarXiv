@@ -2720,7 +2720,8 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   viewer, `viewer.update()` as the pane is resized, which PDF.js's application calls as its window is). The size was asked by
   nobody: a display chosen or a phone turned had laid the pages at another scale, which asked, until the reader's zoom was kept
   through both (§3), and the part a wider pane brought into view then stood at the capped canvas's resolution, a fifth of the
-  screen's on a phone at 200 %, until the next scroll. **It is asked of a page some of which is seen alone**: a pane at no
+  screen's on a phone at 200 %, until the next scroll. Each side's page number is told anew there too (`viewer.update()` tells
+  the left's, `tellRightPage` the right's): a window made taller showed the left's page 2 beside the right's 1. **It is asked of a page some of which is seen alone**: a pane at no
   width (the website's sheet, the other side shown alone) asked for an area of no width and lost the sharp one it stood with;
   a page the zoom itself put out of the view, in the frame before the observer tells it, asked for one of a negative height,
   whose square root PDF.js takes, and an area that is no number is never found to be another: its page stayed blurred for as
