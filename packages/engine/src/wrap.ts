@@ -118,7 +118,7 @@ type WrapOptions = {
   groupsDoc?: number
   compose?: boolean
 }
-/** a form a page's figures were wrapped in: its container, its groups, its new stream and that stream deflated */
+/** a form a page's groups were wrapped in: its container, its groups, its new stream and that stream deflated */
 interface WrappedForm {
   key: string
   cont: Container
@@ -420,14 +420,15 @@ export async function wrapOf(
             : v.toString()
     const order = [...plans.keys()].sort((a, b) => a - b)
     let docFull = false
-    // (asked for figures alone; where a page's dictionary fails the asking, no page's figures are wrapped)
-    let figured = [...plans.values()].some(planHasFigures),
-      shared = new Set<PdfObject>()
-    try {
-      if (figured) shared = onTwoPages(R)
-    } catch (e) {
-      if (isMemoryError(e)) throw e
-      figured = false
+    // (read once, for the first page that asks to write in a form; where a page's dictionary fails the reading, no form is written)
+    let read: Set<PdfObject> | null | undefined
+    const shared = () => {
+      if (read === undefined) {
+        read = null
+        read = onTwoPages(R)
+      }
+      if (!read) throw new Error('what two pages lead to is not told')
+      return read
     }
     // (the forms written, for the proof)
     const formsWritten: { ref: PdfRef; groups: Set<string> }[] = []
@@ -443,7 +444,7 @@ export async function wrapOf(
       // without its figures' groups (their units `bounds`: a figure never costs the page); then with its placeholders' and
       // labels' groups merged into the text's)
       const page = (): Attempt => {
-        if (!figured || !planHasFigures(plan)) return attempt(false)
+        if (!planHasFigures(plan)) return attempt(false)
         let first: Attempt
         try {
           first = attempt(true)
@@ -534,10 +535,10 @@ export async function wrapOf(
         continue
       }
       for (const g of [...made.groups].sort()) if (!docGroups.has(g)) docGroups.set(g, next++)
-      // each form the page's figures were wrapped in, written again under its own number: its stream ours, its resources its
+      // each form the page's groups were wrapped in, written again under its own number: its stream ours, its resources its
       // own with /Properties naming its groups (a form is written once in the document: no other page leads to it)
       for (const f of made.forms) {
-        // (a form wrapped is an object of its own, a stream: wrapPage leaves a figure in any other form the original's)
+        // (a form wrapped is an object of its own, a stream: wrapPage writes in no other)
         const fref = f.cont.ref as PdfRef,
           dict = (f.cont.st as PdfStream).dict
         const fres = R.look(dict.get(PDFName.of('Resources')))
@@ -805,17 +806,17 @@ function onTwoPages(R: Remover): Set<PdfObject> {
 /**
  * One page wrapped (or why not): its walk aligned with PDF.js's facts, each event's group, the page's own operators lexed
  * whole and the runs written. `merge` folds the placeholders' and labels' groups into the text's (the bounds' ladder);
- * `figures` false leaves every figure's group out (its ink the page's). A figure's run inside a form is wrapped in the form's own
- * stream, written again (`forms`), where that form is an object of its own with resources of its own, painted at one place of the
- * document (once on the page, and no other page leads to it: `shared`, onTwoPages), and holds no unit's ink beside the figures';
- * where it is not, or where the run's font gives no Unicode a reader can trust (remove.ts unicodeOf), the figure's group is left
- * out, its unit the original's (`figureWhy`: group -> 'shared' | 'unicode' | 'bounds')
+ * `figures` false leaves every figure's group out (its ink the page's). A form all of one unit's ink is wrapped at its Do; a run
+ * in any other is wrapped in the form's own stream, written again (`forms`), where that form is an object of its own with resources
+ * of its own, painted at one place of the document (once on the page, and no other page leads to it: `shared`, onTwoPages). Where
+ * it is not, the page is not wrapped, but for a figure's run: its group is left out, its unit the original's (`figureWhy`: group ->
+ * 'shared' | 'unicode' | 'bounds'), as where its font gives no Unicode a reader can trust (remove.ts unicodeOf)
  */
 function wrapPage(
   R: Remover,
   p: number,
   plan: WrapPlan,
-  { merge, figures, shared }: { merge: boolean; figures: boolean; shared: Set<PdfObject> },
+  { merge, figures, shared }: { merge: boolean; figures: boolean; shared: () => Set<PdfObject> },
 ): Made {
   const budget = pageBudget()
   const al = R.alignPage(p - 1, plan.facts)
@@ -856,23 +857,23 @@ function wrapPage(
       raw.set(e, [(j === undefined ? undefined : (e.sh ? plan.shadings : plan.images)?.get(j)) ?? null])
     }
   }
+  // whether a group may be written in a form's own stream
+  const writable = (cont: Container) => {
+    for (let c: Container | null = cont; c && c !== pc; c = c.parent) {
+      const form = c.st as PdfObject
+      if (!c.ref || !c.ownRes || walk.uses.get(form) !== 1 || shared().has(form)) return false
+    }
+    return true
+  }
   // a figure's groups: kept where its show and its form can carry them, else dropped (its unit the original's)
   if (figures) {
-    const unitInForm = new Set<Container>() // the top-level forms that hold a unit's ink
-    for (const [e, gs] of raw) if (e.cont !== pc && gs.some((g) => g && !isFigure(g))) unitInForm.add(top(e.cont))
     for (const [e, gs] of raw) {
       // (figure groups are groups' names: isFigure holds of a name alone)
       const fg = gs.filter(isFigure) as string[]
       if (!fg.length) continue
       let why: string | null = null
       if (e.kind === 'show' && e.state.font?.unicode === false) why = 'unicode'
-      else if (e.cont !== pc) {
-        for (let c: Container | null = e.cont; c && c !== pc && !why; c = c.parent) {
-          const form = c.st as PdfObject
-          if (!c.ref || !c.ownRes || walk.uses.get(form) !== 1 || shared.has(form)) why = 'shared'
-        }
-        if (!why && unitInForm.has(top(e.cont))) why = 'shared'
-      }
+      else if (!writable(e.cont)) why = 'shared'
       if (why)
         for (const g of fg) {
           drop.add(g)
@@ -880,10 +881,10 @@ function wrapPage(
         }
     }
   }
-  // each event's groups now; a form's Do takes the groups of everything in it but a figure's (a figure's run is wrapped where it
-  // is shown, in the form's own stream)
+  // each event's groups now; a form's Do takes the group of everything in it where that is one unit's, else each run in it is
+  // wrapped where it is shown, in the form's own stream
   const groupsOf = new Map<WalkEvent, (string | null | undefined)[]>()
-  const inForm = new Map<WalkEvent, Set<string | null | undefined>>() // Do event -> Set of groups (null for unowned ink)
+  const inForm = new Map<WalkEvent, [WalkEvent, (string | null | undefined)[]][]>() // Do event -> what it paints
   for (const [e, gs0] of raw) {
     const gs = gs0.map(fold)
     if (e.cont === pc) {
@@ -900,17 +901,20 @@ function wrapPage(
     }
     // (nor does text shown in a mode that paints none, the glyphs of a clip among it)
     if (e.kind === 'show' && (e.state.Tr & 3) === 3) continue
-    const set = inForm.get(d) ?? inForm.set(d, new Set()).get(d)!
-    for (const g of gs) set.add(isFigure(g) ? null : g)
-    if (gs.some(isFigure)) groupsOf.set(e, gs)
+    ;(inForm.get(d) ?? inForm.set(d, []).get(d)!).push([e, gs])
   }
-  for (const [d, set] of inForm) {
-    const owned = [...set].filter((g) => g !== null)
-    if (owned.length > 1 || (owned.length === 1 && set.has(null))) return { ok: false, why: 'a form partly owned' }
-    groupsOf.set(d, owned.length ? [owned[0]] : [null])
+  for (const [d, held] of inForm) {
+    const set = new Set(held.flatMap(([, gs]) => gs))
+    if (set.size === 1 && ![...set].some(isFigure)) groupsOf.set(d, [...set])
+    else
+      for (const [e, gs] of held) {
+        if (!gs.some((g) => g)) continue
+        if (gs.some((g) => g && !isFigure(g)) && !writable(e.cont)) return { ok: false, why: 'a form partly owned' }
+        groupsOf.set(e, gs)
+      }
   }
   // each container's operators, whole, piece by piece (the page's pieces, a form's one stream), and where each walked event is
-  // among them: the page always, a form where a figure's run is in it
+  // among them: the page always, a form where a run of its own is wrapped
   const groups = new Set<string>()
   let sequences = 0,
     split = 0

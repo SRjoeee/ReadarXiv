@@ -44,14 +44,14 @@ async function documentOf(pages: (make: Make) => PageOf[]) {
   return new Uint8Array(await doc.save({ useObjectStreams: false }))
 }
 
-/** the pages `planned` wrapped, page p's line the group `u<p>` and its figure's text `f<p>` */
-async function wrapPages(bytes: Uint8Array, planned: number[], figure = true) {
+/** the pages `planned` wrapped, page p's line the group `u<p>`, each show after it the group `form` gives (its figure's `f<p>`) */
+async function wrapPages(bytes: Uint8Array, planned: number[], form: (p: number, n: number) => string | null = (p) => `f${p}`) {
   const task = getDocument({ ...DOCUMENT_OPTIONS, data: bytes.slice() } as never)
   const doc = await task.promise
   const plans = new Map()
   for (const p of planned) {
     const facts = alignOf(OPS, await (await doc.getPage(p)).getOperatorList())
-    const shows = new Map(facts.codes.map((codes, n) => [n, codes.map(() => (n ? (figure ? `f${p}` : null) : `u${p}`))]))
+    const shows = new Map(facts.codes.map((codes, n) => [n, codes.map(() => (n ? form(p, n) : `u${p}`))]))
     plans.set(p, { facts, shows, paths: new Map() })
   }
   await task.destroy()
@@ -156,8 +156,76 @@ describe('a form two pages lead to', () => {
     for (const figure of [true, false])
       it(`a page with ${name} costs the paper its figures at most (${figure ? 'figures' : 'text alone'})`, async () => {
         const bytes = await documentOf((make) => [painted(make(FORM, FIGURE)), { res: {}, paint: '', set }])
-        const made = await wrapPages(bytes, [1], figure)
+        const made = await wrapPages(bytes, [1], (p) => (figure ? `f${p}` : null))
         expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 0, names: new Set(['u1']) })
         expect(made.pages.get(1)?.figureWhy).toEqual(new Map(figure ? [['f1', 'bounds']] : []))
       })
+})
+
+// A paper's own text in a form with other ink: a paper bound into another file (its whole page one form), a boxed passage made a
+// form of its own. The page was refused whole, `a form partly owned`, though the form is written as a figure's is
+describe("a form that holds units' text beside other ink", () => {
+  const line = (x: number, y: number, text: string) => `BT /F1 20 Tf ${x} ${y} Td (${text}) Tj ET`
+  const BODY = `${line(10, 60, 'First unit')} ${line(10, 35, 'Second unit')} ${line(10, 10, 'no unit')}`
+  const texts = (p: number, n: number) => ['a', 'b', null][(n - 1) % 3] && `u${p}${['a', 'b'][(n - 1) % 3]}`
+  const off = (bytes: Uint8Array, p: number, ...names: string[]) =>
+    renderPage(bytes, p, { off: (name) => names.includes(name) })
+  /** page 1 with these lines of its form alone, no group: what the page with the others' groups off must show */
+  const left = async (...lines: string[]) =>
+    renderPage(await documentOf((make) => [painted(make(FORM, lines.join(' ')))]), 1)
+
+  it('is wrapped, each unit its own ink and no other', async () => {
+    const bytes = await documentOf((make) => [painted(make(FORM, BODY))])
+    const made = await wrapPages(bytes, [1], texts)
+    expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 1, names: new Set(['u1', 'u1a', 'u1b']) })
+    expect(pixelsApart(await renderPage(bytes, 1), await renderPage(made.bytes, 1))).toBe(0)
+    const none = line(10, 10, 'no unit')
+    expect(pixelsApart(await off(made.bytes, 1, 'axt:u1a'), await left(line(10, 35, 'Second unit'), none))).toBe(0)
+    expect(pixelsApart(await off(made.bytes, 1, 'axt:u1a', 'axt:u1b'), await left(none))).toBe(0)
+  })
+  it("is wrapped with a figure's text and a picture in it, each its own", async () => {
+    const picture = '0.5 g 300 10 40 40 re f'
+    const bytes = await documentOf((make) => [painted(make(FORM, `${BODY} ${picture}`))])
+    const made = await wrapPages(bytes, [1], (p, n) => (n === 3 ? `f${p}` : texts(p, n)))
+    expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 1 })
+    expect(made.pages.get(1)?.figureWhy).toEqual(new Map())
+    expect(pixelsApart(await off(made.bytes, 1, 'axt:u1a', 'axt:u1b', 'axt:f1'), await left(picture))).toBe(0)
+  })
+  it('in a form inside a form, written in the one that shows it', async () => {
+    const bytes = await documentOf((make) => [painted(make(FORM, '/In Do', { XObject: { In: make(FORM, BODY) } }))])
+    const made = await wrapPages(bytes, [1], texts)
+    expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 1 })
+    expect(pixelsApart(await off(made.bytes, 1, 'axt:u1a', 'axt:u1b'), await left(line(10, 10, 'no unit')))).toBe(0)
+  })
+  // (a group in such a form hides ink where no translation stands: the page is the original's, as it was)
+  const kept: [string, (make: Make) => PageOf[]][] = [
+    ['painted by two pages', (make) => [make(FORM, BODY)].flatMap((form) => [painted(form), painted(form)])],
+    [
+      'painted twice on its page',
+      (make) => [{ ...painted(make(FORM, BODY)), paint: '/Fm Do 1 0 0 1 0 200 cm /Fm Do' }],
+    ],
+    [
+      'inside a form painted twice',
+      (make) => {
+        const outer = make(FORM, '/In Do', { XObject: { In: make(FORM, BODY) } })
+        return [{ ...painted(outer), paint: '/Fm Do 1 0 0 1 0 200 cm /Fm Do' }]
+      },
+    ],
+    [
+      'beside a page the document cannot tell the forms of',
+      (make) => [painted(make(FORM, BODY)), { res: {}, paint: '', set: () => ({ Resources: [] }) }],
+    ],
+  ]
+  for (const [name, pages] of kept)
+    it(`${name}: the page is the original's`, async () => {
+      const made = await wrapPages(await documentOf(pages), [1], texts)
+      expect(made.pages.get(1)).toMatchObject({ ok: false })
+      expect(made.groups.size).toBe(0)
+    })
+  it("a form all of one unit's ink is hidden whole at its place, one two pages paint too", async () => {
+    const bytes = await documentOf((make) => [make(FORM, FIGURE)].flatMap((form) => [painted(form), painted(form)]))
+    const made = await wrapPages(bytes, [1], (p) => `u${p}`)
+    expect(made.pages.get(1)).toMatchObject({ ok: true, forms: 0 })
+    expect(await changed(made.bytes, 2, 1)).toBe(0)
+  })
 })
