@@ -1566,7 +1566,8 @@ them is a table's rows, where two texts stand side by side, none goes across, an
 text (the rules at a page's head and foot have two columns of it between them). In a table a line ends at a gap of 0.6 of a size,
 where a paragraph's bound is 1.4: a row was one line, asked as one sentence, its numbers drawn out of their columns. A cell is no
 heading, no reference and no name, and has no least length: what is asked is told by R1 (§18.72), the final page's own test of
-whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
+whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Its room is to
+the next cell of its row, or to the table's end: by the word's own width alone a longer translation was set as small as its marks. Known: columns
 that stand closer than 0.6 are one line still; a table without rules, or with one, is read as before.
 
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The

@@ -11,8 +11,8 @@ import { type Box, type Glyph, glyphsOf } from './glyphs.ts'
 /** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
  *  blank's none). A script, set smaller than its line, is of mathematics too */
 type Run = Glyph & { at: Glyph[] }
-/** a line; `cell`: a piece of one that stands in a table (tablesOf) */
-export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box; cell?: boolean }
+/** a line; `cell`: the table it stands in, where it is a cell's (tablesOf) */
+export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box; cell?: Box }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
@@ -184,7 +184,7 @@ function linesOf(glyphs: Glyph[], bars: Box[]): L[] {
   // (a line printed again where it stands, a figure drawn twice for its weight: read once)
   const seen = new Set<string>()
   const parted = lines.flatMap((rs) => {
-    const cell = tables.some((t) => inside(round(rs.map((r) => r.ink)), t))
+    const cell = tables.find((t) => inside(round(rs.map((r) => r.ink)), t))
     return cell ? pieces(rs).map((p) => ({ ...lineOf(p), cell })) : [lineOf(rs)]
   })
   return parted.filter((l) => {
@@ -197,7 +197,7 @@ function linesOf(glyphs: Glyph[], bars: Box[]): L[] {
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
 /** whether a line stands under the one before it, of its size */
 const below = (last: L, l: L) =>
-  last.cell === l.cell &&
+  !last.cell === !l.cell &&
   Math.abs(last.size - l.size) < 0.13 * l.size &&
   Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
 /** how far apart the lines of one paragraph may be on this page, in their size: 1.55, or a little over the page's own pitch (a
@@ -678,8 +678,12 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       'name' in b
         ? all.filter((l) => l.base < head.base && head.base - l.base < 4 * size && l.x0 < m1 && l.x1 > m0)
         : []
+    // (a cell's is to the next one of its row, a column's gap before it, or to the table's end)
+    const box = round(lines.map((l) => l.ink))
+    const next = all.filter((l) => head.cell && l.x0 > m1 && l.ink[1] < box[3] && l.ink[3] > box[1])
+    const end = head.cell ? Math.min(head.cell[2], ...next.map((l) => l.x0 - COLUMN * size)) : m1
     const c0 = Math.min(m0, ...under.map((l) => l.x0)),
-      c1 = Math.max(m1, ...under.map((l) => l.x1))
+      c1 = Math.max(m1, end, ...under.map((l) => l.x1))
     const plain = textOf(lines).trim()
     return [
       {

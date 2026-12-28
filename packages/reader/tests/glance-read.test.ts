@@ -1269,6 +1269,15 @@ describe('a table between its rules', () => {
     ])
   })
 
+  it('gives a cell the room to the next of its row, a column’s gap before it, and the last one to the table’s end', async () => {
+    const { members } = await read([...above, ...rows], 2, [rule(552), rule(520)])
+    expect(members.slice(1).map((m) => m.lines.map((l) => [l[7], l[8]]))).toEqual([
+      [[80, 110]],
+      [[116, 372]],
+      [[80, 110]],
+    ])
+  })
+
   it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {
     const before = [['Model Score/Full', ['cell', 'figure']]]
     expect(await cells(rows, rule(552))).toEqual(before)
