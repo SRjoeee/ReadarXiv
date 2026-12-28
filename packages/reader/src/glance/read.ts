@@ -702,7 +702,14 @@ export function blocksOfPage(
   layers: Parameters<typeof glyphsOf>[2],
   /** whether the page before it, where it has been read, ends in the bibliography */
   after = false,
-): { blocks: Block[]; lines: L[]; gone: ReadonlySet<number>; lacks?: 'list' | 'face'; ends?: boolean } {
+): {
+  blocks: Block[]
+  lines: L[]
+  gone: ReadonlySet<number>
+  rules?: Box[]
+  lacks?: 'list' | 'face'
+  ends?: boolean
+} {
   const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
@@ -824,7 +831,8 @@ export function blocksOfPage(
     if (is) out[i]?.of.push('reference')
   })
   const last = out.findLastIndex((b) => !b.of.includes('inkheads'))
-  return { blocks: out, lines, gone: drawn.texts, ends: refs[last] ?? after }
+  const rules = [...drawn.bars].flatMap(([k, b]) => (drawn.texts.has(k) ? [] : [b]))
+  return { blocks: out, lines, gone: drawn.texts, rules, ends: refs[last] ?? after }
 }
 /** a unit's pieces, what is set otherwise than its base (`look`, the run `base`) in a span: a stretch with a letter or a digit,
  *  a blank and a formula in it where they stand between two parts of it (`runs`: the unit's; ids go on from its `last`) */
@@ -866,29 +874,39 @@ function spanned(
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */
-export function partOf(page: number, blocks: Block[], all: L[]): Part {
+export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = []): Part {
   const fonts = new Map<string, number>()
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
   // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
+  // (by its baseline, or by its top where it is taller than its letters)
+  const marks = [
+    ...all.map((m) => ({
+      of: m,
+      ink: m.ink,
+      base: m.base,
+      size: m.size,
+      at: Math.max(m.base, m.ink[3] - 0.8 * m.size),
+    })),
+    ...rules.map((ink) => ({ of: undefined, ink, base: ink[3], size: 0, at: ink[3] })),
+  ]
   const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
-    // (what stands next under a line across its column, by its baseline, or by its top where it is taller than its letters)
-    const at = (m: L) => Math.max(m.base, m.ink[3] - 0.8 * m.size)
+    // (what stands next under a line across its column, a rule's too)
     const under = (l: L) => {
       const [x0, x1] = sideOf(l)
-      const next = all.filter(
-        (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m) && m.ink[0] < x1 && m.ink[2] > x0,
+      const next = marks.filter(
+        (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m.of as L) && m.ink[0] < x1 && m.ink[2] > x0,
       )
-      return next.sort((m, n) => at(n) - at(m))[0]
+      return next.sort((m, n) => n.at - m.at)[0]
     }
     const ends = lines.flatMap((l, i) => {
       const next = lines[i + 1]
       const m = !l.held && (!next || next.held || next.base > l.base) ? under(l) : undefined
       // (never nearer a larger line than its own pitch)
       if (m) sep = Math.max(sep, 1.2 * m.size)
-      return m ? [[i, l.base - at(m), Math.max(0, l.base - foot)] as [number, number, number]] : []
+      return m ? [[i, l.base - m.at, Math.max(0, l.base - foot)] as [number, number, number]] : []
     })
     const last = ends.find(([i]) => i === lines.length - 1)
     return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }
