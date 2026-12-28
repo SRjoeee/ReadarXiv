@@ -464,7 +464,7 @@ const styleOf = (r: Run, size: number): Placed['style'] => {
 /** a float's name, its number and the stop after it, or a capital with none ("Table 4 shows" is a sentence); a statement's,
  *  alone in the face it is set in; an item's number or its mark */
 const FLOAT = /^(Fig(?:ure|\.)?|Table)(\s*)([A-Z]?\d[\d.]*?|[IVXL]+)((?:[.:]|\s?\|)(?=\s)|(?=\s+[^\p{Ll}\s]))/iu
-const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+)$/u
+const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|\p{Lu}\.\d[\d.]*)$/u
 const STATEMENT = /^(\p{Lu}\p{L}+)(\s+)([A-Z]?\.?\d[\d.]*?|[IVXL]+|[A-Z])([.:]?)$/u
 /** the label of these runs, which hold nothing else: its name, its number and its stop, each with its ink, or the number or
  *  the mark they are */
@@ -548,7 +548,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       const item = () =>
         lookOf(head.runs[0] as Run) !== lookOf(head.runs[blank + 1] as Run) ||
         head.runs.every((r, i) => inked(r) || i === blank || wide(i) < 0.9 * wide(blank))
-      const number = heading ? HEAD_NUM.test(text) : ITEM.test(mark) && item()
+      const number = (heading && HEAD_NUM.test(text)) || (ITEM.test(mark) && item())
       let k = number ? blank : 0
       if (float) for (let n = 0; n < float[0].length; k++) n += (head.runs[k] as Run).s.length
       const [at, rest] = k ? cutAt(head, k) : []
@@ -890,10 +890,11 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       size: m.size,
       at: Math.max(m.base, m.ink[3] - 0.8 * m.size),
     })),
-    ...rules.map((ink) => ({ of: undefined, ink, base: ink[3], size: 0, at: ink[3] })),
+    ...rules.flatMap((ink) => [ink[3], ink[1]].map((y) => ({ of: undefined, ink, base: y, size: 0, at: y }))),
   ]
   const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
-    // (what stands next under a line across its column: a line of text, or a rule under the line's own letters)
+    // (what stands next under a line across its column: a line of text, or a rule or a box's edge under the line's own
+    // letters)
     const under = (l: L) => {
       const [x0, x1] = sideOf(l)
       const next = marks.filter(
