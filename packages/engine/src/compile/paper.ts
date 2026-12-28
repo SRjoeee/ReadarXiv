@@ -284,9 +284,8 @@ const BIBITEM_LINE = /^[ \t]*\\bibitem(?![A-Za-z@])/m
  * `shipped` (the package holds the job's .bbl), `none` (no \\bibliography), `biblatex` (biber's data is no text), `bib-missing`
  * (a .bib it names is not the package's: latexmk -norc runs no BibTeX then, and nor does the marked compile), `engine` (the
  * host runs no such compiler), `compile` (the pass did not run through, or the host threw), `no-files` (none returned),
- * `aux-jobs` (another job's bibliography beside the main one's: chapterbib, multibib, bibunits), `biber` (the pass wrote a
- * .bcf), `no-bbl` (no thebibliography, or one of no \\bibitem), `moved` (another unit changed with it), `entries` (an entry the
- * paper opened again reads past its end, over another \\bibitem: 2610.21770v1's entry whose \\href holds a URL's `%3F`, which the
+ * `aux-jobs` (biblatex's jobs, more than one: bibStepOf), `biber` (the pass wrote a .bcf), `no-bbl` (no thebibliography, one of
+ * no \\bibitem, or one arXiv's converter does not make), `moved` (another unit changed with it), `entries` (an entry the paper opened again reads past its end, over another \\bibitem: 2610.21770v1's entry whose \\href holds a URL's `%3F`, which the
  * front end read as a comment and TeX does not, ran over the 18 entries after it, and marked so their citations were undefined). `compilerOf`, as
  * markedOfPaper's: asked before the pass, and the paper opened again keeps what it said. `files`, beside the .bbl, every file the
  * pass wrote, which the marked compile's pass loop carries into its pass 1 (markedOfPaper `carried`). Never throws but a failed allocation
@@ -323,8 +322,10 @@ export async function madeBibliography(
   }
   if (!ranThrough(c)) return done({ kept: 'compile' })
   if (!c!.files) return done({ kept: 'no-files' })
-  if (otherBibJobs(c!.files, main)) return done({ kept: 'aux-jobs' })
-  if (bibMissing(c!.files, paper.fsys)) return done({ kept: 'bib-missing' })
+  const step = bibStepOf(c!.files, main)
+  if (step === 'aux-jobs') return done({ kept: 'aux-jobs' })
+  if (bibMissing(c!.files, main, paper.fsys)) return done({ kept: 'bib-missing' })
+  if (step === 'none') return done({ kept: 'no-bbl' })
   if (c!.files.has(`${job}.bcf`)) return done({ kept: 'biber' })
   const bytes = c!.files.get(`${job}.bbl`)
   if (!bytes || !/\\begin\s*\{thebibliography\}/.test(texText(bytes)) || !/\\bibitem(?![A-Za-z@])/.test(texText(bytes)))
@@ -584,8 +585,20 @@ export async function markedOfPaper(
   /** the result, with the loop's record where it ran */
   const result = (r: Marked): Marked => (cm ? { ...r, cm } : r)
   const job = jobName(main),
-    count = paper.units.length,
-    bibtex = paper.meta.bbl ? false : null
+    count = paper.units.length
+  /** the bibliography the loop's first pass settled (bibStepOf `main`: its .bbl, `none`: no file), which no later request makes
+   *  again; null: none settled */
+  const bib: { bbl: Map<string, Uint8Array> | null } = { bbl: null }
+  /** a `rerun` request (latexmk's every pass) for a paper's files: the marked original's, the loop's fallback, the guard's
+   *  attempts, the unmarked original, each with the one bibliography step the paper has */
+  const everyPass = (own: Map<string, Uint8Array>, written = wantFinal): CompileRequest => ({
+    main,
+    engine,
+    rerun: true,
+    bibtex: paper.meta.bbl || bib.bbl ? false : null,
+    overrides: bib.bbl ? new Map([...bib.bbl, ...own]) : own,
+    ...(written ? { files: true } : {}),
+  })
   /** whether a marked request died and the paper's marked requests are reduced from it on (`reduce`: markedAsk) */
   let reduced = false
   /** the marked original's files, the units of `unmarked` as the paper's own and the babel names marked or not; reduced (no
@@ -682,7 +695,8 @@ export async function markedOfPaper(
         wall,
         budget: compileBudgetMs,
         bound: filesBound,
-        keep: wantFinal,
+        everyPass,
+        bib,
         settled,
         seed: carried,
         asks: plan?.asked.length
@@ -692,7 +706,7 @@ export async function markedOfPaper(
     // (every pass, the bibliography's step as the paper needs it; one that did not run through (ranThrough) is no marked
     // original, whatever PDF it left — 2610.20713's, TL2025's 7 pages of 15 before its hundredth error; with the files it wrote,
     // which the final pass is made over)
-    return markedAsk({ main, engine, rerun: true, bibtex, overrides: files, ...(wantFinal ? { files: true } : {}) })
+    return markedAsk(everyPass(files))
   })
   // (`decorated`, the texts TeX set beside a decoration of their own (readInkDecorated): the instrument's alone, no marks file's)
   const options: MarkedOptions = {
@@ -955,7 +969,7 @@ export async function markedOfPaper(
       // (a failed allocation is the run's, never the paper's refusal)
       try {
         const was = reduced
-        c = await markedAsk({ main, engine, rerun: true, bibtex, overrides: f, ...(wantFinal ? { files: true } : {}) })
+        c = await markedAsk(everyPass(f))
         // (asked again reduced: read by the reduced files, which are those it was given)
         if (reduced && !was) {
           sp = {}
@@ -974,7 +988,7 @@ export async function markedOfPaper(
       g.extra++
       let c: Compiled | null = null
       try {
-        c = await asked({ main, engine, rerun: true, bibtex, overrides: unmarkedFiles(paper) })
+        c = await asked(everyPass(unmarkedFiles(paper), false))
       } catch (e) {
         if (isMemoryError(e)) throw e
       }
@@ -1256,21 +1270,39 @@ const bibInput = (files: ReadonlyMap<string, Uint8Array>): string =>
         `${p}\n${p.endsWith('.bcf') ? latin1(b) : (latin1(b).match(/^\\(?:citation|bibdata|bibstyle)\{.*$/gm) ?? []).join('\n')}`,
     )
     .join('\n')
-/** whether a pass wrote a bibliography job beside the main one's (an aux of another name holding a \bibdata: chapterbib, multibib,
- *  bibunits), which latexmk runs BibTeX on and a one-pass request (the main job's bibliography step alone) never does */
-const otherBibJobs = (files: ReadonlyMap<string, Uint8Array>, main: string): boolean =>
-  [...files].some(([p, b]) => /\.aux$/.test(p) && p !== `${jobName(main)}.aux` && /^\\bibdata\{/m.test(latin1(b)))
-/** whether a bibliography the pass names has no .bib file in the project nor among the files the pass wrote (a \bibdata name in an
- *  aux, a datasource of a .bcf): the bibliography step's tool would run, but latexmk -norc (bibtex_use 1) skips BibTeX and biber
- *  when any .bib is missing, and BibTeX writes an empty thebibliography none of L's passes has. A .bib the pass writes itself is
+/**
+ * The bibliography step of a paper that ships no `<job>.bbl`, by what its first pass wrote, as arXiv's converter decides it
+ * (github.com/arXiv/submission-tools, tex_to_pdf_converters.py): biblatex's requests in `<job>.run.xml`, each its own job
+ * (`aux-jobs` where there is more than the main one: latexmk's, which runs them all); else BibTeX once, on the main job, where
+ * its own aux names a style and a .bib that is not REVTeX's list of controls alone (`main`), or no BibTeX (`none`). A \bibdata in
+ * another aux (multibib, bibunits, chapterbib, an \include) is no job of arXiv's, and is one of latexmk's. Null where the two
+ * do the same: no aux names a \bibdata, or the main one alone and as arXiv's asks it
+ */
+const bibStepOf = (files: ReadonlyMap<string, Uint8Array>, main: string): 'aux-jobs' | 'main' | 'none' | null => {
+  const job = jobName(main),
+    text = (p: string) => latin1(files.get(p) ?? new Uint8Array()),
+    named = (command: string) =>
+      [...text(`${job}.aux`).matchAll(new RegExp(`^\\\\${command}\\{(.*)\\}\\s*$`, 'gm'))].at(-1)?.[1]?.trim()
+  const jobs = [...files.keys()].filter((p) => p.endsWith('.aux') && /^\\bibdata\{/m.test(text(p))),
+    others = jobs.some((p) => p !== `${job}.aux`)
+  if (!jobs.length) return null
+  if (/<external\b[^>]*\bpackage="biblatex"/.test(text(`${job}.run.xml`))) return others ? 'aux-jobs' : null
+  const data = named('bibdata'),
+    notes = text(`${job}Notes.bib`).trimEnd()
+  if (!named('bibstyle') || !data || (data === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes))) return 'none'
+  return others ? 'main' : null
+}
+/** whether a bibliography the pass names has no .bib file in the project nor among the files the pass wrote (a \bibdata name in
+ *  the job's aux, a datasource of a .bcf): the bibliography step's tool would run, but latexmk -norc (bibtex_use 1) skips BibTeX
+ *  and biber when any .bib is missing, and BibTeX writes an empty thebibliography none of L's passes has. A .bib the pass writes itself is
  *  on the disk latexmk looks at when it decides: REVTeX 4.x writes `<job>Notes.bib` (its notes as entries) and names it in
  *  \bibdata before the paper's own, so every REVTeX paper that ships its .bib and no .bbl read as one that lacks a .bib, its
  *  entries no units and its bibliography text no unit owns (2610.20595v1, 2610.21770v1: their entries cut a column at a time).
  *  Over-broad for a .bib of the TeX tree (IEEEabrv): only the `rerun` request is asked then */
-const bibMissing = (files: ReadonlyMap<string, Uint8Array>, fsys: Fsys): boolean => {
+const bibMissing = (files: ReadonlyMap<string, Uint8Array>, main: string, fsys: Fsys): boolean => {
   const names: string[] = []
   for (const [p, b] of files) {
-    if (p.endsWith('.aux'))
+    if (p === `${jobName(main)}.aux`)
       for (const m of latin1(b).matchAll(/^\\bibdata\{([^}]*)\}/gm)) names.push(...m[1]!.split(','))
     else if (p.endsWith('.bcf'))
       for (const m of latin1(b).matchAll(/<bcf:datasource\b[^>]*>([^<]*)</g)) names.push(m[1]!)
@@ -1317,7 +1349,10 @@ const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null =>
  * the passes as they run, so that a compile that throws (the stage's refusal) leaves them told
  *   - pass 1 is the marked files as a draft (no PDF), with the bibliography step after it where the paper ships no
  *     bibliography; every later pass is the final pass's files (finalMainOf: graphicx's draft line made NO_DRIVER_GROUP's),
- *     in full, asking the bibliography step only where its input changed since the step last ran (bibInput)
+ *     in full, asking the bibliography step only where its input changed since the step last ran (bibInput), and never where
+ *     arXiv's converter does less than latexmk (bibStepOf `main`, `none`): the .bbl is then pass 1's, or none, in every later
+ *     request (`bib`). Pass 1 asks BibTeX all the same and a .bbl arXiv does not make is dropped after it: the host runs
+ *     the step within the pass's request, before anything the pass wrote is known here
  *   - each pass is given every file the passes before it returned (Compiled `files`: every file the host saw written, a
  *     rewrite of the same bytes too; pass 1's with every ask's wrapper a class wrote into one taken out, unasked), the latest
  *     copy of each, in place of the paper's own file of that path; never in place
@@ -1332,10 +1367,9 @@ const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null =>
  *   - the `rerun` request for the marked original (`fallback`, answered as it comes, judged by the guard, and the final
  *     pass is made over it) where pass 1 did not run through (not ok — a limit, the budget spent —, stopped short, no AXT-END:
  *     nonstop mode goes on after an error as latexmk -f does: `draft-failed`), where a pass ran through and returned no files (a
- *     host that cannot, or files past its own bound: `no-files`), where pass 1 wrote a bibliography job beside the main one's
- *     (otherBibJobs: chapterbib, multibib, bibunits — no bibliography shipped: `aux-jobs`), which latexmk runs and a one-pass
- *     request does not, or names a .bib the project lacks (bibMissing: latexmk skips the bibliography step then, BibTeX does
- *     not: `bib-missing`), where the files the next pass would be given (carried and returned, its own aside) are past the
+ *     host that cannot, or files past its own bound: `no-files`), where pass 1 asks more than one job of biblatex's
+ *     (bibStepOf — no bibliography shipped: `aux-jobs`), which latexmk runs and a one-pass request does not, or names a .bib
+ *     the project lacks (bibMissing: latexmk skips the bibliography step then, BibTeX does not: `bib-missing`), where the files the next pass would be given (carried and returned, its own aside) are past the
  *     host's `filesBound` (a host holds one pass's files to it: `files-bound`), and where a full pass did not run through or
  *     gave no PDF (`pass-failed`: the `rerun` request is read by the guard, whose remedies a refusal here would skip). The
  *     marked main file always begins with graphicx's draft line (originalFiles); one that did not is the `rerun` request too
@@ -1350,7 +1384,8 @@ async function convergeThenMark(
     wall,
     budget,
     bound,
-    keep = false,
+    everyPass,
+    bib,
     settled,
     seed = null,
     asks = null,
@@ -1358,7 +1393,10 @@ async function convergeThenMark(
     wall: { spent: number; longest: number }
     budget: number | null | undefined
     bound: { count: number; bytes: number } | null | undefined
-    keep?: boolean
+    /** the `rerun` request for the marked files (markedOfPaper's) */
+    everyPass: (own: Map<string, Uint8Array>) => CompileRequest
+    /** the bibliography pass 1 settles, told to every later request (markedOfPaper's) */
+    bib: { bbl: Map<string, Uint8Array> | null }
     settled: WeakSet<Compiled>
     seed?: ReadonlyMap<string, Uint8Array> | null
     /** the asks pass 1 carries (markedOfPaper `asks`): its files with them, the samples asked, and what to do with the answers */
@@ -1431,18 +1469,11 @@ async function convergeThenMark(
       }
     return count <= bound.count && bytes <= bound.bytes
   }
-  const bibtexNext = () => !shipped && bibInput(carried) !== bibSeen
+  const bibtexNext = () => !shipped && !bib.bbl && bibInput(carried) !== bibSeen
   const fallback = async (why: NonNullable<ConvergeRecord['fallback']>) => {
     cm.fallback = why
     // (one `rerun` request for the marked original, answered as it comes: the guard reads it as it reads one made without the loop)
-    return compile({
-      main,
-      engine,
-      rerun: true,
-      bibtex: shipped ? false : null,
-      overrides: markedNow(),
-      ...(keep ? { files: true } : {}),
-    })
+    return compile(everyPass(markedNow()))
   }
   if (!fullNow()) return fallback('no-draft-line')
   // (pass 1 with the asks where they are given: a draft, never the settled pass; its answers taken before any later request is
@@ -1457,8 +1488,15 @@ async function convergeThenMark(
   // (the files pass 1 wrote, handed on with every ask's wrapper a class wrote into one taken out: what the source had there)
   if (asks && first.files) first = { ...first, files: unasked(first.files, asks.asked) }
   if (!first.files) return fallback('no-files')
-  if (!shipped && otherBibJobs(first.files, main)) return fallback('aux-jobs')
-  if (!shipped && bibMissing(first.files, paper.fsys)) return fallback('bib-missing')
+  const step = shipped ? null : bibStepOf(first.files, main)
+  if (step === 'aux-jobs') return fallback(step)
+  // (beside another aux's job, the .bbl is BibTeX's of the main one, as arXiv's is: latexmk would run the other too)
+  if (!shipped && step !== 'main' && bibMissing(first.files, main, paper.fsys)) return fallback('bib-missing')
+  if (step) {
+    const isBbl = ([p]: [string, Uint8Array]) => p === `${jobName(main)}.bbl`
+    bib.bbl = new Map(step === 'main' ? [...first.files].filter(isBbl) : [])
+    if (step === 'none') first = { ...first, files: new Map([...first.files].filter((f) => !isBbl(f))) }
+  }
   if (!fits(first, fullNow()!)) return fallback('files-bound')
   take(first, !shipped)
   let last: Compiled | null = null

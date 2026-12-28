@@ -4763,7 +4763,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a figure two pages paint, one form, is no page's figure units, and the
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'146'`: the entries of the main job's list are units beside another bibliography
+job's, §19.13; 145 a figure two pages paint, one form, is no page's figure units, and the
 figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
@@ -5245,6 +5246,10 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 146: `fix/cannot-typeset` (2026-12-29, on rebuild/v2 at a76cf7343), no field added; TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves). A paper that ships no `.bbl` and whose first pass
+  writes a second bibliography job (multibib, bibunits) has the entries of its main list as units, the last of the source's:
+  until 145 it had none (§19.13).
 - 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
   stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
   Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
@@ -14822,7 +14827,7 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   but 2610.19282v1, net 291.5 s of 1,584.8 under a heavier load.) Which pass settles is not known before it runs, and a
   predictor from the paper's files would be a tuned number: none is used. Unsettled at five passes, the final pass is
   made over the fifth's files; where pass 1 does not run through, a pass returns no files or files past the host's bound,
-  pass 1 writes another bibliography job or names a missing .bib, or a full pass does not run through, today's compile is
+  pass 1 asks several jobs of biblatex's or names a missing .bib, or a full pass does not run through, today's compile is
   asked, judged by the guard as today's, then its final pass. A marked request that dies (it did not run through, TeX ran,
   no host's limit stopped it and its log states no error of TeX's: 2610.30769v1's pdfTeX at a shipout) is asked once more
   without the optional class of points (`marks.ts` `POINT_CLASSES`: the paragraph ends), every marked request after it so
@@ -17196,8 +17201,8 @@ lines) follows it, the original's with it off, translated with it on (the author
   `.bib` the pass wrote itself is no lack, on the disk latexmk decides by: REVTeX 4.x's `<job>Notes.bib`, its notes as entries,
   named in `\bibdata` before the paper's own, read as missing until PIPELINE 32, so that every REVTeX paper that ships no `.bbl`
   had its bibliography no unit's, ink units cut a column long, 2610.20595v1 and 2610.21770v1);
-  nor is its `.bbl` taken where the pass does not run through or returns no files, writes another job's bibliography beside the
-  main one's (chapterbib, multibib, bibunits), writes a `.bcf` (biber's), or writes no `\bibitem`; nor where an entry of the paper opened again
+  nor is its `.bbl` taken where the pass does not run through or returns no files, asks several jobs of biblatex's, writes a
+  `.bcf` (biber's), or writes no `\bibitem`, nor where arXiv makes none ("Which bibliography is made", below); nor where an entry of the paper opened again
   runs over another `\bibitem` it wrote (one at each entry's first line, as every style writes it), or the entries outnumber
   them (`entries`: a URL's `%3F` in an entry's `\href`, a character to TeX and read as a comment by the front end until PIPELINE
   33, left that entry's group open over the 18 after it, 2610.21770v1, whose marked `.bbl` no longer defined their citations:
@@ -17211,6 +17216,17 @@ lines) follows it, the original's with it off, translated with it on (the author
   the source's, the entries, the paper's names; nothing is announced twice, and no contract between the host's children changes
   but the `.bbl` handed to the one that opens the paper again (the web's prepare: the hand-off's `bbl`). The host decides the
   paper's TeX Live tree before the pass, so that the entries are the `.bbl` of the tree that compiles it. Measured: below.
+- **Which bibliography is made** is arXiv's rule, not latexmk's (PIPELINE 146). arXiv's converter
+  (github.com/arXiv/submission-tools, `tex_to_pdf_converters.py`) makes none where the package ships the main job's `.bbl`; else,
+  after the first pass, it runs the programs biblatex asks in `<job>.run.xml`, or BibTeX once on the main job, where that job's own
+  aux names a style and a `.bib` (REVTeX's `<job>Notes.bib` of `@CONTROL` lines alone is none). latexmk runs BibTeX on every aux
+  with a `\bibdata`, and so did a paper with a second job until 145: 2612.40707v1's second list (multibib) made 26 pages of
+  arXiv's 23, which print its citations `[? ]`, and the paper was refused. `bibStepOf` (`compile/paper.ts`) reads the rule off what
+  the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request, the
+  guard's attempts and the unmarked original's among them, and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
+  host runs it within the pass's request, before the engine has seen an aux; what arXiv does not make is dropped after it.
+  Several jobs of biblatex's stay latexmk's, which runs each. Where the two rules do the same the requests are as they were; one
+  difference is left there, BibTeX run again where a later pass cites otherwise than the first, which arXiv does not.
 - **A `\bibliography` inside a group is read where TeX reads it** (`source/latex-front.mjs` `bibliographiesIn`). The walk reads
   every group next to a command the role table does not know as that command's arguments, kept whole as one placeholder (some
   prose stays untranslated, nothing breaks), and never met a `\bibliography` inside one: 2608.06007v1's
@@ -17663,7 +17679,7 @@ byte for byte, case kept, lands on the one located member of the one unit holdin
 located, the point's rule below decides, and its evidence. No character is read otherwise than as itself, on either side,
 and a name that is a key with more after it is no key's: the entry its whole name keys may be one no unit holds. The suffixes
 of chapterbib and bibtopic are such names, and their bibliographies are other jobs' `.bbl` files, which the source reader does
-not read (the prepare's `aux-jobs`): over the regression corpus no citation is named so. The entry its key names lands whatever the edge reading (below) names: an identity the paper states, against a reading of
+not read, shipped or not (arXiv makes none where the package ships none, §19.13): over the regression corpus no citation is named so. The entry its key names lands whatever the edge reading (below) names: an identity the paper states, against a reading of
 positions (the lead's ruling of 2026-11-28, on the eye-read sheets: wherever the two disagreed, the edge had named the label of
 the entry above, at an anchor raised past it, or a label set apart from its entry, and the key the entry cited). It is refused
 (`key`, the lab's) where it begins on another page than the destination's point, the one contradiction. Where it lands, the box

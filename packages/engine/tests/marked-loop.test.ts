@@ -374,8 +374,14 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
     ['pass 1 short of AXT-END', [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)], 'draft-failed'],
     ['pass 1 returned no files', [{ ok: true, pdf: null, log: logOf() }], 'no-files'],
     [
-      "a bibliography job beside the main one's (chapterbib, multibib)",
-      [draftOf({ 'main.aux': AUX, 'chap.aux': '\\relax \n\\bibstyle{plain}\n\\bibdata{refs}\n' })],
+      "a job of biblatex's beside the main one's (refsections under BibTeX)",
+      [
+        draftOf({
+          'main.aux': AUX,
+          'main1-blx.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{refs}\n',
+          'main.run.xml': '<requests version="1.0">\n  <external package="biblatex" priority="5" active="0">\n',
+        }),
+      ],
       'aux-jobs',
     ],
     ['a .bib the project lacks', [draftOf({ 'main.aux': `${AUX}\\bibdata{refs,more}\n` })], 'bib-missing'],
