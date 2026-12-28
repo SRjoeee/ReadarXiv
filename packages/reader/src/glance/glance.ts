@@ -534,15 +534,18 @@ async function layPage(
       : `${members.length ? `laid.m${members.length}` : 'nolay.none'}.x${laid.length - members.length}`,
   )
   if (!members.length) return null
-  const blockOf = (m: Laid) => blocks[m.ord] as Block
-  const stay = inkBeside(lines, members.map(blockOf))
+  const own = new Map(members.map((m) => [m, ownOf(m, blocks)]))
+  const stay = inkBeside(lines, [...own.values()])
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
   const math = new Set(blocks.flatMap((b) => b.math))
   const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
-  const layer = (members: Laid[]): Layer => ({ members, covers: members.flatMap((m) => coversOf(blockOf(m), stay)) })
+  const layer = (members: Laid[]): Layer => ({
+    members,
+    covers: members.flatMap((m) => coversOf(own.get(m) as Own, stay)),
+  })
   const now: Laid[] = []
   const late: Laid[] = []
-  for (const m of members) (legible(part.flows[m.ord]?.[0]?.style.fill) ? now : late).push(m)
+  for (const m of members) (legible(part.flows.flat()[m.ord]?.style.fill) ? now : late).push(m)
   return {
     page: { ...page, members, inks: words.map((r): Ink => [n, ...r.ink, 0]) },
     now: layer(now),
@@ -732,16 +735,27 @@ function underOf(covers: Box[], vp: PageViewport): HTMLCanvasElement {
   return under
 }
 
-/** what the translation of block `b` is drawn over: the ink of each of its lines, down to the next line's (the leading between
- *  two lines is the block's too), and of each of its elements, a hair wider (page points, y up) where the ink of a line that
- *  stays the original's (`stay`) leaves room */
-const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
+/** the lines a laid block takes from the page, in the order they stand one under another, and its formulas: its text's, and its
+ *  label's where the typesetter has moved it or named it anew (Laid.off, its label's group) */
+type Own = { lines: L[]; els: Block['els'] }
+function ownOf(m: Laid, blocks: Block[]): Own {
+  const b = blocks[m.ord] as Block
+  const label = m.off & 4 && b.label ? [b.label.line] : []
+  return { lines: [...label, ...b.lines], els: b.els.filter(([, e]) => !e.keep) }
+}
+/** what a translation is drawn over: the ink of each of its lines, down to the next line's where that stands under it (the
+ *  leading between two lines is the block's too), and of each of its elements, a hair wider (page points, y up) where the ink
+ *  of a line that stays the original's (`stay`) leaves room */
+const coversOf = (b: Own, stay: readonly Box[]): Box[] =>
   [
-    ...b.lines.map(({ ink: [x0, y0, x1, y1] }, i): Box => [x0, Math.min(y0, b.lines[i + 1]?.ink[3] ?? y0), x1, y1]),
+    ...b.lines.flatMap(({ ink: [x0, y0, x1, y1], held }, i): Box[] => {
+      const next = b.lines[i + 1]
+      return held ? [] : [[x0, next && !next.held && next.ink[3] < y1 ? Math.min(y0, next.ink[3]) : y0, x1, y1]]
+    }),
     ...b.els.flatMap(([, e]) => e.ink.map((i): Box => [i[1], i[2], i[3], i[4]])),
   ].map((box) => widened(box, stay, 1.5))
 /** the ink of the lines that stay the original's where the blocks `own` are drawn */
-function inkBeside(lines: L[], own: Block[]): Box[] {
+function inkBeside(lines: L[], own: Own[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
   return lines.filter((l) => !gone.has(l)).flatMap((l) => l.runs.filter((r) => r.at.length).map((r) => r.ink))
 }
@@ -759,7 +773,7 @@ function standing(laid: Laid[], blocks: Block[], lines: L[]): Laid[] {
     const size = m.fit?.size ?? 10
     return {
       m,
-      own: blocks[m.ord] as Block,
+      own: ownOf(m, blocks),
       n: m.lines.reduce((n, [, , , items]) => n + items.reduce((c, it) => c + ('s' in it ? it.s.length : 0), 0), 0),
       // (a line's band: its glyphs' body, the accents and the descenders aside)
       lines: m.lines.map(([y, x0, x1]): Box => [x0, y - 0.08 * size, x1, y + 0.67 * size]),

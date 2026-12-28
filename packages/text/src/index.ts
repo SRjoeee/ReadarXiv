@@ -1,6 +1,7 @@
 /** What `@readarxiv/text` is for: sentence cuts: the small facts several packages share */
 export const TEXT_PURPOSE = 'sentence cuts: the small facts several packages share' as const
 
+export { type BrokenWord, wordBreak } from './breaks.ts'
 export { edgeMark } from './edges.ts'
 export {
   classifyFont,

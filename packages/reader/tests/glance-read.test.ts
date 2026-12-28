@@ -147,7 +147,6 @@ describe('a heading that is a name, alone on its line', () => {
   it('is not told of a heading with its number, a name that leads its paragraph, a paragraph that begins with one, nor of the names a class sets as labels', async () => {
     for (const [said, face] of [
       ['1 Introduction', 'CMBX12'],
-      ['7 References', 'CMBX12'],
       ['Appendix A', 'CMBX12'],
       ['Abstract—We study the problem of reading a paper in a language', 'CMBX10'],
       ['Abstract interpretation of programs is the subject of this paper, and', 'CMR10'],
@@ -156,6 +155,9 @@ describe('a heading that is a name, alone on its line', () => {
       expect(isName(blocks[0] as object), said).toBe(false)
       expect((blocks[0] as { unit: { kind: string } }).unit.kind, said).toBe('heading')
     }
+    // (its number is its label, and no part of it: what is left is the name)
+    const { blocks } = await read([['7 References', 72, 600, 12, 'CMBX12'], ...para(PROSE, 580)], 2)
+    expect(blocks[0]).toMatchObject({ name: 'ref', label: { is: { kind: 'head', num: ['7', expect.anything()] } } })
     // (a figure's word, a table's, a proof's lead: the original's, as before: under 12 letters and no heading; in bold too)
     for (const said of ['Figure', 'Table', 'Proof', 'Proof.']) {
       const { blocks } = await read([[said, 72, 600, 10, 'CMBX10'], ...para(PROSE, 560)], 2)
@@ -275,14 +277,16 @@ describe('a paragraph', () => {
     'found it of use to most of them.',
   ] as const
 
-  it('has no line of a display, nor its number, nor a piece of one: what stands off its left edge with no word of prose; the text on either side is a paragraph of its own', async () => {
+  it('has no line of a display, nor its number, nor a piece of one: what stands off its left edge with no word of prose; the text on either side is one paragraph where its sentence goes on past it', async () => {
     for (const [piece, x0, x1, face] of [
       ['Zt', 200, 214, 'CMEX10'],
       ['P', 200, 210, 'CMEX10'],
       ['\uf8f1\uf8f2', 200, 210, 'CMEX10'],
       ['µ = d + 1.', 160, 220, 'CMMI10'],
     ] as const)
-      expect(await parts([A, 72, 300, 600], [piece, x0, x1, 587, face], [B, 72, 300, 574]), piece).toEqual([[A], [B]])
+      expect(await parts([A, 72, 300, 600], [piece, x0, x1, 587, face], [B, 72, 300, 574]), piece).toEqual([
+        [A, piece.replace('µ', 'μ'), B],
+      ])
     expect(
       await parts(
         [A, 72, 300, 600],
@@ -291,7 +295,7 @@ describe('a paragraph', () => {
         [B, 72, 300, 574],
         [C, 72, 300, 562],
       ),
-    ).toEqual([[A], [B, C]])
+    ).toEqual([[A, 'x = 0', B, C]])
   })
 
   it('has a line that is all formula, or a year, where that stands on its left edge', async () => {
@@ -580,7 +584,7 @@ describe('a block’s unit', () => {
       const wordsOf = async (...pieces: Piece[]) => {
         const { blocks } = await read([...para(PROSE, 700), ...lineOf(...pieces), ...para(PROSE, 560)], 2)
         const said = blocks.flatMap((b) => ('unit' in b ? b.unit.content : []))
-        return said.flatMap((c) => (c.t === 'text' ? [c.s] : [])).filter((s) => !PROSE.startsWith(s.slice(0, 9)))
+        return said.flatMap((c) => (c.t === 'text' ? [c.s] : [])).filter((s) => !PROSE.startsWith(s.trim().slice(0, 9)))
       }
       const [L, sub] = [['L', MATH, 9] as Piece, (s: string): Piece => [s, ROMAN, 6, -1]]
       const loss = [L, sub('semi'), ' = ', L, sub('BCE(20k)'), ' + ', L, sub('CR(20k)'), ' + ', L, sub('CR(2M)')]
@@ -771,7 +775,7 @@ describe('a block’s unit', () => {
       const line = ['We take the force ', ['F', MATH], ' as it is given to us here.'] as Piece[]
       const with_ = async (...signs: Item[]) => {
         const { blocks } = await read([...signs, ...para(PROSE, 720), ...lineOf(...line), ...para(PROSE, 500)], 2)
-        return blocks.some((b) => b.lines[0]?.base === 600)
+        return blocks.some((b) => b.lines.some((l) => l.base === 600))
       }
       const f = 72 + 18 * 5
       expect(await with_()).toBe(true)
@@ -1209,7 +1213,7 @@ describe('a block’s class', () => {
       [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],
       1,
     )
-    expect(heads).toContainEqual(['I. INTRO', []])
+    expect(heads).toContainEqual(['INTRODUC', []])
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {

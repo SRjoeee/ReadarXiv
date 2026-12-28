@@ -21,7 +21,9 @@ export type Glyph = {
   ink: Box
   apart: boolean
   font: string
+  fam: ReturnType<typeof readFontName>['fam']
   bold: boolean
+  italic: boolean
   math: boolean
   /** the colour it is drawn in, `#rrggbb` */
   fill: string
@@ -73,7 +75,7 @@ const START = {
   lineY: 0,
   size: 0,
   tall: 1,
-  face: { font: '', bold: false, math: true },
+  face: { font: '', fam: 'math' as Glyph['fam'], bold: false, italic: false, math: true },
   of: {} as { vertical?: boolean; isType3Font?: boolean; fontMatrix?: Matrix },
   char: 0,
   word: 0,
@@ -245,8 +247,8 @@ export function glyphsOf(
     const face = faces ? page.commonObjs.get(id) : {}
     s.size = size
     const name = bareFontName(face.name ?? '')
-    const { bold, fam } = readFontName(name)
-    s.face = { font: name, bold, math: !name || fam === 'math' }
+    const { bold, fam, italic } = readFontName(name)
+    s.face = { font: name, fam, bold, italic, math: !name || fam === 'math' }
     s.of = face
     // (a face of pictures, set at a size of one or less, states its size in its box alone)
     const box = face.isType3Font && size <= 1 ? boxOf(face.fontMatrix, face.bbox) : null
