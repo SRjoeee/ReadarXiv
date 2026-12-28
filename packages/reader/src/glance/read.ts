@@ -145,7 +145,13 @@ function linesOf(glyphs: Glyph[], bars: Box[], walls: Box[]): L[] {
     const level = b.some((c) => stands(c, r) || stands(r, c))
     return level && !under && right <= Math.max(1.4 * top, 9) && right >= -8 * r.size
   })
-  return cellsIn(lines, bars, walls, lineOf)
+  // (a line printed again where it stands, a figure drawn twice for its weight: read once)
+  const seen = new Set<string>()
+  const once = lines.filter((rs) => {
+    const at = `${(rs[0] as Run).x0.toFixed(1)} ${(rs[0] as Run).base.toFixed(1)} ${rs.map((r) => r.s).join(' ')}`
+    return !seen.has(at) && seen.add(at)
+  })
+  return cellsIn(once, bars, walls, lineOf)
 }
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
@@ -484,7 +490,7 @@ export function blocksOfPage(
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const [top, foot] = [Math.max(...lines.map((l) => l.base)), Math.min(...lines.map((l) => l.base))]
-  const near = heightsOf(lines)
+  const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const out: Block[] = []
   for (const b of blocks) {
