@@ -1100,7 +1100,8 @@ export function createStack(o: StackOptions): Stack {
   }
   // (told of a press's end before the press is over: looked at a task later)
   const released = () => {
-    if (!disposed && slots.some((s) => s.next?.ready || (GLANCE && s.coming?.el))) clock.later(() => slots.forEach(put), 0)
+    if (!disposed && slots.some((s) => s.next?.ready || (GLANCE && s.coming?.el)))
+      clock.later(() => slots.forEach(put), 0)
   }
   const RELEASES = ['selectionchange', 'pointerup', 'pointercancel'] as const
   for (const e of RELEASES) document.addEventListener(e, released, true)
