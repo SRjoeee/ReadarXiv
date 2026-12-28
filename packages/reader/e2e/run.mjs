@@ -1643,8 +1643,9 @@ for (const name of checkedNames) {
       await page.evaluate((n) => window.__h.panes.goToPage('right', n), n)
       await laidShown(page, n)
       await page.waitForTimeout(150)
+      // (the picture it took the place of may still be on its way out over it, inert: the shot ends that fade)
       const shot = await page
-        .locator(`.axt-pane.right .axt-slot[data-page-number="${n}"] > .axt-slot-view`)
+        .locator(`.axt-pane.right .axt-slot[data-page-number="${n}"] > .axt-slot-view:not([inert])`)
         .screenshot({
           animations: 'disabled',
           ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `${name}-p${n}.png`) } : {}),
