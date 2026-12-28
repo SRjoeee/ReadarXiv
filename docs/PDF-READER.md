@@ -2624,7 +2624,9 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   directly when it comes near. The one exception: a page that holds the focus (a link, or the place a jump gave it to) is
   kept in place as it goes far, and retired once the focus has left it (read a task after the focus moves, never in a
   microtask: a native Tab clears the focus before it arrives at the next link), so at most one far page stays in the
-  document, and the focus never falls to the document.
+  document, and the focus never falls to the document. Where another translation takes its drawing's place (§11.5), the
+  drawing goes as any far page's does and the page itself has the focus, a link's too, so that gone back to it shows the new
+  one first.
 - **The layer's text, at the page's weight** (the maintainer's ruling of 2026-10-29; `engine.css`, `view/text-rendering.mjs`).
   The SVG's text is drawn as PDF.js draws the page's own on its canvas. Two settings had drawn it lighter on macOS, and both
   had to go: the `-webkit-font-smoothing: antialiased` the reader's page sets for its chrome (inherited), and

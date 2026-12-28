@@ -1957,3 +1957,103 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     expect([stack.showing(1), viewOf().painted]).toEqual(['laid:2', 1.5])
   })
 })
+
+describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md §11.8)', () => {
+  let stack: Stack
+  let scroller: HTMLElement
+  let near: Observer
+  let clock: ReturnType<typeof handClock>
+  let keys: string[]
+  const see = (n: number, on: boolean) => near.cb([{ target: stack.page(n) as HTMLElement, isIntersecting: on }])
+  const drawAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      for (const v of PageView.all) v.task?.done(true)
+    }
+  }
+  /** the holders page 1 has in its slot */
+  const drawings = () => stack.page(1)?.querySelectorAll('.axt-slot-view').length
+  /** what an assistive technology is told of page 1, and whether it holds the focus itself */
+  const told = () => {
+    const el = stack.page(1) as HTMLElement
+    return [el.getAttribute('role'), el.getAttribute('aria-hidden'), document.activeElement === el]
+  }
+  /** page 1's focus: its own, as a jump from the contents gives it, or a link's in it */
+  const focusOn = (what: 'page' | 'link') => {
+    if (what === 'page') return stack.focus(1)
+    const a = document.createElement('a')
+    a.href = '#x'
+    a.dataset.axtLink = '0'
+    stack.page(1)?.querySelector('.axt-slot-view')?.append(a)
+    a.focus()
+    expect(document.activeElement).toBe(a)
+  }
+  beforeEach(async () => {
+    PageView.all = []
+    Observer.all = []
+    vi.stubGlobal('IntersectionObserver', Observer)
+    scroller = document.createElement('div')
+    document.body.append(scroller)
+    clock = handClock()
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock,
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 1e9,
+    })
+    keys = ['laid:1', 'laid:2']
+    stack.contentOf = (n) => laid(keys[n - 1] as string)
+    await stack.layout(doc as never, 2)
+    near = Observer.all[0] as Observer
+    see(1, true)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:1')
+  })
+  afterEach(() => {
+    stack.dispose()
+    scroller.remove()
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['page', 'link'] as const)(
+    "the focus the %s had is the page's, named still; gone back to, the page shows its new drawing first",
+    async (what) => {
+      focusOn(what)
+      see(1, false)
+      await settle()
+      expect(drawings()).toBe(1)
+      // (one its owner does not name stays)
+      stack.dropKept((key) => key !== 'laid:1')
+      expect(drawings()).toBe(1)
+      stack.dropKept()
+      expect([drawings(), stack.showing(1), ...told()]).toEqual([0, null, 'region', null, true])
+      keys[0] = 'laid:3'
+      see(1, true)
+      // (near and far again before it is drawn: held still)
+      see(1, false)
+      expect(told()).toEqual(['region', null, true])
+      see(1, true)
+      await settle()
+      expect(drawings()).toBe(0)
+      await drawAll()
+      expect([stack.showing(1), ...told()]).toEqual(['laid:3', 'region', null, true])
+    },
+  )
+
+  it('the focus on its way to another page goes there once that page is drawn, and the page left is hidden again', async () => {
+    focusOn('link')
+    see(1, false)
+    stack.focus(2)
+    stack.dropKept()
+    expect(told()).toEqual(['region', null, true])
+    see(2, true)
+    await drawAll()
+    expect(document.activeElement).toBe(stack.page(2))
+    // (read a task after the focus has moved)
+    clock.tick(0)
+    expect(told()).toEqual([null, 'true', false])
+  })
+})

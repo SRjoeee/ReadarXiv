@@ -404,7 +404,8 @@ export interface Stack {
   covers(n?: number): void
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
-  /** the laid drawings kept off the view that `drop` names let go (all by default): another attempt's, another target's */
+  /** the laid drawings of far pages that `drop` names let go (all by default), kept off the view or held for the focus, which
+   *  the page then has itself: another attempt's, another target's */
   dropKept(drop?: (key: string, n: number) => boolean): void
   /** slot n's content drawn now though the slot is far (a page ahead), after the view's own drawings, and kept off the view
    *  within the budget: resolves whether it is kept (false: let go, failed, or given up by `signal`) */
@@ -1208,19 +1209,19 @@ export function createStack(o: StackOptions): Stack {
       release(s.next, s)
       s.next = null
     }
-    if (!s.shown) return
     if (holdsFocus(s)) {
       keptForFocus.add(s)
       return
     }
     keptForFocus.delete(s)
+    // (one whose drawing was let go while it held the focus is hidden again)
+    if (!s.shown) return name(s)
     const d = s.shown
     const px = d.over && d.view ? pixelsOf(d) : 0
     if (!px || px > keepPixels) {
       release(d, s)
       s.shown = null
-      name(s)
-      return
+      return name(s)
     }
     keep(s, px + awayOf(d))
     trim(s.n)
@@ -1433,7 +1434,8 @@ export function createStack(o: StackOptions): Stack {
     s.div.tabIndex = -1
     s.div.focus({ preventScroll: true })
   }
-  /** a slot's name for assistive technology: a page of its pane where it shows one (not the skeleton), else hidden */
+  /** a slot's name for assistive technology: a page of its pane where it shows one (not the skeleton), else hidden; one far and
+   *  held for the focus keeps the name it has */
   function name(s: Slot) {
     if (s.shown && s.shown.content.kind !== 'skeleton') {
       s.div.removeAttribute('aria-hidden')
@@ -1443,7 +1445,7 @@ export function createStack(o: StackOptions): Stack {
         if (clock.now() <= pending.until) focusSlot(s)
         else pending = null
       }
-    } else {
+    } else if (!keptForFocus.has(s)) {
       s.div.setAttribute('aria-hidden', 'true')
       s.div.removeAttribute('role')
       s.div.removeAttribute('aria-label')
@@ -1756,7 +1758,15 @@ export function createStack(o: StackOptions): Stack {
       })
     },
     dropKept(drop = () => true) {
-      for (const s of slots) if (s.kept && s.shown && drop(s.shown.key, s.n)) unkeep(s, true)
+      const next = pending
+      for (const s of slots) {
+        if (!s.shown?.over || !(s.kept || keptForFocus.has(s)) || !drop(s.shown.key, s.n)) continue
+        // (held in place for the focus: the page itself has it from now, a link of the drawing's too)
+        if (!s.kept) focusSlot(s)
+        unkeep(s, true)
+      }
+      // (a focus on its way to another page goes there all the same)
+      pending = next
     },
     page: (n) => slots[n - 1]?.div ?? null,
     viewport: (n) => viewportAt(n),
