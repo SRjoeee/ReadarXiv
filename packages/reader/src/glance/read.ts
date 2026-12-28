@@ -227,7 +227,8 @@ const STOP = new Set(
 // ---- a formula, whole. A page tells a formula by its faces, and a formula's digits, brackets, signs and upright names are
 // often set in the text's own: what is left of it among the words is translated with them, and the rest moves away from it (a
 // reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes all that stands at it but a word
-// of prose and a stop, and a block with one that is still not whole stays the original's
+// of prose and a stop; and where it is open still, what it is open to, words too: they move with it as the page set them, a word
+// or two in the original's language, where the paragraph would be all of it
 /** a function's name; a word of prose, any other; a sign, which stands between two parts of a formula; a letter or a sign no
  *  text face sets, a formula's wherever it is (<, =, >, ≤ and ≥ by the codes a symbol font of an office's has for them too) */
 const NAME = /^(ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
@@ -244,44 +245,78 @@ function lone(t: string): string {
   const less = t.replace(/[^()[\]{}]|[([{][)\]}]/g, '')
   return less === t ? t : lone(less)
 }
-const whole = (src: string) =>
-  !lone(src) && (src.length === 1 || !(MARK.test(src.slice(-1)) || /^[=×·/∈→]/.test(src)) || /\d[×+]$/.test(src))
 /** whether run r is set back over the run before it: a letter under its hat, the lower of two indices, a fraction's lower level */
 const setBack = (p: Run, r: Run) =>
   p.x1 - r.x0 > 0.25 * r.size && /[\p{L}\d(]/u.test(r.s) && !ACCENTED.test(p.s.slice(-1) + r.s)
-/** the formula run i of a line is of, by its first run and its last: it goes on to the next run of mathematics where no letter
- *  stands between, then takes the run at either side while that is its own */
-function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
+/** the formula run i of a block is of, by its first run and its last (`row`: the line each run is on, `size`: that of i's): it goes
+ *  on to the next run of mathematics of its line where no letter stands between, then takes the run at either side while that
+ *  is its own, on the next line too; then what it is open to, and so on, until it is shut */
+function formulaAt(runs: Run[], row: number[], size: number, i: number): [from: number, to: number] {
   let [from, to] = [i, i]
   const small = (r: Run) => r.size < 0.8 * size
   const word = (r?: Run) => r !== undefined && !r.math && WORD.test(r.s) && !NAME.test(r.s)
+  /** the next run of ink past run j, before it or after it */
+  const next = (j: number, by: 1 | -1) => {
+    do j += by
+    while (runs[j] && !inked(runs[j] as Run))
+    return j
+  }
+  /** the blank between two runs, in the line's size; one on another line is none's neighbour */
+  const gap = (j: number, k: number) => {
+    const [p, q] = [runs[j], runs[k]]
+    return p && q && row[j] === row[k] ? (Math.max(p.x0, q.x0) - Math.min(p.x1, q.x1)) / size : Infinity
+  }
+  /** the run that has the pair of the last bracket `src` leaves open, read on from run `at`, if the block has one */
+  const pairOf = (by: 1 | -1, at: number, src: string) => {
+    const left = by > 0 ? /[([{]/ : /[)\]}]/
+    if (!left.test(lone(src))) return undefined
+    for (let j = at + by, t = src; runs[j]; j += by) {
+      t = by > 0 ? t + (runs[j] as Run).s : (runs[j] as Run).s + t
+      if (!left.test(lone(t))) return j
+    }
+    return undefined
+  }
+  // (a function's name; what closes its bracket; a sign, and what is past one, but no word; what touches it; its script, or its script's letter)
+  const own = (by: 1 | -1, src: string) => {
+    const at = by > 0 ? to : from
+    const j = next(at, by)
+    const [e, r, past] = [runs[at] as Run, runs[j], next(j, by)]
+    if (!r) return false
+    const near = gap(j, at) < 0.12
+    // (a word is its own where the script is under it, MoS₂, and a bracket of words, (OH)₂; one raised at either is a note's
+    // mark, mostly)
+    const pair = by < 0 ? pairOf(-1, j, r.s) : undefined
+    if (word(r) || (pair !== undefined && runs.slice(pair, j).some(word)))
+      return by < 0 && near && small(e) && e.base < r.base - 0.03 * size
+    if (NAME.test(r.s) || (by > 0 ? /[([{]$/ : /^[)\]}]/).test(lone(src))) return true
+    if (MARK.test(r.s)) return !word(runs[past]) || (near && gap(j, past) > 0.12)
+    if (!(by > 0 ? /^[\p{L}\d([{|]/u : /^[\p{L}\d)\]|]/u).test(r.s)) return false
+    // (a number is its own past its comma, (0, 1); a script is of the letter before it, a little off it too; a, A and I
+    // alone past a sign or a raised mark are words)
+    if (/^[aAI]$/.test(r.s) && (by < 0 ? !near && !small(e) : small(e))) return false
+    const listed = /,$/.test(e.s) && /^\d/.test(r.s)
+    const [left, right] = by < 0 ? [r, e] : [e, r]
+    return near || listed || (MARK.test(e.s) && !small(e)) || (gap(j, at) < 0.25 && small(right) && !small(left))
+  }
+  /** the run a formula is open to at its end: what its last sign stands before, one between two parts, with TeX's blank of a sum
+   *  or a relation on its inner side too (4 or 5 eighteenths of a size, 3 beside a large operator, none beside a factor's or a
+   *  number's sign: 10×, −1). One it begins with stands after a word, mostly (a distance < 9) */
+  const goesOn = () => {
+    const [e, j] = [runs[to] as Run, next(to, 1)]
+    return MARK.test(e.s) && !small(e) && from !== to && runs[j] && gap(to, next(to, -1)) > 0.2 ? j : undefined
+  }
   for (;;) {
     const src = join(runs.slice(from, to + 1)).trim()
-    const far = runs.findIndex((r, j) => j > to && r.math)
-    const after = runs.slice(to + 1).filter(inked)
-    const before = runs.slice(0, from).filter(inked).reverse()
-    // (a function's name; what closes its bracket; a sign, and what is past one, but no word; what touches it; its script, or its script's letter)
-    const own = ([r, past]: Run[], e: Run, closes: RegExp, at: RegExp) => {
-      if (!r) return false
-      const gap = (p: Run, q: Run) => (Math.max(p.x0, q.x0) - Math.min(p.x1, q.x1)) / size
-      const near = gap(r, e) < 0.12
-      // (a word is its own where the script is under it: MoS₂; one raised at a word is a note's mark, mostly)
-      if (word(r)) return r.x0 < e.x0 && near && small(e) && e.base < r.base - 0.03 * size
-      if (NAME.test(r.s) || closes.test(lone(src))) return true
-      if (MARK.test(r.s)) return !past || !word(past) || (near && gap(r, past) > 0.12)
-      if (!at.test(r.s)) return false
-      // (a number is its own past its comma, (0, 1); a script is of the letter before it, a little off it too; a, A and I
-      // alone past a sign or a raised mark are words)
-      const [left, right] = r.x0 < e.x0 ? [r, e] : [e, r]
-      if (/^[aAI]$/.test(r.s) && (r === left ? !near && !small(e) : small(e))) return false
-      const listed = /,$/.test(e.s) && /^\d/.test(r.s)
-      return near || listed || MARK.test(e.s) || (gap(r, e) < 0.25 && small(right) && !small(left))
+    let far = to + 1
+    while (row[far] === row[to] && !runs[far]?.math) far++
+    if (row[far] === row[to] && far - to <= 6 && !/\p{L}/u.test(join(runs.slice(to + 1, far)))) to = far
+    else if (own(1, src)) to = next(to, 1)
+    else if (own(-1, src)) from = next(from, -1)
+    else {
+      const [after, before] = [pairOf(1, to, src) ?? goesOn(), pairOf(-1, from, src)]
+      if (after === undefined && before === undefined) return [from, to]
+      ;[from, to] = [before ?? from, after ?? to]
     }
-    const [s, e] = [runs[from] as Run, runs[to] as Run]
-    if (far > 0 && far - to <= 6 && !/\p{L}/u.test(join(runs.slice(to + 1, far)))) to = far
-    else if (own(after, e, /[([{]$/, /^[\p{L}\d([{|]/u)) to = runs.indexOf(after[0] as Run)
-    else if (own(before, s, /^[)\]}]/, /^[\p{L}\d)\]|]/u)) from = runs.indexOf(before[0] as Run)
-    else return [from, to]
   }
 }
 /** whether two lines are the levels of one formula, a fraction's: within a line's height of one another, and side by side or
@@ -378,12 +413,11 @@ function kept(at: L, t: string, c: Ctx): boolean {
   )
 }
 
-/** the ink of a formula of line l, its runs from one to another, and of the page's `bars` over them and under them, nearest
+/** the ink of a formula's runs on line l, and of the page's `bars` over them and under them, nearest
  *  first: one box, as wide as the room the final page gives it (El.ink: from where a glyph begins to where the next would),
  *  but never past half way to another's ink; it is cut by it, and so its measure's own error higher (glyphs.ts inkOf). None
  *  where another's ink stands in it: they are set over one another, and no box is the formula's alone */
-function inkOf(page: number, l: L, from: number, to: number, lines: L[], bars: Box[]): Ink | undefined {
-  const own = l.runs.slice(from, to + 1).filter(inked)
+function inkOf(page: number, l: L, own: Run[], lines: L[], bars: Box[]): Ink | undefined {
   const letters = round(own.map((r) => r.ink))
   const near = 0.12 * l.size
   const off = (b: Box, c: Box) => between(b, c)[1]
@@ -441,8 +475,8 @@ function listed(blocks: Block[]): boolean[] {
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
- *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display, a block with a formula
- *  not read whole and the first page's front matter stay the original's. A heading that is a name alone ("Abstract",
+ *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display, a block with a
+ *  formula in no box of its own and the first page's front matter stay the original's. A heading that is a name alone ("Abstract",
  *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
  *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
  *  heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of the page's list it is
@@ -482,51 +516,49 @@ export function blocksOfPage(
     const math: Run[] = []
     let s = ''
     let boxed = true
-    // (the formulas' sources, the two halves of one the page breaks at a line's end as one; the line one ended last)
-    const srcs: string[] = []
-    let ended = Number.NaN
-    b.forEach((l, li) => {
-      // (a formula that has taken one before it, or a part of one, for its bracket's pair, stands for both)
-      const at = new Map<number, number>()
-      let [begin, end] = [0, -1]
-      l.runs.forEach((r, i) => {
-        if (!r.math || i <= end) return
-        const [from, to] = formulaAt(l, i)
-        begin = from > end ? from : Math.min(from, begin)
-        at.set(begin, to)
-        end = to
-      })
-      for (let i = 0; i < l.runs.length; i++) {
-        const last = at.get(i)
-        if (last === undefined) {
-          s += (l.runs[i] as Run).s
-          continue
-        }
-        const src = join(l.runs.slice(i, last + 1)).trim()
-        math.push(...l.runs.slice(i, last + 1))
-        if (s) content.push({ t: 'text', s })
-        s = ''
-        const ink = inkOf(n, l, i, last, lines, [...drawn.bars.values()])
-        boxed &&= ink !== undefined
-        // (its bars go with it)
-        for (const [k, b] of drawn.bars)
-          if (ink && b[0] >= ink[1] && b[1] >= ink[2] && b[2] <= ink[3] && b[3] <= ink[4]) drawn.texts.add(k)
-        const id = String(els.length + 1)
-        content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
-        els.push([id, { kind: 'other', ink: ink ? [ink] : [], copy: src }])
-        const goesOn = ended === li - 1 && !l.runs.slice(0, i).some(inked)
-        srcs.push(goesOn ? `${srcs.pop()} ${src}` : src)
-        if (!l.runs.slice(last + 1).some(inked)) ended = li
-        i = last
-      }
-      if (li < b.length - 1) s = /\p{L}[-‐]$/u.test(s) ? s.slice(0, -1) : `${s} `
+    // (a formula is of the block, over a line's end too: one element, its ink a box a line)
+    const row = b.flatMap((l, li) => l.runs.map(() => li))
+    const formulas = new Map<number, number>()
+    let [begin, done] = [0, -1]
+    all.forEach((r, i) => {
+      if (!r.math || i <= done) return
+      const [from, to] = formulaAt(all, row, (b[row[i] as number] as L).size, i)
+      // (one that has taken one before it, or a part of one, for its bracket's pair, stands for both)
+      begin = from > done ? from : Math.min(from, begin)
+      formulas.set(begin, to)
+      done = to
     })
+    for (let i = 0; i < all.length; i++) {
+      if (i && row[i] !== row[i - 1]) s = /\p{L}[-‐]$/u.test(s) ? s.slice(0, -1) : `${s} `
+      const last = formulas.get(i)
+      if (last === undefined) {
+        s += (all[i] as Run).s
+        continue
+      }
+      math.push(...all.slice(i, last + 1))
+      if (s) content.push({ t: 'text', s })
+      s = ''
+      const parts = b.flatMap((l, li) => {
+        const own = all.slice(i, last + 1).filter((_, k) => row[i + k] === li)
+        const ink = own.length && inkOf(n, l, own.filter(inked), lines, [...drawn.bars.values()])
+        return own.length ? [{ src: join(own).trim(), ink }] : []
+      })
+      const src = parts.map((p) => p.src).join(' ')
+      const ink = parts.flatMap((p) => (p.ink ? [p.ink] : []))
+      boxed &&= ink.length === parts.length
+      // (its bars go with it)
+      for (const [k, b] of drawn.bars)
+        if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
+      const id = String(els.length + 1)
+      content.push({ t: 'el', id, kind: 'math', src } as Unit['content'][number])
+      els.push([id, { kind: 'other', ink, copy: src }])
+      i = last
+    }
     const words = content.map((c) => (c.t === 'text' ? c.s : '')).join('') + s
     const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
     if (
       !boxed ||
       letters(words) < (heading ? 3 : 12) ||
-      !srcs.every(whole) ||
       b.some((l) => lines.some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)

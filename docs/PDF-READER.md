@@ -1533,18 +1533,21 @@ two letters or more ends it. One word is the formula's: the one a script stands 
 moves the word and would leave the script behind. A mark raised at a word is a note's or a citation's as a rule, and takes
 none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
-"Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
-across a fraction's levels), with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
-a neighbouring line (`lost`), stays the original's: half a formula
-translated with the words reads as another formula. A run is of the line whose ink its baseline is in, a tenth of its size aside
+"Suppose" in the mathematical face) is the formula's, a picture in the original's words. Where a formula is open
+still, it takes what it is open to, words too (2026-12-29): all that stands before its bracket's pair, and the one thing after a
+sign it ends with, where that stands between two parts by TeX's own blank (`∈ DRL`, `{keep, prune}`; not `10×`, not `R₊`). They are
+cut from the page with it, a word or two in the original's language, where the whole paragraph had been. A sign it begins with stands
+after a word of the sentence, as a rule (a distance `< 9`), and takes none; a mark raised at a bracket of words is a note's, as at a
+word. A block with a formula cut across a fraction's levels, with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
+a neighbouring line (`lost`), stays the original's. A run is of the line whose ink its baseline is in, a tenth of its size aside
 where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read
 alone it was asked as a heading, 2312.04053, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
 axis were read into its caption (2608.00856v1, page 35); against a twentieth for all, over 3,349 pages, no line without
 mathematics is read otherwise (2026-12-28). Known: a limit set under its operator on a line of the text (`\limits`) further than
 0.45 of a size under the baseline is read as a line of its own and stays where it was as the operator goes: 5 of the 3,349 pages.
 `lost` taken down to 0.8 holds 4 of them and leaves 164 other paragraphs in English, for a mark or an index of the line under
-them. One the page breaks at a line's end is whole in its two halves, each cut from its
-own line, where the paragraph's next line begins with the other half (149 blocks over 1,457 pages, English before). A block is a paragraph of the page's (2026-12-26): a line begins another
+them. One the page breaks at a line's end is one element, its ink a box a line, as the final
+page's. A block is a paragraph of the page's (2026-12-26): a line begins another
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
 word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
 marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph

@@ -446,8 +446,8 @@ describe('a block’s unit', () => {
   })
 
   // A formula's digits, brackets, signs and upright names are often set in the text's own face: left among the words they
-  // would be translated with them. A formula takes what beside it is its own; where it is still not whole, the block stays
-  // the original's. Each case is the smallest line that shows it.
+  // would be translated with them. A formula takes what beside it is its own, and what it is open to, a word too: no block is
+  // left the original's for one. Each case is the smallest line that shows it.
   describe('with a formula set in two faces', () => {
     const [MATH, ROMAN] = ['CMMI10', 'CMR10']
     /** the block of a line of these pieces, each set where the one before it ends: a string in the text's face, or a piece
@@ -473,7 +473,7 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case ', ['x', MATH], ' = 3 of what was given.'))).toEqual(['x = 3'])
     })
 
-    it('is whole in its two halves where the page breaks it at a line’s end, each cut from its own line; not with a line between them, nor before a word, nor in the next paragraph', async () => {
+    it('is one where the page breaks it at a line’s end, its ink a box a line; it goes on to what the next line begins with, a word too, and never into the next paragraph', async () => {
       /** a line under the first, its formula first or none, as wide as the paragraph */
       const next = (base: number, src: string, text: string): Item[] => [
         ...(src ? [[src, 72, base, 10, MATH] as Item] : []),
@@ -488,26 +488,20 @@ describe('a block’s unit', () => {
         [...first, ...next(588, 'y+z', ' and write no more of it, since it is not ours.')],
         rest(576),
       )
-      expect(formulas(broken)).toEqual(['x =', 'y+z'])
-      expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600], [588]])
-      const apart = [
-        ...next(588, '', 'and write no more of it here, since it is not'),
-        ...next(576, 'y+z', ' nor ours to give.'),
-      ]
-      expect(await unitOf([...first, ...apart], rest(564))).toBeUndefined()
-      expect(
-        await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576)),
-      ).toBeUndefined()
+      expect(formulas(broken)).toEqual(['x = y+z'])
+      expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600, 588]])
+      const word = await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576))
+      expect(formulas(word)).toEqual(['x = one'])
+      expect(word?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600, 588]])
       // (a paragraph that ends with a sign, the next set in from its edge and begun with a formula)
       const [y, more] = next(588, 'y+z', ' and write no more of it, since it is not ours.') as [Item, Item]
       y[1] += 15
       more[1] += 15
-      expect(
-        await unitOf(
-          [...next(612, '', 'We take the first of them as it is given to us, and'), ...first, y, more],
-          rest(576),
-        ),
-      ).toBeUndefined()
+      const set = await unitOf(
+        [...next(612, '', 'We take the first of them as it is given to us, and'), ...first, y, more],
+        rest(576),
+      )
+      expect(formulas(set)).toEqual(['x ='])
     })
 
     it('holds the number after its comma, a blank between them or not, and the number after a sign a symbol font says by no character; a word after the comma is the sentence’s', async () => {
@@ -524,17 +518,37 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the mark ', ['+', MATH], ' as it is given to us.'))).toEqual(['+'])
     })
 
-    it('stays the original’s where the formula ends or begins with a sign beside a word', async () => {
-      expect(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.')).toBeUndefined()
-      expect(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.')).toBeUndefined()
-      // (a sign that may open a formula cuts none, and a factor before a word is whole)
+    it('takes the word its last sign stands before, and leaves the one before its first to the sentence', async () => {
+      expect(formulas(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.'))).toEqual([
+        'x = one',
+      ])
+      expect(formulas(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.'))).toEqual([
+        '= y',
+      ])
+      // (a sign that opens a formula, a factor's before a word, and a script's: open to nothing)
+      expect(formulas(await blockOf('We take ', ['y', MATH], ['+', MATH, 7, 4], ' as it is given to us.'))).toEqual([
+        'y+',
+      ])
       expect(formulas(await blockOf('We take the value ', ['−x', MATH], ' and write no more of it.'))).toEqual(['−x'])
       expect(formulas(await blockOf('It is ', ['10×', MATH], ' faster than what was given.'))).toEqual(['10×'])
     })
 
-    it('holds its bracket’s pair, and stays the original’s where a word stands between; a pair about it is the text’s', async () => {
+    it('holds its bracket’s pair, and the words between; a pair about it is the text’s', async () => {
       expect(formulas(await blockOf('We take the function ', ['f', MATH], '(2) and no more of it.'))).toEqual(['f(2)'])
-      expect(await blockOf('We take the function ', ['f', MATH], '(the one above) and write no more.')).toBeUndefined()
+      expect(formulas(await blockOf('We take ', ['f', MATH], '(the one above) and write no more.'))).toEqual([
+        'f(the one above)',
+      ])
+      expect(formulas(await blockOf('We take ', ['x ∈ {', MATH], 'one, two', ['}', MATH], ' as given to us.'))).toEqual(
+        ['x ∈ {one, two}'],
+      )
+      // (one whose pair the block has not is the text's as it is; words in brackets are words, for the mark raised at them)
+      expect(formulas(await blockOf('We take i) the value ', ['x', MATH], ' as it is given.'))).toEqual(['x'])
+      expect(formulas(await blockOf('A model (the first of ours)', ['4', MATH, 7, 4], ' is what was given.'))).toEqual([
+        '4',
+      ])
+      expect(formulas(await blockOf('A sheet of Fc(MeOH)', ['2', MATH, 7, -2], ' is what was given.'))).toEqual([
+        '(MeOH)2',
+      ])
       expect(formulas(await blockOf('We take the case (', ['i', MATH], ') and write no more of it here.'))).toEqual([
         'i',
       ])
@@ -633,7 +647,7 @@ describe('a block’s unit', () => {
     it('holds a sign or a letter of mathematics set in the text’s own face; a keyboard’s sign alone is the text’s', async () => {
       expect(formulas(await blockOf('We take the angle θ as it is given to us.'))).toEqual(['θ'])
       expect(formulas(await blockOf('We take the value 2 ∈ N as it is given to us.'))).toEqual(['2 ∈ N'])
-      expect(await blockOf('We take the value 2 ∈ the set as it is given to us.')).toBeUndefined()
+      expect(formulas(await blockOf('We take the value 2 ∈ the set as it is given to us.'))).toEqual(['2 ∈ the'])
       expect(formulas(await blockOf('We take the option --size=large as it is given to us.'))).toEqual([])
     })
 
