@@ -1,6 +1,6 @@
 // A better translation of the paper read, taken without a reload (docs/PDF-READER.md §11.5): our server serves another whole
 // translation than the one shown whole; the reader reads its rows with nothing of the page changed, and takes the whole paper's
-// at the first break in the reading (a jump, the page out of sight, or a scroll over a screen or more from the place read as the
+// at the first break in the reading (a jump, the page out of sight, or a pane at rest a screen or more from where it stood as the
 // rows were in), never while the eyes rest there, text of it is selected or a file is made of it. Over a stand-in of our server: the follow's streams the test writes, the fixture's
 // layer (s1-columns: its head, its units), rows the test makes. PDF.js, the panes and the composer are stood in for, the
 // composer's by what it is given: a generation is a call of its `setLayer`, what a page would show the rows of its source.
@@ -22,8 +22,9 @@ const { seen } = vi.hoisted(() => ({
     /** the rows of each generation of the composer's, in order, and how many each held as it was told */
     layers: [] as (RowsSource | null)[],
     held: [] as number[],
-    /** the place read, in views of the pane's height */
-    y: 0,
+    /** where each pane stands, in views of its height, and the one last scrolled, the left until one is: the place read is its */
+    y: { left: 0, right: 0 },
+    driver: 'left' as 'left' | 'right',
     /** the end of the file being made */
     file: null as (() => void) | null,
   },
@@ -63,8 +64,9 @@ vi.mock('../src/panes/panes.ts', async (real) => ({
         seen.on.push([k, f])
         return () => {}
       },
-      reading: () => ({ page: 1, at: seen.y, side: 'right' }),
-      inView: (at: { at: number }, _: null, views: number) => Math.abs(at.at - seen.y) < views,
+      reading: (side = seen.driver) => ({ page: 1, at: seen.y[side], side }),
+      inView: (at: { at: number; side: 'left' | 'right' }, _: null, views: number) =>
+        Math.abs(at.at - seen.y[at.side]) < views,
       containerOf: () => document.createElement('div'),
       left: stubOf({ pages: 2, near: () => false }),
       right: stubOf({ pages: 2, near: () => false }),
@@ -192,7 +194,9 @@ function server() {
 let reader: Reader | null = null
 let hidden = false
 beforeEach(() => {
-  seen.on.length = seen.layers.length = seen.held.length = seen.y = 0
+  seen.on.length = seen.layers.length = seen.held.length = 0
+  seen.y = { left: 0, right: 0 }
+  seen.driver = 'left'
   seen.file = null
   hidden = false
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
@@ -217,15 +221,17 @@ const shown = () => {
   return { by: [...new Set(by)], units: by.filter(Boolean).length }
 }
 const ALL = (by: string) => ({ by: [by], units: IDS.length })
-const told = (k: string) => {
-  for (const [on, f] of seen.on) if (on === k) f({ side: 'right' })
+const told = (k: string, side: 'left' | 'right' = 'right') => {
+  for (const [on, f] of seen.on) if (on === k) f({ side })
   return pass()
 }
-/** the pane read scrolled by so many views, and at rest after it (`rest`), as the panes tell it */
-const scroll = async (views = 1, rest = true) => {
-  seen.y += views
-  await told('scrolled')
-  if (rest) await told('rested')
+/** a pane scrolled by so many views, and at rest after it (`rest`), as the panes tell it: before the other is levelled with it,
+ *  which it never is where the two scroll apart */
+const scroll = async (views = 1, rest = true, side: 'left' | 'right' = 'right') => {
+  seen.y[side] += views
+  seen.driver = side
+  await told('scrolled', side)
+  if (rest) await told('rested', side)
 }
 /** the display chosen, as the panes tell it changed */
 const display = async (r: Reader, d: 'original' | 'bilingual') => {
@@ -325,6 +331,27 @@ describe('a better translation of the paper read (docs/PDF-READER.md §11.5)', (
       await scroll()
       await jump(r)
       expect(seen.layers.length).toBe(layers + 1)
+    },
+  )
+  it.each([
+    ['left', 'right'],
+    ['right', 'left'],
+    ['left', 'left'],
+    ['right', 'right'],
+  ] as const)(
+    'is taken as a pane rests a screen from where that pane stood, whichever was scrolled last before: %s, then %s',
+    async (before, then) => {
+      const s = server()
+      await opened(s, [rowsObject(FAST, IDS)])
+      await scroll(0.1, true, before)
+      s.serve(...whole)
+      await pass(AGAIN)
+      s.tell(docOf(8, BETTER, whole))
+      await pass(1000)
+      await scroll(0.1, true, then)
+      expect(shown()).toEqual(ALL(FAST))
+      await scroll(1, true, then)
+      expect(shown()).toEqual(ALL(BETTER))
     },
   )
   it('is taken as its rows are in where the page is out of sight then', async () => {

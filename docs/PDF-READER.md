@@ -2221,10 +2221,11 @@ things at most: the translation shown, and one candidate.
   (`reader.ts` `rows`, `behind`); where it is not whole yet, the one shown stays. A translation of which a part alone is held
   gives way at once.
 - **The break.** The candidate, its rows all read, is shown at a break in the reading (`reader.ts` `breakOf`): the translation
-  is out of sight (the page hidden, or the original alone shown); a jump, whatever asked for it; or a scroll over and at rest
-  a screen or more from the place read as the rows were in. That rest is the follower's own (§11.8, "The sync is the identity
-  follower"), told with one pane shown too: a `scrollend` alone comes between two steps of one scroll as well. A zoom moves
-  no place and is no break. Never while text is selected, on either pane, nor while a file is made of the translation (§11.12):
+  is out of sight (the page hidden, or the original alone shown); a jump, whatever asked for it; or a scroll over and its pane
+  at rest a screen or more from where that pane stood as the rows were in (each pane's own place: the other is levelled after
+  the rest is told, and not at all where the two scroll apart). That rest is the follower's own (§11.8, "The sync is the
+  identity follower"), told with one pane shown too: a `scrollend` alone comes between two steps of one scroll as well. A zoom
+  moves no place and is no break. Never while text is selected, on either pane, nor while a file is made of the translation (§11.12):
   a later break takes it.
 - **How.** As another language is, by the same step (`rowsAre`): the rows, the contents' titles and the pages' generation at
   once, the place and the zoom kept. The rows of two translations never stand in one map. A page near the view stays as it

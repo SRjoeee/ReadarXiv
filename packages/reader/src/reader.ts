@@ -681,7 +681,8 @@ export function openReader(
     // (the page the reader is at may be another: the glance judges anew)
     if (GLANCE) panes.on('page', ({ side }) => side === 'right' && glance?.run(glanceRuns))
     // (a scroll over, or the translation put out of sight: a break in the reading)
-    for (const k2 of ['rested', 'display'] as const) panes.on(k2, () => onBreak?.())
+    panes.on('rested', ({ side }) => onBreak?.(false, side))
+    panes.on('display', () => onBreak?.())
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
       if (spendFrame || jumps.depth <= 0) return
@@ -739,20 +740,22 @@ export function openReader(
     if (contents?.clearTexts()) outlineSoon()
     composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
   }
-  /** what waits for a break in the reading (`breakOf`), told whenever there may be one, and of a jump */
-  let onBreak: ((jump?: boolean) => void) | null = null
+  /** what waits for a break in the reading (`breakOf`), told whenever there may be one, of a jump, and of the pane at rest */
+  let onBreak: ((jump?: boolean, side?: Side) => void) | null = null
   /** the files being made of the translation shown */
   let exporting = 0
   /** a break in the reading, after which the translation read may change (docs/PDF-READER.md §11.5): it is out of sight, a jump,
-   *  or a scroll over with the place read at the call a screen away or more; not while text is selected, nor while a file is
+   *  or a pane at rest a screen or more from where that pane stood at the call; not while text is selected, nor while a file is
    *  made of it. The signal's end ends the wait */
   const breakOf = (signal: AbortSignal) =>
     new Promise<void>((resolve) => {
-      const at = panes?.reading()
-      const look = (jump = false) => {
+      // (each pane's own: the other is levelled after the rest is told, and not at all where the two scroll apart)
+      const at = { left: panes?.reading('left'), right: panes?.reading('right') }
+      const look = (jump = false, side = panes?.reading()?.side ?? 'left') => {
         if (exporting || document.getSelection()?.isCollapsed === false) return
         const unseen = document.hidden || displayOf(rt.state) === 'original'
-        if (jump || unseen || (at && !panes?.inView(at, null, 1))) end()
+        const from = at[side]
+        if (jump || unseen || (from && !panes?.inView({ ...from, side }, null, 1))) end()
       }
       const end = () => {
         if (onBreak === look) onBreak = null
@@ -1489,16 +1492,17 @@ export function openReader(
             }
             for (const r of tg?.rows ?? []) {
               if (read1.has(r.sha256)) continue
-              let o2: { rows?: Row[] }
-              try {
-                o2 = JSON.parse(new TextDecoder().decode(await objectOf(r))) as { rows?: Row[] }
-              } catch {
+              const o2 = await objectOf(r)
+                .then((b) => JSON.parse(new TextDecoder().decode(b)) as { rows?: Row[] })
+                .catch(() => null)
+              // (rows that come once the session has let them go, the reader closed while they were read, are not taken, nor is
+              // a read of them that failed counted among the next one's)
+              if (signal.aborted) return
+              if (!o2) {
                 unread = true
                 rowsAgain.failed.add(r.sha256)
                 continue
               }
-              // (rows that come once the session has let them go, the reader closed while they were read, are not taken)
-              if (signal.aborted) return
               read1.set(r.sha256, o2.rows ?? [])
               if (rowsAgain.failed.delete(r.sha256)) rowsAgain.tries = 0
               if (behind) continue
