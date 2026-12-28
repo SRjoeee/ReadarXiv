@@ -1425,6 +1425,55 @@ describe('the session: the rows', () => {
   })
 })
 
+describe('the session: another translation of the target named by our server in place of the one held (PDF-READER §11.5)', () => {
+  const A = 'fa57fa57fa57',
+    B = 'be77e4be77e4',
+    C = 'c0c0c0c0c0c0'
+  const by = (rev: number, translator: string, o: Partial<NonNullable<Doc['targets'][string]>> = {}) => ({
+    ...ready(rev),
+    targets: { [ZH]: run('done', { units: UNITS, translator, rows: [ref(translator[0] as string)], ...o }) },
+  })
+  /** a session whose rows of A are in */
+  function whole() {
+    const m = machine()
+    const tell = (d: Doc) => m.feed({ i: 'paper', t: m.live('link'), doc: d })
+    tell(by(5, A))
+    m.feed({ i: 'rows.end', t: m.live('rows') })
+    /** the translation the document held names, and the rows' ticket, where one is live */
+    const at = () => [m.s.doc?.targets[ZH]?.translator, m.s.rows.s === 'arriving' ? m.live('rows') : m.s.rows.s]
+    return { m, tell, at }
+  }
+  it('its rows are taken in a ticket of their own, let go as our server names another, or the one before again', () => {
+    const { m, tell, at } = whole()
+    expect(at()).toEqual([A, 'complete'])
+    const tickets = [B, C, A].map((x, i) => {
+      tell(by(6 + i, x))
+      expect(at()[0]).toBe(x)
+      return m.live('rows')
+    })
+    expect(new Set(tickets).size).toBe(3)
+    // (a ticket let go ends nothing)
+    m.feed({ i: 'rows.end', t: tickets[0] as never })
+    expect(m.s.rows.s).toBe('arriving')
+    m.feed({ i: 'rows.end', t: tickets[2] as never })
+    expect(at()).toEqual([A, 'complete'])
+    // (its rows named by the same digests: another translation all the same)
+    tell(by(9, B, { rows: [ref('f')] }))
+    expect(m.s.rows.s).toBe('arriving')
+  })
+  it('one whole is heard at the revision held (our server’s choice moves none); one still made, or older, is not', () => {
+    const { tell, at } = whole()
+    tell(by(5, B, { state: 'running' }))
+    expect(at()).toEqual([A, 'complete'])
+    tell(by(4, B))
+    expect(at()).toEqual([A, 'complete'])
+    tell(by(5, B))
+    expect(at()[0]).toBe(B)
+    tell(by(5, A))
+    expect(at()[0]).toBe(A)
+  })
+})
+
 describe("the session: the layer's units, those its head names (staging RB1, 2026-11-13: the contents listed every heading twice, the view counted every unit twice)", () => {
   /** our server's document as the website writes it: every Units object the prepare told, in `prepare.units` and `layer.units`
    *  alike, the source's (told before the marked compile: the same units under the same ids, in other bytes) ahead of those the

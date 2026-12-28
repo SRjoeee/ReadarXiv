@@ -2202,6 +2202,36 @@ lives once its layer is final, and the layer let go is what asks again. A docume
 nothing more. The add-on is not among them yet: read by ranges, a range answered 404 once bytes of it came is the network's
 (`bytes/source.ts`), and the layer is refused `broken`, which a retry asks again.
 
+**A better translation, taken without a reload.** Our server can serve a paper's translation by one translator and make a better
+one meanwhile. The reader takes that one as a page loaded again would, at a moment that interrupts no reading. It holds two
+things at most: the translation shown, and one candidate.
+
+- **What is asked.** The follow names the translation shown (`c`), never the candidate, so that the rows that come are of one
+  translation while it is being made. Which translation is served is our server's to say: it answers with a better one, where
+  it has one whole, whatever is named.
+- **When.** Where our server says when to ask again with the document in which nothing runs (`retry:` in that document's own
+  frame) and that is sooner than a minute, the follow asks again then, 45 times at most (a quarter of an hour at 20 s:
+  `session/client.ts` `AGAIN_ASKS`); else it waits for the wake above, and asks nothing. A page out of sight has no follow,
+  and asks as it is seen again.
+- **The candidate.** A document that names another whole translation is heard at the revision held as at a later one (which one
+  is served can change with the paper unmoved: `session/machine.ts` `heard`), and one naming another at all ends the read of
+  the rows under way and begins one of the translation it names (`rowsOfDoc`). So each document heard decides the candidate
+  anew: one that names the translation shown again leaves none, one that names a third reads that at once, and none that our
+  server has withdrawn is ever shown. The candidate's rows are read behind the page and change nothing of it
+  (`reader.ts` `rows`, `behind`); where it is not whole yet, the one shown stays. A translation of which a part alone is held
+  gives way at once.
+- **The break.** The candidate, its rows all read, is shown at a break in the reading (`reader.ts` `breakOf`): the translation
+  is out of sight (the page hidden, or the original alone shown); a jump, whatever asked for it; or a scroll over and at rest
+  a screen or more from the place read as the rows were in. That rest is the follower's own (§11.8, "The sync is the identity
+  follower"), told with one pane shown too: a `scrollend` alone comes between two steps of one scroll as well. A zoom moves
+  no place and is no break. Never while text is selected, on either pane, nor while a file is made of the translation (§11.12):
+  a later break takes it.
+- **How.** As another language is, by the same step (`rowsAre`): the rows, the contents' titles and the pages' generation at
+  once, the place and the zoom kept. The rows of two translations never stand in one map. A page near the view stays as it
+  was until its new one is drawn. Any other lets its drawing go, one that goes far before then too (`compose/composer.ts`, as
+  a page goes far), so that a page gone back to shows the new translation first: not the one before, and not the original
+  (§11.8, "No original before a translation on its way").
+
 A layer shown stays while our server prepares its replacement (`session/machine.ts` `layerOfDoc`). Our server offers no layer
 it no longer serves (one of another build than it runs, or made over a file since remade): its document names none while the
 paper is prepared again, and a page shown again follows anew and hears it. A tab whose layer is shown (its composed document
@@ -2694,7 +2724,8 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   that zoom, its ten page views drawn), and a phone of 4 GB 64 MiB, some ten pages of its screen at the fit. A page let go past
   it is laid again from the door's kept markup as before. A drawing kept across a zoom comes back as it was and is drawn again
   at the new k. A later attempt, a fork or another target lets every kept drawing go (they are the door before's), as do
-  `dropOthers()`, a refusal and the dispose. A host may give its own budget (`keepPixels`; 0 keeps none). The reader package's
+  `dropOthers()`, a refusal and the dispose; a page near the view then lets it go as it goes far, once its own waits for its
+  turn alone. A host may give its own budget (`keepPixels`; 0 keeps none). The reader package's
   page stack keeps the drawing in its own slot instead of detached, and out of the layout tree as today's is out of the
   document: the slot marked `data-axt-kept` while its drawing is kept, its holder `display: none` (`packages/reader` stack.ts
   `keep`, styles.ts). Kept in layout, every laid page of a paper was laid out again at each face added to the document (a face
@@ -2728,11 +2759,12 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   detail canvas too, which PDF.js keeps with it: #688's review) and its copy.
   Held by the same check (the crops canvas 0 × 0 while far, the budget, the canvas in the jump's frame equal to what it held,
   no crop drawn again; after a zoom while far, the crops at the new grid as the page goes back) and paint.test.ts.
-- **No original before a translation on its way** (2026-12-28; `packages/reader` stack.ts `leftDrawn`, composer.ts
+- **No original before a translation on its way** (2026-12-28; `packages/reader` stack.ts `showFirst`, composer.ts
   `contentOf`'s `soon`). Side by side, a jump to a page not seen before showed the original on the right for about a
   tenth of a second and then its translation: the left's drawing was copied as soon as it was there, whatever was known
-  of the page. The first copy now waits where the page is laid already, or where nothing is left to wait for but its
-  turn: a composed document is open, a page of the paper has been laid, every row is in and the page's own part is read
+  of the page. The first copy, whether the left draws the page now or has it drawn already (a page seen before, its
+  translation let go: §11.5), now waits where the page is laid already, or where nothing is left to wait for but its
+  turn: a composed document is open, a page of the layer has been laid, every row is in and the page's own part is read
   (told by the entry of the part's read itself, `partFor`: it goes with it). The left's pixels are taken in the next
   frame as ever and held out of the slot: a place waits once, a quarter of a second at most (`SOON_MS`), and the
   original held comes at once where a zoom begins (the left has no page to copy until it is drawn at the new scale, 0.4
@@ -3718,9 +3750,9 @@ in the page, after the slices' decoding (0.13 to 0.24 s); each file arXiv's size
   slice of its face draws refuses the file (`ExportRefusal` 'glyphs': a file with a hole where the reader shows a letter is
   not written; none on the four papers measured). A paper's fonts came to 243 to 379 KB, two thirds of it the outlines drawn themselves (2610.37668v1-zh: 1,423
   glyphs, 261 KB deflated).
-- **The file is of what the reader showed at the press**: a target or a toggle changed while it is made starts the composer's
-  next generation, which stops the file (composer `layAll`, `GenerationChanged`): it fails, and its retry makes the file of
-  what the reader shows then (stopping it rather than holding the earlier generation's rows, parts and faces, which the reader
+- **The file is of what the reader showed at the press**: a better translation waits until it is made (§11.5); a target or a
+  toggle changed while it is made starts the composer's next generation, which stops the file (composer `layAll`,
+  `GenerationChanged`): it fails, and its retry makes the file of what the reader shows then (stopping it rather than holding the earlier generation's rows, parts and faces, which the reader
   lets go). A cancel lets the file go at once, and the next file waits for the cancelled one's work to end (a slice's fetch, its
   decoding). A session that makes no file (the rollback build's, a host not wired: no `exportPdf`) never offers one.
 - **From the reader** (`run.ts`, `Reader.export`, the session's `exportPdf`): the original and the add-on read whole, once

@@ -872,6 +872,11 @@ export function createStack(o: StackOptions): Stack {
   }
   /** whether slot s's translation, `c` its content, is on its way: laid, or waiting for its turn alone */
   const coming = (c: PageContent | null) => !!c && (c.kind === 'left' ? !!c.soon : isView(c) && !c.own)
+  /** slot s's first copy, in d, put in its place: at once, or SOON_MS from now where its translation is on its way */
+  function showFirst(s: Slot, d: Drawing) {
+    if (coming(contentOf(s.n))) clock.later(() => showLeft(s, d), SOON_MS)
+    else showLeft(s, d)
+  }
   const LOADING = ['loadingIcon', 'loading']
   /**
    * The slot's loading mark, from what it shows: the left's page box's, mirrored, while it shows the left's drawing still to
@@ -1103,7 +1108,7 @@ export function createStack(o: StackOptions): Stack {
       keepFocus(s, focus)
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
-    if (d.copy) return showLeft(s)
+    if (d.copy) return showFirst(s, d)
     if (d.view) d.since ??= frameNow()
     if (GLANCE) cover(s)
     if (!d.view) return
@@ -1660,7 +1665,7 @@ export function createStack(o: StackOptions): Stack {
       clock.frame(() => {
         if (s.shown !== d || disposed) return
         if (!copyLeft(s, d)) for (const c of LOADING) s.div.classList.remove(c)
-        else if (first && coming(contentOf(n))) clock.later(() => showLeft(s, d), SOON_MS)
+        else if (first) showFirst(s, d)
         else showLeft(s, d)
       })
     },

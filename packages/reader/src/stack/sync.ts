@@ -39,6 +39,8 @@ interface FollowerOptions<P extends FollowPane> {
   panes: { left: P; right: P }
   active(): boolean
   target(from: P): number | null
+  /** the driver's scroll over and at rest, the pair scrolling together or not */
+  rested(side: P): void
   clock: {
     now(): number
     frame(cb: () => void): number
@@ -96,7 +98,8 @@ const SCROLL_END_MS = { native: 400, timer: 150 }
  * The follower of a pair of panes (`o.panes.left`, `o.panes.right`: each its scroller `container`, the `stack` its pages
  * are in, `redraw()` its pages drawn where they now show, `lend(shift)` PDF.js told the pane shows `shift()` px below its
  * scrollTop, null to stop). `o.active()`: the pair scrolls together now (the sync on and available, both panes shown);
- * `o.target(from)`: where the other pane stands level with `from` (a scroll position), or null; `o.clock` the host's;
+ * `o.target(from)`: where the other pane stands level with `from` (a scroll position), or null; `o.rested(side)`: told as a
+ * scroll of the driver is over and at rest, with one pane shown too; `o.clock` the host's;
  * `o.timer`: no scrollend comes; `o.compositor`: a ScrollTimeline constructor, or null; `o.reduced()`: reduced motion;
  * `o.laidOut(el)`: the next moment `el` is laid out; `o.window`/`o.signal`: where an input's end is heard, and the
  * signal that ends every listener. The view hands it every input and scroll of the panes
@@ -309,6 +312,7 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
   /** the scroll ended on the driver: the other pane glides so that the point at the top of the driver's view stands at
    *  the same height on both */
   function alignTop(side: P) {
+    o.rested(side)
     if (!o.active() || side !== driver) return
     bake()
     const to = other(side),
@@ -450,14 +454,14 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
         } else rebase()
         return true
       }
-      if (!o.active() || side !== driver) return true
+      if (side !== driver) return true
       // the rest's wait begun again with the event, since the scroll's end comes in the same frame as its last step; and
       // the scroll's end should no scrollend come
       clearRest()
       follow.moving = true
       clearFallback()
       follow.fallback = clock.later(() => scrollEnded(side), endMs)
-      if (!step)
+      if (!step && o.active())
         step = clock.frame(() => {
           step = 0
           followFrame(side)

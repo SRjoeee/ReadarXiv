@@ -521,6 +521,8 @@ function rowsOfDoc(s: State, d: Doc, was: Doc['targets'][string] | undefined, be
   if (s.docFor !== r.target) return r
   const t = d.targets[r.target]
   if (!t) return r
+  // (another translation than the one the rows are taken of: taken anew, what is under way of the other let go)
+  if (was && was.translator !== t.translator) return { s: 'none', target: r.target }
   const ended =
     r.s === 'complete' ||
     (r.s === 'failed' && (r.why.kind === 'server' || (r.why.kind === 'unavailable' && r.retryAt !== null)))
@@ -534,12 +536,16 @@ function rowsOfDoc(s: State, d: Doc, was: Doc['targets'][string] | undefined, be
 /**
  * A document heard, read for `target` (null: none named): held where it is newer, the layer and the rows as it states them. One
  * read for another target than the one held is newer where it is the visit's target now: our server's revision is the paper's,
- * not the view's, and a document names the asked target alone (a language switched to is answered at the revision held)
+ * not the view's, and a document names the asked target alone (a language switched to is answered at the revision held). So is
+ * one of the revision held that names another whole translation of the target: which one our server serves is its policy's to
+ * say, and moves no revision
  */
 function heard(s: State, d: Doc, target: string | null) {
   const now = s.here ? null : targetOf(s)
-  if (s.doc && (target === s.docFor ? !newer(s.doc, d) : target !== now)) return
   const was = s.docFor === target && target !== null ? s.doc?.targets[target] : undefined
+  const t = d.targets[target ?? '']
+  const other = !!was && t?.state === 'done' && t.translator !== was.translator && d.rev === s.doc?.rev
+  if (s.doc && (target === s.docFor ? !newer(s.doc, d) && !other : target !== now)) return
   const before = s.layer
   s.doc = d
   s.docFor = target

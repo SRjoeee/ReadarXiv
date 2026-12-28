@@ -35,6 +35,9 @@ const IDLE_MS = 60_000
 
 /** a paper version's segment (L5's Seg: `.` and `/` as `_`, its version) */
 export const segOf = (p: PaperRef, version: number): string => `${p.id.replace(/[./]/g, '_')}v${version}`
+/** how many times a follow asks again a document in which nothing runs at the time our server names with it, sooner than
+ *  IDLE_MS: a quarter of an hour at the 20 s it names while a better translation is on its way */
+const AGAIN_ASKS = 45
 /** a paper's segment for the follow: with its version where known, else the id alone (the server resolves the latest) */
 const followSegOf = (p: PaperRef): string => (p.version ? segOf(p, p.version) : p.id.replace(/[./]/g, '_'))
 
@@ -295,11 +298,14 @@ export async function follow(
     /**
      * Once the last document heard says nothing runs, what the follow waits for before it asks again, in place of IDLE_MS: a
      * promise that settles when the document is to be asked again (docs/PDF-READER.md §11.5: a settled tab asked once a
-     * minute, 60 asks an hour). Asked each time the follow settles; the follow's signal ends the wait. Absent: IDLE_MS
+     * minute, 60 asks an hour). Asked each time the follow settles with no sooner time named (AGAIN_ASKS); the follow's signal
+     * ends the wait. Absent: IDLE_MS
      */
     wake?(): Promise<void>
     /** the document the session holds as the follow starts: the translation it names for the target is asked for */
     held?: Doc | null
+    /** the translation of the target whose rows are shown, asked for in place of the last document's ('': none yet) */
+    shown?(): string
   },
 ): Promise<never> {
   const timers = a.timers ?? realTimers
@@ -309,24 +315,33 @@ export async function follow(
   let named = 0
   /** the last document heard: whether anything runs in it sets the pace */
   let last: Doc | null = null
-  /** the address of the next ask: the target's translation the session holds named (`c`), the last document's heard, else
-   *  the held one's, so that every document of a session is of one translation while our server keeps it */
+  /** when our server says to ask that document again, the `retry:` of its own frame, and the asks made at such a time */
+  let again: number | null = null
+  let asks = 0
+  /** the address of the next ask: the target's translation the session holds named (`c`), the one shown, else the last
+   *  document's heard, else the held one's, so that every document of a session is of one translation while our server keeps it
+   *  and has no better one whole */
   const urlOf = () => {
     const q = new URLSearchParams({ f: FORMATS.join(',') })
     if (a.target) {
       q.set('t', a.target)
-      const translator = (last ?? a.held)?.targets[a.target]?.translator
+      const translator = a.shown?.() || (last ?? a.held)?.targets[a.target]?.translator
       if (translator) q.set('c', translator)
     }
     return `/api/v2/papers/${followSegOf(a.paper)}?${q}`
   }
-  const tell = (d: Doc) => {
+  const tell = (d: Doc, retry: number | null = null) => {
     last = d
+    again = retry
     a.onDoc(d)
   }
   const idle = () => last !== null && !runs(last, a.target)
-  /** settled: the caller's wake, else IDLE_MS (at least `ms`) */
-  const rest = (ms: number) => (a.wake ? woken(a, a.wake) : sleep(Math.max(IDLE_MS, ms), a))
+  /** settled: the time our server named with the document where it is sooner than IDLE_MS, AGAIN_ASKS times at most; else the
+   *  caller's wake, else IDLE_MS (at least `ms`) */
+  const rest = (ms: number) => {
+    if (again !== null && again < IDLE_MS && asks++ < AGAIN_ASKS) return sleep(Math.max(RETRY_MS, again), a)
+    return a.wake ? woken(a, a.wake) : sleep(Math.max(IDLE_MS, ms), a)
+  }
   for (;;) {
     let told = false
     const outcome = await request(a, urlOf(), { headers: { accept: 'text/event-stream' } }, async (r) => {
@@ -375,9 +390,10 @@ export async function follow(
           const lines = buf.slice(0, end).split('\n')
           buf = buf.slice(end + 2)
           // (the reconnection time, where a frame names it in digits alone, as an EventSource reads it)
+          let retry: number | null = null
           for (const l of lines) {
             const v = l.startsWith('retry:') ? l.slice(6).trimStart() : ''
-            if (/^\d+$/.test(v)) named = Math.min(WAIT_MAX_MS, Number(v))
+            if (/^\d+$/.test(v)) named = retry = Math.min(WAIT_MAX_MS, Number(v))
           }
           const data = lines
             .filter((l) => l.startsWith('data:'))
@@ -392,7 +408,7 @@ export async function follow(
             }
             if (d) {
               told = true
-              tell(d)
+              tell(d, retry)
             }
           }
           end = buf.indexOf('\n\n')

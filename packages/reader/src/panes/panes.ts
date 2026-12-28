@@ -79,6 +79,8 @@ interface PaneEvents {
   /** the original's pages laid out on both panes */
   opened: { pages: number }
   scrolled: { side: Side }
+  /** the pane read at rest after a scroll (the follower's word: stack/sync.ts `rested`) */
+  rested: { side: Side }
 }
 type Listener<K extends keyof PaneEvents> = (e: PaneEvents[K]) => void
 
@@ -256,11 +258,12 @@ export interface Panes {
   /** a place read before gone back to on the pane it was read on (`side`; the pane read where that one is not shown), the
    *  other following where the sync is on */
   goToPlace(place: { page: number; at: number; side: Side }): void
-  /** whether a place is in view on its pane (within a quarter of the view of the reading line), or a box of a page on it (its
-   *  top inside the view) */
+  /** whether a place is in view on its pane (within `views` of the view's height of the reading line: a quarter), or a box of a
+   *  page on it (its top inside the view) */
   inView(
     place: { page: number; at: number; side: Side },
     box?: { page: number; box: [number, number, number, number] } | null,
+    views?: number,
   ): boolean
   /** where the reader is reading: the page at the reading line of the pane read and how far down it, and that pane; `side`,
    *  that pane's place instead where it is shown (a jump's origin is the place of the pane it moves) */
@@ -732,6 +735,7 @@ export function createPanes(o: PanesOptions): Panes {
     panes: { left: L, right: R },
     active,
     target: levelTo,
+    rested: (s) => tell('rested', { side: s.name }),
     clock,
     laidOut,
     timer: o.scrollEnd === 'timer' || !('onscrollend' in globalThis),
@@ -1987,7 +1991,7 @@ export function createPanes(o: PanesOptions): Panes {
       follower.take(s)
       s.container.scrollTop = Math.max(0, top + place.at * h - s.container.clientHeight * readingLine)
     },
-    inView(place, box) {
+    inView(place, box, views = 1 / 4) {
       if (disposed || !laid) return false
       const want = place.side === 'left' ? L : R
       const s = shown(want) ? want : readSide()
@@ -2005,7 +2009,7 @@ export function createPanes(o: PanesOptions): Panes {
       const top = pageTop(s, place.page),
         h = pageHeight(s, place.page)
       if (top == null || !h) return false
-      return Math.abs(top + place.at * h - (t + vh * readingLine)) < vh / 4
+      return Math.abs(top + place.at * h - (t + vh * readingLine)) < vh * views
     },
     reading(side) {
       if (!laid) return null

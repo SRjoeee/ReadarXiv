@@ -1572,6 +1572,27 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       }
     })
 
+    it('nor where the left has its page drawn as the slot comes near (a page seen before, its translation let go)', async () => {
+      leftDraws(1)
+      for (const [ms, there] of [
+        [249, 0],
+        [250, 1],
+      ] as const) {
+        content = soon
+        near()
+        near(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 0])
+        clock.tick(ms)
+        expect(copies()).toBe(there)
+      }
+      near()
+      near(1)
+      content = () => laid('laid:1')
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), copies()]).toEqual(['laid:1', 0])
+    })
+
     it('a zoom shows the original that waits, before the scale changes: the left has no page to copy until it has drawn anew', () => {
       const drawn: number[] = []
       stack.on('drawn', (e) => drawn.push(e.scale))

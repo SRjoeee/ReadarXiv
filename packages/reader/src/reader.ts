@@ -476,7 +476,15 @@ export function openReader(
   const jumpLights = (): JumpLights | null => {
     const h = highlight
     return h
-      ? { litAt: (side, n, x, y) => h.litAt(side, n, x, y), land: (l) => h.land(l), quiet: () => h.quiet() }
+      ? {
+          litAt: (side, n, x, y) => h.litAt(side, n, x, y),
+          land: (l) => h.land(l),
+          // (called as every jump is about to move the panes: a break in the reading)
+          quiet() {
+            onBreak?.(true)
+            h.quiet()
+          },
+        }
       : null
   }
   /** the head's targets (link previews: where each destination lands, Head.targets), read anew with each head */
@@ -672,6 +680,8 @@ export function openReader(
     panes.on('page', () => nearSoon())
     // (the page the reader is at may be another: the glance judges anew)
     if (GLANCE) panes.on('page', ({ side }) => side === 'right' && glance?.run(glanceRuns))
+    // (a scroll over, or the translation put out of sight: a break in the reading)
+    for (const k2 of ['rested', 'display'] as const) panes.on(k2, () => onBreak?.())
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
       if (spendFrame || jumps.depth <= 0) return
@@ -690,6 +700,8 @@ export function openReader(
   let rows = new Map<string, Row>()
   let rowsTarget = ''
   let rowsDone = false
+  /** the translation the rows held are of, as our server's document names it ('': none yet, or rows made here) */
+  let rowsBy = ''
   /** our server's rows asked again (PDF-READER §8.1, "Our server's rows, read"): for the run (`run`: the target and the objects
    *  its document names), the tries made since a read of one that had failed last succeeded, and those whose read failed: each
    *  wait the session's own for asking again (machine.ts backoff: a second, doubled to BACKOFF_MAX_MS), counted from none again
@@ -699,6 +711,11 @@ export function openReader(
    *  waits for a row of theirs */
   let keptIds: ReadonlySet<string> = new Set()
   const rowsListeners = new Set<() => void>()
+  /** whether our server's document names another translation of the target than the one the rows held are of */
+  const another = (d: Doc | null): boolean => {
+    const t = d?.targets[rowsTarget]
+    return !!t && rowsBy !== '' && t.translator !== rowsBy
+  }
   const rowsSource = (): RowsSource => ({
     target: rowsTarget,
     get: (id) => rows.get(id),
@@ -711,6 +728,40 @@ export function openReader(
       return () => rowsListeners.delete(f)
     },
   })
+  /** other rows in place of those held, the contents' titles with them, and the pages laid again: another target's or another
+   *  translation's, none read yet, or a whole translation's (`by`) */
+  const rowsAre = (target: string, rs: readonly Row[] = [], by = '') => {
+    rows = new Map(rs.map((r) => [r.id, r]))
+    rowsTarget = target
+    rowsBy = by
+    rowsDone = by !== ''
+    asOriginal.clear()
+    if (contents?.clearTexts()) outlineSoon()
+    composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
+  }
+  /** what waits for a break in the reading (`breakOf`), told whenever there may be one, and of a jump */
+  let onBreak: ((jump?: boolean) => void) | null = null
+  /** the files being made of the translation shown */
+  let exporting = 0
+  /** a break in the reading, after which the translation read may change (docs/PDF-READER.md §11.5): it is out of sight, a jump,
+   *  or a scroll over with the place read at the call a screen away or more; not while text is selected, nor while a file is
+   *  made of it. The signal's end ends the wait */
+  const breakOf = (signal: AbortSignal) =>
+    new Promise<void>((resolve) => {
+      const at = panes?.reading()
+      const look = (jump = false) => {
+        if (exporting || document.getSelection()?.isCollapsed === false) return
+        const unseen = document.hidden || displayOf(rt.state) === 'original'
+        if (jump || unseen || (at && !panes?.inView(at, null, 1))) end()
+      }
+      const end = () => {
+        if (onBreak === look) onBreak = null
+        resolve()
+      }
+      onBreak = look
+      signal.addEventListener('abort', end, { once: true })
+      look()
+    })
   const rowsIn = (rs: readonly Row[]) => {
     for (const r of rs) keep(rows, r)
     if (contents?.take(rs)) outlineSoon()
@@ -1134,6 +1185,7 @@ export function openReader(
         paper,
         target: spec.target,
         held: rt.state.doc,
+        shown: () => (rowsTarget === spec.target ? rowsBy : ''),
         signal,
         wake: () => {
           if (!w.due) return new Promise<void>((go) => (w.go = go))
@@ -1341,14 +1393,8 @@ export function openReader(
     rows(spec, t, emit, signal) {
       // a retry of the same target keeps every row held, its pages kept, and asks for the missing alone; another target lets the
       // rows before go (the contents' titles with them) and lays the pages again as its rows come
-      if (spec.target !== rowsTarget) {
-        rows = new Map()
-        rowsTarget = spec.target
-        asOriginal.clear()
-        if (contents?.clearTexts()) outlineSoon()
-        rowsDone = false
-        composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
-      } else if (rowsDone) {
+      if (spec.target !== rowsTarget) rowsAre(spec.target)
+      else if (!another(rt.state.doc)) {
         // (the same target's rows taken again after their end: a retry, a run our server started again, machine.ts rowsOfDoc. The
         // rows go on, and the pages stand: the composer lays a page again where a row its lay read lands otherwise than it saw
         // it, composer.ts `moved`; a run that restates the rows held lays nothing)
@@ -1421,14 +1467,26 @@ export function openReader(
           // names (PDF-READER §8.1): an object whose read failed is a fault of that
           // read, never the run's end; it is not read, so the next round asks it again; and a run done is complete only once
           // every object its document names is read, one unread asked again at the session's pace (rowsAgain), whatever the
-          // units hold meanwhile: the units shown are the toggles' and the units read can be a layer's before, never the end's
-          const read1 = new Set<string>()
+          // units hold meanwhile: the units shown are the toggles' and the units read can be a layer's before, never the end's.
+          // Another translation than the whole one held is read behind it (`behind`), nothing of what is read changed, and taken
+          // once whole, at a break in the reading, in one step; one than a part held takes its place at once. A task is of one
+          // translation: the session lets it go as our server's document names another (machine.ts rowsOfDoc)
+          const read1 = new Map<string, Row[]>()
+          const runOf = (d: Doc | null) => {
+            const tg = d?.targets[spec.target]
+            return `${spec.target} ${tg?.translator} ${(tg?.rows ?? []).map((r) => r.sha256).join()}`
+          }
           for (;;) {
             const d = rt.state.doc as Doc | null
             const tg = d?.targets[spec.target]
-            const run = `${spec.target} ${(tg?.rows ?? []).map((r) => r.sha256).join()}`
+            const run = runOf(d)
             if (rowsAgain.run !== run) rowsAgain = { run, tries: 0, failed: new Set() }
             let unread = false
+            const behind = another(d) && rowsDone
+            if (another(d) && !behind) {
+              rowsAre(spec.target)
+              read1.clear()
+            }
             for (const r of tg?.rows ?? []) {
               if (read1.has(r.sha256)) continue
               let o2: { rows?: Row[] }
@@ -1441,8 +1499,10 @@ export function openReader(
               }
               // (rows that come once the session has let them go, the reader closed while they were read, are not taken)
               if (signal.aborted) return
-              read1.add(r.sha256)
+              read1.set(r.sha256, o2.rows ?? [])
               if (rowsAgain.failed.delete(r.sha256)) rowsAgain.tries = 0
+              if (behind) continue
+              rowsBy = tg?.translator ?? ''
               rowsIn(o2.rows ?? [])
             }
             // (and a read the close ended is no read that failed: no document is waited for, the abort that wait listens for
@@ -1452,6 +1512,18 @@ export function openReader(
             // below is for the next change, and a follow whose last document says nothing runs asks for no other, so its run's
             // end stayed unread with every row in, arriving for good: 2608.04322v1 on staging)
             if (rt.state.doc !== d) continue
+            if (tg && behind && tg.state === 'done') {
+              if (unread) await new Promise<void>((go) => clock.later(go, backoff(++rowsAgain.tries)))
+              else await breakOf(signal)
+              if (signal.aborted) return
+              // (an object unread is asked again; other rows of it named meanwhile are read)
+              if (unread || runOf(rt.state.doc) !== run) continue
+              const rs = tg.rows.flatMap((r) => read1.get(r.sha256) ?? [])
+              rowsAre(spec.target, rs, tg.translator)
+              rowsIn(rs)
+              emit({ i: 'rows.end', t })
+              return
+            }
             if (tg && (tg.state === 'done' || tg.state === 'failed')) {
               rowsDone = true
               rowsIn([])
@@ -1706,7 +1778,10 @@ export function openReader(
     () => {},
   )
   const unwatch = host.prefs.watch((p) => rt.input({ i: 'prefs.landed', value: p }))
-  const onVisible = () => rt.input({ i: 'env.visible', on: document.visibilityState !== 'hidden' })
+  const onVisible = () => {
+    rt.input({ i: 'env.visible', on: document.visibilityState !== 'hidden' })
+    onBreak?.()
+  }
   const onOnline = () => rt.input({ i: 'env.online', on: true }),
     onOffline = () => rt.input({ i: 'env.online', on: false })
   // (the page put away into the back-forward cache, and shown from it again: the session put away meanwhile, our server neither
@@ -1897,28 +1972,34 @@ export function openReader(
       // (a host's origins: the original through the proven source, its chunks proven against the head and the store's first,
       // no ask of an origin of its own; else its address read whole)
       const proven = original.proven
-      const { exportFromReader } = await import('./export/run.ts')
-      return exportFromReader(
-        {
-          fetch: host.fetch,
-          original: {
-            url: original.url,
-            bytes: h.original.bytes,
-            sha256: h.original.sha256,
-            ...(proven ? { read: (signal: AbortSignal) => proven.whole(signal) } : {}),
+      // (no better translation is taken while the file is made: it would be of another generation)
+      exporting++
+      try {
+        const { exportFromReader } = await import('./export/run.ts')
+        return await exportFromReader(
+          {
+            fetch: host.fetch,
+            original: {
+              url: original.url,
+              bytes: h.original.bytes,
+              sha256: h.original.sha256,
+              ...(proven ? { read: (signal: AbortSignal) => proven.whole(signal) } : {}),
+            },
+            addOn: { url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`, bytes: h.addOn.bytes, sha256: h.addOn.digest },
+            composer: cmp,
+            gen,
+            lang: targetOf(rt.state),
+            served: sv,
+            pdfjs: k.lib as never,
+            worker: { open: () => k.options('export'), close: () => k.release('export') },
+            pdfLib: o.pdfLib,
           },
-          addOn: { url: `/api/v2/o/${dirOf(c)}/${h.addOn.digest}`, bytes: h.addOn.bytes, sha256: h.addOn.digest },
-          composer: cmp,
-          gen,
-          lang: targetOf(rt.state),
-          served: sv,
-          pdfjs: k.lib as never,
-          worker: { open: () => k.options('export'), close: () => k.release('export') },
-          pdfLib: o.pdfLib,
-        },
-        form,
-        x,
-      )
+          form,
+          x,
+        )
+      } finally {
+        exporting--
+      }
     },
     probe() {
       const s = rt.state

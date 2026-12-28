@@ -526,10 +526,13 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    // (`soon`: a document to lay on, a page of the paper laid before, this one's part and the rows in hand)
     const left = originalOf(n, settledOriginal(n))
-    const soon = composed && firstTold && rows?.done && parts.get(n)?.got
-    return left?.kind === 'left' && soon ? { ...left, soon } : left
+    return left?.kind === 'left' && soon(n) ? { ...left, soon: true } : left
+  }
+  /** whether page n waits for its turn alone: a document to lay on, a page of the layer laid before, its part and the rows in
+   *  hand. It then shows neither the original (LeftContent.soon) nor, gone back to, the translation before */
+  function soon(n: number): boolean {
+    return !!(composed && firstTold && rows?.done && parts.get(n)?.got)
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -958,7 +961,6 @@ export function createComposer(o: ComposerOptions): Composer {
   // ---------------------------------------------------------------- a generation: another target, the toggles, another layer
   function newGeneration() {
     gen++
-    firstTold = false
     stopAhead()
     aheadNothing.clear()
     queue.clear()
@@ -1207,6 +1209,13 @@ export function createComposer(o: ComposerOptions): Composer {
           P.clock = 0
         }
         if (holding?.n === n && !holding.faces) letHoldGo(true)
+        // (kept off the view with a drawing of a generation before, its own waiting for its turn alone: let go, so that the page
+        // gone back to shows its own first; one laid again for a row, gen -1, is of this generation's)
+        if (c && c.gen >= 0 && soon(n)) {
+          const own = c.gen === gen ? keyOf(c) : ''
+          stack.dropKept((key, m) => m === n && key !== own)
+          if (!own) uncommit(n)
+        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo(true)
@@ -1289,6 +1298,7 @@ export function createComposer(o: ComposerOptions): Composer {
         parts.clear()
         members.clear()
         toggleOf.clear()
+        firstTold = false
       }
       layer = next
       unrows?.()
