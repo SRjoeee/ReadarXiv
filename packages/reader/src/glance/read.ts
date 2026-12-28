@@ -433,11 +433,12 @@ function kept(at: L, t: string, c: Ctx): boolean {
 const cell = (b: readonly L[], c: Ctx) => b.length < 5 && ((b[0] as L).size < 0.93 * c.body || !prose(b))
 
 /** a paragraph or a part of one as the page's lines give it: a heading; what stays the original's (`still`: `display`, a
- *  formula's line); `parts`: what it was joined of, each read by itself where the whole cannot be */
+ *  formula's line); a float's words; `parts`: what it was joined of, each read by itself where the whole cannot be */
 type Passage = Pick<Block, 'lines' | 'label' | 'title'> & {
   heading: boolean
   still: boolean
   display: boolean
+  float?: boolean
   parts?: Passage[]
 }
 /** a line of some of l's runs, the blanks at its ends aside */
@@ -495,6 +496,8 @@ function labelOf(page: number, l: L, runs: Run[], kind: Label['kind'], m: RegExp
     ...(kind === 'float' ? { float: /^t/i.test(text) ? 'table' : 'figure' } : {}),
   }
 }
+/** the stop a display ends in, before its number */
+const ENDED = /([.!?])\s*(?:\([\w.]+\))?$/
 /** whether text b goes on with a sentence text a leaves open: the final page's own cutter ends none between them */
 const goesOn = (a: string, b: string) => {
   const before = a.slice(-400).trimEnd()
@@ -550,6 +553,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       if (at && rest) {
         own.label = { line: at, is: labelOf(page, at, at.runs, float ? 'float' : heading ? 'head' : 'number', float) }
         own.lines = [rest, ...b.slice(1)]
+        own.float = !!float
       }
     }
     if (!FLOW.title || heading || !prose(b)) return [own]
@@ -574,14 +578,12 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
     return [{ ...own, lines: title, heading: true, title: true }, body]
   })
   const open = new Map<string, Passage>()
-  const displays: L[] = []
+  const gone: Passage[] = []
   const over = (p: L, all: readonly L[]) => all.some((q) => Math.min(p.x1, q.x1) > Math.max(p.x0, q.x0))
   const flowed = passages.filter((p) => {
     const first = p.lines[0] as L
-    if (p.display) {
-      displays.push(...p.lines)
-      return true
-    }
+    gone.push(p)
+    if (p.display) return true
     if (p.heading && !p.title) open.clear()
     const words = p.lines.flatMap((l) => l.runs).filter((r) => !r.math)
     const key = `${Math.round(first.size * 4)} ${most(words, lookOf)}`
@@ -589,16 +591,21 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
     if (o && !p.label && !p.title) {
       const last = o.lines.at(-1) as L
       const both = [...o.lines, ...p.lines]
-      const held = displays.filter((l) => l.base < last.base && l.base > first.base && over(l, both))
+      const stands = (l: L) => l.base < last.base && l.base > first.base && over(l, both)
+      const between = gone.filter((q) => q !== o && q.lines.some(stands))
+      // (a display, and what is set apart of it with no word: its number, its limits)
+      const alone = between.some((q) => q.display) && between.every((q) => q.display || !q.lines.some(worded))
+      const held = alone ? between.flatMap((q) => q.lines.filter(stands)) : []
       const right = Math.max(...o.lines.filter((l) => over(l, [last])).map((l) => l.x1))
-      const full = o.lines.length > 1 && right - last.x1 < 0.2 * last.size
+      const full = prose(o.lines) && o.lines.length > 1 && right - last.x1 < 0.2 * last.size
       // (a paragraph's first line is set in, one gone on with is on its edge)
       const edge = first.x0 - Math.min(...(held.length ? both : p.lines).map((l) => l.x0))
       if (
         (held.length ? FLOW.join : FLOW.column && full && first.base > last.base) &&
         !cell(both, c) &&
         edge < 0.3 * first.size &&
-        goesOn(textOf(textLines(o.lines)), textOf(p.lines))
+        // (a display that ends in a stop ends the sentence it stands in)
+        goesOn(textOf(textLines(o.lines)) + (ENDED.exec(textOf(held).trimEnd())?.[1] ?? ''), textOf(p.lines))
       ) {
         const ink = round(held.map((l) => l.ink))
         const [at] = held
@@ -613,7 +620,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       }
     }
     // (a float stands outside the text, which goes on past it)
-    if (!p.still && !p.title && p.label?.is.kind !== 'float') open.set(key, p)
+    if (!p.still && !p.title && !p.float) open.set(key, p)
     return true
   })
   return { passages: flowed, lines: lines.flatMap((l) => cutUp.get(l) ?? [l]) }
@@ -870,12 +877,14 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       const next = all.filter(
         (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m) && between(l.ink, m.ink)[0] < 0,
       )
-      return next.length ? l.base - Math.max(...next.map((m) => m.base)) : undefined
+      return next.sort((m, n) => n.base - m.base)[0]
     }
     const ends = lines.flatMap((l, i) => {
       const next = lines[i + 1]
-      const e = !l.held && (!next || next.held || next.base > l.base) ? under(l) : undefined
-      return e ? [[i, e, Math.max(0, l.base - foot)] as [number, number, number]] : []
+      const m = !l.held && (!next || next.held || next.base > l.base) ? under(l) : undefined
+      // (never nearer a larger line than its own pitch)
+      if (m) sep = Math.max(sep, 1.2 * m.size)
+      return m ? [[i, l.base - m.base, Math.max(0, l.base - foot)] as [number, number, number]] : []
     })
     const last = ends.find(([i]) => i === lines.length - 1)
     return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }

@@ -295,7 +295,7 @@ describe('a paragraph', () => {
         [B, 72, 300, 574],
         [C, 72, 300, 562],
       ),
-    ).toEqual([[A, 'x = 0', B, C]])
+    ).toEqual([[A, 'x = 0(A38)', B, C]])
   })
 
   it('has a line that is all formula, or a year, where that stands on its left edge', async () => {
