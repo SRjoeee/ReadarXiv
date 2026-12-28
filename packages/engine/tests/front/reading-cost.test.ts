@@ -34,8 +34,7 @@ function workOf(files: Record<string, string>): number {
 }
 const times = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('')
 /** a macro's name of letters, one for each number */
-const named = (i: number) =>
-  `x${String(i).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`
+const named = (i: number) => `x${String(i).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`
 const article = (body: string, preamble = '') => ({
   'main.tex': `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\n\\end{document}\n`,
 })
