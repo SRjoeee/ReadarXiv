@@ -1017,6 +1017,13 @@ describe('a block’s unit', () => {
     expect(b?.unit.content).toEqual([text(words)])
   })
 
+  it('is none for a block with a word that is read from the right: a page draws its letters from the left', async () => {
+    const of = async (word: string) =>
+      (await read([...para(PROSE, 700), [`We read here the word ${word} as it is given`, 72, 600, 10]], 2)).blocks
+        .length
+    expect([await of('abc'), await of('בא')]).toEqual([2, 1])
+  })
+
   it('is none for a block under 12 letters that is no heading, nor for one more than 45 % formula; with 12 letters, or a formula that is a lesser part of it, it is one', async () => {
     expect(await alone(['Abcdefghijk', 72, 620, 10])).toBeUndefined()
     expect(await alone(['Abcdefghijkl', 72, 620, 10])).toBe('para')

@@ -1600,7 +1600,8 @@ among entries of its own size, each with a year and many marks, a heading and th
 places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
 percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
 first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
-page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
+page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the
+original's: its letters are drawn from the left, and were asked in that order. A listing in a typewriter face is
 never asked for. In doubt a block stays English, which nothing takes back. A setting changed
 while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
 no fade; what is answered is not asked again, and an ask on its way writes no page of the settings before. Measured on the final pages of 524 papers (683 pages), by

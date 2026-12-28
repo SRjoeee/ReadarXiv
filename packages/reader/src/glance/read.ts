@@ -332,6 +332,8 @@ const NAMES = new Map(
 /** the name a heading is: alone on its line, its letters a name's and nothing else (a stop or a colon after them aside) */
 const nameOf = (b: L[], t: string) =>
   b.length === 1 ? NAMES.get(t.replace(/\s/g, '').replace(/[.:]$/, '').toLowerCase()) : undefined
+/** the letters read from the right, Hebrew's, Arabic's and their like: a page draws them from the left, and says no order */
+const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
 const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 /** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
 const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')
@@ -497,6 +499,7 @@ export function blocksOfPage(
       // (a listing, set in a typewriter face: the final page's stays the original's)
       count(all.filter((r) => readFontName(r.font).fam === 'mono')) > 0.5 * count(all) ||
       letters(text) < few ||
+      FROM_RIGHT.test(text) ||
       count(all.filter((r) => r.math)) > 0.45 * text.length
     )
       continue
