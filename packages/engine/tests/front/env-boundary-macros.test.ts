@@ -353,6 +353,11 @@ describe("the review round of the kernel's symbols: a group's definition undone,
       const units = kinds(`Words before the formula\n\\begin{equation} x=${inner} \\ee\nand words after it.\n\nThe next paragraph.`, '\\newcommand{\\ee}{\\end{equation}}\n')
       expect(units.map(([, t]) => t)).toContain('The next paragraph.')
     })
+  it('a definition whose scope outlasts that of one before it stays in force (a `%` in \verb hides a brace from the first alone)', () => {
+    const display = '\\begin{align} x {\\def\\i{w}\\verb|%|\\def\\ee{w}{\n\\alpha} y \\ee z\n\\end{align}'
+    const [u] = read(`Words before the formula\n${display}\nand words after it.`, '\\newcommand{\\ee}{\\end{align}}\n')
+    expect(u?.phs).toEqual([display])
+  })
   for (const closer of ['\\vspace{1ex}\\end{thm}', '\\label{thm:main}\\end{thm}'])
     it(`a theorem's closer that sets no letter before its \\end closes it (${closer})`, () => {
       expect(kinds('\\begin{thm} Every graph here is fine.\n\\ethm\nThen the text goes on.', `${THM}\\newcommand{\\ethm}{${closer}}\n`)).toEqual([
