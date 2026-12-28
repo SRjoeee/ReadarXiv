@@ -893,11 +893,15 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     ...rules.map((ink) => ({ of: undefined, ink, base: ink[3], size: 0, at: ink[3] })),
   ]
   const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
-    // (what stands next under a line across its column, a rule's too)
+    // (what stands next under a line across its column: a line of text, or a rule under the line's own letters)
     const under = (l: L) => {
       const [x0, x1] = sideOf(l)
       const next = marks.filter(
-        (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m.of as L) && m.ink[0] < x1 && m.ink[2] > x0,
+        (m) =>
+          m.base < l.base - (m.of ? 0.5 : 0.22) * l.size &&
+          !lines.includes(m.of as L) &&
+          m.ink[0] < x1 &&
+          m.ink[2] > x0,
       )
       return next.sort((m, n) => n.at - m.at)[0]
     }
