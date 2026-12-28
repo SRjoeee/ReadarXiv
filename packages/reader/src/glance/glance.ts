@@ -177,6 +177,9 @@ type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } 
  *  the rows held while it was not to be asked is done again when it may be, its glance standing meanwhile, whichever page's ask
  *  brings what it lacked */
 type At = { task?: Task; read?: Read1; laid?: Laid1; done?: 'all' | 'lacks' }
+/** whether the reader's settings leave no kind of `b` the original's */
+const shown = (b: Block, d: GlanceDeps) => b.of.every((kind) => kindShown(kind, d.classes()))
+/** a glance by what a reader sees of it: two of the same are one picture */
 const said = (l: Laid1 | undefined) => JSON.stringify(l?.blocks.map(({ m, lang }) => [lang, m]))
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
@@ -203,7 +206,6 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
   /** what the pages are asked for in */
   let lang = d.lang()
   let by = d.classes()
-  const shown = (b: Block) => b.of.every((kind) => kindShown(kind, by))
   /** whether page n was laid of what was asked for before, and not yet by what is now: it is laid of what the host has answered,
    *  for a page not to be asked too */
   const stale = (n: number) => {
@@ -402,7 +404,6 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     let lacks = false
     void layPage(d, doc, n, at, {
       lang: to,
-      shown,
       lay: held(to).lay,
       rowsOf: async (units) => {
         const got = await rowsOf(units, n, at, doc, to)
@@ -502,7 +503,7 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     by = d.classes()
     for (const [n, { task, read, laid }] of pages) {
       if (task?.turn) letGo(n, task, 'asked')
-      const blocks = laid?.blocks.filter(({ b }) => shown(b)) ?? []
+      const blocks = laid?.blocks.filter(({ b }) => shown(b, d)) ?? []
       pages.set(n, { read, laid: laid && blocks.length < laid.blocks.length ? { ...laid, blocks } : laid })
       if (!blocks.length) (pages.get(n) as At).laid = undefined
     }
@@ -556,7 +557,6 @@ async function layPage(
   at: At,
   o: {
     lang: string
-    shown(b: Block): boolean
     lay: Promise<Lay>
     rowsOf(units: readonly Unit[]): Promise<ReadonlyMap<string, Row | null>>
     live(): boolean
@@ -569,7 +569,7 @@ async function layPage(
   at.read = read
   const { lines } = read
   // (what the reader's settings leave the original's on the final page is so here: a translation never goes back to English)
-  const blocks = read.blocks.filter(o.shown)
+  const blocks = read.blocks.filter((b) => shown(b, d))
   if (!blocks.length) {
     note('read.none')
     return null
