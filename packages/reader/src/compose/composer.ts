@@ -25,9 +25,9 @@
 //   document does not hold. The panes are told (`settle`), so that such a page is drawn by its own page view, its text layer
 //   and links its own.
 // - **Another target, the toggles, again** (a generation): every page laid again from the same parts and the same composed
-//   document; a near laid page keeps its drawing (the target before's) until the new one's commits, muted meanwhile (nothing of
-//   it lit or hit); one the new generation lays with nothing, or fails, the original's; the drawings kept off the view, the
-//   generation before's, let go. The left pane is not touched. A row stated again otherwise (our server's run on the source's
+//   document; a laid page keeps its drawing (the target before's) until the new one's is in place, muted meanwhile (nothing of
+//   it lit or hit), near or kept off the view, and where the new generation lays it with nothing or fails: something put back to
+//   the original alone ends it (stack.ts `asked`). The left pane is not touched. A row stated again otherwise (our server's run on the source's
 //   units, begun before the bundle states which units are cut into sentences, replaced mid-way by one on the layer's, which
 //   states the same ids again with their sentences: our server's units wanted and its recent run; format.ts fits)
 //   lays again the pages that read it, as any landing that changes what a page read: laid once for good, a page lit its units
@@ -530,7 +530,7 @@ export function createComposer(o: ComposerOptions): Composer {
     return left?.kind === 'left' && soon(n) ? { ...left, soon: true } : left
   }
   /** whether page n waits for its turn alone: a document to lay on, a page of the layer laid before, its part and the rows in
-   *  hand. It then shows neither the original (LeftContent.soon) nor, gone back to, the translation before */
+   *  hand. It then shows no original (LeftContent.soon) */
   function soon(n: number): boolean {
     return !!(composed && firstTold && rows?.done && parts.get(n)?.got)
   }
@@ -979,9 +979,7 @@ export function createComposer(o: ComposerOptions): Composer {
       P.read = none()
       P.lost = []
     }
-    // (the drawings kept off the view are the generation before's; a laid page not in place yet is let go with its drawing:
-    // nothing the run before lays or draws is put in place)
-    stack.dropKept()
+    // (a laid page not in place yet is let go with its drawing: nothing the run before lays or draws is put in place)
     for (const [n, c] of [...commits]) if (!(c.shown && stack.near(n) && stack.showing(n) === keyOf(c))) uncommit(n)
     stack.refresh()
     layNear()
@@ -1209,13 +1207,6 @@ export function createComposer(o: ComposerOptions): Composer {
           P.clock = 0
         }
         if (holding?.n === n && !holding.faces) letHoldGo(true)
-        // (kept off the view with a drawing of a generation before, its own waiting for its turn alone: let go, so that the page
-        // gone back to shows its own first; one laid again for a row, gen -1, is of this generation's)
-        if (c && c.gen >= 0 && soon(n)) {
-          const own = c.gen === gen ? keyOf(c) : ''
-          stack.dropKept((key, m) => m === n && key !== own)
-          if (!own) uncommit(n)
-        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo(true)

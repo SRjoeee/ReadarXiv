@@ -200,24 +200,40 @@ function pane(pages = 3) {
   function cover(n: number) {
     const slot = slots[n - 1] as HTMLElement
     const key = keys.get(n)
-    const make = key === 'left' || key === 'original' ? stack.coverOf?.(n, pixels) : null
-    const has = slot.querySelector('[data-axt-glance]')
-    if (has && !make) off(n)
+    const next = key === 'left' || key === 'original' ? stack.coverOf?.(n, pixels) : null
+    if (!next) off(n)
     const canvas = slot.querySelector<HTMLCanvasElement>('.axt-slot-view canvas')
+    if (!next || !pixels || !canvas || (coming.get(n) ?? has.get(n))?.of === next.of) return
+    coming.get(n)?.end()
     const ac = new AbortController()
-    const el = !has && pixels && canvas && make ? make(canvas, viewport as never, ac.signal) : null
-    if (!el) return
-    slot.prepend(el)
-    offs.set(n, () => {
-      el.remove()
-      ac.abort()
+    let el: HTMLElement | null = null
+    const it = {
+      of: next.of,
+      end: () => {
+        el?.remove()
+        ac.abort()
+      },
+    }
+    coming.set(n, it)
+    next.draw({ pixels: canvas, viewport: viewport as never, signal: ac.signal, over: has.has(n) }, (x, there) => {
+      if (coming.get(n) !== it) return
+      coming.delete(n)
+      if (!x) return it.end()
+      has.get(n)?.end()
+      el = x
+      slot.prepend(x)
+      has.set(n, it)
+      there?.()
     })
   }
-  /** each slot's cover's end, its signal with it */
-  const offs = new Map<number, () => void>()
+  /** each slot's cover, and the one being drawn to take its place */
+  const has = new Map<number, { of: unknown; end(): void }>()
+  const coming: typeof has = new Map()
   const off = (n: number) => {
-    offs.get(n)?.()
-    offs.delete(n)
+    for (const of of [has, coming]) {
+      of.get(n)?.end()
+      of.delete(n)
+    }
   }
   /** slot n shows the content `key`, in place of what it showed: the stack's swap */
   function show(n: number, key: string) {
@@ -320,7 +336,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   doc: () => FILE as never,
   ops: {} as never,
   served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
-  lay: Promise.resolve(lay),
+  lay: async () => lay,
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
   lang: () => 'fr',
   classes: () => null,
@@ -468,7 +484,7 @@ describe('a page’s glance, its slot’s cover', () => {
         const second = [[400, 72, 300, [{ s: 'suite', face: '400 100px f', size: 10, x: 72 }]]]
         return { ...page, members: [members[0], { ...members[0], ord: 1, lines: second }] } as unknown as Page
       }
-      glance(deps(p, { lay: Promise.resolve(both), note: (x) => steps.push(x), ...o }))
+      glance(deps(p, { lay: async () => both, note: (x) => steps.push(x), ...o }))
       p.show(1, 'left')
       await settled()
       return { p, steps, el: p.over(1)[0] as HTMLElement }
@@ -600,15 +616,15 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(steps.filter((x) => x.includes('ask') || x.includes('laid'))).toHaveLength(2)
     })
 
-    it('is waited for by every text of a page that white shows none of: the page is told read once they stand on it, and once', async () => {
+    it('is waited for by every text of a page that white shows none of: nothing is in its slot, and the page is told read, before they stand on it, and it is told once', async () => {
       read.first = read.colour = '#ffffff'
       ground.wait = true
       const told = vi.fn()
-      const { p, el, steps } = await shown({ told })
-      expect([p.over(1), el.childNodes.length, told.mock.calls, steps.at(-1)]).toEqual([[el], 0, [], 'p1.laid.m2.x0'])
+      const { p, steps } = await shown({ told })
+      expect([p.over(1), told.mock.calls, steps.at(-1)]).toEqual([[], [], 'p1.laid.m2.x0'])
       ground.painted[0]?.()
       await settled()
-      expect([el.textContent, told.mock.calls]).toEqual(['textesuite', [[1]]])
+      expect([p.over(1)[0]?.textContent, told.mock.calls]).toEqual(['textesuite', [[1]]])
       // (gone far and back: its reader has had it)
       p.gone(1)
       p.show(1, 'left')
@@ -621,10 +637,10 @@ describe('a page’s glance, its slot’s cover', () => {
       read.first = read.colour = '#ffffff'
       ground.wait = ground.fails = true
       const told = vi.fn()
-      const { p, el, steps } = await shown({ told })
+      const { p, steps } = await shown({ told })
       ground.painted[0]?.()
       await settled()
-      expect([el.childNodes.length, told.mock.calls, steps.at(-1)]).toEqual([0, [], 'p1.noground'])
+      expect([p.over(1), told.mock.calls, steps.at(-1)]).toEqual([[], [], 'p1.noground'])
       // (drawn once out of its reader's sight, on the page now; what is told of is the drawing that stands, not one before it)
       ground.fails = false
       const second = { told: vi.fn(), p: pane() }
@@ -637,11 +653,11 @@ describe('a page’s glance, its slot’s cover', () => {
       second.p.view(1)
       second.p.show(1, 'left')
       await settled()
-      expect([second.p.over(1).length, second.told.mock.calls]).toEqual([1, []])
+      expect([second.p.over(1).length, second.told.mock.calls]).toEqual([0, []])
       ground.painted[2]?.()
       await settled()
       expect(second.told.mock.calls).toEqual([[1]])
-      expect(p.over(1)).toEqual([el])
+      expect(p.over(1)).toEqual([])
     })
 
     it('is the drawing’s own: given up where its cover goes before it is painted, whatever took the cover off, and emptied; none is begun but at a drawing', async () => {
@@ -725,7 +741,7 @@ describe('a page’s glance, its slot’s cover', () => {
       const p = pane()
       const steps: string[] = []
       const lays = Promise.resolve(laying([[310, 690, 340, 710], 310]))
-      glance(deps(p, { lay: lays, note: (x) => steps.push(x) }))
+      glance(deps(p, { lay: () => lays, note: (x) => steps.push(x) }))
       const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
       const real = context.getMockImplementation() as () => unknown
       context.mockImplementation(function (this: HTMLCanvasElement) {
@@ -773,7 +789,7 @@ describe('a page’s glance, its slot’s cover', () => {
     /** page 1's glance, its two formulas in the other order than arXiv's: B at 80, A at 300 */
     const moved = async (lays = laying([B, 80], [A, 300])) => {
       const p = pane()
-      glance(deps(p, { lay: Promise.resolve(lays) }))
+      glance(deps(p, { lay: async () => lays }))
       p.show(1, 'left')
       drawnAt(1, 'red', 'blue', p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement)
       await settled()
@@ -920,6 +936,7 @@ describe('a page’s glance, its slot’s cover', () => {
       p.tell('area', { n: 1, seen: [0, 0, 1600, 2000], pixels: null })
       await settled()
       for (const c of [p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement, last]) c.width = 0
+      el.inert = true
       painted()
       await settled()
       expect([crops(el), fineOf(el), was.width, el.parentNode]).toEqual([was, fine, 1224, p.slot(1)])
@@ -1050,10 +1067,11 @@ describe('a page’s glance, its slot’s cover', () => {
           asks.push(n)
           return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
         },
-        lay: Promise.resolve(((part, rows) => {
-          lays++
-          return lay(part, rows)
-        }) as Lay),
+        lay: async () =>
+          ((part, rows) => {
+            lays++
+            return lay(part, rows)
+          }) as Lay,
       }),
     )
     p.show(1, 'left')
@@ -1100,7 +1118,7 @@ describe('a page’s glance, its slot’s cover', () => {
     Object.assign(read, { second: true, beside: [600] })
     const p = pane()
     const told: number[] = []
-    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
+    glance(deps(p, { lay: async () => low, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
     for (const again of [false, true]) {
@@ -1134,7 +1152,7 @@ describe('a page’s glance, its slot’s cover', () => {
     const p = pane()
     const told: number[] = []
     const made = vi.spyOn(document, 'createElement')
-    glance(deps(p, { lay: Promise.resolve(low), told: (n) => told.push(n) }))
+    glance(deps(p, { lay: async () => low, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
     p.stack.covers(1)
@@ -1260,7 +1278,7 @@ describe('a page’s glance, its slot’s cover', () => {
       ]
       return { ...page, members: [{ ...m, lines: [[700, 72, 300, items]] }] } as unknown as Page
     }
-    glance(deps(p, { lay: Promise.resolve(formulas) }))
+    glance(deps(p, { lay: async () => formulas }))
     p.show(1, 'left')
     // (the slot's canvas at two pixels a point, taller than wide)
     const page = Object.assign(p.slot(1).querySelector('canvas') as HTMLCanvasElement, { width: 1224, height: 1584 })
@@ -1299,7 +1317,7 @@ describe('a page’s glance, its slot’s cover', () => {
       const lines = [700, 690].map((y) => [y, 72, 300, [item]])
       return { ...page, members: [{ ...page.members[0], lines }] } as unknown as Page
     }
-    glance(deps(p, { lay: Promise.resolve(two) }))
+    glance(deps(p, { lay: async () => two }))
     p.show(1, 'left')
     // (the picture 132..152 from the page's top: ink in its first five rows and in its last five)
     const ink = p.slot(1).querySelector('canvas')?.getContext('2d') as CanvasRenderingContext2D
@@ -1458,7 +1476,7 @@ describe('a page’s glance, its slot’s cover', () => {
         ? lay(part, rows)
         : { ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } }
     const faces = { classOf: () => 'f', ready: () => new Promise<void>((f) => asks.push(f)) }
-    glance(deps(p, { lay: Promise.resolve(waiting), served: { faces } as never }))
+    glance(deps(p, { lay: async () => waiting, served: { faces } as never }))
     p.show(1, 'left')
     p.show(2, 'left')
     await settled()
@@ -1585,7 +1603,7 @@ describe('a page’s glance, its slot’s cover', () => {
     const refuse = async () => {
       throw Object.assign(new Error('glance: 413'), { afterMs: null })
     }
-    for (const o of [{ ask: refuse }, { lay: Promise.resolve(none) }]) {
+    for (const o of [{ ask: refuse }, { lay: async () => none }]) {
       const g = glance(deps(p, o))
       p.judged.length = 0
       p.show(1, 'left')
@@ -1626,7 +1644,7 @@ describe('a glance’s asks of the host', () => {
       answer(none?: string[]): void
       refuse(e?: unknown): void
     }[] = []
-    const ask: GlanceDeps['ask'] = (units, page, signal) =>
+    const ask: GlanceDeps['ask'] = (units, page, _lang, signal) =>
       new Promise((f, r) => {
         signal.addEventListener('abort', () => r(signal.reason))
         all.push({
@@ -1677,8 +1695,9 @@ describe('a glance’s asks of the host', () => {
       expect(h.pages()).toEqual([2, 4, 3])
       await vi.advanceTimersByTimeAsync(1)
       await vi.advanceTimersByTimeAsync(0)
+      // (read once: a page of an opening is what it was read as)
       expect(h.pages()).toEqual([2, 4, 3, 1])
-      expect(FILE.getPage.mock.calls.filter(([n]) => n === 1)).toHaveLength(2)
+      expect(FILE.getPage.mock.calls.filter(([n]) => n === 1)).toHaveLength(1)
     } finally {
       vi.useRealTimers()
     }
@@ -1782,7 +1801,7 @@ describe('a glance’s asks of the host', () => {
       const h = host()
       let [may, references] = [true, false]
       const classes = () => (references ? { references } : null)
-      const g = glance(deps(p, { ask: h.ask, classes, may: () => may, lay: Promise.resolve(answered) }))
+      const g = glance(deps(p, { ask: h.ask, classes, may: () => may, lay: async () => answered }))
       await f({
         p,
         h,
@@ -1793,7 +1812,7 @@ describe('a glance’s asks of the host', () => {
         },
         set(on) {
           references = on
-          g.setClasses()
+          g.asked()
         },
         asked: () => h.all.map((a) => a.ids),
         text: (n = 1) => p.over(n).at(-1)?.textContent?.trim(),
@@ -2402,7 +2421,7 @@ describe('a glance’s asks of the host', () => {
     file = fileOf('b')
     p.show(1, 'left')
     expect(steps).toContain('p2.ask.gone')
-    h.all[0]?.refuse()
+    h.all[0]?.refuse(busy(0))
     await settled()
     // (the first file's page 2 takes no turn: the one ask is this opening's page 1's)
     expect(h.all.slice(1).map((a) => a.page)).toEqual([1])
@@ -2469,9 +2488,9 @@ describe('a glance’s asks of the host', () => {
       expect(await asked(['cell', 'figure'], off)).toEqual(['u2'])
   })
 
-  it('follows the reader’s settings as they change: a page shown is made again and put in the place of the one before at once, with no fade; what is answered is asked no more, and what was on its way under the settings before writes nothing', async () => {
+  it('follows the reader’s settings as they change: a page shown stands until it is made again, and as it is where that comes out the same; what is answered is asked no more, and what was on its way under the settings before writes nothing', async () => {
     const p = pane()
-    Object.assign(read, { of: ['reference'], second: true })
+    Object.assign(read, { of: ['reference'], kinds: ['cell'], second: true })
     let classes: Partial<Prefs['classes']> | null = null
     const asks: { ids: string[]; answer(): void; refuse(): void }[] = []
     const ask = (units: readonly { id: string; content: unknown }[]) =>
@@ -2487,7 +2506,7 @@ describe('a glance’s asks of the host', () => {
       const g = glance(deps(p, { ask, classes: () => classes }))
       const set = (to: typeof classes) => {
         classes = to
-        g.setClasses()
+        g.asked()
       }
       p.show(1, 'left')
       await settled()
@@ -2495,19 +2514,19 @@ describe('a glance’s asks of the host', () => {
       await settled()
       const [first] = p.over(1)
       expect([asks.map((a) => a.ids), !!first, fades.length]).toEqual([[['u2']], true, 1])
-      // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, but never
-      // drawn again: by other settings it is no word of theirs)
+      // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, gone far and
+      // back too)
       set({ references: true })
       await settled()
       expect([asks.map((a) => a.ids), p.over(1)[0] === first]).toEqual([[['u2'], ['u1']], true])
       p.gone(1)
       p.show(1, 'left')
-      expect([p.over(1).length, asks.length]).toEqual([0, 2])
-      // (changed back before the answer: made of what is held; the answer then writes nothing over it)
+      const [back] = p.over(1)
+      expect([!!back, back !== first, asks.length]).toEqual([true, true, 2])
+      // (changed back before the answer: what stands is all there is to it; the answer then writes nothing over it)
       set(null)
       await settled()
-      const [back] = p.over(1)
-      expect([!!back && back !== first, asks.length, fades.length]).toEqual([true, 2, 1])
+      expect([p.over(1)[0] === back, asks.length, fades.length]).toEqual([true, 2, 1])
       asks[1]?.answer()
       await settled()
       expect(p.over(1)[0]).toBe(back)
@@ -2515,22 +2534,11 @@ describe('a glance’s asks of the host', () => {
       set({ references: true })
       await settled()
       expect([p.over(1).length, p.over(1)[0] !== back, asks.length, fades.length]).toEqual([1, true, 2, 1])
-      read.second = false
-      set(null)
-      await settled()
-      expect([p.over(1).length, asks.length]).toEqual([0, 2])
-      // (settings whose blocks the host refuses for good leave the page as it was)
-      Object.assign(read, { second: true, unit: 'v' })
       set({ tables: false })
       await settled()
-      const [stands] = p.over(1)
-      set({ references: true })
-      await settled()
-      asks[2]?.refuse()
-      await settled()
-      expect([asks.map((a) => a.ids), !!stands && p.over(1)[0] === stands]).toEqual([[['u2'], ['u1'], ['v1']], true])
+      expect([p.over(1).length, asks.length]).toEqual([0, 2])
     } finally {
-      Object.assign(read, { of: [], second: false })
+      Object.assign(read, { of: [], kinds: [], second: false })
     }
   })
 
@@ -2561,10 +2569,10 @@ describe('a glance’s asks of the host', () => {
         return { pageNumber: n }
       },
     }
-    const once: GlanceDeps['ask'] = async (units, n, signal) => {
+    const once: GlanceDeps['ask'] = async (units, n, lang, signal) => {
       // (a second ask refused for good: nothing is asked after it)
       if (++asks > 1) throw Object.assign(new Error('glance: asked twice'), { afterMs: null })
-      return deps(p).ask(units, n, signal)
+      return deps(p).ask(units, n, lang, signal)
     }
     const g = glance(deps(p, { doc: () => file as never, ask: once }))
     p.show(1, 'left')
@@ -2766,7 +2774,7 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('lets a page refused go unasked where it is out of view when its time comes, the one place the page in view’s; back in view it is read and asked again, its asks of the visit counted on: going away and coming back gives it no more of them', async () => {
+  it('lets a page refused go unasked where it is out of view when its time comes, the one place the page in view’s; back in view it is asked again, its asks of the visit counted on: going away and coming back gives it no more of them', async () => {
     vi.useFakeTimers()
     try {
       const p = pane()
@@ -2785,10 +2793,10 @@ describe('a glance’s asks of the host', () => {
       h.all[1]?.answer()
       await vi.advanceTimersByTimeAsync(60_000)
       expect([h.pages(), p.over(2).length, FILE.getPage.mock.calls.length]).toEqual([[1, 2], 1, 2])
-      // (back on the first page: read again and asked, with nothing else done)
+      // (back on the first page: asked again, with nothing else done)
       p.view(1)
       await vi.advanceTimersByTimeAsync(0)
-      expect([h.pages(), FILE.getPage.mock.calls.length]).toEqual([[1, 2, 1], 3])
+      expect([h.pages(), FILE.getPage.mock.calls.length]).toEqual([[1, 2, 1], 2])
       const first = () => h.pages().filter((n) => n === 1).length
       for (let i = 3; i <= 6; i++) {
         h.all.at(-1)?.refuse(busy(1_000))
@@ -2914,7 +2922,7 @@ describe('a glance’s asks of the host', () => {
       getOptionalContentConfig: ALL,
       getPage: (n: number) => (n === 2 ? new Promise((f) => (read = () => f({}))) : Promise.resolve({})),
     }
-    const g = glance(deps(p, { ask: h.ask, lay: Promise.resolve(counted), doc: () => doc as never }))
+    const g = glance(deps(p, { ask: h.ask, lay: async () => counted, doc: () => doc as never }))
     p.show(1, 'left')
     p.show(2, 'left')
     await settled()
@@ -2936,11 +2944,12 @@ describe('a glance’s asks of the host', () => {
     let laid = 0
     const g = glance(
       deps(p, {
-        lay: Promise.resolve(((part, rows) => {
-          // (the answer's rows laid twice: for the faces they wait for, then for the drawing; the glance ends in the second)
-          if ((rows.get('u1') as { by?: string } | undefined)?.by === 'mt' && ++laid === 2) g.dispose()
-          return lay(part, rows)
-        }) as Lay),
+        lay: async () =>
+          ((part, rows) => {
+            // (the answer's rows laid twice: for the faces they wait for, then for the drawing; the glance ends in the second)
+            if ((rows.get('u1') as { by?: string } | undefined)?.by === 'mt' && ++laid === 2) g.dispose()
+            return lay(part, rows)
+          }) as Lay,
       }),
     )
     p.show(1, 'left')
@@ -3175,7 +3184,7 @@ describe('a glance’s asks of the host', () => {
       let file = FILE
       p.show(1, 'left')
       const served = { faces: { ready, classOf: () => 'f' } } as never
-      const g = glance(deps(p, { ask: h.ask, doc: () => file as never, lay: Promise.resolve(waits), served }))
+      const g = glance(deps(p, { ask: h.ask, doc: () => file as never, lay: async () => waits, served }))
       await settled()
       h.all[0]?.answer()
       await settled()
@@ -3253,7 +3262,7 @@ describe('a glance’s asks of the host', () => {
     process.on('unhandledRejection', seen)
     try {
       let typesetter: (l: Lay) => void = () => {}
-      glance(deps(p, { ask: h.ask, lay: new Promise((f) => (typesetter = f)) }))
+      glance(deps(p, { ask: h.ask, lay: () => new Promise((f) => (typesetter = f)) }))
       p.show(1, 'left')
       await settled()
       h.all[0]?.refuse(busy(0))
@@ -3411,7 +3420,7 @@ describe('the record of a page’s glance (note)', () => {
         false,
       ])
       // (the first page refused for a while: the second is asked meanwhile, and the third. The first page's time comes, and
-      // it is refused again: the third, asked before, waits behind it until it has been asked a third time)
+      // it is refused again)
       asks[0]?.[1]?.(refusal(503, 1000))
       await vi.advanceTimersByTimeAsync(0)
       asks[1]?.[1]?.(refusal(413, null))
@@ -3420,26 +3429,32 @@ describe('the record of a page’s glance (note)', () => {
       await vi.advanceTimersByTimeAsync(1000)
       asks[3]?.[1]?.(refusal(503, 1000))
       await vi.advanceTimersByTimeAsync(0)
-      expect(asks).toHaveLength(4)
-      await vi.advanceTimersByTimeAsync(1000)
+      // (the third's own was no refusal of it: it is asked meanwhile)
+      expect(asks).toHaveLength(5)
       asks[4]?.[0]?.()
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(1000)
       asks[5]?.[0]?.()
       await vi.advanceTimersByTimeAsync(0)
-      expect(r.of(1).slice(0, 9)).toEqual([
+      expect(r.of(1).slice(0, 13)).toEqual([
         'p1.px.view',
         'p1.read.b1.u1',
         'p1.ask1.u1',
         'p1.err1.s503.after1000',
         'p1.wait',
+        'p1.ask.stopped',
+        'p1.px.view',
+        'p1.read.b1.u1',
         'p1.ask2.u1',
         'p1.err2.s503.after1000',
+        'p1.wait',
         'p1.ask3.u1',
         'p1.ans3.ok0of1',
       ])
-      // (page 2: refused for good; page 3: the network's failure, then a row that is no translation)
+      // (page 2: refused for good; page 3: the network's failure, every page let go for it and no ask of the page's, then a row
+      // that is no translation)
       expect(r.of(2).slice(-2)).toEqual(['p2.ask1.u1', 'p2.err1.s413.never'])
-      expect(r.of(3).slice(3, 7)).toEqual(['p3.ask1.u1', 'p3.err1.net.after1000', 'p3.ask2.u1', 'p3.ans2.ok0of1'])
+      const asked = r.of(3).filter((x) => /ask|err|ans/.test(x))
+      expect(asked).toEqual(['p3.ask1.u1', 'p3.err1.net.after1000', 'p3.ask1.u1', 'p3.ans1.ok0of1'])
     } finally {
       vi.useRealTimers()
     }
@@ -3451,7 +3466,7 @@ describe('the record of a page’s glance (note)', () => {
       const p = pane()
       const r = record()
       let calls = 0
-      const ask: GlanceDeps['ask'] = (units, _n, signal) =>
+      const ask: GlanceDeps['ask'] = (units, _n, _lang, signal) =>
         new Promise((f, no) => {
           if (++calls > 1) return f(units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never))
           signal.addEventListener('abort', () => no(signal.reason))
@@ -3505,8 +3520,8 @@ describe('the record of a page’s glance (note)', () => {
     }
     const waits: Lay = (part, rows) => ({ ...lay(part, rows), wait: { rows: [], faces: [['400 100px f', 'texte']] } })
     const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
-    expect((await steps({ lay: Promise.resolve(waits) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
-    expect((await steps({ lay: Promise.resolve(none) })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none.x0'])
+    expect((await steps({ lay: async () => waits })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
+    expect((await steps({ lay: async () => none })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none.x0'])
     const late: GlanceDeps['ask'] = async (units) => {
       stop()
       return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
@@ -3539,7 +3554,7 @@ describe('the record of a page’s glance (note)', () => {
         members: page.members.map((m) => ({ ...m, lines: m.lines.map((l) => [600, l[1], l[2], l[3]]) })),
       } as Page
     }
-    glance(deps(p, { note: r.note, lay: Promise.resolve(low) }))
+    glance(deps(p, { note: r.note, lay: async () => low }))
     p.show(1, 'left')
     await settled()
     expect([r.steps.slice(-2), p.over(1).length]).toEqual([['p1.faces', 'p1.nolay.none.x1'], 0])

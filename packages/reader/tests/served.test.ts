@@ -398,6 +398,56 @@ describe('the served faces and the Metrics over them', () => {
     await timers.run(1)
     expect([read, body.s.metrics.ready(FONT, 'Satz'), body.lost]).toEqual([true, false, []])
   })
+  it('with the browser offline a file is asked once it is back, one the network left half way asked again: no face lost', async () => {
+    const SLICE = '/static-fonts/0000000000000001.woff2'
+    const net = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const back = () => {
+      net.mockReturnValue(true)
+      window.dispatchEvent(new Event('online'))
+    }
+    try {
+      const timers = handTimers()
+      const slices = (at: ReturnType<typeof site>) => at.asked.filter((u) => u === SLICE).length
+      const reads = (at: ReturnType<typeof site>) => {
+        const r = { done: false }
+        void at.s.faces.ready([[FONT, 'Satz']]).then(() => {
+          r.done = true
+        })
+        return r
+      }
+      // (offline as it is asked: nothing sent, however long)
+      const at = site({ timers })
+      const one = reads(at)
+      await timers.run(10 * REQUEST_MS)
+      expect([one.done, at.asked]).toEqual([false, []])
+      back()
+      await timers.run(0)
+      expect([one.done, at.s.metrics.ready(FONT, 'Satz'), at.lost, at.warned]).toEqual([true, true, [], []])
+      // (gone while a slice comes: both its tries fail, and it is asked once more when the network is back)
+      const offline = [SLICE]
+      const mid = site({ offline, timers })
+      const two = reads(mid)
+      await timers.run(0)
+      net.mockReturnValue(false)
+      await timers.run(RETRY_MS)
+      expect([two.done, slices(mid)]).toEqual([false, 2])
+      offline.length = 0
+      back()
+      await timers.run(0)
+      expect([two.done, slices(mid), mid.s.metrics.ready(FONT, 'Satz'), mid.lost]).toEqual([true, 3, true, []])
+      // (the reader closed as it waits: nothing asked after)
+      net.mockReturnValue(false)
+      const shut = site({ timers })
+      reads(shut)
+      await timers.run(0)
+      shut.s.faces.dispose()
+      back()
+      await timers.run(REQUEST_MS)
+      expect([shut.asked, shut.lost, shut.warned]).toEqual([[], [], []])
+    } finally {
+      net.mockRestore()
+    }
+  })
   it("a 408 or 429 (our site's visitor limit) is a failure for now: asked once more after its Retry-After (RETRY_MS where it names none, BUSY_MAX_MS at most), a table, a slice and the patterns alike", async () => {
     const INDEX = '/static-fonts/index.json',
       SLICE = '/static-fonts/0000000000000001.woff2'

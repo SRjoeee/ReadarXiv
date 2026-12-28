@@ -79,6 +79,7 @@ import { targetsOf } from './preview/targets.ts'
 import { createRuntime, type Handlers, type Runtime } from './session/runtime.ts'
 import { ownedClock } from './stack/clock.ts'
 import { createScheduler } from './stack/scheduler.ts'
+import { selecting } from './stack/stack.ts'
 import { bandPaint, DEFAULTS } from './prefs.ts'
 import { TYPESET_TARGETS } from './compose/targets.ts'
 import { addSheets } from './styles.ts'
@@ -550,19 +551,18 @@ export function openReader(
    *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
    *  comes first). Its chunk, the served faces (the visit's, the composer's own: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
-   *  final page never queues behind them) and the typesetter. It ends where the target changes or the reader closes, and
-   *  nowhere else: whatever else stops it is one thing, `glanceMay` false and `glanceRuns` with it */
+   *  final page never queues behind them) and the typesetter. It ends where the reader closes, and nowhere else: whatever else
+   *  stops it is one thing, `glanceMay` false and `glanceRuns` with it */
   let glancing = false
-  let glanceTarget: string | null = null
-  let glance: { run(on: boolean): void; setClasses(): void; dispose(): void } | null = null
+  let glance: { run(on: boolean): void; asked(): void; dispose(): void } | null = null
   let glanceRuns = false
-  /** the one word of whether the glance goes on: the document in the foreground and the translation shown; and of page n, whether
+  /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of page n, whether
    *  it may be asked: no final page of it to come, the layer the session holds having no part for it (its head's word, whatever
    *  the document says meanwhile of a layer to come), or none held and none named by the document */
   const glanceMay = (n?: number) => {
     const s = rt.state
     const parts = layerHead()?.parts
-    return s.visible && translationShown(s) && (!n || (parts ? parts[n - 1] === null : !s.doc?.layer))
+    return s.visible && s.online && translationShown(s) && (!n || (parts ? parts[n - 1] === null : !s.doc?.layer))
   }
   const glanceGoes = (on: boolean) => {
     // (kept for the glance's coming where its code is not in yet)
@@ -574,11 +574,6 @@ export function openReader(
     // and the glance's chunk, asked below, is to be no part of a build without it)
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
     const ask = host.glance
-    if (glanceTarget !== null && targetOf(s) !== glanceTarget) {
-      glanceTarget = null
-      glance?.dispose()
-      rt.input({ i: 'panes.glanced', on: false })
-    }
     // (the visit's record: the layer's coming as the reader has it, and why no glance is begun, said once the paper's
     // document is in and the original's first page drawn)
     if (ask && s.doc?.layer) mark('glance.layer')
@@ -587,31 +582,30 @@ export function openReader(
     const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay() ? '' : 'hidden'
     if (why) return mark(`glance.none.${why}`)
     glancing = true
-    const target = targetOf(s)
-    glanceTarget = target
     mark('glance.begun')
     void Promise.all([import('./glance/glance.ts'), import('./compose/served.ts'), import('./compose/typeset.ts')])
       .then(([G, S, T]) => {
-        if (closed || !panes || glanceTarget !== target) return
+        if (closed || !panes) return
         mark('glance.code')
         const sv = servedOf(S)
         const p = panes
-        T.warmTypeset(sv, target)
+        const lang = () => targetOf(rt.state)
+        const classes = () => rt.state.prefs.value.classes
+        T.warmTypeset(sv, lang())
         glance = G.glance({
           root,
           stack: p.right,
           doc: () => p.doc,
           ops: k.lib.OPS,
           served: sv,
-          lay: T.typesetLay({ served: sv, target: () => target, classes: () => rt.state.prefs.value.classes }),
-          lang: () => target,
-          classes: () => rt.state.prefs.value.classes,
+          lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
+          lang,
+          classes,
           may: glanceMay,
           stayMs: GLANCE_STAY_MS,
-          ask: (units, page, signal) => ask(units, { paper: ref, page, target, signal }),
+          ask: (units, page, target, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => {
-            // (nothing told of a glance since taken off)
-            if (glanceTarget === target) rt.input({ i: 'panes.glanced', on: true })
+            rt.input({ i: 'panes.glanced', on: true })
             mark(`glance${n}`)
           },
           // (the visit's record of each page's glance: the probe's moments `at.glance.p<n>.<step>`, glance.ts)
@@ -759,7 +753,7 @@ export function openReader(
     new Promise<void>((resolve) => {
       stand()
       const look = (jump = false, side?: Side) => {
-        if (exporting || document.getSelection()?.isCollapsed === false) return
+        if (exporting || selecting()) return
         const unseen = document.hidden || displayOf(rt.state) === 'original'
         const from = side && stood[side]
         if (jump || unseen || (from && !panes?.inView({ ...from, side }, null, 1))) end()
@@ -1687,16 +1681,16 @@ export function openReader(
   }
   const tellLaid = () =>
     rt.input({ i: 'panes.laid', laid: Number(composer?.probe().laidPages ?? 0), total: head?.paper.pages ?? 0 })
-  /** what the reader asks for: the target and what to translate */
-  const asksOf = (s: State) => `${targetOf(s)} ${JSON.stringify(s.prefs.value.classes)}`
-  let asked = asksOf(rt.state)
+  let classesShown = rt.state.prefs.value.classes
   const onState = (s: State) => {
     warmSoon(s)
-    if (asked !== asksOf(s)) {
-      asked = asksOf(s)
+    // (something put back to the original: that alone takes a translation drawn off the page)
+    const classes = s.prefs.value.classes
+    if (Object.entries(classesShown).some(([k, on]) => on && !classes[k as keyof typeof classes])) {
       panes?.right.asked()
       tellLaid()
     }
+    classesShown = classes
     if (GLANCE) glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)
@@ -1754,7 +1748,7 @@ export function openReader(
       composer?.setShown(displayOf(s) !== 'original')
       // (what to translate, shown or hidden in place; the highlight's switch; no layer for the paper: every page the original's)
       composer?.setClasses(s.prefs.value.classes)
-      if (GLANCE) glance?.setClasses()
+      if (GLANCE) glance?.asked()
       highlight?.setOn(s.prefs.value.highlight.on)
       panes?.noLayer(s.layer.s === 'refused')
       // (the glance stopped at once, and on again once the panes have their pages back at the reader's place, two frames after

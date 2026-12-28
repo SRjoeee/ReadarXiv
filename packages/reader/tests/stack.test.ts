@@ -4,175 +4,11 @@
 // marks a view that is drawing finished, undrawn. The stack, its one scheduler, its observers and its clock driven by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMarks } from '../src/compose/marks.ts'
-import type { Kit } from '../src/pdfjs/kit.ts'
-import type { Clock } from '../src/stack/clock.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
-import { createStack, type PageContent, type Stack, type ViewContent } from '../src/stack/stack.ts'
+import { type Cover, createStack, type PageContent, type Stack, type ViewContent } from '../src/stack/stack.ts'
 import { READER_CSS } from '../src/styles.ts'
 import { drawing } from './drawing.ts'
-
-const INITIAL = 0,
-  RUNNING = 1,
-  FINISHED = 3
-
-interface Viewport {
-  scale: number
-  width: number
-  height: number
-  rotation: number
-  rawDims: { pageWidth: number; pageHeight: number }
-  /** the page's box and its points in the viewport's pixels: what a cover drawn for real reads (the glance's) */
-  viewBox: number[]
-  convertToViewportPoint(x: number, y: number): number[]
-  clone(o: { scale: number }): Viewport
-}
-const viewportAt = (scale: number): Viewport => ({
-  scale,
-  width: 612 * scale,
-  height: 792 * scale,
-  rotation: 0,
-  rawDims: { pageWidth: 612, pageHeight: 792 },
-  viewBox: [0, 0, 612, 792],
-  convertToViewportPoint: (x, y) => [x * scale, (792 - y) * scale],
-  clone: (o) => viewportAt(o.scale),
-})
-
-/** a page view as PDF.js 6.3.289's PDFPageView behaves to the stack: draw, update, reset; `painted` the scale its canvas was
- *  drawn whole at (null: no canvas, as after a drawing given up) */
-class PageView {
-  static all: PageView[] = []
-  div = document.createElement('div')
-  renderingState = INITIAL
-  scale: number
-  viewport: Viewport
-  pdfPage: unknown = null
-  canvas: HTMLCanvasElement | null = null
-  wrapper = document.createElement('div')
-  /** the viewport its canvas was drawn at, which a step scales it by (`#originalViewport`): let go with the canvas */
-  drawn: Viewport | null = null
-  painted: number | null = null
-  detailView = null
-  /** the drawing under way: finished by the test, or given up */
-  task: { done(drawn: boolean): void } | null = null
-  constructor(o: { container: HTMLElement; scale: number; defaultViewport: Viewport }) {
-    this.div.className = 'page'
-    this.div.append(this.wrapper)
-    o.container.append(this.div)
-    this.scale = o.scale
-    this.viewport = o.defaultViewport
-    PageView.all.push(this)
-  }
-  setPdfPage(p: unknown) {
-    this.pdfPage = p
-  }
-  draw(): Promise<void> {
-    this.renderingState = RUNNING
-    // (_createCanvas: the new canvas is the view's from now; the one before stays shown until the new one is whole)
-    const before = this.canvas
-    const canvas = document.createElement('canvas')
-    this.canvas = canvas
-    this.drawn = this.viewport
-    const at = this.scale
-    this.div.setAttribute('data-loaded', 'true')
-    return new Promise<void>((resolve) => {
-      this.task = {
-        done: (drawn) => {
-          this.task = null
-          if (drawn) {
-            this.renderingState = FINISHED
-            before?.remove()
-            this.wrapper.prepend(canvas)
-            this.painted = at
-          } else {
-            // (the cancel's onCancel: the canvas before and the new one removed, `_resetCanvas`; `_drawCanvas` returns)
-            before?.remove()
-            this.canvas = null
-            this.drawn = null
-          }
-          resolve()
-        },
-      }
-    })
-  }
-  /** PDFPageView#update: a step of a zoom (a drawing delay under 1000 ms) on a view with a canvas scales it by CSS, a view that is
-   *  drawing given up and marked finished; any other update a reset, its canvas kept */
-  update({ scale, drawingDelay = -1 }: { scale: number; drawingDelay?: number }) {
-    this.scale = scale
-    this.viewport = viewportAt(scale)
-    if (this.canvas && drawingDelay >= 0 && drawingDelay < 1000) {
-      if (this.renderingState !== FINISHED) {
-        this.task?.done(false)
-        this.renderingState = FINISHED
-      }
-      if (this.canvas && !this.drawn) throw new TypeError('no viewport to scale its canvas by (cssTransform)')
-      return
-    }
-    this.reset()
-  }
-  reset() {
-    this.task?.done(false)
-    this.renderingState = INITIAL
-    this.div.removeAttribute('data-loaded')
-  }
-  updateVisibleArea() {}
-}
-class EventBus {
-  on() {}
-}
-const kit = {
-  lib: { setLayerDimensions: () => {}, AnnotationMode: { ENABLE: 1, DISABLE: 0 } },
-  viewer: { PDFPageView: PageView, EventBus },
-} as unknown as Kit
-
-/** the browser's IntersectionObservers, told by hand */
-class Observer {
-  static all: Observer[] = []
-  targets = new Set<Element>()
-  cb: (e: { target: Element; isIntersecting: boolean }[]) => void
-  constructor(cb: (e: { target: Element; isIntersecting: boolean }[]) => void) {
-    this.cb = cb
-    Observer.all.push(this)
-  }
-  observe(el: Element) {
-    this.targets.add(el)
-  }
-  unobserve(el: Element) {
-    this.targets.delete(el)
-  }
-  disconnect() {
-    this.targets.clear()
-  }
-  /** nothing queued: a test tells each observer by hand */
-  takeRecords() {
-    return []
-  }
-}
-
-/** a clock run by hand: its timers by `tick`; its frames (the visible area's) never come */
-function handClock() {
-  let now = 0,
-    id = 0
-  const timers = new Map<number, { at: number; f: () => void }>()
-  const clock: Clock & { tick(ms: number): void } = {
-    now: () => now,
-    later(f, ms) {
-      timers.set(++id, { at: now + ms, f })
-      return id
-    },
-    clear: (i) => void timers.delete(i),
-    frame: () => ++id,
-    cancel: () => {},
-    tick(ms) {
-      now += ms
-      for (const [i, t] of [...timers].sort((a, b) => a[1].at - b[1].at))
-        if (t.at <= now) {
-          timers.delete(i)
-          t.f()
-        }
-    },
-  }
-  return clock
-}
+import { FINISHED, handClock, kit, Observer, PageView, RUNNING, viewportAt } from './helpers/page-view.ts'
 
 const page = { getViewport: ({ scale }: { scale: number }) => viewportAt(scale), cleanup: () => false }
 const doc = { numPages: 2, getPage: async () => page }
@@ -685,6 +521,15 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   let leftBox: HTMLElement | null
   const leftOf = (): PageContent => ({ kind: 'left', key: 'left', fallback: view('original') as never })
   const coverOf = (n: number) => stack.page(n)?.querySelector<HTMLElement>(':scope > [data-cover]') ?? null
+  /** page n's cover, the same at each asking (`of`), there at once */
+  const cover = (n: number, make = () => document.createElement('div')): Cover => ({
+    of: n,
+    draw: (_, put) => {
+      const el = make()
+      el.dataset.cover = String(made.push(el))
+      put(el)
+    },
+  })
   const drawAll = async () => {
     for (let i = 0; i < 20; i++) {
       await settle()
@@ -696,11 +541,12 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   const frame = () => {
     for (const f of frames.splice(0)) f()
   }
-  /** the near window told: the pages in it */
-  const near = (...ns: number[]) =>
-    (Observer.all[0] as Observer).cb(
-      [1, 2].map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: ns.includes(n) })),
-    )
+  /** a pane's word of its pages: the ones in view, which are near */
+  const near = (...ns: number[]) => {
+    const all = Array.from({ length: stack.pages }, (_, i) => i + 1)
+    for (const o of Observer.all.slice(0, 2))
+      o.cb(all.map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: ns.includes(n) })))
+  }
   /** the left's page n drawn: its canvas there, told */
   const leftDraws = (n: number) => {
     left.set(n, Object.assign(document.createElement('canvas'), { width: 10, height: 10 }))
@@ -756,13 +602,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     made = []
     stack.coverOf = (n, drawn) => {
       asked.push([n, drawn])
-      return !has.has(n)
-        ? null
-        : () => {
-            const el = document.createElement('div')
-            el.dataset.cover = String(made.push(el))
-            return el
-          }
+      return has.has(n) ? cover(n) : null
     }
     await stack.layout(doc as never, 1)
     near(1)
@@ -776,7 +616,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   it("is made in the task the page's pixels are in the slot, first in it, and not before: its owner asked with whether they are", async () => {
     // (the left's page not drawn yet: the slot shows its drawing to come)
     expect(stack.showing(1)).toBe('left')
-    expect(asked).toEqual([[1, false]])
+    expect(asked.length > 0 && asked.every(([n, drawn]) => n === 1 && !drawn)).toBe(true)
     expect(coverOf(1)).toBeNull()
     leftDraws(1)
     expect(asked.at(-1)).toEqual([1, true])
@@ -899,7 +739,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(fades).toEqual([])
   })
 
-  it('goes out, fading, only over the laid page put in place under it, whole until then, and is gone once it has faded: one fade whatever commits come meanwhile', async () => {
+  it('goes out, fading, only over the laid page put in place under it, whole until then, and is gone once it has faded: one fade whatever commits come meanwhile, which take their places once it has', async () => {
     leftDraws(1)
     content = () => laid('laid:1')
     stack.refresh(1)
@@ -915,11 +755,10 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     content = () => laid('laid:2')
     stack.refresh(1)
     await drawAll()
-    expect(stack.showing(1)).toBe('laid:2')
+    expect(stack.showing(1)).toBe('laid:1')
     expect(fades).toHaveLength(1)
     fades[0]?.end()
-    await settle()
-    expect(coverOf(1)).toBeNull()
+    expect([coverOf(1), stack.showing(1)]).toEqual([null, 'laid:2'])
     // (nothing of it over a laid page from then on)
     stack.refresh(1)
     expect(coverOf(1)).toBeNull()
@@ -944,10 +783,13 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
 
   it('has a signal of its own, told at its end alone, whatever ended it: its page far, its owner gone, or a final page, once it has faded', async () => {
     const signals: AbortSignal[] = []
-    const covers: Stack['coverOf'] = () => (_canvas, _vp, signal) => {
-      signals.push(signal)
-      return document.createElement('i')
-    }
+    const covers: Stack['coverOf'] = () => ({
+      of: 1,
+      draw({ signal }, put) {
+        signals.push(signal)
+        put(document.createElement('i'))
+      },
+    })
     stack.coverOf = covers
     const told = () => signals.map((s) => s.aborted)
     leftDraws(1)
@@ -972,7 +814,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect(told()).toEqual([true, true, true])
   })
 
-  it('stands whole again where the page that took its place is taken back while it fades, and is made again at once where it had gone', async () => {
+  it('is made again at once where the page that took its place is taken back, its fade over or not', async () => {
     leftDraws(1)
     content = () => laid('laid:1')
     stack.refresh(1)
@@ -983,10 +825,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     content = leftOf
     stack.refresh(1)
     expect(stack.showing(1)).toBe('left')
-    expect(fades[0]?.live).toBe(false)
-    await settle()
-    expect(coverOf(1)).toBe(made[0])
-    expect(made).toHaveLength(1)
+    expect([coverOf(1), made[0]?.isConnected]).toEqual([made[1], false])
     // (laid again, faded out, gone; taken back after that: made anew in the task arXiv's page is back)
     content = () => laid('laid:2')
     stack.refresh(1)
@@ -997,8 +836,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     stack.asked()
     content = leftOf
     stack.refresh(1)
-    expect(coverOf(1)).toBe(made[1])
-    expect(made).toHaveLength(2)
+    expect(coverOf(1)).toBe(made[2])
+    expect(made).toHaveLength(3)
   })
 
   it('leaves a cover made since alone where the fade of one gone with its drawing ends late: a fade ends its own cover only', async () => {
@@ -1055,18 +894,6 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     expect([stack.showing(1), coverOf(1)]).toEqual(['laid:1', null])
   })
 
-  it('goes at once, its fade given up, where its owner is gone while it fades over the page that took its place (another language asked, the translation hidden)', async () => {
-    leftDraws(1)
-    content = () => laid('laid:1')
-    stack.refresh(1)
-    await drawAll()
-    expect(fades.map((f) => f.live)).toEqual([true])
-    stack.coverOf = null
-    stack.refresh()
-    expect(coverOf(1)).toBeNull()
-    expect(fades[0]?.live).toBe(false)
-  })
-
   it("is its own slot's: two pages covered, their final pages put in place out of order under keys of their own, each cover goes out over its own page; a fade given up or ended leaves the other slot's cover as it stood", async () => {
     has.add(2)
     near(1, 2)
@@ -1090,21 +917,22 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       [c2, true],
       [c1, true],
     ])
-    // (page 2's taken back, its reader's own doing: its fade given up, its cover whole; page 1's runs on)
+    // (page 2's taken back, its reader's own doing: its fade given up, its cover made again; page 1's runs on)
     stack.asked()
     keys.delete(2)
     stack.refresh(2)
-    expect(fades.map((f) => f.live)).toEqual([false, true])
-    expect([coverOf(1), coverOf(2)]).toEqual([c1, c2])
+    expect(fades.map((f) => f.el.isConnected)).toEqual([false, true])
+    const c3 = coverOf(2)
+    expect([coverOf(1), c3]).toEqual([c1, made[2]])
     // (page 1's fade ended: its cover gone, page 2's there)
     fades[1]?.end()
     await settle()
-    expect([coverOf(1), coverOf(2)]).toEqual([null, c2])
+    expect([coverOf(1), coverOf(2)]).toEqual([null, c3])
     // (page 2's final page again: its cover faded out and gone, no cover left in the pane)
     keys.set(2, 'laid:9')
     stack.refresh(2)
     await drawAll()
-    expect([fades.length, fades[2]?.el]).toEqual([3, c2])
+    expect([fades.length, fades[2]?.el]).toEqual([3, c3])
     fades[2]?.end()
     await settle()
     expect(document.querySelectorAll('[data-cover]')).toHaveLength(0)
@@ -1115,7 +943,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   // and lays them again over the newer document; a page that had a cover shows the original under it meanwhile (final page,
   // glance, final page: never the original bare), a page that never had one shows the original as it always did. The rule
   // that a page only goes forward (the original, the glance, the final page) is of one document, and does not count this.
-  it("is not made again where the layer's document is replaced: the pages laid stay in their slots, a page that had a cover and one that had none, and the next document's pages take their places with nothing faded over them", async () => {
+  it("is not made again where the layer's document is replaced: the pages laid stay in their slots, a page that had a cover and one that had none, and the next document's pages take their places as any translation's do", async () => {
     near(1, 2)
     leftDraws(1)
     leftDraws(2)
@@ -1123,7 +951,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     content = (n) => (keys.has(n) ? laid(keys.get(n) as string) : leftOf())
     stack.refresh()
     await drawAll()
-    fades[0]?.end()
+    for (const f of fades.splice(0)) f.end()
     await settle()
     const pages = [stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]
     expect(pages).toEqual(['laid:A', 'laid:A', null, null])
@@ -1136,7 +964,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     stack.refresh()
     await drawAll()
     expect([stack.showing(1), stack.showing(2), coverOf(1), coverOf(2)]).toEqual(['laid:B', 'laid:B', null, null])
-    expect([made.length, fades.length]).toEqual([1, 1])
+    expect(made.length).toBe(1)
   })
   it("is made again where arXiv's page is back in the place of a laid page by its reader's own doing (another language, what to translate), and nothing fades twice over the laid page that comes back", async () => {
     leftDraws(1)
@@ -1177,13 +1005,9 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
 
   it("is each slot's own over the glance's three pages: covers and final pages put in place in the order 3, 1, 2, one page taken back, one replaced, the fades ended out of order, the owner gone and back, a page committed again; a fade a page, each over its own cover", async () => {
     await stack.layout({ numPages: 3, getPage: async () => page } as never, 1)
-    const near3 = (...ns: number[]) =>
-      (Observer.all[0] as Observer).cb(
-        [1, 2, 3].map((n) => ({ target: stack.page(n) as HTMLElement, isIntersecting: ns.includes(n) })),
-      )
     const covers = () => [1, 2, 3].map(coverOf)
     has = new Set([1, 2, 3])
-    near3(1, 2, 3)
+    near(1, 2, 3)
     await settle()
     for (const n of [3, 1, 2]) leftDraws(n)
     const [c1, c2, c3] = covers()
@@ -1202,24 +1026,25 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       [c1, true],
       [c2, true],
     ])
-    // (page 3's taken back, its reader's own doing: its fade given up, its cover whole; the other two run on)
+    // (page 3's taken back, its reader's own doing: its fade given up, its cover made again; the other two run on)
     stack.asked()
     keys.delete(3)
     stack.refresh(3)
-    expect(fades.map((f) => f.live)).toEqual([false, true, true])
-    expect(covers()).toEqual([c1, c2, c3])
+    expect(fades.map((f) => f.el.isConnected)).toEqual([false, true, true])
+    const c4 = coverOf(3)
+    expect(covers()).toEqual([c1, c2, made[3]])
     // (page 1's replaced by a newer document's while its cover fades: the one fade runs on, none begun again)
     keys.set(1, 'laid:B')
     stack.refresh(1)
     await drawAll()
-    expect([stack.showing(1), fades.length, fades[1]?.live]).toEqual(['laid:B', 3, true])
+    expect([stack.showing(1), fades.length, fades[1]?.live]).toEqual(['laid:A', 3, true])
     // (the fades ended out of order, page 2's before page 1's: each ends its own cover)
     fades[2]?.end()
     await settle()
-    expect(covers()).toEqual([c1, null, c3])
+    expect(covers()).toEqual([c1, null, c4])
     fades[1]?.end()
     await settle()
-    expect(covers()).toEqual([null, null, c3])
+    expect([stack.showing(1), ...covers()]).toEqual(['laid:B', null, null, c4])
     // (the owner gone: page 3's cover at once; back: made again over the page that still shows the original, on no other)
     const owner = stack.coverOf
     stack.coverOf = null
@@ -1229,13 +1054,14 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     stack.refresh()
     const again = coverOf(3)
     expect([coverOf(1), coverOf(2), again]).toEqual([null, null, made.at(-1)])
-    expect(again).not.toBe(c3)
+    expect(again).not.toBe(c4)
     // (page 3 committed again: its fade, the third page's as any page's, over the cover made since; ended, no cover left)
     keys.set(3, 'laid:B')
     stack.refresh(3)
     await drawAll()
-    expect([fades.length, fades[3]?.el, fades[3]?.live]).toEqual([4, again, true])
-    fades[3]?.end()
+    // (after page 1's own, one translation's over another)
+    expect([fades.length, fades[4]?.el, fades[4]?.live]).toEqual([5, again, true])
+    fades[4]?.end()
     await settle()
     expect(document.querySelectorAll('[data-cover]')).toHaveLength(0)
   })
@@ -1247,13 +1073,13 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     const hidden = () => document.querySelector(rules[0] as string)
     document.body.classList.add('axt-reader')
     stack.coverOf = (n) =>
-      !has.has(n)
-        ? null
-        : () => {
+      has.has(n)
+        ? cover(n, () => {
             const el = document.createElement('div')
             el.dataset.axtGlance = ''
             return el
-          }
+          })
+        : null
     near(1, 2)
     leftDraws(1)
     leftDraws(2)
@@ -1330,7 +1156,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
           stayMs: 0,
           lang: () => 'zh',
           classes: () => null,
-          lay: Promise.resolve((() => one) as never),
+          lay: async () => (() => one) as never,
           served: { faces: { ready: async () => {} } } as never,
           ask: async (units) => units as never,
         })
@@ -1395,7 +1221,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       stayMs: 0,
       lang: () => 'zh',
       classes: () => null,
-      lay: Promise.resolve((() => one) as never),
+      lay: async () => (() => one) as never,
       served: { faces: { ready: async () => {} } } as never,
       ask: async (units) => units as never,
       told: (n) => {
@@ -1427,8 +1253,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   describe("the original's picture going out over the translation that takes its place (docs/PDF-READER.md §11.8)", () => {
     /** the time of the frame the document is in */
     let now: number
-    /** the original's pictures still over page 1, each first in its slot */
-    const going = () => [...(stack.page(1)?.querySelectorAll<HTMLCanvasElement>(':scope > canvas[inert]') ?? [])]
+    /** the original's pictures still over page 1, each its slot's view as it was */
+    const going = () =>
+      [...(stack.page(1)?.querySelectorAll<HTMLElement>(':scope > .axt-slot-view[inert]') ?? [])].map(
+        (x) => [x, x.querySelector('canvas') as HTMLCanvasElement] as const,
+      )
     const size = (c: HTMLCanvasElement | undefined) => [c?.width, c?.height]
     /** the original's picture of page 1 seen for a frame, then its translation put in place */
     const swap = async (frames = 1) => {
@@ -1454,17 +1283,17 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
 
     it("the translation is whole in its slot in the task it is drawn and shows in the first picture: the original over it is not opaque from the start, out of the reader's way, and on its way out since this frame", async () => {
       await swap()
-      const [px] = going()
-      expect([!!stack.page(1)?.querySelector('.axt-over'), size(px), px?.inert]).toEqual([true, [10, 10], true])
-      expect(stack.page(1)?.firstElementChild).toBe(px)
-      const opacity = Number(px?.style.opacity)
+      const [out, px] = going()[0] ?? []
+      expect([!!stack.page(1)?.querySelector('.axt-over'), size(px), out?.inert]).toEqual([true, [10, 10], true])
+      expect(out?.style.zIndex).toBe('2')
+      const opacity = Number(out?.style.opacity)
       expect([opacity > 0, opacity < 1]).toEqual([true, true])
-      expect(fades.map((f) => [f.el, f.startTime])).toEqual([[px, now]])
+      expect(fades.map((f) => [f.el, f.startTime])).toEqual([[out, now]])
       fades[0]?.end()
       expect([going().length, size(px)]).toEqual([0, [0, 0]])
     })
 
-    it("is the page's own view's canvas where one pane draws the original itself (a phone's)", async () => {
+    it("is the page's own view where one pane draws the original itself (a phone's)", async () => {
       content = () => view('original')
       stack.refresh(1)
       await drawAll()
@@ -1474,15 +1303,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       content = () => laid('laid:1')
       stack.refresh(1)
       await drawAll()
-      expect([stack.showing(1), going()[0] === own, size(own)]).toEqual(['laid:1', true, [30, 40]])
+      expect([stack.showing(1), going()[0]?.[1] === own, size(own)]).toEqual(['laid:1', true, [30, 40]])
     })
 
     it("is not there under a cover, whose own fade is the page's, nor where no frame has had the original in its slot: that page changes at once", async () => {
-      stack.coverOf = () => () => {
-        const el = document.createElement('div')
-        el.dataset.cover = String(made.push(el))
-        return el
-      }
+      stack.coverOf = (n) => cover(n)
       await swap()
       expect([going().length, fades.map((f) => f.el)]).toEqual([0, [made[0]]])
       stack.coverOf = null
@@ -1512,21 +1337,24 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
 
     it('goes at once as its page leaves the view: never more of them than pages in view', async () => {
       await swap()
-      const [px] = going()
-      Object.assign(px as HTMLElement, { getAnimations: () => [{ finish: () => fades[0]?.end() }] })
+      const [, px] = going()[0] ?? []
       ;(Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: false }])
       expect([px?.isConnected, size(px)]).toEqual([false, [0, 0]])
     })
 
-    it('goes by itself and is emptied, whatever the page has come to meanwhile: another scale, another ask, the reader closed', async () => {
+    it.each([
+      ['another scale', () => stack.setScale(2)],
+      ['the original again, by its reader', () => stack.asked()],
+      ['the document gone', () => stack.blank()],
+      ['the reader closed', () => stack.dispose()],
+    ])('goes at once and is emptied where the page comes to something else meanwhile: %s', async (_, then) => {
       await swap()
-      const [px] = going()
-      stack.setScale(2)
+      const [, px] = going()[0] ?? []
       content = leftOf
-      stack.asked()
-      stack.dispose()
-      fades[0]?.end()
+      then()
       expect([px?.isConnected, size(px)]).toEqual([false, [0, 0]])
+      // (its fade's own end, late: nothing more)
+      fades[0]?.end()
     })
   })
 
@@ -1629,8 +1457,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     })
 
     it('no cover stands over an original that waits: over it once it is shown', () => {
-      stack.coverOf = (_n, drawn) =>
-        drawn ? () => Object.assign(document.createElement('p'), { id: 'over' }) : () => null
+      const over = Object.assign(document.createElement('p'), { id: 'over' })
+      stack.coverOf = () => ({ of: 1, draw: (_, put) => put(over) })
       const cover = () => stack.page(1)?.querySelectorAll('#over').length
       content = soon
       leftDraws(1)
@@ -1700,7 +1528,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     stack.coverOf = null
     stack.refresh()
     expect(coverOf(1)).toBeNull()
-    stack.coverOf = () => () => document.createElement('p')
+    stack.coverOf = () => ({ of: 1, draw: (_, put) => put(document.createElement('p')) })
     stack.refresh(1)
     expect(stack.page(1)?.firstElementChild?.tagName).toBe('P')
     // (the skeleton put in its slot at its owner's word: at once, never a fade over no page)
@@ -1770,6 +1598,12 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     fits = true
     cut = Promise.resolve()
     cuts = 0
+    // (a fade over at once: what goes out in it, the tests above)
+    Element.prototype.animate = (() => {
+      const fade = { onfinish: null as null | (() => void) }
+      queueMicrotask(() => fade.onfinish?.())
+      return fade
+    }) as never
     vi.stubGlobal('IntersectionObserver', Observer)
     scroller = document.createElement('div')
     document.body.append(scroller)
@@ -2025,10 +1859,7 @@ describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md 
       see(1, false)
       await settle()
       expect(drawings()).toBe(1)
-      // (one its owner does not name stays)
-      stack.dropKept((key) => key !== 'laid:1')
-      expect(drawings()).toBe(1)
-      stack.dropKept()
+      stack.asked()
       expect([drawings(), stack.showing(1), ...told()]).toEqual([0, null, 'region', null, true])
       keys[0] = 'laid:3'
       see(1, true)
@@ -2050,7 +1881,7 @@ describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md 
     see(1, false)
     // (the page held still: that the focus has moved is read a task later)
     field.focus()
-    stack.dropKept()
+    stack.asked()
     expect([document.activeElement, drawings()]).toEqual([field, 0])
     clock.tick(0)
     expect([document.activeElement, ...told()]).toEqual([field, null, 'true', false])
@@ -2061,7 +1892,7 @@ describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md 
     focusOn('link')
     see(1, false)
     stack.focus(2)
-    stack.dropKept()
+    stack.asked()
     expect(told()).toEqual(['region', null, true])
     see(2, true)
     await drawAll()

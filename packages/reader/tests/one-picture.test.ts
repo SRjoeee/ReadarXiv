@@ -1,0 +1,717 @@
+// A page's one picture (docs/PDF-READER.md §11.8): what a reader sees of a page while its translation changes, on the real page
+// stack with the real glance and the real composer over it. Only PDF.js, the glance's reading of a page, the lays and the
+// observers are stand-ins, each driven by hand. A picture is read as a reader sees it: what stands in the slot and is on no way
+// out, in the languages and the blocks it is drawn of.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createComposer } from '../src/compose/composer.ts'
+import type { Lay } from '../src/compose/page.ts'
+import { type GlanceDeps, glance } from '../src/glance/glance.ts'
+import { createScheduler } from '../src/stack/scheduler.ts'
+import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { drawing } from './drawing.ts'
+import { handClock, kit, Observer, PageView, viewportAt } from './helpers/page-view.ts'
+
+/** the blocks a page is read as: a unit's name, where its line stands, its letters' colour, and the kinds it is of */
+type B = { id: string; base: number; fill?: string; of?: string[] }
+const read = vi.hoisted(() => ({ blocks: [] as { id: string; base: number; fill?: string; of?: string[] }[] }))
+vi.mock('../src/glance/read.ts', async (real) => ({
+  ...(await real<object>()),
+  blocksOfPage: () => {
+    const blocks = read.blocks.map(({ id, base, fill = '#000000', of = [] }) => {
+      const ink = [72, base - 2, 300, base + 7]
+      const line = { runs: [{ s: 'A line.', ink, at: [{ ink }], fill }], ink, x0: 72, x1: 300, base, size: 10 }
+      return {
+        unit: { id, kind: 'para', content: [{ t: 'text', s: 'A line.' }] },
+        lines: [line],
+        els: [],
+        math: [],
+        of,
+      }
+    })
+    return { blocks, lines: blocks.flatMap((b) => b.lines) }
+  },
+  partOf: (page: number, blocks: { unit: { id: string }; lines: { base: number; runs: { fill: string }[] }[] }[]) => ({
+    page,
+    of: blocks.map((b) => [b.unit.id, b.lines[0]?.base]),
+    flows: blocks.map((b) => [{ style: { fill: Number.parseInt(b.lines[0]?.runs[0]?.fill.slice(1) ?? '0', 16) } }]),
+  }),
+}))
+/** a lay of the blocks answered, each drawn as its language and its unit's name */
+const layOf =
+  (lang: string): Lay =>
+  (part, rows) =>
+    ({
+      page: part.page,
+      wait: { rows: [], faces: [] },
+      links: [],
+      members: (part as unknown as { of: [string, number][] }).of.flatMap(([id, base], ord) =>
+        rows.get(id)?.ok
+          ? [{ ord, state: 'laid', lines: [[base, 72, 300, [{ s: `${lang}:${id};`, face: 'f', size: 10, x: 72 }]]] }]
+          : [],
+      ),
+    }) as never
+
+/** the original's page as the glance paints it without its text: at once, when the test says, or never */
+const ground = { waits: [] as (() => void)[], wait: false, fails: false }
+const original = {
+  numPages: 2,
+  getOptionalContentConfig: async () => ({ isVisible: () => true }),
+  getPage: async (pageNumber: number) => ({
+    pageNumber,
+    getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
+    cleanup: () => false,
+    getTextContent: async () => ({ items: [], styles: {}, lang: null }),
+    _intentStates: new Map([['0_', { displayReadyCapability: {}, operatorList: { lastChunk: true } }]]),
+    render: () => ({
+      promise: (async () => {
+        if (ground.wait) await new Promise<void>((f) => ground.waits.push(f))
+        if (ground.fails) throw new Error('not painted')
+      })(),
+      cancel: () => {},
+    }),
+  }),
+}
+const own: PageContent = { key: 'original', doc: original as never, config: null, own: true, over: null }
+/** a laid page: its words, and a link of it */
+const laid = (lang: string): PageContent => ({
+  key: `laid:${lang}`,
+  doc: original as never,
+  config: null,
+  own: false,
+  over: () => {
+    const el = Object.assign(document.createElement('div'), { className: 'axt-over', textContent: `${lang}:laid` })
+    const a = Object.assign(document.createElement('a'), { href: '#x', textContent: '' })
+    a.dataset.axtLink = '1'
+    el.append(a)
+    return el
+  },
+})
+
+// (the glance keeps a clock of its own, the browser's: a test of its waits runs it by hand)
+const task = () => (vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(0) : new Promise<void>((r) => setTimeout(r, 0)))
+/** every task queued run, the pages asked for drawn (but where the test holds them) */
+let holdDraws = false
+const settle = async () => {
+  for (let i = 0; i < 12; i++) {
+    await task()
+    if (!holdDraws) for (const v of PageView.all) v.task?.done(true)
+  }
+}
+
+let stack: Stack
+let clock: ReturnType<typeof handClock>
+/** the fades begun, ended by hand */
+let fades: { el: Element; end(): void; live: boolean }[]
+let sees: ReturnType<typeof drawing>
+let now: number
+let disposers: (() => void)[]
+
+/** what a reader sees of page n: each translation in its slot, said by its words, one going out left aside; `original` where none */
+const pageOf = (n = 1) => stack.page(n) as HTMLElement
+const seen = (n = 1) => {
+  const over = [...pageOf(n).querySelectorAll<HTMLElement>('.axt-over')].filter((x) => !x.closest('[inert]'))
+  return over.map(words).join(' ') || 'original'
+}
+const words = (el: Element) => ((el.textContent ?? '').match(/[a-z]+:\w+/g) ?? []).sort().join(' ')
+/** what goes out over it */
+const going = (n = 1) => [...pageOf(n).querySelectorAll<HTMLElement>(':scope > [inert]')]
+const near = (...ns: number[]) =>
+  Observer.all[0]?.cb([1, 2].map((n) => ({ target: pageOf(n), isIntersecting: ns.includes(n) })))
+const view = (...ns: number[]) => {
+  for (const n of [1, 2]) {
+    const top = ns.includes(n) ? 0 : 5000
+    pageOf(n).getBoundingClientRect = () =>
+      ({ top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100 }) as DOMRect
+  }
+  Observer.all[1]?.cb([1, 2].map((n) => ({ target: pageOf(n), isIntersecting: ns.includes(n) })))
+}
+/** a page far, and back where the reader reads it */
+const awayAndBack = async () => {
+  view()
+  near()
+  await settle()
+  near(1)
+  await settle()
+  view(1)
+  await settle()
+}
+/** the fades under way gone through */
+const fadesEnd = async () => {
+  for (const f of fades.splice(0)) f.end()
+  await settle()
+}
+
+function openStack(keepPixels = 1e9) {
+  const scroller = document.createElement('div')
+  scroller.getBoundingClientRect = () =>
+    ({ top: 0, bottom: 200, left: 0, right: 100, width: 100, height: 200 }) as DOMRect
+  document.body.append(scroller)
+  stack = createStack({
+    scroller,
+    kit,
+    scheduler: createScheduler(),
+    clock,
+    name: (n) => `page ${n}`,
+    links: null,
+    keepPixels,
+  })
+  disposers.push(() => stack.dispose())
+}
+
+beforeEach(async () => {
+  PageView.all = []
+  Observer.all = []
+  vi.stubGlobal('IntersectionObserver', Observer)
+  now = 1000
+  Object.defineProperty(document, 'timeline', { configurable: true, get: () => ({ currentTime: now }) })
+  sees = drawing()
+  Object.assign(ground, { waits: [], wait: false, fails: false })
+  read.blocks = [{ id: 'one', base: 700 }]
+  holdDraws = false
+  fades = []
+  disposers = []
+  Element.prototype.checkVisibility = () => true
+  Element.prototype.animate = function (this: Element) {
+    const a = {
+      el: this,
+      live: true,
+      onfinish: null as null | (() => void),
+      oncancel: null as null | (() => void),
+      end() {
+        if (a.live) a.live = false
+        else return
+        a.onfinish?.()
+      },
+      cancel() {
+        if (a.live) a.live = false
+        else return
+        a.oncancel?.()
+      },
+    }
+    fades.push(a)
+    return a
+  } as never
+  clock = handClock()
+  openStack()
+})
+afterEach(() => {
+  for (const f of disposers.splice(0)) f()
+  document.getSelection()?.removeAllRanges()
+  sees.end()
+  Reflect.deleteProperty(document, 'timeline')
+  vi.unstubAllGlobals()
+  document.body.replaceChildren()
+})
+
+/** a visit's glance over page 1: each ask the host was sent, answered by the test; the language and the settings the reader chose */
+type Ask = { ids: string[]; lang: string; ok(...ids: string[]): void; no(e?: unknown): void }
+async function visit(o: Partial<GlanceDeps> = {}) {
+  const v = {
+    lang: 'zh',
+    classes: null as Record<string, boolean> | null,
+    may: true,
+    asks: [] as Ask[],
+    told: [] as string[],
+    /** the reader's choice, told as the reader tells it */
+    async choose(x: { lang?: string; classes?: Record<string, boolean> }) {
+      Object.assign(v, x)
+      g.asked()
+      await settle()
+    },
+    get last() {
+      return v.asks.at(-1) as Ask
+    },
+  }
+  const g = glance({
+    root: document.createElement('div'),
+    stack,
+    doc: () => original as never,
+    ops: {} as never,
+    served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
+    lay: async (lang) => layOf(lang),
+    ask: (units, _page, lang) =>
+      new Promise((ok, no) => {
+        v.asks.push({
+          ids: units.map((u) => u.id),
+          lang,
+          ok: (...ids) => ok(ids.map((id) => ({ id, ok: true, content: [], by: 'mt' }) as never)),
+          no: (e = new TypeError('Failed to fetch')) => no(e),
+        })
+      }),
+    lang: () => v.lang,
+    classes: () => v.classes as never,
+    may: () => v.may,
+    stayMs: 0,
+    told: () => v.told.push(v.lang),
+    ...o,
+  })
+  disposers.push(() => g.dispose())
+  stack.contentOf = () => own
+  await stack.layout(original as never, 1)
+  near(1)
+  view(1)
+  g.run(true)
+  await settle()
+  return Object.assign(v, { g })
+}
+/** the same, its first language read */
+async function read1(...ids: string[]) {
+  const v = await visit()
+  v.last.ok(...(ids.length ? ids : read.blocks.map((b) => b.id)))
+  await settle()
+  await fadesEnd()
+  return v
+}
+
+describe('a language asked over a glance that is read', () => {
+  it('leaves the one read until the next has something to read, and gives way to it in one fade: the next whole under it and in reach from the start', async () => {
+    const v = await read1()
+    expect(seen()).toBe('zh:one')
+    await v.choose({ lang: 'ja' })
+    expect([seen(), going(), v.last.lang]).toEqual(['zh:one', [], 'ja'])
+    v.last.ok('one')
+    await settle()
+    expect([seen(), going().map(words)]).toEqual(['ja:one', ['zh:one']])
+    expect(v.told).toEqual(['zh', 'ja'])
+    await fadesEnd()
+    expect([seen(), going()]).toEqual(['ja:one', []])
+  })
+
+  it('is told before its reader by its own words alone: never while all of it waits for its ground, whose failure leaves the one read', async () => {
+    read.blocks = [{ id: 'one', base: 700, fill: '#ffffff' }]
+    const v = await read1()
+    ground.wait = true
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    await settle()
+    // (judged again meanwhile, as at any event)
+    stack.covers(1)
+    v.g.run(true)
+    await settle()
+    expect([seen(), going(), v.told]).toEqual(['zh:one', [], ['zh']])
+    ground.fails = true
+    for (const f of ground.waits.splice(0)) f()
+    await fadesEnd()
+    expect([seen(), going(), v.told]).toEqual(['zh:one', [], ['zh']])
+    // (its ground had at the next drawing of the page: it takes its place then, asked nothing more)
+    ground.wait = ground.fails = false
+    stack.setScale(1.3)
+    await settle()
+    expect([seen(), v.asks.length]).toEqual(['ja:one', 2])
+  })
+
+  it('while the page is drawn again at another scale: drawn once its pixels are there, with nothing asked again', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    holdDraws = true
+    stack.setScale(1.3)
+    v.last.ok('one')
+    await settle()
+    expect(seen()).toBe('zh:one')
+    holdDraws = false
+    await settle()
+    expect([seen(), v.asks.length]).toEqual(['ja:one', 2])
+  })
+
+  it('asks no face more for a language its reader has gone on from', async () => {
+    const wanted: string[] = []
+    const comes: (() => void)[] = []
+    const v = await visit({
+      lay: async (lang) => (part, rows) => ({
+        ...layOf(lang)(part, rows),
+        wait: { rows: [], faces: [[`${lang} ${wanted.length}`, 'x']] },
+      }),
+      served: {
+        faces: {
+          classOf: () => 'f',
+          ready: ([[face]]: [[string]]) => {
+            wanted.push(face.slice(0, 2))
+            return new Promise<void>((f) => comes.push(f))
+          },
+        },
+      } as never,
+    })
+    await v.choose({ lang: 'ja' })
+    const { length } = wanted
+    for (const f of comes.splice(0)) f()
+    await settle()
+    expect([new Set(wanted.slice(0, length)), new Set(wanted.slice(length))]).toEqual([
+      new Set(['zh', 'ja']),
+      new Set(['ja']),
+    ])
+  })
+
+  it('another before the first has gone: one goes out at a time, and what comes next is the last asked for alone', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    await settle()
+    expect([seen(), going().map(words)]).toEqual(['ja:one', ['zh:one']])
+    await v.choose({ lang: 'ko' })
+    v.last.ok('one')
+    await settle()
+    await v.choose({ lang: 'fr' })
+    v.last.ok('one')
+    await settle()
+    expect([seen(), going().map(words)]).toEqual(['ja:one', ['zh:one']])
+    for (const f of fades.splice(0)) f.end()
+    expect([seen(), going().map(words)]).toEqual(['fr:one', ['ja:one']])
+    await fadesEnd()
+    expect([seen(), going()]).toEqual(['fr:one', []])
+  })
+
+  it('and the first one again before the second is there: it stands as it is, asked nothing and faded nowhere', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    await v.choose({ lang: 'zh' })
+    expect([seen(), going(), v.asks.map((a) => a.lang)]).toEqual(['zh:one', [], ['zh', 'ja']])
+    // (the second's answer, late: none of it on the page, and kept for its own language)
+    v.asks[1]?.ok('one')
+    await settle()
+    expect([seen(), going()]).toEqual(['zh:one', []])
+    await v.choose({ lang: 'ja' })
+    expect([seen(), v.asks.length]).toEqual(['ja:one', 2])
+  })
+
+  it('waits for nothing of the one before: its ask goes while the other is still on its way', async () => {
+    const v = await visit()
+    await v.choose({ lang: 'ja' })
+    expect(v.asks.map((a) => a.lang)).toEqual(['zh', 'ja'])
+    v.asks[0]?.ok('one')
+    await settle()
+    expect(seen()).toBe('original')
+    v.asks[1]?.ok('one')
+    await settle()
+    expect(seen()).toBe('ja:one')
+  })
+
+  for (const [what, answer] of [
+    ['refused for good', (a: Ask) => a.no({ afterMs: null, status: 403 })],
+    ['answered with nothing', (a: Ask) => a.ok()],
+  ] as const)
+    it(`${what}: the one read stays, the page far and back too`, async () => {
+      const v = await read1()
+      await v.choose({ lang: 'ja', classes: { references: true } })
+      answer(v.last)
+      await settle()
+      expect([seen(), going()]).toEqual(['zh:one', []])
+      await awayAndBack()
+      expect(seen()).toBe('zh:one')
+    })
+
+  it('answered for a part of the page: the rest of it stays in the language it was read in', async () => {
+    read.blocks = [
+      { id: 'one', base: 700 },
+      { id: 'two', base: 400 },
+    ]
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    await settle()
+    await fadesEnd()
+    expect(seen()).toBe('ja:one zh:two')
+  })
+})
+
+describe('what to translate, chosen over a glance that is read', () => {
+  const blocks: B[] = [
+    { id: 'one', base: 700 },
+    { id: 'ref', base: 400, of: ['reference'] },
+  ]
+  it('a kind put back to the original goes back to it alone, whatever becomes of a language asked with it', async () => {
+    read.blocks = blocks
+    const v = await visit()
+    await v.choose({ classes: { references: true } })
+    for (const a of v.asks) a.ok('one', 'ref')
+    await settle()
+    for (const a of v.asks) a.ok('one', 'ref')
+    await settle()
+    await fadesEnd()
+    expect(seen()).toBe('zh:one zh:ref')
+    await v.choose({ lang: 'ja', classes: { references: false } })
+    v.last.no({ afterMs: null })
+    await settle()
+    await fadesEnd()
+    expect(seen()).toBe('zh:one')
+  })
+})
+
+describe('the network gone while a language is awaited', () => {
+  const tick = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms)
+    await settle()
+  }
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  it('asks nothing of the page’s own count for it, waits longer each time, and is there once an ask is answered', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    for (const ms of [1000, 2000, 4000, 8000, 16_000, 32_000, 32_000, 32_000]) {
+      const sent = v.asks.length
+      v.last.no()
+      await settle()
+      await tick(ms - 1)
+      expect(v.asks.length).toBe(sent)
+      await tick(1)
+      expect(v.asks.length).toBe(sent + 1)
+    }
+    expect(seen()).toBe('zh:one')
+    v.last.ok('one')
+    await settle()
+    expect(seen()).toBe('ja:one')
+  })
+
+  it('back while the wait is long: asked at once as the glance goes on', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    for (let i = 0; i < 4; i++) {
+      v.last.no()
+      await settle()
+      await tick(9000)
+    }
+    const sent = v.asks.length
+    v.last.no()
+    await settle()
+    v.g.run(false)
+    v.g.run(true)
+    await settle()
+    expect(v.asks.length).toBe(sent + 1)
+  })
+})
+
+describe('a final page over what was read', () => {
+  /** page 1's content as the reader's composer names it */
+  let content: PageContent
+  const shows = async (c: PageContent) => {
+    content = c
+    now += 16
+    stack.refresh(1)
+    await settle()
+  }
+  beforeEach(async () => {
+    content = own
+    stack.contentOf = () => content
+    await stack.layout(original as never, 1)
+    near(1)
+    view(1)
+    await settle()
+  })
+
+  it('of another language goes over the one before in one fade, in reach from the start: its link takes the focus of the same link there', async () => {
+    await shows(laid('zh'))
+    await fadesEnd()
+    pageOf().querySelector<HTMLElement>('a')?.focus()
+    await shows(laid('ja'))
+    expect([seen(), going().length]).toEqual(['ja:laid', 1])
+    const at = document.activeElement
+    expect([at?.closest('[inert]'), at?.closest('.axt-over')?.textContent]).toEqual([null, 'ja:laid'])
+    const out = going()[0] as HTMLElement
+    await fadesEnd()
+    expect([seen(), going(), out.isConnected]).toEqual(['ja:laid', [], false])
+  })
+
+  it('is put in place once the one before it has gone: never two on their way out', async () => {
+    await shows(laid('zh'))
+    await fadesEnd()
+    await shows(laid('ja'))
+    await shows(laid('ko'))
+    expect([seen(), going().length]).toEqual(['ja:laid', 1])
+    await fadesEnd()
+    expect([seen(), going().length]).toEqual(['ko:laid', 1])
+  })
+
+  it('waits while its reader has hold of the page, and comes as they let go of it', async () => {
+    await shows(laid('zh'))
+    await fadesEnd()
+    const words = pageOf().querySelector('.axt-over')?.firstChild as Text
+    document.getSelection()?.setBaseAndExtent(words, 0, words, 2)
+    await shows(laid('ja'))
+    expect(seen()).toBe('zh:laid')
+    document.getSelection()?.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+    clock.tick(0)
+    await settle()
+    expect(seen()).toBe('ja:laid')
+  })
+
+  it('takes one drawn at the scale it stands at alone: a zoom while the next waits has it drawn again first', async () => {
+    await shows(laid('zh'))
+    await fadesEnd()
+    const words = pageOf().querySelector('.axt-over')?.firstChild as Text
+    document.getSelection()?.setBaseAndExtent(words, 0, words, 2)
+    await shows(laid('ja'))
+    holdDraws = true
+    stack.setScale(2)
+    document.getSelection()?.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+    clock.tick(0)
+    await settle()
+    expect(seen()).toBe('zh:laid')
+    holdDraws = false
+    await settle()
+    expect(seen()).toBe('ja:laid')
+  })
+
+  it('out of view changes at once, and one going out as its page leaves the view goes with it', async () => {
+    await shows(laid('zh'))
+    await fadesEnd()
+    await shows(laid('ja'))
+    expect(going().length).toBe(1)
+    view()
+    expect(going()).toEqual([])
+    await shows(laid('ko'))
+    expect([seen(), going()]).toEqual(['ko:laid', []])
+  })
+})
+
+describe('the composer over the real stack', () => {
+  const part = (page: number) =>
+    ({
+      format: 1,
+      page,
+      paper: { faces: { fonts: [] } },
+      flows: [[{ ord: page, kind: 'para', text: `u${page}`, lines: [[page, 0, 50, 300, 700, 708, 698, 50, 300, 0]] }]],
+    }) as never
+  /** a target's rows: each page's, given and ended by the test */
+  const rowsOf = (target: string, ok: boolean) => {
+    const on = new Set<() => void>()
+    const r = {
+      target,
+      done: ok,
+      get: (id: string) => (ok ? ({ id, ok: true, content: [], by: 't' } as never) : undefined),
+      on: (f: () => void) => {
+        on.add(f)
+        return () => on.delete(f)
+      },
+      end() {
+        r.done = true
+        for (const f of [...on]) f()
+      },
+    }
+    return r
+  }
+  /** a paper of two pages read in German, page 1 in view: the target and the rows its reader goes on with */
+  async function read1() {
+    let target = 'de'
+    const lay: Lay = (p, rows) => {
+      const id = `u${p.page}`
+      const row = rows.get(id)
+      const line = [700, 50, 300, [{ s: `${target}:${id}`, x: 50, face: 'sans', size: 10 }]]
+      return {
+        page: p.page,
+        wait: { rows: row || rows.done ? [] : [id], faces: [] },
+        members: [
+          {
+            ord: p.page,
+            page: p.page,
+            state: row ? 'laid' : 'none',
+            off: 1,
+            lines: row ? [line] : [],
+            lit: { left: [], right: [], own: [] },
+          },
+        ],
+        links: [],
+      } as never
+    }
+    const composer = createComposer({
+      stack,
+      kit,
+      faces: {
+        classOf: () => 'f',
+        familyOf: () => 'sans-serif',
+        fontOf: () => '1px x',
+        probeFace: async () => null,
+        ready: async () => {},
+        dispose: () => {},
+      },
+      lay,
+      unlaid: 'original',
+      lang: () => target,
+      links: { open: () => {}, follow: () => {}, unnamed: () => 'Link' },
+      clock,
+      original: () => own,
+    } as never)
+    disposers.unshift(() => composer.dispose())
+    const groups = {
+      allOn: Promise.resolve({}),
+      laid: Promise.resolve({}),
+      crops: Promise.resolve({}),
+      ready: Promise.resolve(),
+      has: () => true,
+      holds: () => true,
+      size: 10,
+      set: () => [],
+      clear: () => {},
+    }
+    composer.setDocuments({ original: original as never, composed: original as never, groups: groups as never })
+    await stack.layout(original as never, 1)
+    near(1)
+    view(1)
+    const layer = { pages: 2, part: async (n: number) => part(n) }
+    const to = async (lang: string, ok: boolean) => {
+      target = lang
+      const rows = rowsOf(lang, ok)
+      composer.setLayer(layer, rows as never)
+      now += 16
+      await settle()
+      return rows
+    }
+    await to('de', true)
+    await fadesEnd()
+    expect(seen()).toBe('de:u1')
+    return { composer, to }
+  }
+  it('a target that ends with nothing for a page leaves the translation read there, the page far and back too', async () => {
+    const { composer, to } = await read1()
+    const ja = await to('ja', false)
+    ja.end()
+    await settle()
+    clock.tick(10_000)
+    await settle()
+    expect([seen(), composer.muted(1)]).toEqual(['de:u1', true])
+    await awayAndBack()
+    expect(seen()).toBe('de:u1')
+  })
+
+  it('a page far as another target is asked comes back in the one it was read in, and gives way to its own once that is there', async () => {
+    const { to } = await read1()
+    view()
+    near()
+    holdDraws = true
+    await to('ja', true)
+    near(1)
+    view(1)
+    await settle()
+    expect([seen(), going()]).toEqual(['de:u1', []])
+    holdDraws = false
+    now += 16
+    await settle()
+    expect([seen(), going().map(words)]).toEqual(['ja:u1', ['de:u1']])
+  })
+})
+
+describe('a reader closed while a page changes, and opened again', () => {
+  it('leaves nothing of the one before: no picture, no pixels, no clock, and no answer of it on a page', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    await settle()
+    await v.choose({ lang: 'ko' })
+    const slot = pageOf()
+    const canvases = [...slot.querySelectorAll<HTMLCanvasElement>('.axt-over canvas')]
+    expect(going().length).toBe(1)
+    for (const f of disposers.splice(0)) f()
+    expect([slot.querySelectorAll('.axt-over').length, slot.querySelectorAll('[inert]').length]).toEqual([0, 0])
+    expect([canvases.length > 1, canvases.filter((c) => c.width).length]).toEqual([true, 0])
+    PageView.all = []
+    Observer.all = []
+    openStack()
+    const again = await visit()
+    v.last.ok('one')
+    await settle()
+    expect(seen()).toBe('original')
+    again.last.ok('one')
+    await settle()
+    expect(seen()).toBe('zh:one')
+  })
+})

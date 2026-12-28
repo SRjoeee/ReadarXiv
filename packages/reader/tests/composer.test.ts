@@ -105,7 +105,6 @@ function fakeStack(pages: number): FakeStack {
       if (n) st.refreshed.push(n)
     },
     leftDrawn: () => {},
-    dropKept: vi.fn(),
     ahead: vi.fn(async (_n: number, _s: AbortSignal) => true),
     drawn: new Map<number, Drawn>(),
     // (the stack's one answer: the drawing of the key asked, wherever it stands, read whole; none of another key)
@@ -876,7 +875,7 @@ describe('the stall clock and failures', () => {
 })
 
 describe('another target, the toggles (a generation in place)', () => {
-  it("keeps a page laid until the new target's commit, muted meanwhile; its kept drawings let go; the left untouched", async () => {
+  it("keeps a page laid until the new target's commit, muted meanwhile; the left untouched", async () => {
     const w = world()
     w.stack.setNear([1])
     open(w, rowsOf('de', allIds(w)))
@@ -888,7 +887,6 @@ describe('another target, the toggles (a generation in place)', () => {
     const fr = rowsOf('fr', [])
     open(w, fr)
     await settle()
-    expect(w.stack.dropKept).toHaveBeenCalled()
     expect(w.composer.laid(1)).not.toBeNull()
     expect(w.composer.muted(1)).toBe(true)
     expect(w.stack.contentOf(1)?.key).toBe(was)
@@ -897,37 +895,6 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     expect(w.stack.contentOf(1)?.key).not.toBe(was)
     expect(w.composer.muted(1)).toBe(false)
-  })
-  it('a page gone far with the drawing of the generation before lets it go where its own waits for its turn alone, laid or not: gone back to, it shows its own first', async () => {
-    for (const [ids, done, laid] of [
-      [[], false, false],
-      [null, true, false],
-      [null, true, true],
-    ] as const) {
-      const w = world()
-      w.stack.setNear([1])
-      open(w, rowsOf('de', allIds(w), true))
-      await settle()
-      w.stack.put(1)
-      const was = w.stack.contentOf(1)?.key as string
-      w.composer.setLayer({ ...w.layer }, rowsOf('fr', [...(ids ?? allIds(w))], done))
-      // (a jump away in the task of the change, or once the page is laid anew and its drawing not in place)
-      if (laid) await settle()
-      vi.mocked(w.stack.dropKept).mockClear()
-      w.stack.setNear([3])
-      const drop = vi.mocked(w.stack.dropKept).mock.calls[0]?.[0]
-      expect([drop?.(was, 1) ?? false, drop?.(was, 2) ?? false]).toEqual([done, false])
-      expect(w.composer.laid(1) !== null).toBe(!done || laid)
-      expect(w.stack.contentOf(1)?.key === was).toBe(!done)
-      // (its own once in place is kept as any)
-      if (!laid) continue
-      w.stack.setNear([1])
-      w.stack.put(1)
-      vi.mocked(w.stack.dropKept).mockClear()
-      w.stack.setNear([3])
-      const own = w.stack.contentOf(1)?.key as string
-      expect(vi.mocked(w.stack.dropKept).mock.calls.some(([f]) => f?.(own, 1) ?? true)).toBe(false)
-    }
   })
   it("the document gone with a translation shown: counted and muted while the stack leaves it there, until the next document's commit", async () => {
     const w = world()
