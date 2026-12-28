@@ -102,6 +102,15 @@ vi.mock('../src/export/run.ts', () => ({
   exportFromReader: () => new Promise<object>((go) => (seen.file = () => go({}))),
 }))
 const { openReader } = await import('../src/reader.ts')
+// (the code stood in for that a reader asks for as it opens, there before one does: `pass` waits for no stand-in still being made)
+await Promise.all([
+  import('../src/compose/composer.ts'),
+  import('../src/compose/highlight.ts'),
+  import('../src/compose/served.ts'),
+  import('../src/compose/typeset.ts'),
+  import('../src/compose/groups.ts'),
+  import('../src/preview/wire.ts'),
+])
 
 const SEG = '2600_00001v1',
   TARGET = 'de',
