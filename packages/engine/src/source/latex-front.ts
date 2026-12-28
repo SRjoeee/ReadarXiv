@@ -4233,7 +4233,8 @@ function resolveStoredAtCall(macros: Map<string, Macro>, files: readonly { text:
         if (seen.has(c[1]!) || names.has(c[1]!)) continue
         if (DEFINES_NEXT.test(walked.slice(Math.max(0, c.index - 40), c.index))) continue
         seen.add(c[1]!)
-        queue.push(...(bodiesOf ??= bodiesIn(files))(c[1]!))
+        bodiesOf ??= bodiesIn(files)
+        queue.push(...bodiesOf(c[1]!))
       }
     }
     if (!read) continue
