@@ -1,17 +1,29 @@
 // What opening a paper costs, held to its source's length: a count of the reading's work, never a clock. The scope of a definition
 // was read again from the definition at every later call of a macro (source/latex-front.ts envEnd), and the paper's files again for
-// every command a macro's body names (bodiesIn): a bibliography of 160 entries took 45 seconds of CPU. Each source here is written
-// at two sizes: twice the source, about twice the work.
+// every command a macro's body names (bodiesIn): a bibliography of 160 entries took 45 seconds of CPU. Which macros may close an
+// environment (Meanings) is asked at every call and every opening, and answered anew only where a definition changed it. Each
+// source here is written at two sizes: twice the source, about twice the work.
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/index.ts'
 
-/** the work of opening a source: the regular expressions run, and the characters handed whole to a replace or a matchAll */
+/** the work of opening a source: the regular expressions run, the characters handed whole to a replace or a matchAll, and the steps
+ *  through what the reading keeps (a name looked up in a map or put in a set, a map's entry or an array's item enumerated) */
 function workOf(files: Record<string, string>): number {
   const enc = new TextEncoder()
   const given = new Map(Object.entries(files).map(([name, text]) => [name, enc.encode(text)]))
   const { exec } = RegExp.prototype,
-    { replace, matchAll } = String.prototype
+    { replace, matchAll } = String.prototype,
+    { get } = Map.prototype,
+    { add } = Set.prototype,
+    { filter, some, findIndex } = Array.prototype,
+    entries = Object.getPrototypeOf(new Map().values()) as { next: () => IteratorResult<unknown> },
+    { next } = entries
   let work = 0
+  const each = (f: (...a: never[]) => unknown) =>
+    function (this: unknown[], ...a: never[]) {
+      work += this.length
+      return f.apply(this, a)
+    }
   RegExp.prototype.exec = function (s) {
     work++
     return exec.call(this, s)
@@ -24,17 +36,34 @@ function workOf(files: Record<string, string>): number {
     work += this.length
     return matchAll.apply(this, a)
   } as typeof matchAll
+  Map.prototype.get = function (k) {
+    work++
+    return get.call(this, k)
+  }
+  Set.prototype.add = function (v) {
+    work++
+    return add.call(this, v)
+  }
+  entries.next = function () {
+    work++
+    return next.call(this)
+  }
+  Object.assign(Array.prototype, { filter: each(filter), some: each(some), findIndex: each(findIndex) })
   try {
     openPaper(given)
   } finally {
     RegExp.prototype.exec = exec
     Object.assign(String.prototype, { replace, matchAll })
+    Map.prototype.get = get
+    Set.prototype.add = add
+    entries.next = next
+    Object.assign(Array.prototype, { filter, some, findIndex })
   }
   return work
 }
 const times = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join('')
 /** a macro's name of letters, one for each number */
-const named = (i: number) => `x${String(i).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`
+const named = (i: number) => `word${String(i).replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!)}`
 const article = (body: string, preamble = '') => ({
   'main.tex': `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\n\\end{document}\n`,
 })
@@ -71,6 +100,29 @@ describe('the work of opening a paper grows as its source does', () => {
       article(
         'Words \\keep{of a paragraph}.',
         `${times(n, (i) => `\\newcommand{\\${named(i)}}{word}\n`)}\\newcommand{\\keep}[1]{\\def\\kept{#1}${times(n, (i) => `\\${named(i)} `)}\\kept}\n`,
+      )
+    expect(growth(files, 200)).toBeLessThan(2.2)
+  })
+  it('macros that call one another in a chain, its first called again and again', () => {
+    const files = (n: number) =>
+      article(
+        `\\begin{equation}${`\\${named(0)} `.repeat(n)}\\end{equation}`,
+        `\\newcommand{\\ben}{\\begin{enumerate}}\n${times(n, (i) => `\\def\\${named(i)}{\\${named(i + 1)}}\n`)}`,
+      )
+    expect(growth(files, 200)).toBeLessThan(2.2)
+  })
+  it('many definitions and many short environments', () => {
+    const files = (n: number) => ({
+      ...article(times(n, () => 'Words.\n\\begin{equation}x\\end{equation}\n'), '\\input{symbols}\n'),
+      'symbols.tex': times(n, (i) => `\\def\\${named(i)}{x}\n`),
+    })
+    expect(growth(files, 400)).toBeLessThan(2.2)
+  })
+  it('many definitions and many environments that hold one of their own', () => {
+    const files = (n: number) =>
+      article(
+        times(n, () => 'Words.\n\\begin{equation}\\def\\inner{x}\\inner\\end{equation}\n'),
+        `\\newcommand{\\ben}{\\begin{enumerate}}\n${times(n, (i) => `\\def\\${named(i)}{x}\n`)}`,
       )
     expect(growth(files, 200)).toBeLessThan(2.2)
   })

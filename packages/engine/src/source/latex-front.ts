@@ -333,11 +333,9 @@ type Ctx = {
   envMacros: Map<string, { side: string; env: string }>
   /** the paper's macros in force where the walk stands, in TeX's order (preambleMeanings, then each definition the walk meets:
    *  noteDefinition), which tell a call that stands for an environment's boundary (boundaryAt); each walked text's definitions
-   *  by where they start (meaningEvents), read once */
-  meanings?: Map<string, Meaning>
-  meaningEvents?: Map<string, Map<number, MeaningEvent>>
-  /** each walked text's control words TeX surely acts on, by where they stand (actedOn), read once */
-  acted?: Map<string, Set<number>>
+   *  and where TeX surely acts in it (eventsIn), read once */
+  meanings?: Meanings
+  meaningEvents?: Map<string, ReturnType<typeof eventsIn>>
   ifs: Set<string>
   ifValues: Map<string, boolean>
   ends: Map<WalkFile, Set<number>>
@@ -4966,6 +4964,43 @@ function meaningOf(params: number, opt: boolean, dflt: string, delim: string | n
     calls = [wordAt(t, 0)?.name ?? '', /\\([A-Za-z@]+)$/.exec(t)?.[1] ?? '']
   return { params, opt, dflt, delim, body, writes: /\\(?:begin|end)(?![A-Za-z@])/.test(t), calls }
 }
+const writes = (m: Meaning | undefined) => typeof m === 'object' && m.writes
+/** the paper's macros in force (undefined where none is any more), and which of them may stand for a boundary, an answer kept until
+ *  the meaning of a name it was read through changes */
+class Meanings extends Map<string, Meaning | undefined> {
+  /** how many write \\begin or \\end themselves */
+  writers = 0
+  private stand = new Map<string, boolean>()
+  override set(name: string, to: Meaning | undefined) {
+    const was = this.get(name)
+    this.writers += Number(writes(to)) - Number(writes(was))
+    if (this.stand.has(name) && (typeof was === 'object' || typeof to === 'object')) this.stand.clear()
+    return super.set(name, to)
+  }
+  /** whether `name` may stand for a boundary: a body that writes \\begin or \\end, or calls such a macro first or last. Every name
+   *  the answer is read through is answered with it, so that none is read again */
+  mayStand(name: string): boolean {
+    const known = this.stand.get(name)
+    if (known !== undefined) return known
+    const reached = new Set([name]),
+      callers = new Map<string, string[]>()
+    for (const n of reached) {
+      const m = this.get(n)
+      this.stand.set(n, writes(m))
+      for (const c of typeof m === 'object' ? m.calls : []) {
+        if (!callers.get(c)?.push(n)) callers.set(c, [n])
+        if (!this.stand.has(c)) reached.add(c)
+      }
+    }
+    const may = [...callers.keys()].filter((c) => this.stand.get(c))
+    for (const c of may)
+      for (const n of callers.get(c) ?? []) {
+        if (!this.stand.get(n)) may.push(n)
+        this.stand.set(n, true)
+      }
+    return this.stand.get(name)!
+  }
+}
 /** what a definition makes: a name, how LaTeX defines it (`new` refuses a name in force, `provide` leaves it, `set` replaces it),
  *  and its meaning, or the name a \\let copies the meaning of */
 type Made = { name: string; how: 'new' | 'provide' | 'set'; meaning: Meaning | { let: string } }
@@ -5074,10 +5109,10 @@ function definitionAt(s: string, name: string, end: number): Made[] {
  * `end`, `braces` and `envs`: readScopes'
  */
 type MeaningEvent = { at: number; made: Made[]; local: boolean; end: number; braces: number; envs: number }
-function meaningEvents(s: string, scan: TexScan): Map<number, MeaningEvent> {
+function meaningEvents(s: string, commands: readonly TexCommand[]): Map<number, MeaningEvent> {
   const out = new Map<number, MeaningEvent>()
   let envs = 0
-  for (const c of texCommands(s, scan)) {
+  for (const c of commands) {
     if (c.inDef) continue
     if ((c.name === 'begin' || c.name === 'end') && c.env !== undefined) {
       if (c.env !== 'document') envs = Math.max(0, envs + (c.name === 'begin' ? 1 : -1))
@@ -5114,10 +5149,10 @@ function readScopes(s: string, events: Map<number, MeaningEvent>) {
     }
 }
 /** a definition's meanings put in force where TeX reads it (`meanings`, by name); a local or unsure one leaves its names 'unsure' */
-function applyMade(meanings: Map<string, Meaning>, made: readonly Made[], local: boolean) {
+function applyMade(meanings: Meanings, made: readonly Made[], local: boolean) {
   for (const d of made) {
     if (local) meanings.set(d.name, 'unsure')
-    else if (d.how === 'set' || !meanings.has(d.name))
+    else if (d.how === 'set' || meanings.get(d.name) === undefined)
       meanings.set(
         d.name,
         typeof d.meaning === 'object' && 'let' in d.meaning ? (meanings.get(d.meaning.let) ?? 'unsure') : d.meaning,
@@ -5135,13 +5170,13 @@ function preambleMeanings(
   body: number,
   read: (rel: string) => { rel: string; text: string } | null,
   scan: TexScan,
-): Map<string, Meaning> {
+): Meanings {
   // (a package or a class LaTeX loads once; a file \\input or \\include reads, TeX reads each time, but never inside its own reading)
-  const meanings = new Map<string, Meaning>(),
+  const meanings = new Meanings(),
     loaded = new Set([main.rel]),
     reading = new Set([main.rel])
   const run = (t: string, to: number) => {
-    const events = meaningEvents(t, scan)
+    const events = meaningEvents(t, texCommands(t, scan))
     for (const c of texCommands(t, { ...scan, to })) {
       const e = events.get(c.at)
       if (e) applyMade(meanings, e.made, e.local)
@@ -5282,11 +5317,11 @@ function bodyBoundary(
     if (closeAt >= t.length) {
       // (closed in the body by a paper's macro TeX executes there: the body sets the environment whole, no boundary)
       const rest = t.slice(after)
-      // (a macro whose body may stand for a boundary, mayStand; one read unsure that the old reading reads as an end)
+      // (a macro whose body may stand for a boundary, Meanings; one read unsure that the old reading reads as an end)
       for (const w of rest.matchAll(/\\([A-Za-z@]+)/g)) {
         const m = ctx.meanings?.get(w[1]!)
         if (m === 'unsure' && ctx.envMacros?.get(w[1]!)?.side === 'end') return undefined
-        if (!m || m === 'unsure' || !mayStand(w[1]!, ctx.meanings!) || !executedAt(rest, w.index)) continue
+        if (!m || m === 'unsure' || !ctx.meanings!.mayStand(w[1]!) || !executedAt(rest, w.index)) continue
         const b = depth < EXPANSION_DEPTH && !m.params && !m.delim ? bodyBoundary(m.body, ctx, depth + 1) : undefined
         if (b === undefined) return undefined
         if (b?.side === 'end' && b.env === env) return null
@@ -5376,27 +5411,23 @@ function boundaryAt(s: string, end: number, name: string, to: number, ctx: Ctx):
   if (b.side === 'whole') return m.delim ? { ...b, end: call.end, close: call.close } : null
   return { ...b, end: call.end, close: call.end }
 }
-/** the definitions of a walked text TeX acts on, by where each starts (meaningEvents, read once a text) */
+/** a walked text's definitions TeX acts on (meaningEvents), by where each starts and in their order; where the last that may make a
+ *  boundary starts (mayBound), or -1; and where the control words stand that TeX surely acts on there (texCommands: not in a
+ *  definition's body, a branch it skips, \\verb or a line environment) */
+function eventsIn(s: string, scan: TexScan) {
+  const commands = texCommands(s, scan),
+    byAt = meaningEvents(s, commands),
+    list = [...byAt.values()],
+    last = list.findLast((e) => e.made.some(mayBound))?.at ?? -1,
+    acted = new Set(commands.filter((c) => !c.inDef && c.sure).map((c) => c.at))
+  return { byAt, list, last, acted }
+}
+/** eventsIn, read once a text */
 function eventsOf(s: string, ctx: Ctx) {
   ctx.meaningEvents ??= new Map()
-  let events = ctx.meaningEvents.get(s)
-  if (!events) {
-    events = meaningEvents(s, { lineEnvs: ctx.lineEnvs, ifs: ctx.ifs, ifValues: ctx.ifValues })
-    ctx.meaningEvents.set(s, events)
-  }
+  const events = ctx.meaningEvents.get(s) ?? eventsIn(s, ctx)
+  ctx.meaningEvents.set(s, events)
   return events
-}
-/** whether the paper's macro `name` in force may stand for a boundary: a body that writes \\begin or \\end, or calls such a macro
- *  first or last */
-function mayStand(name: string, meanings: ReadonlyMap<string, Meaning>): boolean {
-  const reached = new Set([name])
-  for (const n of reached) {
-    const m = meanings.get(n)
-    if (m === undefined || m === 'unsure') continue
-    if (m.writes) return true
-    for (const c of m.calls) reached.add(c)
-  }
-  return false
 }
 /** whether a definition after an environment's opening may make a boundary macro where none is in force there: its body writes
  *  \\begin or \\end (a body whose first or last word is a boundary macro needs one in force, or one such a definition makes), or
@@ -5404,80 +5435,69 @@ function mayStand(name: string, meanings: ReadonlyMap<string, Meaning>): boolean
 const mayBound = ({ meaning: m }: Made) => typeof m !== 'object' || 'let' in m || m.writes
 /** the definition at s[at] the walk meets, put in force (eventsOf; applyMade) */
 function noteDefinition(s: string, at: number, ctx: Ctx) {
-  const e = eventsOf(s, ctx).get(at)
+  const e = eventsOf(s, ctx).byAt.get(at)
   if (e) applyMade(ctx.meanings!, e.made, e.local)
-}
-/** where the control words of a walked text stand that TeX surely acts on there (texCommands: not in a definition's body, a
- *  branch it skips, \\verb or a line environment), read once a text */
-function actedOn(s: string, ctx: Ctx): Set<number> {
-  ctx.acted ??= new Map()
-  let out = ctx.acted.get(s)
-  if (!out) {
-    out = new Set(
-      texCommands(s, { lineEnvs: ctx.lineEnvs, ifs: ctx.ifs, ifValues: ctx.ifValues })
-        .filter((c) => !c.inDef && c.sure)
-        .map((c) => c.at),
-    )
-    ctx.acted.set(s, out)
-  }
-  return out
 }
 /**
  * Where an environment opened at s[from] (past its \\begin and what goes with it) ends as TeX reads it: its \\end{env} written, or
  * a call of the paper's macro in force that closes it (boundaryAt), the same environment opened inside it either way passed over
  * whole; [bodyEnd, afterEnd], or the text's end. A comment's are none (endOfEnv). Each call is read by the meanings in force where
  * it stands, in TeX's order: those at the opening, with every definition TeX reads inside the environment before the call put in
- * force (a copy of them: the walk puts them in force itself where it walks)
+ * force (and taken back at the end: the walk puts them in force itself where it walks)
  */
 function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number] {
-  const events = ctx.meanings ? [...eventsOf(s, ctx).values()].filter((e) => e.at >= from) : []
+  const { meanings } = ctx,
+    { byAt, list, last, acted } = eventsOf(s, ctx)
   // (with no boundary in force at the opening, only a definition after it that may make one, a body writing \\begin or \\end or a
   // \\let, can close the environment by a macro: else TeX's end is the written one, as before)
-  const inForce = [...(ctx.meanings?.values() ?? [])].some((m) => m !== 'unsure' && m.writes)
-  if (!inForce && !events.some((e) => e.made.some(mayBound))) return endOfEnv(s, from, env)
-  if (events.length && !events[0]!.end) readScopes(s, eventsOf(s, ctx))
+  if (!meanings || (!meanings.writers && last < from)) return endOfEnv(s, from, env)
+  if (list.length && !list[0]!.end) readScopes(s, byAt)
   const re = /\\(?:(begin|end)\s*\{([^{}]+)\}|([A-Za-z@]+))/g
   re.lastIndex = from
   let depth = 1,
-    next = 0,
-    local = ctx
+    next = 0
+  // (the first definition after the opening: the walk comes back to an earlier one, so it is looked for each time)
+  for (let step = 2 ** 30; step >= 1; step /= 2) if ((list[next + step - 1]?.at ?? from) < from) next += step
   // (the definitions since the opening in force, each with the meanings it replaced and the first of their scopes' ends)
   const stood: { e: MeaningEvent; was: [string, Meaning | undefined][]; until: number }[] = []
-  const comment = commentsIn(s)
-  for (let m = re.exec(s); m; m = re.exec(s)) {
-    if (comment(m.index) >= 0) continue
-    if (m[1]) {
-      if (m[2]!.trim() !== env) continue
-      if (m[1] === 'begin') depth++
-      else if (--depth === 0) return [m.index, m.index + m[0].length]
-      continue
-    }
-    // (the meanings in force at the call: those at the opening, and each definition between that TeX has not undone by the call,
-    // one made inside a group or an environment that ends before it taken back)
-    const put: MeaningEvent[] = []
-    while (stood.length && stood.at(-1)!.until < m.index) {
-      const { e, was } = stood.pop()!
-      for (const [n, v] of was) v === undefined ? local.meanings!.delete(n) : local.meanings!.set(n, v)
-      if (e.end >= m.index) put.unshift(e)
-    }
-    for (; next < events.length && events[next]!.at < m.index; next++)
-      if (events[next]!.end >= m.index) put.push(events[next]!)
-    for (const e of put) {
-      if (local === ctx) local = { ...ctx, meanings: new Map(ctx.meanings) }
-      const was = e.made.map(({ name }): [string, Meaning | undefined] => [name, local.meanings!.get(name)])
-      stood.push({ e, was, until: Math.min(e.end, stood.at(-1)?.until ?? e.end) })
-      applyMade(local.meanings!, e.made, e.local)
-    }
-    if (!mayStand(m[3]!, local.meanings!)) continue
-    // (a call TeX executes there: none in a definition's body, a branch it skips, \\verb, an operand: actedOn, executedAt)
-    if (!actedOn(s, ctx).has(m.index) || !executedAt(s, m.index)) continue
-    const b = boundaryAt(s, m.index + m[0].length, m[3]!, s.length, local)
-    if (!b || b.env !== env) continue
-    if (b.side === 'begin') depth++
-    else if (b.side === 'end' && --depth === 0) return [m.index, b.end]
-    re.lastIndex = b.end
+  const undo = () => {
+    for (const [n, v] of stood.at(-1)!.was) meanings.set(n, v)
+    return stood.pop()!.e
   }
-  return [s.length, s.length]
+  const comment = commentsIn(s)
+  try {
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      if (comment(m.index) >= 0) continue
+      if (m[1]) {
+        if (m[2]!.trim() !== env) continue
+        if (m[1] === 'begin') depth++
+        else if (--depth === 0) return [m.index, m.index + m[0].length]
+        continue
+      }
+      // (the meanings in force at the call: those at the opening, and each definition between that TeX has not undone by the call,
+      // one made inside a group or an environment that ends before it taken back)
+      const put: MeaningEvent[] = []
+      while (stood.length && stood.at(-1)!.until < m.index) put.push(undo())
+      put.reverse()
+      while (next < list.length && list[next]!.at < m.index) put.push(list[next++]!)
+      for (const e of put.filter(({ end }) => end >= m!.index)) {
+        const was = e.made.map(({ name }): [string, Meaning | undefined] => [name, meanings.get(name)])
+        stood.push({ e, was, until: Math.min(e.end, stood.at(-1)?.until ?? e.end) })
+        applyMade(meanings, e.made, e.local)
+      }
+      if (!meanings.mayStand(m[3]!)) continue
+      // (a call TeX executes there: none in a definition's body, a branch it skips, \\verb, an operand: eventsIn, executedAt)
+      if (!acted.has(m.index) || !executedAt(s, m.index)) continue
+      const b = boundaryAt(s, m.index + m[0].length, m[3]!, s.length, ctx)
+      if (!b || b.env !== env) continue
+      if (b.side === 'begin') depth++
+      else if (b.side === 'end' && --depth === 0) return [m.index, b.end]
+      re.lastIndex = b.end
+    }
+    return [s.length, s.length]
+  } finally {
+    while (stood.length) undo()
+  }
 }
 
 // ---------------------------------------------------------------- units
@@ -10402,7 +10422,7 @@ function readProject(
       // (the paper's macros in force where its body begins, its preamble read in TeX's order; the body's definitions put in
       // force where the walk meets them: noteDefinition)
       ctx.meanings =
-        bounds.begin >= 0 ? preambleMeanings({ rel: f.rel, text }, bounds.begin, (r) => read(r), scan) : new Map()
+        bounds.begin >= 0 ? preambleMeanings({ rel: f.rel, text }, bounds.begin, (r) => read(r), scan) : new Meanings()
       if (bounds.begin >= 0) {
         frontMatter(text, 0, bounds.begin, b, ctx)
         from = bounds.body

@@ -358,6 +358,30 @@ describe("the review round of the kernel's symbols: a group's definition undone,
     const [u] = read(`Words before the formula\n${display}\nand words after it.`, '\\newcommand{\\ee}{\\end{align}}\n')
     expect(u?.phs).toEqual([display])
   })
+  it('definitions that outlast a scope together stay in force in their order, the last of a name standing', () => {
+    const display = '\\bal x \\def\\i{w}\\verb|%|\\def\\ee{w}\\let\\ee\\stopped\\verb|{|\n\\alpha} y \\ee'
+    const [u] = read(
+      `Words before the formula\n${display}\nand words after it.`,
+      '\\newcommand{\\bal}{\\begin{align}}\n\\newcommand{\\stopped}{\\end{align}}\n',
+    )
+    expect(u?.phs).toEqual([display])
+  })
+  it('a definition inside a display is undone at its end: the next display is closed by the meaning before it', () => {
+    const displays = ['\\begin{align} x \\def\\ee{w}\\ee y \\end{align}', '\\begin{align} z \\ee']
+    const [u] = read(
+      `Words before the formulas\n${displays[0]}\nand words between\n${displays[1]}\nand words after them.`,
+      '\\newcommand{\\ee}{\\end{align}}\n',
+    )
+    expect(u?.phs).toEqual(displays)
+  })
+  it('a macro that closes a display through two others closes it', () => {
+    const display = '\\begin{align} x \\ea'
+    const [u] = read(
+      `Words before the formula\n${display}\nand words after it.`,
+      '\\newcommand{\\ec}{\\end{align}}\n\\newcommand{\\eb}{\\ec}\n\\newcommand{\\ea}{\\eb}\n',
+    )
+    expect(u?.phs).toEqual([display])
+  })
   for (const closer of ['\\vspace{1ex}\\end{thm}', '\\label{thm:main}\\end{thm}'])
     it(`a theorem's closer that sets no letter before its \\end closes it (${closer})`, () => {
       expect(kinds('\\begin{thm} Every graph here is fine.\n\\ethm\nThen the text goes on.', `${THM}\\newcommand{\\ethm}{${closer}}\n`)).toEqual([
