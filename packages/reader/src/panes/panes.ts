@@ -74,6 +74,8 @@ interface PaneEvents {
   scale: { scale: number; zoom: Zoom | null }
   sync: { on: boolean; available: boolean }
   display: { display: Display }
+  /** the panes laid anew for a change of what is shown, narrow or not: told as it comes, and once each is put in its place */
+  relaid: Record<never, never>
   /** a page of a pane drawn (the left's by PDF.js's viewer, the right's by the stack) */
   drawn: { side: Side; page: number; scale: number; key: string | null }
   /** the original's pages laid out on both panes */
@@ -1711,6 +1713,7 @@ export function createPanes(o: PanesOptions): Panes {
    *  sides were shown (`bothShown`) as the change came, the first change's where several come within a frame */
   function relayout(place: ReturnType<typeof placesNow>, both: boolean) {
     settle()
+    tell('relaid', {})
     if (due) return
     due = true
     duePlace = place
@@ -1737,6 +1740,7 @@ export function createPanes(o: PanesOptions): Panes {
         putAll(at)
         tellRightPage(true)
         reborrow()
+        tell('relaid', {})
       })
     })
   }

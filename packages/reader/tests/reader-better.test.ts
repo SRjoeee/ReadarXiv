@@ -25,6 +25,8 @@ const { seen } = vi.hoisted(() => ({
     /** where each pane stands, in views of its height, and the one last scrolled, the left until one is: the place read is its */
     y: { left: 0, right: 0 },
     driver: 'left' as 'left' | 'right',
+    /** the one pane shown; null: both */
+    only: null as 'left' | 'right' | null,
     /** the end of the file being made */
     file: null as (() => void) | null,
   },
@@ -64,9 +66,10 @@ vi.mock('../src/panes/panes.ts', async (real) => ({
         seen.on.push([k, f])
         return () => {}
       },
-      reading: (side = seen.driver) => ({ page: 1, at: seen.y[side], side }),
+      // (a pane not shown is read as the one that is)
+      reading: (of = seen.driver, side = seen.only ?? of) => ({ page: 1, at: seen.y[side], side }),
       inView: (at: { at: number; side: 'left' | 'right' }, _: null, views: number) =>
-        Math.abs(at.at - seen.y[at.side]) < views,
+        Math.abs(at.at - seen.y[seen.only ?? at.side]) < views,
       containerOf: () => document.createElement('div'),
       left: stubOf({ pages: 2, near: () => false }),
       right: stubOf({ pages: 2, near: () => false }),
@@ -206,6 +209,7 @@ beforeEach(() => {
   seen.on.length = seen.layers.length = seen.held.length = 0
   seen.y = { left: 0, right: 0 }
   seen.driver = 'left'
+  seen.only = null
   seen.file = null
   hidden = false
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
@@ -247,6 +251,18 @@ const display = async (r: Reader, d: 'original' | 'bilingual') => {
   r.do({ do: 'set', prefs: { display: d } })
   await pass()
   await told('display')
+}
+/** the right pane alone shown, or both again, as the panes tell it: at once, while they stand as they did, and once they are laid,
+ *  a pane shown again where the other stands. `rest`: a pane whose scroll ended before the change rests between the two */
+const alone = async (r: Reader, on: boolean, rest?: 'left' | 'right') => {
+  r.do({ do: 'set', prefs: { display: on ? 'translation' : 'bilingual' } })
+  await pass()
+  seen.only = on ? 'right' : null
+  await told('display')
+  await told('relaid')
+  if (rest) await told('rested', rest)
+  if (!on) seen.y.left = seen.y.right
+  await told('relaid')
 }
 const jump = (r: Reader) => {
   r.do({ do: 'page', side: 'right', page: 2, jump: true })
@@ -363,6 +379,49 @@ describe('a better translation of the paper read (docs/PDF-READER.md §11.5)', (
       expect(shown()).toEqual(ALL(BETTER))
     },
   )
+  describe('waits on from where the panes stand as what is shown changes, the two scrolling apart', () => {
+    /** the left scrolled so far, then the right a few lines or not at all, the better translation's rows in after it */
+    const apart = async (left: number, right: number) => {
+      const s = server()
+      const r = await opened(s, [rowsObject(FAST, IDS)])
+      await scroll(left, true, 'left')
+      if (right) await scroll(right)
+      s.serve(...whole)
+      await pass(AGAIN)
+      s.tell(docOf(8, BETTER, whole))
+      await pass(1000)
+      return r
+    }
+    it.each(['before', 'after'] as const)(
+      'the pane read put out of sight, its rest told %s the other is laid: no break, nor as it is shown again, until a screen is read',
+      async (when) => {
+        const r = await apart(5, 0)
+        await alone(r, true, when === 'before' ? 'left' : undefined)
+        if (when === 'after') await told('rested', 'left')
+        expect(shown()).toEqual(ALL(FAST))
+        await alone(r, false)
+        expect(shown()).toEqual(ALL(FAST))
+        await scroll(0.1, true, 'left')
+        expect(shown()).toEqual(ALL(FAST))
+        await scroll(1, true, 'left')
+        expect(shown()).toEqual(ALL(BETTER))
+      },
+    )
+    it('a pane shown again where the other stands: a few lines of it are no break', async () => {
+      const r = await apart(5, 0.1)
+      await alone(r, true)
+      await alone(r, false)
+      await scroll(0.1, true, 'left')
+      expect(shown()).toEqual(ALL(FAST))
+    })
+    it('a pane shown again where the other stands: a screen of it is one, back to where it stood before too', async () => {
+      const r = await apart(1.5, 0.1)
+      await alone(r, true)
+      await alone(r, false)
+      await scroll(1.4, true, 'left')
+      expect(shown()).toEqual(ALL(BETTER))
+    })
+  })
   it('is taken as its rows are in where the page is out of sight then', async () => {
     const s = server()
     const r = await opened(s, [rowsObject(FAST, IDS)])

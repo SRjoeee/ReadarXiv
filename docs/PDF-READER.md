@@ -2223,7 +2223,8 @@ things at most: the translation shown, and one candidate.
 - **The break.** The candidate, its rows all read, is shown at a break in the reading (`reader.ts` `breakOf`): the translation
   is out of sight (the page hidden, or the original alone shown); a jump, whatever asked for it; or a scroll over and its pane
   at rest a screen or more from where that pane stood as the rows were in (each pane's own place: the other is levelled after
-  the rest is told, and not at all where the two scroll apart). That rest is the follower's own (§11.8, "The sync is the
+  the rest is told, and not at all where the two scroll apart; read anew where the panes are laid for another display, or for a
+  narrow view, one put out of sight standing where the other does). That rest is the follower's own (§11.8, "The sync is the
   identity follower"), told with one pane shown too: a `scrollend` alone comes between two steps of one scroll as well. A zoom
   moves no place and is no break. Never while text is selected, on either pane, nor while a file is made of the translation (§11.12):
   a later break takes it.

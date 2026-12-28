@@ -683,6 +683,7 @@ export function openReader(
     // (a scroll over, or the translation put out of sight: a break in the reading)
     panes.on('rested', ({ side }) => onBreak?.(false, side))
     panes.on('display', () => onBreak?.())
+    panes.on('relaid', () => stand())
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
       if (spendFrame || jumps.depth <= 0) return
@@ -742,19 +743,25 @@ export function openReader(
   }
   /** what waits for a break in the reading (`breakOf`), told whenever there may be one, of a jump, and of the pane at rest */
   let onBreak: ((jump?: boolean, side?: Side) => void) | null = null
+  /** where each pane stands, one not shown where the other does: read as a wait for a break begins, and again whenever the panes
+   *  are laid for a change of what is shown. Each pane's own: the other is levelled after a rest is told, and not at all where
+   *  the two scroll apart */
+  let stood: Partial<Record<Side, ReturnType<Panes['reading']>>> = {}
+  const stand = () => {
+    stood = { left: panes?.reading('left') ?? null, right: panes?.reading('right') ?? null }
+  }
   /** the files being made of the translation shown */
   let exporting = 0
   /** a break in the reading, after which the translation read may change (docs/PDF-READER.md §11.5): it is out of sight, a jump,
-   *  or a pane at rest a screen or more from where that pane stood at the call; not while text is selected, nor while a file is
-   *  made of it. The signal's end ends the wait */
+   *  or a pane at rest a screen or more from where it stood (`stand`); not while text is selected, nor while a file is made of
+   *  it. The signal's end ends the wait */
   const breakOf = (signal: AbortSignal) =>
     new Promise<void>((resolve) => {
-      // (each pane's own: the other is levelled after the rest is told, and not at all where the two scroll apart)
-      const at = { left: panes?.reading('left'), right: panes?.reading('right') }
-      const look = (jump = false, side = panes?.reading()?.side ?? 'left') => {
+      stand()
+      const look = (jump = false, side?: Side) => {
         if (exporting || document.getSelection()?.isCollapsed === false) return
         const unseen = document.hidden || displayOf(rt.state) === 'original'
-        const from = at[side]
+        const from = side && stood[side]
         if (jump || unseen || (from && !panes?.inView({ ...from, side }, null, 1))) end()
       }
       const end = () => {
