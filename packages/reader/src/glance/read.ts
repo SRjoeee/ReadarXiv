@@ -662,13 +662,14 @@ const CITED =
  *  and no fewer than two (one, where the page before ends in the bibliography, `after`); a piece, where an entry is on both its
  *  sides. A heading parts one side from the other, and the page's head and foot are no block of either */
 function listed(blocks: Block[], after: boolean): boolean[] {
-  const entry = blocks.map(({ lines }) => {
-    const t = textOf(lines).replace(CITED, '')
+  // (a title in its paragraph's line is that one's)
+  const titled = (i: number) => (blocks[i - 1]?.title ? (blocks[i - 1] as Block).lines : [])
+  const entry = blocks.map(({ lines }, i) => {
+    const t = textOf([...titled(i), ...lines]).replace(CITED, '')
     return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.06 * t.length
   })
   const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
   blocks.forEach((b, i) => {
-    // (a title in its paragraph's line is that one's)
     if (b.of.includes('inkheads') || b.title) return
     // (a short entry has a heading's number)
     if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
