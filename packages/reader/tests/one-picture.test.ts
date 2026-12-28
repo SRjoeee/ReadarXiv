@@ -138,6 +138,7 @@ const awayAndBack = async () => {
 /** the fades under way gone through */
 const fadesEnd = async () => {
   for (const f of fades.splice(0)) f.end()
+  clock.tick(0)
   await settle()
 }
 
@@ -354,7 +355,7 @@ describe('a language asked over a glance that is read', () => {
     v.last.ok('one')
     await settle()
     expect([seen(), going().map(words)]).toEqual(['ja:one', ['zh:one']])
-    for (const f of fades.splice(0)) f.end()
+    await fadesEnd()
     expect([seen(), going().map(words)]).toEqual(['fr:one', ['ja:one']])
     await fadesEnd()
     expect([seen(), going()]).toEqual(['fr:one', []])

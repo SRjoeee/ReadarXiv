@@ -1082,7 +1082,7 @@ export function createStack(o: StackOptions): Stack {
     })
   }
   /** what is ready to take slot s's place put there, the page drawn before a cover of the original's: one at a time, the picture
-   *  before it gone, and none under the reader's hand (pressed, or words of it selected). Asked again as either ends (`moved`) */
+   *  before it gone, and none under the reader's hand (pressed, or words of it selected). Asked again as either ends (`released`) */
   function put(s: Slot) {
     const held = (s.cover || s.shown?.view) && (s.div.matches(':active') || selecting(s.div))
     if (disposed || s.going || held) return
@@ -1098,13 +1098,9 @@ export function createStack(o: StackOptions): Stack {
     areaSoon()
     it.there?.()
   }
-  const waits = (s: Slot) => !!(s.next?.ready || s.coming?.el)
-  const moved = () => {
-    for (const s of slots) if (waits(s)) put(s)
-  }
   // (told of a press's end before the press is over: looked at a task later)
   const released = () => {
-    if (slots.some(waits)) clock.later(moved, 0)
+    if (!disposed && slots.some((s) => s.next?.ready || s.coming?.el)) clock.later(() => slots.forEach(put), 0)
   }
   const RELEASES = ['selectionchange', 'pointerup', 'pointercancel'] as const
   for (const e of RELEASES) document.addEventListener(e, released, true)
@@ -1120,6 +1116,7 @@ export function createStack(o: StackOptions): Stack {
       if (s.going !== end) return
       s.going = null
       gone()
+      released()
     }
     s.going = end
     if (!s.inView || document.hidden || !s.div.checkVisibility({ checkVisibilityCSS: true })) return end()
@@ -1129,10 +1126,7 @@ export function createStack(o: StackOptions): Stack {
     Object.assign(el.style, { zIndex: '2', opacity: '0.95' })
     const out = el.animate({ opacity: 0 }, { duration: COVER_OUT_MS, fill: 'forwards' })
     out.startTime = frameNow()
-    out.onfinish = () => {
-      end()
-      put(s)
-    }
+    out.onfinish = end
   }
   const drop = (it: Covering | null | undefined) => {
     it?.ac.abort()
@@ -1398,7 +1392,6 @@ export function createStack(o: StackOptions): Stack {
     if (areaFrame || disposed || nearHeld) return
     areaFrame = clock.frame(() => {
       areaFrame = 0
-      moved()
       const view = scroller.getBoundingClientRect()
       // (a kept drawing a jump brought into view back in the layout tree in the jump's own frame, before it is laid out and
       // painted: the near observer tells it only in a task after that frame, which would show the bare page box for a frame)
@@ -1410,8 +1403,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        const covered = GLANCE && !!(s.cover || s.coming)
-        if (!d || !(pv || covered) || !s.inView || picture(s)) continue
+        if (!d || !(pv || (GLANCE && s.cover)) || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1421,7 +1413,7 @@ export function createStack(o: StackOptions): Stack {
         // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
         if (!(maxX > minX && maxY > minY)) continue
         // (its page at rest at this scale, the left's copy taken anew)
-        if (covered && !redrawTimer && !(d.copy && d.drawnAt !== scale))
+        if (GLANCE && s.cover && !redrawTimer && !(d.copy && d.drawnAt !== scale))
           tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
         if (!pv) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
