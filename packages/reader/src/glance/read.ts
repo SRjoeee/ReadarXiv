@@ -659,14 +659,14 @@ const CITED =
  *  the name to the next heading. Where it has none, it is told by its entries. An entry has a year, and a stop, a comma or a
  *  digit to every 17 characters (the median entry one to six, a paragraph one to 38); one may be cut in pieces that have not.
  *  So: a block is where more than four tenths of those from three up to three down are entries of its size, itself among them,
- *  and no fewer than two; a piece, where an entry is on both its sides. A heading parts one side from the other, and the page's
- *  head and foot are no block of either */
+ *  and no fewer than two (one, where the page before ends in the bibliography, `after`); a piece, where an entry is on both its
+ *  sides. A heading parts one side from the other, and the page's head and foot are no block of either */
 function listed(blocks: Block[], after: boolean): boolean[] {
   const entry = blocks.map(({ lines }) => {
     const t = textOf(lines).replace(CITED, '')
     return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.06 * t.length
   })
-  const parts: { named: boolean; at: number[] }[] = [{ named: after, at: [] }]
+  const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
   blocks.forEach((b, i) => {
     if (b.of.includes('inkheads')) return
     // (a short entry has a heading's number; a title in its paragraph's line parts nothing)
@@ -685,7 +685,7 @@ function listed(blocks: Block[], after: boolean): boolean[] {
           side.filter((j) => entry[j] && Math.abs(size(j) - size(i)) < 0.05 * size(i)).length
         const n = like([...over, i, ...below])
         const among = entry[i] || [over, below].every((side) => !side.length || like(side))
-        if (among && n > Math.max(1, 0.4 * (over.length + 1 + below.length))) is.add(i)
+        if (among && n > Math.max(after ? 0 : 1, 0.4 * (over.length + 1 + below.length))) is.add(i)
       })
   return blocks.map((_, i) => is.has(i))
 }
