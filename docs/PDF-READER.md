@@ -1561,6 +1561,14 @@ paragraph's lines may stand is read off the page, where a full line follows a fu
 prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
 before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
 
+**A table is read from its rules** (2026-12-29; `read.ts` `tablesOf`). What two level rules of one width at one place have between
+them is a table's rows, where two texts stand side by side, none goes across, and no more than a quarter are full lines of the page's
+text (the rules at a page's head and foot have two columns of it between them). In a table a line ends at a gap of 0.6 of a size,
+where a paragraph's bound is 1.4: a row was one line, asked as one sentence, its numbers drawn out of their columns. A cell is no
+heading, no reference and no name, and has no least length: what is asked is told by R1 (§18.72), the final page's own test of
+whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
+that stand closer than 0.6 are one line still; a table without rules, or with one, is read as before.
+
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands

@@ -1243,3 +1243,69 @@ describe('a block’s class', () => {
     expect((await classes([...para(PROSE, 700), ...word, ...para(PROSE, 540)])).length).toBe(3)
   })
 })
+
+// A table is what two level rules of one width have between them where texts stand side by side: its lines end at a column's
+// gap, and each is a cell, asked however short it is unless it holds no word (docs/PDF-READER.md §8.2, §18.72).
+describe('a table between its rules', () => {
+  const rule = (y: number, x0 = 72, x1 = 372): Box => [x0, y, x1, y + 0.4]
+  /** two rows, the columns 1.1 of a size apart in the first, under a paragraph */
+  const rows: Item[] = [
+    ['Model', 80, 540, 10],
+    ['Score', 116, 540, 10],
+    ['Full', 80, 526, 10],
+    ['BLEU-4', 116, 526, 10],
+    ['81.4', 200, 526, 10],
+  ]
+  const above = para(PROSE, 700)
+  const cells = async (items: Item[], ...bars: Box[]) =>
+    (await read([...above, ...items], 2, bars)).blocks.slice(1).map((b) => [b.lines.map(lineText).join('/'), b.of])
+  const lineText = (l: { runs: { s: string }[] }) => l.runs.map((r) => r.s).join('')
+
+  it('is cut at its columns, and its cells are asked under twelve letters; a number and a method’s name are kept', async () => {
+    expect(await cells(rows, rule(552), rule(520))).toEqual([
+      ['Model', ['cell']],
+      ['Score', ['cell']],
+      ['Full', ['cell']],
+    ])
+  })
+
+  it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {
+    const before = [['Model Score/Full', ['cell', 'figure']]]
+    expect(await cells(rows, rule(552))).toEqual(before)
+    expect(await cells(rows, rule(552), rule(520, 72, 300))).toEqual(before)
+    const alone: Item[] = [
+      ['Model', 80, 540, 10],
+      ['Full', 80, 526, 10],
+    ]
+    expect(await cells(alone, rule(552), rule(520))).toEqual([])
+  })
+
+  it('holds a cell of two lines as one, and no heading by its words', async () => {
+    const wrapped: Item[] = [
+      ['Results', 80, 540, 10, 'CMBX10'],
+      ['the first of', 200, 540, 10],
+      ['our models', 200, 528, 10],
+    ]
+    const { blocks } = await read([...above, ...wrapped], 2, [rule(552), rule(520)])
+    expect(blocks.slice(1).map((b) => ['unit' in b && b.unit.kind, b.lines.length])).toEqual([
+      ['para', 1],
+      ['para', 2],
+    ])
+  })
+
+  it('is not a paragraph between two rules, nor two columns of text between the rules at a page’s head and foot', async () => {
+    const across: Item[] = [
+      ['one', 80, 540, 10],
+      ['two', 116, 540, 10],
+      [PROSE.slice(0, 60), 72, 526, 10],
+    ]
+    expect((await cells(across, rule(552), rule(520))).some(([, of]) => (of as string[])[0] === 'cell')).toBe(false)
+    const column = (x: number) =>
+      para(PROSE.slice(0, 40), 660).map((i): Item => [i[0], x, ...(i.slice(2) as [number, number])])
+    const { blocks } = await read([...column(72), ...column(300)], 2, [rule(680, 72, 500), rule(590, 72, 500)])
+    expect(blocks.map((b) => [b.lines.length, b.of.includes('cell') && b.of.length === 1])).toEqual([
+      [5, false],
+      [5, false],
+    ])
+  })
+})

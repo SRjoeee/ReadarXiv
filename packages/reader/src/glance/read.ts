@@ -4,14 +4,15 @@
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
-import { NAME_ENGLISH, type NameKey, readFontName } from '@readarxiv/text'
+import { NAME_ENGLISH, type NameKey, readFontName, tokenKind } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf } from './glyphs.ts'
 
 /** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
  *  blank's none). A script, set smaller than its line, is of mathematics too */
 type Run = Glyph & { at: Glyph[] }
-export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box }
+/** a line; `cell`: a piece of one that stands in a table (tablesOf) */
+export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box; cell?: boolean }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
@@ -26,6 +27,9 @@ const round = (all: readonly Box[]) =>
     (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
     [Infinity, Infinity, -Infinity, -Infinity],
   )
+/** whether the middle of a box is in another */
+const inside = (b: Box, c: Box) =>
+  b[0] + b[2] > 2 * c[0] && b[0] + b[2] < 2 * c[2] && b[1] + b[3] > 2 * c[1] && b[1] + b[3] < 2 * c[3]
 /** how far apart two boxes stand, across and up; under 0, how far one is in the other */
 export const between = (b: Box, c: Box) =>
   [Math.max(c[0] - b[2], b[0] - c[2]), Math.max(c[1] - b[3], b[1] - c[3])] as const
@@ -115,13 +119,41 @@ function lineOf(all: Run[]): L {
   const [x0, x1] = [Math.min(...all.map((r) => r.x0)), Math.max(...all.map((r) => r.x1))]
   return { runs, x0, x1, base, size, ink: round(all.map((r) => r.ink)) }
 }
+/** the blank between the runs of one text, at most, in their size: a word's space stretched to a line's end stays under it, and a
+ *  table's columns stand further apart (of 3,063 lines of cells 5 have a wider one of their own, and it parts 282 of the 331
+ *  pairs a paragraph's bound joined) */
+const COLUMN = 0.6
+/** the pieces of a line a table's column could be between */
+const pieces = (rs: Run[]) =>
+  cut(rs, (b, r) => r.x0 - Math.max(...b.map((c) => c.x1)) <= COLUMN * Math.max(r.size, ...b.map((c) => c.size)))
+/** the parts of a page that are a table's rows: from a level rule down to the next as wide, at the same place, where two texts stand
+ *  side by side, none goes across, and three in four are no full line of the page's text, of the width the most of it has (the
+ *  rules at a page's head and foot have all of it between them, in two columns) */
+function tablesOf(lines: Run[][], bars: Box[]): Box[] {
+  const texts = lines.flatMap(pieces).map((rs) => ({ rs, box: round(rs.map((r) => r.ink)) }))
+  const wide = new Map(texts.flatMap(({ rs, box }) => rs.map((r) => [r, Math.round((box[2] - box[0]) / 4)] as const)))
+  const full = most([...wide.keys()], (r) => wide.get(r)) ?? 0
+  const rules = bars.filter((b) => b[2] - b[0] > 40).sort((a, b) => b[1] - a[1])
+  return rules.flatMap((top, i) => {
+    const as = (b: Box) => Math.abs(b[0] - top[0]) < 3 && Math.abs(b[2] - top[2]) < 3 && top[1] - b[3] > 3
+    const low = rules.slice(i + 1).find(as)
+    if (!low) return []
+    const box: Box = [top[0], low[3], top[2], top[1]]
+    const held = texts.flatMap((t) => (inside(t.box, box) ? [t.box] : []))
+    const beside = held.some((t) => held.some((u) => u[0] > t[2] && u[1] < t[3] && u[3] > t[1]))
+    const across = held.some((t) => t[2] - t[0] > 0.9 * (box[2] - box[0]))
+    const lines = held.filter((t) => Math.abs((t[2] - t[0]) / 4 - full) < 0.03 * full)
+    return beside && !across && 4 * lines.length <= held.length ? [box] : []
+  })
+}
 /** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
  *  upright text alone. A run goes on with the line before it while its baseline is in the ink of one of that line's runs, or
  *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), a twentieth of a size aside, a tenth where
  *  one of the two is mathematics, a function's name too (a minus is thin: the index of U′₋ hangs clear of its letter by a
  *  twentieth and more; the numbers of a figure's axis stand as close, and are lines of their own), and it stands no further
- *  right than a word's gap; nothing is sorted, so what the page keeps apart stays apart */
-function linesOf(glyphs: Glyph[]): L[] {
+ *  right than a word's gap; nothing is sorted, so what the page keeps apart stays apart. In a table a line is a cell's: it ends at
+ *  a column's gap */
+function linesOf(glyphs: Glyph[], bars: Box[]): L[] {
   const stands = (p: Run, q: Run) => {
     const by = ([p, q].some((r) => r.math || NAME.test(r.s)) ? 0.1 : 0.05) * q.size
     return p.base > Math.min(q.base, q.ink[1]) - by && p.base < Math.max(q.base, q.ink[3]) + by
@@ -147,10 +179,15 @@ function linesOf(glyphs: Glyph[]): L[] {
     const under = right < -em && (b[0] as Run).base - r.base > 0.5 * em
     const level = b.some((c) => stands(c, r) || stands(r, c))
     return level && !under && right <= Math.max(1.4 * top, 9) && right >= -8 * r.size
-  }).map(lineOf)
+  })
+  const tables = tablesOf(lines, bars)
   // (a line printed again where it stands, a figure drawn twice for its weight: read once)
   const seen = new Set<string>()
-  return lines.filter((l) => {
+  const parted = lines.flatMap((rs) => {
+    const cell = tables.some((t) => inside(round(rs.map((r) => r.ink)), t))
+    return cell ? pieces(rs).map((p) => ({ ...lineOf(p), cell })) : [lineOf(rs)]
+  })
+  return parted.filter((l) => {
     const at = `${l.x0.toFixed(1)} ${l.base.toFixed(1)} ${textOf([l])}`
     return !seen.has(at) && seen.add(at)
   })
@@ -160,7 +197,9 @@ function linesOf(glyphs: Glyph[]): L[] {
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
 /** whether a line stands under the one before it, of its size */
 const below = (last: L, l: L) =>
-  Math.abs(last.size - l.size) < 0.13 * l.size && Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
+  last.cell === l.cell &&
+  Math.abs(last.size - l.size) < 0.13 * l.size &&
+  Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
 /** how far apart the lines of one paragraph may be on this page, in their size: 1.55, or a little over the page's own pitch (a
  *  manuscript's is 1.7 to 2.5), read where a full line follows a full one; the lower third of them, for a list's items and a
  *  bibliography's stand further apart than a paragraph's lines */
@@ -346,6 +385,8 @@ const NAMES = new Map(
 const nameOf = (b: L[], t: string) =>
   b.length === 1 ? NAMES.get(t.replace(/\s/g, '').replace(/[.:]$/, '').toLowerCase()) : undefined
 const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
+/** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
+const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')
 
 function headingOf(b: L[], t: string, c: Ctx): boolean {
   if (letters(t) < 3 || b.length > 2 || t.includes('@') || CAPTION.test(t.trim())) return false
@@ -444,7 +485,7 @@ const CITED =
  *  digit to every 17 characters (the median entry one to six, a paragraph one to 38); one may be cut in pieces that have not.
  *  So: a block is where more than four tenths of those from three up to three down are entries of its size, itself among them,
  *  and no fewer than two; a piece, where an entry is on both its sides. A heading parts one side from the other, and the page's
- *  head and foot are no block of either */
+ *  head and foot are no block of either, nor is a table's cell */
 function listed(blocks: Block[]): boolean[] {
   const entry = blocks.map(({ lines }) => {
     const t = textOf(lines).replace(CITED, '')
@@ -452,7 +493,7 @@ function listed(blocks: Block[]): boolean[] {
   })
   const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
   blocks.forEach((b, i) => {
-    if (b.of.includes('inkheads')) return
+    if (b.of.includes('inkheads') || b.lines[0]?.cell) return
     // (a short entry has a heading's number)
     if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
     else if (b.unit.kind === 'heading' && !entry[i]) parts.push({ named: false, at: [] })
@@ -489,20 +530,23 @@ export function blocksOfPage(
   const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
-  const lines = linesOf(drawn.glyphs)
+  const lines = linesOf(drawn.glyphs, [...drawn.bars.values()])
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
   const bases = lines.map((l) => l.base)
   const out: Block[] = []
   for (const b of blocks) {
     const text = textOf(b)
-    const heading = headingOf(b, text, c)
+    const { cell } = b[0] as L
+    const heading = !cell && headingOf(b, text, c)
+    // (the letters a block has at least: a line of a few is a figure's word, but in a table a cell's, which holds a word or is kept)
+    const few = heading ? 3 : cell ? 2 : 12
     const all = b.flatMap((l) => l.runs)
     if (
       kept(b[0] as L, text, c) ||
       // (a listing, set in a typewriter face: the final page's stays the original's)
       count(all.filter((r) => readFontName(r.font).fam === 'mono')) > 0.5 * count(all) ||
-      (letters(text) < 12 && !heading) ||
+      letters(text) < few ||
       count(all.filter((r) => r.math)) > 0.45 * text.length
     )
       continue
@@ -558,7 +602,8 @@ export function blocksOfPage(
     const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
     if (
       !boxed ||
-      letters(words) < (heading ? 3 : 12) ||
+      letters(words) < few ||
+      (cell && !saysWord(words)) ||
       b.some((l) => lines.some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
@@ -571,9 +616,10 @@ export function blocksOfPage(
     const small = size < 0.93 * c.body
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
     const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
-    const of = end ? ['inkheads'] : []
-    if (n === 1 && small && !heading && at < 0.35 * Math.max(...bases) && !CAPTION.test(text.trim())) of.push('author')
-    if (b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
+    const of = cell ? ['cell'] : end ? ['inkheads'] : []
+    if (!cell && n === 1 && small && !heading && at < 0.35 * Math.max(...bases) && !CAPTION.test(text.trim()))
+      of.push('author')
+    if (!cell && b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
     out.push({ unit: { id: unitId(kind, content), kind, content } as Unit, lines: b, els, math, of })
