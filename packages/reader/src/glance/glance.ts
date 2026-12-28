@@ -534,14 +534,14 @@ async function layPage(
       : `${members.length ? `laid.m${members.length}` : 'nolay.none'}.x${laid.length - members.length}`,
   )
   if (!members.length) return null
-  const own = new Map(members.map((m) => [m, ownOf(m, blocks)]))
-  const stay = inkBeside(lines, [...own.values()])
+  const taken = new Map(members.map((m) => [m, ownOf(m, blocks)]))
+  const stay = inkBeside(lines, [...taken.values()])
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
   const math = new Set(blocks.flatMap((b) => b.math))
   const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
   const layer = (members: Laid[]): Layer => ({
     members,
-    covers: members.flatMap((m) => coversOf(own.get(m) as Own, stay)),
+    covers: members.flatMap((m) => coversOf(taken.get(m) as Own, stay)),
   })
   const now: Laid[] = []
   const late: Laid[] = []
