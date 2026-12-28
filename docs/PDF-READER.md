@@ -1643,6 +1643,9 @@ reader today: no host is built with it on.
   event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
   it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
   task ended, and is begun again once it has stayed in view again.
+- **A page's prose is named first, and after it what may be of another kind** (2026-12-29; `glance.ts`, by `Block.of`: a table's cell,
+  a figure's word, a running head, a reference), each in the page's order. A host takes so many units and characters of a page and no more, in the order given; cells are many and short, and
+  in the page's order they took the places of the paragraphs under them.
 - **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
   first, then the others in their order; an ask on its way is never given up for it. As it would be asked, a page is
   looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the

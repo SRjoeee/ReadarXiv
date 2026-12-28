@@ -1761,6 +1761,20 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
+  it('names a page’s prose first and what may be a table’s, a figure’s or another part’s after it, each in the page’s order: a host that takes so much of a page and no more leaves labels out, no paragraph', async () => {
+    Object.assign(read, { second: true, of: ['cell'] })
+    try {
+      const p = pane(1)
+      const h = host()
+      glance(deps(p, { ask: h.ask, lay: Promise.resolve(answered) }))
+      p.show(1, 'left')
+      await vi.waitFor(() => expect(h.all).toHaveLength(1))
+      expect(h.all[0]?.ids).toEqual(['u2', 'u1'])
+    } finally {
+      Object.assign(read, { second: false, of: [] })
+    }
+  })
+
   /** a visit whose page 1 has a paragraph (P1, as page 2 has P2) and, where the reader asks for the references, one of them (R): what it has asked,
    *  what is seen of the page, and whether it may be asked */
   const settings = async (
@@ -2463,8 +2477,8 @@ describe('a glance’s asks of the host', () => {
     }
     expect(await asked([], null)).toEqual(['u1', 'u2'])
     expect(await asked(['reference'], null)).toEqual(['u2'])
-    expect(await asked(['reference'], { references: true })).toEqual(['u1', 'u2'])
-    expect(await asked(['cell', 'figure'], null)).toEqual(['u1', 'u2'])
+    expect(await asked(['reference'], { references: true })).toEqual(['u2', 'u1'])
+    expect(await asked(['cell', 'figure'], null)).toEqual(['u2', 'u1'])
     for (const off of [{ tables: false }, { figures: false }])
       expect(await asked(['cell', 'figure'], off)).toEqual(['u2'])
   })

@@ -499,8 +499,9 @@ async function layPage(
   }
   const part = partOf(n, blocks, lines)
   // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
-  // the page's, taken where it is awaited)
-  const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
+  // the page's, taken where it is awaited. Prose first: a host takes so much of a page and no more, in this order)
+  const first = [...blocks.filter((b) => !b.of.length), ...blocks.filter((b) => b.of.length)]
+  const units = [...new Map(first.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
   note(`read.b${blocks.length}.u${units.length}`)
   const got = rowsOf(units)
   got.catch(() => {})
