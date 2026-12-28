@@ -959,13 +959,16 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     const plain = textOf(text).trim()
     if (sides.length === 1) sides[0] = [c0, c1]
     const [before, first] = [blocks[ord - 1], lines[0] as L]
-    const end = before?.title ? before.lines.at(-1) : undefined
+    // (the row the one before ends in is this one's first: its title's, or a row the page sets both in, this one's next line
+    // under them both)
+    const row = before?.lines.at(-1)
+    const shared = before?.title || (lines[1]?.x0 ?? first.x0) < first.x0 - first.size
+    const end = row && row.base === first.base && row.x1 < first.x0 && shared ? row : undefined
     const colOf = (l: L) => columns.findIndex((ls) => ls.includes(l))
     const sideOf = (l: L) => sides[colOf(l)] as [number, number]
     return {
       ord,
-      // (its title in its first line: the two one line of the page's)
-      ...(end && end.base === first.base ? { join: [first.x0 - end.x1] as [number] } : {}),
+      ...(end ? { join: [first.x0 - end.x1] as [number] } : {}),
       ...('name' in b
         ? {
             kind: 'name' as const,
