@@ -2411,7 +2411,8 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   (the sync on, both shown), the left draws every page the right shows at the same viewport, so the place takes a copy of the
   left's canvas as the left's page view finishes it (one `drawImage` at its size: the same pixels, shown as PDF.js shows its own
   canvas in a page box of the same size; the host sheet dims it as it dims the left's), and shows PDF.js's loading mark meanwhile,
-  as the left's page shows it (its classes mirrored). No second render of the page is made, nor a second text layer or annotation
+  as the left's page shows it (its classes mirrored). Where the page's translation is on its way the copy waits for it (§11.8,
+  "No original before a translation on its way"). No second render of the page is made, nor a second text layer or annotation
   layer. A zoom keeps the copy by CSS, as PDF.js keeps its own canvas through a zoom's steps, until the left has drawn the page at
   the new scale, then takes it again; a far place lets it go; one bitmap a place, as its page view held. A page that stays the
   original's (the layer side's word, `places.settle`: it failed, stalled or is arXiv's by the rule, it was laid with nothing of its
@@ -2727,6 +2728,26 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   detail canvas too, which PDF.js keeps with it: #688's review) and its copy.
   Held by the same check (the crops canvas 0 × 0 while far, the budget, the canvas in the jump's frame equal to what it held,
   no crop drawn again; after a zoom while far, the crops at the new grid as the page goes back) and paint.test.ts.
+- **No original before a translation on its way** (2026-12-28; `packages/reader` stack.ts `leftDrawn`, composer.ts
+  `contentOf`'s `soon`). Side by side, a jump to a page not seen before showed the original on the right for about a
+  tenth of a second and then its translation: the left's drawing was copied as soon as it was there, whatever was known
+  of the page. The first copy now waits where the page is laid already, or where nothing is left to wait for but its
+  turn: a page of the paper has been laid, every row is in and the page's own part is read. It waits a quarter of a
+  second at most (`SOON_MS`); then the original comes, the translation late or hanging; the slot is empty meanwhile, the
+  left's loading mark gone as the left has drawn. Everywhere else it comes in the next frame, as before: as a paper
+  opens, while it is being translated, while the page's part is still on the line (a slow network's case: the original
+  is there as soon as it was), and as soon as the page is known to have no translation. A copy that stands is taken
+  again at once at another scale. A pane alone (a phone, a narrow window) draws the page itself and takes no copy:
+  nothing changes there.
+  *Measured* on recordings of the screen, frame by frame (Chromium; eight prepared papers of 0.3 to 15.5 MB; a contents
+  entry clicked, a page number typed, End; 1440 × 900 at 2x and 1920 × 1080 at 1x; the same jumps before and after).
+  With the paper's files in the browser's cache, 105 jumps: the original first on 96, now 17; the translation shown
+  clear at 352 ms, now 165 (the fade no longer to wait for); the right empty for 82 ms, now 154 (medians). On 4G with
+  nothing cached, 41 jumps: 36, now 22; 646 ms, now 633; 95 ms, now 177. In most of the few left the page's part was
+  read a frame after the left had drawn.
+  *Not taken*: a wait for a translation being drawn alone (the original first on about a third of the jumps still: the page
+  under the one jumped to is laid after it), and a quarter of a second for every page of a translated paper (on 4G the right
+  was empty 0.12 s longer, and a page with no translation came a quarter of a second later).
 - **The original goes out over its translation** (the owner, 2026-12-27: as the glance does; `packages/reader` stack.ts
   `leave`). A page that a reader saw in the original first, on the right or in the one pane a phone shows, changes to its
   translation by a fade; until then it changed in one frame. The translation is not held up by it: it is put in its slot whole in

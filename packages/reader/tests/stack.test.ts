@@ -664,6 +664,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   let content: (n: number) => PageContent
   let left: Map<number, HTMLCanvasElement>
   let frames: (() => void)[]
+  let clock: ReturnType<typeof handClock>
   /** the owner: the pages it has a cover for, each asking of it, each cover it made */
   let has: Set<number>
   let asked: [n: number, drawn: boolean][]
@@ -680,6 +681,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     cancel(): void
   }
   let fades: Fade[]
+  /** the left's page boxes, their loading marks mirrored; null: none */
+  let leftBox: HTMLElement | null
   const leftOf = (): PageContent => ({ kind: 'left', key: 'left', fallback: view('original') as never })
   const coverOf = (n: number) => stack.page(n)?.querySelector<HTMLElement>(':scope > [data-cover]') ?? null
   const drawAll = async () => {
@@ -731,10 +734,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     } as never
     const scroller = document.createElement('div')
     document.body.append(scroller)
-    const clock = handClock()
+    clock = handClock()
     frames = []
     clock.frame = (f) => frames.push(f as () => void)
     left = new Map()
+    leftBox = null
     stack = createStack({
       scroller,
       kit,
@@ -743,7 +747,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       name: (n) => `page ${n}`,
       links: null,
       keepPixels: 0,
-      left: { canvas: (n) => left.get(n) ?? null, box: () => null, drawing: () => null, holds: () => true },
+      left: { canvas: (n) => left.get(n) ?? null, box: () => leftBox, drawing: () => null, holds: () => true },
     })
     content = leftOf
     stack.contentOf = (n) => content(n)
@@ -1523,6 +1527,86 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       stack.dispose()
       fades[0]?.end()
       expect([px?.isConnected, size(px)]).toEqual([false, [0, 0]])
+    })
+  })
+
+  describe('the original on the right and a translation on its way (docs/PDF-READER.md §11.8)', () => {
+    const copies = () => stack.page(1)?.querySelectorAll('canvas.axt-slot-copy').length
+    const soon = (): PageContent => ({ ...leftOf(), soon: true }) as PageContent
+    /** page 1 near again, the left not at its drawing yet */
+    const jump = () => {
+      content = leftOf
+      near()
+      left.clear()
+      near(1)
+    }
+    beforeEach(() => {
+      stack.coverOf = null
+    })
+
+    it('a page whose translation is on its way, laid or about to be, is not shown in the original first: its slot goes from nothing to the translation', async () => {
+      for (const before of [soon, () => laid('laid:1')]) {
+        jump()
+        content = before
+        stack.refresh(1)
+        leftDraws(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 0])
+        content = () => laid('laid:1')
+        stack.refresh(1)
+        await drawAll()
+        clock.tick(1000)
+        expect([stack.showing(1), copies(), stack.probe().copies]).toEqual(['laid:1', 0, 0])
+      }
+    })
+
+    it('the original comes where the translation does not: a quarter of a second after the left has drawn it, whether the page is still to be laid or its drawing hangs', async () => {
+      for (const never of [soon, () => laid('laid:1')]) {
+        jump()
+        content = never
+        stack.refresh(1)
+        leftDraws(1)
+        clock.tick(249)
+        expect(copies()).toBe(0)
+        clock.tick(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 1])
+      }
+    })
+
+    it("the left's loading mark stands on the right until the left has drawn, not for the wait after it", async () => {
+      leftBox = document.createElement('div')
+      leftBox.className = 'page loadingIcon loading'
+      jump()
+      await Promise.resolve()
+      const marked = () => stack.page(1)?.classList.contains('loading')
+      expect(marked()).toBe(true)
+      content = soon
+      leftDraws(1)
+      expect([marked(), copies()]).toEqual([false, 0])
+    })
+
+    it('the original comes at once where no translation is on its way, and where the page turns out to have none', () => {
+      leftDraws(1)
+      expect(copies()).toBe(1)
+      // (told before the left has drawn it, and after)
+      jump()
+      content = () => view('original')
+      stack.refresh(1)
+      leftDraws(1)
+      expect([stack.showing(1), copies()]).toEqual(['left', 1])
+      jump()
+      content = soon
+      leftDraws(1)
+      expect(copies()).toBe(0)
+      content = () => view('original')
+      stack.refresh(1)
+      expect([stack.showing(1), copies()]).toEqual(['left', 1])
+    })
+
+    it('an original in view already is taken again at once as the left draws it at another scale, its translation on its way or not', () => {
+      leftDraws(1)
+      content = soon
+      leftDraws(1)
+      expect([copies(), stack.probe().copies]).toEqual([1, 2])
     })
   })
 

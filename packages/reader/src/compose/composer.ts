@@ -359,6 +359,7 @@ export function createComposer(o: ComposerOptions): Composer {
     disposed = false
   /** the parts read (a promise each, by page), the Page of each page laid this generation, the committed ones */
   const parts = new Map<number, Promise<Part | null>>()
+  const inHand = new Set<number>()
   const pages = new Map<number, Page>()
   const commits = new Map<number, Commit>()
   const members = new Map<number, Placed>()
@@ -525,7 +526,9 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    return originalOf(n, settledOriginal(n))
+    // (`soon`: a page of the paper laid before, this one's part and the rows in hand)
+    const left = originalOf(n, settledOriginal(n))
+    return left?.kind === 'left' && firstTold && rows?.done && inHand.has(n) ? { ...left, soon: true } : left
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -668,6 +671,7 @@ export function createComposer(o: ComposerOptions): Composer {
         // (and its frames' members, the units TeX set turned (Part.frames): the toggles hold them as any member of their kind,
         // and the registry holds each on the page, its geometry turned onto it (onPage), as the text layer matches a run to its
         // member, the marks stand over it and a pane's sync finds it, in the page's coordinates)
+        if (part && layer === l) inHand.add(n)
         if (part && layer === l)
           for (const m of membersOnPage(part))
             if (!members.has(m.ord)) {
@@ -1281,6 +1285,7 @@ export function createComposer(o: ComposerOptions): Composer {
       // (the same layer whatever object carries it: its parts are read once)
       if (layer?.part !== next?.part) {
         parts.clear()
+        inHand.clear()
         members.clear()
         toggleOf.clear()
       }

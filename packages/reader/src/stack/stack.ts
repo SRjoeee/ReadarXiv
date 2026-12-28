@@ -72,6 +72,9 @@ const LEFT_WAIT_MS = 1500
 const WARM_PAGES = 4
 /** a cover's fade over what took its place */
 const COVER_OUT_MS = 240
+/** how long the left's copy waits for a translation on its way, ms: with a paper's files cached, nine translations in ten stood
+ *  209 ms after a jump, 281 on the page under the one jumped to (measured 2026-12-28, PDF-READER §11.8) */
+const SOON_MS = 250
 /** the mark of a slot whose drawing is kept off the view: the reader's sheet holds the drawing out of the layout tree */
 const KEPT = 'data-axt-kept'
 /** the most device pixels of laid pages' drawings kept off the view on any device
@@ -174,6 +177,8 @@ interface LeftContent {
   kind: 'left'
   key: string
   fallback: ViewContent
+  /** its translation waits for its turn alone: the copy waits for it, SOON_MS at most */
+  soon?: boolean
 }
 /** a page of text in grey, while there is no original to draw */
 interface SkeletonContent {
@@ -1000,6 +1005,8 @@ export function createStack(o: StackOptions): Stack {
     if (!s.next) s.next = drawingOf(s, c)
     const d = s.next
     if (!d) return
+    // (it stays the original's: the copy waits for no translation)
+    if (isView(c) && c.own && s.shown?.content.kind === 'left' && !s.shown.copy) copyLeft(s, s.shown)
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
     if (!d.view) drawnNow(s, d)
     else ask(s, d)
@@ -1643,11 +1650,19 @@ export function createStack(o: StackOptions): Stack {
       // task; the left's loading mark kept as it stands until then)
       d.mirror?.disconnect()
       d.mirror = null
-      clock.frame(() => {
+      const copy = () => {
         if (s.shown !== d || disposed) return
         if (copyLeft(s, d)) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
         else for (const c of LOADING) s.div.classList.remove(c)
         if (GLANCE) cover(s)
+      }
+      clock.frame(() => {
+        const c = contentOf(n)
+        const soon = c && (c.kind === 'left' ? c.soon : isView(c) && !c.own)
+        if (!soon || d.copy) return copy()
+        // (the left has drawn: its loading mark does not stand on the right for the wait)
+        markOf(s)
+        clock.later(copy, SOON_MS)
       })
     },
     ahead(n, signal) {

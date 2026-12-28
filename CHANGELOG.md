@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Changed: in the PDF reader, with the original and the translation side by side, jumping to a page of a translated paper goes to the translated page directly in most cases. The original had flashed on the translation's side for about a tenth of a second first. Where the translation takes longer, the original still shows meanwhile.
 - Changed: in the PDF reader, a page you saw in the original first gives way to its translation by a short fade instead of changing all at once. The translation is there just as soon: it can be selected and its links work from the first moment.
 - Fixed: in the PDF reader, a reference such as “Section 5.1” no longer comes back from Google's free translation with its number out of place.
 - Fixed: a translation no longer shows a tag such as “<sup>” or “</sub>” that Google's free translation wrote into it beside a citation, a formula or a name; the words stay as they were. Any other name a paper sets in angle brackets, such as “<mask>”, stays.
