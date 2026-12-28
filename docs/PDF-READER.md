@@ -1561,14 +1561,31 @@ paragraph's lines may stand is read off the page, where a full line follows a fu
 prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
 before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
 
-**A table is read from its rules** (2026-12-29; `read.ts` `tablesOf`). What two level rules of one width at one place have between
+**A table is read from its rules** (2026-12-29; `table.ts` `cellsIn`). What two level rules of one width at one place have between
 them is a table's rows, where two texts stand side by side, none goes across, and no more than a quarter are full lines of the page's
 text (the rules at a page's head and foot have two columns of it between them). In a table a line ends at a gap of 0.6 of a size,
 where a paragraph's bound is 1.4: a row was one line, asked as one sentence, its numbers drawn out of their columns. A cell is no
 heading, no reference and no name, and has no least length: what is asked is told by R1 (§18.72), the final page's own test of
-whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Its room is to
-the next cell of its row, or to the table's end: by the word's own width alone a longer translation was set as small as its marks. Known: columns
-that stand closer than 0.6 are one line still; a table without rules, or with one, is read as before.
+whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
+that stand closer than 0.6 with no line between them are one text still; a table without rules, or with one, is read as before.
+
+Its rows and its columns are worked out once a table, and each cell takes its place from them (`celled`). Each cell had guessed its
+own edges: two rows' names were asked as one and drawn on the first row, the second's numbers left with no name; a longer
+translation went on over the table's upright line.
+
+- **A row ends where the table says so.** Two lines drawn one after the other in one column are one cell's, unless a rule of any
+  length parts them, only the second has others beside it (the first is a group's name), both have a number of one column beside
+  them, or the first had room in its column for the second's first word. By the final pages of 47 papers, 2,243 pairs of such lines: a
+  rule tells 68 (21 two rows, most of the others a listing's lines), a group's name 120 (79), the room 113 (53), and of the 1,917
+  that none tells 1,650 are one cell's. The numbers tell 25, one of them two rows: a cell cut in two is a fragment translated, two
+  rows joined a number with no name, so they part all the same.
+- **A cell stands as the most lines of its column do with it**, by their left edges, their middles or their right ones. A text over
+  two columns stands in their middle.
+- **Its room goes on over an empty place beside it, to what stands in its rows**: the next text, an upright line, a text the page
+  turns or sets from above to below (`glyphs.ts` `walls`; no such text is asked, and all of it is in the way). A cell whose
+  column no other line tells has its own width and no more.
+- **It costs what the table has of cells, and nothing with no table**: a page of 4,000 short words between 201 rules is read in 35 ms
+  where the reading before tables took 15, and each cell's search of the whole page took 350.
 
 **The page's rhythm is its body text's** (`partOf`). How far apart a page's lines are laid is told by its body units (§18.11), and
 the final page knows them by their kinds. A block that may be a table's, a figure's, a page's head or an entry (`Block.of`) is told to

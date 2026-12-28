@@ -198,30 +198,29 @@ export async function bareOf(
   }
 }
 
-/** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
-const level = ([fn, , box]: Path, ops: typeof OPS) => {
-  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box ?? []
-  return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
-}
+/** whether a box is a line's: a level one's (a fraction's, a root's, a bar over a letter), or an upright one's (a table's) */
+const level = ([x0, y0, x1, y1]: Box) => y1 - y0 < 0.1 * (x1 - x0)
+const erect = ([x0, y0, x1, y1]: Box) => x1 - x0 < 0.1 * (y1 - y0)
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
- *  2: filled, an outline, or both, a face made bold by its own outline; not wholly transparent), and in the box of the form it is
- *  of (`within`): one set aside to clip by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none,
- *  and stays in the page as it is. A turned, a
- *  mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
+ *  steps in the list; `texts`, the steps the glyphs are of; `walls`, its upright lines, and the ink of the text it sets turned,
+ *  mirrored or vertical. A glyph is one the page paints for a reader to see (modes 0 to 2: filled, an outline, or both, a face
+ *  made bold by its own outline; not wholly transparent), and in the box of the form it is of (`within`): one set aside to clip
+ *  by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none, and stays in the page as it is. A
+ *  turned, a mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
  *  always all a step shows, so that none is wiped from the page with another. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet) */
 export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
-): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
+): { glyphs: Glyph[]; bars: Map<number, Box>; walls: Box[]; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
   const bars = new Map<number, Box>()
+  const walls: Box[] = []
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
@@ -261,7 +260,11 @@ export function glyphsOf(
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
   const bar = (box: Box, i: number) => {
-    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
+    if (s.at[1] || s.at[2] || shown.includes(false)) return
+    const set = boxOf(s.at, box)
+    if (erect(set)) walls.push(set)
+    // (dvips's upright rule may be a formula's bracket: among the bars too)
+    if (!erect(box)) bars.set(i, set)
   }
   const on: Record<number, Step> = {
     [ops.save]: save,
@@ -327,13 +330,16 @@ export function glyphsOf(
       for (const g of glyphs) {
         if (typeof g === 'number') go((-g / 1000) * s.size)
         else {
-          const ink = upright && painted ? inkOf(s.of, g, ops) : null
+          const ink = painted ? inkOf(s.of, g, ops) : null
           const from = here()
-          const box = ink && boxOf(from, ink)
+          // (one of a vertical text hangs from the pen by its middle)
+          const [, half = g.width / 2, up = 880] = g.vmetric ?? []
+          const box = ink && boxOf(vertical ? by(from, [1, 0, 0, 1, -half * em, -up * em]) : from, ink)
           const [left, bottom, right, top] = s.shown
           const inked = !!box && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
           go(((vertical ? (g.vmetric?.[0] ?? 0) : g.width) * em + (isType3Font ? off : 0)) * s.size)
-          if (inked) {
+          if (inked && !upright) walls.push(box)
+          else if (inked) {
             texts.add(i)
             out.push({
               s: told(g.unicode),
@@ -348,7 +354,7 @@ export function glyphsOf(
               math: outline || s.face.math,
             })
           }
-          apart = !inked
+          apart = !inked || !upright
           go((s.char + (g.isSpace ? s.word : 0)) * (isType3Font ? turn : 1))
         }
       }
@@ -367,7 +373,11 @@ export function glyphsOf(
       const [tag, layer] = argsArray[i] as [string, unknown]
       shown.push(tag !== 'OC' || layers.isVisible(layer))
     }
-    if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as Path, ops))) continue
+    if (!on[op]) continue
+    if (op === ops.constructPath) {
+      const [fn, , box] = argsArray[i] as Path
+      if (fn === ops.endPath || !box || !(level(box) || erect(box))) continue
+    }
     if (op === ops.restore && saved) {
       held = saves[--saved] ?? 0
       continue
@@ -383,5 +393,5 @@ export function glyphsOf(
     }
     held = saved = 0
   }
-  return faces ? { glyphs: out, bars, texts } : 'face'
+  return faces ? { glyphs: out, bars, walls, texts } : 'face'
 }

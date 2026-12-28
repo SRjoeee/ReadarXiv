@@ -10,7 +10,8 @@ import { kindShown } from '../src/compose/classes.ts'
 import type { Box } from '../src/glance/glyphs.ts'
 import { blocksOfPage, legible, partOf } from '../src/glance/read.ts'
 
-/** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black) */
+/** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black; `turned`: whether
+ *  the page turns it to be read from below) */
 type Item = [
   s: string,
   x: number,
@@ -21,6 +22,7 @@ type Item = [
   letters?: number[],
   slant?: number,
   fill?: string,
+  turned?: boolean,
 ]
 type Glyph = {
   originalCharCode: number
@@ -66,11 +68,11 @@ const page = (items: Item[], n: number, bars: Box[] = []) => {
     argsArray.push(args)
   }
   for (const item of items) {
-    const [s, x, base, size, face = 'CMR10', , letters, slant = 0, fill = '#000000'] = item
+    const [s, x, base, size, face = 'CMR10', , letters, slant = 0, fill = '#000000', turned] = item
     op(OPS.setFillRGBColor, fill)
     op(OPS.beginText)
     op(OPS.setFont, face, size)
-    op(OPS.setTextMatrix, [1, 0, slant, 1, x, base])
+    op(OPS.setTextMatrix, turned ? [0, 1, -1, 0, x, base] : [1, 0, slant, 1, x, base])
     const width = (k: number) => ((letters?.[k] ?? wide(item) / s.length) / size) * 1000
     op(
       OPS.showText,
@@ -1295,6 +1297,98 @@ describe('a table between its rules', () => {
       [[116, 372]],
       [[80, 110]],
     ])
+  })
+
+  /** where each cell may be set, by its words, and how it stands there */
+  const rooms = async (items: Item[], ...bars: Box[]) => {
+    const { blocks, members } = await read([...above, ...items], 2, bars)
+    return Object.fromEntries(
+      blocks
+        .slice(1)
+        .map((b, i) => [
+          b.lines.map(lineText).join('/'),
+          [...(members[i + 1]?.lines[0]?.slice(7, 9) ?? []), members[i + 1]?.align],
+        ]),
+    )
+  }
+
+  it('gives no cell a line that a rule parts from it, a row’s own numbers do, or its column’s blank: each row has its name', async () => {
+    const [names, numbers]: [Item[], Item[]] = [
+      [
+        ['Profit', 80, 540, 10],
+        ['Losses', 80, 526, 10],
+      ],
+      [
+        ['100', 200, 540, 10],
+        ['800', 200, 526, 10],
+      ],
+    ]
+    const two = [
+      ['Profit', ['cell']],
+      ['Losses', ['cell']],
+    ]
+    // (drawn a column after another)
+    expect(await cells([...names, ...numbers], rule(552), rule(536), rule(520))).toEqual(two)
+    expect(await cells([...names, ...numbers], rule(552), rule(520))).toEqual(two)
+    expect(await cells([...names, ...numbers], rule(552), rule(536, 76, 140), rule(520))).toEqual(two)
+    // (a group's name, alone in its row; and a row with room for the next one's first word)
+    expect(await cells([...names, ...numbers.slice(1)], rule(552), rule(520))).toEqual(two)
+    const words: Item[] = [
+      ['small', 200, 540, 10],
+      ['large', 200, 526, 10],
+      ['the one we take for all', 80, 512, 10],
+    ]
+    expect((await cells([...names, ...words], rule(552), rule(506))).slice(0, 2)).toEqual(two)
+  })
+
+  it('gives a cell no room over a line of the table’s, nor over a text that is turned', async () => {
+    const head: Item[] = [
+      ['Std', 80, 540, 10],
+      ['Mean', 250, 540, 10],
+      ['one', 80, 526, 10],
+    ]
+    const wall: Box = [150, 520, 150.4, 552]
+    expect((await rooms(head, rule(552), rule(520))).Std).toEqual([80, 244, 'l'])
+    expect((await rooms(head, rule(552), rule(520), wall)).Std).toEqual([80, 147, 'l'])
+    const turned: Item = ['Up', 150, 536, 10, 'CMR10', undefined, undefined, 0, '#000000', true]
+    const beside = (await rooms([...head, turned], rule(552), rule(520))).Std as number[]
+    expect(beside[1]).toBeGreaterThan(130)
+    expect(beside[1]).toBeLessThan(147)
+  })
+
+  it('sets a cell as the most lines of its column stand: by their left edges, their middles or their right ones; one with no line to tell it by has its own place alone', async () => {
+    const column = (at: (width: number) => number): Item[] =>
+      ['Accuracy', 'Recall now', 'Mean', 'Error'].flatMap((s, i): Item[] => [
+        ['Row', 80, 540 - 14 * i, 10],
+        [s, at(s.length * 5), 540 - 14 * i, 10],
+      ])
+    const bars = [rule(552), rule(490)]
+    expect(
+      (
+        await rooms(
+          column(() => 200),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([200, 372, 'l'])
+    expect(
+      (
+        await rooms(
+          column((w) => 240 - w / 2),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([101, 372, 'c'])
+    expect(
+      (
+        await rooms(
+          column((w) => 260 - w),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([101, 260, 'r'])
+    const over: Item[] = [...column(() => 200), ['Error of both of them at once', 90, 554, 10]]
+    expect((await rooms(over, rule(566), rule(490)))['Error of both of them at once']).toEqual([90, 235, 'c'])
   })
 
   it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {

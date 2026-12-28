@@ -7,12 +7,13 @@ import { type Part, type Placed, type Unit, unitId } from '@readarxiv/format'
 import { NAME_ENGLISH, type NameKey, readFontName, tokenKind } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf } from './glyphs.ts'
+import { type Cell, cellsIn, heightsOf, round } from './table.ts'
 
 /** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
  *  blank's none). A script, set smaller than its line, is of mathematics too */
-type Run = Glyph & { at: Glyph[] }
-/** a line; `cell`: the table it stands in, where it is a cell's (tablesOf) */
-export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box; cell?: Box }
+export type Run = Glyph & { at: Glyph[] }
+/** a line; `cell`: the cell of a table it is of, where it is one's (table.ts) */
+export type L = { runs: Run[]; x0: number; x1: number; base: number; size: number; ink: Box; cell?: Cell }
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
@@ -21,15 +22,6 @@ type El = [string, { kind: 'other'; ink: Ink[]; copy?: string }]
  *  the runs its formulas are of */
 export type Block = { lines: L[]; els: El[]; math: Run[]; of: string[] } & ({ unit: Unit } | { name: NameKey })
 
-/** the one box round these */
-const round = (all: readonly Box[]) =>
-  all.reduce<Box>(
-    (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
-    [Infinity, Infinity, -Infinity, -Infinity],
-  )
-/** whether the middle of a box is in another */
-const inside = (b: Box, c: Box) =>
-  b[0] + b[2] > 2 * c[0] && b[0] + b[2] < 2 * c[2] && b[1] + b[3] > 2 * c[1] && b[1] + b[3] < 2 * c[3]
 /** how far apart two boxes stand, across and up; under 0, how far one is in the other */
 export const between = (b: Box, c: Box) =>
   [Math.max(c[0] - b[2], b[0] - c[2]), Math.max(c[1] - b[3], b[1] - c[3])] as const
@@ -119,41 +111,14 @@ function lineOf(all: Run[]): L {
   const [x0, x1] = [Math.min(...all.map((r) => r.x0)), Math.max(...all.map((r) => r.x1))]
   return { runs, x0, x1, base, size, ink: round(all.map((r) => r.ink)) }
 }
-/** the blank between the runs of one text, at most, in their size: a word's space stretched to a line's end stays under it, and a
- *  table's columns stand further apart (of 3,063 lines of cells 5 have a wider one of their own, and it parts 282 of the 331
- *  pairs a paragraph's bound joined) */
-const COLUMN = 0.6
-/** the pieces of a line a table's column could be between */
-const pieces = (rs: Run[]) =>
-  cut(rs, (b, r) => r.x0 - Math.max(...b.map((c) => c.x1)) <= COLUMN * Math.max(r.size, ...b.map((c) => c.size)))
-/** the parts of a page that are a table's rows: from a level rule down to the next as wide, at the same place, where two texts stand
- *  side by side, none goes across, and three in four are no full line of the page's text, of the width the most of it has (the
- *  rules at a page's head and foot have all of it between them, in two columns) */
-function tablesOf(lines: Run[][], bars: Box[]): Box[] {
-  const texts = lines.flatMap(pieces).map((rs) => ({ rs, box: round(rs.map((r) => r.ink)) }))
-  const wide = new Map(texts.flatMap(({ rs, box }) => rs.map((r) => [r, Math.round((box[2] - box[0]) / 4)] as const)))
-  const full = most([...wide.keys()], (r) => wide.get(r)) ?? 0
-  const rules = bars.filter((b) => b[2] - b[0] > 40).sort((a, b) => b[1] - a[1])
-  return rules.flatMap((top, i) => {
-    const as = (b: Box) => Math.abs(b[0] - top[0]) < 3 && Math.abs(b[2] - top[2]) < 3 && top[1] - b[3] > 3
-    const low = rules.slice(i + 1).find(as)
-    if (!low) return []
-    const box: Box = [top[0], low[3], top[2], top[1]]
-    const held = texts.flatMap((t) => (inside(t.box, box) ? [t.box] : []))
-    const beside = held.some((t) => held.some((u) => u[0] > t[2] && u[1] < t[3] && u[3] > t[1]))
-    const across = held.some((t) => t[2] - t[0] > 0.9 * (box[2] - box[0]))
-    const lines = held.filter((t) => Math.abs((t[2] - t[0]) / 4 - full) < 0.03 * full)
-    return beside && !across && 4 * lines.length <= held.length ? [box] : []
-  })
-}
 /** the page's lines, in the order it was drawn in (TeX's own: a column after the one before it, a script beside its base),
  *  upright text alone. A run goes on with the line before it while its baseline is in the ink of one of that line's runs, or
  *  one of theirs in its ink (a large bracket, a sum or a root is set from its top), a twentieth of a size aside, a tenth where
  *  one of the two is mathematics, a function's name too (a minus is thin: the index of U′₋ hangs clear of its letter by a
  *  twentieth and more; the numbers of a figure's axis stand as close, and are lines of their own), and it stands no further
  *  right than a word's gap; nothing is sorted, so what the page keeps apart stays apart. In a table a line is a cell's: it ends at
- *  a column's gap */
-function linesOf(glyphs: Glyph[], bars: Box[]): L[] {
+ *  a column's gap (cellsIn) */
+function linesOf(glyphs: Glyph[], bars: Box[], walls: Box[]): L[] {
   const stands = (p: Run, q: Run) => {
     const by = ([p, q].some((r) => r.math || NAME.test(r.s)) ? 0.1 : 0.05) * q.size
     return p.base > Math.min(q.base, q.ink[1]) - by && p.base < Math.max(q.base, q.ink[3]) + by
@@ -180,24 +145,14 @@ function linesOf(glyphs: Glyph[], bars: Box[]): L[] {
     const level = b.some((c) => stands(c, r) || stands(r, c))
     return level && !under && right <= Math.max(1.4 * top, 9) && right >= -8 * r.size
   })
-  const tables = tablesOf(lines, bars)
-  // (a line printed again where it stands, a figure drawn twice for its weight: read once)
-  const seen = new Set<string>()
-  const parted = lines.flatMap((rs) => {
-    const cell = tables.find((t) => inside(round(rs.map((r) => r.ink)), t))
-    return cell ? pieces(rs).map((p) => ({ ...lineOf(p), cell })) : [lineOf(rs)]
-  })
-  return parted.filter((l) => {
-    const at = `${l.x0.toFixed(1)} ${l.base.toFixed(1)} ${textOf([l])}`
-    return !seen.has(at) && seen.add(at)
-  })
+  return cellsIn(lines, bars, walls, lineOf)
 }
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
 /** whether a line stands under the one before it, of its size */
 const below = (last: L, l: L) =>
-  !last.cell === !l.cell &&
+  last.cell === l.cell &&
   Math.abs(last.size - l.size) < 0.13 * l.size &&
   Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
 /** how far apart the lines of one paragraph may be on this page, in their size: 1.55, or a little over the page's own pitch (a
@@ -530,10 +485,12 @@ export function blocksOfPage(
   const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
-  const lines = linesOf(drawn.glyphs, [...drawn.bars.values()])
+  const lines = linesOf(drawn.glyphs, [...drawn.bars.values()], drawn.walls)
   const blocks = blocksOf(lines)
   const c = contextOf(blocks, n)
-  const bases = lines.map((l) => l.base)
+  const [top, foot] = [Math.max(...lines.map((l) => l.base)), Math.min(...lines.map((l) => l.base))]
+  const near = heightsOf(lines)
+  const tall = Math.max(...lines.map((l) => l.size))
   const out: Block[] = []
   for (const b of blocks) {
     const text = textOf(b)
@@ -604,7 +561,7 @@ export function blocksOfPage(
       !boxed ||
       letters(words) < few ||
       (cell && !saysWord(words)) ||
-      b.some((l) => lines.some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
+      b.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (white.length > 0 && (white.length < all.filter(inked).length || els.length > 0))
@@ -615,10 +572,9 @@ export function blocksOfPage(
     const { base: at, size } = b[0] as L
     const small = size < 0.93 * c.body
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
-    const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
+    const end = b.length === 1 && (at > top - 1 || at < foot + 1)
     const of = cell ? ['cell'] : end ? ['inkheads'] : []
-    if (!cell && n === 1 && small && !heading && at < 0.35 * Math.max(...bases) && !CAPTION.test(text.trim()))
-      of.push('author')
+    if (!cell && n === 1 && small && !heading && at < 0.35 * top && !CAPTION.test(text.trim())) of.push('author')
     if (!cell && b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
@@ -678,12 +634,9 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       'name' in b
         ? all.filter((l) => l.base < head.base && head.base - l.base < 4 * size && l.x0 < m1 && l.x1 > m0)
         : []
-    // (a cell's is to the next one of its row, a column's gap before it, or to the table's end)
-    const box = round(lines.map((l) => l.ink))
-    const next = all.filter((l) => head.cell && l.x0 > m1 && l.ink[1] < box[3] && l.ink[3] > box[1])
-    const end = head.cell ? Math.min(head.cell[2], ...next.map((l) => l.x0 - COLUMN * size)) : m1
-    const c0 = Math.min(m0, ...under.map((l) => l.x0)),
-      c1 = Math.max(m1, end, ...under.map((l) => l.x1))
+    const { cell } = head
+    const c0 = Math.min(cell?.x0 ?? m0, ...under.map((l) => l.x0)),
+      c1 = Math.max(cell?.x1 ?? m1, ...under.map((l) => l.x1))
     const plain = textOf(lines).trim()
     return [
       {
@@ -700,13 +653,14 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
               kind: b.of.length && b.unit.kind === 'para' ? 'inkorphan' : b.unit.kind,
               text: b.unit.id,
               align:
-                lines.length === 1
+                cell?.align ??
+                (lines.length === 1
                   ? b.unit.kind === 'heading' && centred
                     ? ('c' as const)
                     : ('l' as const)
                   : centred
                     ? ('c' as const)
-                    : ('j' as const),
+                    : ('j' as const)),
             }),
         lead,
         style,
