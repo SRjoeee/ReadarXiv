@@ -1761,8 +1761,8 @@ export function createStack(o: StackOptions): Stack {
       const next = pending
       for (const s of slots) {
         if (!s.shown?.over || !(s.kept || keptForFocus.has(s)) || !drop(s.shown.key, s.n)) continue
-        // (held in place for the focus: the page itself has it from now, a link of the drawing's too)
-        if (!s.kept) focusSlot(s)
+        // (held in place for the focus: the page itself has it from now, a link of the drawing's too; not one that has just left)
+        if (!s.kept && holdsFocus(s)) focusSlot(s)
         unkeep(s, true)
       }
       // (a focus on its way to another page goes there all the same)

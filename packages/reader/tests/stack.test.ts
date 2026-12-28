@@ -2043,6 +2043,20 @@ describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md 
     },
   )
 
+  it('a focus that has just left it for another place stays there, its drawing let go all the same', async () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    focusOn('link')
+    see(1, false)
+    // (the page held still: that the focus has moved is read a task later)
+    field.focus()
+    stack.dropKept()
+    expect([document.activeElement, drawings()]).toEqual([field, 0])
+    clock.tick(0)
+    expect([document.activeElement, ...told()]).toEqual([field, null, 'true', false])
+    field.remove()
+  })
+
   it('the focus on its way to another page goes there once that page is drawn, and the page left is hidden again', async () => {
     focusOn('link')
     see(1, false)
