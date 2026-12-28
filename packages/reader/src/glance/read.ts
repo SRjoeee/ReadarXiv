@@ -221,8 +221,8 @@ const STOP = new Set(
 // ---- a formula, whole. A page tells a formula by its faces, and a formula's digits, brackets, signs and upright names are
 // often set in the text's own: what is left of it among the words is translated with them, and the rest moves away from it (a
 // reader sees M for M̄, "Tr" in one sentence and its index in another). So a formula takes all that stands at it but a word
-// of prose and a stop; and where it is open still, what it is open to, words too: they move with it as the page set them, a word
-// or two in the original's language, where the paragraph would be all of it
+// of prose and a stop; and where a bracket of it is open still, all to the other of its pair, words too: they move with it as the
+// page set them. A sign it ends with takes no word: nothing says where the words it stands before end (x = one half)
 /** a function's name; a word of prose, any other; a sign, which stands between two parts of a formula; a letter or a sign no
  *  text face sets, a formula's wherever it is (<, =, >, ≤ and ≥ by the codes a symbol font of an office's has for them too) */
 const NAME = /^(ln|[Tt]r|Re|Im|Pr|log|exp|max|min|sup|inf|lim|sin|cos|tanh?|det|dim|ker|deg|arg|diag|mod|Var|Cov)$/
@@ -292,13 +292,6 @@ function formulaAt(runs: Run[], row: number[], size: number, i: number): [from: 
     const [left, right] = by < 0 ? [r, e] : [e, r]
     return near || listed || (MARK.test(e.s) && !small(e)) || (gap(j, at) < 0.25 && small(right) && !small(left))
   }
-  /** the run a formula is open to at its end: what its last sign stands before, one between two parts, with TeX's blank of a sum
-   *  or a relation on its inner side too (4 or 5 eighteenths of a size, 3 beside a large operator, none beside a factor's or a
-   *  number's sign: 10×, −1). One it begins with stands after a word, mostly (a distance < 9) */
-  const goesOn = () => {
-    const [e, j] = [runs[to] as Run, next(to, 1)]
-    return MARK.test(e.s) && !small(e) && from !== to && runs[j] && gap(to, next(to, -1)) > 0.2 ? j : undefined
-  }
   for (;;) {
     const src = join(runs.slice(from, to + 1)).trim()
     let far = to + 1
@@ -307,7 +300,7 @@ function formulaAt(runs: Run[], row: number[], size: number, i: number): [from: 
     else if (own(1, src)) to = next(to, 1)
     else if (own(-1, src)) from = next(from, -1)
     else {
-      const [after, before] = [pairOf(1, to, src) ?? goesOn(), pairOf(-1, from, src)]
+      const [after, before] = [pairOf(1, to, src), pairOf(-1, from, src)]
       if (after === undefined && before === undefined) return [from, to]
       ;[from, to] = [before ?? from, after ?? to]
     }
@@ -516,7 +509,7 @@ export function blocksOfPage(
     const els: El[] = []
     const math: Run[] = []
     let s = ''
-    let boxed = true
+    let whole = true
     // (a formula is of the block, over a line's end too: one element, its ink a box a line)
     const row = b.flatMap((l, li) => l.runs.map(() => li))
     const formulas = new Map<number, number>()
@@ -546,7 +539,8 @@ export function blocksOfPage(
       })
       const src = parts.map((p) => p.src).join(' ')
       const ink = parts.flatMap((p) => (p.ink ? [p.ink] : []))
-      boxed &&= ink.length === parts.length
+      // (a formula whose bracket is shut in another block is half a formula)
+      whole &&= ink.length === parts.length && !lone(src)
       // (its bars go with it)
       for (const [k, b] of drawn.bars)
         if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
@@ -558,7 +552,7 @@ export function blocksOfPage(
     const words = content.map((c) => (c.t === 'text' ? c.s : '')).join('') + s
     const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
     if (
-      !boxed ||
+      !whole ||
       letters(words) < few ||
       (cell && !saysWord(words)) ||
       b.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||

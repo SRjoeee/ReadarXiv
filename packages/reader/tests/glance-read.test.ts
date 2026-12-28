@@ -476,7 +476,7 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case ', ['x', MATH], ' = 3 of what was given.'))).toEqual(['x = 3'])
     })
 
-    it('is one where the page breaks it at a line’s end, its ink a box a line; it goes on to what the next line begins with, a word too, and never into the next paragraph', async () => {
+    it('is one where the page breaks it at a line’s end, its ink a box a line; it goes on to what the next line begins with, but no word, and never into the next paragraph', async () => {
       /** a line under the first, its formula first or none, as wide as the paragraph */
       const next = (base: number, src: string, text: string): Item[] => [
         ...(src ? [[src, 72, base, 10, MATH] as Item] : []),
@@ -494,8 +494,7 @@ describe('a block’s unit', () => {
       expect(formulas(broken)).toEqual(['x = y+z'])
       expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600, 588]])
       const word = await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576))
-      expect(formulas(word)).toEqual(['x = one'])
-      expect(word?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600, 588]])
+      expect(formulas(word)).toEqual(['x ='])
       // (a paragraph that ends with a sign, the next set in from its edge and begun with a formula)
       const [y, more] = next(588, 'y+z', ' and write no more of it, since it is not ours.') as [Item, Item]
       y[1] += 15
@@ -521,9 +520,9 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the mark ', ['+', MATH], ' as it is given to us.'))).toEqual(['+'])
     })
 
-    it('takes the word its last sign stands before, and leaves the one before its first to the sentence', async () => {
+    it('leaves the word its last sign stands before to the sentence, and the one before its first', async () => {
       expect(formulas(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.'))).toEqual([
-        'x = one',
+        'x =',
       ])
       expect(formulas(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.'))).toEqual([
         '= y',
@@ -555,6 +554,8 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case (', ['i', MATH], ') and write no more of it here.'))).toEqual([
         'i',
       ])
+      // (half a formula, its bracket shut in another block, is no formula of this one: the block stays the original's)
+      expect(await blockOf('We take the value ', ['x = (', MATH], 'the first of all that is')).toBeUndefined()
       // (a bracket's pair before another formula: one formula, the other within it)
       const pair = blockOf('We take (', ['R', MATH], '–', ['I', MATH], '), 5', ['±', MATH], '2 as it is given to us.')
       expect(formulas(await pair)).toEqual(['(R–I), 5±2'])
@@ -650,7 +651,7 @@ describe('a block’s unit', () => {
     it('holds a sign or a letter of mathematics set in the text’s own face; a keyboard’s sign alone is the text’s', async () => {
       expect(formulas(await blockOf('We take the angle θ as it is given to us.'))).toEqual(['θ'])
       expect(formulas(await blockOf('We take the value 2 ∈ N as it is given to us.'))).toEqual(['2 ∈ N'])
-      expect(formulas(await blockOf('We take the value 2 ∈ the set as it is given to us.'))).toEqual(['2 ∈ the'])
+      expect(formulas(await blockOf('We take the value 2 ∈ the set as it is given to us.'))).toEqual(['2 ∈'])
       expect(formulas(await blockOf('We take the option --size=large as it is given to us.'))).toEqual([])
     })
 

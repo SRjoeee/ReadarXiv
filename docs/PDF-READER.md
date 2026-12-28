@@ -1534,12 +1534,11 @@ two letters or more ends it. One word is the formula's: the one a script stands 
 moves the word and would leave the script behind. A mark raised at a word is a note's or a citation's as a rule, and takes
 none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
-"Suppose" in the mathematical face) is the formula's, a picture in the original's words. Where a formula is open
-still, it takes what it is open to, words too (2026-12-29): all that stands before its bracket's pair, and the one thing after a
-sign it ends with, where that stands between two parts by TeX's own blank (`∈ DRL`, `{keep, prune}`; not `10×`, not `R₊`). They are
-cut from the page with it, a word or two in the original's language, where the whole paragraph had been. A sign it begins with stands
-after a word of the sentence, as a rule (a distance `< 9`), and takes none; a mark raised at a bracket of words is a note's, as at a
-word. A block with a formula cut across a fraction's levels, with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
+"Suppose" in the mathematical face) is the formula's, a picture in the original's words. Where a bracket of a formula
+is open still, it takes all to the other of its pair, words too (2026-12-29; `{keep, prune}`): they are cut from the page with it, a
+word or two in the original's language, where the whole paragraph had been. A formula whose bracket is shut in another block, the next
+column's or the next page's, is half of one, and its block stays the original's. A sign it ends with takes no word: `x = one` of
+"x = one half" left "half" alone to be translated. A mark raised at a bracket of words is a note's, as at a word. A block with a formula cut across a fraction's levels, with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
 a neighbouring line (`lost`), stays the original's. A run is of the line whose ink its baseline is in, a tenth of its size aside
 where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read
 alone it was asked as a heading, 2312.04053, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
