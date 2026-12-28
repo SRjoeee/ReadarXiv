@@ -465,6 +465,7 @@ const styleOf = (r: Run, size: number): Placed['style'] => {
  *  alone in the face it is set in; an item's number or its mark */
 const FLOAT = /^(Fig(?:ure|\.)?|Table)(\s*)([A-Z]?\d[\d.]*?|[IVXL]+)((?:[.:]|\s?\|)(?=\s)|(?=\s+[^\p{Ll}\s]))/iu
 const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|\p{Lu}\.\d[\d.]*)$/u
+const LETTER = /^\p{Lu}(\.\d[\d.]*)?$/u
 const STATEMENT = /^(\p{Lu}\p{L}+)(\s+)([A-Z]?\.?\d[\d.]*?|[IVXL]+|[A-Z])([.:]?)$/u
 /** the label of these runs, which hold nothing else: its name, its number and its stop, each with its ink, or the number or
  *  the mark they are */
@@ -548,7 +549,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       const item = () =>
         lookOf(head.runs[0] as Run) !== lookOf(head.runs[blank + 1] as Run) ||
         head.runs.every((r, i) => inked(r) || i === blank || wide(i) < 0.9 * wide(blank))
-      const number = (heading && HEAD_NUM.test(text)) || (ITEM.test(mark) && item())
+      const number = heading ? HEAD_NUM.test(text) || (LETTER.test(mark) && item()) : ITEM.test(mark) && item()
       let k = number ? blank : 0
       if (float) for (let n = 0; n < float[0].length; k++) n += (head.runs[k] as Run).s.length
       const [at, rest] = k ? cutAt(head, k) : []
@@ -808,7 +809,7 @@ export function blocksOfPage(
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
     const { base: at, size } = b[0] as L
     const small = size < 0.93 * c.body
-    const end = b.length === 1 && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
+    const end = b.length === 1 && !title && (at > Math.max(...bases) - 1 || at < Math.min(...bases) + 1)
     const of = end ? ['inkheads'] : []
     const caption = label?.is.kind === 'float' || CAPTION.test(text.trim())
     if (n === 1 && small && !heading && at < 0.35 * Math.max(...bases) && !caption) of.push('author')
@@ -879,7 +880,8 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
   // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
-  /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance */
+  /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance; a
+   *  cell borrows none of it (`borrows`) */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
   // (by its baseline, or by its top where it is taller than its letters)
   const marks = [
@@ -892,7 +894,12 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     })),
     ...rules.flatMap((ink) => [ink[3], ink[1]].map((y) => ({ of: undefined, ink, base: y, size: 0, at: y }))),
   ]
-  const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
+  const roomOf = (
+    lines: L[],
+    sideOf: (l: L) => [number, number],
+    sep: number,
+    borrows: boolean,
+  ): Partial<Placed['room']> => {
     // (what stands next under a line across its column: a line of text, or a rule or a box's edge under the line's own
     // letters)
     const under = (l: L) => {
@@ -914,7 +921,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       return m ? [[i, l.base - m.at, Math.max(0, l.base - foot)] as [number, number, number]] : []
     })
     const last = ends.find(([i]) => i === lines.length - 1)
-    return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }
+    return { ...(last ? { next: last[1] } : {}), ...(borrows && ends.length ? { runs: ends, sep } : {}) }
   }
   const members = blocks.map((b, ord): Placed => {
     const { lines, els, spans, label } = b
@@ -936,11 +943,15 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       const own = ls.some((l) => !l.held) ? textLines(ls) : ls
       return [Math.min(...own.map((l) => l.x0)), Math.max(...own.map((l) => l.x1))]
     })
-    const [m0, m1] = sides[0] as [number, number]
+    // (a line is centred with the label it begins with)
+    const starts = lines.map((l, i) => (i || !label ? l.x0 : label.line.x0))
+    const [own, m1] = sides[0] as [number, number]
+    const from = Math.min(own, starts[0] as number)
     const centred =
       lines.length <= 3 &&
-      lines.every((l) => Math.abs((l.x0 + l.x1) / 2 - (m0 + m1) / 2) < 3) &&
-      (lines.length === 1 ? Math.abs((m0 + m1) / 2 - middle) < 3 : lines.some((l) => l.x0 - m0 > 5))
+      lines.every((l, i) => Math.abs(((starts[i] as number) + l.x1) / 2 - (from + m1) / 2) < 3) &&
+      (lines.length === 1 ? Math.abs((from + m1) / 2 - middle) < 3 : starts.some((x) => x - from > 5))
+    const m0 = centred ? from : own
     const style = styleOf(b.base, size)
     // (a name's room is its column's: the lines right under it that it stands over, the text it heads)
     const head = lines[0] as L
@@ -991,7 +1002,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       room: {
         below: 0,
         ...(sides.length === 1 ? { side: [c0, c1] } : {}),
-        ...(FLOW.room ? roomOf(lines, sideOf, lead) : {}),
+        ...(FLOW.room ? roomOf(lines, sideOf, lead, !b.of.includes('cell')) : {}),
       },
       read: ['style', 'lead', 'measure', 'align'],
     }
