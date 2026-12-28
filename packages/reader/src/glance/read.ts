@@ -464,7 +464,7 @@ const styleOf = (r: Run, size: number): Placed['style'] => {
 /** a float's name, its number and the stop after it, or a capital with none ("Table 4 shows" is a sentence); a statement's,
  *  alone in the face it is set in; an item's number or its mark */
 const FLOAT = /^(Fig(?:ure|\.)?|Table)(\s*)([A-Z]?\d[\d.]*?|[IVXL]+)((?:[.:]|\s?\|)(?=\s)|(?=\s+[^\p{Ll}\s]))/iu
-const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|\p{Lu}\.\d[\d.]*)$/u
+const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|(\p{Lu}|\d+)\.\d[\d.]*)$/u
 const LETTER = /^\p{Lu}(\.\d[\d.]*)?$/u
 const STATEMENT = /^(\p{Lu}\p{L}+)(\s+)([A-Z]?\.?\d[\d.]*?|[IVXL]+|[A-Z])([.:]?)$/u
 /** the label of these runs, which hold nothing else: its name, its number and its stop, each with its ink, or the number or
