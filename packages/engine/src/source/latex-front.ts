@@ -4192,7 +4192,7 @@ const DEFINES_NEXT =
 function resolveStoredAtCall(macros: Map<string, Macro>, files: readonly { text: string }[]) {
   const DEF =
     /\\(?:[gex]?def\s*\\([A-Za-z@]+)\s*(?:#\d\s*)*|(?:re)?newcommand\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))\s*(?:\[\d\]\s*)?)(?=\{)/g
-  const bodiesOf = bodiesIn(files)
+  let bodiesOf: ReturnType<typeof bodiesIn> | undefined
   for (const m of macros.values()) {
     if (!m.stores || m.prose === undefined) continue
     // (the names the prose parameter is stored in, by the definitions in the body that hold it)
@@ -4233,7 +4233,7 @@ function resolveStoredAtCall(macros: Map<string, Macro>, files: readonly { text:
         if (seen.has(c[1]!) || names.has(c[1]!)) continue
         if (DEFINES_NEXT.test(walked.slice(Math.max(0, c.index - 40), c.index))) continue
         seen.add(c[1]!)
-        queue.push(...bodiesOf(c[1]!))
+        queue.push(...(bodiesOf ??= bodiesIn(files))(c[1]!))
       }
     }
     if (!read) continue
@@ -5070,10 +5070,7 @@ function definitionAt(s: string, name: string, end: number): Made[] {
  * The definitions of a file TeX acts on where they stand (texCommands: none in a definition's body, a skipped branch, a comment),
  * by where each starts: what each makes (definitionAt), and whether it is local, which TeX undoes at a group's or an
  * environment's end, or unsure, in a conditional whose branch the source cannot tell (texCommands' `sure`): either read 'unsure'.
- * With each, where the scope it stands in ends (`end`, or past the text), where TeX undoes what it made: a brace closes a group
- * opened before it, or an \\end an environment begun before it (a comment's and an escaped brace none), `braces` and `envs` what
- * was opened less what was closed by there. Read from the last definition back: a scope's reading that comes to a later definition
- * goes on where that one's scope ended, so that no character is read again for each definition before it
+ * `end`, `braces` and `envs`: readScopes'
  */
 type MeaningEvent = { at: number; made: Made[]; local: boolean; end: number; braces: number; envs: number }
 function meaningEvents(s: string, scan: TexScan): Map<number, MeaningEvent> {
@@ -5090,10 +5087,17 @@ function meaningEvents(s: string, scan: TexScan): Map<number, MeaningEvent> {
     if (made.length)
       out.set(c.at, { at: c.at, made, local: c.depth > 0 || envs > 0 || !c.sure, end: 0, braces: 0, envs: 0 })
   }
-  for (const e of [...out.values()].reverse())
+  return out
+}
+/** where the scope each of a text's definitions stands in ends (`end`, or past the text), where TeX undoes what it made: a brace
+ *  closes a group opened before it, or an \\end an environment begun before it (a comment's and an escaped brace none), `braces`
+ *  and `envs` what was opened less what was closed by there. Read from the last definition back: a scope's reading that comes to
+ *  a later definition goes on where that one's scope ended, so that no character is read again for each definition before it */
+function readScopes(s: string, events: Map<number, MeaningEvent>) {
+  for (const e of [...events.values()].reverse())
     for (e.end = e.at; e.end < s.length; e.end++) {
       const c = s[e.end],
-        inner = c === '\\' && e.end > e.at ? out.get(e.end) : undefined
+        inner = c === '\\' && e.end > e.at ? events.get(e.end) : undefined
       if (inner) {
         e.braces += inner.braces
         e.envs += inner.envs
@@ -5107,7 +5111,6 @@ function meaningEvents(s: string, scan: TexScan): Map<number, MeaningEvent> {
       if (e.braces < 0 || e.envs < 0) break
       if (s[e.end] === '\\') e.end++
     }
-  return out
 }
 /** a definition's meanings put in force where TeX reads it (`meanings`, by name); a local or unsure one leaves its names 'unsure' */
 function applyMade(meanings: Map<string, Meaning>, made: readonly Made[], local: boolean) {
@@ -5431,6 +5434,7 @@ function envEnd(s: string, from: number, env: string, ctx: Ctx): [number, number
   // \\let, can close the environment by a macro: else TeX's end is the written one, as before)
   const inForce = [...(ctx.meanings?.values() ?? [])].some((m) => m !== 'unsure' && m.writes)
   if (!inForce && !events.some((e) => e.made.some(mayBound))) return endOfEnv(s, from, env)
+  if (events.length && !events[0]!.end) readScopes(s, eventsOf(s, ctx))
   const re = /\\(?:(begin|end)\s*\{([^{}]+)\}|([A-Za-z@]+))/g
   re.lastIndex = from
   let depth = 1,
