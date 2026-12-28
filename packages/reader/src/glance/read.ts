@@ -668,10 +668,11 @@ function listed(blocks: Block[], after: boolean): boolean[] {
   })
   const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
   blocks.forEach((b, i) => {
-    if (b.of.includes('inkheads')) return
-    // (a short entry has a heading's number; a title in its paragraph's line parts nothing)
+    // (a title in its paragraph's line is that one's)
+    if (b.of.includes('inkheads') || b.title) return
+    // (a short entry has a heading's number)
     if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
-    else if (b.unit.kind === 'heading' && !b.title && !entry[i]) parts.push({ named: false, at: [] })
+    else if (b.unit.kind === 'heading' && !entry[i]) parts.push({ named: false, at: [] })
     else parts.at(-1)?.at.push(i)
   })
   const under = parts.filter((p) => p.named && p.at.some((i) => entry[i]))
@@ -687,7 +688,7 @@ function listed(blocks: Block[], after: boolean): boolean[] {
         const among = entry[i] || [over, below].every((side) => !side.length || like(side))
         if (among && n > Math.max(after ? 0 : 1, 0.4 * (over.length + 1 + below.length))) is.add(i)
       })
-  return blocks.map((_, i) => is.has(i))
+  return blocks.map((b, i) => is.has(b.title ? i + 1 : i))
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
