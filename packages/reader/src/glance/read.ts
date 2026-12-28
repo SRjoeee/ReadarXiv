@@ -881,7 +881,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
   // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance; a
-   *  cell borrows none of it (`borrows`) */
+   *  cell borrows none of it, nor does a line alone, which does not tell its column's width (`borrows`) */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
   // (by its baseline, or by its top where it is taller than its letters)
   const marks = [
@@ -1002,7 +1002,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       room: {
         below: 0,
         ...(sides.length === 1 ? { side: [c0, c1] } : {}),
-        ...(FLOW.room ? roomOf(lines, sideOf, lead, !b.of.includes('cell')) : {}),
+        ...(FLOW.room ? roomOf(lines, sideOf, lead, text.length > 1 && !b.of.includes('cell')) : {}),
       },
       read: ['style', 'lead', 'measure', 'align'],
     }
