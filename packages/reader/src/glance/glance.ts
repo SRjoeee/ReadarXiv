@@ -749,9 +749,14 @@ function inkBeside(lines: L[], own: Block[]): Box[] {
 
 const meet = (a: Box, b: Box) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-/** whether one of the lines stands over one of the others */
+/** whether one of the lines stands over one of the others: by the place of a character, as wide as the lower of the two is high, or
+ *  by a seventh of the smaller where that is less */
 const falls = (lines: Box[], others: Box[]) =>
-  lines.some((p) => others.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q))))
+  lines.some((p) =>
+    others.some(
+      (q) => meet(p, q) > Math.min(0.15 * meet(p, p), 0.15 * meet(q, q), (p[3] - p[1]) ** 2, (q[3] - q[1]) ** 2),
+    ),
+  )
 /** the blocks that may be drawn, by the laid page alone: none whose cover would stand over the ink of a line that stays the
  *  original's, none with a line that would stand over that ink, or over another block's (the one of fewer characters goes). A
  *  block that goes uncovers its original, so the blocks that stay are read again until none goes */

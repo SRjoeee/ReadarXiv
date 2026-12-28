@@ -1115,6 +1115,26 @@ describe('a page’s glance, its slot’s cover', () => {
     }
   })
 
+  it('draws the longer alone of two blocks whose translations share a character’s place on one line, however long the lines; both where the two hardly touch', async () => {
+    const drawn = async (from: number) => {
+      read.second = true
+      const p = pane()
+      const two: Lay = (part, rows) => {
+        const page = answered(part, rows)
+        const [a, b] = page.members as unknown as { lines: [number, number, number, { s: string }[]][] }[]
+        a?.lines.splice(0, 1, [700, 72, 300, [{ s: 'the longer of the two' }]])
+        b?.lines.splice(0, 1, [700, from, 540, [{ s: 'the shorter' }]])
+        return page
+      }
+      glance(deps(p, { lay: Promise.resolve(two) }))
+      p.show(1, 'left')
+      await settled()
+      return p.over(1)[0]?.textContent
+    }
+    expect(await drawn(290)).toBe('the longer of the two')
+    expect(await drawn(298)).toBe('the longer of the twothe shorter')
+  })
+
   it('leaves the original where the ink of a line that stays the original’s stands in a line’s own box: no white could cover the one and leave the other whole', async () => {
     const drawn = async (...beside: number[]) => {
       read.beside = beside

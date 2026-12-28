@@ -1406,7 +1406,8 @@ laid by the reader's own typesetter and drawn over the page: every laid block's 
 covers, their formulas cut from the page's drawing. The covers are one canvas under every translation (each block's own over the
 one before cut that one's last line): each line's ink down to the next line's, made wider only half way to the ink of a line
 beside it that stays arXiv's. A block whose cover would stand over such a line's letters stays arXiv's too, and so does one whose
-translation would stand over them.
+translation would stand over them, or over a longer block's (`falls`): by a character's place, as wide as the line is high, or by a
+seventh of the smaller where that is less. By the seventh alone two long lines could share a character's place and a half.
 
 **Its formulas are PDF.js's own pixels, cut by the final page's own code** (2026-12-27; `compose/paint.ts` `cropsFor`,
 `detailCropsFor`). The glance had cropped by code of its own, once: after a zoom its formulas stayed as coarse as they were cut. It
