@@ -445,9 +445,10 @@ type Passage = Pick<Block, 'lines' | 'label' | 'title'> & {
 function lineWith(l: L, runs: Run[]): L | undefined {
   const own = runs.slice(runs.findIndex(inked), runs.findLastIndex(inked) + 1)
   const [first, last] = [own[0], own[own.length - 1]]
-  return runs.some(inked) && first && last
-    ? { ...l, runs: own, x0: first.x0, x1: last.x1, ink: round(own.filter(inked).map((r) => r.ink)) }
-    : undefined
+  if (!runs.some(inked) || !first || !last) return undefined
+  const words = own.filter((r) => !r.math)
+  const size = most(words, (r) => r.size) ?? l.size
+  return { ...l, runs: own, x0: first.x0, x1: last.x1, size, ink: round(own.filter(inked).map((r) => r.ink)) }
 }
 const styleOf = (r: Run, size: number): Placed['style'] => {
   const fill = Number.parseInt(r.fill.slice(1), 16)
@@ -534,8 +535,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       heading,
       still,
       display:
-        !heading &&
-        (!b.some(worded) || (all.some((r) => r.math) && b.reduce((n, l) => n + lettersBeside(l), 0) < 12)),
+        !heading && (!b.some(worded) || (all.some((r) => r.math) && b.reduce((n, l) => n + lettersBeside(l), 0) < 12)),
     }
     if (still) return [own]
     const head = b[0] as L
