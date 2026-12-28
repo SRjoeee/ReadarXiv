@@ -962,7 +962,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     // (the row the one before ends in is this one's first: its title's, or a row the page sets both in, this one's next line
     // under them both)
     const row = before?.lines.at(-1)
-    const shared = before?.title || (lines[1]?.x0 ?? first.x0) < first.x0 - first.size
+    const shared = before?.title || (FLOW.room && (lines[1]?.x0 ?? first.x0) < first.x0 - first.size)
     const end = row && row.base === first.base && row.x1 < first.x0 && shared ? row : undefined
     const colOf = (l: L) => columns.findIndex((ls) => ls.includes(l))
     const sideOf = (l: L) => sides[colOf(l)] as [number, number]
