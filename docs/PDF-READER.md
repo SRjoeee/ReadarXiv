@@ -1570,6 +1570,12 @@ whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a
 the next cell of its row, or to the table's end: by the word's own width alone a longer translation was set as small as its marks. Known: columns
 that stand closer than 0.6 are one line still; a table without rules, or with one, is read as before.
 
+**The page's rhythm is its body text's** (`partOf`). How far apart a page's lines are laid is told by its body units (§18.11), and
+the final page knows them by their kinds. A block that may be a table's, a figure's, a page's head or an entry (`Block.of`) is told to
+the typesetter as an ink unit no source names (`inkorphan`), and so has no say: with every cell a paragraph, a page's prose was drawn
+to the pitch of its table's cells (1.38 to 1.05 of its size). It is not told as a `cell`, which is a statement about a table's rules
+as well: a cell's size is held between them, and 504 cells of 47 papers were set smaller by it.
+
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands

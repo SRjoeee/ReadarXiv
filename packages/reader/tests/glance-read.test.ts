@@ -366,8 +366,9 @@ describe('a paragraph', () => {
     ]
     for (const pitch of [13, 18, 24, 29]) expect(await parts(...page(pitch)), String(pitch)).toEqual(two)
     const items = page(24).map(([s, x0, x1, base, face, size]): Item => [s, x0, base, size ?? 10, face, x1 - x0])
-    const { members } = await read(items, 2)
-    expect(members.map(({ kind, align, lead }) => ({ kind, align, lead }))).toEqual([
+    const { blocks, members } = await read(items, 2)
+    const kind = (i: number) => (blocks[i] as { unit: { kind: string } }).unit.kind
+    expect(members.map(({ align, lead }, i) => ({ kind: kind(i), align, lead }))).toEqual([
       { kind: 'para', align: 'j', lead: 24 },
       { kind: 'para', align: 'j', lead: 24 },
     ])
@@ -1224,6 +1225,24 @@ describe('a block’s class', () => {
       1,
     )
     expect(heads).toContainEqual(['I. INTRO', []])
+  })
+
+  it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {
+    const { blocks, members } = await read(
+      [
+        ...para(PROSE, 700),
+        ['2 Methods of the Paper', 72, 620, 12, 'CMBX12'],
+        ['the first stage of the whole model', 300, 540, 7],
+        ['reads its words and then the rest', 300, 532, 7],
+        ...para(PROSE, 500),
+        ['Reading a Paper in a Language', 200, 40, 10],
+      ],
+      2,
+    )
+    expect(blocks.map((b) => b.of)).toEqual([[], [], ['cell', 'figure'], [], ['inkheads', 'cell', 'figure']])
+    expect(members.map((m) => m.kind)).toEqual(['para', 'heading', 'inkorphan', 'para', 'inkorphan'])
+    // (asked for as before: a unit's kind is its id's)
+    expect(blocks.map((b) => 'unit' in b && b.unit.kind)).toEqual(['para', 'heading', 'para', 'para', 'para'])
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {

@@ -696,7 +696,8 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
               align: centred ? ('c' as const) : ('l' as const),
             }
           : {
-              kind: b.unit.kind,
+              // (the page's rhythm is its body text's: what may be none has no say in it)
+              kind: b.of.length && b.unit.kind === 'para' ? 'inkorphan' : b.unit.kind,
               text: b.unit.id,
               align:
                 lines.length === 1
