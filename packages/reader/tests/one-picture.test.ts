@@ -142,19 +142,19 @@ const fadesEnd = async () => {
   await settle()
 }
 
-function openStack(keepPixels = 1e9) {
+function openStack(make = createStack) {
   const scroller = document.createElement('div')
   scroller.getBoundingClientRect = () =>
     ({ top: 0, bottom: 200, left: 0, right: 100, width: 100, height: 200 }) as DOMRect
   document.body.append(scroller)
-  stack = createStack({
+  stack = make({
     scroller,
     kit,
     scheduler: createScheduler(),
     clock,
     name: (n) => `page ${n}`,
     links: null,
-    keepPixels,
+    keepPixels: 1e9,
   })
   disposers.push(() => stack.dispose())
 }
@@ -562,6 +562,31 @@ describe('a final page over what was read', () => {
     expect(going()).toEqual([])
     await shows(laid('ko'))
     expect([seen(), going()]).toEqual(['ko:laid', []])
+  })
+})
+
+describe('a build without the glance', () => {
+  it('has the same one picture of a page, and leaves nothing of one going out as the reader closes', async () => {
+    vi.stubGlobal('__AXT_GLANCE__', false)
+    vi.resetModules()
+    stack.dispose()
+    PageView.all = []
+    Observer.all = []
+    openStack((await import('../src/stack/stack.ts')).createStack)
+    let content = laid('zh')
+    stack.contentOf = () => content
+    await stack.layout(original as never, 1)
+    near(1)
+    view(1)
+    await settle()
+    content = laid('ja')
+    now += 16
+    stack.refresh(1)
+    await settle()
+    expect([seen(), going().map((x) => x.textContent)]).toEqual(['ja:laid', ['zh:laid']])
+    const slot = pageOf()
+    stack.dispose()
+    expect([slot.querySelectorAll('.axt-over').length, slot.querySelectorAll('[inert]').length]).toEqual([0, 0])
   })
 })
 

@@ -935,7 +935,7 @@ export function createStack(o: StackOptions): Stack {
   /** a drawing's end: its canvas released, its holder out, its overlay's work aborted */
   function release(d: Drawing | null, s?: Slot) {
     if (!d) return
-    if (GLANCE && s?.shown === d) uncover(s)
+    if (s?.shown === d) uncover(s)
     d.ac.abort()
     if (d.ahead) {
       const told = d.ahead
@@ -1084,13 +1084,13 @@ export function createStack(o: StackOptions): Stack {
   /** what is ready to take slot s's place put there, the page drawn before a cover of the original's: one at a time, the picture
    *  before it gone, and none under the reader's hand (pressed, or words of it selected). Asked again as either ends (`released`) */
   function put(s: Slot) {
-    const held = (s.cover || s.shown?.view) && (s.div.matches(':active') || selecting(s.div))
+    const held = ((GLANCE && s.cover) || s.shown?.view) && (s.div.matches(':active') || selecting(s.div))
     if (disposed || s.going || held) return
     const d = s.next
     // (one a new scale has reset is drawn again first)
     if (d?.ready && d.view?.renderingState === FINISHED && d.view.scale === d.drawnAt) return drawnNow(s, d)
-    const it = s.coming
-    if (!it?.el) return
+    const it = GLANCE && s.coming
+    if (!it || !it.el) return
     coverOut(s)
     s.div.prepend(it.el)
     s.cover = it
@@ -1100,7 +1100,7 @@ export function createStack(o: StackOptions): Stack {
   }
   // (told of a press's end before the press is over: looked at a task later)
   const released = () => {
-    if (!disposed && slots.some((s) => s.next?.ready || s.coming?.el)) clock.later(() => slots.forEach(put), 0)
+    if (!disposed && slots.some((s) => s.next?.ready || (GLANCE && s.coming?.el))) clock.later(() => slots.forEach(put), 0)
   }
   const RELEASES = ['selectionchange', 'pointerup', 'pointercancel'] as const
   for (const e of RELEASES) document.addEventListener(e, released, true)
@@ -1138,9 +1138,11 @@ export function createStack(o: StackOptions): Stack {
   }
   /** slot s's covers let go, and what is on its way out: the one end of them, whatever ends them */
   function uncover(s: Slot) {
-    drop(s.cover)
-    drop(s.coming)
-    s.cover = s.coming = null
+    if (GLANCE) {
+      drop(s.cover)
+      drop(s.coming)
+      s.cover = s.coming = null
+    }
     s.going?.()
   }
   /** a drawing finished: a new content swapped in, in one task, its overlay made; told */
@@ -1162,7 +1164,7 @@ export function createStack(o: StackOptions): Stack {
         // (a picture its reader may have seen, there since an earlier frame, goes as one does where a translation takes its place;
         // under a cover it was not seen, and the cover goes, below)
         const seen = !!was.since && was.since < frameNow() && (was.over || pixelsShown(was))
-        if (d.over && seen && !s.cover) leave(s, was.holder, () => release(was, s))
+        if (d.over && seen && !(GLANCE && s.cover)) leave(s, was.holder, () => release(was, s))
         else release(was, s)
       } else s.div.append(d.holder)
       // (the left's mark mirrored where this is the left's drawing still to come, and gone for any other: a laid page put in
