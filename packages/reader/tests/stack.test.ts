@@ -664,6 +664,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
   let content: (n: number) => PageContent
   let left: Map<number, HTMLCanvasElement>
   let frames: (() => void)[]
+  let clock: ReturnType<typeof handClock>
   /** the owner: the pages it has a cover for, each asking of it, each cover it made */
   let has: Set<number>
   let asked: [n: number, drawn: boolean][]
@@ -680,6 +681,8 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     cancel(): void
   }
   let fades: Fade[]
+  /** the left's page boxes, their loading marks mirrored; null: none */
+  let leftBox: HTMLElement | null
   const leftOf = (): PageContent => ({ kind: 'left', key: 'left', fallback: view('original') as never })
   const coverOf = (n: number) => stack.page(n)?.querySelector<HTMLElement>(':scope > [data-cover]') ?? null
   const drawAll = async () => {
@@ -731,10 +734,11 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     } as never
     const scroller = document.createElement('div')
     document.body.append(scroller)
-    const clock = handClock()
+    clock = handClock()
     frames = []
     clock.frame = (f) => frames.push(f as () => void)
     left = new Map()
+    leftBox = null
     stack = createStack({
       scroller,
       kit,
@@ -743,7 +747,7 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       name: (n) => `page ${n}`,
       links: null,
       keepPixels: 0,
-      left: { canvas: (n) => left.get(n) ?? null, box: () => null, drawing: () => null, holds: () => true },
+      left: { canvas: (n) => left.get(n) ?? null, box: () => leftBox, drawing: () => null, holds: () => true },
     })
     content = leftOf
     stack.contentOf = (n) => content(n)
@@ -1526,6 +1530,165 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
     })
   })
 
+  describe('the original on the right and a translation on its way (docs/PDF-READER.md §11.8)', () => {
+    const copies = () => stack.page(1)?.querySelectorAll('canvas.axt-slot-copy').length
+    const soon = (): PageContent => ({ ...leftOf(), soon: true }) as PageContent
+    /** page 1 near again, the left not at its drawing yet */
+    const jump = () => {
+      content = leftOf
+      near()
+      left.clear()
+      near(1)
+    }
+    beforeEach(() => {
+      stack.coverOf = null
+    })
+
+    it('a page whose translation is on its way, laid or about to be, is not shown in the original first: its slot goes from nothing to the translation', async () => {
+      for (const before of [soon, () => laid('laid:1')]) {
+        jump()
+        content = before
+        stack.refresh(1)
+        leftDraws(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 0])
+        content = () => laid('laid:1')
+        stack.refresh(1)
+        await drawAll()
+        clock.tick(1000)
+        expect([stack.showing(1), copies(), stack.probe().copies]).toEqual(['laid:1', 0, 0])
+      }
+    })
+
+    it('the original comes where the translation does not: a quarter of a second after the left has drawn it, whether the page is still to be laid or its drawing hangs', async () => {
+      for (const never of [soon, () => laid('laid:1')]) {
+        jump()
+        content = never
+        stack.refresh(1)
+        leftDraws(1)
+        clock.tick(249)
+        expect(copies()).toBe(0)
+        clock.tick(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 1])
+      }
+    })
+
+    it('nor where the left has its page drawn as the slot comes near (a page seen before, its translation let go)', async () => {
+      leftDraws(1)
+      for (const [ms, there] of [
+        [249, 0],
+        [250, 1],
+      ] as const) {
+        content = soon
+        near()
+        near(1)
+        expect([stack.showing(1), copies()]).toEqual(['left', 0])
+        clock.tick(ms)
+        expect(copies()).toBe(there)
+      }
+      near()
+      near(1)
+      content = () => laid('laid:1')
+      stack.refresh(1)
+      await drawAll()
+      expect([stack.showing(1), copies()]).toEqual(['laid:1', 0])
+    })
+
+    it('a zoom shows the original that waits, before the scale changes: the left has no page to copy until it has drawn anew', () => {
+      const drawn: number[] = []
+      stack.on('drawn', (e) => drawn.push(e.scale))
+      content = soon
+      leftDraws(1)
+      clock.tick(100)
+      expect(copies()).toBe(0)
+      // (the left's pixels are of another scale from the zoom's first step on: PanesOptions' left.canvas is null)
+      left.clear()
+      stack.setScale(2, 400)
+      expect([copies(), stack.page(1)?.querySelector('canvas')?.width, drawn]).toEqual([1, 10, [1]])
+      stack.setScale(3, 400)
+      leftDraws(1)
+      clock.tick(1000)
+      expect([copies(), stack.probe().copies, drawn]).toEqual([1, 2, [1, 3]])
+    })
+
+    it('a slot waits once: the left drawn again shows the original at once, its first drawing copied or not, and no wait before it is run again', () => {
+      content = soon
+      leftDraws(1)
+      clock.tick(100)
+      leftDraws(1)
+      expect([copies(), stack.probe().copies]).toEqual([1, 1])
+      clock.tick(1000)
+      expect(stack.probe().copies).toBe(1)
+      jump()
+      content = soon
+      // (its scale gone before the frame the copy is taken in)
+      stack.leftDrawn(1, true)
+      frame()
+      expect(copies()).toBe(0)
+      leftDraws(1)
+      expect(copies()).toBe(1)
+    })
+
+    it('no cover stands over an original that waits: over it once it is shown', () => {
+      stack.coverOf = (_n, drawn) =>
+        drawn ? () => Object.assign(document.createElement('p'), { id: 'over' }) : () => null
+      const cover = () => stack.page(1)?.querySelectorAll('#over').length
+      content = soon
+      leftDraws(1)
+      stack.covers(1)
+      expect([copies(), cover()]).toEqual([0, 0])
+      clock.tick(250)
+      expect([copies(), cover()]).toEqual([1, 1])
+    })
+
+    it('the original that waits is shown as its translation is on its way no more: another target, a document withdrawn', () => {
+      content = soon
+      leftDraws(1)
+      clock.tick(80)
+      content = leftOf
+      stack.refresh(1)
+      expect(copies()).toBe(1)
+      clock.tick(1000)
+      expect(stack.probe().copies).toBe(1)
+    })
+
+    it("the left's loading mark stands on the right until the left has drawn, not for the wait after it", async () => {
+      leftBox = document.createElement('div')
+      leftBox.className = 'page loadingIcon loading'
+      jump()
+      await Promise.resolve()
+      const marked = () => stack.page(1)?.classList.contains('loading')
+      expect(marked()).toBe(true)
+      content = soon
+      leftDraws(1)
+      expect([marked(), copies()]).toEqual([false, 0])
+    })
+
+    it('the original comes at once where no translation is on its way, and where the page turns out to have none', () => {
+      leftDraws(1)
+      expect(copies()).toBe(1)
+      // (told before the left has drawn it, and after)
+      jump()
+      content = () => view('original')
+      stack.refresh(1)
+      leftDraws(1)
+      expect([stack.showing(1), copies()]).toEqual(['left', 1])
+      jump()
+      content = soon
+      leftDraws(1)
+      expect(copies()).toBe(0)
+      content = () => view('original')
+      stack.refresh(1)
+      expect([stack.showing(1), copies()]).toEqual(['left', 1])
+    })
+
+    it('an original in view already is taken again at once as the left draws it at another scale, its translation on its way or not', () => {
+      leftDraws(1)
+      content = soon
+      leftDraws(1)
+      expect([copies(), stack.probe().copies]).toEqual([1, 2])
+    })
+  })
+
   it('goes at once where its owner names none any more, and where the document is let go', async () => {
     leftDraws(1)
     has.clear()
@@ -1792,5 +1955,119 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
     ask(translation('laid:2'))
     await drawAll()
     expect([stack.showing(1), viewOf().painted]).toEqual(['laid:2', 1.5])
+  })
+})
+
+describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md §11.8)', () => {
+  let stack: Stack
+  let scroller: HTMLElement
+  let near: Observer
+  let clock: ReturnType<typeof handClock>
+  let keys: string[]
+  const see = (n: number, on: boolean) => near.cb([{ target: stack.page(n) as HTMLElement, isIntersecting: on }])
+  const drawAll = async () => {
+    for (let i = 0; i < 20; i++) {
+      await settle()
+      for (const v of PageView.all) v.task?.done(true)
+    }
+  }
+  /** the holders page 1 has in its slot */
+  const drawings = () => stack.page(1)?.querySelectorAll('.axt-slot-view').length
+  /** what an assistive technology is told of page 1, and whether it holds the focus itself */
+  const told = () => {
+    const el = stack.page(1) as HTMLElement
+    return [el.getAttribute('role'), el.getAttribute('aria-hidden'), document.activeElement === el]
+  }
+  /** page 1's focus: its own, as a jump from the contents gives it, or a link's in it */
+  const focusOn = (what: 'page' | 'link') => {
+    if (what === 'page') return stack.focus(1)
+    const a = document.createElement('a')
+    a.href = '#x'
+    a.dataset.axtLink = '0'
+    stack.page(1)?.querySelector('.axt-slot-view')?.append(a)
+    a.focus()
+    expect(document.activeElement).toBe(a)
+  }
+  beforeEach(async () => {
+    PageView.all = []
+    Observer.all = []
+    vi.stubGlobal('IntersectionObserver', Observer)
+    scroller = document.createElement('div')
+    document.body.append(scroller)
+    clock = handClock()
+    stack = createStack({
+      scroller,
+      kit,
+      scheduler: createScheduler(),
+      clock,
+      name: (n) => `page ${n}`,
+      links: null,
+      keepPixels: 1e9,
+    })
+    keys = ['laid:1', 'laid:2']
+    stack.contentOf = (n) => laid(keys[n - 1] as string)
+    await stack.layout(doc as never, 2)
+    near = Observer.all[0] as Observer
+    see(1, true)
+    await drawAll()
+    expect(stack.showing(1)).toBe('laid:1')
+  })
+  afterEach(() => {
+    stack.dispose()
+    scroller.remove()
+    vi.unstubAllGlobals()
+  })
+
+  it.each(['page', 'link'] as const)(
+    "the focus the %s had is the page's, named still; gone back to, the page shows its new drawing first",
+    async (what) => {
+      focusOn(what)
+      see(1, false)
+      await settle()
+      expect(drawings()).toBe(1)
+      // (one its owner does not name stays)
+      stack.dropKept((key) => key !== 'laid:1')
+      expect(drawings()).toBe(1)
+      stack.dropKept()
+      expect([drawings(), stack.showing(1), ...told()]).toEqual([0, null, 'region', null, true])
+      keys[0] = 'laid:3'
+      see(1, true)
+      // (near and far again before it is drawn: held still)
+      see(1, false)
+      expect(told()).toEqual(['region', null, true])
+      see(1, true)
+      await settle()
+      expect(drawings()).toBe(0)
+      await drawAll()
+      expect([stack.showing(1), ...told()]).toEqual(['laid:3', 'region', null, true])
+    },
+  )
+
+  it('a focus that has just left it for another place stays there, its drawing let go all the same', async () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    focusOn('link')
+    see(1, false)
+    // (the page held still: that the focus has moved is read a task later)
+    field.focus()
+    stack.dropKept()
+    expect([document.activeElement, drawings()]).toEqual([field, 0])
+    clock.tick(0)
+    expect([document.activeElement, ...told()]).toEqual([field, null, 'true', false])
+    field.remove()
+  })
+
+  it('the focus on its way to another page goes there once that page is drawn, and the page left is hidden again', async () => {
+    focusOn('link')
+    see(1, false)
+    stack.focus(2)
+    stack.dropKept()
+    expect(told()).toEqual(['region', null, true])
+    see(2, true)
+    await drawAll()
+    expect(document.activeElement).toBe(stack.page(2))
+    // (read a task after the focus has moved)
+    clock.tick(0)
+    expect(told()).toEqual([null, 'true', false])
   })
 })

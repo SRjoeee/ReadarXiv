@@ -420,7 +420,7 @@ describe('the client: the follow and the open', () => {
       targets: { zh: runOf({ translator: '064ad25e3aad' }), ja: runOf({ translator: 'a1b2c3d4e5f6' }) },
     })
     /** the address of each of a follow's first `n` asks, each answered by `answer` */
-    const asks = async (o: { held: Doc | null; target: string | null; answer?: Doc }, n = 1) => {
+    const asks = async (o: { held: Doc | null; target: string | null; answer?: Doc; shown?: () => string }, n = 1) => {
       const timers = manualTimers()
       const ac = new AbortController()
       const asked: string[] = []
@@ -434,6 +434,7 @@ describe('the client: the follow and the open', () => {
         paper: { id: '2401.01234', version: 2 },
         target: o.target,
         held: o.held,
+        ...(o.shown ? { shown: o.shown } : {}),
         onDoc: () => {},
         pollMs: 2000,
       })
@@ -453,6 +454,10 @@ describe('the client: the follow and the open', () => {
     expect(await asks({ held: zh, target: null })).toEqual(['/api/v2/papers/2401_01234v2?f=1'])
     // (the target changed: the new target's)
     expect(await asks({ held: both, target: 'ja' })).toEqual(['/api/v2/papers/2401_01234v2?f=1&t=ja&c=a1b2c3d4e5f6'])
+    // (the one whose rows are shown, where the session says one: never the last document's in its place)
+    expect(await asks({ held: zh, target: 'zh', shown: () => 'a1b2c3d4e5f6' })).toEqual([
+      '/api/v2/papers/2401_01234v2?f=1&t=zh&c=a1b2c3d4e5f6',
+    ])
     // (a follow that held none names, from its next ask on, the translation it was told: a document in which the prepare
     // runs, so that the next ask is a poll's)
     expect(await asks({ held: null, target: 'zh', answer: { ...DOC, targets: zh.targets } }, 2)).toEqual([
@@ -704,6 +709,52 @@ describe("the client: the follow's pace (staging, 2026-11-07: a done paper follo
     }
     ac.abort()
     await expect(p).rejects.toBeDefined()
+  })
+  /** a follow of a settled paper over `minutes`, each answer `answer`'s: when it asked, and how often it waited for its wake */
+  async function settled(answer: (n: number) => Response, minutes: number) {
+    const timers = manualTimers()
+    const at: number[] = []
+    let waits = 0
+    const ac = new AbortController()
+    const p = follow({
+      fetch: async () => {
+        at.push(timers.now)
+        return answer(at.length)
+      },
+      timers,
+      signal: ac.signal,
+      paper: { id: '2401.01234', version: 2 },
+      target: null,
+      onDoc: () => {},
+      wake: () => {
+        waits++
+        return new Promise<void>(() => {})
+      },
+    })
+    p.catch(() => {})
+    await settle()
+    await run(timers, minutes * 60_000)
+    ac.abort()
+    return { at, waits }
+  }
+  const DONE = { ...DOC, prepare: { ...DOC.prepare, state: 'done' as const } }
+  const frame = (head: string, d: Doc = DONE) =>
+    new Response(`${head}data: ${JSON.stringify(d)}\n\n`, { headers: { 'content-type': 'text/event-stream' } })
+  it('is asked again at the time our server names in the frame of a document in which nothing runs, under a minute (a better translation on its way), until it names none', async () => {
+    const { at, waits } = await settled((n) => frame(n < 3 ? 'retry: 20000\n' : 'retry: 60000\n'), 60)
+    expect(at).toEqual([0, 20_000, 40_000])
+    expect(waits).toBe(1)
+  })
+  it("a time named for a stream still told is no such word (our server's own reconnection time), nor one of a frame before", async () => {
+    const told = `retry: 1000\ndata: ${JSON.stringify(DOC)}\n\n`
+    expect((await settled(() => frame(told, { ...DONE, rev: 4 }), 60)).at).toEqual([0])
+    const named = `retry: 20000\ndata: ${JSON.stringify(DONE)}\n\n`
+    expect((await settled(() => frame(named, { ...DONE, rev: 4 }), 60)).at).toEqual([0])
+  })
+  it('asks so a quarter of an hour at most, however long our server names a time', async () => {
+    const { at } = await settled(() => frame('retry: 20000\n'), 120)
+    expect(at.length).toBeGreaterThan(30)
+    expect(at.at(-1)).toBeLessThanOrEqual(15 * 60_000)
   })
   it('a JSON answer in which nothing runs is polled again on a wake alone, where the follow is given one', async () => {
     const timers = manualTimers()

@@ -327,6 +327,7 @@ function world(
   o: {
     pages?: Map<number, Part>
     classes?: Record<'figures' | 'tables' | 'heads' | 'references' | 'names', boolean>
+    original?: () => PageContent
     ahead?: number
     holds?: (ord: number) => boolean
     ready?: Set<string>
@@ -356,7 +357,8 @@ function world(
     lang: () => 'de',
     links: { open: () => {}, follow: () => {}, unnamed: () => 'Link' },
     clock,
-    original: (_n, settled) => ({ key: settled ? 'own' : 'left', kind: 'skeleton' }) as unknown as PageContent,
+    original:
+      o.original ?? ((_n, settled) => ({ key: settled ? 'own' : 'left', kind: 'skeleton' }) as unknown as PageContent),
     settle: (fn) => {
       settledFn = fn ?? (() => false)
     },
@@ -441,6 +443,87 @@ describe('laying, one page at a time (layer-side.mjs hold)', () => {
     expect(w.composer.laid(1)).not.toBeNull()
     // (the first page in place lets the pages ahead go)
     expect(w.aheadGo).toHaveBeenCalled()
+  })
+})
+
+describe("a page's translation told on its way (LeftContent.soon): the right shows no original before it", () => {
+  const soon = (w: World, n: number) => (w.stack.contentOf(n) as { soon?: boolean } | null)?.soon ?? false
+  const original = () => ({ key: 'left', kind: 'left' }) as unknown as PageContent
+  it('of a page whose part and rows are in hand, once a page of the paper has been laid: never of the first', async () => {
+    // (every lay asks first: what the paper's first page is told as)
+    const told: boolean[] = []
+    const inner = standInLay()
+    const lay = ((part, rows) => {
+      told.push(soon(w, 1), soon(w, 2), soon(w, 3))
+      return inner(part, rows)
+    }) as typeof inner
+    const w = world({ original, lay })
+    const late = Promise.withResolvers<void>()
+    const part = w.layer.part
+    w.layer.part = async (n) => (n === 3 ? late.promise.then(() => part(n)) : part(n))
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(told.slice(0, 3)).toEqual([false, false, false])
+    // (page 2 laid and being drawn: page 1 waits for its turn alone, page 3 for its part)
+    expect([w.composer.laid(2) !== null, soon(w, 1), soon(w, 3)]).toEqual([true, true, false])
+    late.resolve()
+    await settle()
+    expect(soon(w, 3)).toBe(true)
+  })
+  it('of no page while the rows are still being made, nor of a layer or a target not laid yet', async () => {
+    const w = world({ original })
+    w.stack.setNear([1, 2, 3])
+    const rows = rowsOf('de', allIds(w))
+    open(w, rows)
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1)]).toEqual([true, false])
+    rows.end()
+    expect(soon(w, 1)).toBe(true)
+    // (another layer: none until its own first page is laid, then only a page whose own part has come)
+    w.composer.setLayer({ ...w.layer, part: (n) => (n === 2 ? w.layer.part(n) : new Promise(() => {})) }, rows)
+    expect(soon(w, 1)).toBe(false)
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1)]).toEqual([true, false])
+  })
+  it('of a page whose part came while the target changed: read once, in hand for the target shown now, its members with it', async () => {
+    const w = world({ original })
+    const late = Promise.withResolvers<void>()
+    const part = w.layer.part
+    w.layer.part = async (n) => (n === 1 ? late.promise.then(() => part(n)) : part(n))
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    // (the same parts in another object: reader.ts makes one for each target)
+    w.composer.setLayer({ ...w.layer }, rowsOf('fr', allIds(w), true))
+    late.resolve()
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1), w.composer.member(10)?.ord]).toEqual([true, true, 10])
+  })
+  it("of no page whose part came for the layer before: nor are its members this layer's", async () => {
+    const w = world({ original })
+    const late = Promise.withResolvers<void>()
+    const part = w.layer.part
+    w.layer.part = async (n) => (n === 1 ? late.promise.then(() => part(n)) : part(n))
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    w.composer.setLayer(
+      { ...w.layer, part: (n) => (n === 1 ? new Promise(() => {}) : part(n)) },
+      rowsOf('de', allIds(w), true),
+    )
+    late.resolve()
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1), w.composer.member(10)]).toEqual([true, false, null])
+  })
+  it('of no page while no composed document is open: there is none to lay it on', async () => {
+    const w = world({ original })
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(soon(w, 1)).toBe(true)
+    w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
+    expect(soon(w, 1)).toBe(false)
   })
 })
 
@@ -814,6 +897,37 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     expect(w.stack.contentOf(1)?.key).not.toBe(was)
     expect(w.composer.muted(1)).toBe(false)
+  })
+  it('a page gone far with the drawing of the generation before lets it go where its own waits for its turn alone, laid or not: gone back to, it shows its own first', async () => {
+    for (const [ids, done, laid] of [
+      [[], false, false],
+      [null, true, false],
+      [null, true, true],
+    ] as const) {
+      const w = world()
+      w.stack.setNear([1])
+      open(w, rowsOf('de', allIds(w), true))
+      await settle()
+      w.stack.put(1)
+      const was = w.stack.contentOf(1)?.key as string
+      w.composer.setLayer({ ...w.layer }, rowsOf('fr', [...(ids ?? allIds(w))], done))
+      // (a jump away in the task of the change, or once the page is laid anew and its drawing not in place)
+      if (laid) await settle()
+      vi.mocked(w.stack.dropKept).mockClear()
+      w.stack.setNear([3])
+      const drop = vi.mocked(w.stack.dropKept).mock.calls[0]?.[0]
+      expect([drop?.(was, 1) ?? false, drop?.(was, 2) ?? false]).toEqual([done, false])
+      expect(w.composer.laid(1) !== null).toBe(!done || laid)
+      expect(w.stack.contentOf(1)?.key === was).toBe(!done)
+      // (its own once in place is kept as any)
+      if (!laid) continue
+      w.stack.setNear([1])
+      w.stack.put(1)
+      vi.mocked(w.stack.dropKept).mockClear()
+      w.stack.setNear([3])
+      const own = w.stack.contentOf(1)?.key as string
+      expect(vi.mocked(w.stack.dropKept).mock.calls.some(([f]) => f?.(own, 1) ?? true)).toBe(false)
+    }
   })
   it("the document gone with a translation shown: counted and muted while the stack leaves it there, until the next document's commit", async () => {
     const w = world()

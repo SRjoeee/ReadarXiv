@@ -357,8 +357,9 @@ export function createComposer(o: ComposerOptions): Composer {
   let shown = true,
     gen = 0,
     disposed = false
-  /** the parts read (a promise each, by page), the Page of each page laid this generation, the committed ones */
-  const parts = new Map<number, Promise<Part | null>>()
+  /** the parts read (a promise each, by page, and whether its part is in hand), the Page of each page laid this generation, the
+   *  committed ones */
+  const parts = new Map<number, { read: Promise<Part | null>; got: boolean }>()
   const pages = new Map<number, Page>()
   const commits = new Map<number, Commit>()
   const members = new Map<number, Placed>()
@@ -525,7 +526,13 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    return originalOf(n, settledOriginal(n))
+    const left = originalOf(n, settledOriginal(n))
+    return left?.kind === 'left' && soon(n) ? { ...left, soon: true } : left
+  }
+  /** whether page n waits for its turn alone: a document to lay on, a page of the layer laid before, its part and the rows in
+   *  hand. It then shows neither the original (LeftContent.soon) nor, gone back to, the translation before */
+  function soon(n: number): boolean {
+    return !!(composed && firstTold && rows?.done && parts.get(n)?.got)
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -663,26 +670,28 @@ export function createComposer(o: ComposerOptions): Composer {
   function partFor(n: number): Promise<Part | null> {
     let p = parts.get(n)
     if (!p && layer) {
-      const l = layer
-      p = l.part(n).then((part) => {
+      const read = layer.part(n).then((part) => {
         // (and its frames' members, the units TeX set turned (Part.frames): the toggles hold them as any member of their kind,
         // and the registry holds each on the page, its geometry turned onto it (onPage), as the text layer matches a run to its
         // member, the marks stand over it and a pane's sync finds it, in the page's coordinates)
-        if (part && layer === l)
+        if (part && p && parts.get(n) === p) {
+          p.got = true
           for (const m of membersOnPage(part))
             if (!members.has(m.ord)) {
               members.set(m.ord, m)
               if (typeof m.text === 'string') toggleOf.set(m.text, toggleKind(m))
             }
+        }
         return part
       })
       // (a part that cannot be read is asked again on a zoom, coming near or the next scroll)
-      p.catch(() => {
+      read.catch(() => {
         if (parts.get(n) === p) parts.delete(n)
       })
+      p = { read, got: false }
       parts.set(n, p)
     }
-    return p ?? Promise.resolve(null)
+    return p?.read ?? Promise.resolve(null)
   }
   function askLay(n: number) {
     if (disposed || !layer || !rows || !composed) return
@@ -952,7 +961,6 @@ export function createComposer(o: ComposerOptions): Composer {
   // ---------------------------------------------------------------- a generation: another target, the toggles, another layer
   function newGeneration() {
     gen++
-    firstTold = false
     stopAhead()
     aheadNothing.clear()
     queue.clear()
@@ -1201,6 +1209,13 @@ export function createComposer(o: ComposerOptions): Composer {
           P.clock = 0
         }
         if (holding?.n === n && !holding.faces) letHoldGo(true)
+        // (kept off the view with a drawing of a generation before, its own waiting for its turn alone: let go, so that the page
+        // gone back to shows its own first; one laid again for a row, gen -1, is of this generation's)
+        if (c && c.gen >= 0 && soon(n)) {
+          const own = c.gen === gen ? keyOf(c) : ''
+          stack.dropKept((key, m) => m === n && key !== own)
+          if (!own) uncommit(n)
+        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo(true)
@@ -1283,6 +1298,7 @@ export function createComposer(o: ComposerOptions): Composer {
         parts.clear()
         members.clear()
         toggleOf.clear()
+        firstTold = false
       }
       layer = next
       unrows?.()

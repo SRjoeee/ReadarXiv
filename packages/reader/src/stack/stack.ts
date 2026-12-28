@@ -72,6 +72,9 @@ const LEFT_WAIT_MS = 1500
 const WARM_PAGES = 4
 /** a cover's fade over what took its place */
 const COVER_OUT_MS = 240
+/** how long the left's copy waits for a translation on its way, ms: with a paper's files cached, nine translations in ten stood
+ *  209 ms after a jump, 281 on the page under the one jumped to (measured 2026-12-28, PDF-READER §11.8) */
+const SOON_MS = 250
 /** the mark of a slot whose drawing is kept off the view: the reader's sheet holds the drawing out of the layout tree */
 const KEPT = 'data-axt-kept'
 /** the most device pixels of laid pages' drawings kept off the view on any device
@@ -174,6 +177,8 @@ interface LeftContent {
   kind: 'left'
   key: string
   fallback: ViewContent
+  /** its translation waits for its turn alone: the copy waits for it, SOON_MS at most */
+  soon?: boolean
 }
 /** a page of text in grey, while there is no original to draw */
 interface SkeletonContent {
@@ -310,9 +315,9 @@ interface Drawing {
   /** its page view (a page view's content), else null */
   view: PDFPageView | null
   over: HTMLElement | null
-  /** the copy of the left's canvas it shows (a left content's), else null */
+  /** the copy of the left's canvas it shows (a left content's; out of its holder while it waits for a translation), else null */
   copy: HTMLCanvasElement | null
-  /** the scale its canvas was last drawn at */
+  /** the scale its canvas (a left content's: the left's) was last drawn at; 0: not yet */
   drawnAt: number
   /** the canvas it shows where its page view's last drawing was given up, until it is drawn again (`drawKept`) */
   was: HTMLCanvasElement | null
@@ -399,7 +404,8 @@ export interface Stack {
   covers(n?: number): void
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
-  /** the laid drawings kept off the view that `drop` names let go (all by default): another attempt's, another target's */
+  /** the laid drawings of far pages that `drop` names let go (all by default), kept off the view or held for the focus, which
+   *  the page then has itself: another attempt's, another target's */
   dropKept(drop?: (key: string, n: number) => boolean): void
   /** slot n's content drawn now though the slot is far (a page ahead), after the view's own drawings, and kept off the view
    *  within the budget: resolves whether it is kept (false: let go, failed, or given up by `signal`) */
@@ -830,6 +836,7 @@ export function createStack(o: StackOptions): Stack {
     copyLeft(s, d)
     return d
   }
+  /** the left's pixels taken in a copy of d's, to be put in its place (`showLeft`) */
   function copyLeft(s: Slot, d: Drawing): boolean {
     const src = o.left?.canvas(s.n)
     if (!src) {
@@ -850,18 +857,26 @@ export function createStack(o: StackOptions): Stack {
       return false
     }
     stopMirror(s, d)
-    const was = d.copy
+    if (d.copy) Object.assign(d.copy, { width: 0, height: 0 })
     d.copy = c
-    d.since ??= frameNow()
-    if (GLANCE) d.drawnAt = scale
-    if (was?.parentNode === d.holder) was.replaceWith(c)
-    else d.holder.replaceChildren(c)
-    if (was) {
-      was.width = 0
-      was.height = 0
-    }
-    counts.copies++
+    d.drawnAt = scale
     return true
+  }
+  /** the copy slot s's drawing d holds put in its place, where it is not there yet */
+  function showLeft(s: Slot, d = s.shown) {
+    if (!d?.copy || d.copy.parentNode) return
+    d.holder.replaceChildren(d.copy)
+    d.since ??= frameNow()
+    counts.copies++
+    tell('drawn', { n: s.n, scale, key: d.key, detail: false })
+    if (GLANCE) cover(s)
+  }
+  /** whether slot s's translation, `c` its content, is on its way: laid, or waiting for its turn alone */
+  const coming = (c: PageContent | null) => !!c && (c.kind === 'left' ? !!c.soon : isView(c) && !c.own)
+  /** slot s's first copy, in d, put in its place: at once, or SOON_MS from now where its translation is on its way */
+  function showFirst(s: Slot, d: Drawing) {
+    if (coming(contentOf(s.n))) clock.later(() => showLeft(s, d), SOON_MS)
+    else showLeft(s, d)
   }
   const LOADING = ['loadingIcon', 'loading']
   /**
@@ -982,6 +997,7 @@ export function createStack(o: StackOptions): Stack {
     if (disposed || !s.near) return
     const c = contentOf(s.n)
     if (!c) return
+    if (!coming(c)) showLeft(s)
     if (s.next && s.next.key !== c.key) {
       release(s.next, s)
       s.next = null
@@ -1013,7 +1029,8 @@ export function createStack(o: StackOptions): Stack {
     const d = s.shown
     const c = d?.content
     const base = !!c && (c.kind === 'left' || (isView(c) && c.own))
-    const px = base ? pixelsShown(d) : null
+    // (a copy that waits for its translation is not there yet)
+    const px = base && d?.since !== undefined ? pixelsShown(d) : null
     const make = base ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (has) areaSoon()
@@ -1092,12 +1109,10 @@ export function createStack(o: StackOptions): Stack {
       keepFocus(s, focus)
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
+    if (d.copy) return showFirst(s, d)
     if (d.view) d.since ??= frameNow()
     if (GLANCE) cover(s)
-    if (!d.view) {
-      if (d.copy) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
-      return
-    }
+    if (!d.view) return
     rounding(s)
     tell('drawn', { n: s.n, scale: d.drawnAt, key: d.key, detail: false })
     // (the reads waiting for it served now, whole, before a far drawing is kept or let go)
@@ -1194,19 +1209,19 @@ export function createStack(o: StackOptions): Stack {
       release(s.next, s)
       s.next = null
     }
-    if (!s.shown) return
     if (holdsFocus(s)) {
       keptForFocus.add(s)
       return
     }
     keptForFocus.delete(s)
+    // (one whose drawing was let go while it held the focus is hidden again)
+    if (!s.shown) return name(s)
     const d = s.shown
     const px = d.over && d.view ? pixelsOf(d) : 0
     if (!px || px > keepPixels) {
       release(d, s)
       s.shown = null
-      name(s)
-      return
+      return name(s)
     }
     keep(s, px + awayOf(d))
     trim(s.n)
@@ -1419,7 +1434,8 @@ export function createStack(o: StackOptions): Stack {
     s.div.tabIndex = -1
     s.div.focus({ preventScroll: true })
   }
-  /** a slot's name for assistive technology: a page of its pane where it shows one (not the skeleton), else hidden */
+  /** a slot's name for assistive technology: a page of its pane where it shows one (not the skeleton), else hidden; one far and
+   *  held for the focus keeps the name it has */
   function name(s: Slot) {
     if (s.shown && s.shown.content.kind !== 'skeleton') {
       s.div.removeAttribute('aria-hidden')
@@ -1429,7 +1445,7 @@ export function createStack(o: StackOptions): Stack {
         if (clock.now() <= pending.until) focusSlot(s)
         else pending = null
       }
-    } else {
+    } else if (!keptForFocus.has(s)) {
       s.div.setAttribute('aria-hidden', 'true')
       s.div.removeAttribute('role')
       s.div.removeAttribute('aria-label')
@@ -1573,6 +1589,8 @@ export function createStack(o: StackOptions): Stack {
     },
     setScale(next, drawingDelay = -1) {
       if (disposed || !(next > 0)) return
+      // (the copies that wait shown first, at the scale they are of: the left has none to copy until it is drawn at the next)
+      for (const s of slots) showLeft(s)
       scale = next
       // (a zoom's or a pinch's steps: the laid pages' text layers out of layout from the first step until TEXT_BACK_MS after
       // the redraw, so that a run of steps sizes their spans once, after its last)
@@ -1643,11 +1661,14 @@ export function createStack(o: StackOptions): Stack {
       // task; the left's loading mark kept as it stands until then)
       d.mirror?.disconnect()
       d.mirror = null
+      // (the first alone may wait for the page's translation: held back, SOON_MS at most)
+      const first = !d.drawnAt
+      d.drawnAt ||= scale
       clock.frame(() => {
         if (s.shown !== d || disposed) return
-        if (copyLeft(s, d)) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
-        else for (const c of LOADING) s.div.classList.remove(c)
-        if (GLANCE) cover(s)
+        if (!copyLeft(s, d)) for (const c of LOADING) s.div.classList.remove(c)
+        else if (first) showFirst(s, d)
+        else showLeft(s, d)
       })
     },
     ahead(n, signal) {
@@ -1737,7 +1758,15 @@ export function createStack(o: StackOptions): Stack {
       })
     },
     dropKept(drop = () => true) {
-      for (const s of slots) if (s.kept && s.shown && drop(s.shown.key, s.n)) unkeep(s, true)
+      const next = pending
+      for (const s of slots) {
+        if (!s.shown?.over || !(s.kept || keptForFocus.has(s)) || !drop(s.shown.key, s.n)) continue
+        // (held in place for the focus: the page itself has it from now, a link of the drawing's too; not one that has just left)
+        if (!s.kept && holdsFocus(s)) focusSlot(s)
+        unkeep(s, true)
+      }
+      // (a focus on its way to another page goes there all the same)
+      pending = next
     },
     page: (n) => slots[n - 1]?.div ?? null,
     viewport: (n) => viewportAt(n),
