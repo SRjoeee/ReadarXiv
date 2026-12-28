@@ -1572,6 +1572,64 @@ describe("a slot's cover (Stack.coverOf): what its owner lays over the original'
       }
     })
 
+    it('a zoom shows the original that waits, before the scale changes: the left has no page to copy until it has drawn anew', () => {
+      const drawn: number[] = []
+      stack.on('drawn', (e) => drawn.push(e.scale))
+      content = soon
+      leftDraws(1)
+      clock.tick(100)
+      expect(copies()).toBe(0)
+      // (the left's pixels are of another scale from the zoom's first step on: PanesOptions' left.canvas is null)
+      left.clear()
+      stack.setScale(2, 400)
+      expect([copies(), stack.page(1)?.querySelector('canvas')?.width, drawn]).toEqual([1, 10, [1]])
+      stack.setScale(3, 400)
+      leftDraws(1)
+      clock.tick(1000)
+      expect([copies(), stack.probe().copies, drawn]).toEqual([1, 2, [1, 3]])
+    })
+
+    it('a slot waits once: the left drawn again shows the original at once, its first drawing copied or not, and no wait before it is run again', () => {
+      content = soon
+      leftDraws(1)
+      clock.tick(100)
+      leftDraws(1)
+      expect([copies(), stack.probe().copies]).toEqual([1, 1])
+      clock.tick(1000)
+      expect(stack.probe().copies).toBe(1)
+      jump()
+      content = soon
+      // (its scale gone before the frame the copy is taken in)
+      stack.leftDrawn(1, true)
+      frame()
+      expect(copies()).toBe(0)
+      leftDraws(1)
+      expect(copies()).toBe(1)
+    })
+
+    it('no cover stands over an original that waits: over it once it is shown', () => {
+      stack.coverOf = (_n, drawn) =>
+        drawn ? () => Object.assign(document.createElement('p'), { id: 'over' }) : () => null
+      const cover = () => stack.page(1)?.querySelectorAll('#over').length
+      content = soon
+      leftDraws(1)
+      stack.covers(1)
+      expect([copies(), cover()]).toEqual([0, 0])
+      clock.tick(250)
+      expect([copies(), cover()]).toEqual([1, 1])
+    })
+
+    it('the original that waits is shown as its translation is on its way no more: another target, a document withdrawn', () => {
+      content = soon
+      leftDraws(1)
+      clock.tick(80)
+      content = leftOf
+      stack.refresh(1)
+      expect(copies()).toBe(1)
+      clock.tick(1000)
+      expect(stack.probe().copies).toBe(1)
+    })
+
     it("the left's loading mark stands on the right until the left has drawn, not for the wait after it", async () => {
       leftBox = document.createElement('div')
       leftBox.className = 'page loadingIcon loading'

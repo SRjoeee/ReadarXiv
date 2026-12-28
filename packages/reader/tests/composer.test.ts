@@ -486,6 +486,45 @@ describe("a page's translation told on its way (LeftContent.soon): the right sho
     await settle()
     expect([w.composer.laid(2) !== null, soon(w, 1)]).toEqual([true, false])
   })
+  it('of a page whose part came while the target changed: read once, in hand for the target shown now, its members with it', async () => {
+    const w = world({ original })
+    const late = Promise.withResolvers<void>()
+    const part = w.layer.part
+    w.layer.part = async (n) => (n === 1 ? late.promise.then(() => part(n)) : part(n))
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    // (the same parts in another object: reader.ts makes one for each target)
+    w.composer.setLayer({ ...w.layer }, rowsOf('fr', allIds(w), true))
+    late.resolve()
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1), w.composer.member(10)?.ord]).toEqual([true, true, 10])
+  })
+  it("of no page whose part came for the layer before: nor are its members this layer's", async () => {
+    const w = world({ original })
+    const late = Promise.withResolvers<void>()
+    const part = w.layer.part
+    w.layer.part = async (n) => (n === 1 ? late.promise.then(() => part(n)) : part(n))
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    w.composer.setLayer(
+      { ...w.layer, part: (n) => (n === 1 ? new Promise(() => {}) : part(n)) },
+      rowsOf('de', allIds(w), true),
+    )
+    late.resolve()
+    await settle()
+    expect([w.composer.laid(2) !== null, soon(w, 1), w.composer.member(10)]).toEqual([true, false, null])
+  })
+  it('of no page while no composed document is open: there is none to lay it on', async () => {
+    const w = world({ original })
+    w.stack.setNear([1, 2, 3])
+    open(w, rowsOf('de', allIds(w), true))
+    await settle()
+    expect(soon(w, 1)).toBe(true)
+    w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
+    expect(soon(w, 1)).toBe(false)
+  })
 })
 
 describe('a commit gone far before it is in place (its drawing gone with its nearness, stack.ts goFar)', () => {

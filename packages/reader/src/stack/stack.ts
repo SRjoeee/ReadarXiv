@@ -315,9 +315,9 @@ interface Drawing {
   /** its page view (a page view's content), else null */
   view: PDFPageView | null
   over: HTMLElement | null
-  /** the copy of the left's canvas it shows (a left content's), else null */
+  /** the copy of the left's canvas it shows (a left content's; out of its holder while it waits for a translation), else null */
   copy: HTMLCanvasElement | null
-  /** the scale its canvas was last drawn at */
+  /** the scale its canvas (a left content's: the left's) was last drawn at; 0: not yet */
   drawnAt: number
   /** the canvas it shows where its page view's last drawing was given up, until it is drawn again (`drawKept`) */
   was: HTMLCanvasElement | null
@@ -835,6 +835,7 @@ export function createStack(o: StackOptions): Stack {
     copyLeft(s, d)
     return d
   }
+  /** the left's pixels taken in a copy of d's, to be put in its place (`showLeft`) */
   function copyLeft(s: Slot, d: Drawing): boolean {
     const src = o.left?.canvas(s.n)
     if (!src) {
@@ -855,19 +856,22 @@ export function createStack(o: StackOptions): Stack {
       return false
     }
     stopMirror(s, d)
-    const was = d.copy
+    if (d.copy) Object.assign(d.copy, { width: 0, height: 0 })
     d.copy = c
-    d.since ??= frameNow()
-    if (GLANCE) d.drawnAt = scale
-    if (was?.parentNode === d.holder) was.replaceWith(c)
-    else d.holder.replaceChildren(c)
-    if (was) {
-      was.width = 0
-      was.height = 0
-    }
-    counts.copies++
+    d.drawnAt = scale
     return true
   }
+  /** the copy slot s's drawing d holds put in its place, where it is not there yet */
+  function showLeft(s: Slot, d = s.shown) {
+    if (!d?.copy || d.copy.parentNode) return
+    d.holder.replaceChildren(d.copy)
+    d.since ??= frameNow()
+    counts.copies++
+    tell('drawn', { n: s.n, scale, key: d.key, detail: false })
+    if (GLANCE) cover(s)
+  }
+  /** whether slot s's translation, `c` its content, is on its way: laid, or waiting for its turn alone */
+  const coming = (c: PageContent | null) => !!c && (c.kind === 'left' ? !!c.soon : isView(c) && !c.own)
   const LOADING = ['loadingIcon', 'loading']
   /**
    * The slot's loading mark, from what it shows: the left's page box's, mirrored, while it shows the left's drawing still to
@@ -987,6 +991,7 @@ export function createStack(o: StackOptions): Stack {
     if (disposed || !s.near) return
     const c = contentOf(s.n)
     if (!c) return
+    if (!coming(c)) showLeft(s)
     if (s.next && s.next.key !== c.key) {
       release(s.next, s)
       s.next = null
@@ -1005,8 +1010,6 @@ export function createStack(o: StackOptions): Stack {
     if (!s.next) s.next = drawingOf(s, c)
     const d = s.next
     if (!d) return
-    // (it stays the original's: the copy waits for no translation)
-    if (isView(c) && c.own && s.shown?.content.kind === 'left' && !s.shown.copy) copyLeft(s, s.shown)
     // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
     if (!d.view) drawnNow(s, d)
     else ask(s, d)
@@ -1020,7 +1023,8 @@ export function createStack(o: StackOptions): Stack {
     const d = s.shown
     const c = d?.content
     const base = !!c && (c.kind === 'left' || (isView(c) && c.own))
-    const px = base ? pixelsShown(d) : null
+    // (a copy that waits for its translation is not there yet)
+    const px = base && d?.since !== undefined ? pixelsShown(d) : null
     const make = base ? stack.coverOf?.(s.n, !!px) : null
     const has = s.cover
     if (has) areaSoon()
@@ -1099,12 +1103,10 @@ export function createStack(o: StackOptions): Stack {
       keepFocus(s, focus)
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
+    if (d.copy) return showLeft(s)
     if (d.view) d.since ??= frameNow()
     if (GLANCE) cover(s)
-    if (!d.view) {
-      if (d.copy) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
-      return
-    }
+    if (!d.view) return
     rounding(s)
     tell('drawn', { n: s.n, scale: d.drawnAt, key: d.key, detail: false })
     // (the reads waiting for it served now, whole, before a far drawing is kept or let go)
@@ -1580,6 +1582,8 @@ export function createStack(o: StackOptions): Stack {
     },
     setScale(next, drawingDelay = -1) {
       if (disposed || !(next > 0)) return
+      // (the copies that wait shown first, at the scale they are of: the left has none to copy until it is drawn at the next)
+      for (const s of slots) showLeft(s)
       scale = next
       // (a zoom's or a pinch's steps: the laid pages' text layers out of layout from the first step until TEXT_BACK_MS after
       // the redraw, so that a run of steps sizes their spans once, after its last)
@@ -1650,19 +1654,14 @@ export function createStack(o: StackOptions): Stack {
       // task; the left's loading mark kept as it stands until then)
       d.mirror?.disconnect()
       d.mirror = null
-      const copy = () => {
-        if (s.shown !== d || disposed) return
-        if (copyLeft(s, d)) tell('drawn', { n: s.n, scale, key: d.key, detail: false })
-        else for (const c of LOADING) s.div.classList.remove(c)
-        if (GLANCE) cover(s)
-      }
+      // (the first alone may wait for the page's translation: held back, SOON_MS at most)
+      const first = !d.drawnAt
+      d.drawnAt ||= scale
       clock.frame(() => {
-        const c = contentOf(n)
-        const soon = c && (c.kind === 'left' ? c.soon : isView(c) && !c.own)
-        if (!soon || d.copy) return copy()
-        // (the left has drawn: its loading mark does not stand on the right for the wait)
-        markOf(s)
-        clock.later(copy, SOON_MS)
+        if (s.shown !== d || disposed) return
+        if (!copyLeft(s, d)) for (const c of LOADING) s.div.classList.remove(c)
+        else if (first && coming(contentOf(n))) clock.later(() => showLeft(s, d), SOON_MS)
+        else showLeft(s, d)
       })
     },
     ahead(n, signal) {

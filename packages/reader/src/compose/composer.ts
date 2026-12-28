@@ -357,9 +357,9 @@ export function createComposer(o: ComposerOptions): Composer {
   let shown = true,
     gen = 0,
     disposed = false
-  /** the parts read (a promise each, by page), the Page of each page laid this generation, the committed ones */
-  const parts = new Map<number, Promise<Part | null>>()
-  const inHand = new Set<number>()
+  /** the parts read (a promise each, by page, and whether its part is in hand), the Page of each page laid this generation, the
+   *  committed ones */
+  const parts = new Map<number, { read: Promise<Part | null>; got: boolean }>()
   const pages = new Map<number, Page>()
   const commits = new Map<number, Commit>()
   const members = new Map<number, Placed>()
@@ -526,9 +526,10 @@ export function createComposer(o: ComposerOptions): Composer {
         },
       }
     }
-    // (`soon`: a page of the paper laid before, this one's part and the rows in hand)
+    // (`soon`: a document to lay on, a page of the paper laid before, this one's part and the rows in hand)
     const left = originalOf(n, settledOriginal(n))
-    return left?.kind === 'left' && firstTold && rows?.done && inHand.has(n) ? { ...left, soon: true } : left
+    const soon = composed && firstTold && rows?.done && parts.get(n)?.got
+    return left?.kind === 'left' && soon ? { ...left, soon } : left
   }
   /** whether page n stays the original's for now: it failed, stalled, has no part or was laid with nothing */
   function settledOriginal(n: number): boolean {
@@ -666,27 +667,28 @@ export function createComposer(o: ComposerOptions): Composer {
   function partFor(n: number): Promise<Part | null> {
     let p = parts.get(n)
     if (!p && layer) {
-      const l = layer
-      p = l.part(n).then((part) => {
+      const read = layer.part(n).then((part) => {
         // (and its frames' members, the units TeX set turned (Part.frames): the toggles hold them as any member of their kind,
         // and the registry holds each on the page, its geometry turned onto it (onPage), as the text layer matches a run to its
         // member, the marks stand over it and a pane's sync finds it, in the page's coordinates)
-        if (part && layer === l) inHand.add(n)
-        if (part && layer === l)
+        if (part && p && parts.get(n) === p) {
+          p.got = true
           for (const m of membersOnPage(part))
             if (!members.has(m.ord)) {
               members.set(m.ord, m)
               if (typeof m.text === 'string') toggleOf.set(m.text, toggleKind(m))
             }
+        }
         return part
       })
       // (a part that cannot be read is asked again on a zoom, coming near or the next scroll)
-      p.catch(() => {
+      read.catch(() => {
         if (parts.get(n) === p) parts.delete(n)
       })
+      p = { read, got: false }
       parts.set(n, p)
     }
-    return p ?? Promise.resolve(null)
+    return p?.read ?? Promise.resolve(null)
   }
   function askLay(n: number) {
     if (disposed || !layer || !rows || !composed) return
@@ -1285,7 +1287,6 @@ export function createComposer(o: ComposerOptions): Composer {
       // (the same layer whatever object carries it: its parts are read once)
       if (layer?.part !== next?.part) {
         parts.clear()
-        inHand.clear()
         members.clear()
         toggleOf.clear()
       }

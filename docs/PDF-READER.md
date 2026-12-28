@@ -2732,13 +2732,16 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   `contentOf`'s `soon`). Side by side, a jump to a page not seen before showed the original on the right for about a
   tenth of a second and then its translation: the left's drawing was copied as soon as it was there, whatever was known
   of the page. The first copy now waits where the page is laid already, or where nothing is left to wait for but its
-  turn: a page of the paper has been laid, every row is in and the page's own part is read. It waits a quarter of a
-  second at most (`SOON_MS`); then the original comes, the translation late or hanging; the slot is empty meanwhile, the
-  left's loading mark gone as the left has drawn. Everywhere else it comes in the next frame, as before: as a paper
-  opens, while it is being translated, while the page's part is still on the line (a slow network's case: the original
-  is there as soon as it was), and as soon as the page is known to have no translation. A copy that stands is taken
-  again at once at another scale. A pane alone (a phone, a narrow window) draws the page itself and takes no copy:
-  nothing changes there.
+  turn: a composed document is open, a page of the paper has been laid, every row is in and the page's own part is read
+  (told by the entry of the part's read itself, `partFor`: it goes with it). The left's pixels are taken in the next
+  frame as ever and held out of the slot: a place waits once, a quarter of a second at most (`SOON_MS`), and the
+  original held comes at once where a zoom begins (the left has no page to copy until it is drawn at the new scale, 0.4
+  s after the last step), where the left has drawn again, and where the translation is on its way no more (another
+  target, the document withdrawn). The slot is empty meanwhile, the left's loading mark gone as the left has drawn.
+  Everywhere else it comes in the next frame, as before: as a paper opens, while it is being translated, while the
+  page's part is still on the line (a slow network's case: the original is there as soon as it was), and as soon as the
+  page is known to have no translation. A copy that stands is taken again at once at another scale. A pane alone (a
+  phone, a narrow window) draws the page itself and takes no copy: nothing changes there.
   *Measured* on recordings of the screen, frame by frame (Chromium; eight prepared papers of 0.3 to 15.5 MB; a contents
   entry clicked, a page number typed, End; 1440 × 900 at 2x and 1920 × 1080 at 1x; the same jumps before and after).
   With the paper's files in the browser's cache, 105 jumps: the original first on 96, now 17; the translation shown
