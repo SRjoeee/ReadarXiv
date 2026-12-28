@@ -433,7 +433,7 @@ function kept(at: L, t: string, c: Ctx): boolean {
 const cell = (b: readonly L[], c: Ctx) => b.length < 5 && ((b[0] as L).size < 0.93 * c.body || !prose(b))
 
 /** a paragraph or a part of one as the page's lines give it: a heading; what stays the original's (`still`: `display`, a
- *  formula's line); a float's words; `parts`: what it was joined of, each read by itself where the whole cannot be */
+ *  formula's line, its number, its limits); a float's words; `parts`: what it was joined of, each read by itself where the whole cannot be */
 type Passage = Pick<Block, 'lines' | 'label' | 'title'> & {
   heading: boolean
   still: boolean
@@ -533,7 +533,9 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       lines: b,
       heading,
       still,
-      display: !heading && all.some((r) => r.math) && b.reduce((n, l) => n + lettersBeside(l), 0) < 12,
+      display:
+        !heading &&
+        (!b.some(worded) || (all.some((r) => r.math) && b.reduce((n, l) => n + lettersBeside(l), 0) < 12)),
     }
     if (still) return [own]
     const head = b[0] as L
@@ -593,9 +595,8 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       const both = [...o.lines, ...p.lines]
       const stands = (l: L) => l.base < last.base && l.base > first.base && over(l, both)
       const between = gone.filter((q) => q !== o && q.lines.some(stands))
-      // (a display, and what is set apart of it with no word: its number, its limits)
-      const alone = between.some((q) => q.display) && between.every((q) => q.display || !q.lines.some(worded))
-      const held = alone ? between.flatMap((q) => q.lines.filter(stands)) : []
+      const apart = between.every((q) => q.display) ? between.flatMap((q) => q.lines.filter(stands)) : []
+      const held = apart.some((l) => l.runs.some((r) => r.math)) ? apart : []
       const right = Math.max(...o.lines.filter((l) => over(l, [last])).map((l) => l.x1))
       const full = prose(o.lines) && o.lines.length > 1 && right - last.x1 < 0.2 * last.size
       // (a paragraph's first line is set in, one gone on with is on its edge)
@@ -667,9 +668,9 @@ function listed(blocks: Block[], after: boolean): boolean[] {
   const parts: { named: boolean; at: number[] }[] = [{ named: after, at: [] }]
   blocks.forEach((b, i) => {
     if (b.of.includes('inkheads')) return
-    // (a short entry has a heading's number)
+    // (a short entry has a heading's number; a title in its paragraph's line parts nothing)
     if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
-    else if (b.unit.kind === 'heading' && !entry[i]) parts.push({ named: false, at: [] })
+    else if (b.unit.kind === 'heading' && !b.title && !entry[i]) parts.push({ named: false, at: [] })
     else parts.at(-1)?.at.push(i)
   })
   const under = parts.filter((p) => p.named && p.at.some((i) => entry[i]))
