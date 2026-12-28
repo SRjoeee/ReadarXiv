@@ -873,19 +873,22 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
-  const roomOf = (lines: L[], sep: number): Partial<Placed['room']> => {
+  const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
+    // (what stands next under a line across its column, by its baseline, or by its top where it is taller than its letters)
+    const at = (m: L) => Math.max(m.base, m.ink[3] - 0.8 * m.size)
     const under = (l: L) => {
+      const [x0, x1] = sideOf(l)
       const next = all.filter(
-        (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m) && between(l.ink, m.ink)[0] < 0,
+        (m) => m.base < l.base - 0.5 * l.size && !lines.includes(m) && m.ink[0] < x1 && m.ink[2] > x0,
       )
-      return next.sort((m, n) => n.base - m.base)[0]
+      return next.sort((m, n) => at(n) - at(m))[0]
     }
     const ends = lines.flatMap((l, i) => {
       const next = lines[i + 1]
       const m = !l.held && (!next || next.held || next.base > l.base) ? under(l) : undefined
       // (never nearer a larger line than its own pitch)
       if (m) sep = Math.max(sep, 1.2 * m.size)
-      return m ? [[i, l.base - m.base, Math.max(0, l.base - foot)] as [number, number, number]] : []
+      return m ? [[i, l.base - at(m), Math.max(0, l.base - foot)] as [number, number, number]] : []
     })
     const last = ends.find(([i]) => i === lines.length - 1)
     return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }
@@ -928,6 +931,8 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
     if (sides.length === 1) sides[0] = [c0, c1]
     const [before, first] = [blocks[ord - 1], lines[0] as L]
     const end = before?.title ? before.lines.at(-1) : undefined
+    const colOf = (l: L) => columns.findIndex((ls) => ls.includes(l))
+    const sideOf = (l: L) => sides[colOf(l)] as [number, number]
     return {
       ord,
       // (its title in its first line: the two one line of the page's)
@@ -954,14 +959,17 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
       lead,
       style,
       lines: lines.map((l) => {
-        const col = columns.findIndex((ls) => ls.includes(l))
         const [top, bottom] = l.held ? [l.ink[3], l.ink[1]] : [l.base + 0.72 * l.size, l.base - 0.22 * l.size]
-        return [page, col, l.x0, l.x1, l.base, top, bottom, ...(sides[col] as [number, number]), l.held ? 1 : 0, l.size]
+        return [page, colOf(l), l.x0, l.x1, l.base, top, bottom, ...sideOf(l), l.held ? 1 : 0, l.size]
       }),
       ...(els.length ? { els } : {}),
       ...(spans.length ? { spans } : {}),
       ...(label ? { label: label.is } : {}),
-      room: { below: 0, ...(sides.length === 1 ? { side: [c0, c1] } : {}), ...(FLOW.room ? roomOf(lines, lead) : {}) },
+      room: {
+        below: 0,
+        ...(sides.length === 1 ? { side: [c0, c1] } : {}),
+        ...(FLOW.room ? roomOf(lines, sideOf, lead) : {}),
+      },
       read: ['style', 'lead', 'measure', 'align'],
     }
   })
