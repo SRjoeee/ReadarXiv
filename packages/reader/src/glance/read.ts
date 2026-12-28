@@ -881,7 +881,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
   // (the middle of the page's text: a line alone is centred where it stands about it)
   const middle = (Math.min(...all.map((l) => l.x0)) + Math.max(...all.map((l) => l.x1))) / 2
   /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance; a
-   *  cell borrows none of it, nor does a line alone, which does not tell its column's width (`borrows`) */
+   *  cell states none, nor does a line alone, which does not tell its column's width */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
   // (by its baseline, or by its top where it is taller than its letters)
   const marks = [
@@ -894,12 +894,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     })),
     ...rules.flatMap((ink) => [ink[3], ink[1]].map((y) => ({ of: undefined, ink, base: y, size: 0, at: y }))),
   ]
-  const roomOf = (
-    lines: L[],
-    sideOf: (l: L) => [number, number],
-    sep: number,
-    borrows: boolean,
-  ): Partial<Placed['room']> => {
+  const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
     // (what stands next under a line across its column: a line of text, or a rule or a box's edge under the line's own
     // letters)
     const under = (l: L) => {
@@ -921,7 +916,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       return m ? [[i, l.base - m.at, Math.max(0, l.base - foot)] as [number, number, number]] : []
     })
     const last = ends.find(([i]) => i === lines.length - 1)
-    return { ...(last ? { next: last[1] } : {}), ...(borrows && ends.length ? { runs: ends, sep } : {}) }
+    return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }
   }
   const members = blocks.map((b, ord): Placed => {
     const { lines, els, spans, label } = b
@@ -1002,7 +997,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       room: {
         below: 0,
         ...(sides.length === 1 ? { side: [c0, c1] } : {}),
-        ...(FLOW.room ? roomOf(lines, sideOf, lead, text.length > 1 && !b.of.includes('cell')) : {}),
+        ...(FLOW.room && text.length > 1 && !b.of.includes('cell') ? roomOf(lines, sideOf, lead) : {}),
       },
       read: ['style', 'lead', 'measure', 'align'],
     }
