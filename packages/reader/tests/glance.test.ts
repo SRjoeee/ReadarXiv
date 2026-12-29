@@ -356,9 +356,12 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   stayMs: 0,
   ...o,
 })
+/** the glances a test has made, ended with it: a wait of one left would run out in another test, on that test's clock */
+const made: ReturnType<typeof glanceOf>[] = []
 /** a visit's glance, going on from its coming, as where its three conditions hold then (reader.ts `glanceMay`) */
 const glance = (d: GlanceDeps) => {
   const g = glanceOf(d)
+  made.push(g)
   d.stack.contentOf = (n) => ({ key: 'left', cover: g.cover(n) }) as never
   g.run(true)
   return g
@@ -379,7 +382,10 @@ const cover = (el: HTMLElement | undefined, x: number, y: number) => sees.at(und
 const WHITE = [255, 255, 255, 255]
 const NONE = [0, 0, 0, 0]
 
-afterEach(() => sees.end())
+afterEach(() => {
+  for (const g of made.splice(0)) g.dispose()
+  sees.end()
+})
 beforeEach(() => {
   sees = drawing()
   Object.assign(ground, { bands: [], wait: false, fails: false, painted: [], begun: [], ended: [], on: [] })
