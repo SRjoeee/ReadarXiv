@@ -160,12 +160,14 @@ describe('the capsule', () => {
     const { container } = await mountElement(
       createElement(Capsule, { kind: 'progress', icon: 'spinner', words: plain('Preparing') }),
     )
-    expect(container.querySelector('.capsule > svg.spin')).not.toBeNull()
+    expect(container.querySelector('.capsule > .sign > svg.spin')).not.toBeNull()
     const { container: still } = await mountElement(
       createElement(Capsule, { kind: 'notice', icon: Info, words: plain('Preparing') }),
     )
     expect(
-      [still.querySelector('.capsule > svg'), still.querySelector('.capsule > svg.spin')].map((e) => e !== null),
+      [still.querySelector('.capsule > .sign > svg'), still.querySelector('.capsule > .sign > svg.spin')].map(
+        (e) => e !== null,
+      ),
     ).toEqual([true, false])
   })
 
@@ -197,6 +199,20 @@ describe('the capsule', () => {
     ])
   })
 
+  it('the icon changes with the words it stands for: the new one with them, the old one a picture that leaves; one that stays is not touched', async () => {
+    const at = (icon: 'spinner' | typeof Info, words: string) =>
+      createElement(Capsule, { kind: 'progress', icon, words: plain(words) })
+    const mounted = await mountElement(at('spinner', 'Loading'))
+    const signs = () => [...mounted.container.querySelectorAll<HTMLElement>('.sign')]
+    const [first] = signs()
+    await mounted.rerender(at('spinner', 'Translating'))
+    expect(signs()).toEqual([first])
+    await mounted.rerender(at(Info, 'Copied'))
+    const live = signs().filter((s) => s.dataset.state !== 'out')
+    expect([live.length, live[0]?.querySelector('svg.spin')]).toEqual([1, null])
+    expect(signs().every((s) => s === live[0] || (s.inert && !!s.querySelector('svg.spin')))).toBe(true)
+  })
+
   it('what follows the words comes and goes with them: the new one held for the motion, the old one a picture that leaves, no action of its own', async () => {
     const at = (chip: boolean) =>
       createElement(Capsule, {
@@ -224,7 +240,7 @@ describe('the capsule', () => {
 
 describe('the count', () => {
   /** a box and its cell, laid out nowhere (happy-dom): the count's timing alone */
-  function capsule() {
+  function capsule(one = false) {
     const box = document.createElement('div'),
       cell = document.createElement('span')
     box.className = 'capsule'
@@ -234,7 +250,7 @@ describe('the count', () => {
     const added: string[] = []
     const shown = () =>
       [...cell.querySelectorAll('.line:not([data-state]) .d:not([data-out])')].map((d) => d.textContent).join('')
-    const motion = capsuleMotion(box, cell, { reduced: () => false })
+    const motion = capsuleMotion(box, cell, { reduced: () => false, one })
     // every digit ever put in the cell, as it is put there
     const record = () => {
       for (const d of cell.querySelectorAll('.d'))
@@ -282,6 +298,30 @@ describe('the count', () => {
     motion.stop()
     expect(document.querySelector('.words')!.childElementCount).toBe(0)
   })
+
+  it('told step by step, each step as it comes; a digit gained opens its cell before the next, so that 100 is never read 00', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const { motion, shown } = capsule(true)
+    motion.change(at(60))
+    const seen = [72, 81, 97, 100].map((n) => {
+      vi.advanceTimersByTime(50)
+      motion.change(at(n))
+      return [shown(), document.querySelectorAll('.d[data-out]').length > 0]
+    })
+    // (a step soon after another takes its place, no fade between; the last fades, over the cell that opens)
+    expect(seen).toEqual([
+      ['72', true],
+      ['81', false],
+      ['97', false],
+      ['100', true],
+    ])
+    motion.change(at(7))
+    motion.change(at(12))
+    expect(shown()).toBe('100')
+    vi.advanceTimersByTime(300)
+    expect(shown()).toBe('12')
+    motion.stop()
+  })
 })
 
 describe('an action that comes while the box opens for it (Codex on #317)', () => {
@@ -290,7 +330,7 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
    * paddings 12 and 6, its gap 8. The words drawn, then a chip to come with the box growing for it (141 → 229 px), which
    * shows it once the box is open: 300 ms
    */
-  function opening(reduced: boolean) {
+  function opening(reduced: boolean, one = false) {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     const slot = document.createElement('div'),
       box = document.createElement('div'),
@@ -307,7 +347,8 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
     chip.textContent = 'Show translation'
     after.append(chip)
     const real = window.getComputedStyle.bind(window)
-    const width = (el: Element) => (el === icon ? 15 : el.classList.contains('line') ? 100 : el === after ? 80 : 0)
+    const width = (el: Element) =>
+      el === icon ? 15 : el.classList.contains('line') ? 9 * el.textContent.length + 1 : el === after ? 80 : 0
     const box3 = { paddingInlineStart: '12px', paddingInlineEnd: '6px', columnGap: '8px' } as Record<
       string | symbol,
       string
@@ -323,10 +364,10 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
           },
         }),
     )
-    const motion = capsuleMotion(box, cell, { reduced: () => reduced })
+    const motion = capsuleMotion(box, cell, { reduced: () => reduced, one })
     motion.change(plain('Translating'))
     box.append(after)
-    return { motion, after, chip }
+    return { motion, after, chip, cell }
   }
   afterEach(() => {
     vi.restoreAllMocks()
@@ -368,6 +409,32 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
     unseen.motion.change(plain('Translating'), [], [unseen.after])
     expect(unseen.after.isConnected).toBe(false)
     unseen.motion.stop()
+  })
+
+  it('the one capsule of a host that words the wait: longer words come at once, by opacity and transform alone; others wait for the box', () => {
+    /** the fades of the words that come and of those that go: when each begins, and what it changes */
+    const fades = (one: boolean) => {
+      const { motion, after, cell } = opening(false, one)
+      after.remove()
+      const animate = vi.spyOn(HTMLElement.prototype, 'animate')
+      motion.change(plain('Translating, and in more words'))
+      const lines = [...cell.children]
+      expect(lines.length).toBe(2)
+      const out = animate.mock.calls.flatMap(([frames, o], i) =>
+        lines.includes(animate.mock.contexts[i] as Element)
+          ? [{ at: (o as KeyframeAnimationOptions).delay as number, of: Object.keys((frames as Keyframe[])[0] ?? {}) }]
+          : [],
+      )
+      motion.stop()
+      vi.restoreAllMocks()
+      document.body.innerHTML = ''
+      return out
+    }
+    const own = { at: 0, of: ['opacity', 'transform'] }
+    expect(fades(true)).toEqual([own, own])
+    const [gone, come] = fades(false)
+    expect([gone?.of, come]).toEqual([['opacity', 'translate', 'filter'], gone])
+    expect(gone?.at).toBeGreaterThan(150)
   })
 
   it('a change before it shows takes its wait with it: stopped, nothing is left inert', async () => {

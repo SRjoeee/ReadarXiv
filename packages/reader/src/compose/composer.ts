@@ -16,18 +16,20 @@
 //   still waiting for rows asks meanwhile those of the rows it has). The page in the middle of the view waiting for its faces
 //   asks them at once and holds the next lay as its commit would, and is laid once they are in, before another page's hold. A page laid remembers every row its lay read and what it
 //   saw of it (a translation, a refusal, none in yet), and is laid again, alone, when a row lands that stands otherwise than
-//   it saw (one come, one failed, one stated again otherwise), its drawing kept until the new one commits: so every page laid
+//   it saw (one come, one failed, one stated again otherwise), its drawing kept until the new one is in place: so every page laid
 //   is a lay over the rows as they stand and the toggles as they are (a translation a refusing service failed, brought
 //   later by another or by a retry; the paper's own names, read and waited for by no page; a run's restated sentences).
 // - **What stays the original's.** A page with no part (no layout), a page laid with nothing hidden, a page whose part or lay
-//   or drawing failed (asked again on a zoom, coming near or the next scroll), a page whose drawing is not in place PAGE_MS after
-//   its commit or its return near (one warning; asked again on the next scroll), and a member whose groups the composed
+//   or drawing failed (asked again on a zoom, coming near or the next scroll), a page not drawn PAGE_MS after its commit or its
+//   return near (one warning; asked again on the next scroll), and a member whose groups the composed
 //   document does not hold. The panes are told (`settle`), so that such a page is drawn by its own page view, its text layer
 //   and links its own.
 // - **Another target, the toggles, again** (a generation): every page laid again from the same parts and the same composed
-//   document; a near laid page keeps its drawing (the target before's) until the new one's commits, muted meanwhile (nothing of
-//   it lit or hit); one the new generation lays with nothing, or fails, the original's; the drawings kept off the view, the
-//   generation before's, let go. The left pane is not touched. A row stated again otherwise (our server's run on the source's
+//   document; a laid page stays what it is (the target before's) until its slot has taken the new one, muted meanwhile (nothing of
+//   it lit or hit), and where the new generation lays it with nothing or fails: its record is kept (Commit), so that one far from
+//   the view whose drawing the budget let go is drawn again as it was read. A kind put back to the original goes from the pages
+//   that have it, at once and by itself; another document or another layer ends every record, its places being no longer the
+//   page's. The left pane is not touched. A row stated again otherwise (our server's run on the source's
 //   units, begun before the bundle states which units are cut into sentences, replaced mid-way by one on the layer's, which
 //   states the same ids again with their sentences: our server's units wanted and its recent run; format.ts fits)
 //   lays again the pages that read it, as any landing that changes what a page read: laid once for good, a page lit its units
@@ -216,6 +218,8 @@ export interface ComposerEvents {
   /** page n settled as the original's (a failure, a stall, the rule: no part, nothing of its own hidden), told no `laid` where
    *  nothing of it was committed: what the reader counts as held reads the page then (page(n)) */
   settled: { n: number }
+  /** page n laid over the rows in, some of its own not among them */
+  waits: { n: number }
 }
 
 export interface Composer {
@@ -255,6 +259,9 @@ export interface Composer {
   ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
+  /** whether page n has no page of the layer yet for want of rows: some of its own not among those in now, whatever was in as it
+   *  was laid */
+  waits(n: number): boolean
   /** every member of the layer laid so far, by ord (the parts' Placed) */
   member(ord: number): Placed | null
   /** every page of the layer laid, for the PDF download (export/): a page's commit of this generation where it has one, else its
@@ -309,12 +316,19 @@ export interface ComposerOptions {
 
 /** what a page's lay read: each row id and the row it saw (undefined: none was in) */
 type Read = Map<string, Row | undefined>
+/** a page laid: all its slot needs to draw it, and to draw it again once that drawing has been let go. It is its page's until the
+ *  slot has taken the next */
 interface Commit {
   page: Page
+  part: Part
+  /** the language it is laid in */
+  lang: string
   tick: number
   gen: number
-  /** shown in its slot (its drawing put in place) */
+  /** taken by its slot (its drawing put in place) */
   shown: boolean
+  /** the one its slot had taken before, until this is: the page's again where this comes to nothing */
+  was: Commit | null
   /** every row its lay read, as it saw it: a landing that changes one lays the page again (moved) */
   read: Read
   /** the served faces' slices lost for now a text of its lay needs (faces.ts `lostIn`): one that comes lays the page again */
@@ -340,8 +354,41 @@ const browserTimers: Clock = {
   frame: (f) => requestAnimationFrame(() => f()),
   cancel: (id) => cancelAnimationFrame(id),
 }
-const keyOf = (c: Commit) => `laid:${c.tick}`
+const keyOf = (c: Commit) => `laid:${c.lang}:${c.tick}`
 const none = (): Read => new Map()
+
+/** whether a page has a translation of its own to put in place of the original's words */
+const hides = (page: Page) => page.members.some((m) => m.state === 'laid' && m.off)
+/** the page with the members that go made the original's, their links back at A's boxes as the typesetter places a member not
+ *  laid (Page.links' owner: the part's links it owns on this page; one moved with its translation would open over the
+ *  original's text) */
+function without(page: Page, part: Part, goes: (m: Laid) => boolean): Page {
+  const unwrapped = new Set<number>()
+  const out = page.members.map((m): Laid => {
+    if (m.state !== 'laid' || !m.off || !goes(m)) return m
+    unwrapped.add(m.ord)
+    // (the original's: it draws nothing of its own, so it states no extent, nor any of its lines')
+    const { extent: _e, lineExtents: _l, ...rest } = m
+    return { ...rest, state: 'unwrapped', off: 0, lines: [], lit: { ...m.lit, right: m.lit.left, own: [] } }
+  })
+  if (!unwrapped.size) return page
+  const links: Page['links'] = page.links.filter(([, , owner]) => owner === undefined || !unwrapped.has(owner))
+  for (const l of part.links ?? [])
+    if (l.owner && unwrapped.has(l.owner[0]) && (l.page ?? page.page) === page.page)
+      links.push([l.box, l.to, l.owner[0], l.border, l.owner[1]])
+  return { ...page, members: out, links }
+}
+/** whether a row a lay read stands otherwise now: come, failed, stated again otherwise (the same row read anew, as its run's
+ *  whole states it again, is none: kept as the one read, so that it is compared once) */
+const moved = (read: Read, rows: Rows): boolean => {
+  for (const [id, was] of read) {
+    const now = rows.get(id)
+    if (now === was) continue
+    if (!now || !was || JSON.stringify(now) !== JSON.stringify(was)) return true
+    read.set(id, now)
+  }
+  return false
+}
 
 export function createComposer(o: ComposerOptions): Composer {
   const { stack, faces } = o
@@ -373,6 +420,12 @@ export function createComposer(o: ComposerOptions): Composer {
       recs.set(n, P)
     }
     return P
+  }
+  /** a page's stall clock stopped, where one runs */
+  const unclock = (P?: PageRec) => {
+    if (!P) return
+    clock.clear(P.clock)
+    P.clock = 0
   }
   /** A's text content of each page of the composed document (the same for every target) */
   const texts = new Map<number, Promise<TextContent>>()
@@ -454,29 +507,17 @@ export function createComposer(o: ComposerOptions): Composer {
   const healFor = (n: number, lost: readonly string[]) => {
     if (lost.length) faces.heal?.(lost, wantedOf(n))
   }
-  /** whether a row a lay read stands otherwise now: come, failed, stated again otherwise (the same row read anew, as its run's
-   *  whole states it again, is none: kept as the one read, so that it is compared once) */
-  const moved = (read: Read): boolean => {
-    for (const [id, was] of read) {
-      const now = rowsView.get(id)
-      if (now === was) continue
-      if (!now || !was || JSON.stringify(now) !== JSON.stringify(was)) return true
-      read.set(id, now)
-    }
-    return false
-  }
   /** the pages laid this generation whose lay read what stands otherwise now (`changed`: a row it read, or a slice lost for now
    *  it met that came) laid again, as follows */
   function layAgain(changed: (read: Read, lost: readonly string[]) => boolean) {
-    // (a page laid this generation whose lay read a row that stands otherwise now: laid again, alone, its drawing kept and
-    // muted until the new one commits (a page far from the view let go, laid again as it comes near); one laid with
-    // nothing of its own, the original's by the rule no more, laid again here or once it comes near)
+    // (a page laid this generation whose lay read a row that stands otherwise now: laid again, alone, here or once it comes near,
+    // its drawing kept and muted until the new one's is in place; one laid with nothing of its own, the original's by the rule
+    // no more, the same)
     for (const [n, c] of [...commits])
       if (c.gen === gen && changed(c.read, c.lost)) {
         c.gen = -1
         pages.delete(n)
         if (stack.near(n)) askLay(n)
-        else uncommit(n)
       }
     for (const [n, P] of recs)
       if (P.nothing && changed(P.read, P.lost)) {
@@ -503,13 +544,13 @@ export function createComposer(o: ComposerOptions): Composer {
     if (c && composed && groups) {
       const doc = composed,
         g = groups,
-        page = c.page
+        { page, lang } = c
       return {
         key: keyOf(c),
         doc,
         config: g.laid,
         own: false,
-        over: (at) => overlay(n, page, doc, g, at),
+        over: (at) => overlay(n, page, lang, doc, g, at),
         again: (el, at) => cropsAgain(page, doc, g, el, at),
         detail: (el, at, area) => cropsDetail(page, doc, g, el, at, area),
         // (a far page's crops kept as a copy of their box, back in the task it returns: docs/PDF-READER.md §11.8; its detail's,
@@ -530,7 +571,7 @@ export function createComposer(o: ComposerOptions): Composer {
     return left?.kind === 'left' && soon(n) ? { ...left, soon: true } : left
   }
   /** whether page n waits for its turn alone: a document to lay on, a page of the layer laid before, its part and the rows in
-   *  hand. It then shows neither the original (LeftContent.soon) nor, gone back to, the translation before */
+   *  hand. It then shows no original (LeftContent.soon) */
   function soon(n: number): boolean {
     return !!(composed && firstTold && rows?.done && parts.get(n)?.got)
   }
@@ -551,7 +592,7 @@ export function createComposer(o: ComposerOptions): Composer {
   }
 
   /** the overlay of a committed page over its page view: made in the drawing's turn, before the swap */
-  async function overlay(n: number, page: Page, doc: PDFDocumentProxy, g: Groups, at: SlotAt) {
+  async function overlay(n: number, page: Page, lang: string, doc: PDFDocumentProxy, g: Groups, at: SlotAt) {
     counts.overlays++
     const t0 = performance.now()
     // (each face with the texts it draws: a served face's slices are those texts')
@@ -570,7 +611,7 @@ export function createComposer(o: ComposerOptions): Composer {
     el.style.setProperty('--axt-frame-w', `calc(var(--total-scale-factor) * ${raw.pageWidth}px)`)
     el.style.setProperty('--axt-frame-h', `calc(var(--total-scale-factor) * ${raw.pageHeight}px)`)
     const up = uprightOf(at.viewport)
-    el.append(turned(svgOf(page, at.viewport, faces, o.lang()), at.viewport))
+    el.append(turned(svgOf(page, at.viewport, faces, lang), at.viewport))
     const tSvg = performance.now()
     const pdfPage = await doc.getPage(n)
     const out = outputScaleOf(at)
@@ -589,7 +630,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const text = texts.get(n) ?? textContentOf(pdfPage)
     texts.set(n, text)
     const laid = laidText(await text, page, members, faces, measure)
-    el.append(await textLayerOf(o.kit, laid.content, at.viewport, o.lang(), laid))
+    el.append(await textLayerOf(o.kit, laid.content, at.viewport, lang, laid))
     const links = linkLayer(page, up, o.links, laid.content)
     if (links) el.append(turned(links, at.viewport))
     const tEnd = performance.now()
@@ -761,9 +802,8 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     if (mine !== gen || disposed) return
     if (!part) {
-      // (no part: the page is arXiv's; a page the generation before laid goes back to it)
+      // (no part: the page is arXiv's)
       P.nothing = true
-      if (commits.has(n)) uncommit(n)
       settledNow(n)
       return
     }
@@ -780,6 +820,7 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     pages.set(n, page)
     healFor(n, lost)
+    if (page.wait.rows.length) tell('waits', { n })
     if (page.wait.faces.length) {
       wave.set(n, page.wait.faces)
       // (the page in the middle of the view asks its faces now, first in any wave's order, and no other page is laid while they
@@ -799,38 +840,22 @@ export function createComposer(o: ComposerOptions): Composer {
       markSoon()
       return
     }
-    // (a page that hides nothing is never put in place: arXiv's page stays, never the composed page in its place)
-    if (!page.members.some((m) => m.state === 'laid' && m.off)) {
+    // (a page that hides nothing is never put in place: what its slot has stays, arXiv's page or the one laid before, never the
+    // composed page in its place)
+    if (!hides(page)) {
       P.nothing = true
       P.read = read
       P.lost = lost
-      if (commits.has(n)) uncommit(n)
+      untaken(n)
       settledNow(n)
       return
     }
-    commit(n, page, read, lost)
+    commit(n, { page, part, read, lost })
   }
   /** the page with every member whose groups the composed document does not hold made the original's (its ink would stay
-   *  under its translation), its links back at A's boxes as the typesetter places a member not laid (Page.links' owner: the
-   *  part's links it owns on this page; one moved with its translation would open over the original's text) */
-  function held(page: Page, part: Part): Page {
-    const g = groups
-    if (!g?.size) return page
-    const unwrapped = new Set<number>()
-    const out = page.members.map((m): Laid => {
-      if (m.state !== 'laid' || !m.off || g.holds(m.ord, page.page, m.off)) return m
-      unwrapped.add(m.ord)
-      // (the original's: it draws nothing of its own, so it states no extent, nor any of its lines')
-      const { extent: _e, lineExtents: _l, ...rest } = m
-      return { ...rest, state: 'unwrapped', off: 0, lines: [], lit: { ...m.lit, right: m.lit.left, own: [] } }
-    })
-    if (!unwrapped.size) return page
-    const links: Page['links'] = page.links.filter(([, , owner]) => owner === undefined || !unwrapped.has(owner))
-    for (const l of part.links ?? [])
-      if (l.owner && unwrapped.has(l.owner[0]) && (l.page ?? page.page) === page.page)
-        links.push([l.box, l.to, l.owner[0], l.border, l.owner[1]])
-    return { ...page, members: out, links }
-  }
+   *  under its translation) */
+  const held = (page: Page, part: Part): Page =>
+    without(page, part, (m) => !!groups?.size && !groups.holds(m.ord, page.page, m.off))
   /** the rows page n still waited for when the faces of its rows in were last asked (`early`) */
   const earlyLeft = new Map<number, number>()
   /** a near page waiting for rows: the faces of the rows it has asked meanwhile, as it would wait for them were the rows ended
@@ -880,13 +905,16 @@ export function createComposer(o: ComposerOptions): Composer {
     const P = rec(n)
     P.failed = true
     counts.failures++
-    if (commits.has(n)) uncommit(n)
+    untaken(n)
     settledNow(n)
   }
-  function commit(n: number, page: Page, read: Read, lost: readonly string[]) {
+  function commit(n: number, laid: Pick<Commit, 'page' | 'part' | 'read' | 'lost'>) {
     if (!groups) return
+    const { page } = laid
     groups.set(page)
-    const c: Commit = { page, tick: ++tick, gen, shown: false, read, lost }
+    const before = commits.get(n)
+    const was = before?.shown ? before : (before?.was ?? null)
+    const c: Commit = { ...laid, lang: o.lang(), tick: ++tick, gen, shown: false, was }
     commits.set(n, c)
     counts.commits++
     // (the pages kept: the oldest committed far from the view let go past the bound, its groups back on)
@@ -896,14 +924,14 @@ export function createComposer(o: ComposerOptions): Composer {
         if (!stack.near(k)) uncommit(k)
       }
     const P = rec(n)
-    clock.clear(P.clock)
-    P.clock = 0
+    unclock(P)
     // (a page committed holds something of its own: the original's by the rule no more)
     P.nothing = false
     P.read = none()
     P.lost = []
     if (stack.near(n)) {
-      // (the stall clock runs from the commit to the drawing in place: a page still waiting for its part or rows is never one)
+      // (the stall clock runs from the commit to the drawing whole: a page still waiting for its part or rows is never one, nor one
+      // that waits for its reader to let go of the page before)
       P.clock = clock.later(() => stalled(n, c), PAGE_MS)
       clock.clear(holding?.timer ?? 0)
       holding = { n, key: keyOf(c), timer: clock.later(() => letHoldGo(), HOLD_MS) }
@@ -922,7 +950,7 @@ export function createComposer(o: ComposerOptions): Composer {
     if (soon) pumpSoon()
     else void pump()
   }
-  /** a commit not in place PAGE_MS later: the original's page, one warning a reader, asked again on the next scroll */
+  /** a commit not drawn PAGE_MS later: what its slot has stays, one warning a reader, asked again on the next scroll */
   function stalled(n: number, c: Commit) {
     const P = rec(n)
     P.clock = 0
@@ -936,21 +964,32 @@ export function createComposer(o: ComposerOptions): Composer {
     settledNow(n)
   }
   const rearm = new Set<number>()
+  /** page n's commit given up: the one its slot had taken before is the page's again, where there is one */
   function uncommit(n: number) {
     const c = commits.get(n)
     if (!c) return
-    commits.delete(n)
-    const P = recs.get(n)
-    if (P?.clock) {
-      clock.clear(P.clock)
-      P.clock = 0
-    }
+    if (c.was) commits.set(n, c.was)
+    else commits.delete(n)
+    unclock(recs.get(n))
     // (the groups of a page another generation still shows stay as they are until it goes)
-    groups?.clear(n)
+    if (c.was) groups?.set(c.was.page)
+    else groups?.clear(n)
     counts.uncommits++
     stack.refresh(n)
-    tell('laid', { n, page: null })
+    tell('laid', { n, page: c.was?.page ?? null })
     if (holding?.n === n) letHoldGo()
+  }
+  /** page n's commit given up where its slot has not taken it: nobody has seen it */
+  const untaken = (n: number) => {
+    if (commits.get(n)?.shown === false) uncommit(n)
+  }
+  /** every commit gone, its document or its layer with it: what a slot shows stays there until the next one's page takes its place,
+   *  and is drawn no more */
+  const forget = () => {
+    for (const [n, c] of [...commits]) {
+      c.was = null
+      uncommit(n)
+    }
   }
   /** the pages near the right's view laid */
   function layNear() {
@@ -971,18 +1010,15 @@ export function createComposer(o: ComposerOptions): Composer {
     pages.clear()
     rearm.clear()
     for (const P of recs.values()) {
-      clock.clear(P.clock)
-      P.clock = 0
+      unclock(P)
       P.failed = false
       P.stalled = false
       P.nothing = false
       P.read = none()
       P.lost = []
     }
-    // (the drawings kept off the view are the generation before's; a laid page not in place yet is let go with its drawing:
-    // nothing the run before lays or draws is put in place)
-    stack.dropKept()
-    for (const [n, c] of [...commits]) if (!(c.shown && stack.near(n) && stack.showing(n) === keyOf(c))) uncommit(n)
+    // (a laid page not in place yet is let go with its drawing: nothing the run before lays or draws is put in place)
+    for (const n of [...commits.keys()]) untaken(n)
     stack.refresh()
     layNear()
   }
@@ -1158,14 +1194,14 @@ export function createComposer(o: ComposerOptions): Composer {
           }
           const got = part ? layRead(part) : null
           const page = got?.page
-          if (!got || !page || !committed(page) || !page.members.some((x) => x.state === 'laid' && x.off)) {
+          if (!part || !got || !page || !committed(page) || !hides(page)) {
             aheadNothing.add(m)
             continue
           }
           pages.set(m, page)
           await backgroundTurn(ac.signal)
           if (!live() || viewBusy()) return
-          commit(m, page, got.read, got.lost)
+          commit(m, { ...got, part })
           const kept = await stack.ahead(m, ac.signal)
           if (!live()) return
           if (kept) counts.aheadKept++
@@ -1204,18 +1240,8 @@ export function createComposer(o: ComposerOptions): Composer {
         marks.unmark(n)
         // (a commit gone far before it is in place: its drawing went with its nearness (stack.ts goFar), and the hold and the
         // stall clock are the reader's wait for a page near the view; neither stays for it)
-        if (P?.clock) {
-          clock.clear(P.clock)
-          P.clock = 0
-        }
+        unclock(P)
         if (holding?.n === n && !holding.faces) letHoldGo(true)
-        // (kept off the view with a drawing of a generation before, its own waiting for its turn alone: let go, so that the page
-        // gone back to shows its own first; one laid again for a row, gen -1, is of this generation's)
-        if (c && c.gen >= 0 && soon(n)) {
-          const own = c.gen === gen ? keyOf(c) : ''
-          stack.dropKept((key, m) => m === n && key !== own)
-          if (!own) uncommit(n)
-        }
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
       if (holding?.faces && holding.n !== (stack.centre() || 1)) letHoldGo(true)
@@ -1228,22 +1254,26 @@ export function createComposer(o: ComposerOptions): Composer {
       // (its marks go in the task its drawing is put in place)
       marks.unmark(n)
       c.shown = true
-      const P = recs.get(n)
-      if (P?.clock) {
-        clock.clear(P.clock)
-        P.clock = 0
-      }
+      c.was = null
       // (the layer's first page in place: the pages ahead draw the original's pages now)
       o.aheadGo?.()
       // (a muted commit's drawing in place while its page waits for the faces of its next lay: that wait holds)
       if (holding?.n === n && !holding.faces) letHoldGo()
       else aheadSoon()
     }),
+    // (drawn, though its reader has hold of the page before: what is left to wait for is no failure of its own)
+    stack.on('ready', ({ n, key }) => {
+      const c = commits.get(n)
+      const P = recs.get(n)
+      if (!c || !P || keyOf(c) !== key) return
+      unclock(P)
+    }),
     stack.on('failed', ({ n, key }) => {
       const c = commits.get(n)
       if (!c || keyOf(c) !== key) return
       warnOnce('a page drawn', new Error(`page ${n}'s drawing failed: its slot shows the original's page`))
       rearm.add(n)
+      uncommit(n)
       failed(n)
       if (holding?.n === n) letHoldGo()
     }),
@@ -1285,7 +1315,7 @@ export function createComposer(o: ComposerOptions): Composer {
       original = d.original
       if (composed !== d.composed) {
         texts.clear()
-        for (const n of [...commits.keys()]) uncommit(n)
+        forget()
       }
       composed = d.composed
       groups = d.groups
@@ -1299,6 +1329,7 @@ export function createComposer(o: ComposerOptions): Composer {
         members.clear()
         toggleOf.clear()
         firstTold = false
+        forget()
       }
       layer = next
       unrows?.()
@@ -1306,7 +1337,7 @@ export function createComposer(o: ComposerOptions): Composer {
       if (layer && rows) void renderingOnce()
       unrows =
         rows?.on(() => {
-          layAgain((read) => moved(read))
+          layAgain((read) => moved(read, rowsView))
           // (a row in: the pages waiting laid again, and the pages another generation still shows where these rows have
           // ended; a committed page is final)
           for (const [n, p] of pages) {
@@ -1321,9 +1352,24 @@ export function createComposer(o: ComposerOptions): Composer {
     },
     setClasses(next) {
       if (sameClasses(next, classes)) return
+      const [was, before] = [classes, gen]
       classes = next
-      if (layer && rows) newGeneration()
-      else markSoon()
+      if (!layer || !rows) return markSoon()
+      newGeneration()
+      for (const [n, c] of [...commits]) {
+        const on = membersOnPage(c.part)
+        const turned = on.filter((m) => kindShown(toggleKind(m), was) !== kindShown(toggleKind(m), next))
+        // (a page with nothing of a kind turned on or off is laid by this choice as it was by the one before)
+        if (!turned.length && c.gen === before) c.gen = gen
+        // (what is put back to the original goes back now, by itself, whatever else is on its way for the page)
+        const off = new Set(turned.filter((m) => !kindShown(toggleKind(m), next)).map((m) => m.ord))
+        const page = without(c.page, c.part, (m) => off.has(m.ord))
+        if (page === c.page) continue
+        Object.assign(c, { page, tick: ++tick })
+        if (hides(page)) groups?.set(page)
+        else uncommit(n)
+        stack.back(n)
+      }
     },
     setShown(on) {
       if (shown === on) return
@@ -1343,9 +1389,9 @@ export function createComposer(o: ComposerOptions): Composer {
       const now = commits.get(n)
       if (now && now.gen === mine) return now.page
       const got = layRead(part)
-      if (!committed(got.page) || !got.page.members.some((x) => x.state === 'laid' && x.off)) return null
+      if (!committed(got.page) || !hides(got.page)) return null
       pages.set(n, got.page)
-      commit(n, got.page, got.read, got.lost)
+      commit(n, { ...got, part })
       return commits.get(n)?.page ?? null
     },
     async region(n, box, scale, signal) {
@@ -1404,9 +1450,11 @@ export function createComposer(o: ComposerOptions): Composer {
     page: (n) => pages.get(n) ?? commits.get(n)?.page ?? null,
     muted: (n) => {
       const c = commits.get(n)
-      return stack.stays(n) || (!!c && c.gen !== gen)
+      const key = stack.showing(n)
+      return (!!c && c.gen !== gen) || (!!key?.startsWith('laid:') && key !== (c && keyOf(c)))
     },
     settled: (n) => settledOriginal(n),
+    waits: (n) => !commits.has(n) && !rows?.done && !!pages.get(n)?.wait.rows.some((id) => !rows?.get(id)),
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,
     async layAll({ signal, gen: asked, progress }) {
@@ -1440,7 +1488,7 @@ export function createComposer(o: ComposerOptions): Composer {
           }
         }
         same()
-        if (page?.members.some((m) => m.state === 'laid' && m.off)) out.set(n, page)
+        if (page && hides(page)) out.set(n, page)
         progress?.(n, l.pages)
         // (a turn between pages: the page stays answerable while a long paper is laid)
         await new Promise((ok) => setTimeout(ok, 0))
@@ -1453,8 +1501,9 @@ export function createComposer(o: ComposerOptions): Composer {
     details: () => details,
     probe() {
       return {
-        laidPages: Array.from({ length: stack.pages }, (_, i) => i + 1).filter((n) => commits.has(n) || stack.stays(n))
-          .length,
+        laidPages: Array.from({ length: stack.pages }, (_, i) => i + 1).filter(
+          (n) => commits.has(n) || stack.showing(n)?.startsWith('laid:'),
+        ).length,
         pagesLaid: pages.size,
         parts: parts.size,
         ...counts,

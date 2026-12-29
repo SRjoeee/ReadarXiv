@@ -14,10 +14,11 @@ import { PaperTitle } from './PaperTitle.tsx'
 import { useParts } from './parts.tsx'
 import { ProgressLine } from './ProgressLine.tsx'
 import { ReadingOptions } from './ReadingOptions.tsx'
-import { nothingShown, refusedNow } from './status.ts'
+import { displayShown, nothingShown, readable, refusedNow } from './status.ts'
 import { useSettingsLock } from './settings-lock.ts'
 import { ToolbarButton } from './ToolbarButton.tsx'
 import { useReader } from './use-reader.ts'
+import { WaitLine } from './Wait.tsx'
 
 /** ⌘ on a Mac, Ctrl elsewhere, as the zoom's shortcuts show them, and as assistive technology names the key */
 const MAC = /Mac/.test(navigator.platform)
@@ -53,13 +54,15 @@ function BareBar({ controller }: { controller: ReaderController }) {
 }
 
 function PaperBar({ controller, contents, onContents }: BarProps) {
-  const { slots, narrow: narrowRule, sync: syncRule, refusal } = useParts()
+  const parts = useParts()
+  const { slots, words, narrow: narrowRule, sync: syncRule, refusal } = parts
   const state = useReader(controller, (s) => ({
     swapped: s.prefs?.swapped ?? false,
     display: s.display,
+    shown: displayShown(s, parts),
     narrow: s.narrow,
     paper: s.paper,
-    available: s.available,
+    available: readable(s, words),
     languageSupported: s.languageSupported,
     sync: s.sync,
     // (the host's rule: greyed until the sides can scroll together, the website's; else wherever both are shown)
@@ -68,7 +71,6 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
     refused: refusal === 'original' && refusedNow(s),
   }))
   const sideBySide = state.display === 'bilingual' && !state.narrow
-  const shownAlone = narrowRule === 'shown' && state.narrow && state.display === 'bilingual'
   const lock = useSettingsLock(controller)
   return (
     <header className="chrome bar">
@@ -87,7 +89,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
             the translation chosen and side by side greyed (the website's), or keeps side by side chosen and the capsule says it
             (the extension's) */}
         <DisplaySwitch
-          value={shownAlone ? 'translation' : state.display}
+          value={state.shown}
           translatable={state.available && state.languageSupported && !state.refused}
           {...(narrowRule === 'shown' && state.narrow ? { off: ['bilingual'] as const } : {})}
           onChange={controller.setDisplay}
@@ -144,7 +146,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
         <ReadingOptions controller={controller} />
         {slots.afterOptions?.('bar')}
       </div>
-      <ProgressLine controller={controller} />
+      {words?.wait ? <WaitLine /> : <ProgressLine controller={controller} />}
     </header>
   )
 }

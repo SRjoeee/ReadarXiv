@@ -17,6 +17,7 @@ import type { Kit } from '../pdfjs/kit.ts'
 import type { OwnedClock } from '../stack/clock.ts'
 import type { Scheduler } from '../stack/scheduler.ts'
 import {
+  type CoverContent,
   createStack,
   type PageContent,
   PDF_TO_CSS,
@@ -107,6 +108,8 @@ interface PanesOptions {
    *  of its first page that has a part, PDF units; null before that part is read, or with no layer), page n's measures (null
    *  while its part is unread). None: no text known, every text fit the page's */
   text?: { block(): readonly [number, number] | null; measures(n: number): Measures | null }
+  /** a translation to lie over the original's page n on the right, until a page of the layer takes its place */
+  cover?(n: number): CoverContent | null
   warn?(what: string, e: unknown): void
 }
 
@@ -920,9 +923,10 @@ export function createPanes(o: PanesOptions): Panes {
     layerless = false
   function originalOf(n: number, isSettled = false): PageContent | null {
     if (!doc || !laid) return right.pages ? { kind: 'skeleton', key: 'skeleton' } : null
-    const view: ViewContent = { key: 'original', doc, config: null, own: true, over: null }
+    const cover = o.cover?.(n) ?? null
+    const view: ViewContent = { key: 'original', doc, config: null, own: true, over: null, cover }
     if (isSettled || layerless || settled(n) || !active()) return view
-    return { kind: 'left', key: 'left', fallback: view }
+    return { kind: 'left', key: 'left', fallback: view, cover }
   }
   right.contentOf = (n) => originalOf(n)
   let aheadTimer = 0

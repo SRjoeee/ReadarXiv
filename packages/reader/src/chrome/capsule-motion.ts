@@ -13,8 +13,11 @@
 // lone 0. A change mid-way retargets from where things stand: the width from its current value, a fade from its current
 // opacity; words not yet shown are dropped unseen. Under reduced motion nothing slides: the words cross-fade by opacity
 // with their 2 px blur, at once, and the width snaps, growing at once and shrinking once the old words have gone.
+// The one capsule of a host that words the wait (`one`) changes while the pages under it are being drawn: its words cross-fade at
+// once whichever way the box goes, what is past its edge cut, so that an opening box is never empty; by opacity and transform alone,
+// which go on while the page's own thread is busy; and its count is told step by step, each drawn as it comes.
 //
-// The box holds its icon (an `svg`), the cell (whose content is the engine's alone), anything absolute that takes no
+// The box holds its icon (`.sign`), the cell (whose content is the engine's alone), anything absolute that takes no
 // room (a screen reader's line), and at most one `.after` — what follows the words, a chip or a close — which reader.css
 // pins to the box's end on one line, so that it travels with the end as the box opens and closes. A sentence too long
 // for one line at the window's width wraps, balanced (`data-wrap`): the box's width is then its own, and only the words
@@ -70,7 +73,7 @@ export function swapAt(from: number, to: number, ends: readonly number[]): numbe
 }
 
 export interface Motion {
-  /** the capsule's words now; `incoming`: what follows them that has just come (held until the motion shows it);
+  /** the capsule's words now; `incoming`: the icon, or what follows them, that has just come (held until the motion shows it);
    *  `outgoing`: what has just gone, given to the engine, which fades it out and removes it — one its owner has already
    *  removed (React) is drawn leaving as a picture of it, inert */
   change(words: CapsuleWords, incoming?: readonly HTMLElement[], outgoing?: readonly HTMLElement[]): void
@@ -95,15 +98,20 @@ interface Fade {
   ms: number
   delay: number
 }
-/** the count of the words drawn: shown, the one asked for, when the next may be shown, and its wait */
+/** the count of the words drawn: shown, the one asked for, when the next may be shown, its wait, and whether the last gained a digit */
 interface Count {
   shown: number
   wanted: number
   next: number
   timer: number
+  opens: boolean
 }
 
-export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?: () => boolean } = {}): Motion {
+export function capsuleMotion(
+  box: HTMLElement,
+  cell: HTMLElement,
+  o: { reduced?: () => boolean; one?: boolean } = {},
+): Motion {
   const doc = box.ownerDocument,
     win = doc.defaultView as Window & typeof globalThis
   const reduced = o.reduced ?? (() => win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
@@ -143,15 +151,17 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
       b: f.from.b + (f.to.b - f.from.b) * p,
     }
   }
-  /** a fade from one look to another, after `delay`, on --ease-out; under reduced motion nothing slides */
+  /** a fade from one look to another, after `delay`, on --ease-out; under reduced motion nothing slides, and the one capsule's is
+   *  not blurred */
   function fade(el: HTMLElement, from: Look, to: Look, ms: number, delay: number, fill: FillMode): Animation {
     fades.get(el)?.anim.cancel()
     unwait(el)
     const still = reduced()
-    const frame = (l: Look) =>
-      still
-        ? { opacity: l.o, filter: `blur(${l.b}px)` }
-        : { opacity: l.o, translate: `0 ${l.y}px`, filter: `blur(${l.b}px)` }
+    const frame = (l: Look) => ({
+      opacity: l.o,
+      ...(!still && (o.one ? { transform: `translateY(${l.y}px)` } : { translate: `0 ${l.y}px` })),
+      ...(!o.one && { filter: `blur(${l.b}px)` }),
+    })
     const anim = el.animate([frame(from), frame(to)], { duration: ms, delay, easing: css(OUT), fill })
     fades.set(el, { anim, from, to, ms, delay })
     return anim
@@ -387,7 +397,7 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
   /**
    * The change's choreography: the width moved once, the words that go and come cross-faded at its moment. With
    * something after the words, pinned to the box's end, the new words fit only once the box is open: they would stand
-   * under it before
+   * under it before (and so they do for the one capsule, whose words else wait for nothing)
    */
   function settle(incoming: readonly HTMLElement[], outgoing: readonly HTMLElement[]) {
     const from = current(),
@@ -406,8 +416,9 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
     const grow = d > 0.5 && !wrapped,
       shrink = d < -0.5 && !wrapped
     resize(from, to, wrapped ? 'snap' : still ? (shrink ? 'late' : 'snap') : grow ? 'grow' : shrink ? 'shrink' : 'snap')
-    const need = after() ? to : to - px(style(box).paddingInlineEnd)
-    const swap = grow && !still ? swapAt(from, to, incoming.length ? [need] : []) : 0
+    const pinned = after()
+    const need = pinned ? to : to - px(style(box).paddingInlineEnd)
+    const swap = grow && !still && (pinned || !o.one) ? swapAt(from, to, incoming.length ? [need] : []) : 0
     for (const el of outgoing) leave(el, swap)
     for (const el of incoming) enter(el, swap)
   }
@@ -426,13 +437,14 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
 
   // ------------------------------------------------------------------ the count, in place
   /** a changed digit cross-fades where it stands, opacity alone, after `delay` */
-  function roll(dg: HTMLElement, to: string, delay: number) {
+  function roll(dg: HTMLElement, to: string, delay: number, atOnce: boolean) {
     const old = dg.querySelector<HTMLElement>('.d:not([data-out])')
     for (const gone of dg.querySelectorAll('.d[data-out]')) gone.remove()
     const next = doc.createElement('span')
     next.className = 'd'
     next.textContent = to
     dg.append(next)
+    if (atOnce) return old?.remove()
     const timing = { duration: CHOREOGRAPHY.morph, delay, easing: css(OUT) }
     if (old?.textContent) {
       old.setAttribute('data-out', '')
@@ -446,8 +458,9 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
     } else old?.remove()
     next.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, fill: 'backwards' })
   }
-  /** the count drawn changed to `to`: its changed digits, a cell opened for each digit gained, closed for each lost */
-  function morph(line: HTMLElement, from: number, to: number) {
+  /** the count drawn changed to `to`: its changed digits, a cell opened for each digit gained, closed for each lost; `at once`:
+   *  no digit fades */
+  function morph(line: HTMLElement, from: number, to: number, atOnce: boolean) {
     const num = line.querySelector<HTMLElement>('.num')
     if (!num) return
     const a = String(from),
@@ -497,22 +510,24 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
     const wait = b.length > a.length && !still ? CHOREOGRAPHY.grow * timeAt(CHOREOGRAPHY.appearAt) : 0
     b.split('').forEach((d, i) => {
       const dg = cells[i]
-      if (dg && dg.querySelector('.d:not([data-out])')?.textContent !== d) roll(dg, d, wait)
+      if (dg && dg.querySelector('.d:not([data-out])')?.textContent !== d) roll(dg, d, wait, atOnce)
     })
     if (resized) settle([], [])
   }
-  /** a burst lands on its latest: shown at once, then at most once per 300 ms */
+  /** a burst lands on its latest: shown at once, then at most once per 300 ms; or, told step by step (`one`), each step as it
+   *  comes, those within 300 ms of the one before without a fade, but for one that gains a digit, whose cell opens first */
   function flush() {
     const c = live?.count
     if (!live || !c) return
     c.timer = 0
     const wait = c.next - now()
-    if (wait > 0) {
+    if (wait > 0 && (!o.one || c.opens)) {
       c.timer = win.setTimeout(flush, wait)
       return
     }
     if (c.wanted === c.shown) return
-    morph(live.el, c.shown, c.wanted)
+    c.opens = String(c.wanted).length > String(c.shown).length
+    morph(live.el, c.shown, c.wanted, wait > 0 && !c.opens)
     c.shown = c.wanted
     c.next = now() + CHOREOGRAPHY.morphGap
   }
@@ -552,7 +567,7 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
         live = {
           el: build(w),
           words: w,
-          count: w.count === undefined ? null : { shown: w.count, wanted: w.count, next: 0, timer: 0 },
+          count: w.count === undefined ? null : { shown: w.count, wanted: w.count, next: 0, timer: 0, opens: false },
         }
         cell.append(live.el)
         for (const el of gone) drop(el)
@@ -562,8 +577,8 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
         return
       }
       const same = keyOf(w) === keyOf(live.words)
-      if (!same && sameShape(live.words, w) && lookOf(live.el).o > SEEN) {
-        // the count alone, in place
+      if (!same && sameShape(live.words, w) && (o.one || lookOf(live.el).o > SEEN)) {
+        // the count alone, in place (told step by step, that of words still to be shown too: they come when they were to)
         live.words = w
         count(w.count as number)
         if (incoming.length || gone.length) settle(incoming, gone)
@@ -580,7 +595,7 @@ export function capsuleMotion(box: HTMLElement, cell: HTMLElement, o: { reduced?
       live = {
         el: build(w),
         words: w,
-        count: w.count === undefined ? null : { shown: w.count, wanted: w.count, next: 0, timer: 0 },
+        count: w.count === undefined ? null : { shown: w.count, wanted: w.count, next: 0, timer: 0, opens: false },
       }
       cell.append(live.el)
       settle([live.el, ...incoming], [...lines, ...gone])
