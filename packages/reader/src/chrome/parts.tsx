@@ -44,7 +44,8 @@ export interface Slots {
 }
 /** what the reader waits for (`StateWords.wait`; events.ts waitOf), by the pages in view. `first`: none of them can be read yet in the
  *  display and the language chosen; `rest`: some can, and the final pages are on their way. `progress`: how far the whole of the work
- *  has come, 1 to 99 percent, whole; each language has its own, which only grows. Or why nothing moves (`offline`, `failed`) */
+ *  has come, 1 to 99 percent, whole, and 100 as the final pages are in place; each language has its own, which only grows. Or why
+ *  nothing moves (`offline`, `failed`) */
 export type Wait = { stage: 'first' | 'rest'; progress: number } | Stopped
 /** a host's surface for the bar's arXiv link (`Slots.arxivLink`) */
 export interface LinkSurface {
