@@ -561,10 +561,10 @@ describe('the network gone while a language is awaited', () => {
   }
   beforeEach(() => void vi.useFakeTimers())
   afterEach(() => void vi.useRealTimers())
-  it('an ask that no answer comes to is sent again, however often, each time after twice as long, two minutes at most', async () => {
+  it('an ask that no answer comes to is sent again, however often, each time after twice as long, half a minute at most, the session’s own pace', async () => {
     const v = await read1()
     await v.choose({ lang: 'ja' })
-    for (const s of [1, 2, 4, 8, 16, 32, 64, 120, 120]) {
+    for (const s of [1, 2, 4, 8, 16, 30, 30, 30]) {
       const sent = v.asks.length
       v.last.no()
       await settle()

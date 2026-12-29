@@ -1836,8 +1836,8 @@ reader today: no host is built with it on.
   whatever became of its allowance. An array of rows alone, as a host gave before, is an answer with nothing left.
 - **When to ask again is the host's to say**, never read off its words (`GlanceRefusal.afterMs`: ms from now, or null, not in this
   visit), **and each page keeps its own time**. An ask that brought nothing, whoever failed (the host's refusal, the network,
-  no answer in 20 s), is asked again when the host says, no sooner than a second on and twice as long after each in a row, two
-  minutes at most, however often, with no act of the reader's, while the page is in view; it waits out of the one place, which
+  no answer in 20 s), is asked again when the host says, no sooner than the session's own pace has it (§8.1: a second, doubled after
+  each in a row, thirty at most), however often, with no act of the reader's, while the page is in view; it waits out of the one place, which
   another page's ask takes meanwhile. That pace of ours is let go as the glance goes on again (the browser online, the tab shown);
   the host's time is not. The time is of the page's opening, language and choice: another of these is asked at once.
   - *One page's refusal is no other's* (2026-12-29): a page the reader turns to is asked once, whatever another was told, and

@@ -56,8 +56,8 @@
 //
 // Each page keeps its own time (`Wait`), and no page's is another's: a page the reader comes to is asked at once, so that what our
 // server keeps of it is had whatever a page before was told (a limit reached). An ask that brought nothing, whoever failed (the host's
-// refusal, the network, no answer in ASK_MS), is asked again when the host says, and no sooner than a second on, twice as long after
-// each in a row, AGAIN_MOST_MS at most; however often, with no act of the reader's, while the page is in view. That time of ours is
+// refusal, the network, no answer in ASK_MS), is asked again when the host says, and no sooner than the session's own pace has it
+// (machine.ts `backoff`), each in a row counted; however often, with no act of the reader's, while the page is in view. That time of ours is
 // let go as the glance goes on again (the browser online, the tab shown); the host's is not. One refused with no time (`null`) is not
 // asked again. The time is of the page's opening, language and choice: another of these asks at once, and is told by the server itself.
 //
@@ -88,6 +88,7 @@ import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/p
 import { cropGrid, cropsFor, detailCropsFor, dropAll, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
+import { backoff, SAID_MS } from '../session/machine.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { CoverContent, Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn } from './glyphs.ts'
@@ -96,11 +97,6 @@ import type { L } from './table.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
-/** a page is asked again no sooner than this after an ask that brought nothing, twice as long after each in a row, and the longest */
-const AGAIN_MS = 1_000
-const AGAIN_MOST_MS = 120_000
-/** a wait no longer than this is not said: the page's translation comes (the session's own measure: machine.ts `comes`) */
-const SAID_MS = 60_000
 /** what an ask came to: the rows of the units it answers; and of the others those to be asked again (`left`, their places in the
  *  units asked), `afterMs` from now (none said: at once). One that is in neither gets no translation, and stays the original's */
 export interface GlanceCame {
@@ -398,10 +394,10 @@ export function glance(d: GlanceDeps): Glance {
     }),
   ]
   /** when a page may be asked again after an ask: `ms` on, as the host says (null: not in this visit); and by ours where it brought
-   *  nothing (AGAIN_MS), so many of the page's in a row (`idle`) */
+   *  nothing (machine.ts `backoff`), so many of the page's in a row (`idle`) */
   const waitOf = (ms: number | null, idle: number): Wait => {
     const said = clock.now() + (ms ?? Infinity)
-    const until = Math.max(said, idle && clock.now() + Math.min(AGAIN_MS * 2 ** (idle - 1), AGAIN_MOST_MS))
+    const until = Math.max(said, idle && clock.now() + backoff(idle))
     return { until, said, at: Date.now() + until - clock.now(), idle }
   }
   /** the host's rows in `to`, the language page n is asked for in, and whether they lack an answer for its units: those it has not

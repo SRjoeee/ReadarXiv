@@ -2717,7 +2717,7 @@ describe('a glance’s asks of the host', () => {
     }
   })
 
-  it('asks a page again no sooner than a second after an ask that brought nothing, and twice as long after each in a row, two minutes at most, whatever shorter time is said; one that brought something begins the count anew', async () => {
+  it('asks a page again no sooner than a second after an ask that brought nothing, and twice as long after each in a row, half a minute at most, the session’s own pace, whatever shorter time is said; one that brought something begins the count anew', async () => {
     vi.useFakeTimers()
     try {
       const p = pane(1)
@@ -2725,7 +2725,7 @@ describe('a glance’s asks of the host', () => {
       glance(deps(p, { ask: h.ask }))
       p.show(1, 'left')
       await vi.advanceTimersByTimeAsync(0)
-      const S = [1, 2, 4, 8, 16, 32, 64, 120, 120]
+      const S = [1, 2, 4, 8, 16, 30, 30, 30]
       for (const [i, s] of S.entries()) {
         // (the network's failure, a time said shorter, an answer that has nothing yet: all one)
         if (i % 3 === 0) h.all[i]?.refuse()

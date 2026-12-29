@@ -419,7 +419,8 @@ const sameRefs = (a: readonly Ref[], b: readonly Ref[]) =>
   a.length === b.length && a.every((x, i) => x.sha256 === b[i]?.sha256)
 
 /** the session's pace for asking again by itself after a failure, its `tries`-th wait: a second, doubled to BACKOFF_MAX_MS (the
- *  look the network stopped; our server's rows an object of which could not be read, reader.ts) */
+ *  look the network stopped; our server's rows an object of which could not be read, reader.ts; a page's quick translation,
+ *  glance.ts) */
 export const backoff = (tries: number) => Math.min(BACKOFF_MAX_MS, BACKOFF_MS * 2 ** Math.max(0, tries - 1))
 /** an original the network failed to bring this often in a row is told as lost, though it is asked for again */
 const ORIGINAL_TRIES = 3
@@ -680,8 +681,9 @@ export function againOf(s: State): { original: boolean; layer: boolean; rows: 'n
   return { original, layer, rows }
 }
 
-/** a wait of this long or less is told by no time: the session asks again as it ends */
-const SAID_MS = 60_000
+/** a wait of this long or less is told by no time, the session's and a page's of the glance alike: what is waited for is asked for
+ *  again as it ends */
+export const SAID_MS = 60_000
 /** whether the final pages come to this reader, as far as the state tells: `now`, work for them is under way or is asked for by
  *  the session itself; the time it is asked for again, where that is more than SAID_MS off; `offline`, once the network is back;
  *  `retry`, once the reader asks; null, not at all (our server cannot make the paper, which it may find otherwise another day; the
