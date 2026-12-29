@@ -242,9 +242,11 @@ export interface ReaderState {
      *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
      *  it is so; absent where it gives none */
     glance?: boolean
-    /** the language asked for, where a page of its translation, the glance's or the layer's, is in place near where the reader is;
-     *  absent where none is, whatever language stands there meanwhile */
-    reads?: string
+    /** what the pages in view have to read of what is asked for, by the picture each one's slot shows now. The translation in the
+     *  language asked for: `all`, each its final page, or what stays in its place; `some`, a page of it or of its glance; `none`,
+     *  neither, whatever language stands there meanwhile. The original alone shown: `some` once a page is drawn. None said is
+     *  `none` */
+    reads?: 'none' | 'some' | 'all'
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -370,15 +372,21 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
-/** `to`, the language asked for, where a page of its translation is in place near the reader: a glance in it, or a page of the layer
- *  whose rows are its (`rowsTarget`) and which no newer page is to replace; a page of the language before it is none */
-function readsOf(right: Panes['right'], to: string, rowsTarget: string, c: Composer | null): { reads?: string } {
+/** the view's `reads` of the translation in `to`: each page in view by its slot's picture, whose key says where it comes from and its
+ *  language; `stays`: nothing more comes for page n, of which no translation is shown (`bare`) or one is */
+function readsOf(right: Panes['right'], to: string, stays: (n: number, bare: boolean) => boolean) {
+  let seen = false,
+    some = false,
+    all = true
   for (let n = 1; n <= right.pages; n++) {
-    if (!right.near(n)) continue
-    const laid = rowsTarget === to && right.showing(n)?.startsWith('laid:') && !c?.muted(n)
-    if (laid || right.covering(n)?.startsWith(`glance:${to}:`)) return { reads: to }
+    if (!right.inView(n)) continue
+    const key = right.covering(n) ?? right.showing(n) ?? ''
+    const laid = key.startsWith(`laid:${to}:`)
+    seen = true
+    some ||= laid || key.startsWith(`glance:${to}:`)
+    all &&= laid || stays(n, !/^(laid|glance):/.test(key))
   }
-  return {}
+  return seen && all ? 'all' : some ? 'some' : 'none'
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -687,7 +695,7 @@ export function openReader(
       }
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
-    panes.right.on('shown', () => tellSoon())
+    for (const k2 of ['shown', 'view'] as const) panes.right.on(k2, () => tellSoon())
     // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
     // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
     // toolbar with it)
@@ -1862,6 +1870,11 @@ export function openReader(
       laid: s.panes.laid > 0,
     })
     const p = panes as Panes | null
+    const to = targetOf(s)
+    // (nothing more comes for a page the layer has no part for, one that came to nothing, or one that waits for its own turn alone)
+    const over = rowsTarget === to && !!composer?.over()
+    const stays = (n: number, bare: boolean) =>
+      layerHead()?.parts[n - 1] === null || !!composer?.settled(n) || (over && bare)
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})
@@ -1918,9 +1931,9 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
+        reads: translationShown(s) ? (p ? readsOf(p.right, to, stays) : 'none') : s.panes.drawn ? 'some' : 'none',
         // (a fact of a host that gives a glance alone: no key of the view where it gives none)
         ...(GLANCE && host.glance ? { glance: !!s.panes.glanced } : {}),
-        ...(p && translationShown(s) ? readsOf(p.right, targetOf(s), rowsTarget, composer) : {}),
       },
       reconnecting: wait.reconnecting,
       network: wait.network,

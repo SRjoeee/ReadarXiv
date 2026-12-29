@@ -334,7 +334,7 @@ const c = {
         ? {
             slots: {
               ...(o.slots ? hostSlots(controller) : {}),
-              ...(o.wait ? { wait: (w) => <span id="wait">{w && `${w.stage} ${w.progress}`}</span> } : {}),
+              ...(o.wait ? { wait: (w) => <span id="wait">{w && Object.values(w).join(' ')}</span> } : {}),
             },
           }
         : {}),

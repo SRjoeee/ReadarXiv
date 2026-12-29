@@ -1,222 +1,295 @@
-// What the reader waits for, as a host draws it beside the display switch (parts.tsx Slots `wait`): its stage by what they can read,
-// one number for the whole of the work, and the screen that starts a visit
+// What the reader waits for, as a host draws it beside the display switch (parts.tsx Slots `wait`): its stage by what the pages in
+// view show, one number for the whole of the work in each language, and the screen that starts a visit
 import { act, createElement, useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/chrome/App.tsx'
-import { createController, INITIAL, type ReaderState, reduce, type SessionEvent } from '../../src/chrome/model.ts'
+import { eventsOf } from '../../src/chrome/events.ts'
+import { createController, INITIAL, type ReaderState, reduce } from '../../src/chrome/model.ts'
 import { mountChrome } from '../../src/chrome/mount.tsx'
 import type { Parts, Wait } from '../../src/chrome/parts.tsx'
-import { meter, type Work } from '../../src/chrome/progress.ts'
+import { moved, START, type Work } from '../../src/chrome/progress.ts'
 import { displayShown, heldOf } from '../../src/chrome/status.ts'
 import { waiting } from '../../src/chrome/Wait.tsx'
+import type { ReaderState as Session } from '../../src/reader.ts'
 import { stubPopovers } from '../popover-stub.ts'
 import { mountElement } from '../render-hook.ts'
 import { fakeController, PREFS } from './fake-controller.ts'
 import { TEST_PARTS } from './parts.ts'
 
-const prefs = (target: string): SessionEvent => ({ type: 'prefs', prefs: { ...PREFS, target } })
-const stage = (progress: number): SessionEvent => ({ type: 'preparing', progress })
-const rows = (got: number, total = 20, lost = 0): SessionEvent => ({ type: 'translating', got, total, lost })
-const ended = (got: number, o: Partial<Extract<SessionEvent, { type: 'translated' }>> = {}): SessionEvent => ({
-  type: 'translated',
-  got,
-  total: 20,
-  lost: 0,
-  stopped: null,
-  ...o,
-})
-const laid = (n: number, original = 0): SessionEvent => ({ type: 'layer', state: 'open', laid: n, total: 12, original })
-const reads = (target: string): SessionEvent => ({ type: 'reads', target })
-const link = (network: boolean): SessionEvent => ({ type: 'link', reconnecting: false, network })
-const display = (mode: ReaderState['display']): SessionEvent => ({ type: 'display', mode })
-const opened: SessionEvent = { type: 'opened' }
-
-/** a visit told by its events, a second between them: what is told of the wait after each */
-function visit(o: Partial<ReaderState> = {}) {
-  let s: ReaderState = { ...INITIAL, prefs: { ...PREFS, target: 'zh' }, display: 'bilingual', ...o }
-  let now = 0
-  const tell = waiting()
-  const said: (Wait | null)[] = []
-  const look = () => {
-    const w = tell(s, now)
-    said.push(w)
-    return w
+/** the reader's state at one moment, by what a case has of it: what the pages in view show, and the work: a prepare's `stage`, or the
+ *  rows of a layer ready, `got` of `total` */
+interface Now {
+  to?: string
+  reads?: 'none' | 'some' | 'all'
+  display?: Session['view']['display']
+  stage?: string | null
+  got?: number
+  total?: number
+  lost?: number
+  rows?: 'none' | 'arriving' | 'complete' | 'failed'
+  waits?: boolean
+  laid?: number
+  layer?: Session['layer']
+  original?: Session['original']
+  network?: boolean
+}
+const at = (o: Now): Session => {
+  const { to = 'de', got = 0, total = 20, lost = 0, rows = 'arriving' } = o
+  const count = { got, total, lost }
+  return {
+    paper: { id: '2600.00001', version: 1, title: '', html: null, pdf: '' },
+    prefs: { ...PREFS, target: 'de' },
+    settings: { s: 'landed', refused: 0 },
+    original: o.original ?? { s: 'open', pages: 9, ours: true },
+    layer:
+      o.layer ??
+      ('stage' in o
+        ? { s: 'preparing', stage: o.stage ?? null }
+        : { s: 'ready', laid: o.laid ?? 0, total: 9, asOriginal: 0 }),
+    rows: {
+      target: to,
+      from: 'server',
+      ...(rows === 'none' || ('stage' in o && !o.rows)
+        ? { s: 'none' }
+        : rows === 'arriving'
+          ? { s: rows, ...count, waits: o.waits ?? true }
+          : rows === 'complete'
+            ? { s: rows, ...count, stopped: null }
+            : { s: rows, ...count, why: { kind: 'server' } }),
+    },
+    view: {
+      display: o.display ?? 'bilingual',
+      sync: { on: true, available: true },
+      scale: 1,
+      zoom: 'page-width',
+      narrow: false,
+      sides: { left: { page: 1, pages: 9 }, right: { page: 1, pages: 9 } },
+      outline: [],
+      reads: o.reads ?? 'none',
+    },
+    reconnecting: false,
+    network: !!o.network,
+    faces: null,
+    crashed: false,
   }
+}
+
+/** a visit, each state of the reader's told event by event, as a host's page tells it, and looked at after each and every tenth of a
+ *  second: what is said of the wait */
+function visit(o: Partial<ReaderState> = {}) {
+  let s: ReaderState = {
+    ...INITIAL,
+    prefs: { ...PREFS, target: 'de' },
+    display: 'bilingual',
+    wait: { stage: 'first', target: 'de', work: null },
+    ...o,
+  }
+  let before: Session | null = null,
+    now = 0
+  const tell = waiting()
+  const said: { to: string; w: Wait | null }[] = []
+  const look = () => void said.push({ to: s.wait && 'target' in s.wait ? s.wait.target : '', w: tell(s, now) })
   look()
+  const last = () => said.at(-1)?.w ?? null
   return {
     said,
     state: () => s,
-    stage: () => said.at(-1)?.stage ?? null,
-    /** the events told together, then `seconds` of nothing told */
-    tell(events: SessionEvent[], seconds = 1) {
-      for (const e of events) s = reduce(s, e)
-      look()
-      for (const end = now + seconds; now < end - 0.05; ) {
+    number: () => {
+      const w = last()
+      return w && 'progress' in w ? w.progress : null
+    },
+    /** the reader's state now, and `seconds` of nothing more told: the stage said at the end, or the cause of none */
+    is(x: Now, seconds = 0) {
+      const next = at(x)
+      const events = eventsOf(before, next)
+      before = next
+      for (const e of events) {
+        s = reduce(s, e)
+        look()
+      }
+      for (let i = 0; i < seconds * 10; i++) {
         now += 0.1
         look()
       }
-      return said.at(-1)?.stage ?? null
+      const w = last()
+      return w && (w.stage === 'failed' ? `failed ${w.why}` : w.stage)
     },
   }
 }
-/** the whole of a first making, as the session tells it, up to its last row */
-const making = [
-  [stage(0)],
-  [stage(0.12)],
-  [reads('zh'), { type: 'glance', on: true } as const],
-  [stage(0.68)],
-  [{ type: 'prepared' } as const, { type: 'coming' } as const, laid(0)],
-  [rows(3)],
-  [rows(20)],
+/** a first making, as the pages in view show it */
+const MAKING: Now[] = [
+  { stage: null },
+  { stage: 'compiling' },
+  { stage: 'compiling', reads: 'some' },
+  { stage: 'laying-out', reads: 'some' },
+  { reads: 'some', got: 0 },
+  { reads: 'some', got: 12 },
+  { reads: 'some', got: 20, rows: 'complete', laid: 1 },
+  { reads: 'all', got: 20, rows: 'complete', laid: 1 },
 ]
 
-describe('the stage, by what can be read in the display and the language chosen', () => {
-  it('a paper made for the first time: the first until a page of the translation is there, the rest until the final page is', () => {
+describe('the stage, by what the pages in view show now', () => {
+  it('a paper made for the first time: the first until a page has something of the translation, the rest until each has its final page', () => {
     const v = visit()
-    expect(v.stage()).toBe('first')
-    expect(v.tell([opened])).toBe('first')
-    expect(making.map((e) => v.tell(e))).toEqual(['first', 'first', 'rest', 'rest', 'rest', 'rest', 'rest'])
-    expect(v.tell([ended(20)])).toBe('rest')
-    expect(v.tell([laid(1)])).toBeNull()
+    expect(v.is({ original: { s: 'opening', loaded: 0, total: 0 }, layer: { s: 'none' }, rows: 'none' })).toBe('first')
+    expect(MAKING.map((x) => v.is(x, 1))).toEqual(['first', 'first', 'rest', 'rest', 'rest', 'rest', 'rest', null])
   })
 
-  it('a translation made before: the first until its page is laid, then nothing', () => {
+  it('every row in and the glance still on screen: the rest, until the final page has taken its place', () => {
     const v = visit()
-    expect(v.tell([opened])).toBe('first')
-    expect(v.tell([laid(0), ended(20)])).toBe('first')
-    expect(v.tell([laid(1), reads('zh')])).toBeNull()
+    v.is({ reads: 'some', got: 12 }, 2)
+    expect(v.is({ reads: 'some', got: 20, rows: 'complete', laid: 1 }, 1)).toBe('rest')
+    expect(v.is({ reads: 'all', got: 20, rows: 'complete', laid: 1 })).toBeNull()
   })
 
-  it('the original chosen has something to read as soon as it is drawn; with no work under way there is no wait', () => {
-    expect(visit({ display: 'original' }).tell([opened])).toBeNull()
+  it('a page laid out of view is no page to read, and a page scrolled to with nothing of it is the first again', () => {
+    const v = visit()
+    expect(v.is({ got: 5, laid: 1 }, 1)).toBe('first')
+    expect(v.is({ got: 5, laid: 2, reads: 'some' })).toBe('rest')
+    expect(v.is({ got: 5, laid: 2, reads: 'none' })).toBe('first')
+  })
+
+  it('another language: the first, over the pages of the one before it, until a page of its own is there', () => {
+    const v = visit()
+    v.is({ reads: 'all', got: 20, rows: 'complete', laid: 1 })
+    expect(v.is({ to: 'fr', waits: false, laid: 1 }, 1)).toBe('first')
+    expect(v.is({ to: 'fr', got: 4, laid: 1 }, 1)).toBe('first')
+    expect(v.is({ to: 'fr', got: 4, laid: 1, reads: 'some' })).toBe('rest')
+    expect(v.is({ to: 'fr', got: 20, rows: 'complete', laid: 2, reads: 'all' })).toBeNull()
+  })
+
+  it('a paper with nothing to translate is waited for no more once its pages are as they stay, whatever its count', () => {
+    const v = visit()
+    expect(v.is({ rows: 'complete', total: 0, reads: 'all' }, 60)).toBeNull()
+  })
+
+  it('the original alone: the first until a page of it is drawn, then the rest while a translation is made, and nothing after it', () => {
     const v = visit({ display: 'original' })
-    expect([v.stage(), v.tell([stage(0.12)]), v.tell([opened])]).toEqual(['first', 'first', 'rest'])
-    // (the translation chosen then, none of it there: the wait has gone on, and is not told from its start)
-    expect(v.tell([display('translation')])).toBe('rest')
-  })
-
-  it('another language: the first again, over the pages of the one before it, until a page of its own is there', () => {
-    const v = visit()
-    v.tell([opened, laid(1), reads('zh'), ended(20)])
-    expect(v.stage()).toBeNull()
-    expect(v.tell([prefs('ja')])).toBe('first')
-    expect(v.tell([rows(4)])).toBe('first')
-    expect(v.tell([reads('ja')])).toBe('rest')
-    expect(v.tell([ended(20)])).toBeNull()
-    // (back to the one read before, whose rows are held: until its page is in place again)
-    expect(v.tell([prefs('zh'), ended(20)])).toBe('first')
-    expect(v.tell([reads('zh')])).toBeNull()
-  })
-
-  it('chosen before the wait is over, another language goes on with it: no way back to the first, nor of the number', () => {
-    const v = visit()
-    v.tell([opened])
-    for (const e of making.slice(0, 4)) v.tell(e)
-    const before = v.said.at(-1) as Wait
-    expect(v.tell([prefs('ja')])).toBe('rest')
-    expect((v.said.at(-1) as Wait).progress).toBeGreaterThanOrEqual(before.progress)
-  })
-
-  it('pages the layer shows as arXiv’s by the rule are waited for no longer than the run', () => {
-    const v = visit()
-    expect(v.tell([opened, rows(2), laid(0, 1)])).toBe('first')
-    expect(v.tell([ended(20)])).toBeNull()
-  })
-
-  it('a language with every passage failed is waited for no more', () => {
-    const v = visit()
-    v.tell([opened, laid(1), reads('zh'), ended(20), prefs('ja'), rows(0)])
-    expect(v.stage()).toBe('first')
-    expect(v.tell([ended(0, { lost: 20 })])).toBeNull()
+    const original = { display: 'original', reads: 'some' } as const
+    expect(v.is({ ...original, reads: 'none', stage: 'compiling' }, 1)).toBe('first')
+    expect(v.is({ ...original, stage: 'compiling' })).toBe('rest')
+    expect(v.is({ ...original, got: 3 })).toBe('rest')
+    expect(v.is({ ...original, got: 20, rows: 'complete' })).toBeNull()
+    const none = visit({ display: 'original' })
+    expect(none.is({ ...original, layer: { s: 'none' }, rows: 'none' })).toBeNull()
+    // (its rows restated: nothing lacks)
+    expect(none.is({ ...original, got: 20, waits: false })).toBeNull()
   })
 })
 
-describe('an end told elsewhere withdraws it at once', () => {
-  it('a paper that cannot be made, whatever rows come late', () => {
-    const v = visit()
-    v.tell([opened])
-    for (const e of making.slice(0, 4)) v.tell(e)
-    expect(v.tell([{ type: 'unavailable', why: 'cannot-prepare', retryAt: null }], 0)).toBeNull()
-    expect(v.tell([rows(12)])).toBeNull()
-    expect(v.tell([ended(20)])).toBeNull()
+describe('what goes no further says why', () => {
+  const refused = (why: string, self = false): Now => ({
+    layer: { s: 'refused', why, retryAt: null, ...(self ? { self } : {}) } as Session['layer'],
+    rows: 'none',
   })
 
-  it('a run that failed, over pages or none; the limit of new papers; a language not set; an address with no paper', () => {
-    const over = visit()
-    over.tell([opened, laid(1), reads('zh'), rows(4)])
-    expect(over.tell([ended(4, { stopped: 'network' })], 0)).toBeNull()
-    const none = visit()
-    none.tell([opened, rows(0)])
-    expect(none.tell([ended(0, { stopped: 'network' })], 0)).toBeNull()
-    for (const why of ['refused', 'unreachable', 'target'] as const) {
-      const v = visit()
-      v.tell([opened])
-      expect(v.tell([{ type: 'unavailable', why, retryAt: null }], 0)).toBeNull()
-    }
-    expect(visit({ noPaper: true, phase: 'ready' }).stage()).toBeNull()
+  it('a failure with its cause, over a page to read or none, and nothing over pages that are as they stay', () => {
+    const v = visit()
+    expect(v.is(refused('cannot-prepare'))).toBe('failed cannot-prepare')
+    expect(v.is({ ...refused('cannot-prepare'), reads: 'some' })).toBe('failed cannot-prepare')
+    expect(v.is(refused('limit'))).toBe('failed refused')
+    expect(v.is({ rows: 'failed', got: 4, reads: 'some' })).toBe('failed network')
+    expect(v.is({ rows: 'failed', got: 4, reads: 'all' })).toBeNull()
+    expect(v.is({ original: { s: 'failed', why: 'network' } })).toBe('failed original')
+    const stopped = { s: 'ready', laid: 1, total: 9, asOriginal: 0, stopped: { why: 'limit', retryAt: 9 } } as const
+    expect(v.is({ layer: stopped, reads: 'some' })).toBe('failed refused')
+    // (a word of the host's own: the reader's code could not be had)
+    const crash = reduce(v.state(), { type: 'fail', event: 'crashed', text: '' })
+    expect(crash.wait).toEqual({ stage: 'failed', why: 'unknown' })
   })
 
-  it('the network lost: nothing told while it is, the same wait after it, from the number it had', () => {
+  it('the network lost, before the layer and over it; an address with no paper waits for nothing', () => {
     const v = visit()
-    v.tell([opened, laid(0), rows(3), reads('zh')], 3)
-    const before = v.said.at(-1) as Wait
-    expect(v.tell([link(true)], 0)).toBeNull()
-    expect(v.tell([], 30)).toBeNull()
-    expect(v.tell([link(false)], 0)).toBe('rest')
-    expect((v.said.at(-1) as Wait).progress).toBeGreaterThanOrEqual(before.progress)
-    // (with no layer yet, it is told as the layer's refusal for now, asked again by itself)
-    const w = visit()
-    w.tell([opened, stage(0.12), reads('zh')])
-    expect(w.tell([{ type: 'unavailable', why: 'network', retryAt: null, self: true }], 0)).toBeNull()
-    expect(w.tell([{ type: 'coming' }, stage(0.12)], 0)).toBe('rest')
+    expect(v.is(refused('network', true))).toBe('offline')
+    expect(v.is({ got: 4, reads: 'some', network: true })).toBe('offline')
+    const paper = { open: async () => ({}) as never, defaults: PREFS }
+    expect(createController({ ...paper, paper: '' }).getState().wait).toBeNull()
+    expect(createController({ ...paper, paper: '2600.00001' }).getState().wait?.stage).toBe('first')
   })
 
-  it('our server busy is a wait, not an end', () => {
+  it('our server busy is a wait, not an end, and its number stands', () => {
     const v = visit()
-    v.tell([opened])
-    expect(v.tell([{ type: 'unavailable', why: 'busy', retryAt: 9, self: true }])).toBe('first')
+    v.is({ stage: 'compiling' }, 3)
+    const n = v.number()
+    expect(v.is(refused('busy', true), 30)).toBe('first')
+    expect(v.number()).toBe(n)
   })
 })
 
 describe('the number', () => {
-  it('is whole, from 1 to 99, and only grows within a wait, whatever the work goes back to; the next wait begins at its own start', () => {
+  it('is whole, from 1 to 99, and only grows, whatever the work goes back to', () => {
     const v = visit()
-    v.tell([opened])
-    for (const e of making) v.tell(e, 4)
-    v.tell([prefs('ja')], 4)
-    v.tell([stage(0.12)], 4)
-    v.tell([{ type: 'prepared' }, rows(20)], 60)
-    const ns = v.said.map((w) => w?.progress ?? -1)
-    expect(ns.every((n, i) => Number.isInteger(n) && n >= 1 && n <= 99 && (!i || n >= (ns[i - 1] as number)))).toBe(
-      true,
-    )
+    for (const x of [...MAKING.slice(0, 6), { stage: 'compiling', reads: 'some' } as const, ...MAKING.slice(4, 7)])
+      v.is(x, 9)
+    const ns = v.said.map(({ w }) => (w && 'progress' in w ? w.progress : -1))
+    expect(ns.every((n, i) => Number.isInteger(n) && n >= 1 && n <= 99 && n >= (ns[i - 1] ?? 0))).toBe(true)
     expect(ns.at(-1)).toBeGreaterThan(90)
-    v.tell([ended(20), laid(1), reads('ja')])
-    expect(v.stage()).toBeNull()
-    v.tell([prefs('ko'), rows(0)], 0)
-    expect(v.said.at(-1)?.progress).toBeLessThan(10)
+  })
+
+  it('is the language’s own: one left and asked again goes on from where it was, though its page is not back yet', () => {
+    const v = visit()
+    v.is({ got: 3, total: 12, reads: 'some', laid: 1 }, 2.2)
+    const n = v.number() as number
+    expect(v.is({ to: 'fr', total: 12, waits: false, laid: 1 }, 0.3)).toBe('first')
+    expect(v.number()).toBeLessThan(n)
+    expect(v.is({ got: 3, total: 12, laid: 1 })).toBe('first')
+    expect(v.number()).toBe(n)
+    expect(v.is({ got: 3, total: 12, laid: 1, reads: 'some' }, 1)).toBe('rest')
+    const de = v.said
+      .map(({ to, w }) => (to === 'de' && w && 'progress' in w ? w.progress : null))
+      .filter((x) => x !== null)
+    expect(de).toEqual([...de].sort((a, b) => a - b))
+  })
+
+  it('of another language begins at its own start, however near its end the one before it is', () => {
+    const v = visit()
+    for (const x of MAKING.slice(0, 7)) v.is(x, 9)
+    expect(v.number()).toBeGreaterThan(95)
+    v.is({ to: 'fr', got: 0, laid: 1 }, 1)
+    expect(v.number()).toBeLessThan(40)
+  })
+
+  it('goes on in another language while the paper is prepared, which is both’s, there and back', () => {
+    const v = visit()
+    v.is({ stage: 'compiling' }, 40)
+    const n = v.number() as number
+    v.is({ to: 'fr', stage: 'compiling' })
+    expect(v.number()).toBe(n)
+    v.is({ to: 'fr', stage: 'compiling' }, 9)
+    const later = v.number() as number
+    expect(later).toBeGreaterThan(n)
+    v.is({ stage: 'compiling' })
+    expect(v.number()).toBe(later)
+  })
+
+  it('counts none of the time the network is lost', () => {
+    const v = visit()
+    v.is({ got: 0, total: 12, reads: 'some' }, 0.2)
+    const n = v.number() as number
+    expect(v.is({ got: 0, total: 12, reads: 'some', network: true }, 120)).toBe('offline')
+    expect(v.is({ got: 0, total: 12, reads: 'some' })).toBe('rest')
+    expect(v.number()).toBe(n)
   })
 
   it('is where the step stands that is found under way, and a step goes slower the longer it takes, never past what it owes but to 90', () => {
-    const at = (w: Partial<Work>, seconds: number) => {
-      const say = meter()
-      let n = 0
-      for (let t = 0; t <= seconds; t += 0.1) n = say({ place: null, got: 0, total: 0, ...w }, t)
-      return n
+    const after = (w: Work, seconds: number) => {
+      let m = moved(START, w, 0)
+      for (let t = 0.1; t <= seconds; t += 0.1) m = moved(m, w, 0.1)
+      return m.shown
     }
     // (of 34.3 s in all, 7.6 are behind as the compile begins, 20.7 as the units' layout does)
-    expect(at({ place: 0.12 }, 0)).toBeCloseTo(22.2, 1)
-    expect(at({ place: 0.68 }, 0)).toBeCloseTo(60.3, 1)
-    expect(at({ place: 0.12 }, 10)).toBeLessThan(at({ place: 0.52 }, 0))
-    const late = [30, 60, 120, 600].map((s) => at({ place: 0.12 }, s))
+    expect(after({ prepare: 'compiling' }, 0)).toBeCloseTo(22.2, 1)
+    expect(after({ prepare: 'laying-out' }, 0)).toBeCloseTo(60.3, 1)
+    expect(after({ prepare: 'compiling' }, 10)).toBeLessThan(after({ prepare: 'units' }, 0))
+    const late = [30, 60, 120, 600].map((s) => after({ prepare: 'compiling' }, s))
     expect(late).toEqual([...late].sort((a, b) => a - b))
     expect(late.at(-1)).toBe(90)
     // (the rows by their count, of a paper made before: 6.1 s in all)
-    expect(at({ got: 10, total: 20 }, 0)).toBeLessThan(at({ got: 20, total: 20 }, 0))
+    expect(after({ got: 10, total: 20 }, 0)).toBeLessThan(after({ got: 20, total: 20 }, 0))
   })
 })
 
-describe('the state the shell starts from and what settles its display', () => {
+describe('the state the shell starts from', () => {
   const make = (paper: string, display: ReaderState['display']) =>
     createController({
       open: async () => ({}) as never,
@@ -226,26 +299,22 @@ describe('the state the shell starts from and what settles its display', () => {
     }).getState().display
 
   it('the display of the preferences read before the first paint is chosen in the first frame; the original where there is no paper', () => {
-    expect([make('2610.00002', 'bilingual'), make('2610.00002', 'translation'), make('', 'bilingual')]).toEqual([
+    expect([make('2610.00002', 'bilingual'), make('2610.00002', 'original'), make('', 'bilingual')]).toEqual([
       'bilingual',
-      'translation',
+      'original',
       'original',
     ])
   })
 
-  it('another language counts none of the passages of the one before it, and knows how many there are', () => {
-    const s = [opened, rows(12)].reduce(reduce, { ...INITIAL, prefs: { ...PREFS, target: 'zh' } })
-    expect(reduce(s, prefs('ja')).translated).toEqual({ got: 0, total: 20 })
-    expect(reduce(s, { type: 'prefs', prefs: { ...PREFS, target: 'zh', swapped: true } }).translated).toEqual({
-      got: 12,
-      total: 20,
-    })
-  })
-
-  it('a page of the translation read settles the display for the visit, as the reader’s choice does; one in place out of sight does not', () => {
-    const s: ReaderState = { ...INITIAL, prefs: PREFS, display: 'translation' }
-    expect(reduce(s, reads('zh')).chose).toBe(true)
-    expect(reduce({ ...s, display: 'original' }, reads('zh')).chose).toBe(false)
+  it('another language counts none of the passages of the one before it, translated or failed, and knows how many there are', () => {
+    const v = visit()
+    v.is({ got: 11, total: 12, lost: 1, rows: 'complete', laid: 1, reads: 'all' })
+    expect(v.state().failedUnits).toBe(1)
+    expect(v.is({ to: 'fr', total: 12, waits: false, laid: 1 }, 4)).toBe('first')
+    expect(v.state()).toMatchObject({ translated: { got: 0, total: 12 }, failedUnits: 0 })
+    // (and has its own again, though it is as the one before it had it)
+    v.is({ got: 11, total: 12, lost: 1, rows: 'complete', laid: 1, reads: 'all' })
+    expect(v.state()).toMatchObject({ translated: { got: 11, total: 12 }, failedUnits: 1 })
   })
 })
 
@@ -253,36 +322,45 @@ describe('a narrow window, whose rule is `shown`', () => {
   const rules = { narrow: 'shown', wait: true } as const
   const narrow = { narrow: true, display: 'bilingual' as const }
 
-  it('starts on the original, which is what is on screen, and moves once a page of a translation made before is there', () => {
+  it('starts on the original, which is what is on screen, and moves once a page of a translation made before is before the reader', () => {
     const v = visit(narrow)
-    const shown = () => displayShown(v.state(), rules)
-    const seen = [shown()]
-    for (const e of [[opened], [laid(0), ended(20)], [laid(1), reads('zh')]]) {
-      v.tell(e)
-      seen.push(shown())
+    const seen = [displayShown(v.state(), rules)]
+    const is = (x: Now) => {
+      v.is(x)
+      seen.push(displayShown(v.state(), rules))
     }
-    expect(seen).toEqual(['original', 'original', 'original', 'translation'])
-    // (one stage all the while: the original stands there for the translation awaited)
-    expect([...new Set(v.said.map((w) => w?.stage))]).toEqual(['first', undefined])
-    expect(heldOf(v.state(), rules)).toBe(false)
+    is({ rows: 'none' })
+    // (its second page laid before its first)
+    is({ got: 20, rows: 'complete', laid: 1 })
+    is({ got: 20, rows: 'complete', laid: 2, reads: 'all' })
+    // (another language, over the pages of this one)
+    is({ to: 'fr', waits: false, laid: 2 })
+    expect(seen).toEqual(['original', 'original', 'original', 'translation', 'translation'])
+    expect(v.state().chose).toBe(false)
+    expect(heldOf({ ...v.state(), made: true }, rules)).toBe(false)
   })
 
   it('keeps it through a first making and after it, until the reader chooses; the original there to read, it is the second stage', () => {
     const v = visit(narrow)
     // (its translation asked for, and nothing known yet of where it is: the original stands for it)
-    expect([v.tell([opened]), displayShown(v.state(), rules)]).toEqual(['first', 'original'])
-    v.tell([stage(0)])
+    expect([v.is({ layer: { s: 'none' }, rows: 'none' }), displayShown(v.state(), rules)]).toEqual([
+      'first',
+      'original',
+    ])
+    v.is({ stage: null })
     expect(heldOf(v.state(), rules)).toBe(true)
     // (the session holds it: the original is its display)
-    expect(v.tell([display('original')])).toBe('rest')
-    for (const e of [...making.slice(3), [ended(20)]]) v.tell(e)
-    expect([heldOf(v.state(), rules), displayShown(v.state(), rules), v.stage()]).toEqual([true, 'original', null])
+    const held = { display: 'original', reads: 'some' } as const
+    expect(v.is({ ...held, stage: 'compiling' })).toBe('rest')
+    v.is({ ...held, got: 12 })
+    expect(v.is({ ...held, got: 20, rows: 'complete' })).toBeNull()
+    expect([heldOf(v.state(), rules), displayShown(v.state(), rules)]).toEqual([true, 'original'])
     expect(heldOf({ ...v.state(), chose: true }, rules)).toBe(false)
   })
 
   it('shows the pane its failure’s card is in', () => {
     const v = visit(narrow)
-    v.tell([opened, rows(0), ended(0, { stopped: 'network' })])
+    v.is({ rows: 'failed' })
     expect([v.state().phase, displayShown(v.state(), rules)]).toEqual(['failed', 'translation'])
   })
 
@@ -311,8 +389,9 @@ describe('in the bar', () => {
   }
 
   it('the host draws it right after the switch, and the line at the bar’s foot is the same number, there with the second stage', async () => {
-    const wait = vi.fn((now: Wait | null) => createElement('i', { id: 'w' }, now ? `${now.stage} ${now.progress}` : ''))
-    const m = await bar({ slots: { wait } }, { phase: 'loading', begun: false })
+    const wait = vi.fn((now: Wait | null) => createElement('i', { id: 'w' }, now ? Object.values(now).join(' ') : ''))
+    const is = (stage: 'first' | 'rest', target: string, work: Work | null) => ({ wait: { stage, target, work } })
+    const m = await bar({ slots: { wait } }, { phase: 'loading', begun: false, ...is('first', 'zh', null) })
     const said = () => m.container.querySelector('#w')?.textContent
     expect(m.container.querySelector('.seg.display')?.nextElementSibling?.id).toBe('w')
     expect([said(), m.line().hasAttribute('data-on')]).toEqual(['first 1', false])
@@ -320,21 +399,27 @@ describe('in the bar', () => {
     // (the bar's own, whatever the host makes of the place its words are in)
     expect(m.line().parentElement?.tagName).toBe('HEADER')
     expect(m.container.querySelector('[role=status]')?.textContent).toBe('')
-    await act(async () => m.set({ phase: 'preparing', made: true, preparing: { progress: 0.68 }, reads: PREFS.target }))
+    await act(async () => m.set(is('rest', 'zh', { prepare: 'laying-out' })))
     expect([said(), m.line().hasAttribute('data-on')]).toEqual(['rest 60', true])
     expect(m.line().style.getPropertyValue('--p')).toBe('0.6')
     const first = m.line()
     // (its end: the line leaves at the length it had)
-    await act(async () => m.set({ phase: 'ready', preparing: null, begun: true }))
+    await act(async () => m.set({ wait: null }))
     expect([said(), m.line().hasAttribute('data-on'), m.line().style.getPropertyValue('--p')]).toEqual([
       '',
       false,
       '0.6',
     ])
     expect(m.line()).toBe(first)
-    // (the next wait's is a line of its own)
-    await act(async () => m.set({ phase: 'translating', translated: { got: 1, total: 20 } }))
+    // (the next wait's is a line of its own, and so is another language's, whose number is its own; a failure has none)
+    await act(async () => m.set(is('rest', 'zh', { prepare: 'laying-out' })))
     expect(m.line()).not.toBe(first)
+    const second = m.line()
+    await act(async () => m.set(is('rest', 'ja', { got: 1, total: 20 })))
+    expect(m.line()).not.toBe(second)
+    expect(Number(m.line().style.getPropertyValue('--p'))).toBeLessThan(0.6)
+    await act(async () => m.set({ wait: { stage: 'failed', why: 'cannot-prepare' } }))
+    expect([said(), m.line().hasAttribute('data-on')]).toEqual(['failed cannot-prepare', false])
     await m.unmount()
   })
 
@@ -372,10 +457,11 @@ describe('in the bar', () => {
   it('is read anew while it lasts, with nothing told, and no clock is left once it is over, nor after the bar', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     restore = stubPopovers()
-    const fake = fakeController({ phase: 'preparing', made: true, preparing: { progress: 0.12 }, display: 'original' })
+    const under = { stage: 'rest', target: 'zh', work: { prepare: 'compiling' } } as const
+    const fake = fakeController({ wait: under })
     const seen: number[] = []
     const wait = (now: Wait | null) => {
-      if (now) seen.push(now.progress)
+      if (now && 'progress' in now) seen.push(now.progress)
       return null
     }
     const { createRoot } = await import('react-dom/client')
@@ -391,9 +477,11 @@ describe('in the bar', () => {
     )
     await act(async () => vi.advanceTimersByTime(3000))
     expect(seen.at(-1)).toBeGreaterThan(seen[0] as number)
-    await act(async () => fake.set({ phase: 'ready', preparing: null, begun: true }))
-    expect(vi.getTimerCount()).toBe(0)
-    await act(async () => fake.set({ phase: 'translating' }))
+    for (const wait of [null, { stage: 'offline' }] as const) {
+      await act(async () => fake.set({ wait }))
+      expect(vi.getTimerCount()).toBe(0)
+    }
+    await act(async () => fake.set({ wait: under }))
     expect(vi.getTimerCount()).toBe(1)
     await act(async () => root.unmount())
     expect(vi.getTimerCount()).toBe(0)

@@ -96,7 +96,11 @@ describe("the reader's state as the chrome's", () => {
     expect(eventsOf(open, at('later')).find((e) => e.type === 'preparing')).toEqual({ type: 'preparing', progress: 0 })
   })
   it('rows read of a run done, or a run that restates rows the view holds, tell no translation under way: their end alone', () => {
-    const laid = { ...open, layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 } }
+    const laid = {
+      ...open,
+      layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 },
+      view: { ...open.view, reads: 'all' as const },
+    }
     const reading = {
       ...laid,
       rows: { target: 'de', from: 'server' as const, s: 'arriving' as const, got: 0, total: 15, lost: 0, waits: false },
@@ -120,7 +124,11 @@ describe("the reader's state as the chrome's", () => {
     for (const s of [reading, held]) expect(fold([base, laid, s]).phase).toBe('ready')
   })
   it("the view's wait over while the rows still come (every unit shown holds its translation) is told as the run's end", () => {
-    const laid = { ...open, layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 } }
+    const laid = {
+      ...open,
+      layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 },
+      view: { ...open.view, reads: 'all' as const },
+    }
     const waits = {
       ...laid,
       rows: { target: 'de', from: 'server' as const, s: 'arriving' as const, got: 10, total: 15, lost: 0, waits: true },
@@ -258,27 +266,6 @@ describe('the way back', () => {
     expect(INITIAL.back).toBe(false)
     expect(reduce(INITIAL, { type: 'back', on: true }).back).toBe(true)
     expect(reduce(INITIAL, { type: 'back', on: false })).toBe(INITIAL)
-  })
-})
-
-describe('the language there to read', () => {
-  const at = (target: string, reads?: string): ReaderState => ({
-    ...open,
-    layer: { s: 'ready', laid: 1, total: 2, asOriginal: 0 },
-    rows: { target, from: 'server', s: 'complete', got: 15, total: 15, lost: 0, stopped: null },
-    view: { ...open.view, ...(reads ? { reads } : {}) },
-  })
-
-  it('is told as a page of it is in place, of each language in turn, and never taken back: a page scrolled to is no new wait', () => {
-    expect(eventsOf(at('de'), at('de', 'de'))).toEqual([{ type: 'reads', target: 'de' }])
-    expect(eventsOf(at('de', 'de'), at('de', 'de'))).toEqual([])
-    expect(eventsOf(at('de', 'de'), at('de'))).toEqual([])
-    expect(eventsOf(at('de', 'de'), at('fr', 'fr'))).toContainEqual({ type: 'reads', target: 'fr' })
-    expect(fold([base, at('de'), at('de', 'de'), at('de')]).reads).toBe('de')
-  })
-
-  it('comes with its own count, though it is the same as the one before it', () => {
-    expect(fold([base, at('de', 'de'), at('fr')]).translated).toEqual({ got: 15, total: 15 })
   })
 })
 

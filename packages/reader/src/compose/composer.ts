@@ -262,6 +262,8 @@ export interface Composer {
   /** whether page n has no page of the layer yet for want of rows: some of its own not among those in now, whatever was in as it
    *  was laid */
   waits(n: number): boolean
+  /** whether the rows have ended and a page laid from them is in place: a page not laid yet then waits for its own turn alone */
+  over(): boolean
   /** every member of the layer laid so far, by ord (the parts' Placed) */
   member(ord: number): Placed | null
   /** every page of the layer laid, for the PDF download (export/): a page's commit of this generation where it has one, else its
@@ -354,7 +356,7 @@ const browserTimers: Clock = {
   frame: (f) => requestAnimationFrame(() => f()),
   cancel: (id) => cancelAnimationFrame(id),
 }
-const keyOf = (c: Commit) => `laid:${c.tick}`
+const keyOf = (c: Commit) => `laid:${c.lang}:${c.tick}`
 const none = (): Read => new Map()
 
 /** whether a page has a translation of its own to put in place of the original's words */
@@ -1459,6 +1461,7 @@ export function createComposer(o: ComposerOptions): Composer {
     },
     settled: (n) => settledOriginal(n),
     waits: (n) => !commits.has(n) && !rows?.done && !!pages.get(n)?.wait.rows.some((id) => !rows?.get(id)),
+    over: () => !!rows?.done && [...commits.values()].some((c) => c.shown && c.gen === gen),
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,
     async layAll({ signal, gen: asked, progress }) {

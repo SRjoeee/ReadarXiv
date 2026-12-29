@@ -718,7 +718,7 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
   header, not the line — and then for no capsule while it runs: the line says it.)
 - **The prepare on the line** (the coordinator's decision 4, 2026-11-11): where a paper's layer is made in the process,
   the half of the line after the download is the prepare's, and the line moves by the stage our server's record names
-  (`prepare.stage`, `events.ts` `PREPARE_PLACES`): each stage at a fixed place on that stretch, where it starts in the time
+  (`prepare.stage`, `progress.ts` `STEPS`): each stage at a fixed place on that stretch, where it starts in the time
   a prepare takes, the mean of the two staging timelines of 2026-11-11 (a new paper's, 2610.20266v1, 87.9 s; a paper
   prepared again after a deploy, 2610.21924v1, 95.6 s). No stage names on screen and no time-based creeping; it never
   runs back. The translation after it takes what remains, from the prepare's end to the whole line; a process without a
@@ -824,27 +824,34 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     many passages). Two facts and a place for them: a function of the host's, drawn right after the display switch and
     asked again as they change (`Wait.tsx`). None given (the extension's, and the website's until it takes it up), everything
     is as above.
-    - `stage`, by one thing (`status.ts` `waitOf`): `first` while nothing of the display and the language the reader is to have
-      can be read; `rest` once it can, until every row of the translation is in (a page far on
-      may be drawn from them a moment later). The original can be read as soon as it is drawn (it is the display where they chose
-      it, or where it is held while a paper is made), a translation once a page of that language
-      is in place near the reader (`view.reads`, §8.2), its glance's or its layer's. So another language is `first` again over
-      the pages of the one before it, and so is a paper translated before, on a phone, until its translation is there: the
-      switch stands on the original for it, which is not what is awaited. Within one wait it never goes back: a language or a
-      display chosen before the wait is over goes on with it.
+    - **What is told is worked out whole from what is so now** (`events.ts` `waitOf`, the one place), at each of the reader's
+      changes, and nothing of it is gathered from one event to the next: what the pages in view show (`view.reads`, §8.2: the
+      picture each one's slot holds, a glance or a final page, and its language), where the work stands, whether the network
+      is there. The chrome is told the outcome as one event, so it never shows one put together from half a change.
+    - `stage`: `first` while no page in view shows anything of the translation in the language asked for; `rest` once one does,
+      until every page in view shows its final page, or what stays in its place (a page with nothing to translate, one whose
+      final page could not be had). A page out of view counts for nothing, laid or not. So another language is `first` over the
+      pages of the one before it; a paper translated before is `first` until its page is there, on a phone too, where the
+      switch stands on the original meanwhile; and a page scrolled to that has nothing yet, in a paper still being translated,
+      is `first` again. Once the rows have ended and a page of them is in place, a page scrolled to is a load of its own, and
+      no wait. Where the original alone is shown (the display the reader chose, or a paper being made in a narrow window),
+      there is something to read once a page of it is drawn, and the wait is over with the translation's last row.
     - `progress`, how far the whole of the work is, 1 to 99 (`progress.ts`): what the steps done take, and the part had of the
       one under way, over what all of them take, each step its median of 153 first prepares recorded on staging from 2026-11-09
       to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever
       slower and never past the step's end; a step past its median goes on by a point in 3 s, to 90. The rows' step goes by
       their count. Over the 90 opens of them with a run after the layout, it was off the share of the time gone by a median of
-      7 points, never moved by more than 18 in a second, and stood still for 14 s at the longest. It only grows, and it never
-      says the end or a time: no clock but the page's own is read, and nothing is stored. A page read again, or opened over
-      work under way, stands where the step it finds begins, so a reload may show less than before it.
-    - Null, and gone at once: all of it there, a failure, a refusal the session does not go on from, a paper that cannot be
-      made (which no row that comes late takes back). The network lost is null too, but the same wait goes on after it, from the
-      number it had.
-    - The line at the bar's foot is then drawn from the same number, there with the second stage. The words are the host's to
-      draw and to say: the status region tells nothing of a load or a run.
+      7 points, never moved by more than 18 in a second, and stood still for 14 s at the longest. It never says the end or a
+      time, and nothing is stored: a page read again, or opened over work under way, stands where the step it finds begins, so a
+      reload may show less than before it.
+    - Each language has a number of its own, kept while the paper is open, which only grows: one left and asked for again goes on
+      from where it was. Another language's may be less than the one on screen, which is what it has to do; but a paper being
+      prepared is prepared for all of them, so there the next goes on from the one before it. Only the time something is waited
+      for counts, in the language waited for: none while the network is lost.
+    - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
+      on from the number it had; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
+    - The line at the bar's foot is then drawn from the same number, there with the second stage, a new line where the number
+      does not go on from it. The words are the host's to draw and to say: the status region tells nothing of a load or a run.
   - `htmlLink`: the link beside a bilingual version not to be had in the host's address and words (the extension's store
     page, where the extension is not on the page), or none (a phone). The HTML version itself is our server's word first
     (its prepare's `html`, after a prepare that cannot be made), arXiv asked only where it says nothing. Every link the
@@ -1729,10 +1736,11 @@ reader today: no host is built with it on.
   it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
   a page with all of them. It is a live reader's word: nothing is promised of it once the reader is closed. A host that
   wants "is there a translation on the page in view" must not read it from here.
-- **`view.reads` is the language asked for, where a page of its translation is in place near the reader**, the glance's or
-  the layer's; the view has no such key where none is (nothing drawn yet, another language's page there still, the original
-  shown). Every host is told it, glance or none. The chrome keeps the last one told, so a scroll to a page not laid yet is no
-  new wait (§6.6).
+- **`view.reads` is what the pages in view have to read of what is asked for**, by the picture each one's slot holds now, whose
+  key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `all`, each its final page or
+  what stays in its place; `some`, one of them a glance or a final page; `none`, neither, whatever language still stands
+  there. A page near the view and out of it counts for nothing. Where the original alone is shown it is `some` once a page is
+  drawn. Every host is told it, glance or none (§6.6, the wait).
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an

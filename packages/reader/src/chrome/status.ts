@@ -136,30 +136,6 @@ export const nothingShown = (state: ReaderState): boolean =>
  *  count shows (PDF-READER §6.6, "One word for the wait") */
 export const firstOf = (state: ReaderState): boolean =>
   state.preparing !== null || (state.made && state.translated.total <= 0)
-/** work on the translation under way, its count or its prepare's place moving, or between the two of a first making */
-export const underWay = (state: ReaderState): boolean =>
-  running(state) || state.rowsComing || state.preparing !== null || (state.made && !state.begun)
-/**
- * What the reader waits for, for a host that draws it (parts.tsx Slots `wait`), by one thing: whether the display they are to have
- * has something of the language chosen to read. The original's has once it is open (chosen, or held while a paper is made), a
- * translation's once a page of that language is in place, never one of the language before it. `first`, nothing yet;
- * `rest`, it has and more comes; `lost`, the network awaited, the wait going on after it; null, no wait: all of it there, or an end
- * told elsewhere (a failure, a refusal), which no row that comes late takes back
- */
-export function waitOf(state: ReaderState): 'first' | 'rest' | 'lost' | null {
-  if (state.noPaper || state.phase === 'failed') return null
-  if (causeOf(state) === 'network') return 'lost'
-  if (state.phase === 'loading') return 'first'
-  const goesOn = goesOnNow(state)
-  if (!state.available || !state.languageSupported || state.failure || (state.unavailable && !goesOn)) return null
-  const there = state.reads === state.prefs?.target
-  // (a translation shown with no page of it there: nothing told of it yet, or all of it in and its page being laid; but not where
-  // every passage of it failed, nor where the page is one the layer shows as arXiv's by the rule)
-  const none = state.translated.got ? (state.layer.original ?? 0) > 0 : state.failedUnits > 0
-  const comes = state.display !== 'original' && !there && !none
-  if (!underWay(state) && !goesOn && !comes) return null
-  return there || state.display === 'original' ? 'rest' : 'first'
-}
 /** a run's stage in the host's words, or null where it gives none; `chip`: the chip that shows the translation beside them */
 function stageWords(stage: Stage, state: ReaderState, words: StateWords, chip: boolean): CapsuleWords | null {
   if (stage === 'queued') return words.queued ? plain(words.queued) : null
@@ -373,13 +349,13 @@ const notNowBare = (state: ReaderState): boolean =>
  * by itself (the queue, the rate, the network: the display the reader chose stands, as in the first-time wait). In a narrow
  * window where `narrow` is `shown`, until the reader chooses a display, while the paper is made (prepared, or translated after a
  * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor); for a host that
- * draws the wait (`wait`: parts.tsx Slots), a paper made in this visit until they choose, however far it has come. Neither rule
- * given (the extension's): never
+ * draws the wait (`wait`: parts.tsx Slots), a paper made in this visit until they choose, however far it has come, and none once a
+ * page of the translation has been before them there. Neither rule given (the extension's): never
  */
 export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal'> & { wait?: boolean }): boolean {
   if (state.noPaper) return false
   if (rules.refusal === 'original' && refusedNow(state)) return true
-  if (rules.narrow !== 'shown' || !state.narrow || state.chose) return false
+  if (rules.narrow !== 'shown' || !state.narrow || state.chose || (rules.wait && state.landed)) return false
   if (rules.wait && state.made) return true
   if (state.layer.laid > 0) return false
   return (
@@ -392,10 +368,10 @@ export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusa
 
 /** the display the switch shows chosen, by the host's rule for a narrow window (parts.tsx `narrow`): side by side shown there as the
  *  translation it is, where the rule is `shown`; and for a host that draws the wait (`wait`), the original, which is what is on
- *  screen, until a page of the translation is there to be read or the reader chooses */
+ *  screen, until a page of the translation is before them or they choose */
 export function displayShown(state: ReaderState, rules: Pick<Parts, 'narrow'> & { wait?: boolean }): Display {
   if (rules.narrow !== 'shown' || !state.narrow) return state.display
-  if (rules.wait && !state.chose && state.phase !== 'failed') return 'original'
+  if (rules.wait && !state.chose && !state.landed && state.phase !== 'failed') return 'original'
   return state.display === 'bilingual' ? 'translation' : state.display
 }
 
