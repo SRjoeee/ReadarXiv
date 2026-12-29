@@ -854,14 +854,22 @@ export function blocksOfPage(
       if (wordBreak(whole) === 'drop') text.s = text.s.slice(0, -1)
     })
     const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
+    // (a colour white does not show, on a shape the text round it does not stand on; on the page's own white it is as it is there)
+    const on = (r: Run, b: Box) => {
+      const [x, y] = [(r.ink[0] + r.ink[2]) / 2, (r.ink[1] + r.ink[3]) / 2]
+      return b[0] < x && b[2] > x && b[1] < y && b[3] > y
+    }
+    const grounded = (r: Run) =>
+      inked(r) && !legible(styleOf(r, 0).fill) && (!boxes || boxes.some((b) => on(r, b) && !on(base, b)))
     if (
       !boxed ||
       letters(words) < (heading || label?.is.name ? 3 : 12) ||
       !srcs.every(whole) ||
       own.some((l) => lines.some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
-      // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
+      // (letters among others on a ground of their own, a number's disc, a word marked: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
-      (white.length > 0 && (white.length < all.filter(inked).length || els.length > 0))
+      (white.length > 0 && (white.length < all.filter(inked).length || els.length > 0)) ||
+      all.some(grounded)
     )
       return undefined
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
@@ -874,7 +882,7 @@ export function blocksOfPage(
     if (cell(b, c) && !heading && !caption) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
-    const { content, spans } = spanned(bits, look, base, plain, els.length, boxes)
+    const { content, spans } = spanned(bits, look, base, plain, els.length)
     return { ...had, unit: { id: unitId(kind, content), kind, content }, els, spans, math, of }
   }
   for (const p of passages) {
@@ -892,24 +900,15 @@ export function blocksOfPage(
   return { blocks: out, lines, gone: drawn.texts, shapes: stay }
 }
 /** a unit's pieces, what is set otherwise than its base (`look`, the run `base`) in a span: a stretch with a letter or a digit,
- *  a blank and a formula in it where they stand between two parts of it (`runs`: the unit's; ids go on from its `last`;
- *  `shapes`: the page's, null where they are not known) */
+ *  a blank and a formula in it where they stand between two parts of it (`runs`: the unit's; ids go on from its `last`) */
 function spanned(
   bits: { p: Piece; look?: string | undefined }[],
   look: string | undefined,
   base: Run,
   runs: Run[],
   last: number,
-  shapes: readonly Box[] | null,
 ): { content: Piece[]; spans: Block['spans'] } {
   const spans: Block['spans'] = []
-  const under = (b: Box, { ink }: Run) =>
-    2 * b[0] < ink[0] + ink[2] && 2 * b[2] > ink[0] + ink[2] && 2 * b[1] < ink[1] + ink[3] && 2 * b[3] > ink[1] + ink[3]
-  // (a colour white does not show, on a ground the text round it does not stand on: the translated word leaves that ground, and
-  // is set in the text's own colour, if that one can be read. On the page's own white it is as the page has it)
-  const unread = (r: Run) => inked(r) && !legible(styleOf(r, 0).fill)
-  const grounded = (r: Run) => !shapes || shapes.some((b) => under(b, r) && !under(b, base))
-  const left = new Set(unread(base) ? [] : runs.filter((r) => unread(r) && grounded(r)).map(lookOf))
   const first = new Map<string | undefined, Run>()
   for (const r of runs) if (!first.has(lookOf(r))) first.set(lookOf(r), r)
   const near = (i: number, by: 1 | -1) => {
@@ -923,7 +922,7 @@ function spanned(
     if (!r || lookOf(r) === look || !ps.some((p) => p.t === 'text' && isLetterOrDigit(p.s))) return ps
     const turned = r.fam !== base.fam || r.bold !== base.bold || r.italic !== base.italic
     const { design: _, fill = 0, ...style } = styleOf(r, base.size)
-    const colour = r.fill !== base.fill && !left.has(lookOf(r)) ? { colour: fill } : {}
+    const colour = r.fill !== base.fill ? { colour: fill } : {}
     if (!turned && !('colour' in colour)) return ps
     const id = String(last + spans.length + 1)
     spans.push([id, { ...(turned ? { style } : {}), ...colour }])

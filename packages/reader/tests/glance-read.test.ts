@@ -1152,7 +1152,7 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('has a word white does not show in the colour of its text where it stands on a ground of its own, which the translation leaves; its weight kept', async () => {
+  it('stays the original’s where a word white does not show stands on a ground of its own, which stays where it is; on the page’s own white it is as the page has it', async () => {
     const spans = async (fill: string, ...bars: Box[]) => {
       const word: Item = ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill]
       const rest: Item = ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275]
@@ -1162,7 +1162,7 @@ describe('a block on a colour', () => {
     const style = { role: 'serif', size: 10, bold: 1 }
     const ground: Box = [161, 596, 179, 610]
     expect(await spans('#c80000', ground)).toEqual([['1', { style, colour: 0xc80000 }]])
-    expect(await spans('#fefefe', ground)).toEqual([['1', { style }]])
+    expect(await spans('#fefefe', ground)).toBeUndefined()
     // (on the page's own white, or in the box its paragraph stands in, a pale link is as the page has it)
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
     expect(await spans('#76b900', [60, 500, 500, 620])).toEqual([['1', { style, colour: 0x76b900 }]])
