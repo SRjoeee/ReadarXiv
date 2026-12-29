@@ -331,12 +331,13 @@ describe('a paragraph', () => {
       ['acid as said.', 72, top, 10],
       ['Then it goes on at length, a word at a time', 157, top, 10],
     ]
+    const head: Item = ['A running head of the paper', 72, 760, 10]
     const whole: Item = [PROSE.slice(0, 60), 72, 576, 10]
-    const { blocks } = await read([...drawn(600), ...drawn(588), whole], 2)
-    expect(blocks.map((b) => b.lines.length)).toEqual([3])
+    const { blocks } = await read([head, ...drawn(600), ...drawn(588), whole], 2)
+    expect(blocks.map((b) => b.lines.length)).toEqual([1, 3])
     // (no whole line has its two edges: cut at its blank)
-    const apart = await read([...drawn(600), ...drawn(588), [PROSE.slice(0, 50), 72, 576, 10]], 2)
-    expect(apart.blocks.length).toBeGreaterThan(1)
+    const apart = await read([head, ...drawn(600), ...drawn(588), [PROSE.slice(0, 50), 72, 576, 10]], 2)
+    expect(apart.blocks.length).toBeGreaterThan(2)
   })
 
   it('is each item of a list, and each entry of a bibliography, whose lines hang from its first', async () => {
@@ -703,7 +704,8 @@ describe('a block’s unit', () => {
             [word, 72, 600, 10],
             ['xy', 72 + 5 * word.length, 600, 10, MATH],
           ],
-          [],
+          // (no line at the page's head or foot, where a word alone is a running title's)
+          [...para(PROSE, 700), ...para(PROSE, 500)],
         )
       expect(await own('Precision of ')).toBeUndefined()
       expect(await own('Precisions of ')).toBeDefined()
@@ -1409,7 +1411,7 @@ describe('a block’s class', () => {
     expect((await classes(prose)).flatMap(([, of]) => of)).not.toContain('reference')
   })
 
-  it('is the page’s head or foot for a line alone at either end, a note’s on the first page, a table’s or a figure’s where it is narrow or small and no caption', async () => {
+  it('is the page’s head or foot for a line alone at either end, a table’s or a figure’s where it is narrow or small and no caption', async () => {
     const got = await classes([
       wide('A running head of the paper', 760),
       ...para(PROSE, 700),
@@ -1419,41 +1421,54 @@ describe('a block’s class', () => {
       wide('A foot of the page here', 60),
     ])
     expect(got.map(([, of]) => of)).toEqual([['inkheads'], [], ['cell', 'figure'], [], [], ['inkheads']])
+    // (however short: a word, no number)
+    const short = await classes([['Preprint', 280, 760, 10], ...para(PROSE, 700), ['12', 300, 60, 10]])
+    expect(short).toEqual([
+      ['Preprint', ['inkheads', 'cell', 'figure']],
+      ['We study', []],
+    ])
     // (a paragraph that begins the page, or ends it, is neither)
     expect(await classes([...para(PROSE, 700), ...para(PROSE, 600)])).toEqual([
       ['We study', []],
       ['We study', []],
     ])
-    const notes = await classes(
-      [
-        ...para(PROSE, 640),
-        ...para(PROSE, 570),
-        ['The authors are with the Press', 72, 90, 8, 'CMR8', 300],
-        wide('A foot of the page', 60),
-      ],
-      1,
-    )
-    expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
-    // (whatever small print it ends with, and none over that; a caption is the figure's)
-    const said = await classes(
-      [
-        ...para(PROSE, 640),
-        ...para(PROSE, 570),
-        ['The abstract may be as small too', 72, 400, 8, 'CMR8', 300],
-        ['Both of them wrote the half of it', 72, 200, 8, 'CMR8', 300],
-        ['Figure 1: the page as it is read', 72, 150, 8, 'CMR8', 300],
-        ['Mail to reader@press.org as a rule', 72, 90, 8, 'CMR8', 300],
-        wide('A foot of the page', 60),
-      ],
-      1,
-    )
-    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, true, false, true, false])
     // (a heading there, its letters small capitals, is the text's)
     const heads = await classes(
       [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],
       1,
     )
     expect(heads).toContainEqual(['INTRODUC', []])
+  })
+
+  it('is nobody’s name in the small print a first page ends with: a note, a notice of where it is published, a long one of who did what are asked for by the reader’s defaults', async () => {
+    const got = await classes(
+      [
+        ...para(PROSE, 640),
+        ...para(PROSE, 570),
+        ...[200, 191, 182, 173, 164].map(
+          (base): Item => [
+            'All of them wrote the half of it, in the order they came in,',
+            ...([72, base, 8, 'CMR8', 400] as const),
+          ],
+        ),
+        ['Mail to reader@press.org as a rule', 72, 140, 8, 'CMR8'],
+        ['A meeting of the readers of papers, 2026', 72, 60, 8, 'CMR8'],
+      ],
+      1,
+    )
+    expect(got.map(([s]) => s)).toEqual(['We study', 'We study', 'All of t', 'Mail to ', 'A meetin'])
+    expect(got.flatMap(([, of]) => of.filter((k) => !kindShown(k, null)))).toEqual([])
+  })
+
+  it('is a title’s for all that is set as large as it under it, whatever it is cut in; the names under that stay the original’s', async () => {
+    const got = await read([
+      ['and of Those of Others, Read by All of Them', 90, 664, 17, 'CMBX12'],
+      ['Ada Reader and Ben Writer', 230, 640, 12],
+      ['The University of Paper, reader@press.org', 200, 626, 10],
+      ['Abstract', 240, 600, 12, 'CMBX12'],
+      ...para(PROSE, 580),
+    ])
+    expect(got.blocks.map((b) => ('name' in b ? b.name : b.unit.kind))).toEqual(['heading', 'abstract', 'para'])
   })
 
   it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {

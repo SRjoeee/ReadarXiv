@@ -1665,7 +1665,9 @@ before, 61 since, 19 not parted of 1,104. A heading's size is told against the p
 scrap, and stays the original's; one smaller than 0.93 of it is a figure's label, an axis's name, a legend's entry, and is asked
 where it says a word, as a table's cell is (a number, a symbol, a method's name are kept). On the final pages of 47 papers 1,832
 such labels were translated and stayed English on the glance, 267 since; a page's prose is named before its labels, so none of it
-is left out by a page's limit for them. Known: a page that is a figure alone has the figure's size for its body's, and its short
+is left out by a page's limit for them. Nor has a line alone at the page's head or foot a least length (2026-12-30): "Preprint", a date
+and "Kang et al." stayed English at the head of every page, 71 pages of 94 papers, no paragraph of 2,165 pages cut or joined
+otherwise for it. Known: a page that is a figure alone has the figure's size for its body's, and its short
 labels stay (53 of 2,315 pages).
 
 **A table is read from its rules** (2026-12-29; `table.ts` `cellsIn`). What two level rules of one width at one place have between
@@ -1714,16 +1716,28 @@ as well: a cell's size is held between them, and 504 cells of 47 papers were set
 47 papers' had a say, and without it the mean distance of a body paragraph's leading from the final page's goes from 0.097 of its
 size to 0.079 on the first 24 papers, and from 0.098 to 0.082 on the other 23.
 
-**What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
+**What the final page translates by the reader's settings, the glance does, and what it leaves the original's, the glance leaves**.
+Where a page cannot say which, it is translated (the coordinator's ruling, 2026-12-30; it had stayed English): a paper with no final version is
+read by its glance for good, so what is left out there is left out for good, where a text that goes back to English as the final page comes is seen to change once. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
 among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). It is told by its text and not by the
 places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
-percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
-first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
+percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Known: a few paragraphs
+that cite or count much are taken for one, on 9 of 2,151 pages.
+
+The small print a first page ends with is asked for, whatever it says. By default the final page leaves in it what the source ties to
+the authors (§18.71) and translates the rest, and the page shows the two alike: "Equal contribution" with a mark by the names is tied in
+one paper and not in the next. Of 94 first pages 25 such texts are tied, in 18 papers, and 53 are not, in 38. All of it had stayed
+English, and with it a figure's labels that stood so low (52 in 7 papers). The front matter, the names and addresses from the title
+to the abstract, stays the original's; what is set as large as the title is the title, whatever it is cut in: the second line of six titles
+had stayed English. A subtitle set smaller is read as front matter still (2 of the 94). Of the letters the final page translates on those first pages, 6,733 of 271,420 were left in English, 1,972 since; and 4,248 in
+25 papers go back to English as the final page comes, where 1,970 in 6 did.
+
+A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the
 original's: its letters are drawn from the left, and were asked in that order. A listing in a typewriter face is
-never asked for. In doubt a block stays English, which nothing takes back. A language or a setting changed
+never asked for. A language or a setting changed
 while a glance stands makes its pages anew: each stays as it was until its new one is whole, which takes its place as any picture
 of a slot does (§11.8); what is answered is not asked again, and an ask on its way writes no page of what was asked for before. Measured on the final pages of 524 papers (683 pages), by
 their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;

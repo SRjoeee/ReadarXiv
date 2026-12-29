@@ -367,7 +367,15 @@ const lost = (l: L, m: L) =>
     return up > -0.45 && up < 0.95 && l.runs.some(at)
   })
 
-type Ctx = { body: number; page: number; frontTop: number; frontBottom: number }
+type Ctx = {
+  body: number
+  page: number
+  top: number
+  foot: number
+  title: number
+  frontTop: number
+  frontBottom: number
+}
 /** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
  *  the three a class sets as a label or a paragraph's lead and never as a heading of its own (Figure, Table, Proof) */
 const NAMES = new Map(
@@ -384,10 +392,13 @@ const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 /** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
 const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')
 
+/** whether a block is a line alone at the page's head or foot */
+const atEnd = (b: readonly L[], c: Ctx) =>
+  b.length === 1 && ((b[0] as L).base > c.top - 1 || (b[0] as L).base < c.foot + 1)
 /** the letters a block has at least: in a table or set small, a figure's, it is a label, of which a short one holds a word or is
  *  kept */
 const fewest = (b: readonly L[], heading: boolean, c: Ctx) =>
-  heading ? 3 : b[0]?.cell || (b[0] as L).size < 0.93 * c.body ? 2 : 12
+  heading ? 3 : b[0]?.cell || (b[0] as L).size < 0.93 * c.body || atEnd(b, c) ? 2 : 12
 
 function headingOf(b: L[], t: string, c: Ctx): boolean {
   if (letters(t) < 3 || b.length > 2 || t.includes('@') || CAPTION.test(t.trim())) return false
@@ -423,13 +434,15 @@ function contextOf(blocks: L[][], page: number): Ctx {
       lines.flatMap((l) => l.runs).filter((r) => !r.math),
       (r) => Math.round(r.size * 2) / 2,
     ) ?? 10
-  const top = Math.max(0, ...lines.map((l) => l.base))
-  const c: Ctx = { body, page, frontTop: -1, frontBottom: -1 }
+  const bases = lines.map((l) => l.base)
+  const [top, foot] = [Math.max(0, ...bases), Math.min(...bases)]
+  const c: Ctx = { body, page, top, foot, title: 0, frontTop: -1, frontBottom: -1 }
   if (page !== 1) return c
   const upper = blocks.filter((b) => (b[0] as L).base > 0.55 * top && letters(textOf(b)) >= 8)
   const title = upper.sort((p, q) => (q[0] as L).size - (p[0] as L).size || (q[0] as L).base - (p[0] as L).base)[0]
   if (!title || (title[0] as L).size < 1.15 * body) return c
-  c.frontTop = (title[title.length - 1] as L).base - 0.3 * (title[0] as L).size
+  c.title = (title[0] as L).size
+  c.frontTop = (title[title.length - 1] as L).base - 0.3 * c.title
   const anchors = blocks.filter((b) => {
     if ((b[0] as L).base >= c.frontTop) return false
     const t = textOf(b).trim()
@@ -441,7 +454,8 @@ function contextOf(blocks: L[][], page: number): Ctx {
   return c
 }
 
-/** whether a block stays the original's: the first page's front matter (between the title and the abstract) */
+/** whether a block stays the original's: the first page's front matter (between the title, all that is as large as it, and the
+ *  abstract) */
 function kept(at: L, t: string, c: Ctx): boolean {
   const s = t.trim()
   return (
@@ -449,6 +463,7 @@ function kept(at: L, t: string, c: Ctx): boolean {
     c.frontTop > 0 &&
     at.base < c.frontTop &&
     at.base > c.frontBottom &&
+    at.size < 0.98 * c.title &&
     !HEAD_WORD.test(s) &&
     !CAPTION.test(s) &&
     at.size >= 0.8 * c.body
@@ -740,8 +755,8 @@ function listed(blocks: Block[]): boolean[] {
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
- *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading), a label that holds no
- *  word, a display, a block with a formula in no box of its own and the first page's front matter stay the original's. A heading
+ *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading, no line alone at the
+ *  page's head or foot), a label that holds no word, a display, a block with a formula in no box of its own and the first page's front matter stay the original's. A heading
  *  that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
  *  the adjective, "not concrete", on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so
  *  does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of
@@ -766,7 +781,6 @@ export function blocksOfPage(
   const c = contextOf(cuts, n)
   const { passages, lines, things } = passagesOf(cuts, read, n, c, drawn.shapes)
   const written = textOf(lines)
-  const [top, foot] = [Math.max(...lines.map((l) => l.base)), Math.min(...lines.map((l) => l.base))]
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const drawnAt = heightsOf([...(drawn.shapes ?? [])], ([, { box }]) => [box[1], box[3]])
@@ -892,17 +906,12 @@ export function blocksOfPage(
       seen.some(({ fill, on }) => reads(fill, on) !== false && grounds.some((to) => to !== on && !reads(fill, to)))
     )
       return undefined
-    // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
-    const { base: at, size } = b[0] as L
-    const end = b.length === 1 && (at > top - 1 || at < foot + 1)
+    // (a line alone at the page's head or foot; a small text or a narrow one, a table's or a figure's)
     const caption = CAPTION.test(text.trim())
-    const of = cell ? ['cell'] : end ? ['inkheads'] : []
-    if (!cell && !heading && !caption) {
-      if (n === 1 && size < 0.93 * c.body && at < 0.35 * top) of.push('author')
-      if (loose(b, c)) of.push('cell', 'figure')
-    }
+    const of = cell ? ['cell'] : atEnd(b, c) ? ['inkheads'] : []
+    if (!cell && !heading && !caption && loose(b, c)) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
-    const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
+    const kind = heading || ((b[0] as L).size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
     const { content, spans } = spanned(bits, look, base, plain, els.length)
     return { ...had, unit: { id: unitId(kind, content), kind, content }, els, spans, math, of }
   }
