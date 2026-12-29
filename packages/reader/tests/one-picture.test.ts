@@ -396,7 +396,7 @@ describe('a language asked over a glance that is read', () => {
     v.last.ok()
     await settle()
     await fadesEnd()
-    expect([seen(), on, v.told]).toEqual(['zh:one', [], ['zh']])
+    expect([seen(), on, v.told]).toEqual(['original', [], ['zh']])
   })
 
   it('takes nothing of it into the next either', async () => {
@@ -451,15 +451,26 @@ describe('a language asked over a glance that is read', () => {
     ['refused for good', (a: Ask) => a.no({ afterMs: null, status: 403 })],
     ['answered with nothing', (a: Ask) => a.ok()],
   ] as const)
-    it(`${what}: the one read stays, the page far and back too`, async () => {
+    it(`${what}: the one read is there until then, and the page is arXiv’s from then on, far and back too`, async () => {
       const v = await read1()
       await v.choose({ lang: 'ja', classes: { references: true } })
+      expect(seen()).toBe('zh:one')
       answer(v.last)
       await settle()
-      expect([seen(), going()]).toEqual(['zh:one', []])
+      await fadesEnd()
+      expect([seen(), going()]).toEqual(['original', []])
       await awayAndBack()
-      expect(seen()).toBe('zh:one')
+      expect(seen()).toBe('original')
     })
+
+  it('refused for a while: the one read stays until there is an answer, the page far and back too', async () => {
+    const v = await read1()
+    await v.choose({ lang: 'ja' })
+    v.last.no({ afterMs: 3_600_000, status: 429 })
+    await settle()
+    await awayAndBack()
+    expect([seen(), going(), v.asks.length]).toEqual(['zh:one', [], 2])
+  })
 
   it('answered for a part of the page: the page is the next language’s whole, what it has no translation for the original’s, as where it is read first', async () => {
     read.blocks = [
@@ -491,7 +502,7 @@ describe('what to translate, chosen over a glance that is read', () => {
     await fadesEnd()
     expect(seen()).toBe('zh:one zh:ref')
     await v.choose({ lang: 'ja', classes: { references: false } })
-    v.last.no({ afterMs: null })
+    v.last.no({ afterMs: 3_600_000 })
     await settle()
     await fadesEnd()
     expect(seen()).toBe('zh:one')
@@ -512,7 +523,7 @@ describe('a language answered already, chosen again', () => {
   it('is there with nothing asked, though the visit’s allowance is spent', async () => {
     const v = await both()
     await v.choose({ lang: 'ko' })
-    v.last.no({ afterMs: 3_600_000, scope: 'all', status: 429 })
+    v.last.no({ afterMs: 3_600_000, status: 429 })
     await settle()
     await v.choose({ lang: 'zh' })
     expect([seen(), v.asks.length]).toEqual(['zh:one', 3])
@@ -528,24 +539,24 @@ describe('a language answered already, chosen again', () => {
 })
 
 describe('a refusal of the host', () => {
-  it('is of the language it was asked in: another chosen is asked at once, and that one again when it is chosen again', async () => {
+  it('is of the language it was asked in: another chosen is asked at once; and it stands as that one is chosen again', async () => {
     const v = await read1()
     await v.choose({ lang: 'ja' })
-    v.last.no({ afterMs: null, scope: 'all', status: 403 })
+    v.last.no({ afterMs: 3_600_000, status: 429 })
     await settle()
     await v.choose({ lang: 'ko' })
     v.last.ok('one')
     await settle()
     await fadesEnd()
     await v.choose({ lang: 'ja' })
-    expect([seen(), v.asks.map((a) => a.lang)]).toEqual(['ko:one', ['zh', 'ja', 'ko', 'ja']])
+    expect([seen(), v.asks.map((a) => a.lang)]).toEqual(['ko:one', ['zh', 'ja', 'ko']])
   })
 
   it('and one that comes late, of a language left meanwhile, holds nothing of the one asked for', async () => {
     const v = await read1()
     await v.choose({ lang: 'ja' })
     await v.choose({ lang: 'ko' })
-    v.asks[1]?.no({ afterMs: null, scope: 'all', status: 403 })
+    v.asks[1]?.no({ afterMs: null, status: 403 })
     await settle()
     v.last.ok('one')
     await settle()
@@ -1009,7 +1020,7 @@ describe('the composer over the real stack', () => {
     // (the next language: its glance refused, and of its final page the figure's words alone)
     const ja = await to('ja', ['f1'])
     await v.choose({ lang: 'ja' })
-    v.last.no({ scope: 'all', afterMs: 3_600_000, status: 429 })
+    v.last.no({ afterMs: 3_600_000, status: 429 })
     now += 16
     ja.end()
     await settle()

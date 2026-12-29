@@ -80,7 +80,9 @@ async function opened(content: string, bare = true) {
   }
   const lay: Lay = (part, rows) => {
     const members = (part.flows as unknown as Member[][]).flat().flatMap((m, ord) => {
-      if (!rows.get(m.text)) return []
+      const row = rows.get(m.text)
+      if (!row?.ok) return []
+      const marks = row.content.flatMap((x) => ('style' in x ? `[${x.style}]` : []))
       const at = m.lines.filter((l) => !l[9]).map(([, , x0 = 0, x1 = 0, base = 0]) => [x0, x1, base] as const)
       const [x0, x1, last] = at.at(-1) as [number, number, number]
       const stop = at.length > 1 ? (m.room?.runs?.at(-1)?.[1] ?? 12 * 8) : 0
@@ -89,7 +91,7 @@ async function opened(content: string, bare = true) {
         base,
         x0,
         x1,
-        [{ s: `${lang} `, face: '400 10px f', size: 10, x: x0 }],
+        [{ s: `${lang}${marks} `, face: '400 10px f', size: 10, x: x0 }],
       ])
       return [{ ord, state: 'laid', off: m.label ? 5 : 1, lines }]
     })
@@ -121,6 +123,8 @@ async function opened(content: string, bare = true) {
       one.asked()
       await settled()
     },
+    /** what is set on each of those lines: the language, and the marks of the translation it is of */
+    said: () => [...slot.querySelectorAll('svg text > tspan:first-child')].map((t) => t.textContent?.trim()),
     /** the baselines of the translations' lines, from the top */
     lines: () =>
       [...slot.querySelectorAll('svg text > tspan:first-child')].map((t) => 800 - Number(t.getAttribute('y'))),
@@ -178,4 +182,13 @@ it('sets no line of a translation over the picture under its original, nor in th
   expect([p.lines().slice(0, 2), over()]).toEqual([[700, 688], []])
   await p.to('de')
   expect([p.lines().slice(0, 2), over()]).toEqual([[700, 688], []])
+})
+
+it.each([
+  ['in bold, then in a colour', [text(72, 700, 'The signal', 'B'), `1 0 0 rg ${text(72, 600, 'The signal')} 0 g `]],
+  ['in a colour, then in bold', [`1 0 0 rg ${text(72, 700, 'The signal')} 0 g `, text(72, 600, 'The signal', 'B')]],
+])('gives two blocks of the same words each its own translation, by what of it is set apart: %s', async (_, leads) => {
+  const p = await opened(leads.map((lead, i) => lead + text(127, 700 - 100 * i, LINE)).join(''))
+  const marks = leads.map((lead) => (lead.includes('/B') ? 'fr[bold]' : 'fr[colour]'))
+  expect([p.lines(), p.said()]).toEqual([[700, 600], marks])
 })

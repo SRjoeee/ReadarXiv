@@ -14,21 +14,27 @@
 // is charged already), and what is drawn stands. Going on again, it starts from the page the reader is at then: that page at once,
 // any other in view once it has stayed there its time anew. It ends with the reader (`dispose`).
 //
-// Another language, or another choice of what to translate (`asked`), makes every page anew. What is answered is used at once,
-// whatever stops the asks: a page read whose every unit is held is laid with none. A page changes whole: what it shows stands until
-// the page in that language is drawn, and for good where that language has nothing for it, or an answer is lacking. Only a kind of
-// text put back to the original goes, at once, and so does a page laid that nobody has seen yet. An ask on its way in the language
-// before goes on, its answer kept under that language: the reader may come back to it.
+// Each unit of a page keeps its own state in the visit, by the language and by all it is (read.ts: its id is of its kind and its content, each
+// mark and formula in its place): the host's row for it; none to come (null); or when it may be asked again (`Wait`). Nothing else is kept
+// of an ask, and the rest is read off these. What is asked is what the pages in view have with neither an answer nor a time to
+// wait for. What is drawn of a page is what the language asked for has of it, in part as whole, and arXiv's page for the rest. What
+// is said of a page (`has`) is said of that language alone.
+//
+// Another language, or another choice of what to translate (`asked`), makes every page anew. What a page shows stands until the
+// first answer in that language: what there is of it takes its place then, and arXiv's page where no more is to come; where each unit
+// is only to be asked again later, it stands until one is answered. Only a kind of text put back to the original goes at once, and so
+// does a page laid that nobody has seen yet. What is answered is used at once, whatever stops the asks. An ask on its way in the
+// language before goes on, its answer kept under that language: the reader may come back to it.
 //
 // Every time is kept as a moment, never as a timer alone: when a page has stayed long enough, when a page may be asked again. One
 // timer is set, at the next of them, and everything is judged anew then (`step`), as at each
-// event; so a stop loses nothing, and the time a page is told runs on through it. Stopped is no failure: a page whose work a stop
-// ended is begun again, never held as one with nothing to draw.
+// event; so a stop loses nothing, and the time a unit is told runs on through it. Stopped is no failure: a page whose lay a stop
+// ended is laid again, never held as one with nothing to draw.
 //
 // Work is begun for a page in view alone, whichever page of the paper it is, and for none ahead of the reader: the page at
 // the reader's (the stack's `main`) as the glance goes on, any other once it has stayed in view `stayMs` without a break (a
-// page scrolled past is read and asked nothing). A page begun that leaves the view keeps an ask on its way and what comes
-// of it; one not asked yet is let go unasked, its task ended, and begun again when it has stayed in view again.
+// page scrolled past is read and asked nothing). A page that leaves the view keeps an ask on its way and what comes of it; one not
+// asked yet is asked when it has stayed in view again.
 //
 // A page's glance is a cover of the original in its slot (stack.ts `CoverContent`), named here (`cover`) and put there, changed and
 // taken off by the stack alone, as any picture of the page: made in the task arXiv's page's pixels are in the slot, it stands
@@ -41,42 +47,35 @@
 // stands: a page is drawn only once its lay waits for no face (the typesetter lays no unit before every face of its runs is
 // ready, B.cover; a slice is ready only once it is in the document, served.ts `addIn`), and a glance asks no face after that.
 //
-// A page laid of the rows held says whether it lacks an answer (`lacks`; none is one): it was not to be asked (its final page to come,
-// its settings changed), or its ask had not all of them. It is laid again once it may be asked, though another page's ask has brought
-// the answer since; what is drawn of it stands until then.
-// Whose a page is is said by the document of its opening, its number and its task (another language's is another): a task
-// writes the page only while the page is still its own, and a page laid is named to the stack whatever else is so.
+// Whose a page is is said by the document of its opening, its number and what is asked for (another language's is another): what is
+// begun of a page writes it only while it is still that one, and a page laid is named to the stack whatever else is so.
 //
-// A reader has one ask of its glance on its way at a time in a language: of the pages read and waiting for their turn in view, the one
-// the reader is at first, then the others in their order (no ask on its way is given up for a page read after it). What a page lacks is
-// read at its turn: a block another page was answered for meanwhile is not asked again, and a page that lacks nothing asks nothing.
-// What an ask comes to is a row, a time, or neither, unit by unit: a unit it has a row for is translated; one it says is left is
-// asked again when it says; one it says nothing of gets no translation, is not asked again in the visit, and its block stays arXiv's.
-// What it has is drawn at once.
+// A reader has one ask of its glance on its way at a time in a language: of the pages in view with units to ask, the one the
+// reader is at first, then the others in their order (no ask on its way is given up for another page). A unit another page was answered
+// for is not asked again, and a page that lacks nothing asks nothing. What an ask comes to is a row, a time, or neither, unit by unit: one
+// it says nothing of gets no translation, is not asked again in the visit, and its block stays arXiv's. An ask holds as much as the
+// host takes, and what it took none of is left with no time to wait for: so a page is asked until each of its units is told something, and
+// what is held of its last is had whatever its first are told (a day's limit reached).
 //
-// Each page keeps its own time (`Wait`), and no page's is another's: a page the reader comes to is asked at once, so that what our
-// server keeps of it is had whatever a page before was told (a limit reached). An ask that brought nothing, whoever failed (the host's
-// refusal, the network, no answer in ASK_MS), is asked again when the host says, and no sooner than the session's own pace has it
-// (machine.ts `backoff`), each in a row counted; however often, with no act of the reader's, while the page is in view. That time of ours is
-// let go as the glance goes on again (the browser online, the tab shown); the host's is not. One refused with no time (`null`) is not
-// asked again. The time is of the page's opening, language and choice: another of these asks at once, and is told by the server itself.
+// An ask that brought nothing, whoever failed (the host's refusal, the network, no answer in ASK_MS), is made again when the host says,
+// and no sooner than the session's own pace has it (machine.ts `backoff`), each in a row counted; however often, with no act of the
+// reader's, while the page is in view. That time of ours is let go as the glance goes on again (the browser online, the tab shown); the
+// host's is not. One refused with no time (`null`) is not made again.
 //
 // What a page has to read as it stands is one word (`has`), the reader's to say: its translation, one to come and when, or none.
 //
-// An original opened again leaves of the opening before the answers alone, by their content. Its pages that waited are let go. An ask of
-// it on its way keeps the one place until it is answered or its ASK_MS are over (a host that gives it up with its signal): a page of the
-// new opening with units to ask waits behind it, has what it brings of the same content, and has no glance where its final page comes first.
+// An original opened again leaves of the opening before what is known of each unit alone. An ask of it on its way keeps the one place
+// until it is answered or its ASK_MS are over (a host that gives it up with its signal): a page of the new opening with units to ask
+// waits behind it, has what it brings of the same content, and has no glance where its final page comes first.
 //
 // What became of each page is told as it happens (`note`, where the reader gives one: its record of the visit, read off the
 // page as the probe's moments): a step's name and its counts, never a word of the page. `p<n>.in1`, `.out1` (its slot come
 // into view and gone from it, the first three times); `.px.view` (drawn and in view long enough: the page begun), or
 // `.skip.nodoc` (so and not begun: no original); `.read.nolist` (no list of its drawing to read its glyphs off: the page went
 // as it was begun, and is begun again), `.read.noface` (a face of it not there: begun again as well); `.read.b<blocks>.u<units>` or
-// `.read.none`; `.ask.held` (every unit answered already), `.ask.gone` (not asked: its opening gone), `.wait` (behind another page's
-// ask), `.ask.away`, `.ask.paused`, `.ask.asked` (let go unasked: out of view, the glance stopped, another language or choice asked
-// for); `.ask<i>.u<units>` (its i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, with `.left<units>.after<ms>` where some are
-// to be asked again, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>`; `.faces` (answered, its faces waited for),
-// `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
+// `.read.none`; `.ask<i>.u<units>` (its i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, with `.left<units>.after<ms>` where
+// some are to be asked again, the first of them then, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>`; `.faces` (laid of what is
+// answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
 // `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (a line of it on the page), or `.draw.turned`,
 // `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
 // cover went first); `.final` (a page of
@@ -97,12 +96,17 @@ import type { L } from './table.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
-/** what an ask came to: the rows of the units it answers; and of the others those to be asked again (`left`, their places in the
- *  units asked), `afterMs` from now (none said: at once). One that is in neither gets no translation, and stays the original's */
+/** when a unit may be asked again: ms from now (0: at once), and that moment on the wall's clock where the host's server names it, which is
+ *  what a reader is told */
+export interface GlanceWhen {
+  afterMs: number
+  at?: number | undefined
+}
+/** what an ask came to: the rows of the units it answers; and of the others those to be asked again, each by its place in the units asked
+ *  and at its own time. One that is in neither gets no translation, and stays the original's */
 export interface GlanceCame {
   rows: readonly Row[]
-  left?: readonly number[]
-  afterMs?: number
+  left?: readonly ({ unit: number } & GlanceWhen)[]
 }
 /** the host's glance: what came of it, or the rows alone, nothing left. A throw is a failure: a refusal is thrown as a GlanceRefusal,
  *  what the host's server states of it; any other throw is the network's */
@@ -116,8 +120,7 @@ export type GlanceAsk = (
 export interface GlanceRefusal {
   /** when its like may be asked again, ms from now; null: not in this visit */
   afterMs: number | null
-  /** (what was refused, the page asked or every page: read no more, each page having its own time) */
-  scope?: 'page' | 'all'
+  at?: number
   /** the answer's status, for the reader's record of the visit alone */
   status?: number
 }
@@ -168,32 +171,30 @@ type Set1 = { b: Block; own: Own; m: Laid; late: boolean }
  *  stands there and nobody's after */
 type Laid1 = { read: Read1; page: Page; lang: string; blocks: Set1[]; key: string; told?: boolean }
 const laidOf = (l: Omit<Laid1, 'key'>): Laid1 => ({ ...l, key: `glance:${l.lang}:${l.blocks.map((x) => x.m.ord)};` })
-/** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
-type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
-/** when a page may be asked again: `until`, and no sooner than the host `said`, both the clock's (Infinity: not in this visit); `at`,
- *  `until` on the wall's; and how many of its asks in a row have brought nothing (`idle`) */
+/** a time waited for: `until`, no sooner than the host `said`, both the clock's; `at`, `until` on the wall's; `idle`, how many tries in a
+ *  row have brought nothing */
 type Wait = { until: number; said: number; at: number; idle: number }
-/** a page of an opening, as it is asked for now: the work on it (`task`: read, asked, laid), what is read of it, the lay its slot has
- *  taken (`laid`, drawn again from where the page comes back) and the one that is to take its place (`next`, seen by nobody), and
- *  what came of that work: all there is to come, or what the host has answered so far (`lacks`; none: not done, or let go). One done
- *  of the rows held is done again when it may be asked (`wait`), its glance standing meanwhile, whichever page's ask
- *  brings what it lacked; so is one a face of which did not come (`late`), once its time has. `failed`: its glance could not be drawn,
- *  the last time it was to be */
+/** what the visit knows of a unit in a language: the host's row for it, that there is none to come (null), or when it may be asked again.
+ *  Of one never asked, nothing */
+type Known = Row | null | Wait
+/** a page of an opening, as it is asked for now: whether it is being read or laid (`busy`); what is read of it; how many of its units had
+ *  an answer as it was last laid (`of`; Infinity: it cannot be read or laid); the lay its slot has taken (`laid`, drawn again from where
+ *  the page comes back) and the one that is to take its place (`next`, seen by nobody); `late`: a face of it did not come, when it is laid
+ *  again; `failed`: its glance could not be drawn, the last time it was to be */
 type At = {
-  task?: Task
+  busy?: boolean
   read?: Read1
-  laid?: Laid1
-  next?: Laid1
-  done?: 'all' | 'lacks' | 'late'
-  wait?: Wait
+  of?: number | undefined
+  laid?: Laid1 | undefined
+  next?: Laid1 | undefined
+  late?: Wait | undefined
   failed?: boolean
 }
 /** whether the reader's settings leave no kind of `b` the original's */
 const shown = (b: Block, d: GlanceDeps) => b.of.every((kind) => kindShown(kind, d.classes()))
-/** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
- *  again */
+/** a lay let go undone, the glance stopped or its page another's by then: no failure of it, the page to be laid again */
 const LET_GO = Symbol('let go')
-/** a page whose faces did not all come: laid again as one whose ask brought nothing is asked again */
+/** a page whose faces did not all come: laid again as a unit whose ask brought nothing is asked again */
 const LATE = Symbol('late')
 /** the units of a page's blocks, but those the reader's settings leave the original's: each once, two blocks of the same content
  *  sharing its answer */
@@ -227,17 +228,16 @@ export function glance(d: GlanceDeps): Glance {
   /** what the pages are asked for in */
   let lang = d.lang()
   let by = d.classes()
-  /** what the visit holds in a language: the host's answer for each unit asked (null: it has none; a unit's id is of its
-   *  content, format's unitId, so a block read again from another opening is asked again only where its words are others), the
-   *  ask on its way, given up with the glance or where no answer has come in ASK_MS, and its typesetter */
+  /** what the visit holds in a language: what is known of each unit, by its id; the ask on its way, given up with the glance or where no
+   *  answer has come in ASK_MS; and its typesetter */
   type Lang = {
-    rows: Map<string, Row | null>
+    units: Map<string, Known>
     asking: AbortController | null
     lay: Promise<Lay>
   }
   const langs = new Map<string, Lang>()
   const held = (to: string): Lang => {
-    const has = langs.get(to) ?? { rows: new Map(), asking: null, lay: d.lay(to) }
+    const has = langs.get(to) ?? { units: new Map(), asking: null, lay: d.lay(to) }
     langs.set(to, has)
     return has
   }
@@ -251,67 +251,76 @@ export function glance(d: GlanceDeps): Glance {
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
   /** the asks sent of each page in the visit, counted (the record's) */
   const sent = new Map<number, number>()
-  /** the moment page n may be asked: once it has stayed, and what an ask of it was told is over */
-  const ready = (n: number) => Math.max(stay.get(n) ?? Infinity, pages.get(n)?.wait?.until ?? 0)
-  /** whether page n may be asked of the host now */
-  const askable = (n: number) => running && d.may(n) && ready(n) <= clock.now()
-  /** whether page n is laid with nothing asked: every unit of it answered in the language now, whatever stops
-   *  the glance; or, read in another choice and not to be asked in this one, of those that are */
-  const inHand = (n: number) => {
-    const { read, laid, done } = pages.get(n) ?? {}
-    if (!read || !(laid || (running && d.may(n)))) return false
-    return (!d.may(n) && !done) || unitsOf(read, d).every((u) => held(lang).rows.has(u.id))
+  /** the units of a page read, in the language now: those `answered`, each with its row or none (null), and those that `lack` an
+   *  answer, each with its wait where it was told one */
+  const known = (read: Read1) => {
+    const answered = new Map<string, Row | null>()
+    const lack: { unit: Unit; wait?: Wait }[] = []
+    for (const unit of unitsOf(read, d)) {
+      const is = held(lang).units.get(unit.id)
+      if (is === undefined) lack.push({ unit })
+      else if (is && 'until' in is) lack.push({ unit, wait: is })
+      else answered.set(unit.id, is)
+    }
+    return { answered, lack }
   }
-  /** whether page n, in view, is to be begun, or begun again: with nobody at it, and not laid of all its answers */
+  /** whether page n may be asked of the host now: it has stayed in view, and its final page is not on its way */
+  const askable = (n: number) => running && d.may(n) && (stay.get(n) ?? Infinity) <= clock.now()
+  /** whether `at`, page n of the opening of `doc`, is laid: it is still that page, and has a glance or may have one */
+  const live = (n: number, at: At, doc: PDFDocumentProxy | null) =>
+    pages.get(n) === at && d.doc() === doc && (!!at.laid || (running && d.may(n)))
+  /** whether page n is to be read, or laid of what is answered: more than as it was last laid, a translation or all there is to come. Not
+   *  while a unit of it is yet to be asked for the first time: it is laid of what that brings */
   const due = (n: number) => {
     const at = pages.get(n)
-    return stay.has(n) && !at?.task && at?.done !== 'all' && (askable(n) || (at?.done !== 'late' && inHand(n)))
+    if (at?.busy || at?.of === Infinity) return false
+    if (!at?.read) return askable(n)
+    const { answered, lack } = known(at.read)
+    return (
+      answered.size > (at.of ?? -1) &&
+      (!lack.length || [...answered.values()].some((x) => x?.ok)) &&
+      lack.every((x) => x.wait) &&
+      (at.late?.until ?? 0) <= clock.now() &&
+      live(n, at, of)
+    )
   }
-  /** whether `at`'s work, of page n of the opening of `doc`, goes on: the page is still its own */
-  const live = (n: number, at: At, doc: PDFDocumentProxy) =>
-    pages.get(n) === at && d.doc() === doc && (!!at.laid || (running && d.may(n)))
   /** the original open now, the pages those of its opening. Of another, or of none, a page of the one before is no page: what was
-   *  still asked for them writes no page, tells nothing, and takes no turn of its own (those that waited are let go) */
+   *  still asked for them writes no page and tells nothing */
   const opened = () => {
     const doc = d.doc()
-    if (doc === of) return doc
-    for (const [n, { task }] of pages) if (task?.turn) letGo(n, task, 'gone')
-    pages = new Map()
+    if (doc !== of) pages = new Map()
     of = doc
     return doc
   }
-  /** page n's turn given up, its task ended */
-  const letGo = (n: number, task: Task, why: string) => {
-    note(n, `ask.${why}`)
-    task.turn?.drop(LET_GO)
-    task.turn = undefined
-  }
-  /** page n as it is read and no more, what was under way of it let go: `laid` its glance meanwhile, or none */
-  const anew = (n: number, why: string, laid?: Laid1) => {
-    const { task, read } = pages.get(n) ?? {}
-    if (task?.turn) letGo(n, task, why)
-    pages.set(n, { read, laid })
+  /** page n as it is read and no more: `laid` its glance meanwhile, or none */
+  const anew = (n: number, laid?: Laid1) => {
+    const { read } = pages.get(n) ?? {}
+    pages.set(n, { ...(read ? { read } : {}), laid })
   }
   /** what page n has to read as it stands */
   const has = (n: number): GlanceHas => {
-    const { read, laid, next, wait, done, task, failed } = pages.get(n) ?? {}
+    const at = pages.get(n)
+    const { read, laid, next } = at ?? {}
     const mine = laid?.lang === lang ? laid : null
-    if (mine && !!d.stack.covering(n)?.startsWith(mine.key) && most(mine.read)) return 'quick'
+    const drawn = !!mine && !!d.stack.covering(n)?.startsWith(mine.key)
+    if (drawn && most(mine.read)) return 'quick'
     // (nothing of it to translate: a page with no line is one of a scan where none read so far has any)
     if (read && !read.blocks.some((b) => shown(b, d)))
       return read.lines.length || [...pages.values()].some((x) => x.read?.lines.length) ? 'kept' : 'scan'
-    const ms = (wait?.until ?? 0) - clock.now()
-    if (wait && ms > SAID_MS) return ms < Infinity ? wait.at : 'none'
-    if (task || (!failed && (next || (mine && done === 'all')))) return 'soon'
-    // (not begun, or to be begun again; one that could not be read is no page begun: it is as it is next drawn)
-    return !failed && done !== 'all' && d.may(n) && (read || !pages.has(n)) ? 'soon' : 'none'
+    const { lack } = read ? known(read) : { lack: [] }
+    const waits = lack.map((x) => x.wait).sort((a, b) => (a?.until ?? 0) - (b?.until ?? 0))
+    if (waits[0] && waits[0].until - clock.now() > SAID_MS) return waits[0].at
+    // (not begun, or to be asked or drawn; one that could not be read is no page begun: it is as it is next drawn)
+    const comes = at?.busy || at?.late || next || (mine && !drawn) || (d.may(n) && (lack.length || !at))
+    return comes && !at?.failed && at?.of !== Infinity ? 'soon' : 'none'
   }
-  /** whether the most of what a page read has to translate is answered, by its words: a line it shares with another page is not its
+  /** whether the most of what a page read has to translate is translated, by its words: a line it shares with another page is not its
    *  translation */
   const most = (read: Read1) => {
-    const units = unitsOf(read, d)
+    const { answered } = known(read)
     const size = (all: Unit[]) => all.reduce((k, u) => k + JSON.stringify(u.content).length, 0)
-    return 2 * size(units.filter((u) => !held(lang).rows.has(u.id))) <= size(units)
+    const units = unitsOf(read, d)
+    return 2 * size(units.filter((u) => answered.get(u.id)?.ok)) >= size(units)
   }
   /** what the pages in view have, as last told */
   let said = ''
@@ -322,44 +331,43 @@ export function glance(d: GlanceDeps): Glance {
     d.changed?.()
   }
   /**
-   * Everything judged anew, at each event and at the next moment something waits for: the pages that wait their turn and are
-   * ready no more let go unasked, the pages ready and not begun begun, the one place given, the page the reader is at told.
-   * The place, where it is free, is the page's the reader is at first, then the others' in their order. A page the stack tells in view
-   * still and that stands there no more is passed over: the
-   * stack's word of it is on its way, late where a pane is back on screen at another place
+   * Everything judged anew, at each event and at the next moment something waits for: the pages ready read, or laid of what is answered;
+   * the one place given; the page the reader is at told. The place, where it is free, is the page's the reader is at first, then the
+   * others' in their order. A page the stack tells in view still and that stands there no more is passed over: the
+   * stack's word of it is on its way, late where a pane is back on screen at another place. `also`: a page just answered, laid though the
+   * reader has left it
    */
-  const step = () => {
+  const step = (also?: number) => {
     clock.clear(alarm)
     const now = clock.now()
     const doc = opened()
-    for (const [n, { task }] of pages)
-      if (task?.turn && !askable(n)) letGo(n, task, !running || !d.may(n) ? 'paused' : 'away')
     // (once arXiv's page is in its slot; one drawn, ready and not begun says why: no original)
-    for (const n of [...stay.keys()])
+    for (const n of new Set([...stay.keys(), ...(also ? [also] : [])]))
       if (due(n) && d.stack.pixels(n)) {
-        note(n, doc ? 'px.view' : 'skip.nodoc')
+        if (!pages.get(n)?.read) note(n, doc ? 'px.view' : 'skip.nodoc')
         if (doc) begin(n, doc)
       }
     tell()
     if (!running) return
     const main = d.stack.main()
-    const [next] = [...pages]
-      .flatMap(([n, { task }]) => (task?.turn ? [{ n, task }] : []))
-      .filter(({ n }) => d.stack.stands(n))
+    /** what each page in view that can be laid lacks */
+    const lacks = [...stay.keys()].flatMap((n) => {
+      const at = pages.get(n)
+      return at?.read && at.of !== Infinity ? [{ n, at, read: at.read, lack: known(at.read).lack }] : []
+    })
+    const [next] = lacks
+      .map(({ lack, ...x }) => ({ ...x, units: lack.flatMap((l) => ((l.wait?.until ?? 0) <= now ? [l.unit] : [])) }))
+      .filter(({ n, units }) => units.length && askable(n) && d.stack.pixels(n) && d.stack.stands(n))
       .sort((a, b) => Number(b.n === main) - Number(a.n === main) || a.n - b.n)
-    const at = next && held(lang)
-    if (at && !at.asking) {
-      at.asking = new AbortController()
-      next.task.turn?.go(at.asking)
-      next.task.turn = undefined
-    }
+    if (next && !held(lang).asking) void ask(next.n, next.at, next.read, next.units)
     const laid = pages.get(main)?.laid
     if (laid && !laid.told && d.stack.covering(main)?.startsWith(laid.key)) {
       laid.told = true
       // (a turn later: the stack may be putting it in place, and nothing of its own is to be asked from within that)
       queueMicrotask(() => d.doc() === doc && d.told?.(main))
     }
-    const ahead = Math.min(...[...stay.keys()].map(ready).filter((x) => x > now))
+    const times = lacks.flatMap(({ at, lack }) => [at.late?.until ?? 0, ...lack.map((x) => x.wait?.until ?? 0)])
+    const ahead = Math.min(...[...stay.values(), ...times].filter((x) => x > now))
     if (ahead < Infinity) alarm = clock.later(step, Math.min(Math.ceil(ahead - now), 2 ** 31 - 1))
   }
   /** each page's comings into view, counted (the record's: the first three told with their goings) */
@@ -374,128 +382,116 @@ export function glance(d: GlanceDeps): Glance {
   }
   const offs = [
     // (a page's pixels come into its slot: it may be what it waited for, or the first word of another opening)
-    d.stack.on('drawn', ({ n }) => {
-      opened()
-      if (due(n)) step()
-    }),
+    d.stack.on('drawn', () => step()),
     d.stack.on('shown', ({ n, key }) => {
       // (a page of the layer: the glance's end there, its picture and what was to come of one gone, what is answered kept; and the one
       // moment a page with none has)
       if (key.startsWith('laid:')) {
         note(n, 'final')
-        return anew(n, 'paused')
+        return anew(n)
       }
       const at = pages.get(n)
       if (!at || !key.startsWith('glance:')) return
       // (its slot has taken it: it is the page's from now, the one before it no more)
       if (at.next && key.startsWith(at.next.key)) [at.laid, at.next] = [at.next, undefined]
       note(n, `shown.b${at.laid?.blocks.length}`)
-      queueMicrotask(step)
+      queueMicrotask(() => step())
     }),
   ]
-  /** when a page may be asked again after an ask: `ms` on, as the host says (null: not in this visit); and by ours where it brought
-   *  nothing (machine.ts `backoff`), so many of the page's in a row (`idle`) */
-  const waitOf = (ms: number | null, idle: number): Wait => {
-    const said = clock.now() + (ms ?? Infinity)
+  /** a wait as the host says it, and of ours where so many tries in a row (`idle`) have brought nothing (machine.ts `backoff`) */
+  const waitOf = ({ afterMs, at }: GlanceWhen, idle: number): Wait => {
+    const said = clock.now() + afterMs
     const until = Math.max(said, idle && clock.now() + backoff(idle))
-    return { until, said, at: Date.now() + until - clock.now(), idle }
+    return { until, said, at: at ?? Date.now() + until - clock.now(), idle }
   }
-  /** the host's rows in `to`, the language page n is asked for in, and whether they lack an answer for its units: those it has not
-   *  answered asked of it at the page's turn, once, none where it has answered all of them already. Throws LET_GO where the page is
-   *  let go unasked: at its turn, its opening gone, another language asked */
-  async function rowsOf(units: readonly Unit[], n: number, at: At, doc: PDFDocumentProxy, to: string) {
+  /** `units` of page n (`at`, as it is `read`) asked of the host in the language now, given up where no answer comes: what is known of each
+   *  is what it says of it */
+  async function ask(n: number, at: At, read: Read1, units: Unit[]) {
+    const to = lang
     const its = held(to)
-    const { rows } = its
-    const todo = () => units.filter((u) => !rows.has(u.id))
-    if (!todo().length) note(n, 'ask.held')
-    else if (d.may(n)) {
-      // (read late, its opening gone or another language asked: it takes no turn)
-      if (d.doc() !== doc || pages.get(n) !== at) {
-        note(n, 'ask.gone')
-        throw LET_GO
-      }
-      if (its.asking) note(n, 'wait')
-      const by = await new Promise<AbortController>((go, drop) => {
-        at.task = { turn: { go, drop } }
-        step()
-      })
-      // (read at its turn: what it lacked as it began to wait may have been answered for another page since)
-      const asked = todo()
-      if (asked.length && d.may(n)) await ask(asked, n, at, to, by)
-      else note(n, 'ask.held')
-      its.asking = null
-      step()
-    }
-    return { rows, lacks: todo().length > 0 }
-  }
-  /** `asked` asked of the host for page n in `to`, given up by `by` where no answer comes: what it has kept, and the page's next
-   *  time (`Wait`) */
-  async function ask(asked: Unit[], n: number, at: At, to: string, by: AbortController) {
-    const { rows } = held(to)
+    const by = new AbortController()
+    its.asking = by
     const i = (sent.get(n) ?? 0) + 1
     sent.set(n, i)
-    const idle = (at.wait?.idle ?? 0) + 1
-    const after = ({ until }: Wait) => (until < Infinity ? `after${Math.round(until - clock.now())}` : 'never')
+    note(n, `ask${i}.u${units.length}`)
     const timer = clock.later(() => by.abort(), ASK_MS)
-    note(n, `ask${i}.u${asked.length}`)
+    // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for)
+    const [doc, own] = [of, units.map(({ id, content }) => [id, { id, ok: true, content, by: '' } as Row] as const)]
+    const { part } = partIn(d, n, read)
+    its.lay.then((lay) => facesOf(d, lay, part, new Map(own), () => live(n, at, doc))).catch(() => {})
+    /** `asked` to be asked again: how the record tells the first of them. Each is once more in a row told to wait, but where the host has
+     *  only taken no more than the others (`some`: it said more of those) */
+    const later = (asked: { unit: Unit; when: GlanceWhen }[], some = false) => {
+      const waits = asked.map(({ unit, when }) => {
+        const was = its.units.get(unit.id)
+        const wait = waitOf(when, some && !when.afterMs ? 0 : 1 + (was && 'until' in was ? was.idle : 0))
+        its.units.set(unit.id, wait)
+        return wait.until
+      })
+      return `after${Math.round(Math.min(...waits) - clock.now())}`
+    }
     try {
-      const came = await d.ask(asked, n, to, by.signal)
-      const { rows: got, left = [], afterMs = 0 } = (Array.isArray(came) ? { rows: came } : came) as GlanceCame
-      for (const [k, u] of asked.entries()) {
-        const row = got.find((r) => r.id === u.id)
-        if (row || !left.includes(k)) rows.set(u.id, row ?? null)
-      }
-      const lacks = asked.filter((u) => !rows.has(u.id)).length
-      at.wait = lacks ? waitOf(afterMs, lacks < asked.length ? 0 : idle) : undefined
-      const more = at.wait ? `.left${lacks}.${after(at.wait)}` : ''
-      note(n, `ans${i}.ok${asked.filter((u) => rows.get(u.id)?.ok).length}of${asked.length}${more}`)
+      // (a turn later: nothing is asked from within the stack's own task)
+      await null
+      const came = await d.ask(units, n, to, by.signal)
+      const { rows, left = [] } = (Array.isArray(came) ? { rows: came } : came) as GlanceCame
+      const none = units.flatMap((unit, k) => {
+        const [row, when] = [rows.find((r) => r.id === unit.id), left.find((x) => x.unit === k)]
+        if (!row && when) return [{ unit, when }]
+        its.units.set(unit.id, row ?? null)
+        return []
+      })
+      const some = none.length < units.length || none.some((x) => x.when.afterMs)
+      const more = none.length ? `.left${none.length}.${later(none, some)}` : ''
+      note(n, `ans${i}.ok${rows.filter((r) => r.ok).length}of${units.length}${more}`)
     } catch (e) {
-      const { afterMs, status } = (e ?? {}) as Partial<GlanceRefusal>
-      // (nothing said of when: the network's failure, or no answer in time; a word that is no time: for good)
-      at.wait = waitOf(afterMs === undefined ? 0 : typeof afterMs === 'number' && afterMs >= 0 ? afterMs : null, idle)
+      // (nothing said of when: the network's failure, or no answer in time. No time, or a word that is none: for good)
+      const { afterMs = 0, at, status } = (e ?? {}) as Partial<GlanceRefusal>
+      const again = typeof afterMs === 'number' && afterMs >= 0
       const what = typeof status === 'number' ? `s${status}` : by.signal.aborted ? 'timeout' : 'net'
-      note(n, `err${i}.${what}.${after(at.wait)}`)
+      if (!again) for (const { id } of units) its.units.set(id, null)
+      note(n, `err${i}.${what}.${again ? later(units.map((unit) => ({ unit, when: { afterMs, at } }))) : 'never'}`)
     } finally {
       clock.clear(timer)
+      its.asking = null
+      step(n)
     }
   }
-  /** page n of the opening of `doc` begun: read, asked and laid by a task of its own, which writes the page only while the
-   *  page is still its own. What its slot has stands meanwhile, and after where no other comes of it */
+  /** page n of the opening of `doc` read, or, read already, laid of what is answered now, which takes the place of what its slot has: a
+   *  translation, or arXiv's page where there is none */
   function begin(n: number, doc: PDFDocumentProxy) {
-    const at: At = { ...pages.get(n), task: {}, done: undefined }
-    const to = lang
+    const at = pages.get(n) ?? {}
     pages.set(n, at)
-    let lacks = false
-    void layPage(d, doc, n, at, {
-      lang: to,
-      lay: held(to).lay,
-      rowsOf: async (units) => {
-        const got = await rowsOf(units, n, at, doc, to)
-        lacks = got.lacks
-        // (nothing of it yet: no page laid of what it has besides, its names alone)
-        return lacks && !units.some((u) => got.rows.get(u.id)?.ok) ? null : got.rows
-      },
-      live: () => live(n, at, doc),
-      note: (x) => note(n, x),
-    })
-      .then((l) => {
-        at.done = lacks ? 'lacks' : 'all'
-        const was = at.next ?? at.laid
-        // (one that comes out the same is the picture that stands; and one that lacks an answer takes the place of none read in
-        // another language: a page changes whole)
-        if (pages.get(n) !== at || !l || l.key === was?.key || (lacks && was && was.lang !== to)) return
-        at.next = l
-        d.stack.refresh(n)
-      })
-      // (let go: to be read again; failed: nothing more is asked of it)
+    at.busy = true
+    const reading = async () => {
+      const read = await readPage(d, doc, n, (x) => note(n, x))
+      if (read) at.read = read
+    }
+    const laying = async (read: Read1) => {
+      const rows = known(read).answered
+      const [to, lay] = [lang, held(lang).lay]
+      // (its names alone are no translation of a page that has more)
+      const some = !rows.size || [...rows.values()].some((x) => x?.ok)
+      const o = { lang: to, lay, rows, live: () => live(n, at, doc), note: (x: string) => note(n, x) }
+      const l = some ? await layPage(d, n, read, o) : null
+      at.of = rows.size
+      at.late = undefined
+      const was = at.next ?? at.laid
+      // (one that comes out the same is the picture that stands)
+      if (pages.get(n) !== at || l?.key === was?.key) return
+      at.next = l ?? undefined
+      if (!l) at.laid = undefined
+      d.stack.refresh(n)
+    }
+    void (at.read ? laying(at.read) : reading())
       .catch((e) => {
-        at.done = e === LET_GO ? undefined : e === LATE ? 'late' : 'all'
-        if (e === LATE) at.wait = waitOf(0, (at.wait?.idle ?? 0) + 1)
+        if (e === LATE) at.late = waitOf({ afterMs: 0 }, (at.late?.idle ?? 0) + 1)
+        // (failed: nothing more is asked of it)
+        else if (e !== LET_GO) at.of = Infinity
       })
       .finally(() => {
-        at.task = undefined
-        // (what it was laid without may be asked by now)
-        if (at.done && at.done !== 'all' && pages.get(n) === at) step()
+        at.busy = false
+        if (at.read && pages.get(n) === at) step()
         else tell()
       })
   }
@@ -531,20 +527,20 @@ export function glance(d: GlanceDeps): Glance {
   for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
   offs.push(d.stack.on('view', ({ n, on }) => seen(n, on)))
   const healed = d.served.faces.healed?.(() => {
-    for (const at of pages.values()) if (at.done === 'all') at.done = 'lacks'
+    for (const at of pages.values()) at.of = undefined
     step()
   })
   if (healed) offs.push(healed)
-  /** the language or the settings may be others: every page anew by those now, the ones in view first. What is answered is held, by
-   *  its language, an ask on its way too; what its slot has taken stands until its page has another, but the kinds put back to the
-   *  original, which go now; one nobody has seen is let go */
+  /** the language or the settings may be others: every page anew by those now, the ones in view first. What its slot has taken stands
+   *  until what it is laid of in those takes its place, but the kinds put back to the original, which go now; one nobody has seen is
+   *  let go */
   const asked = () => {
     if (lang === d.lang() && sameClasses(by, d.classes())) return
     lang = d.lang()
     by = d.classes()
     for (const [n, { laid }] of pages) {
       const blocks = laid?.blocks.filter(({ b }) => shown(b, d)) ?? []
-      anew(n, 'asked', laid && blocks.length ? laidOf({ ...laid, blocks }) : undefined)
+      anew(n, laid && blocks.length ? laidOf({ ...laid, blocks }) : undefined)
     }
     step()
     d.stack.refresh()
@@ -556,7 +552,8 @@ export function glance(d: GlanceDeps): Glance {
       const now = clock.now()
       for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) stay.set(n, now + d.stayMs)
       if (d.stack.main()) stay.set(d.stack.main(), now)
-      for (const { wait } of pages.values()) if (wait) wait.until = wait.said
+      const units = [...langs.values()].flatMap((x) => [...x.units.values()])
+      for (const x of [...units, ...[...pages.values()].map((at) => at.late)]) if (x && 'until' in x) x.until = x.said
     }
     running = on
     step()
@@ -578,66 +575,50 @@ export function glance(d: GlanceDeps): Glance {
   }
 }
 
-/** a page as it is drawn, read. Throws LET_GO where it went as it was begun, and its list or its faces with it: no page with nothing
- *  to draw, but one to be begun again once drawn */
-async function readPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number, note: (step: string) => void): Promise<Read1> {
+/** a page as it is drawn, read; null where it went as it was begun, and its list or its faces with it: to be begun again once drawn */
+async function readPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number, note: (step: string) => void) {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
   const { blocks, lines, gone, things, lacks } = blocksOfPage(original, d.ops, layers)
-  if (!lacks) return { original, blocks, lines, gone, things }
-  note(`read.no${lacks}`)
-  throw LET_GO
-}
-
-/** the page read (once an opening: `at.read`), its blocks asked of the host at the page's turn (`rowsOf`; null: none it has rows for
- *  yet) and laid once their faces are in; null where nothing of it is laid. Throws LET_GO where
- *  its work goes on no more (`live`): the page is begun again once it may be, and has the rows answered meanwhile */
-async function layPage(
-  d: GlanceDeps,
-  doc: PDFDocumentProxy,
-  n: number,
-  at: At,
-  o: {
-    lang: string
-    lay: Promise<Lay>
-    rowsOf(units: readonly Unit[]): Promise<ReadonlyMap<string, Row | null> | null>
-    live(): boolean
-    note(step: string): void
-  },
-): Promise<Laid1 | null> {
-  const { live, note } = o
-  // (a turn later where it is read already: the stack's task it is begun in asks nothing)
-  const read = await (at.read ?? readPage(d, doc, n, note))
-  at.read = read
-  const { lines } = read
-  // (what the reader's settings leave the original's on the final page is so here: a translation never goes back to English)
-  const blocks = read.blocks.filter((b) => shown(b, d))
-  if (!blocks.length) {
-    note('read.none')
+  if (lacks) {
+    note(`read.no${lacks}`)
     return null
   }
-  const part = partOf(n, blocks, lines, read.things)
-  // (a page of names alone asks nothing. A page let go is taken where it is awaited)
-  const units = unitsOf(read, d)
-  note(`read.b${blocks.length}.u${units.length}`)
-  const got = o.rowsOf(units)
-  got.catch(() => {})
-  const lay = await o.lay
-  /** the rows a lay takes from `rows` (a unit the host answered none for has none: it stays the original's) */
-  const from = (rows: ReadonlyMap<string, Row | null>) => ({
-    get: (id: string) => rows.get(id) ?? undefined,
-    done: true,
-  })
-  /** the faces a lay over `rows` waits for, asked while its work goes on */
-  const faces = (rows: ReadonlyMap<string, Row | null>) =>
-    layAhead(lay, part, from(rows), (fs, wanted) => d.served.faces.ready(fs, wanted), live)
-  // (while the answer comes, the faces its Latin will be set in: those a lay of the blocks' own words waits for; wanted still
-  // once it is in, since the lay below may wait for the same ones), and how the reader's text is drawn, the final pages' too)
-  const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
-  void faces(new Map(own))
+  const read: Read1 = { original, blocks, lines, gone, things }
+  const some = blocks.filter((b) => shown(b, d)).length
+  note(some ? `read.b${some}.u${unitsOf(read, d).length}` : 'read.none')
+  return read
+}
+
+/** what of a page read is laid: the blocks the reader's settings leave none of the original's, and their part (what they leave the
+ *  original's on the final page is so here: a translation never goes back to English) */
+const partIn = (d: GlanceDeps, n: number, read: Read1) => {
+  const blocks = read.blocks.filter((b) => shown(b, d))
+  return { blocks, part: partOf(n, blocks, read.lines, read.things) }
+}
+type Rows = ReadonlyMap<string, Row | null>
+/** the rows a lay takes from `rows` (a unit the host answered none for has none: it stays the original's) */
+const from = (rows: Rows) => ({ get: (id: string) => rows.get(id) ?? undefined, done: true })
+/** the faces a lay over `rows` waits for, asked while it is wanted (`live`), and how the reader's text is drawn, the final pages' too */
+const facesOf = (d: GlanceDeps, lay: Lay, part: Parameters<Lay>[0], rows: Rows, live: () => boolean) => {
   void decidedFor(d.root, d.served.faces)
-  const has = await got
-  if (!has) return null
-  const rows = new Map(has)
+  return layAhead(lay, part, from(rows), (fs, wanted) => d.served.faces.ready(fs, wanted), live)
+}
+
+/** a page read, laid of the `rows` answered once their faces are in; null where nothing of it is laid. Throws LET_GO where it is wanted
+ *  no more (`live`), LATE where a face of it did not come */
+async function layPage(
+  d: GlanceDeps,
+  n: number,
+  read: Read1,
+  o: { lang: string; lay: Promise<Lay>; rows: Rows; live(): boolean; note(step: string): void },
+): Promise<Laid1 | null> {
+  const { live, note } = o
+  const { lines } = read
+  const { blocks, part } = partIn(d, n, read)
+  if (!blocks.length) return null
+  // (a turn later: the stack's task it may be begun in asks nothing)
+  const lay = await o.lay
+  const rows = new Map(o.rows)
   // (a formula on lines of its own stays where the page has it: a translation that has two of them the other way about says
   // of each what the other is)
   for (const b of blocks) {
@@ -646,7 +627,7 @@ async function layPage(
     if (row?.ok && `${elsIn(row.content).filter((id) => kept.includes(id))}` !== `${kept}`) rows.set(row.id, null)
   }
   note('faces')
-  await faces(rows)
+  await facesOf(d, lay, part, rows, live)
   if (!live()) {
     note('nolay.stopped')
     throw LET_GO

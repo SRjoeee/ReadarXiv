@@ -3,7 +3,7 @@
 // (its formulas' runs its elements, their ink cut from the page), placed as a part states a member, so that the reader's own
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
-import { type Part, type Piece, type Placed, type Unit, unitId } from '@readarxiv/format'
+import { type Part, type Piece, type Placed, sha256Hex, type Unit, utf8 } from '@readarxiv/format'
 import { isLetterOrDigit, NAME_ENGLISH, type NameKey, sentenceCuts, tokenKind, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
@@ -904,7 +904,10 @@ export function blocksOfPage(
     // (a title too long for a heading's line, by its size)
     const kind = heading || ((b[0] as L).size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
     const { content, spans } = spanned(bits, look, base, plain, els.length)
-    return { ...had, unit: { id: unitId(kind, content), kind, content }, els, spans, math, of }
+    // (all it is, so that an answer is one of these words marked so: the final version's own id (format's `unitId`) tells no mark
+    // that its source has no letters for, and these have none)
+    const id = sha256Hex(utf8(JSON.stringify([kind, content])))
+    return { ...had, unit: { id, kind, content }, els, spans, math, of }
   }
   for (const [i, p] of passages.entries()) {
     const [before, after] = [passages[i - 1], passages[i + 1]]

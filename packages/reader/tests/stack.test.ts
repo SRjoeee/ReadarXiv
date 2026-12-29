@@ -1217,7 +1217,7 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
       classes: () => null,
       lay: async () => (() => one) as never,
       served: { faces: { ready: async () => {} } } as never,
-      ask: async (units) => units as never,
+      ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
       told: (n) => void told.push(n),
     })
     content = (n) => ({ ...leftOf(), cover: g.cover(n) }) as PageContent

@@ -402,6 +402,39 @@ beforeEach(() => {
   FILE.getPage.mockClear()
 })
 
+/** what an answer leaves to be asked again: these units (by their ids), each `ms` from then */
+const leaves = (units: readonly { id: string }[], ms: Record<string, number>) =>
+  units.flatMap(({ id }, unit) => (id in ms ? [{ unit, afterMs: ms[id] as number }] : []))
+/** each ask of the host, answered or refused when the test says; given up with its signal, as a host must */
+function host() {
+  const all: {
+    page: number
+    ids: string[]
+    signal: AbortSignal
+    answer(none?: string[], left?: Record<string, number>): void
+    refuse(e?: unknown): void
+  }[] = []
+  const ask: GlanceDeps['ask'] = (units, page, _lang, signal) =>
+    new Promise((f, r) => {
+      signal.addEventListener('abort', () => r(signal.reason))
+      all.push({
+        page,
+        ids: units.map((u) => u.id),
+        signal,
+        // (`none`: the units it has no answer for; `left`: those to be asked again, and how long from then)
+        answer: (none = [], left) => {
+          const rows = units
+            .filter((u) => !none.includes(u.id) && !(left && u.id in left))
+            .map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
+          f(left ? { rows, left: leaves(units, left) } : rows)
+        },
+        refuse: (e = new Error('glance: 503')) => r(e),
+      })
+    })
+  return { all, ask, pages: () => all.map((a) => a.page) }
+}
+const busy = (afterMs: number) => Object.assign(new Error('glance: 503'), { afterMs })
+
 describe('a page’s glance, its slot’s cover', () => {
   it('comes over arXiv’s page once the pane has drawn it, and is told a turn after the stack is given it: nothing of its own is asked from within the stack’s task', async () => {
     const p = pane()
@@ -1667,36 +1700,6 @@ describe('a page’s glance, its slot’s cover', () => {
 })
 
 describe('a glance’s asks of the host', () => {
-  /** each ask of the host, answered or refused when the test says; given up with its signal, as a host must */
-  function host() {
-    const all: {
-      page: number
-      ids: string[]
-      signal: AbortSignal
-      answer(none?: string[], left?: { left: string[]; afterMs?: number }): void
-      refuse(e?: unknown): void
-    }[] = []
-    const ask: GlanceDeps['ask'] = (units, page, _lang, signal) =>
-      new Promise((f, r) => {
-        signal.addEventListener('abort', () => r(signal.reason))
-        all.push({
-          page,
-          ids: units.map((u) => u.id),
-          signal,
-          // (`none`: the units it has no answer for; `left`: those of them to be asked again, by their places)
-          answer: (none = [], left) => {
-            const rows = units
-              .filter((u) => !none.includes(u.id) && !left?.left.includes(u.id))
-              .map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
-            f(left ? { rows, ...left, left: left.left.map((id) => units.findIndex((u) => u.id === id)) } : rows)
-          },
-          refuse: (e = new Error('glance: 503')) => r(e),
-        })
-      })
-    return { all, ask, pages: () => all.map((a) => a.page) }
-  }
-  const busy = (afterMs: number) => Object.assign(new Error('glance: 503'), { afterMs })
-
   it('has one on its way at a time, of the pages in view: the page the reader is at first, then the others in their order; a page read and out of view at its turn is let go unasked, and begun again once the reader has it in view again; an ask on its way is kept, its page laid, though the reader has left the page', async () => {
     vi.useFakeTimers()
     try {
@@ -2090,7 +2093,6 @@ describe('a glance’s asks of the host', () => {
       const p = pane()
       const h = host()
       const told: number[] = []
-      const steps: string[] = []
       /** the first file's page 2, read once the test says */
       let late = () => {}
       let file: object = {
@@ -2101,7 +2103,7 @@ describe('a glance’s asks of the host', () => {
             else f({ pageNumber: n })
           }),
       }
-      glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n), note: (x) => steps.push(x) }))
+      glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
       p.show(1, 'left')
       p.show(2, 'left')
       await settled()
@@ -2128,8 +2130,6 @@ describe('a glance’s asks of the host', () => {
       h.all[1]?.answer()
       await settled()
       expect(p.over(2)).toHaveLength(1)
-      // (the late page's own task ended, not left waiting)
-      expect(steps.filter((x) => x === 'p2.ask.gone')).toHaveLength(1)
     },
   )
 
@@ -2365,7 +2365,7 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect(h.pages()).toEqual([1, 2])
     expect(steps.filter((x) => x.startsWith('p3.')).slice(-5)).toEqual([
-      'p3.ask.held',
+      'p3.read.b2.u2',
       'p3.faces',
       'p3.laid.m1.x0',
       'p3.shown.b1',
@@ -2396,7 +2396,7 @@ describe('a glance’s asks of the host', () => {
     await settled()
     expect(h.all.map((a) => a.ids)).toEqual([['u1']])
     expect([p.over(1).length, told]).toEqual([1, [1]])
-    expect(steps).toContain('p1.ask.held')
+    expect(steps.filter((x) => x.startsWith('p1.ask'))).toEqual(['p1.ask1.u1'])
   })
 
   it('holds nothing of the opening before against the one open now: its page refused for a while keeps no page of the new one waiting, nor does its clock wake one; its page that waited its turn is told let go; the page’s asks are counted on over both, and what refuses an ask of the opening before holds nothing of the one open', async () => {
@@ -2450,24 +2450,6 @@ describe('a glance’s asks of the host', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('ends the task of a page that waited its turn when the original is opened again: let go at once, told, its place no one’s', async () => {
-    const p = pane(2)
-    const h = host()
-    let file = FILE
-    const steps: string[] = []
-    glance(deps(p, { ask: h.ask, doc: () => file as never, note: (x) => steps.push(x) }))
-    p.show(1, 'left')
-    p.show(2, 'left')
-    await settled()
-    file = fileOf('b')
-    p.show(1, 'left')
-    expect(steps).toContain('p2.ask.gone')
-    h.all[0]?.refuse(busy(0))
-    await settled()
-    // (the first file's page 2 takes no turn: the one ask is this opening's page 1's)
-    expect(h.all.slice(1).map((a) => a.page)).toEqual([1])
   })
 
   it('leaves no timer once it is stopped (the layer in), whatever waited: a stay, a page’s time however long, but the ask’s on its way, its own limit, until it is answered; what is drawn stands, and nothing is asked or begun after', async () => {
@@ -2730,7 +2712,7 @@ describe('a glance’s asks of the host', () => {
         // (the network's failure, a time said shorter, an answer that has nothing yet: all one)
         if (i % 3 === 0) h.all[i]?.refuse()
         else if (i % 3 === 1) h.all[i]?.refuse(busy(500))
-        else h.all[i]?.answer([], { left: ['u1'], afterMs: 0 })
+        else h.all[i]?.answer([], { u1: 0 })
         await vi.advanceTimersByTimeAsync(s * 1000 - 1)
         expect([s, h.all.length]).toEqual([s, i + 1])
         await vi.advanceTimersByTimeAsync(1)
@@ -2751,7 +2733,7 @@ describe('a glance’s asks of the host', () => {
       p.show(1, 'left')
       await turn()
       expect(asked()).toEqual([['P1', 'R']])
-      h.all[0]?.answer([], { left: ['R'], afterMs: 5000 })
+      h.all[0]?.answer([], { R: 5000 })
       await turn()
       expect(text()).toBe('P1')
       await vi.advanceTimersByTimeAsync(4999)
@@ -2768,13 +2750,44 @@ describe('a glance’s asks of the host', () => {
       set(true)
       p.show(1, 'left')
       await turn()
-      h.all[0]?.answer([], { left: ['R'] })
+      h.all[0]?.answer([], { R: 0 })
       await turn()
       expect([asked(), text()]).toEqual([[['P1', 'R'], ['R']], 'P1'])
       h.all[1]?.answer()
       await turn()
       expect(text()).toBe('P1 R')
     }))
+
+  it('keeps each block its own time: what one is told holds no other back, on its page or on another; those it may ask are asked at once, those told to wait not before', () =>
+    settings(async ({ p, h, set, asked, text }) => {
+      set(true)
+      p.show(1, 'left')
+      await turn()
+      // (page 1's paragraph told an hour; the block it shares with page 2 past what its ask could hold)
+      h.all[0]?.answer([], { P1: 3_600_000, R: 0 })
+      await turn()
+      expect(asked()).toEqual([['P1', 'R'], ['R']])
+      h.all[1]?.answer([], { R: 7_200_000 })
+      await turn()
+      p.show(2, 'left')
+      await turn()
+      expect(asked().slice(2)).toEqual([['P2']])
+      h.all[2]?.answer()
+      await turn()
+      expect([text(1), text(2)]).toEqual([undefined, 'P2'])
+      await vi.advanceTimersByTimeAsync(3_599_999)
+      expect(asked()).toHaveLength(3)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(asked().slice(3)).toEqual([['P1']])
+      h.all[3]?.answer()
+      await turn()
+      expect([text(1), text(2)]).toEqual(['P1', 'P2'])
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(asked().slice(4)).toEqual([['R']])
+      h.all[4]?.answer()
+      await turn()
+      expect([text(1), text(2), asked().length]).toEqual(['P1 R', 'P2 R', 5])
+    }, 2))
 
   it('keeps each page its own time: of two refused for a while each is asked again at its own, the reader’s first where both are due', async () => {
     vi.useFakeTimers()
@@ -2850,7 +2863,7 @@ describe('a glance’s asks of the host', () => {
       const p = pane(4)
       const h = host()
       const no = (status: number, afterMs: number | null) =>
-        Object.assign(new Error(`glance: ${status}`), { afterMs, scope: 'all', status })
+        Object.assign(new Error(`glance: ${status}`), { afterMs, status })
       glance(deps(p, { ask: h.ask }))
       for (const n of [1, 2, 3, 4]) p.show(n, 'left')
       p.view(1)
@@ -2864,7 +2877,7 @@ describe('a glance’s asks of the host', () => {
       p.view(3)
       await vi.advanceTimersByTimeAsync(0)
       // (every unit of it left, and no more: nothing to draw)
-      h.all[2]?.answer([], { left: ['u3'], afterMs: 3_600_000 })
+      h.all[2]?.answer([], { u3: 3_600_000 })
       await vi.advanceTimersByTimeAsync(0)
       p.view(4)
       await vi.advanceTimersByTimeAsync(0)
@@ -3405,20 +3418,39 @@ describe('what a page has to read as it stands (has)', () => {
       )
   })
 
-  it('says a page has its translation where the most of its words have, the rest to come; not where a line it shares with another page is all of it', async () => {
+  it('says the moment the host’s server names, where it names one: its own instant, whatever the way there and this clock make of the wait', async () => {
+    const at = Date.UTC(2027, 0, 2)
+    for (const ask of [
+      async (units: readonly { id: string }[]) => ({
+        rows: [],
+        left: units.map((_, unit) => ({ unit, afterMs: 3_600_000, at })),
+      }),
+      async () => {
+        throw Object.assign(new Error('no'), { afterMs: 3_600_000, at })
+      },
+    ])
+      await seeing(ask as never, async ({ p, g, after }) => {
+        p.show(1, 'left')
+        await after(0)
+        expect(g.has(1)).toBe(at)
+      })
+  })
+
+  it('says a page has its translation where the most of its words have, whatever becomes of the rest; not where a line it shares with another page is all of it', async () => {
     Object.assign(read, { second: true })
     try {
-      for (const [left, said] of [
-        ['u2', 'quick'],
-        ['u1', 'time'],
+      for (const [not, ms, said] of [
+        ['u2', 3_600_000, 'quick'],
+        ['u2', null, 'quick'],
+        ['u1', 3_600_000, 'time'],
+        ['u1', null, 'none'],
       ] as const)
         await seeing(
           async (units) => ({
             rows: units
-              .filter((u) => u.id !== left)
+              .filter((u) => u.id !== not)
               .map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
-            left: units.flatMap((u, i) => (u.id === left ? [i] : [])),
-            afterMs: 3_600_000,
+            left: ms === null ? [] : leaves(units, { [not]: ms }),
           }),
           async ({ p, g, after }) => {
             read.long = true
@@ -3572,6 +3604,121 @@ describe('what a page has to read as it stands (has)', () => {
   })
 })
 
+describe('a page asked for in another language', () => {
+  /** page 1's two blocks (the first of many words) drawn in French, then German asked for: what its slot shows, its language and the blocks translated; what is said of
+   *  it; and its asks */
+  const german = async (
+    f: (v: {
+      h: ReturnType<typeof host>
+      g: ReturnType<typeof glance>
+      p: ReturnType<typeof pane>
+      shown(): string
+      asks(): string[]
+      to(lang: string): Promise<unknown>
+      after(ms: number): Promise<unknown>
+    }) => Promise<void>,
+  ) => {
+    vi.useFakeTimers()
+    Object.assign(read, { second: true, long: true })
+    try {
+      const p = pane(2)
+      p.view(1)
+      const h = host()
+      const asks: string[] = []
+      let lang = 'fr'
+      const ask: GlanceDeps['ask'] = (units, n, to, signal) => {
+        asks.push(`${to} ${units.map((u) => u.id).join(' ')}`)
+        return h.ask(units, n, to, signal)
+      }
+      const g = glance(deps(p, { ask, lang: () => lang, lay: async () => answered }))
+      const after = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+      const to = (next: string) => {
+        lang = next
+        g.asked()
+        return after(0)
+      }
+      const shown = () =>
+        p
+          .over(1)
+          .map((el) => `${el.querySelector('svg')?.getAttribute('lang')} ${el.textContent?.trim()}`)
+          .join()
+      p.show(1, 'left')
+      await after(0)
+      h.all[0]?.answer()
+      await after(0)
+      expect([shown(), g.has(1)]).toEqual(['fr u1 u2', 'quick'])
+      await to('de')
+      // (what stands stands until the first answer in the language asked for, and is no translation in it)
+      expect([shown(), g.has(1), asks]).toEqual(['fr u1 u2', 'soon', ['fr u1 u2', 'de u1 u2']])
+      await f({ h, g, p, shown, asks: () => asks.slice(2), to, after })
+    } finally {
+      Object.assign(read, { second: false, long: false })
+      vi.useRealTimers()
+    }
+  }
+
+  it.each([
+    ['its answer has none', (h: ReturnType<typeof host>) => h.all[1]?.answer(['u1', 'u2'])],
+    ['it is refused for the visit', (h: ReturnType<typeof host>) => h.all[1]?.refuse({ afterMs: null })],
+  ])(
+    'is arXiv’s again where no translation is to come (%s): the language before stands there no more, and it is said to have none, gone far and back too',
+    (_, no) =>
+      german(async ({ h, g, p, shown, asks, to, after }) => {
+        no(h)
+        await after(0)
+        expect([shown(), g.has(1)]).toEqual(['', 'none'])
+        p.view(2)
+        p.gone(1)
+        await after(100)
+        p.view(1)
+        p.show(1, 'left')
+        await after(600_000)
+        expect([shown(), g.has(1), asks()]).toEqual(['', 'none', []])
+        // (back in the language it has: at once, nothing asked)
+        await to('fr')
+        expect([shown(), g.has(1), asks()]).toEqual(['fr u1 u2', 'quick', []])
+      }),
+  )
+
+  it('shows what there is in it at once, and arXiv’s page where there is nothing yet: a part answered takes the place of a whole page in the language before', () =>
+    german(async ({ h, g, shown, asks, after }) => {
+      h.all[1]?.answer([], { u1: 7_200_000 })
+      await after(0)
+      expect([shown(), typeof g.has(1)]).toEqual(['de u2', 'number'])
+      await after(7_199_999)
+      expect(asks()).toEqual([])
+      await after(1)
+      expect(asks()).toEqual(['de u1'])
+      h.all[2]?.answer()
+      await after(0)
+      expect([shown(), g.has(1)]).toEqual(['de u1 u2', 'quick'])
+    }))
+
+  it.each([
+    ['an answer', (h: ReturnType<typeof host>) => h.all[1]?.answer([], { u1: 7_200_000, u2: 7_200_000 })],
+    ['a refusal', (h: ReturnType<typeof host>) => h.all[1]?.refuse(busy(7_200_000))],
+  ])(
+    'keeps the language before while %s has nothing and names a time, which is what is said of it; it goes once nothing is to come',
+    (_, later) =>
+      german(async ({ h, g, shown, asks, to, after }) => {
+        later(h)
+        await after(0)
+        const at = g.has(1)
+        expect([shown(), typeof at]).toEqual(['fr u1 u2', 'number'])
+        // (another language and back: told the same time, and not asked before it)
+        await to('fr')
+        expect([shown(), g.has(1)]).toEqual(['fr u1 u2', 'quick'])
+        await to('de')
+        expect([shown(), g.has(1), asks()]).toEqual(['fr u1 u2', at, []])
+        await after(7_200_000)
+        expect(asks()).toEqual(['de u1 u2'])
+        h.all[2]?.answer(['u1', 'u2'])
+        await after(0)
+        expect([shown(), g.has(1)]).toEqual(['', 'none'])
+      }),
+  )
+})
+
 describe('the record of a page’s glance (note)', () => {
   /** the steps told, in their order; a page's comings into view and goings from it among them where `views` */
   const record = (views = false) => {
@@ -3692,7 +3839,7 @@ describe('the record of a page’s glance (note)', () => {
     expect(r.of(1)).toEqual([])
   })
 
-  it('tells a refusal by the status the host gives it and when it is asked again, an answer that leaves rows out by its count, and a page whose blocks are all answered already as asked nothing', async () => {
+  it('tells a refusal by the status the host gives it and when it is asked again, an answer that leaves rows out by its count, and when nothing more is asked of a page', async () => {
     vi.useFakeTimers()
     try {
       const p = pane()
@@ -3705,11 +3852,6 @@ describe('the record of a page’s glance (note)', () => {
       p.show(2, 'left')
       p.show(3, 'left')
       await vi.advanceTimersByTimeAsync(0)
-      expect([r.of(2).includes('p2.wait'), r.of(3).includes('p3.wait'), r.of(1).includes('p1.wait')]).toEqual([
-        true,
-        true,
-        false,
-      ])
       // (the first page refused for a while: the second is asked meanwhile, and the third. The first page's time comes, and
       // the third's, its own)
       asks[0]?.[1]?.(refusal(503, 1000))
@@ -3743,7 +3885,7 @@ describe('the record of a page’s glance (note)', () => {
     }
   })
 
-  it('tells an ask no answer came to in time as a timeout, and a page read again whose blocks are answered already as held', async () => {
+  it('tells an ask no answer came to in time as a timeout, and no ask of a page read again whose blocks are answered already', async () => {
     vi.useFakeTimers()
     try {
       const p = pane()
@@ -3761,9 +3903,8 @@ describe('the record of a page’s glance (note)', () => {
       await vi.advanceTimersByTimeAsync(20_000)
       expect(r.of(1).slice(2)).toEqual(['p1.ask1.u1', 'p1.err1.timeout.after1000'])
       await vi.advanceTimersByTimeAsync(1_000)
+      // (read once: nothing of it is begun again but its ask)
       expect(r.of(1).slice(4)).toEqual([
-        'p1.px.view',
-        'p1.read.b1.u1',
         'p1.ask2.u1',
         'p1.ans2.ok1of1',
         'p1.faces',
@@ -3777,21 +3918,13 @@ describe('the record of a page’s glance (note)', () => {
       p.gone(1)
       p.show(1, 'left')
       await vi.advanceTimersByTimeAsync(0)
-      expect(r.steps).toEqual([
-        'p1.px.view',
-        'p1.read.b1.u1',
-        'p1.ask.held',
-        'p1.faces',
-        'p1.laid.m1.x0',
-        'p1.shown.b1',
-        'p1.ground',
-      ])
+      expect(r.steps).toEqual(['p1.px.view', 'p1.read.b1.u1', 'p1.faces', 'p1.laid.m1.x0', 'p1.shown.b1', 'p1.ground'])
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('says what kept a page read from being drawn: nothing read of it, the glance stopped as its answer came, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
+  it('says what kept a page read from being drawn: nothing read of it, the glance stopped as it was laid, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
     let stop = () => {}
     const steps = async (o: Partial<GlanceDeps>, before = (_p: ReturnType<typeof pane>) => {}) => {
       const p = pane()
@@ -3807,24 +3940,17 @@ describe('the record of a page’s glance (note)', () => {
     const none: Lay = (part) => ({ page: part.page, wait: { rows: [], faces: [] }, members: [], links: [] }) as never
     expect((await steps({ lay: async () => waits })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.faces1'])
     expect((await steps({ lay: async () => none })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.none.x0'])
-    const late: GlanceDeps['ask'] = async (units) => {
-      stop()
-      return units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never)
+    const late: Lay = (part, rows) => {
+      if ((rows.get('u1') as { by?: string } | undefined)?.by === 'mt') stop()
+      return lay(part, rows)
     }
-    expect((await steps({ ask: late })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.stopped'])
+    expect((await steps({ lay: async () => late })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.stopped'])
     const turned = await steps({}, (p) => {
       p.viewport.rotation = 90
     })
     expect(turned.slice(-2)).toEqual(['p1.laid.m1.x0', 'p1.draw.turned'])
     read.name = true
-    expect(await steps({})).toEqual([
-      'p1.read.b1.u0',
-      'p1.ask.held',
-      'p1.faces',
-      'p1.laid.m1.x0',
-      'p1.shown.b1',
-      'p1.ground',
-    ])
+    expect(await steps({})).toEqual(['p1.read.b1.u0', 'p1.faces', 'p1.laid.m1.x0', 'p1.shown.b1', 'p1.ground'])
   })
 
   it('tells a page whose check takes every block out as laid with none, by how many it took out', async () => {
@@ -3888,24 +4014,22 @@ describe('the record of a page’s glance (note)', () => {
     expect(r.steps).toEqual(['p4.in1'])
   })
 
-  it('tells a page let go unasked at its turn, out of view when it came; and an answer in part by what it left, and for how long', async () => {
+  it('tells an answer in part by what it left, and for how long: the first of them', async () => {
     vi.useFakeTimers()
+    read.second = true
     try {
       const p = pane()
       const r = record()
-      const asks: ((e?: unknown) => void)[] = []
-      const ask: GlanceDeps['ask'] = () => new Promise((f) => asks.push(f as never))
-      glance(deps(p, { note: r.note, ask }))
-      p.view(1, 2)
-      p.show(1, 'left')
-      p.show(2, 'left')
-      await vi.advanceTimersByTimeAsync(0)
+      const h = host()
+      glance(deps(p, { note: r.note, ask: h.ask }))
       p.view(1)
-      expect(r.of(2).slice(-2)).toEqual(['p2.wait', 'p2.ask.away'])
-      asks[0]?.({ rows: [], left: [0], afterMs: 60_000 })
+      p.show(1, 'left')
       await vi.advanceTimersByTimeAsync(0)
-      expect(r.of(1).filter((x) => /ask|err|ans/.test(x))).toEqual(['p1.ask1.u1', 'p1.ans1.ok0of1.left1.after60000'])
+      h.all[0]?.answer([], { u1: 90_000, u2: 60_000 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(r.of(1).filter((x) => /ask|err|ans/.test(x))).toEqual(['p1.ask1.u2', 'p1.ans1.ok0of2.left2.after60000'])
     } finally {
+      read.second = false
       vi.useRealTimers()
     }
   })

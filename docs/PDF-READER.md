@@ -1739,7 +1739,7 @@ A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the
 original's: its letters are drawn from the left, and were asked in that order. A listing in a typewriter face is
 never asked for. A language or a setting changed
-while a glance stands makes its pages anew: each stays as it was until its new one is whole, which takes its place as any picture
+while a glance stands makes its pages anew: each stays as it was until there is an answer for it, whose picture takes its place as any
 of a slot does (§11.8); what is answered is not asked again, and an ask on its way writes no page of what was asked for before. Measured on the final pages of 524 papers (683 pages), by
 their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
 a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
@@ -1800,75 +1800,81 @@ reader today: no host is built with it on.
   - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
-  - *Another language, or another choice of what to translate* (one rule since 2026-12-29): the page is laid anew from the
-    answers held in the language asked for, with no ask where a final page is to come; until then what stands stays where it
-    stands. A page changes whole and is in one language: answered, it takes the place of the one that stands; with nothing for the page,
-    an ask failed, or an answer still lacking, the one that stands stays. A block that language is refused for is the original's on
-    the new page, as on any. (Kept by block for a day: a page was in two languages, and twice the state said which block was whose.)
-    A lay nobody has seen yet is let go as another is asked for, and never comes. Only a kind of text the reader has put back to
-    the original goes, with no answer waited for. What a page was laid
-    without is asked once it may be (the layer read since has no part for it, or its rows are still to be made). A lay that comes out the same as the one that
-    stands is that one: nothing is drawn.
+  - *Another language, or another choice of what to translate* (one rule, 2026-12-30): what the page shows stands until the first
+    answer for it in what is asked for now. What there is then takes its place, a part as the whole, with arXiv's text where there is
+    none; where nothing of it is to come the page is arXiv's; where each unit is to be asked again later, what stands stays, and is no
+    translation in what is said of the page. What is held needs no ask: a page answered whole is laid at once, offline too, and one no
+    ask may be made for is laid of what it was once told. (A page changed whole for a day, and what stood stayed wherever the next
+    language had nothing or not yet all: a reader who chose Japanese had Chinese for good on a page refused, and on one with half its
+    Japanese there.) A lay nobody has seen yet is let go as another is asked for, and never comes. A kind of text the reader has put
+    back to the original goes with no answer waited for. A lay that comes out the same as the one that stands is that one: nothing is
+    drawn.
 - **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground, the browser online and the right pane
   shows the translation, a layer in or not: a glance whose settings changed is laid anew with no page left to ask of.
   `reader.ts` `glanceMay` is the one word of it the glance is told (`run`), and says of a page whether it may be asked
   (`may`, above). Stopped, no page is asked or asked again, none counts as read, and no timer waits; an
   ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
-  server's gate held); what is drawn stands, for its final page to take its place. What is answered needs no ask: a page with a
-  glance whose every block is held in the language chosen is laid in it at once, offline or with the visitor's allowance spent. Going on again, it starts from the page
+  server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
   the reader is at then.
-  - *A time is a moment, not a timer*: when a page has stayed long enough, when a page refused may be asked again, when any
-    page may be. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
+  - *A time is a moment, not a timer*: when a page has stayed long enough, when a block refused may be asked again. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
     time runs on through a look at the original, a tab left and a layer that came and was withdrawn, and the page is asked
     once it is out, not before (until 2026-12-26 a layer's coming ended the clock for good: a page of the paper prepared
     again had no glance, or asked for it over and over under a wait of 2.7 s).
-  - *A stop is no failure*: a page whose work it ended is begun again, with the rows answered meanwhile.
+  - *A stop is no failure*: a page whose lay it ended is laid again, with the rows answered meanwhile.
 - **Work is begun for a page in view alone, and for none ahead of the reader.** The page at the reader's as the
   glance goes on (the stack's `main`: the slot with the most of the view's height) is begun at once; any other once it has
   stayed in view 300 ms without a break (`GLANCE_STAY_MS`, the reader's to tune), so a page scrolled past is
   read and asked nothing and a visit is charged for the pages its reader stopped at. A page partly in view is in view.
   The stack tells a slot's coming into the view and going from it (`view`): a page drawn while it was near has no other
-  event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
-  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
-  task ended, and is begun again once it has stayed in view again.
+  event when it is scrolled into the view. A page that leaves the view keeps an ask on its way and what comes of
+  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is asked once it has stayed in
+  view again.
 - **A page's prose is named first, and after it what may be of another kind** (2026-12-29; `glance.ts`, by `Block.of`: a table's cell,
   a figure's word, a running head, a reference), each in the page's order. A host takes so many units and characters of an ask,
   in the order given; cells are many and short, and in the page's order they took the places of the paragraphs under them.
-- **One ask of the host is on its way at a time in a language.** Of the pages read and waiting in view, the one the reader is at goes
+- **One ask of the host is on its way at a time in a language.** Of the pages in view with blocks to ask, the one the reader is at goes
   first, then the others in their order; an ask on its way is never given up for it, nor for another language: it ends by itself, and its answer is kept under the
   language it was sent in, for a reader who comes back to that one. As it would be asked, a page is
   looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the
   pane is back on screen at another place, and a page of the place left is passed over until that word ends its wait. Nor is a page that is ready held
   back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
   reader's, the reader's waits one answer more (a window of 800×900 on a 4G line, the page's top in the middle of the
-  view: its glance 2.9 s after it came, 1.9 s with its top at the view's). What a page lacks is read at its turn: a block
-  another page was answered for meanwhile is not asked again, and a page that lacks nothing by then asks nothing and is
-  charged nothing.
-- **What an ask comes to is said unit by unit** (`GlanceCame`, 2026-12-29): a unit with a row is translated; one the host says is
-  `left` is asked again, `afterMs` from now; one it says nothing of gets no translation, is not asked again in the visit, and its block
-  stays arXiv's. What there is is drawn at once, and the page laid again as the rest comes. So a page of more than one ask is asked
-  until it is done, an allowance spent in the middle of a page leaves what came before it, and what the host keeps of a page is had
-  whatever became of its allowance. An array of rows alone, as a host gave before, is an answer with nothing left.
-- **When to ask again is the host's to say**, never read off its words (`GlanceRefusal.afterMs`: ms from now, or null, not in this
-  visit), **and each page keeps its own time**. An ask that brought nothing, whoever failed (the host's refusal, the network,
-  no answer in 20 s), is asked again when the host says, no sooner than the session's own pace has it (§8.1: a second, doubled after
-  each in a row, thirty at most), however often, with no act of the reader's, while the page is in view; it waits out of the one place, which
-  another page's ask takes meanwhile. That pace of ours is let go as the glance goes on again (the browser online, the tab shown);
-  the host's time is not. The time is of the page's opening, language and choice: another of these is asked at once.
-  - *One page's refusal is no other's* (2026-12-29): a page the reader turns to is asked once, whatever another was told, and
-    what the host holds of it is there though its allowance is spent. Until then a refusal could be of every page of the visit (its
-    `scope`, read no more), a network's failure made every page wait, and a page was asked six times and never again: a reader past
+  view: its glance 2.9 s after it came, 1.9 s with its top at the view's).
+- **Each block keeps its own state** (2026-12-30), by the language and by all it is: its kind, its words, what of them is set apart and how,
+  its formulas, each in its order (`read.ts`, the unit's id, a hash of just that). There are three: the host's row for it; none to come;
+  or when it may be asked again. One never asked has none. All else is read off these, and nothing is kept of an ask or of a page but
+  how many answers it was last laid of:
+  - *what is asked*: what the pages in view have with neither an answer nor a time to wait for;
+  - *what is drawn*: a page once each of its blocks was told something and one of them has a row, again as more are answered, and never
+    of names alone where it has more (`due`);
+  - *what is said* (`has`, below), of the language asked for alone.
+
+  A page had kept one time for all its blocks, and one list of what it lacked: a page of 109 blocks whose first hundred were told to
+  wait until the next day never asked for the last nine, which the server held. And the id had been the final version's
+  (`unitId`), which tells a mark by its source's letters: a page has none, so the same words in bold and in red were one block, and
+  the second page's was drawn as the first's.
+- **What an ask comes to is said block by block** (`GlanceCame`): one with a row is translated; one the host says is `left` is asked
+  again, `afterMs` from now, its own; one it says nothing of gets no translation, is not asked again in the visit, and
+  stays arXiv's. A host takes as much of an ask as it holds and says the rest is left at once (0): so a page is asked until it is done, an
+  allowance spent in the middle of it leaves what came before, and what the host keeps of it is had whatever became of its
+  allowance. An array of rows alone, as a host gave before, is an answer with nothing left.
+- **When to ask again is the host's to say**, never read off its words (`GlanceWhen`: `afterMs` from now, 0 at once, and `at`, that moment by the
+  host's server, where it names one: what a reader is told; of a refusal, null: not in this visit). A block told to wait, whoever
+  failed (the host, the network, no answer in 20 s), waits no less than the session's own pace has it (§8.1: a second, doubled after
+  each time in a row, thirty at most), and is asked again however often, with no act of the reader's, while a page that has it is in view.
+  That pace of ours is let go as the glance goes on again (the browser online, the tab shown); the host's time is not, nor is it
+  by another language chosen and this one again.
+  - *One page's refusal is no other's* (2026-12-29): a page the reader turns to is asked, whatever another was told, and
+    what the host holds of it is there though its allowance is spent. Until then a refusal could be of every page of the visit, a
+    network's failure made every page wait, and a page was asked six times and never again: a reader past
     a limit had nothing on the pages after it, those translated before among them.
-  - *What a page has to read is one word* (`has`): `quick`, the most of its text translated and drawn; `kept`, nothing on it to translate (a
+  - *What a page has to read is one word* (`has`): `quick`, the most of its text translated and drawn (one the host has none for is not
+    translated); `kept`, nothing on it to translate (a
     list of references, a figure alone); `scan`, no line of text on it nor on any page read so far; `soon`; a time, where the
     next ask is more than a minute off; `none`. It is all the reader's `view.pages` takes of the glance.
-- **A page is laid again where its lay lacked an answer** (2026-12-28), said by the lay itself (`lacks`, "none" being an
-  answer; a page with no block, or refused for good, lacks nothing) and never read off the answers held since: another page's
-  ask may have brought it. It is laid again once, as soon as the page may be asked, only what no page was answered being
-  asked, and what is drawn of it stands until then. A page laid while it was not to be asked had been done, and its
-  paragraphs stayed the original's for the visit (2608.01465v1, page 11: two of nine; page 13: the header page 11 has too). One task works on a page at a time. A task
-  writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
-  task), and a page laid is named to the stack whatever else is so.
+- **A page is read once and laid as its answers come**, one of these at a time. What is begun of it writes it only while it is still that
+  page (of the opening of the original it was read from, asked for in the same language and choice), and a page laid is named to
+  the stack whatever else is so.
 - **`view.pages` is what each page in view has to read of what is asked for** (`PageHas`), in their order, by the picture its slot holds now,
   whose key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `final`, its final page or what
   stays in its place; else the glance's word (`has`, above), whatever language still stands there; `none` where there is no
@@ -1878,11 +1884,8 @@ reader today: no host is built with it on.
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
-  answer is kept by its unit's content). Known: where no layer is in yet and the page has something to draw, the same
-  file opened again fades its pages in once more. The pages of the opening before that waited are let go, and a wait one
-  of them was told is dropped with its clock: it was said of that ask, and a page of the new opening asks once it has
-  stayed and is told by the server itself if that is busy still (an ask refused before an engine is charged nothing). The answers are
-  kept, by their content. Known: an ask of the opening before, on its way at that moment, keeps
+  answer, and a time told, are kept by their block's content). Known: where no layer is in yet and the page has something to draw, the same
+  file opened again fades its pages in once more. Known: an ask of the opening before, on its way at that moment, keeps
   the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
   it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
 - **It ends as the reader closes, and in no other case.** Every cover goes at once, the asks on their

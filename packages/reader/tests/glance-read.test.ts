@@ -2,7 +2,7 @@
 // no unit (a translator given the one word "Abstract" answers with any sense of it) but a name of the part, which the
 // typesetter sets in the target's own word, as the final page does. Pages stated as PDF.js gives their text: each item its
 // string, its place and size, its face.
-import { type Placed, unitId } from '@readarxiv/format'
+import type { Piece, Placed } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -1070,15 +1070,40 @@ describe('a block’s unit', () => {
     expect((await mostly('E=mc2'))?.unit.kind).toBe('para')
   })
 
-  it('is asked and kept by an id of its kind and its content: a heading’s is the heading’s, another than the same words’ as a paragraph', async () => {
-    const { blocks } = await read([...para(PROSE, 700), ['2.1 Setup', 72, 620, 10, 'CMBX10'], ...para(PROSE, 560)], 2)
-    const units = blocks.flatMap((b) => ('unit' in b ? [b.unit] : []))
-    expect(units.map((u) => u.kind)).toEqual(['para', 'heading', 'para'])
-    for (const u of units) expect(u.id).toBe(unitId(u.kind, u.content))
-    const heading = units[1] as (typeof units)[number]
-    expect(heading.id).not.toBe(unitId('para', heading.content))
-    // (the same words read on another page are the same unit: its answer is one, whichever page asked it)
-    expect(units[0]?.id).toBe(units[2]?.id)
+  it('is asked and kept by all it is: its kind, its words, what of them is set apart and how, its formulas, each in its order; the same on another page is the same', async () => {
+    /** the words, `x` close after the first of them: these in a face and a colour, that a formula or a letter */
+    const at = (base: number, face = 'CMR10', math = true, colour = '#000000'): Item[] => [
+      ['The signal', 72, base, 10, face, 50, undefined, 0, colour],
+      ['x', 122, base, 10, math ? 'CMMI10' : 'CMR10', 5],
+      [' denotes the power from the northern source.', 127, base, 10],
+    ]
+    const ids = async (n: number) => {
+      const { blocks } = await read(
+        [
+          ...at(700),
+          ...at(660, 'CMBX10'),
+          ...at(620, 'CMTI10'),
+          ...at(580, 'CMR10', false),
+          ...at(540, 'CMR10', true, '#1a3399'),
+          ['2.1 Setup of the plant', 72, 500, 10, 'CMBX10'],
+          ['Setup of the plant', 72, 460, 10],
+        ],
+        n,
+      )
+      return blocks.flatMap((b) => ('unit' in b ? [b.unit] : []))
+    }
+    const units = await ids(2)
+    const words = (all: readonly Piece[]): string =>
+      all.map((p) => (p.t === 'text' ? p.s : p.t === 'span' ? words(p.content) : p.t === 'el' ? p.src : '')).join('')
+    expect(units.map((u) => [u.kind, words(u.content)])).toEqual([
+      ...Array.from({ length: 5 }, () => ['para', 'The signalx denotes the power from the northern source.']),
+      ['heading', 'Setup of the plant'],
+      ['para', 'Setup of the plant'],
+    ])
+    expect(new Set(units.map((u) => u.id)).size).toBe(units.length)
+    // (as a host's ask names a unit)
+    for (const u of units) expect(u.id).toMatch(/^[0-9a-f]{64}$/)
+    expect((await ids(3)).map((u) => u.id)).toEqual(units.map((u) => u.id))
   })
 })
 
