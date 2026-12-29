@@ -67,8 +67,9 @@ interface Options {
   /** a host's reader of a cited arXiv paper (`Host.paperAddress`), the website's way: `/abs/<id>` on its own origin (none: no
    *  reader, a cited paper's title goes to arXiv's abstract page) */
   paperAddress?: boolean
-  /** a host that gives the glance (`Host.glance`), and says each unit back as its translation; the pages it is asked for: `asks` */
-  glance?: boolean
+  /** a host that gives the glance (`Host.glance`), and says each unit back as its translation, a text the test has a word for in
+   *  that word; the pages it is asked for: `asks` */
+  glance?: boolean | Record<string, string>
 }
 
 /** a host's target languages, each by its own name */
@@ -200,10 +201,11 @@ const c = {
             glance: async (units: readonly Unit[], x: { page: number }) => {
               c.asks.push(x.page)
               await new Promise((f) => setTimeout(f, 100))
+              const words = o.glance as Record<string, string>
               return units.map((u) => ({
                 id: u.id,
                 ok: true as const,
-                content: u.content as never,
+                content: u.content.map((c) => ('s' in c ? { ...c, s: words[c.s.trim()] ?? c.s } : c)) as never,
                 by: 'stand-in',
               }))
             },

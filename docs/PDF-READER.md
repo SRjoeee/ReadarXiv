@@ -1406,7 +1406,8 @@ laid by the reader's own typesetter and drawn over the page: every laid block's 
 covers, their formulas cut from the page's drawing. The covers are one canvas under every translation (each block's own over the
 one before cut that one's last line): each line's ink down to the next line's, made wider only half way to the ink of a line
 beside it that stays arXiv's. A block whose cover would stand over such a line's letters stays arXiv's too, and so does one whose
-translation would stand over them.
+translation would stand over them, or over a longer block's (`falls`): by a character's place, as wide as the line is high, or by a
+seventh of the smaller where that is less. By the seventh alone two long lines could share a character's place and a half.
 
 **Its formulas are PDF.js's own pixels, cut by the final page's own code** (2026-12-27; `compose/paint.ts` `cropsFor`,
 `detailCropsFor`). The glance had cropped by code of its own, once: after a zoom its formulas stayed as coarse as they were cut. It
@@ -1533,18 +1534,23 @@ two letters or more ends it. One word is the formula's: the one a script stands 
 moves the word and would leave the script behind. A mark raised at a word is a note's or a citation's as a rule, and takes
 none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it before the rule and none after; 802 marks raised at one,
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
-"Suppose" in the mathematical face) is the formula's, a picture in the original's words. A block with a formula that is still cut (at a sign, at a bracket,
-across a fraction's levels), with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
-a neighbouring line (`lost`), stays the original's: half a formula
-translated with the words reads as another formula. A run is of the line whose ink its baseline is in, a tenth of its size aside
+"Suppose" in the mathematical face) is the formula's, a picture in the original's words. Where a bracket of a formula
+is open still, it takes all to the other of its pair, words too (2026-12-29; `{keep, prune}`): they are cut from the page with it, a
+word or two in the original's language, where the whole paragraph had been. A formula whose bracket is shut in the block beside it, the
+next column's mostly, is half of one, and its block stays the original's. A bracket that has its other in neither is none, and
+the block is asked: an item's number (`i)`), a fraction's stroke that an old mathematical face has at the brace's code (`13{4`).
+Of 48 such formulas on 100 pages (2026-12-29) 18 have their other half beside them, 17 of them truly; of the 30 with none, about
+seven are halves whose other the page does not give. A sign it ends with takes no word: `x = one` of
+"x = one half" left "half" alone to be translated. A mark raised at a bracket of words is a note's, as at a word. A block with a formula cut across a fraction's levels, with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
+a neighbouring line (`lost`), stays the original's. A run is of the line whose ink its baseline is in, a tenth of its size aside
 where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read
 alone it was asked as a heading, 2312.04053, page 16), a twentieth otherwise: with a tenth for all, the numbers of a figure's
 axis were read into its caption (2608.00856v1, page 35); against a twentieth for all, over 3,349 pages, no line without
 mathematics is read otherwise (2026-12-28). Known: a limit set under its operator on a line of the text (`\limits`) further than
 0.45 of a size under the baseline is read as a line of its own and stays where it was as the operator goes: 5 of the 3,349 pages.
 `lost` taken down to 0.8 holds 4 of them and leaves 164 other paragraphs in English, for a mark or an index of the line under
-them. One the page breaks at a line's end is whole in its two halves, each cut from its
-own line, where the paragraph's next line begins with the other half (149 blocks over 1,457 pages, English before). A block is a paragraph of the page's (2026-12-26): a line begins another
+them. One the page breaks at a line's end is one element, its ink a box a line, as the final
+page's. A block is a paragraph of the page's (2026-12-26): a line begins another
 where the line before had room for its first word, or where it does not stand on the paragraph's left edge, and one with no
 word of prose is a paragraph's on that edge alone, so a list's items and a bibliography's entries part with no look at their
 marks and a display stays where it is. Against the final pages of 47 papers (1,285 pages, 9,161 places where one paragraph
@@ -1558,6 +1564,51 @@ paragraph's lines may stand is read off the page, where a full line follows a fu
 prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
 before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
 
+**A small text is a label, however short** (2026-12-29). A text of under 12 letters set at the body's size is a figure's word or a
+scrap, and stays the original's; one smaller than 0.93 of it is a figure's label, an axis's name, a legend's entry, and is asked
+where it says a word, as a table's cell is (a number, a symbol, a method's name are kept). On the final pages of 47 papers 1,832
+such labels were translated and stayed English on the glance, 267 since; a page's prose is named before its labels, so none of it
+is left out by a page's limit for them. Known: a page that is a figure alone has the figure's size for its body's, and its short
+labels stay (53 of 2,315 pages).
+
+**A table is read from its rules** (2026-12-29; `table.ts` `cellsIn`). What two level rules of one width at one place have between
+them is a table's rows, where two texts stand side by side, none goes across, and no more than a quarter are full lines of the page's
+text (the rules at a page's head and foot have two columns of it between them). In a table a line ends at a gap of 0.6 of a size,
+where a paragraph's bound is 1.4: a row was one line, asked as one sentence, its numbers drawn out of their columns. A cell is no
+heading, no reference and no name, and has no least length: what is asked is told by R1 (§18.72), the final page's own test of
+whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
+that stand closer than 0.6 with no line between them are one text still; a table without rules, or with one, is read as before.
+
+Its rows and its columns are worked out once a table, and each cell takes its place from them (`celled`). Each cell had guessed its
+own edges: two rows' names were asked as one and drawn on the first row, the second's numbers left with no name; a longer
+translation went on over the table's upright line.
+
+- **A row ends where the table says so.** Two lines drawn one after the other in one column are one cell's, unless a rule of any
+  length parts them, only the second has others beside it (the first is a group's name), both have a number of one column beside
+  them, or the first had room in its column for the second's first word. By the final pages of 47 papers, 2,243 pairs of such lines: a
+  rule tells 68 (21 two rows, most of the others a listing's lines), a group's name 120 (79), the room 113 (53), and of the 1,917
+  that none tells 1,650 are one cell's. The numbers tell 25, one of them two rows: a cell cut in two is a fragment translated, two
+  rows joined a number with no name, so they part all the same.
+- **A cell stands as the most lines of its column do with it**, by their left edges, their middles or their right ones. A text over
+  two columns stands in their middle, unless other lines of the table stand at an edge of its own: one row of a justified column,
+  drawn out to both margins, parts it in two for itself alone, and the rows that hold it whole are its lines still.
+- **Its room goes on over an empty place beside it, to what stands in its rows**: the next text, an upright line, a text the page
+  turns or sets from above to below (`glyphs.ts` `walls`; no such text is asked, and all of it is in the way). A cell whose
+  column no other line tells has its own width and no more. The blank between two cells that may both come nearer, the one in
+  the middle of its column or at its right edge and the one before it, is shared by halves: each had all of it, and 13 pairs of
+  translations of the 47 papers met there. A cell in the middle of its column has as much room on either side, or its translation
+  stands off that middle.
+- **It costs what the table has of cells, and nothing with no table**: a page of 4,000 short words between 201 rules is read in 35 ms
+  where the reading before tables took 15, and each cell's search of the whole page took 350.
+
+**The page's rhythm is its body text's** (`partOf`). How far apart a page's lines are laid is told by its body units (§18.11), and
+the final page knows them by their kinds. A block that may be a table's, a figure's, a page's head or an entry (`Block.of`) is told to
+the typesetter as an ink unit no source names (`inkorphan`), and so has no say: with every cell a paragraph, a page's prose was drawn
+to the pitch of its table's cells (1.38 to 1.05 of its size). It is not told as a `cell`, which is a statement about a table's rules
+as well: a cell's size is held between them, and 504 cells of 47 papers were set smaller by it. A caption is told as one: 543 of the
+47 papers' had a say, and without it the mean distance of a body paragraph's leading from the final page's goes from 0.097 of its
+size to 0.079 on the first 24 papers, and from 0.098 to 0.082 on the other 23.
+
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
@@ -1565,7 +1616,8 @@ among entries of its own size, each with a year and many marks, a heading and th
 places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
 percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
 first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
-page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
+page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the
+original's: its letters are drawn from the left, and were asked in that order. A listing in a typewriter face is
 never asked for. In doubt a block stays English, which nothing takes back. A setting changed
 while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
 no fade; what is answered is not asked again, and an ask on its way writes no page of the settings before. Measured on the final pages of 524 papers (683 pages), by
@@ -1631,6 +1683,9 @@ reader today: no host is built with it on.
   event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
   it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
   task ended, and is begun again once it has stayed in view again.
+- **A page's prose is named first, and after it what may be of another kind** (2026-12-29; `glance.ts`, by `Block.of`: a table's cell,
+  a figure's word, a running head, a reference), each in the page's order. A host takes so many units and characters of a page and
+  no more, in the order given; cells are many and short, and in the page's order they took the places of the paragraphs under them.
 - **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
   first, then the others in their order; an ask on its way is never given up for it. As it would be asked, a page is
   looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the

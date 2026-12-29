@@ -7,6 +7,7 @@ import { bareFontName, readFontName } from '@readarxiv/text'
 import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import { dropCanvas } from '../compose/paint.ts'
 import type { OptionalContentConfig } from '../stack/stack.ts'
+import { round } from './table.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
  *  `ink`, the box of its ink; `apart`, whether the page sets a blank before it; its face's name, whether that is bold, and
@@ -202,20 +203,31 @@ export async function bareOf(
   }
 }
 
-/** whether a path is a level line that is drawn: a fraction's, a root's, a bar over a letter */
-const level = ([fn, , box]: Path, ops: typeof OPS) => {
-  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box ?? []
-  return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
+/** whether a colour (0xRRGGBB, none black: a block's as it is laid) can be read on white: at 3 to 1 or more, the least contrast
+ *  WCAG 2.2 has for any text (1.4.3, the large text's; relative luminance as it defines it). Under it a colour was chosen for a
+ *  ground of its own */
+export function legible(fill = 0): boolean {
+  const [r = 0, g = 0, b = 0] = [16, 8, 0]
+    .map((at) => ((fill >> at) & 255) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3
 }
+/** what a page draws that is no text it reads: its place, and whether it is as pale all over as what white does not show */
+export type Shape = { box: Box; pale: boolean }
+/** whether a box is a line's: a level one's (a fraction's, a root's, a bar over a letter), or an upright one's (a table's) */
+const level = ([x0, y0, x1, y1]: Box) => y1 - y0 < 0.1 * (x1 - x0)
+const erect = ([x0, y0, x1, y1]: Box) => x1 - x0 < 0.1 * (y1 - y0)
+/** whether a path is drawn, and a line */
+const ruled = ([fn, , box]: Path, ops: typeof OPS) => fn !== ops.endPath && !!box && (level(box) || erect(box))
 /** a picture's place: one of the space it is drawn in */
 const UNIT: Box = [0, 0, 1, 1]
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
- *  2: filled, an outline, or both, a face made bold by its own outline; not wholly transparent), and in the box of the form it is
- *  of (`within`): one set aside to clip by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none,
- *  and stays in the page as it is. A turned, a
- *  mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
+ *  steps in the list; `texts`, the steps the glyphs are of; `walls`, its upright lines, and the ink of the text it sets turned,
+ *  mirrored or vertical. A glyph is one the page paints for a reader to see (modes 0 to 2: filled, an outline, or both, a face
+ *  made bold by its own outline; not wholly transparent), and in the box of the form it is of (`within`): one set aside to clip
+ *  by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none, and stays in the page as it is. A
+ *  turned, a mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
  *  always all a step shows, so that none is wiped from the page with another. Else what is not there: the `list`, or
  *  a `face` of it (let go with the page, as the list is, or not in yet).
  *
@@ -228,7 +240,13 @@ export function glyphsOf(
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
 ):
-  | { glyphs: Glyph[]; bars: Map<number, Box> | null; shapes: Map<number, Box> | null; texts: Set<number> }
+  | {
+      glyphs: Glyph[]
+      bars: Map<number, Box> | null
+      walls: Box[]
+      shapes: Map<number, Shape> | null
+      texts: Set<number>
+    }
   | 'list'
   | 'face' {
   const list = drawnList(page)
@@ -236,7 +254,8 @@ export function glyphsOf(
   let faces = true
   const out: Glyph[] = []
   const bars = new Map<number, Box>()
-  const shapes = new Map<number, Box>()
+  const walls: Box[] = []
+  const shapes = new Map<number, Shape>()
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
@@ -276,19 +295,19 @@ export function glyphsOf(
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
   const bar = (box: Box, i: number) => {
-    if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
+    if (s.at[1] || s.at[2] || shown.includes(false)) return
+    const set = boxOf(s.at, box)
+    if (erect(set)) walls.push(set)
+    // (dvips's upright rule may be a formula's bracket: among the bars too)
+    if (!erect(box)) bars.set(i, set)
   }
   /** what step i draws in this box of the page, with what it drew before */
-  const shape = ([x0, y0, x1, y1]: Box, i: number) => {
+  const shape = ([x0, y0, x1, y1]: Box, i: number, pale = false) => {
     const [left, low, right, high] = s.shown
-    const [a, b, c, d] = shapes.get(i) ?? [Infinity, Infinity, -Infinity, -Infinity]
-    if (!shown.includes(false) && x1 >= left && x0 <= right && y1 >= low && y0 <= high)
-      shapes.set(i, [
-        Math.min(a, Math.max(left, x0)),
-        Math.min(b, Math.max(low, y0)),
-        Math.max(c, Math.min(right, x1)),
-        Math.max(d, Math.min(high, y1)),
-      ])
+    if (shown.includes(false) || x1 < left || x0 > right || y1 < low || y0 > high) return
+    const had = shapes.get(i)
+    const box: Box = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
+    shapes.set(i, had ? { box: round([had.box, box]), pale: had.pale && pale } : { box, pale })
   }
   const picture = (_: unknown, i: number) => shape(boxOf(s.at, UNIT), i)
   const somewhere = (_: unknown, i: number) => shape(s.shown, i)
@@ -301,11 +320,15 @@ export function glyphsOf(
     [ops.constructPath]: (path: Path, i) => {
       const [fn, , box] = path
       const [line, only] = [lined.includes(fn), fn === ops.stroke || fn === ops.closeStroke]
-      const white = [only ? s.stroke : s.fill, line ? s.stroke : s.fill].every((c) => c === '#ffffff')
       const by = line ? s.thick / 2 : 0
       const [x0, y0, x1, y1] = box ?? UNIT
-      if (box && fn !== ops.endPath && !white) shape(boxOf(s.at, [x0 - by, y0 - by, x1 + by, y1 + by]), i)
-      if (box && level(path, ops)) bar(box, i)
+      const inks = only ? [s.stroke] : line ? [s.fill, s.stroke] : [s.fill]
+      // (a stroke thin beside its box, a frame's, is no ground)
+      const ground = line && 2 * by < 0.1 * Math.min(x1 - x0, y1 - y0) ? inks.slice(0, -1) : inks
+      const pale = ground.every((c) => c && !legible(Number.parseInt(c.slice(1), 16)))
+      if (box && fn !== ops.endPath && !inks.every((c) => c === '#ffffff'))
+        shape(boxOf(s.at, [x0 - by, y0 - by, x1 + by, y1 + by]), i, pale)
+      if (box && ruled(path, ops)) bar(box, i)
       if (clips) within(null, box)
       clips = false
     },
@@ -400,8 +423,11 @@ export function glyphsOf(
           const [left, bottom, right, top] = s.shown
           const inked = !!box && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
           go(((vertical ? (g.vmetric?.[0] ?? 0) : g.width) * em + (isType3Font ? off : 0)) * s.size)
-          if (inked && !upright) shape(box, i)
-          else if (inked) {
+          if (inked && !upright) {
+            walls.push(box)
+            shape(box, i)
+          }
+          if (inked && upright) {
             texts.add(i)
             out.push({
               s: told(g.unicode),
@@ -438,7 +464,7 @@ export function glyphsOf(
     }
     if (!on[op]) continue
     const path = op === ops.constructPath ? (argsArray[i] as Path) : undefined
-    const line = path ? level(path, ops) : op === ops.paintSolidColorImageMask
+    const line = path ? ruled(path, ops) : op === ops.paintSolidColorImageMask
     const kind =
       op === ops.showText ? 'text' : line ? 'line' : draws[op] && path?.[0] !== ops.endPath ? 'shape' : undefined
     // (a figure is passed over past what is walked of it, but for a path a clip is told by)
@@ -464,5 +490,5 @@ export function glyphsOf(
   }
   if (!faces) return 'face'
   const all = spent.text + out.length < WALKED && spent.line + spent.shape < Infinity
-  return { glyphs: out, bars: spent.line < Infinity ? bars : null, shapes: all ? shapes : null, texts }
+  return { glyphs: out, bars: spent.line < Infinity ? bars : null, shapes: all ? shapes : null, walls, texts }
 }

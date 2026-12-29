@@ -19151,6 +19151,7 @@ await check(
       }
       await context.close()
       const detail = JSON.stringify(seen)
+      if (process.env.AXT_SHOTS) console.log(detail)
       for (const i of [0, 1]) {
         const [l, r] = [seen.left[i], seen.right[i]]
         assert(JSON.stringify([l.a, l.b]) === JSON.stringify([r.a, r.b]), `other colours: ${detail}`)
@@ -19159,6 +19160,107 @@ await check(
       }
       assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
       return seen
+    } finally {
+      delete modes[seg]
+      standIn = null
+      objects.set(at, own)
+      rmSync(dirname(file), { recursive: true })
+    }
+  },
+)
+
+/** a letter page of what a glance has read wrong: two rows' names drawn before their numbers, a rule between them; a row's name
+ *  beside an upright line, the place past it empty; a paragraph whose last line has the next one's first beside it; a formula that
+ *  ends with a sign before two words, and one whose bracket is shut in no block of the page */
+const tight = () => {
+  const text = (x, y, s, face = 'F') => `BT /${face} 10 Tf ${x} ${y} Td (${s.replace(/[()]/g, '\\$&')}) Tj ET`
+  const rule = (y) => `72 ${y} 300 .5 re f`
+  const words = 'These are the words of a page as long as it is wide'
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F 5 0 R /M 6 0 R >> >> >>',
+    {
+      dict: '',
+      data: [
+        ...[718, 704, 690, 660, 640, 620].map(rule),
+        ...[text(80, 708, 'Profit'), text(80, 694, 'Losses'), text(200, 708, '100'), text(200, 694, '800')],
+        ...[text(80, 646, 'Stat'), text(140, 646, 'Group'), text(300, 646, 'Count')],
+        ...[text(80, 626, 'Std'), text(300, 626, '100'), '110 620 .5 40.5 re f'],
+        ...[572, 560, 548].map((y) => text(72, y, words)),
+        ...[text(72, 536, 'and the end of it.'), text(220, 536, 'The next is here')],
+        ...[text(72, 524, 'with all that it says to us.')],
+        ...[
+          text(72, 480, 'We take the value'),
+          text(156, 480, 'x =', 'M'),
+          text(174, 480, 'one half of what was given to us.'),
+        ],
+        ...[text(72, 440, 'We take the other case of it'), text(204, 440, 'x = (', 'M')],
+      ].join('\n'),
+    },
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /CMMI10 >>',
+  ])
+}
+await check(
+  "glance: a page of tight places, our own: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, and a formula takes no word past its sign and is never cut in half",
+  async () => {
+    const { seg } = indexOf['s7-long']
+    const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
+    modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
+    standIn = { plan: () => 'file', log: [] }
+    const file = join(mkdtempSync(join(tmpdir(), 'axt-tight-')), 'page.pdf')
+    writeFileSync(file, tight())
+    objects.set(at, file)
+    try {
+      const { page, context, errors } = await newPage({ viewport: { width: 1500, height: 1000 }, path: 'chrome.html' })
+      const line = 'These are the words of a page as long as it is wide'
+      const long = `${line} ${line} ${line} and the end of it.`
+      const glance = { 'Profit Losses': 'Gain', Std: 'Standard deviation', [long]: `${long} And more of it all.` }
+      await page.evaluate((glance) => window.__c.open('s7-long', { site: true, narrow: 'shown', glance }), glance)
+      await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 5)
+      if (process.env.AXT_SHOTS)
+        await page
+          .locator('#right .axt-slot')
+          .first()
+          .screenshot({ path: join(HERE, '.shots', 'glance-tight.png') })
+      /** the texts of the glance, each with its place on the page, in points from its foot */
+      const seen = await page.evaluate(() => {
+        const slot = document.querySelector('#right .axt-slot[data-page-number="1"]').getBoundingClientRect()
+        const k = slot.width / 612
+        return [...document.querySelectorAll('#right [data-axt-glance] svg text')].map((t) => {
+          const r = t.getBoundingClientRect()
+          return {
+            s: t.textContent.trim(),
+            x0: (r.left - slot.left) / k,
+            x1: (r.right - slot.left) / k,
+            y: 792 - (r.bottom - slot.top) / k,
+          }
+        })
+      })
+      await context.close()
+      const detail = JSON.stringify(seen)
+      const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
+      const said = (y) =>
+        on(y)
+          .map((t) => t.s)
+          .join(' ')
+      assert(said(708) === 'Profit' && said(694) === 'Losses', `a row without its name: ${detail}`)
+      assert(
+        on(626).every((t) => t.x1 < 110),
+        `a word over the table's line: ${detail}`,
+      )
+      const row = [...on(536), ...(seen.some((t) => /The next/.test(t.s)) ? [] : [{ x0: 220, x1: 294 }])].sort(
+        (a, b) => a.x0 - b.x0,
+      )
+      assert(
+        row.every((t, i) => !i || t.x0 > row[i - 1].x1 - 7.5),
+        `two texts in one place: ${detail}`,
+      )
+      assert(/one half of what/.test(said(480)), `a word cut from its sentence: ${detail}`)
+      assert(!said(440), `half a formula translated: ${detail}`)
+      assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
+      return seen.length
     } finally {
       delete modes[seg]
       standIn = null

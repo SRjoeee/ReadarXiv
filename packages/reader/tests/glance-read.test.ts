@@ -7,10 +7,11 @@ import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { kindShown } from '../src/compose/classes.ts'
-import type { Box } from '../src/glance/glyphs.ts'
-import { blocksOfPage, legible, partOf } from '../src/glance/read.ts'
+import { type Box, legible } from '../src/glance/glyphs.ts'
+import { blocksOfPage, partOf } from '../src/glance/read.ts'
 
-/** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black) */
+/** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black; `turned`: whether
+ *  the page turns it to be read from below) */
 type Item = [
   s: string,
   x: number,
@@ -21,6 +22,7 @@ type Item = [
   letters?: number[],
   slant?: number,
   fill?: string,
+  turned?: boolean,
 ]
 type Glyph = {
   originalCharCode: number
@@ -57,8 +59,8 @@ beforeAll(() => {
 /** a document that hides no layer */
 const ALL = { isVisible: () => true }
 /** a page drawn with these items, each as wide as it says, or as its letters at half its size a letter; its glyphs the items'
- *  letters, each an equal part of its item, or as wide as `letters` says */
-const page = (items: Item[], n: number, bars: Box[] = []) => {
+ *  letters, each an equal part of its item, or as wide as `letters` says; `bars`: the paths it strokes, or fills in a colour */
+const page = (items: Item[], n: number, bars: Box[] = [], colour?: string) => {
   const wide = ([s, , , size, , width = s.length * size * 0.5]: Item) => width
   const [fnArray, argsArray]: [number[], unknown[][]] = [[], []]
   const op = (fn: number, ...args: unknown[]) => {
@@ -66,11 +68,11 @@ const page = (items: Item[], n: number, bars: Box[] = []) => {
     argsArray.push(args)
   }
   for (const item of items) {
-    const [s, x, base, size, face = 'CMR10', , letters, slant = 0, fill = '#000000'] = item
+    const [s, x, base, size, face = 'CMR10', , letters, slant = 0, fill = '#000000', turned] = item
     op(OPS.setFillRGBColor, fill)
     op(OPS.beginText)
     op(OPS.setFont, face, size)
-    op(OPS.setTextMatrix, [1, 0, slant, 1, x, base])
+    op(OPS.setTextMatrix, turned ? [0, 1, -1, 0, x, base] : [1, 0, slant, 1, x, base])
     const width = (k: number) => ((letters?.[k] ?? wide(item) / s.length) / size) * 1000
     op(
       OPS.showText,
@@ -86,7 +88,8 @@ const page = (items: Item[], n: number, bars: Box[] = []) => {
       ),
     )
   }
-  for (const box of bars) op(OPS.constructPath, OPS.stroke, [null], box)
+  if (colour) op(OPS.setFillRGBColor, colour)
+  for (const box of bars) op(OPS.constructPath, colour ? OPS.fill : OPS.stroke, [null], box)
   return {
     pageNumber: n,
     commonObjs: { has: () => true, get: (name: string) => ({ name, loadedName: name }) },
@@ -194,9 +197,8 @@ async function alone(item: Item) {
 // their weight alone, 171 are set under 0.95 of their page's body (the highest at 0.906) and none of them is a heading of
 // the final page; 49 stand between 0.98 and 1.02 (the final page's own bold headings at 0.992); none in between, so any
 // bound from 0.95 to 0.98 reads those pages alike, and 1.0 would lose four true headings. The cases below stand on both
-// sides of that gap, and at the bound itself. Known, and kept: a paper's own bold heading set under the bound with no
-// number and no word of the list (9 pt "Ablation" over a 10 pt body) is left the original's by the glance, and is
-// translated when its final page comes.
+// sides of that gap, and at the bound itself. Known: a paper's own bold heading set under the bound with no
+// number and no word of the list (9 pt "Ablation" over a 10 pt body) is read as a label, a paragraph.
 describe('a heading by its weight alone', () => {
   it('is one where it is set no smaller than the body: under 12 letters a unit still, and a heading by its kind', async () => {
     expect(await alone(['Setup', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
@@ -208,9 +210,9 @@ describe('a heading by its weight alone', () => {
     expect(await alone(['Setup', 72, 620, 9.5, 'CMBX10'])).toBe('heading')
     expect(await alone(['Setup', 72, 620, 9.51, 'CMBX10'])).toBe('heading')
     expect(await alone(['Setup', 72, 620, 9.49, 'CMBX10'])).toBeUndefined()
-    // (known, and kept: a paper's own bold heading at 9 pt over a 10 pt body, no number and no word of the list, is left
-    // the original's until its final page; with its number, or a word of the list, it is a heading at that size too)
-    expect(await alone(['Ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+    // (a paper's own bold heading at 9 pt over a 10 pt body, no number and no word of the list, is read as a label; with
+    // its number, or a word of the list, it is a heading at that size too)
+    expect(await alone(['Ablation', 72, 620, 9, 'CMBX10'])).toBe('para')
     expect(await alone(['3 Ablation', 72, 620, 9, 'CMBX10'])).toBe('heading')
     expect(await alone(['Conclusion', 72, 620, 9, 'CMBX10'])).toBe('heading')
   })
@@ -225,14 +227,14 @@ describe('a heading by its weight alone', () => {
     expect(blocks.find((x) => x.lines[0]?.base === 620)).toBeUndefined()
     expect(await alone(['Approach', 72, 620, 11, 'CMR10'])).toBe('heading')
     expect(await alone(['Approach', 72, 620, 10.9, 'CMR10'])).toBeUndefined()
-    // (a number makes a heading only before a capital letter: this one, in bold under the bound, stays the original's)
-    expect(await alone(['3 ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+    // (a number makes a heading only before a capital letter: this one, in bold under the bound, is a label)
+    expect(await alone(['3 ablation', 72, 620, 9, 'CMBX10'])).toBe('para')
   })
 
-  it('is none where it is set smaller than the body: a figure’s bold label under 12 letters stays the original’s, a longer one is a paragraph', async () => {
-    expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+  it('is none where it is set smaller than the body: a figure’s bold label is a paragraph, under 12 letters too', async () => {
+    expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBe('para')
     // (the largest of the 171: 0.906 of the body)
-    expect(await alone(['Decoder', 300, 620, 9.06, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['Decoder', 300, 620, 9.06, 'CMBX10'])).toBe('para')
     expect(await alone(['Sparse student groups', 300, 620, 6, 'CMBX10'])).toBe('para')
     // (the same words in the body's face and size were never a heading: the original's)
     expect(await alone(['Decoder', 300, 620, 10, 'CMR10'])).toBeUndefined()
@@ -257,7 +259,7 @@ describe('a heading by its weight alone', () => {
     }
     // ("Contents" is no heading by its word: in bold at the body's size it is the part's name, smaller it is a figure's word)
     expect(await alone(['Contents', 72, 620, 9.92, 'CMBX10'])).toBe('name:contents')
-    expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBe('para')
   })
 })
 
@@ -370,8 +372,9 @@ describe('a paragraph', () => {
     ]
     for (const pitch of [13, 18, 24, 29]) expect(await parts(...page(pitch)), String(pitch)).toEqual(two)
     const items = page(24).map(([s, x0, x1, base, face, size]): Item => [s, x0, base, size ?? 10, face, x1 - x0])
-    const { members } = await read(items, 2)
-    expect(members.map(({ kind, align, lead }) => ({ kind, align, lead }))).toEqual([
+    const { blocks, members } = await read(items, 2)
+    const kind = (i: number) => (blocks[i] as { unit: { kind: string } }).unit.kind
+    expect(members.map(({ align, lead }, i) => ({ kind: kind(i), align, lead }))).toEqual([
       { kind: 'para', align: 'j', lead: 24 },
       { kind: 'para', align: 'j', lead: 24 },
     ])
@@ -450,8 +453,8 @@ describe('a block’s unit', () => {
   })
 
   // A formula's digits, brackets, signs and upright names are often set in the text's own face: left among the words they
-  // would be translated with them. A formula takes what beside it is its own; where it is still not whole, the block stays
-  // the original's. Each case is the smallest line that shows it.
+  // would be translated with them. A formula takes what beside it is its own, and what it is open to, a word too: no block is
+  // left the original's for one. Each case is the smallest line that shows it.
   describe('with a formula set in two faces', () => {
     const [MATH, ROMAN] = ['CMMI10', 'CMR10']
     /** the block of a line of these pieces, each set where the one before it ends: a string in the text's face, or a piece
@@ -477,7 +480,7 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case ', ['x', MATH], ' = 3 of what was given.'))).toEqual(['x = 3'])
     })
 
-    it('is whole in its two halves where the page breaks it at a line’s end, each cut from its own line; not with a line between them, nor before a word, nor in the next paragraph', async () => {
+    it('is one where the page breaks it at a line’s end, its ink a box a line; it goes on to what the next line begins with, but no word, and never into the next paragraph', async () => {
       /** a line under the first, its formula first or none, as wide as the paragraph */
       const next = (base: number, src: string, text: string): Item[] => [
         ...(src ? [[src, 72, base, 10, MATH] as Item] : []),
@@ -492,26 +495,19 @@ describe('a block’s unit', () => {
         [...first, ...next(588, 'y+z', ' and write no more of it, since it is not ours.')],
         rest(576),
       )
-      expect(formulas(broken)).toEqual(['x =', 'y+z'])
-      expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600], [588]])
-      const apart = [
-        ...next(588, '', 'and write no more of it here, since it is not'),
-        ...next(576, 'y+z', ' nor ours to give.'),
-      ]
-      expect(await unitOf([...first, ...apart], rest(564))).toBeUndefined()
-      expect(
-        await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576)),
-      ).toBeUndefined()
+      expect(formulas(broken)).toEqual(['x = y+z'])
+      expect(broken?.els.map(([, e]) => e.ink.map((i) => i[5]))).toEqual([[600, 588]])
+      const word = await unitOf([...first, ...next(588, '', 'one half of what was given to us here, and')], rest(576))
+      expect(formulas(word)).toEqual(['x ='])
       // (a paragraph that ends with a sign, the next set in from its edge and begun with a formula)
       const [y, more] = next(588, 'y+z', ' and write no more of it, since it is not ours.') as [Item, Item]
       y[1] += 15
       more[1] += 15
-      expect(
-        await unitOf(
-          [...next(612, '', 'We take the first of them as it is given to us, and'), ...first, y, more],
-          rest(576),
-        ),
-      ).toBeUndefined()
+      const set = await unitOf(
+        [...next(612, '', 'We take the first of them as it is given to us, and'), ...first, y, more],
+        rest(576),
+      )
+      expect(formulas(set)).toEqual(['x ='])
     })
 
     it('holds the number after its comma, a blank between them or not, and the number after a sign a symbol font says by no character; a word after the comma is the sentence’s', async () => {
@@ -528,20 +524,50 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the mark ', ['+', MATH], ' as it is given to us.'))).toEqual(['+'])
     })
 
-    it('stays the original’s where the formula ends or begins with a sign beside a word', async () => {
-      expect(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.')).toBeUndefined()
-      expect(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.')).toBeUndefined()
-      // (a sign that may open a formula cuts none, and a factor before a word is whole)
+    it('leaves the word its last sign stands before to the sentence, and the one before its first', async () => {
+      expect(formulas(await blockOf('We take the value ', ['x =', MATH], ' one half of what was given.'))).toEqual([
+        'x =',
+      ])
+      expect(formulas(await blockOf('We take the value of it ', ['= y', MATH], ' and write no more of it.'))).toEqual([
+        '= y',
+      ])
+      // (a sign that opens a formula, a factor's before a word, and a script's: open to nothing)
+      expect(formulas(await blockOf('We take ', ['y', MATH], ['+', MATH, 7, 4], ' as it is given to us.'))).toEqual([
+        'y+',
+      ])
       expect(formulas(await blockOf('We take the value ', ['−x', MATH], ' and write no more of it.'))).toEqual(['−x'])
       expect(formulas(await blockOf('It is ', ['10×', MATH], ' faster than what was given.'))).toEqual(['10×'])
     })
 
-    it('holds its bracket’s pair, and stays the original’s where a word stands between; a pair about it is the text’s', async () => {
+    it('holds its bracket’s pair, and the words between; a pair about it is the text’s', async () => {
       expect(formulas(await blockOf('We take the function ', ['f', MATH], '(2) and no more of it.'))).toEqual(['f(2)'])
-      expect(await blockOf('We take the function ', ['f', MATH], '(the one above) and write no more.')).toBeUndefined()
+      expect(formulas(await blockOf('We take ', ['f', MATH], '(the one above) and write no more.'))).toEqual([
+        'f(the one above)',
+      ])
+      expect(formulas(await blockOf('We take ', ['x ∈ {', MATH], 'one, two', ['}', MATH], ' as given to us.'))).toEqual(
+        ['x ∈ {one, two}'],
+      )
+      // (one whose pair the block has not is the text's as it is; words in brackets are words, for the mark raised at them)
+      expect(formulas(await blockOf('We take i) the value ', ['x', MATH], ' as it is given.'))).toEqual(['x'])
+      expect(formulas(await blockOf('A model (the first of ours)', ['4', MATH, 7, 4], ' is what was given.'))).toEqual([
+        '4',
+      ])
+      expect(formulas(await blockOf('A sheet of Fc(MeOH)', ['2', MATH, 7, -2], ' is what was given.'))).toEqual([
+        '(MeOH)2',
+      ])
       expect(formulas(await blockOf('We take the case (', ['i', MATH], ') and write no more of it here.'))).toEqual([
         'i',
       ])
+      // (half a formula, its bracket shut in the block beside it, is no formula of this one: the block stays the original's; a
+      // bracket with no other of its pair is none, a fraction's stroke that an old face has at the brace's code)
+      const stroke = lineOf('We take the case ', ['q', MATH], ' = 13', ['{', MATH], '4 as it is given.')
+      const lower = (s: string): Item[] =>
+        para(PROSE, 540).map((i, k) => (k ? i : ([s + PROSE.slice(s.length), ...i.slice(1)] as Item)))
+      const drawn = async (items: Item[]) =>
+        (await read(items, 2)).blocks.some((b) => formulas(b as Awaited<ReturnType<typeof blockOf>>)?.length)
+      expect(await drawn([...stroke, ...lower('One more of ')])).toBe(true)
+      const half = lineOf('We take the value ', ['x = (', MATH], 'the first of all that is')
+      expect(await drawn([...half, ...lower('given to us) ')])).toBe(false)
       // (a bracket's pair before another formula: one formula, the other within it)
       const pair = blockOf('We take (', ['R', MATH], '–', ['I', MATH], '), 5', ['±', MATH], '2 as it is given to us.')
       expect(formulas(await pair)).toEqual(['(R–I), 5±2'])
@@ -637,7 +663,7 @@ describe('a block’s unit', () => {
     it('holds a sign or a letter of mathematics set in the text’s own face; a keyboard’s sign alone is the text’s', async () => {
       expect(formulas(await blockOf('We take the angle θ as it is given to us.'))).toEqual(['θ'])
       expect(formulas(await blockOf('We take the value 2 ∈ N as it is given to us.'))).toEqual(['2 ∈ N'])
-      expect(await blockOf('We take the value 2 ∈ the set as it is given to us.')).toBeUndefined()
+      expect(formulas(await blockOf('We take the value 2 ∈ the set as it is given to us.'))).toEqual(['2 ∈'])
       expect(formulas(await blockOf('We take the option --size=large as it is given to us.'))).toEqual([])
     })
 
@@ -1003,6 +1029,13 @@ describe('a block’s unit', () => {
     expect(b?.unit.content).toEqual([text(words)])
   })
 
+  it('is none for a block with a word that is read from the right: a page draws its letters from the left', async () => {
+    const of = async (word: string) =>
+      (await read([...para(PROSE, 700), [`We read here the word ${word} as it is given`, 72, 600, 10]], 2)).blocks
+        .length
+    expect([await of('abc'), await of('בא')]).toEqual([2, 1])
+  })
+
   it('is none for a block under 12 letters that is no heading, nor for one more than 45 % formula; with 12 letters, or a formula that is a lesser part of it, it is one', async () => {
     expect(await alone(['Abcdefghijk', 72, 620, 10])).toBeUndefined()
     expect(await alone(['Abcdefghijkl', 72, 620, 10])).toBe('para')
@@ -1161,12 +1194,12 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('stays the original’s where a word white does not show stands on or at anything the page draws; on the page’s own white it is as the page has it', async () => {
-    const spans = async (fill: string, ...bars: Box[]) => {
+  it('stays the original’s where a word white does not show stands on or at what is not as pale; on the page’s own white, or in a pale frame, it is as the page has it', async () => {
+    const spans = async (fill: string, bar?: Box, ground = '#101010') => {
       const word: Item = ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill]
       const rest: Item = ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275]
-      return (await read([['We take the value', 72, 600, 10], word, rest, ...para(PROSE, 588)], 1, bars)).blocks[0]
-        ?.spans
+      const items: Item[] = [['We take the value', 72, 600, 10], word, rest, ...para(PROSE, 588)]
+      return blocksOfPage(page(items, 1, bar && [bar], ground), OPS, ALL).blocks[0]?.spans
     }
     const style = { role: 'serif', size: 10, bold: 1 }
     const ground: Box = [161, 596, 179, 610]
@@ -1174,6 +1207,8 @@ describe('a block on a colour', () => {
     expect(await spans('#fefefe', ground)).toBeUndefined()
     // (one box round it and a word of its paragraph far from it, as a path of two holds both)
     expect(await spans('#fefefe', [60, 596, 179, 610])).toBeUndefined()
+    // (a frame as pale as white is behind the word wherever it goes in it)
+    expect(await spans('#f27100', [60, 540, 500, 610], '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
     // (on the page's own white a pale link is as the page has it)
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
     expect(await spans('#76b900', [60, 500, 500, 520])).toEqual([['1', { style, colour: 0x76b900 }]])
@@ -1323,11 +1358,12 @@ describe('a block’s class', () => {
       1,
     )
     expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
-    // (whatever small print it ends with; a caption is the figure's)
+    // (whatever small print it ends with, and none over that; a caption is the figure's)
     const said = await classes(
       [
         ...para(PROSE, 640),
         ...para(PROSE, 570),
+        ['The abstract may be as small too', 72, 400, 8, 'CMR8', 300],
         ['Both of them wrote the half of it', 72, 200, 8, 'CMR8', 300],
         ['Figure 1: the page as it is read', 72, 150, 8, 'CMR8', 300],
         ['Mail to reader@press.org as a rule', 72, 90, 8, 'CMR8', 300],
@@ -1335,13 +1371,48 @@ describe('a block’s class', () => {
       ],
       1,
     )
-    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false, true, false])
+    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, true, false, true, false])
     // (a heading there, its letters small capitals, is the text's)
     const heads = await classes(
       [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],
       1,
     )
     expect(heads).toContainEqual(['INTRODUC', []])
+  })
+
+  it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {
+    const { blocks, members } = await read(
+      [
+        ...para(PROSE, 700),
+        ['2 Methods of the Paper', 72, 620, 12, 'CMBX12'],
+        ['the first stage of the whole model', 300, 540, 7],
+        ['reads its words and then the rest', 300, 532, 7],
+        ...para(PROSE, 500),
+        ['Figure 1: the page as it is read', 72, 420, 10],
+        ['Reading a Paper in a Language', 200, 40, 10],
+      ],
+      2,
+    )
+    expect(blocks.map((b) => b.of)).toEqual([[], [], ['cell', 'figure'], [], [], ['inkheads', 'cell', 'figure']])
+    expect(members.map((m) => m.kind)).toEqual(['para', 'heading', 'inkorphan', 'para', 'caption', 'inkorphan'])
+    // (asked for as before: a unit's kind is its id's)
+    expect(blocks.map((b) => 'unit' in b && b.unit.kind)).toEqual(['para', 'heading', 'para', 'para', 'para', 'para'])
+  })
+
+  it('is a figure’s label where it is small, asked however short: a number, a symbol, a name of code and a listing’s word are kept, and a short line of the body’s size', async () => {
+    const said = async (...item: [s: string, size: number, face?: string]) => {
+      const [s, size, face] = item
+      const { blocks } = await read([...para(PROSE, 700), [s, 300, 620, size, face], ...para(PROSE, 560)], 2)
+      return blocks.find((b) => b.lines[0]?.base === 620)?.of
+    }
+    for (const s of ['User', 'Success (%)', 'on']) expect(await said(s, 7), s).toEqual(['cell', 'figure'])
+    for (const s of ['81.4', 'x', 'GPT-4', 'BLEU-4']) expect(await said(s, 7), s).toBeUndefined()
+    expect(await said('User', 7, 'CMTT10')).toBeUndefined()
+    // (a longer one is a text, in capitals too: a journal's head)
+    expect(await said('IEEE TRANSACTIONS ON ROBOTICS', 7)).toEqual(['cell', 'figure'])
+    // (the bound: 0.93 of the body's size)
+    expect(await said('User', 9.2)).toEqual(['cell', 'figure'])
+    expect(await said('User', 9.4)).toBeUndefined()
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {
@@ -1359,5 +1430,199 @@ describe('a block’s class', () => {
       [' as it is given to us.', 217, 600, 10],
     ]
     expect((await classes([...para(PROSE, 700), ...word, ...para(PROSE, 540)])).length).toBe(3)
+  })
+})
+
+// A table is what two level rules of one width have between them where texts stand side by side: its lines end at a column's
+// gap, and each is a cell, asked however short it is unless it holds no word (docs/PDF-READER.md §8.2, §18.72).
+describe('a table between its rules', () => {
+  const rule = (y: number, x0 = 72, x1 = 372): Box => [x0, y, x1, y + 0.4]
+  /** two rows, the columns 1.1 of a size apart in the first, under a paragraph */
+  const rows: Item[] = [
+    ['Model', 80, 540, 10],
+    ['Score', 116, 540, 10],
+    ['Full', 80, 526, 10],
+    ['BLEU-4', 116, 526, 10],
+    ['81.4', 200, 526, 10],
+  ]
+  const above = para(PROSE, 700)
+  const cells = async (items: Item[], ...bars: Box[]) =>
+    (await read([...above, ...items], 2, bars)).blocks.slice(1).map((b) => [b.lines.map(lineText).join('/'), b.of])
+  const lineText = (l: { runs: { s: string }[] }) => l.runs.map((r) => r.s).join('')
+
+  it('is cut at its columns, and its cells are asked under twelve letters; a number and a method’s name are kept', async () => {
+    expect(await cells(rows, rule(552), rule(520))).toEqual([
+      ['Model', ['cell']],
+      ['Score', ['cell']],
+      ['Full', ['cell']],
+    ])
+  })
+
+  it('gives a cell the room to the next of its row, a column’s gap before it, and the last one to the table’s end', async () => {
+    const { members } = await read([...above, ...rows], 2, [rule(552), rule(520)])
+    expect(members.slice(1).map((m) => m.lines.map((l) => [l[7], l[8]]))).toEqual([
+      [[80, 110]],
+      [[116, 372]],
+      [[80, 110]],
+    ])
+  })
+
+  /** where each cell may be set, by its words, and how it stands there */
+  const rooms = async (items: Item[], ...bars: Box[]) => {
+    const { blocks, members } = await read([...above, ...items], 2, bars)
+    return Object.fromEntries(
+      blocks
+        .slice(1)
+        .map((b, i) => [
+          b.lines.map(lineText).join('/'),
+          [...(members[i + 1]?.lines[0]?.slice(7, 9) ?? []), members[i + 1]?.align],
+        ]),
+    )
+  }
+
+  it('gives no cell a line that a rule parts from it, a row’s own numbers do, or its column’s blank: each row has its name', async () => {
+    const [names, numbers]: [Item[], Item[]] = [
+      [
+        ['Profit', 80, 540, 10],
+        ['Losses', 80, 526, 10],
+      ],
+      [
+        ['100', 200, 540, 10],
+        ['800', 200, 526, 10],
+      ],
+    ]
+    const two = [
+      ['Profit', ['cell']],
+      ['Losses', ['cell']],
+    ]
+    // (drawn a column after another)
+    expect(await cells([...names, ...numbers], rule(552), rule(536), rule(520))).toEqual(two)
+    expect(await cells([...names, ...numbers], rule(552), rule(520))).toEqual(two)
+    expect(await cells([...names, ...numbers], rule(552), rule(536, 76, 140), rule(520))).toEqual(two)
+    // (a group's name, alone in its row; and a row with room for the next one's first word)
+    expect(await cells([...names, ...numbers.slice(1)], rule(552), rule(520))).toEqual(two)
+    const words: Item[] = [
+      ['small', 200, 540, 10],
+      ['large', 200, 526, 10],
+      ['the one we take for all', 80, 512, 10],
+    ]
+    expect((await cells([...names, ...words], rule(552), rule(506))).slice(0, 2)).toEqual(two)
+  })
+
+  it('gives a cell no room over a line of the table’s, nor over a text that is turned', async () => {
+    const head: Item[] = [
+      ['Std', 80, 540, 10],
+      ['Mean', 250, 540, 10],
+      ['one', 80, 526, 10],
+    ]
+    const wall: Box = [150, 520, 150.4, 552]
+    expect((await rooms(head, rule(552), rule(520))).Std).toEqual([80, 244, 'l'])
+    expect((await rooms(head, rule(552), rule(520), wall)).Std).toEqual([80, 147, 'l'])
+    const turned: Item = ['Up', 150, 536, 10, 'CMR10', undefined, undefined, 0, '#000000', true]
+    const beside = (await rooms([...head, turned], rule(552), rule(520))).Std as number[]
+    expect(beside[1]).toBeGreaterThan(130)
+    expect(beside[1]).toBeLessThan(147)
+  })
+
+  it('sets a cell as the most lines of its column stand: by their left edges, their middles or their right ones; one with no line to tell it by has its own place alone', async () => {
+    const column = (at: (width: number) => number): Item[] =>
+      ['Accuracy', 'Recall now', 'Mean', 'Error'].flatMap((s, i): Item[] => [
+        ['Row', 80, 540 - 14 * i, 10],
+        [s, at(s.length * 5), 540 - 14 * i, 10],
+      ])
+    const bars = [rule(552), rule(490)]
+    expect(
+      (
+        await rooms(
+          column(() => 200),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([200, 372, 'l'])
+    expect(
+      (
+        await rooms(
+          column((w) => 240 - w / 2),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([165.5, 314.5, 'c'])
+    expect(
+      (
+        await rooms(
+          column((w) => 260 - w),
+          ...bars,
+        )
+      ).Mean,
+    ).toEqual([170.5, 260, 'r'])
+    const over: Item[] = [...column(() => 200), ['Error of both of them at once', 90, 554, 10]]
+    expect((await rooms(over, rule(566), rule(490)))['Error of both of them at once']).toEqual([90, 235, 'c'])
+    // (a line drawn out to both margins of its cell parts the column for no other row)
+    const drawn: Item[] = [
+      ['Total', 80, 540, 10],
+      ['Time', 130, 540, 10],
+      ['Longest line', 80, 526, 10],
+      ['Whole area', 80, 512, 10],
+      ...[540, 526, 512].map((y): Item => ['Row', 200, y, 10]),
+    ]
+    expect((await rooms(drawn, rule(552), rule(504)))['Longest line']).toEqual([80, 194, 'l'])
+  })
+
+  it('shares the blank beside it with a cell that may come nearer too; one in the middle of its column has as much on either side', async () => {
+    const heads = [100, 200, 260].flatMap((x, i): Item[] =>
+      [['Accuracy', 'Recall', 'Precision'][i] as string, '81.42', '7.1'].map((s, k) => [
+        s,
+        x - s.length * 2.5,
+        540 - 14 * k,
+        10,
+      ]),
+    )
+    const at = await rooms(heads, rule(552), rule(536), rule(504))
+    // (the last two are 22.5 apart: 8.25 each and a column's gap between them)
+    expect([at.Accuracy, at.Recall, at.Precision]).toEqual([
+      [72, 128, 'c'],
+      [176.75, 223.25, 'c'],
+      [229.25, 290.75, 'c'],
+    ])
+  })
+
+  it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {
+    const before = [['Model Score/Full', ['cell', 'figure']]]
+    expect(await cells(rows, rule(552))).toEqual(before)
+    expect(await cells(rows, rule(552), rule(520, 72, 300))).toEqual(before)
+    const alone: Item[] = [
+      ['Model', 80, 540, 10],
+      ['Full', 80, 526, 10],
+    ]
+    expect(await cells(alone, rule(552), rule(520))).toEqual([])
+  })
+
+  it('holds a cell of two lines as one, and no heading by its words', async () => {
+    const wrapped: Item[] = [
+      ['Results', 80, 540, 10, 'CMBX10'],
+      ['the first of', 200, 540, 10],
+      ['our models', 200, 528, 10],
+    ]
+    const { blocks } = await read([...above, ...wrapped], 2, [rule(552), rule(520)])
+    expect(blocks.slice(1).map((b) => ['unit' in b && b.unit.kind, b.lines.length])).toEqual([
+      ['para', 1],
+      ['para', 2],
+    ])
+  })
+
+  it('is not a paragraph between two rules, nor two columns of text between the rules at a page’s head and foot', async () => {
+    const across: Item[] = [
+      ['one', 80, 540, 10],
+      ['two', 116, 540, 10],
+      [PROSE.slice(0, 60), 72, 526, 10],
+    ]
+    expect((await cells(across, rule(552), rule(520))).some(([, of]) => (of as string[])[0] === 'cell')).toBe(false)
+    const column = (x: number) =>
+      para(PROSE.slice(0, 40), 660).map((i): Item => [i[0], x, ...(i.slice(2) as [number, number])])
+    const { blocks } = await read([...column(72), ...column(300)], 2, [rule(680, 72, 500), rule(590, 72, 500)])
+    expect(blocks.map((b) => [b.lines.length, b.of.includes('cell') && b.of.length === 1])).toEqual([
+      [5, false],
+      [5, false],
+    ])
   })
 })
