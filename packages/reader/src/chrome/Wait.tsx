@@ -59,7 +59,7 @@ export function waiting(
     from = 0
   return (state, now) => {
     const is = measure(state, now)
-    const to = state.wait && 'target' in state.wait ? state.wait.target : of
+    const { target: to, work } = state.wait && 'target' in state.wait ? state.wait : { target: of, work: null }
     if (so !== `${is?.stage} ${to}`) [so, from] = [`${is?.stage} ${to}`, now]
     const more = is?.stage === 'rest' ? is.progress : 0,
       sum = told?.stage === 'rest' ? told.progress : 0
@@ -70,8 +70,10 @@ export function waiting(
       if (progress === 100) at = now + WHOLE - STANDS
       return [told, progress === 100 ? WHOLE : progress < goal ? TICK_MS : more ? LASTS : from + LASTS - now]
     }
-    // (more to come under the whole is another wait, told after it)
-    const next = sum && more ? null : is
+    // (a wait of its own, told after the one before it: more to come under the whole, and a page still to be drawn of a paper whose
+    // passages are all translated)
+    const drawn = !!work && 'got' in work && work.total > 0 && work.got === work.total
+    const next = told && more && (sum || drawn) ? null : is
     let due = (told && !sum ? at : Math.max(at, from)) + STANDS
     if (told === undefined || next?.stage === told?.stage || (is && !('progress' in is))) due = now
     else if (is?.stage === 'first' && to !== of) due = from + LASTS

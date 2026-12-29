@@ -52,7 +52,8 @@ export function waitOf({ original, layer: l, rows: r, view: v, network }: Reader
   if (network || stop?.why === 'network') return { stage: 'offline' }
   if (stop && !stop.self) return { stage: 'failed', why: LAYER_WHY[stop.why] ?? 'unreachable' }
   if (r.s === 'failed') return { stage: 'failed', why: r.why.kind === 'target' ? 'target' : kindOf(r.why) }
-  const count = r.s === 'none' ? { got: 0, total: 0 } : { got: r.got, total: r.total }
+  // (a run ended: nothing more of it comes, what failed of it neither)
+  const count = r.s === 'none' ? { got: 0, total: 0 } : { got: r.s === 'complete' ? r.total : r.got, total: r.total }
   const comes = !!stop || l.s === 'preparing' || (r.s === 'arriving' && (!count.total || count.got < count.total))
   if (v.display === 'original' && v.reads === 'some' && !comes) return null
   const work = l.s === 'preparing' ? { prepare: l.stage } : l.s === 'ready' && !stop && r.s !== 'none' ? count : null

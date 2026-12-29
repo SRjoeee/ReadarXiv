@@ -149,6 +149,12 @@ describe('the stage, by what the pages in view show now', () => {
     expect(v.is({ got: 5, laid: 2, reads: 'none' })).toBe('first')
   })
 
+  it('a run that has ended has no passage left to come, some of them failed or not', () => {
+    const v = visit()
+    v.is({ got: 18, lost: 2, rows: 'complete', laid: 1, reads: 'some' })
+    expect(v.state().wait).toMatchObject({ stage: 'rest', work: { got: 20, total: 20 } })
+  })
+
   it('another language: the first, over the pages of the one before it, until a page of its own is there', () => {
     const v = visit()
     v.is({ reads: 'all', got: 20, rows: 'complete', laid: 1 })
@@ -537,6 +543,23 @@ describe('when it is told', () => {
       ['first', 600],
       [null, 1800],
     ])
+  })
+
+  it('every passage translated, a page in view still to be drawn is told as one scrolled to: nothing more is said where it comes in 0.6 s', () => {
+    const DRAWN = { ...REST, work: { got: 20, total: 20 } } as const
+    const opened = (seconds: number, rest: ReaderState['wait'] = DRAWN) =>
+      told([
+        [DE, 0.8],
+        [rest, seconds],
+        [null, 3],
+      ]).stages
+    expect(opened(0.5)).toEqual([
+      ['first', 800],
+      [null, 3500],
+    ])
+    expect(opened(1).map(([s]) => s)).toEqual(['first', null, 'rest', null])
+    // (passages still to come: said as its first page does)
+    expect(opened(0.5, REST).map(([s]) => s)).toEqual(['first', 'rest', null])
   })
 
   it('is looked at again only where it may change by itself: never while nothing is waited for, a page loads or the network is lost', () => {
