@@ -248,8 +248,8 @@ function Pane({
 
 /** the original held on screen by the host's rules (status.ts heldOf), told to the session as it changes: none at first */
 function useHold(controller: ReaderController) {
-  const { narrow, refusal } = useParts()
-  const want = useReader(controller, (s) => heldOf(s, { narrow, refusal }))
+  const { narrow, refusal, slots } = useParts()
+  const want = useReader(controller, (s) => heldOf(s, { narrow, refusal, wait: !!slots.wait }))
   const told = useRef(false)
   useEffect(() => {
     if (told.current === want) return

@@ -107,6 +107,7 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
   // (the way back: told where it changed; a first state with none says nothing, the chrome's having none)
   if (!!v.back !== !!p?.view.back) out.push({ type: 'back', on: !!v.back })
   if (GLANCE && !!v.glance !== !!p?.view.glance) out.push({ type: 'glance', on: !!v.glance })
+  if (v.reads && v.reads !== p?.view.reads) out.push({ type: 'reads', target: v.reads })
   const l = next.layer,
     pl = p?.layer
   // (the prepare's stage, our server's record's own, as the share of the prepare the progress line stands at: status.ts)
@@ -161,10 +162,11 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
     out.push({ type: 'translating', got: r.got, total: r.total, lost: r.lost })
   if (r.s === 'arriving' && !r.waits && waited)
     out.push({ type: 'translated', got: r.got, total: r.total, lost: r.lost, stopped: null })
-  // (the rows' end and its counts, told again whenever the view's counts change after it: the layer's units read after the end,
-  // a toggle, the passages a run our server started again brings. One statement, the view's, told whenever it changes)
+  // (the rows' end and its counts, told again whenever the view's counts change after it: another target's, the layer's units
+  // read after the end, a toggle, the passages a run our server started again brings. One statement, the view's, told whenever
+  // it changes)
   const counts = (x: ReaderState['rows']) => (x.s === 'none' ? '' : `${x.got} ${x.total} ${x.lost}`)
-  const recount = !!pr && pr.s === r.s && counts(pr) !== counts(r)
+  const recount = !!pr && pr.s === r.s && (counts(pr) !== counts(r) || pr.target !== r.target)
   if (r.s === 'complete' && (pr?.s !== 'complete' || recount))
     out.push({
       type: 'translated',

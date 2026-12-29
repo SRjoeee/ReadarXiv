@@ -139,6 +139,8 @@ export type SessionEvent =
   | { type: 'back'; on: boolean }
   /** the visit's glance has drawn a page: a translation to read stands on the right, before any page of the layer */
   | { type: 'glance'; on: boolean }
+  /** a page of the translation in `target`, the language asked for, is in place where the reader is */
+  | { type: 'reads'; target: string }
 /** what a session is given: the panes it draws into, and where it tells its events */
 export interface SessionHost {
   left: HTMLElement
@@ -239,8 +241,9 @@ export interface ReaderState {
   syncAvailable: boolean
   /** a host's passing words shown now (ReaderController.toast); null while none stands */
   toast: { words: string; icon: 'check' | 'info' } | null
-  /** the reader chose a display this visit (the switch, a chip that shows the translation): a host's hold for the narrow
-   *  window is theirs to end (parts.tsx `narrow`) */
+  /** the display is settled for the visit: the reader chose one (the switch, a chip that shows the translation), or a page of the
+   *  translation has been there to read where one is shown. A host's hold for the narrow window ends with it (parts.tsx `narrow`),
+   *  and no other language brings it back */
   chose: boolean
   /** the paper's layer was made during this visit (a prepare told): its run is the making's */
   made: boolean
@@ -253,6 +256,8 @@ export interface ReaderState {
   back: boolean
   /** the visit's glance has drawn a page (the session's `glance`) */
   glance?: boolean
+  /** the language of the translation last put in place (the session's `reads`): the one asked for, once a page of it is */
+  reads?: string
 }
 /** the files the reader makes (UI.md S-R-09): the translation's, the side-by-side's */
 export type ExportForm = 'translation' | 'side-by-side'
@@ -381,6 +386,10 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
   switch (event.type) {
     case 'back':
       return state.back === event.on ? state : { ...state, back: event.on }
+    case 'reads': {
+      const chose = state.chose || state.display !== 'original'
+      return state.reads === event.target && chose === state.chose ? state : { ...state, reads: event.target, chose }
+    }
     case 'display':
       // an address with no paper has no translated display to be had: the original stays selected, whatever the saved
       // settings ask for (the radio of a display out of reach was left selected, and its pane hidden)
@@ -429,7 +438,11 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
     case 'html':
       return event.url === state.htmlVersion ? state : { ...state, htmlVersion: event.url }
     case 'prefs':
-      return event.prefs === state.prefs ? state : { ...state, prefs: event.prefs }
+      if (event.prefs === state.prefs) return state
+      // (another language asked for: what is translated of the paper is counted anew, of the same passages)
+      return event.prefs.target === state.prefs?.target || !state.translated.got
+        ? { ...state, prefs: event.prefs }
+        : { ...state, prefs: event.prefs, progress: 0, translated: { got: 0, total: state.translated.total } }
     // a write of this page that went through: storage takes a write, so a refusal before it is told no more. Only that
     // proves it: the settings shown again (a language pack that came, a read, another tab's change) prove nothing
     case 'saved':
@@ -705,13 +718,13 @@ export function createController({
   fingers?: false
 }): ReaderController {
   const id = paper
+  const prefs = first && (first.prefs ?? defaults)
   let state: ReaderState = {
     ...INITIAL,
     paper: { id, title: '' },
-    ...(id ? {} : NO_PAPER),
-    ...(first === undefined
-      ? {}
-      : { prefs: first.prefs ?? defaults, settingsUnreadable: !first.prefs || first.unreadable }),
+    // (the display chosen from the first frame too, where there is a paper to show in it)
+    ...(prefs ? { prefs, display: prefs.display, settingsUnreadable: !first.prefs || first.unreadable } : {}),
+    ...(id ? {} : { ...NO_PAPER, display: INITIAL.display }),
   }
   const listeners = new Set<() => void>()
   let session: Promise<Session> | null = null

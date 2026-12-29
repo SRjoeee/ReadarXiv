@@ -45,7 +45,8 @@ const { seen } = vi.hoisted(() => ({
     on: [] as [string, (e: object) => void][],
     /** the served faces made, each by how often it was let go */
     faces: [] as number[],
-    /** how often the stack was told that something is put back to the original */
+    /** what stands in the right's slots near the reader: a page's own content, and what lies over it */
+    slots: new Map<number, { showing: string; covering: string | null }>(),
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
     order: [] as string[],
   },
@@ -97,7 +98,7 @@ vi.mock('../src/bytes/proven.ts', async (real) => ({
 }))
 // (the panes and each side's stack: every call answered, the listeners kept for the test to tell)
 vi.mock('../src/panes/panes.ts', async (real) => {
-  const stub = (top: boolean): object =>
+  const stub = (top: boolean, right = false): object =>
     new Proxy(
       {},
       {
@@ -106,12 +107,15 @@ vi.mock('../src/panes/panes.ts', async (real) => {
           if (name === 'on')
             return (k: string, f: (e: object) => void) => {
               if (top) seen.on.push([k, f])
+              else if (right) seen.on.push([`right ${k}`, f])
               return () => {}
             }
           if (name === 'reading') return () => null
           if (name === 'containerOf') return () => document.createElement('div')
-          if (name === 'near') return () => false
-          if (name === 'pages') return 0
+          if (name === 'near') return (n: number) => seen.slots.has(n)
+          if (name === 'pages') return seen.slots.size
+          if (name === 'showing') return (n: number) => seen.slots.get(n)?.showing ?? null
+          if (name === 'covering') return (n: number) => seen.slots.get(n)?.covering ?? null
           if (name === 'setDisplay')
             return (d: string) => {
               if (seen.order.at(-1) === d) return
@@ -119,7 +123,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
               // (the panes put their pages back at the reader's place two frames after, panes.ts `relayout`)
               requestAnimationFrame(() => requestAnimationFrame(() => seen.order.push(`${d} at its place`)))
             }
-          if (name === 'left' || name === 'right') return stub(false)
+          if (name === 'left' || name === 'right') return stub(false, name === 'right')
           return () => true
         },
       },
@@ -197,6 +201,7 @@ let told: ReturnType<typeof server> | null = null
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null
+  seen.slots.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
 afterEach(async () => {
@@ -527,6 +532,29 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
   /** the display the reader chooses */
   const choose = (r: Reader, display: 'original' | 'translation' | 'bilingual') =>
     r.do({ do: 'set', prefs: { display } })
+
+  it('tells which language is there to read, of the one asked for alone: a page of it in place near the reader, and out of sight none', async () => {
+    const r = await opened()
+    const stands = async (covering: string | null) => {
+      seen.slots.set(1, { showing: 'original', covering })
+      for (const [k, f] of seen.on) if (k === 'right shown') f({ n: 1, key: covering ?? 'original' })
+      await pass()
+      return r.state().view.reads
+    }
+    expect('reads' in r.state().view).toBe(false)
+    expect(await stands(null)).toBeUndefined()
+    expect(await stands('glance:de:1,2;')).toBe('de')
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    await pass()
+    expect(r.state().view.reads).toBeUndefined()
+    expect(await stands('glance:fr:1;')).toBe('fr')
+    choose(r, 'original')
+    await pass()
+    expect(r.state().view.reads).toBeUndefined()
+    choose(r, 'translation')
+    await pass()
+    expect(r.state().view.reads).toBe('fr')
+  })
 
   it('is kept where its reader looks at the original and comes back: out of sight and not taken off, the one glance there again at the return, its pages looked at anew once the pane is back on screen at its reader’s place and not before, whether a page of it was drawn yet or not', async () => {
     const r = await opened()

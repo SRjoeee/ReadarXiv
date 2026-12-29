@@ -35,6 +35,8 @@ interface Options {
   /** a host's own controls in every slot: its way home, its short link, its share (which says "copied" in the chrome's toast
    *  place), its interface language */
   slots?: boolean
+  /** a host that draws the wait (parts.tsx Slots `wait`): its stage and its number, in `#wait` */
+  wait?: boolean
   /** a host's words for the capsule's and the cards' states (HOST_WORDS) */
   words?: boolean
   /** the host's rule for the narrow window (none: the extension's) */
@@ -328,7 +330,14 @@ const c = {
     trackModality()
     const parts: Parts = {
       ...PARTS,
-      ...(o.slots ? { slots: hostSlots(controller) } : {}),
+      ...(o.slots || o.wait
+        ? {
+            slots: {
+              ...(o.slots ? hostSlots(controller) : {}),
+              ...(o.wait ? { wait: (w) => <span id="wait">{w && `${w.stage} ${w.progress}`}</span> } : {}),
+            },
+          }
+        : {}),
       ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
       ...(o.languages ? { languages: HOST_LANGUAGES } : {}),

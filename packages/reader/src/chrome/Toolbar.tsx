@@ -14,10 +14,11 @@ import { PaperTitle } from './PaperTitle.tsx'
 import { useParts } from './parts.tsx'
 import { ProgressLine } from './ProgressLine.tsx'
 import { ReadingOptions } from './ReadingOptions.tsx'
-import { nothingShown, refusedNow } from './status.ts'
+import { displayShown, nothingShown, refusedNow } from './status.ts'
 import { useSettingsLock } from './settings-lock.ts'
 import { ToolbarButton } from './ToolbarButton.tsx'
 import { useReader } from './use-reader.ts'
+import { WaitSlot } from './Wait.tsx'
 
 /** ⌘ on a Mac, Ctrl elsewhere, as the zoom's shortcuts show them, and as assistive technology names the key */
 const MAC = /Mac/.test(navigator.platform)
@@ -57,6 +58,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
   const state = useReader(controller, (s) => ({
     swapped: s.prefs?.swapped ?? false,
     display: s.display,
+    shown: displayShown(s, { narrow: narrowRule, wait: !!slots.wait }),
     narrow: s.narrow,
     paper: s.paper,
     available: s.available,
@@ -68,7 +70,6 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
     refused: refusal === 'original' && refusedNow(s),
   }))
   const sideBySide = state.display === 'bilingual' && !state.narrow
-  const shownAlone = narrowRule === 'shown' && state.narrow && state.display === 'bilingual'
   const lock = useSettingsLock(controller)
   return (
     <header className="chrome bar">
@@ -87,11 +88,12 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
             the translation chosen and side by side greyed (the website's), or keeps side by side chosen and the capsule says it
             (the extension's) */}
         <DisplaySwitch
-          value={shownAlone ? 'translation' : state.display}
+          value={state.shown}
           translatable={state.available && state.languageSupported && !state.refused}
           {...(narrowRule === 'shown' && state.narrow ? { off: ['bilingual'] as const } : {})}
           onChange={controller.setDisplay}
         />
+        {slots.wait && <WaitSlot controller={controller} draw={slots.wait} />}
       </div>
       <div data-zone="trail" className="flex items-center gap-1 justify-self-end">
         <ToolbarButton
@@ -144,7 +146,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
         <ReadingOptions controller={controller} />
         {slots.afterOptions?.('bar')}
       </div>
-      <ProgressLine controller={controller} />
+      {!slots.wait && <ProgressLine controller={controller} />}
     </header>
   )
 }

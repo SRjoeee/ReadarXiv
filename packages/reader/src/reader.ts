@@ -236,12 +236,15 @@ export interface ReaderState {
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
     /** a page of the visit's glance has been before the reader in this opening of the original (glance/glance.ts), and that
-     *  word is not taken back yet (the original no longer open, another language asked): a translation was there to read on
+     *  word is not taken back yet (the original no longer open): a translation was there to read on
      *  the right before any page was laid. No word of the page in view now, which may have no glance (far from the
      *  page drawn, or its final page in place), nor of how much of a page is translated. A live reader's word: nothing is
      *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
      *  it is so; absent where it gives none */
     glance?: boolean
+    /** the language asked for, where a page of its translation, the glance's or the layer's, is in place near where the reader is;
+     *  absent where none is, whatever language stands there meanwhile */
+    reads?: string
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -365,6 +368,17 @@ function originalSourceOf(
     },
   })
   return { source: proven, url: (list[0] as Origin).url, proven }
+}
+
+/** `to`, the language asked for, where a page of its translation is in place near the reader: a glance in it, or a page of the layer
+ *  whose rows are its (`rowsTarget`) and which no newer page is to replace; a page of the language before it is none */
+function readsOf(right: Panes['right'], to: string, rowsTarget: string, c: Composer | null): { reads?: string } {
+  for (let n = 1; n <= right.pages; n++) {
+    if (!right.near(n)) continue
+    const laid = rowsTarget === to && right.showing(n)?.startsWith('laid:') && !c?.muted(n)
+    if (laid || right.covering(n)?.startsWith(`glance:${to}:`)) return { reads: to }
+  }
+  return {}
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -662,6 +676,7 @@ export function openReader(
       }
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
+    panes.right.on('shown', () => tellSoon())
     // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
     // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
     // toolbar with it)
@@ -1888,6 +1903,7 @@ export function openReader(
         back: jumps.depth > 0,
         // (a fact of a host that gives a glance alone: no key of the view where it gives none)
         ...(GLANCE && host.glance ? { glance: !!s.panes.glanced } : {}),
+        ...(p && translationShown(s) ? readsOf(p.right, targetOf(s), rowsTarget, composer) : {}),
       },
       reconnecting: wait.reconnecting,
       network: wait.network,

@@ -41,6 +41,20 @@ export interface Slots {
   options?: ReactNode
   /** the action under a failure's card whose remedy is the host's (a key: its settings) */
   card?: (action: 'settings') => ReactNode
+  /** right after the display switch: what the reader waits for, for the host to word, draw and say, asked again each time it
+   *  changes; null where nothing is waited for, or nothing that moves (a failure, the network lost). Given, the line at the bar's
+   *  foot is drawn from the same number, the status region says nothing of a load or a run, and a narrow window whose rule is
+   *  `shown` has the original chosen until a page of the translation is there to be read: a paper made in this visit keeps it so
+   *  until the reader chooses. None: the line's own length (status.ts lineOf), the catalogue's words for assistive technology */
+  wait?: (now: Wait | null) => ReactNode
+}
+/** what the reader waits for (`Slots.wait`; status.ts waitOf) */
+export interface Wait {
+  /** `first`: nothing of the display and the language chosen can be read yet; `rest`: it can, and the final pages are on their
+   *  way. Never back to the first within one wait */
+  stage: 'first' | 'rest'
+  /** how far the whole of the work has come, 1 to 99 percent, whole; it only grows within one wait */
+  progress: number
 }
 /** a host's surface for the bar's arXiv link (`Slots.arxivLink`) */
 export interface LinkSurface {

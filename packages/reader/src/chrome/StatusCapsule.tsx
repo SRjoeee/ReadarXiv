@@ -86,8 +86,8 @@ export function StatusCapsule({
   // the card fills the translation's pane and takes no focus: its reason is said here, where it is announced
   const card = useReader(controller, (s) => cardOf(s, parts.reason, parts.words))
   const originalCard = useReader(controller, (s) => originalCardOf(s, parts.reason, parts.words))
-  // a load or a translation under way: said here, shown by the progress line alone
-  const spoken = useReader(controller, spokenOf)
+  // a load or a translation under way: said here, shown by the progress line alone; a host that draws the wait says it itself
+  const spoken = useReader(controller, parts.slots.wait ? () => '' : spokenOf)
   const sameTab = useReader(controller, (s) => s.prefs?.links === 'same-tab')
   // biome-ignore lint/correctness/useExhaustiveDependencies: run as the capsule's words change (equal words are one object), not on every render (capsuleOf makes a new capsule each time)
   useEffect(() => {
