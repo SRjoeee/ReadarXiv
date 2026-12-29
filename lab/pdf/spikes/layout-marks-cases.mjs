@@ -297,10 +297,16 @@ const SOUL = {
  * The names our TeX shares with a paper's packages (docs/PDF-READER.md §18.134): one a package keeps or changes while our head
  * stands before it. calc takes `\/` for the mark of its \maxof and \minof as it loads; varwidth's box puts macros of its own
  * under \pdfliteral and \special and reads its lines back from the vertical list, which a bare whatsit ends; ulem's line has
- * its own \hskip and \penalty, lineno its own \vadjust. Compiled and judged as soul's groups are. ONLY=shared: these alone
+ * its own \hskip and \penalty, lineno its own \vadjust. And the italic correction's two names, each where the paper alone has
+ * made something else of it: `\/` a logician's or, two pages on narrow lines and one where its signs are lost. Compiled and
+ * judged as soul's groups are. ONLY=shared: these alone
  */
 const varwidth = body => doc('\\usepackage{varwidth}', `${prose(6, () => '')}\n\n\\fbox{\\begin{varwidth}{8cm}${body}\\end{varwidth}}\n\n${prose(6, () => '')} $z$ ${prose(4, () => '')}.`)
+const ors = width => doc(`\\renewcommand{\\/}{\\vee}\\setlength{\\textwidth}{${width}}\\setlength{\\textheight}{100pt}`, Array(7).fill('The formula $p \\/ q \\/ r \\/ s \\/ t$ is satisfiable.').join('\n\n'))
 const SHARED = {
+  "shared: a paper's own \\/, on narrow lines": ors('158pt'),
+  "shared: a paper's own \\/, on wide lines": ors('180pt'),
+  "shared: a paper's own \\@@italiccorr": doc('\\makeatletter\\def\\@@italiccorr{\\kern3pt\\relax}\\makeatother', `${prose(6, i => (i % 2 ? '' : ` \\textit{of $x_{${i}}$ if}`))} \\textit{f}\\/ ${prose(6, () => '')}.`),
   "shared: calc's \\maxof": doc('\\usepackage{calc}', `${prose(6, () => '')} \\textit{slanted} $x$ ${prose(6, () => '')}.\n\n\\newlength\\h\\newsavebox\\boxA\\newsavebox\\boxB\\sbox\\boxA{aaa}\\sbox\\boxB{bb}\\setlength{\\h}{\\maxof{\\wd\\boxA}{\\wd\\boxB}}\\noindent\\rule{\\h}{1cm} ${prose(6, () => '')}.`),
   "shared: marks inside a paragraph of varwidth's box": varwidth('A short line with $x$ and words.'),
   "shared: marks between the paragraphs of varwidth's box": varwidth('One short line.\n\nAnd a second one.\n\\begin{itemize}\\item one $a$\\item $b$ two\\end{itemize}\n\\[ c = d \\]\nAnd the last.'),

@@ -14240,8 +14240,10 @@ The rule, one for every package:
   direct`; `pdf:code` under xdvipdfmx. `\special` takes one argument in every package's version of it, and stays public: a package
   that must wrap a vertical list's whatsits (varwidth) replaces it with one that does. An ask's listing (§18.80) reads it as ours,
   no ink of the macro asked about (`OWN_NODE`).
-- **`\/` and `\@@italiccorr`** are changed as the document begins. Before a package loads, the marks change one public name,
-  `\protected@write` (§18.111).
+- **`\/` and `\@@italiccorr`** are changed as the document begins, each only where it is TeX's primitive still, asked apart: a
+  name the paper or a package has changed is theirs, and the marks leave it alone. A paper may make `\/` its own operator, and
+  taking it back set the paper's text without its signs, on fewer pages. Before a package loads, the marks change one public
+  name, `\protected@write` (§18.111).
 
 What stays public, each on purpose: `\write` and `\message` (tabularx sets a table more than once and turns `\write` off in its
 trials: ours is to be off with it); the unit's own marks (`source/latex-front.ts` MARK_DEF), which every translated draft carries

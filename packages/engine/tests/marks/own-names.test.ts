@@ -42,11 +42,12 @@ describe("the marks' TeX and the packages' names", () => {
       for (const n of NODES.split(' '))
         if (new RegExp(`\\\\axt@@${n}(?![A-Za-z@])`).test(tex)) expect(kept).toContain(n)
   })
-  it("the italic correction's two names stay TeX's until the document begins (calc keeps one of them as its \\maxof)", () => {
-    const at = LAYOUT_TEX.indexOf('\\def\\/')
-    expect(LAYOUT_TEX.slice(0, at).endsWith('\\AtBeginDocument{\\protected')).toBe(true)
-    expect(LAYOUT_TEX.split('\\def\\/')).toHaveLength(2)
-    expect(LAYOUT_TEX).toContain('\\let\\@@italiccorr\\/}')
-    expect(LAYOUT_TEX.split('\\let\\@@italiccorr')).toHaveLength(2)
+  it("the italic correction's two names are the paper's until the document begins, and then each changed only where it is TeX's still", () => {
+    const names = ['\\/', '\\@@italiccorr'],
+      put = names.map((n) => `\\ifx${n}\\axt@icr\\let${n}\\axt@ics\\fi`)
+    expect(LAYOUT_TEX).toContain(`\\AtBeginDocument{${put.join('')}}`)
+    expect(LAYOUT_TEX.indexOf('\\let\\axt@icr\\/')).toBeLessThan(LAYOUT_TEX.indexOf(put[0]!))
+    for (const n of names)
+      for (const d of ['def', 'let']) expect(LAYOUT_TEX.split(`\\${d}${n}`)).toHaveLength(d === 'let' ? 2 : 1)
   })
 })
