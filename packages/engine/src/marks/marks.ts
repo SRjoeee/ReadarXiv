@@ -3031,13 +3031,12 @@ const LAYOUT = [
   BACKREF_TEX,
   UNMARK_TEX,
   NAMES_TEX,
-  POINTS_TEX,
-  '\\makeatother',
 ].join('')
-export const LAYOUT_TEX = `\\makeatletter${OWN_TEX}${own(LAYOUT)}`
+const layoutTex = (points: string) => `\\makeatletter${OWN_TEX}${own(LAYOUT)}${points}\\makeatother`
+export const LAYOUT_TEX = layoutTex(POINTS_TEX)
 /** LAYOUT_TEX with the reduced points (POINTS_TEX_REDUCED in POINTS_TEX's one place): a reduced marked compile's, on the one
  *  line LAYOUT_TEX is, so that no line of the paper moves */
-export const LAYOUT_TEX_REDUCED = LAYOUT_TEX.split(POINTS_TEX).join(POINTS_TEX_REDUCED)
+export const LAYOUT_TEX_REDUCED = layoutTex(POINTS_TEX_REDUCED)
 
 /**
  * The separations the prepare's marked compile states (PDF-READER §18.76: a heading's skips, each gap's glue, a run-in title's
