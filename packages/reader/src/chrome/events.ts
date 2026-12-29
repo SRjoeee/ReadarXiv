@@ -6,7 +6,7 @@ import { kindOfWhy } from '@readarxiv/format'
 import type { ProviderErrorKind } from '@readarxiv/ui'
 import { GLANCE } from '../glance/built.ts'
 import type { ReaderState } from '../reader.ts'
-import type { LayerWhy, RowsStop, RowsWhy } from '../session/machine.ts'
+import { GOES_ON, type LayerWhy, type RowsStop, type RowsWhy } from '../session/machine.ts'
 import type { SessionEvent, Unavailable, Waiting } from './model.ts'
 import { prepareShare } from './progress.ts'
 
@@ -43,14 +43,15 @@ export function kindOf(why: RowsWhy | RowsStop): ProviderErrorKind {
  * (`view.reads`), and what our server's work for it is at. Null: every page in view is as it stays, or, where the original alone is
  * shown, nothing more is under way. `first`: nothing to read yet of what is asked for; `rest`: some, and more comes. What the session
  * goes on from by itself (our server busy, the rate of asks) is the wait still, at no step of the work; the network lost and a failure
- * are told with their cause
+ * are told with their cause, and so is what is asked again only at a time our server names (the limit's: it may be a day away)
  */
 export function waitOf({ original, layer: l, rows: r, view: v, network }: ReaderState): Waiting | null {
   if (v.reads === 'all') return null
   if (original.s === 'failed') return { stage: 'failed', why: 'original' }
   const stop = l.s === 'refused' ? l : l.s === 'ready' ? l.stopped : undefined
   if (network || stop?.why === 'network') return { stage: 'offline' }
-  if (stop && !stop.self) return { stage: 'failed', why: LAYER_WHY[stop.why] ?? 'unreachable' }
+  if (stop && !(stop.self && GOES_ON.has(stop.why)))
+    return { stage: 'failed', why: LAYER_WHY[stop.why] ?? 'unreachable' }
   if (r.s === 'failed') return { stage: 'failed', why: r.why.kind === 'target' ? 'target' : kindOf(r.why) }
   // (a run ended: nothing more of it comes, what failed of it neither)
   const count = r.s === 'none' ? { got: 0, total: 0 } : { got: r.s === 'complete' ? r.total : r.got, total: r.total }

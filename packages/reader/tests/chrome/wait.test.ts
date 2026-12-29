@@ -213,6 +213,24 @@ describe('what goes no further says why', () => {
     expect(createController({ ...paper, paper: '2600.00001' }).getState().wait?.stage).toBe('first')
   })
 
+  it('what is asked again by itself only at a time our server names, the limit’s or a failed prepare’s, says why until then', () => {
+    const v = visit()
+    for (const reads of ['none', 'some'] as const) {
+      expect(v.is({ ...refused('limit', true), reads })).toBe('failed refused')
+      expect(v.is({ ...refused('unreachable', true), reads })).toBe('failed unreachable')
+    }
+    const stopped = {
+      s: 'ready',
+      laid: 1,
+      total: 9,
+      asOriginal: 0,
+      stopped: { why: 'limit', retryAt: 9, self: true },
+    } as const
+    expect(v.is({ layer: stopped, reads: 'some' })).toBe('failed refused')
+    // (the visitor's rate is waited out, as our server busy is)
+    expect(v.is(refused('rate', true))).toBe('first')
+  })
+
   it('our server busy is a wait, not an end, and its number stands', () => {
     const v = visit()
     v.is({ stage: 'compiling' }, 3)

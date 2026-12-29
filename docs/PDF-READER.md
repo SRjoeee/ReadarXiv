@@ -849,7 +849,8 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       prepared is prepared for all of them, so there the next goes on from the one before it. Only the time it is waited for
       counts, the network lost meanwhile or not: our server stops for none of it.
     - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
-      on, its number no less than it was; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
+      on, its number no less than it was; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's;
+      one it asks again of only at a time our server names, the limit's or a failed prepare's, is no wait until then, §8.1).
       The failure is asked for only where the reader has had a page of the quick translation before them (never by a prepare of this
       visit alone), and the switch's displays are not greyed there; it is a word about the paper and no wait, so it is said once a
       visit and leaves by itself after 6 s of being read (the keyboard's focus holds it, as the narrow window's words, S-R-14), and
