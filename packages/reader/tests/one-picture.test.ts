@@ -58,6 +58,7 @@ const original = {
   getOptionalContentConfig: async () => ({ isVisible: () => true }),
   getPage: async (pageNumber: number) => ({
     pageNumber,
+    userUnit: 1,
     getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
     cleanup: () => false,
     getTextContent: async () => ({ items: [], styles: {}, lang: null }),

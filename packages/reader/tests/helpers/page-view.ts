@@ -6,27 +6,39 @@ export const INITIAL = 0,
   RUNNING = 1,
   FINISHED = 3
 
-export interface Viewport {
+/** a level page's viewport as PDF.js's own is built (`PageViewport`: what is seen of a page is one more of its class), each unit of the
+ *  page `userUnit` points: in its size and its places, never in its `scale` */
+export class Viewport {
+  viewBox: number[]
+  userUnit: number
   scale: number
+  rotation = 0
   width: number
   height: number
-  rotation: number
-  rawDims: { pageWidth: number; pageHeight: number }
-  /** the page's box and its points in the viewport's pixels: what a cover drawn for real reads (the glance's) */
-  viewBox: number[]
-  convertToViewportPoint(x: number, y: number): number[]
-  clone(o: { scale: number }): Viewport
+  transform: number[]
+  constructor({ viewBox, userUnit = 1, scale }: { viewBox: number[]; userUnit?: number; scale: number }) {
+    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = viewBox
+    const k = scale * userUnit
+    this.viewBox = viewBox
+    this.userUnit = userUnit
+    this.scale = scale
+    this.width = (x1 - x0) * k
+    this.height = (y1 - y0) * k
+    this.transform = [k, 0, 0, -k, -x0 * k, y1 * k]
+  }
+  get rawDims() {
+    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = this.viewBox
+    return { pageWidth: x1 - x0, pageHeight: y1 - y0 }
+  }
+  convertToViewportPoint(x: number, y: number): number[] {
+    const [a = 0, , , d = 0, e = 0, f = 0] = this.transform
+    return [a * x + e, d * y + f]
+  }
+  clone({ scale }: { scale: number }): Viewport {
+    return new Viewport({ ...this, scale })
+  }
 }
-export const viewportAt = (scale: number): Viewport => ({
-  scale,
-  width: 612 * scale,
-  height: 792 * scale,
-  rotation: 0,
-  rawDims: { pageWidth: 612, pageHeight: 792 },
-  viewBox: [0, 0, 612, 792],
-  convertToViewportPoint: (x, y) => [x * scale, (792 - y) * scale],
-  clone: (o) => viewportAt(o.scale),
-})
+export const viewportAt = (scale: number, userUnit = 1) => new Viewport({ viewBox: [0, 0, 612, 792], userUnit, scale })
 
 /** a page view as PDF.js 6.3.289's PDFPageView behaves to the stack: draw, update, reset; `painted` the scale its canvas was
  *  drawn whole at (null: no canvas, as after a drawing given up) */

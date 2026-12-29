@@ -92,6 +92,7 @@ const face = (d: Dice, at: number) => {
 
 /** a sheet no line of the page runs off (PDF.js paints no picture off it) */
 const SHEET = [-4000, -2000, 4000, 2000]
+const HIGH = 4000
 
 /** what a reader has of a step that shows text: null for one that is not upright in a colour of the page's; else whether it is slanted,
  *  and what the page puts between two letters */
@@ -211,10 +212,11 @@ function page(d: Dice) {
 }
 
 const SCALE = 0.1
-/** the range of the corners of a box as `m` sets it on the canvas, in the page's units again */
+/** the range of the corners of a box as `m` sets it on the canvas, in points of the page as it is seen: from its lower left corner,
+ *  wherever the file's box begins */
 const range = (m: DOMMatrix, [x0, y0, x1, y1]: Box): Box => {
   const at = [x0, x1].flatMap((x) => [y0, y1].map((y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] as const))
-  const [xs, ys] = [at.map(([x]) => x / SCALE - 4000), at.map(([, y]) => 2000 - y / SCALE)]
+  const [xs, ys] = [at.map(([x]) => x / SCALE), at.map(([, y]) => HIGH - y / SCALE)]
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
 }
 type Ink = { box: Box; m: DOMMatrix }

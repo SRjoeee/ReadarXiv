@@ -4,7 +4,7 @@
 // are held). Pure: the reader gives it the units, the rows held and the reading place.
 import { type Row, toggleKind, type Unit } from '@readarxiv/format'
 import { kindShown } from '../compose/classes.ts'
-import { committed, type Page } from '../compose/page.ts'
+import { committed, hides, type Page } from '../compose/page.ts'
 import type { Prefs } from '../prefs.ts'
 import { plainOf } from './contents.ts'
 import type { ReaderState } from '../reader.ts'
@@ -91,8 +91,14 @@ export function stopOf(units: readonly { id: string }[], held: ReadonlyMap<strin
 /** whether a page asked near the view is shown as arXiv's by the rule, settled and never laid (PDF-READER §11.8, the `layer`
  *  events' `original`): no part lays a line on it (the head names none), or it was laid with nothing of its own */
 export function shownAsOriginal(part: string | null | undefined, page: Page | null): boolean {
-  if (part === null) return true
-  return !!page && committed(page) && !page.members.some((m) => m.state === 'laid')
+  return part === null || (!!page && committed(page) && !hides(page))
+}
+/** the one word of whether a page has no final version: it is shown as arXiv's by that rule, and not because all of it is to stay so
+ *  by the reader's choice (`left`), beside what the paper keeps (`kept`), which is its final version. Its glance stands for it, as in
+ *  a paper with no layer */
+export function bare(part: string | null | undefined, page: Page | null): boolean {
+  const of = ((part && page?.members) || []).map((m) => m.state)
+  return shownAsOriginal(part, page) && !(of.includes('left') && of.every((s) => s === 'left' || s === 'kept'))
 }
 /** a member's state that is no translation held drawn as the original: laid; the reader's toggle (`left`); the paper's own keep
  *  (`kept`); a page still waiting; `none`, no row, or a member another page lays (a paragraph's lines past its page's end) */

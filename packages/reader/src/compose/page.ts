@@ -142,6 +142,8 @@ export type Lay = (part: Part, rows: Rows) => Page
 
 /** whether a page commits: nothing it waits for */
 export const committed = (p: Page): boolean => p.wait.rows.length === 0 && p.wait.faces.length === 0
+/** whether a page has a translation of its own to put in place of the original's words */
+export const hides = (p: Page): boolean => p.members.some((m) => m.state === 'laid' && m.off)
 
 /**
  * A page's faces asked ahead of its lay by the composer (reader.ts warmFirst): `lay` tried over its part and `rows`, the faces

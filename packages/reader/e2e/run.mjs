@@ -19849,6 +19849,146 @@ for (const [where, before] of [
     },
   )
 
+/** a paper's document whose layer has nothing to put on page `n`: its head names no part for it, or (`empty`) one that places nothing */
+const holedDoc = (seg, n, empty) => {
+  const d = docs[seg]
+  const put = (kind, o) => {
+    const { bytes, digest } = write(kind, o)
+    twinObjects.set(`/api/v2/o/p/${seg}/fx/${digest}`, Buffer.from(bytes))
+    return { path: `p/${seg}/fx/${digest}`, sha256: digest, bytes: bytes.length }
+  }
+  const at = (digest, kind) => JSON.parse(readFileSync(join(bundleOf[seg], `${digest}.${kind}`), 'utf8'))
+  const head = at(d.layer.catalog.sha256, 'head')
+  const part = empty ? put('part', { ...at(head.parts[n - 1], 'part'), flows: [] }).sha256 : null
+  const catalog = put('head', { ...head, parts: head.parts.map((x, i) => (i === n - 1 ? part : x)) })
+  return { ...d, layer: { ...d.layer, catalog } }
+}
+for (const [what, hole, empty] of [
+  ['1, where its reader opens it, has no part', 1, false],
+  ['2, which its reader turns to, has a part that places nothing', 2, true],
+])
+  await check(
+    `glance: a paper made before the visit, whose page ${what}: that page alone is read in its glance, asked once, begun as it comes into view and not before, no word of a wait; the other is final, asked nothing; and once the layer is made again with something for that page, its final page takes the glance's place (s7-long, our own stand-in faces, the host's translations its own)`,
+    async () => {
+      const seg = indexOf['s7-long'].seg
+      const was = docs[seg]
+      docs[seg] = holedDoc(seg, hole, empty)
+      const again = { kind: 'recatalog' }
+      modes[seg] = again
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 600 }, path: 'chrome.html' })
+        const { seen, shows, turnTo } = glanceHands(page)
+        const begun = () => page.evaluate(() => window.__c.reader.probe()['at.glance.begun'] !== undefined)
+        await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+        await page.evaluate(glanceWatch)
+        const early = []
+        for (const n of [1, 2]) {
+          if (n > 1) await turnTo(n)
+          await shows(n, n === hole ? 'G' : 'F')
+          await page.waitForTimeout(800)
+          early.push(await begun())
+        }
+        const said = await page.evaluate(() => document.querySelector('.capsule:not([data-out])')?.textContent ?? null)
+        await turnTo(hole)
+        again.switched = true
+        await shows(hole, 'F')
+        const { went, asks } = await seen()
+        await context.close()
+        assert(early.join() === [hole === 1, true].join(), `begun by the page: ${early}`)
+        assert(asks.join() === `${hole}` && said === null, `asked ${asks}, told ${said}`)
+        assert(/^O?GF$/.test(went[hole].join('')), `a step back: ${JSON.stringify(went)}`)
+        const other = errors.filter((e) => !/status of 404/.test(e))
+        assert(!other.length, other.join('; '))
+        return { asks, went }
+      } finally {
+        docs[seg] = was
+        delete modes[seg]
+        standIn = null
+      }
+    },
+  )
+
+for (const [what, told] of [
+  ['refused', () => ({ ok: false, why: { kind: 'refused' } })],
+  [
+    'too long for its place',
+    (row) => ({ ...row, content: [{ t: 'text', s: 'Un mot de plus encore ici et pour finir. '.repeat(35) }] }),
+  ],
+])
+  await check(
+    `glance: another language chosen in which every row of the page read is ${what}: the page keeps the final version it has, and within 2 s nothing says that one is on its way, nor as its reader looks at the original and returns, or turns to the next page and back; nothing is asked (s7-long, our own stand-in faces)`,
+    async () => {
+      const { seg } = indexOf['s7-long']
+      const d = docs[seg]
+      const { targets } = d
+      const part = JSON.parse(readFileSync(join(bundleOf[seg], `${partsOfHead[seg][0]}.part`), 'utf8'))
+      const ids = new Set(part.flows.flat().map((m) => m.text))
+      const all = JSON.parse(rowsObjects.get(`/api/v2/o/${targets.de.rows[0].path}`))
+      const rows = all.rows.map((r) => (ids.has(r.id) ? { id: r.id, ...told(r) } : r))
+      const bytes = Buffer.from(JSON.stringify({ ...all, rows }))
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      const path = `r/${seg}/fr/fx/${sha256}`
+      rowsObjects.set(`/api/v2/o/${path}`, bytes)
+      docs[seg] = {
+        ...d,
+        targets: { ...targets, fr: { ...targets.de, rows: [{ path, sha256, bytes: bytes.length }] } },
+      }
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 600 }, path: 'chrome.html' })
+        const { seen, shows, turnTo } = glanceHands(page)
+        await page.evaluate(() =>
+          window.__c.open('s7-long', { site: true, narrow: 'shown', target: 'de', glance: true, typeset: true }),
+        )
+        await page.evaluate(glanceWatch)
+        await shows(1, 'F')
+        await page.evaluate(() => window.__c.reader.do({ do: 'set', prefs: { target: 'fr' } }))
+        await page.waitForTimeout(2000)
+        // (from here on, each word said in any frame)
+        await page.evaluate(() => {
+          window.__said = []
+          const tick = () => {
+            const said = document.querySelector('.capsule:not([data-out])')?.textContent
+            if (said && window.__said.at(-1) !== said) window.__said.push(said)
+            requestAnimationFrame(tick)
+          }
+          tick()
+        })
+        await page.waitForTimeout(300)
+        for (const display of ['original', 'bilingual']) {
+          await page.evaluate((k) => window.__c.controller.setDisplay(k), display)
+          await page.waitForTimeout(600)
+        }
+        for (const n of [2, 1]) {
+          await turnTo(n)
+          await page.waitForTimeout(600)
+        }
+        const { said, state } = await page.evaluate(() => {
+          const { rows, comes, view } = window.__c.reader.state()
+          return {
+            said: window.__said,
+            state: { target: rows.target, rows: rows.s, original: rows.original, comes, pages: view.pages },
+          }
+        })
+        const { went, asks } = await seen()
+        await context.close()
+        assert(state.target === 'fr' && state.rows === 'complete', `not French's rows: ${JSON.stringify(state)}`)
+        assert(!said.length, `told of one to come: ${JSON.stringify({ said, state })}`)
+        assert(
+          went[1].at(-1) === 'F' && !went[1].includes('G') && !asks.length,
+          `page 1: ${JSON.stringify({ went, asks })}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return { state, went }
+      } finally {
+        docs[seg] = d
+        rowsObjects.delete(`/api/v2/o/${path}`)
+        standIn = null
+      }
+    },
+  )
+
 await check(
   "glance: a paper with no final version to come, our server past the visitor's limit or unable to make it: each page is read in its glance, asked once, on a desktop window beside arXiv's page and on an upright phone's with no press; nothing is greyed for it, and nothing said, with a page's top edge at the window's foot too (s7-long, our own stand-in faces, the host's translations its own)",
   async () => {
@@ -19925,9 +20065,32 @@ await check(
   },
 )
 
+/** how a file sets a letter page that its reader sees the same however it does: `turn`ed, its box from (x, y) on. What is on it is turned
+ *  back by the page's one matrix (`start`), or, `each`, by every line's and every rule's own: its `text`, its `rect` and its `box` say
+ *  where each is */
+const setting = (turn = 0, [x, y] = [0, 0], each = false) => {
+  const back = { 0: [1, 0, 0, 1, x, y], 90: [0, 1, -1, 0, x + 792, y], 270: [0, -1, 1, 0, x, y + 612] }[turn]
+  const [w, h] = turn ? [792, 612] : [612, 792]
+  const at = (u, v) => [0, 1].map((i) => u * back[i] + v * back[2 + i] + back[4 + i])
+  const box = (u0, v0, u1, v1) => {
+    const [a, b] = [at(u0, v0), at(u1, v1)]
+    return [Math.min, Math.max].flatMap((f) => [0, 1].map((i) => f(a[i], b[i])))
+  }
+  return {
+    page: `/MediaBox [${x} ${y} ${x + w} ${y + h}] /Rotate ${turn}`,
+    start: each ? '' : `${back.join(' ')} cm`,
+    text: (u, v) => (each ? `${[...back.slice(0, 4), ...at(u, v)].join(' ')} Tm` : `${u} ${v} Td`),
+    rect: (u, v, w, h) => {
+      const [x0, y0, x1, y1] = each ? box(u, v, u + w, v + h) : [u, v, u + w, v + h]
+      return `${x0} ${y0} ${x1 - x0} ${y1 - y0} re f`
+    },
+    box: (...of) => box(...of).join(' '),
+  }
+}
+
 /** a letter page of text on colours that end inside it: five lines in white, dark blue under their left half and dark red under
- *  the right, and five in black on two light colours; each half ends at 300 points across */
-const twoGrounds = () => {
+ *  the right, and five in black on two light colours; each half ends at 300 points across. `way`: how the file sets it */
+const twoGrounds = (way) => {
   const words = 'plain words of a page set to be read on the colours that it stands over'
   const lines = (ink, y) =>
     `${ink} rg BT /F 11 Tf 13 TL 90 ${y} Td ${Array.from({ length: 5 }, () => `(${words}) Tj T* `).join('')}ET`
@@ -19935,10 +20098,11 @@ const twoGrounds = () => {
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+    `<< /Type /Page /Parent 2 0 R ${way.page} /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>`,
     {
       dict: '',
       data: [
+        way.start,
         halves('0 .1 .4', '.4 0 .1', 600),
         lines('1 1 1', 668),
         halves('.7 .9 1', '1 .9 .6', 400),
@@ -19948,102 +20112,108 @@ const twoGrounds = () => {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ])
 }
-await check(
-  "glance: its picture is arXiv's page's, on a page of our own: a text in white and one in black, each over two colours that end inside it. Said back in its own words, each stands in its own ink, on colours that end where the page's do, to the pixel",
-  async () => {
-    const { seg } = indexOf['s7-long']
-    const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
-    modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
-    standIn = { plan: () => 'file', log: [] }
-    // (what the paper's address gives meanwhile)
-    const file = join(mkdtempSync(join(tmpdir(), 'axt-grounds-')), 'page.pdf')
-    writeFileSync(file, twoGrounds())
-    objects.set(at, file)
-    try {
-      const { page, context, errors } = await newPage({
-        viewport: { width: 1500, height: 1000 },
-        dpr: 2,
-        path: 'chrome.html',
-      })
-      await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
-      await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 10)
-      await page.waitForTimeout(1000)
-      const seen = {}
-      for (const [side, slot] of [
-        ['left', '#left [data-page-number="1"]'],
-        ['right', '#right .axt-slot[data-page-number="1"]'],
-      ]) {
-        const buf = await page.locator(slot).screenshot({
-          animations: 'disabled',
-          ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `glance-grounds-${side}.png`) } : {}),
+for (const [set, way] of [
+  ['', setting()],
+  [' turned in its file, its box elsewhere on its sheet', setting(90, [30, 20])],
+])
+  await check(
+    `glance: its picture is arXiv's page's, on a page of our own${set}: a text in white and one in black, each over two colours that end inside it. Said back in its own words, each stands in its own ink, on colours that end where the page's do, to the pixel`,
+    async () => {
+      const { seg } = indexOf['s7-long']
+      const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
+      modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
+      standIn = { plan: () => 'file', log: [] }
+      // (what the paper's address gives meanwhile)
+      const file = join(mkdtempSync(join(tmpdir(), 'axt-grounds-')), 'page.pdf')
+      writeFileSync(file, twoGrounds(way))
+      objects.set(at, file)
+      try {
+        const { page, context, errors } = await newPage({
+          viewport: { width: 1500, height: 1000 },
+          dpr: 2,
+          path: 'chrome.html',
         })
-        seen[side] = await page.evaluate(async (b64) => {
-          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-          const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-          const c = new OffscreenCanvas(bmp.width, bmp.height)
-          const cx = c.getContext('2d')
-          cx.drawImage(bmp, 0, 0)
-          const k = bmp.width / 612
-          const luma = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-          return [600, 400].map((y) => {
-            const [x0, w] = [Math.round(80 * k), Math.round(440 * k)]
-            const { data } = cx.getImageData(x0, Math.round((792 - y - 85) * k), w, Math.round(80 * k))
-            // (each row's place of the change from the one colour to the other, where no letter stands on it; the median)
-            const [a, b] = [0, w - 1].map((x) => [...data.slice(4 * x, 4 * x + 3)])
-            const near = (i, to) => to.every((v, j) => Math.abs(v - data[i + j]) < 12)
-            const ends = []
-            let ink = 0
-            const dark = luma(a, 0) < 128
-            for (let row = 0; row < data.length; row += 4 * w) {
-              let x = 0
-              while (x < w && !near(row + 4 * x, b)) x++
-              if (x > 2 && x < w && near(row + 4 * (x - 3), a)) ends.push((x0 + x) / k)
-              // (what is lighter than the darker ground's middle grey, or darker than the lighter's: the letters)
-              for (let i = row; i < row + 4 * w; i += 4) if (dark ? luma(data, i) > 128 : luma(data, i) < 128) ink++
-            }
-            ends.sort((p, q) => p - q)
-            return { rows: ends.length, end: ends[ends.length >> 1], ink: ink / k / k, a, b }
+        await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+        await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 10)
+        await page.waitForTimeout(1000)
+        const seen = {}
+        for (const [side, slot] of [
+          ['left', '#left [data-page-number="1"]'],
+          ['right', '#right .axt-slot[data-page-number="1"]'],
+        ]) {
+          const buf = await page.locator(slot).screenshot({
+            animations: 'disabled',
+            ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `glance-grounds-${side}.png`) } : {}),
           })
-        }, buf.toString('base64'))
+          seen[side] = await page.evaluate(async (b64) => {
+            const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+            const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+            const c = new OffscreenCanvas(bmp.width, bmp.height)
+            const cx = c.getContext('2d')
+            cx.drawImage(bmp, 0, 0)
+            const k = bmp.width / 612
+            const luma = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+            return [600, 400].map((y) => {
+              const [x0, w] = [Math.round(80 * k), Math.round(440 * k)]
+              const { data } = cx.getImageData(x0, Math.round((792 - y - 85) * k), w, Math.round(80 * k))
+              // (each row's place of the change from the one colour to the other, where no letter stands on it; the median)
+              const [a, b] = [0, w - 1].map((x) => [...data.slice(4 * x, 4 * x + 3)])
+              const near = (i, to) => to.every((v, j) => Math.abs(v - data[i + j]) < 12)
+              const ends = []
+              let ink = 0
+              const dark = luma(a, 0) < 128
+              for (let row = 0; row < data.length; row += 4 * w) {
+                let x = 0
+                while (x < w && !near(row + 4 * x, b)) x++
+                if (x > 2 && x < w && near(row + 4 * (x - 3), a)) ends.push((x0 + x) / k)
+                // (what is lighter than the darker ground's middle grey, or darker than the lighter's: the letters)
+                for (let i = row; i < row + 4 * w; i += 4) if (dark ? luma(data, i) > 128 : luma(data, i) < 128) ink++
+              }
+              ends.sort((p, q) => p - q)
+              return { rows: ends.length, end: ends[ends.length >> 1], ink: ink / k / k, a, b }
+            })
+          }, buf.toString('base64'))
+        }
+        await context.close()
+        const detail = JSON.stringify(seen)
+        if (process.env.AXT_SHOTS) console.log(detail)
+        for (const i of [0, 1]) {
+          const [l, r] = [seen.left[i], seen.right[i]]
+          assert(JSON.stringify([l.a, l.b]) === JSON.stringify([r.a, r.b]), `other colours: ${detail}`)
+          assert(r.rows > 20 && Math.abs(r.end - l.end) < 0.5, `its colours end elsewhere: ${detail}`)
+          assert(r.ink > 0.5 * l.ink && r.ink < 2 * l.ink, `its letters in another ink: ${detail}`)
+        }
+        assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
+        return seen
+      } finally {
+        delete modes[seg]
+        standIn = null
+        objects.set(at, own)
+        rmSync(dirname(file), { recursive: true })
       }
-      await context.close()
-      const detail = JSON.stringify(seen)
-      if (process.env.AXT_SHOTS) console.log(detail)
-      for (const i of [0, 1]) {
-        const [l, r] = [seen.left[i], seen.right[i]]
-        assert(JSON.stringify([l.a, l.b]) === JSON.stringify([r.a, r.b]), `other colours: ${detail}`)
-        assert(r.rows > 20 && Math.abs(r.end - l.end) < 0.5, `its colours end elsewhere: ${detail}`)
-        assert(r.ink > 0.5 * l.ink && r.ink < 2 * l.ink, `its letters in another ink: ${detail}`)
-      }
-      assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
-      return seen
-    } finally {
-      delete modes[seg]
-      standIn = null
-      objects.set(at, own)
-      rmSync(dirname(file), { recursive: true })
-    }
-  },
-)
+    },
+  )
 
 /** a letter page of what a glance has read wrong: two rows' names drawn before their numbers, a rule between them; a row's name
  *  beside an upright line, the place past it empty; a paragraph whose last line has the next one's first beside it; a formula that
- *  ends with a sign before two words, and one whose bracket is shut in no block of the page; and a link in a green box */
-const tight = () => {
-  const text = (x, y, s, face = 'F') => `BT /${face} 10 Tf ${x} ${y} Td (${s.replace(/[()]/g, '\\$&')}) Tj ET`
-  const rule = (y) => `72 ${y} 300 .5 re f`
+ *  ends with a sign before two words, and one whose bracket is shut in no block of the page; and a link in a green box. `way`: how the
+ *  file sets it */
+const tight = (way) => {
+  const text = (x, y, s, face = 'F') => `BT /${face} 10 Tf ${way.text(x, y)} (${s.replace(/[()]/g, '\\$&')}) Tj ET`
+  const rule = (y) => way.rect(72, y, 300, 0.5)
   const words = 'These are the words of a page as long as it is wide'
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Annots [7 0 R] /Resources << /Font << /F 5 0 R /M 6 0 R >> >> >>',
+    `<< /Type /Page /Parent 2 0 R ${way.page} /Contents 4 0 R /Annots [7 0 R] /Resources << /Font << /F 5 0 R /M 6 0 R >> >> >>`,
     {
       dict: '',
       data: [
+        way.start,
         ...[718, 704, 690, 660, 640, 620].map(rule),
         ...[text(80, 708, 'Profit'), text(80, 694, 'Losses'), text(200, 708, '100'), text(200, 694, '800')],
         ...[text(80, 646, 'Stat'), text(140, 646, 'Group'), text(300, 646, 'Count')],
-        ...[text(80, 626, 'Std'), text(300, 626, '100'), '110 620 .5 40.5 re f'],
+        ...[text(80, 626, 'Std'), text(300, 626, '100'), way.rect(110, 620, 0.5, 40.5)],
         ...[572, 560, 548].map((y) => text(72, y, words)),
         ...[text(72, 536, 'and the end of it.'), text(220, 536, 'The next is here')],
         ...[text(72, 524, 'with all that it says to us.')],
@@ -20057,94 +20227,171 @@ const tight = () => {
     },
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /CMMI10 >>',
-    '<< /Type /Annot /Subtype /Link /Rect [90 570 140 582] /Border [0 0 1] /C [0 1 0] /A << /S /URI /URI (https://arxiv.org/abs/2600.00003) >> >>',
+    `<< /Type /Annot /Subtype /Link /Rect [${way.box(90, 570, 140, 582)}] /Border [0 0 1] /C [0 1 0] /A << /S /URI /URI (https://arxiv.org/abs/2600.00003) >> >>`,
   ])
 }
-await check(
-  "glance: a page of tight places, our own: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, a formula takes no word past its sign and is never cut in half, and the box arXiv's page draws round a link is not drawn over the translation, the link itself still there",
-  async () => {
-    const { seg } = indexOf['s7-long']
-    const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
-    modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
-    standIn = { plan: () => 'file', log: [] }
-    const file = join(mkdtempSync(join(tmpdir(), 'axt-tight-')), 'page.pdf')
-    writeFileSync(file, tight())
-    objects.set(at, file)
-    try {
-      const { page, context, errors } = await newPage({ viewport: { width: 1500, height: 1000 }, path: 'chrome.html' })
+for (const [set, way] of [
+  ['', setting()],
+  [' turned a quarter in its file, all of it back by one matrix', setting(90, [-34, 41])],
+  [' turned a quarter in its file, each line and rule of it set turned', setting(90, [-34, 41], true)],
+  [' turned three quarters in its file, each line and rule of it set turned', setting(270, [-34, 41], true)],
+])
+  await check(
+    `glance: a page of tight places, our own${set}: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, a formula takes no word past its sign, is never cut in half and goes where its words go, in the page's own ink at the page's size and at four times it, and the box arXiv's page draws round a link is not drawn over the translation; the link is pressed and the page's words are selected through it`,
+    async () => {
+      const { seg } = indexOf['s7-long']
+      const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
+      modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
+      standIn = { plan: () => 'file', log: [] }
+      const file = join(mkdtempSync(join(tmpdir(), 'axt-tight-')), 'page.pdf')
+      writeFileSync(file, tight(way))
+      objects.set(at, file)
       const line = 'These are the words of a page as long as it is wide'
       const long = `${line} ${line} ${line} and the end of it.`
-      const glance = { 'Profit Losses': 'Gain', Std: 'Standard deviation', [long]: `${long} And more of it all.` }
-      await page.evaluate((glance) => window.__c.open('s7-long', { site: true, narrow: 'shown', glance }), glance)
-      await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 5)
-      if (process.env.AXT_SHOTS)
-        await page
-          .locator('#right .axt-slot')
-          .first()
-          .screenshot({ path: join(HERE, '.shots', 'glance-tight.png') })
-      /** the texts of the glance, each with its place on the page, in points from its foot */
-      const seen = await page.evaluate(() => {
-        const slot = document.querySelector('#right .axt-slot[data-page-number="1"]').getBoundingClientRect()
-        const k = slot.width / 612
-        return [...document.querySelectorAll('#right [data-axt-glance] svg text')].map((t) => {
-          const r = t.getBoundingClientRect()
-          return {
-            s: t.textContent.trim(),
-            x0: (r.left - slot.left) / k,
-            x1: (r.right - slot.left) / k,
-            y: 792 - (r.bottom - slot.top) / k,
-          }
-        })
-      })
-      await context.close()
-      // (the original's box round its link, and the same page's with the translation alone, where it is drawn with links of its own)
-      const boxOf = async (display, side) => {
-        const { page, context } = await newPage({ viewport: { width: 1500, height: 1000 }, path: 'chrome.html' })
-        await page.evaluate((o) => window.__c.open('s7-long', { site: true, narrow: 'shown', ...o }), {
+      const glance = {
+        'Profit Losses': 'Gain',
+        Std: 'Standard deviation',
+        [long]: `${long} And more of it all.`,
+        'We take the value': 'We value',
+      }
+      const opened = async (display) => {
+        const got = await newPage({ viewport: { width: 1500, height: 1000 }, dpr: 2, path: 'chrome.html' })
+        await got.page.evaluate((o) => window.__c.open('s7-long', { site: true, narrow: 'shown', ...o }), {
           display,
           glance,
         })
-        await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 5)
-        await waitFor(page, (side) => !!document.querySelector(`#${side} .linkAnnotation a[href]`), side)
-        const box = await page.evaluate(
-          (side) => getComputedStyle(document.querySelector(`#${side} .linkAnnotation`)).borderTopColor,
-          side,
-        )
-        await context.close()
-        return box
+        await waitFor(got.page, () => !!document.querySelector('#right [data-axt-glance] svg text'))
+        await got.page.waitForTimeout(500)
+        return got
       }
-      const boxes = await Promise.all([boxOf('bilingual', 'left'), boxOf('translation', 'right')])
-      const detail = JSON.stringify(seen)
-      const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
-      const said = (y) =>
-        on(y)
-          .map((t) => t.s)
-          .join(' ')
-      assert(said(708) === 'Profit' && said(694) === 'Losses', `a row without its name: ${detail}`)
-      assert(
-        on(626).every((t) => t.x1 < 110),
-        `a word over the table's line: ${detail}`,
-      )
-      const row = [...on(536), ...(seen.some((t) => /The next/.test(t.s)) ? [] : [{ x0: 220, x1: 294 }])].sort(
-        (a, b) => a.x0 - b.x0,
-      )
-      assert(
-        row.every((t, i) => !i || t.x0 > row[i - 1].x1 - 7.5),
-        `two texts in one place: ${detail}`,
-      )
-      assert(/one half of what/.test(said(480)), `a word cut from its sentence: ${detail}`)
-      assert(!said(440), `half a formula translated: ${detail}`)
-      assert(boxes.join() === 'rgb(0, 255, 0),rgba(0, 0, 0, 0)', `a link's box: ${boxes.join()}`)
-      assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
-      return seen.length
-    } finally {
-      delete modes[seg]
-      standIn = null
-      objects.set(at, own)
-      rmSync(dirname(file), { recursive: true })
-    }
-  },
-)
+      /** the texts of the glance, each with its place on the page, in points from its foot, and in the window; or, `of`, its runs */
+      const texts = (page, of = 'text') =>
+        page.evaluate((of) => {
+          const slot = document.querySelector('#right .axt-slot[data-page-number="1"]').getBoundingClientRect()
+          const k = slot.width / 612
+          return [...document.querySelectorAll(`#right [data-axt-glance] svg ${of}`)].map((t) => {
+            const r = t.getBoundingClientRect()
+            return {
+              s: t.textContent.trim(),
+              x0: (r.left - slot.left) / k,
+              x1: (r.right - slot.left) / k,
+              y: 792 - (r.bottom - slot.top) / k,
+              at: [r.left, r.top, r.right, r.bottom],
+            }
+          })
+        }, of)
+      /** the dark points of the picture between the words before the formula and those after it, a point of the page each */
+      const formula = async (page) => {
+        const all = await texts(page, 'tspan')
+        const [before, after] = ['value', 'one'].map((s) => all.find((t) => t.s === s))
+        assert(before && after, `the formula's line: ${JSON.stringify(all)}`)
+        const [x0, x1] = [before.at[2], after.at[0]]
+        const clip = { x: x0, y: before.at[1], width: x1 - x0, height: before.at[3] - before.at[1] }
+        const buf = await page.screenshot({ clip, animations: 'disabled' })
+        const dark = await page.evaluate(async (b64) => {
+          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+          const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+          const cx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')
+          cx.drawImage(bmp, 0, 0)
+          const { data } = cx.getImageData(0, 0, bmp.width, bmp.height)
+          return data.filter((v, i) => i % 4 === 0 && v < 128).length
+        }, buf.toString('base64'))
+        const k = (after.at[0] - before.at[2]) / (after.x0 - before.x1)
+        return { x: before.x1, dark: dark / (2 * k) ** 2 }
+      }
+      try {
+        const { page, context, errors } = await opened('bilingual')
+        if (process.env.AXT_SHOTS)
+          await page
+            .locator('#right .axt-slot')
+            .first()
+            .screenshot({ path: join(HERE, '.shots', 'glance-tight.png') })
+        const seen = await texts(page)
+        const boxOf = (page, side) =>
+          page.evaluate(
+            (side) => getComputedStyle(document.querySelector(`#${side} .linkAnnotation`)).borderTopColor,
+            side,
+          )
+        await waitFor(page, () => !!document.querySelector('#left .linkAnnotation a[href]'))
+        const boxes = [await boxOf(page, 'left')]
+        const formulas = [await formula(page)]
+        // (four times the size: the slot's canvas coarser than the screen there, what is in view cut anew)
+        await page.evaluate(() => window.__c.controller.zoomTo(4))
+        await page.waitForTimeout(500)
+        await page.evaluate(() => {
+          const [pane, slot] = ['#right', '#right .axt-slot'].map((q) =>
+            document.querySelector(q).getBoundingClientRect(),
+          )
+          const k = slot.width / 612
+          document
+            .querySelector('#right')
+            .scrollBy(slot.left + 160 * k - pane.left - 300, slot.top + 312 * k - pane.top - 400)
+        })
+        await waitFor(page, () => !!document.querySelector('#right [data-axt-glance] canvas.axt-crops-detail'))
+        await page.waitForTimeout(500)
+        formulas.push(await formula(page))
+        await context.close()
+        // (the translation alone, where the page is drawn with links of its own: pressed at its place, and a line of words drawn over)
+        const alone = await opened('translation')
+        await waitFor(alone.page, () => !!document.querySelector('#right .linkAnnotation a[href]'))
+        boxes.push(await boxOf(alone.page, 'right'))
+        const [link, from, to] = await alone.page.evaluate(() => {
+          const a = document.querySelector('#right .linkAnnotation a')
+          a.addEventListener('click', (e) => {
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            window.__pressed = (window.__pressed ?? 0) + 1
+          })
+          const b = a.getBoundingClientRect()
+          const slot = document.querySelector('#right .axt-slot').getBoundingClientRect()
+          const on = (x, y) => [slot.left + (x * slot.width) / 612, slot.top + ((792 - y) * slot.width) / 612]
+          return [[(b.left + b.right) / 2, (b.top + b.bottom) / 2], on(84, 551), on(194, 551)]
+        })
+        await alone.page.mouse.click(...link)
+        await alone.page.mouse.move(...from)
+        await alone.page.mouse.down()
+        await alone.page.mouse.move(...to, { steps: 6 })
+        await alone.page.mouse.up()
+        const hand = await alone.page.evaluate(() => [window.__pressed ?? 0, String(getSelection())])
+        await alone.context.close()
+        const detail = JSON.stringify(seen)
+        const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
+        const said = (y) =>
+          on(y)
+            .map((t) => t.s)
+            .join(' ')
+        assert(said(708) === 'Profit' && said(694) === 'Losses', `a row without its name: ${detail}`)
+        assert(
+          on(626).every((t) => t.x1 < 110),
+          `a word over the table's line: ${detail}`,
+        )
+        const row = [...on(536), ...(seen.some((t) => /The next/.test(t.s)) ? [] : [{ x0: 220, x1: 294 }])].sort(
+          (a, b) => a.x0 - b.x0,
+        )
+        assert(
+          row.every((t, i) => !i || t.x0 > row[i - 1].x1 - 7.5),
+          `two texts in one place: ${detail}`,
+        )
+        assert(/one half of what/.test(said(480)), `a word cut from its sentence: ${detail}`)
+        assert(!said(440), `half a formula translated: ${detail}`)
+        assert(boxes.join() === 'rgb(0, 255, 0),rgba(0, 0, 0, 0)', `a link's box: ${boxes.join()}`)
+        assert(hand[0] === 1 && /are the words of/.test(hand[1]), `under the hand: ${JSON.stringify(hand)}`)
+        const [plain, large] = formulas
+        assert(
+          plain.x < 130 && plain.dark > 5 && large.dark > 0.5 * plain.dark && large.dark < 2 * plain.dark,
+          `the formula's ink: ${JSON.stringify(formulas)}`,
+        )
+        const other = [...errors, ...alone.errors].filter((e) => !/status of 404/.test(e))
+        assert(!other.length, other.join('; '))
+        return { texts: seen.length, formulas }
+      } finally {
+        delete modes[seg]
+        standIn = null
+        objects.set(at, own)
+        rmSync(dirname(file), { recursive: true })
+      }
+    },
+  )
 
 if (process.env.AXT_PUNCT_OUT)
   (await import('node:fs')).writeFileSync(process.env.AXT_PUNCT_OUT, `${JSON.stringify(punctOut, null, 1)}\n`)

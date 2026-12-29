@@ -1760,7 +1760,8 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is a cover of the original in its slot (`stack.ts` `CoverContent`, named by the content of arXiv's page): it fades in
 once over arXiv's page, stands whatever draws that page under it, and gives way to the layer's page or to another glance of the page,
-in the one way a picture of a slot gives way (§11.8). The page under it keeps its links, which can be pressed through the cover; the
+in the one way a picture of a slot gives way (§11.8). It takes no press and no drag (its whole box stands over the page: `styles.ts`), so
+the page under it keeps its links, and its words, which are what is selected: arXiv's, not the translation's; the
 boxes PDF.js draws round them are not shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
 Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
@@ -1781,8 +1782,8 @@ reader today: no host is built with it on.
   - *What the session makes of a paper our server cannot make* follows the two together (`Init.quick`, §8.1): a build that says
     `false`, or a host that gives none, has such a paper refused as before.
 - **It begins once a visit**: there is no layer (whether one is being made, is waited for or is not to be had at all: our server's
-  document names none, or its look stopped before it gave one), or a page of the layer waits for rows still to be made; a
-  translation is to be shown in a document in the foreground; and the original's first page is drawn (nothing of the glance is
+  document names none, or its look stopped before it gave one), or a page in view has no final version in it (`bare`, below) or waits
+  for rows still to be made (`reader.ts` `lacks`, the same word that says of a page whether it is asked); a translation is to be shown in a document in the foreground; and the original's first page is drawn (nothing of the glance is
   asked before that page: the original comes first). *Whoever can see the original and has no final page of it has its quick
   translation* (the owner, 2026-12-29): a paper with no source, one refused by a limit, one our server cannot make. Until then it began
   only while a prepare ran. It is judged by what is so at each word of the session, never by the one
@@ -1798,16 +1799,33 @@ reader today: no host is built with it on.
   and what was to come of one are let go, and the answers alone kept, by their language. (Kept, the picture came back where the
   final page had only a figure's words and the reader put figures back to the original: a text gone from the screen, in the
   language before.) A page is asked only where its final page is not there and not on its
-  way: the layer the session holds has no part for it (its head's `parts`, read again as each head is), or the page is laid and
-  lacks rows of its own that are not in at that moment (`composer.ts` `waits`), every file of them read that our server's document
+  way: the layer the session holds has no final version of it (its head's `parts`, read again as each head is, or the page as it is
+  laid: `bare`, below), or the page is laid and lacks rows of its own that are not in at that moment (`composer.ts` `waits`), every file of them read that our server's document
   names at that moment (`reader.ts` `lags`: a row on its way to the
   reader is no row to be made; judged as an ask goes, by the document and the rows of then, never by those there were as the page
   was laid), or no layer is held and our server names none (its document, or a look stopped before one came). A page whose rows are in and that is still to be
-  drawn asks nothing, nor does one that keeps another language's final page. A layer named whose head is not read yet, or could
+  drawn asks nothing, nor does one that keeps another language's final page (known limits, below): its slot has none of the original's
+  pixels, which a glance is made of, so none is said to be on its way either (`reader.ts` `quick`). A layer named whose head is not read yet, or could
   not be, asks nothing; while a paper is prepared
   again in the background the layer held says it, whatever the document says meanwhile.
   - *Until 2026-12-29 the first layer ended every page's asks*: a page turned to while its translations were still being made
     was arXiv's until they were in, however long that took.
+  - *A page the final version has nothing to put on has no final version* (2026-12-30; `session/rows.ts` `bare`, the one word of it): its
+    head names no part for it, its part places nothing, or nothing of it could be laid. Whether the glance is begun, what is asked,
+    drawn and told of the page (`view.pages`, `comes`), and another language, all go by that word, so such a page goes the way of a paper
+    with no layer: what the glance drew stands, a paper prepared before the visit has it as its reader comes to the page, and in another
+    language it is asked for anew. The word is of the layer held now: one made again that has something for the page gives it its final
+    page. A page all of which is to stay the original's by the reader's settings (`left`), beside what is the paper's own (`kept`: a page's
+    number, a name), has its final version, and that is it: 679 pages in 298 of 569 papers, lists of references nearly all, which would
+    else begin a glance in a paper that lacks nothing. One of kept members alone has none: they are no word that the rest of the page is
+    to stay (2509.01799v2, page 71: six cells and the page's number, and six captions of which the part has nothing). A paper whose pages
+    in view lack nothing begins none and asks nothing.
+    Of 797 papers prepared, 70 have pages with no part, 426 in all: the most are a supplement the authors put in as a PDF, which no
+    source sets; then a page turned in its file, and one that could not be matched to the compile. All of these are prose or tables
+    nobody else translates. The others are blank, or formulas, code or a list of references alone, and there the glance asks for what it
+    takes for words to translate, as anywhere: nothing on most, a list of references with no name over it now and then (`listed`). So the
+    page's kind is asked by nothing here. Until then a glance begun before the layer stood on such a page, and one of a paper prepared
+    already was never begun; one whose part placed nothing was told as final, and in another language had what stood for good.
   - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
@@ -1889,10 +1907,11 @@ reader today: no host is built with it on.
   page (of the opening of the original it was read from, asked for in the same language and choice), and a page laid is named to
   the stack whatever else is so.
 - **`view.pages` is what each page in view has to read of what is asked for** (`PageHas`), in their order, by the picture its slot holds now,
-  whose key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `final`, its final page or what
-  stays in its place; else the glance's word (`has`, above), whatever language still stands there; `none` where there is no
-  glance to say. A page near the view and out of it counts for nothing. Where the original alone is shown it is `kept` once a page is
-  drawn. **`comes`** beside it is whether final pages come, and when. Every host is told both, glance or none; what the reader is
+  whose key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `final`, its final page, arXiv's where
+  that is all its final version is; else the glance's word (`has`, above), whatever language still stands there, for good where the page
+  has no final version; `none` where there is no glance to say. A page near the view and out of it counts for nothing. Where the original alone is shown it is `kept` once a page is
+  drawn. **`comes`** beside it is whether a final page comes to one of them, and when: null where each shows its own or has none to come,
+  as in a paper with no layer. Every host is told both, glance or none; what the reader is
   told is made of them alone (§6.6, the wait). They took the place of `view.reads` and `view.glance` (2026-12-29).
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
@@ -1923,16 +1942,31 @@ reader today: no host is built with it on.
   server cannot make held it too, and a page of the glance once read lifted that hold: with no such hold, no such rule.)
 - **A page taken back from its final page has its glance again until that is drawn anew** (a page far and back, the original
   opened again), where it had one: never arXiv's page between two translations. No page remembers that it was final once.
-- **Known limits.** A page turned has no glance. A block is left as arXiv's where its
+- **A page is read, laid and drawn as its reader sees it** (2026-12-30): in points of the page as it is shown, level, from its lower left corner
+  (`glance/glyphs.ts` `seenAt`), into which the walk over its list begins by PDF.js's own viewport, whatever way the file sets the page (`/Rotate`, a
+  box that begins elsewhere, a user unit). Nothing past that is told that a page is turned: a landscape table, which a paper turns with its page, is
+  read as any table, and a text that stands turned to the reader stays arXiv's on any page. Which way a line lies is told of it there too
+  (`bar`), whether the file turns all of the page back by one matrix or each line and each rule by its own. A page turned had no glance until then, and one whose box
+  begins elsewhere had it as far off as the box does.
+- **Known limits.** A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
-  no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
+  no word of the headings' list, stays arXiv's until its final page. A page that shows its final version keeps it, in its language, where
+  there is none to take its place: another language is chosen of which every row of that page is refused or none can be laid, with the layer as it
+  was, or a layer made again has nothing for the page. No glance comes over it and none is told of; the paper opened again in that
+  language has one. To take the old page off first would show arXiv's in between. On 297 of 12,842
+  pages one row lost is enough: they hold one text to translate. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
-- **Held in a browser** by five checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
+- **Held in a browser** by the checks of the reader's harness named "glance: …" (`packages/reader/e2e/run.mjs`). Two are of its picture ("glance: its picture is …"), of the same page set level in its file
+  and turned there: a page of
   a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
   where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
   in their place with no step back, none again over a page read, nothing asked on the phone before the tap. Two ("glance: a layer made …") are of
-  a page turned to with the layer in and its rows still being made. They hold order and
+  a page turned to with the layer in and its rows still being made. Two ("glance: a paper made before the visit, …") are of a page with
+  no final version beside one that has its own: begun as that page comes into view, asked for it alone, gone once a layer made again has
+  something for it. Four ("glance: a page of tight places …") are of one page that a file sets in four ways, level and turned: each row of
+  a table asked for by itself, no two texts in one place, a formula where its words take it, its ink there at four times the size too, the
+  link under it pressed and the words under it dragged over. They hold order and
   content, no time, with stand-in faces: the site's own, and how soon a page has its glance, are measured apart.
 - **What the stack is asked.** What a slot is to show has one source, its content (`contentOf`): arXiv's page names the glance that is
   to lie over it (`ViewContent.cover`), and the glance says that it may be another by the word there is for any content
@@ -1941,7 +1975,7 @@ reader today: no host is built with it on.
 - **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
   What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
   from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
-  `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that the layer has no part for, or no
+  `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that has no final version in it, or no
   rows yet, is begun),
   `at.glance.none.hidden` (why a visit with no layer yet has none, once the original's first page is drawn: the translation or the
   document out of sight), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
@@ -1952,7 +1986,7 @@ reader today: no host is built with it on.
   `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again); `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
   `ask.away` / `ask.paused` / `ask.asked` (let go unasked: out of view, the glance stopped, another language or choice asked for); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
-  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
+  stopped meanwhile); `shown.b<blocks>` / `draw.nopixels` / `draw.failed` (a line of it on the page, or none: arXiv's page with no pixels in its slot, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.

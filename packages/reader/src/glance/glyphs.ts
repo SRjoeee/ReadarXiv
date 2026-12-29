@@ -72,6 +72,20 @@ const boxOf = (m: Matrix, [x0 = 0, y0 = 0, x1 = 0, y1 = 0]: readonly number[]): 
     f + Math.max(0, b) + Math.max(0, d),
   ]
 }
+/** a page as its reader sees it, at `scale`: as large as the file's page however that is turned, its points counted level from its lower
+ *  left corner. All a glance reads, lays and draws of a page is told in these points, and nothing past here knows that a page is turned
+ *  or where its box begins */
+export const seenAt = (page: PDFPageProxy, scale: number): PageViewport => {
+  const own = page.getViewport({ scale: 1 / page.userUnit })
+  const Viewport = own.constructor as new (o: object) => PageViewport
+  return new Viewport({ viewBox: [0, 0, own.width, own.height], userUnit: page.userUnit, scale, rotation: 0 })
+}
+/** where a place of the file's page is in them: its place in the page's own viewport, which is as large, y turned up again (a page that
+ *  is not turned, its box from 0: where it is) */
+const seenFrom = (page: PDFPageProxy): Matrix => {
+  const scale = 1 / page.userUnit
+  return by(seenAt(page, scale).transform, page.getViewport({ scale }).transform)
+}
 const START = {
   at: ONE,
   text: ONE,
@@ -169,17 +183,19 @@ function drawnList(page: PDFPageProxy): (List & { flags: number }) | undefined {
   return undefined
 }
 
-/** a box of the page in the pixels of a drawing of it */
+/** a box of the page, as its reader sees it, in the pixels of a drawing of it */
 export const onto = (vp: PageViewport, [x0, y0, x1, y1]: Box) =>
   [...vp.convertToViewportPoint(x0, y1), ...vp.convertToViewportPoint(x1, y0)] as Box
 
 /** a page that is drawn, drawn once more as `how` says, from the list it was drawn from: asked for by the flags of the key that
  *  is held by (64 no annotation, 16 their forms apart), for by others the worker makes a list of its own, its pictures decoded
- *  again. It throws where the list is gone */
+ *  again; by the page's own viewport at the scale of `how`'s, whose pixels are those of the page as it is seen. It throws where the list
+ *  is gone */
 export function redrawn(page: PDFPageProxy, how: Parameters<PDFPageProxy['render']>[0]) {
   const list = drawnList(page)
   if (!list) throw new Error('glance: list gone')
-  return page.render({ ...how, annotationMode: list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1 })
+  const viewport = page.getViewport({ scale: how.viewport.scale })
+  return page.render({ ...how, viewport, annotationMode: list.flags & 64 ? 0 : list.flags & 16 ? 2 : 1 })
 }
 /** the pixels a point of a page painted without its text, whatever the screen's */
 export const BARE_SCALE = 2
@@ -232,8 +248,8 @@ const ruled = ([fn, , box]: Path, ops: typeof OPS) => fn !== ops.endPath && !!bo
 /** a picture's place: one of the space it is drawn in */
 const UNIT: Box = [0, 0, 1, 1]
 
-/** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
- *  steps in the list; `texts`, the steps the glyphs are of; `walls`, its upright lines, and the ink of the text it sets turned,
+/** the upright glyphs of a page that is drawn, as its reader sees it (`seenAt`), in the order they were, its blanks aside, and its
+ *  level lines (`bars`), by their steps in the list; `texts`, the steps the glyphs are of; `walls`, its upright lines, and the ink of the text it sets turned,
  *  mirrored or vertical. A glyph is one the page paints for a reader to see (modes 0 to 2: filled, an outline, or both, a face
  *  made bold by its own outline; not wholly transparent), and in the box of the form it is of (`within`): one set aside to clip
  *  by, drawn by nothing over a picture of it, or cut off with the rest of a figure is none, and stays in the page as it is. A
@@ -267,7 +283,7 @@ export function glyphsOf(
   const walls: Box[] = []
   const shapes = new Map<number, Shape>()
   const texts = new Set<number>()
-  let s = { ...START }
+  let s = { ...START, at: seenFrom(page) }
   let apart = false
   /** the marked contents the step is in: whether each is shown */
   const shown: boolean[] = []
@@ -305,11 +321,12 @@ export function glyphsOf(
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
   const bar = (box: Box, i: number) => {
-    if (s.at[1] || s.at[2] || shown.includes(false)) return
+    // (one that slants is no rule; which way one lies is told of it as it is seen, however its file sets it)
+    if (((s.at[1] || s.at[2]) && (s.at[0] || s.at[3])) || shown.includes(false)) return
     const set = boxOf(s.at, box)
     if (erect(set)) walls.push(set)
-    // (dvips's upright rule may be a formula's bracket: among the bars too)
-    if (!erect(box)) bars.set(i, set)
+    // (dvips's upright rule, its one dot, may be a formula's bracket: among the bars too)
+    if (!erect(set) || box === UNIT) bars.set(i, set)
   }
   /** what step i draws in this box of the page, with what it drew before */
   const shape = ([x0, y0, x1, y1]: Box, i: number, ground?: string, white = false) => {

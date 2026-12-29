@@ -52,7 +52,7 @@ import type { Faces } from './faces.ts'
 import type { Groups } from './groups.ts'
 import { type LinkHooks, linkLayer } from './links.ts'
 import { createMarks, type MarkBox } from './marks.ts'
-import { committed, type Lay, type Laid, type Page, type Rows } from './page.ts'
+import { committed, hides, type Lay, type Laid, type Page, type Rows } from './page.ts'
 import { membersOnPage } from './turn.ts'
 import {
   askDetail,
@@ -357,8 +357,6 @@ const browserTimers: Clock = {
 const keyOf = (c: Commit) => `laid:${c.lang}:${c.tick}`
 const none = (): Read => new Map()
 
-/** whether a page has a translation of its own to put in place of the original's words */
-const hides = (page: Page) => page.members.some((m) => m.state === 'laid' && m.off)
 /** the page with the members that go made the original's, their links back at A's boxes as the typesetter places a member not
  *  laid (Page.links' owner: the part's links it owns on this page; one moved with its translation would open over the
  *  original's text) */
