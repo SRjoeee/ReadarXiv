@@ -1160,6 +1160,67 @@ const longCopyRoute = {
     return true
   },
 }
+/**
+ * A document of our own whose pages are not of one box: a landscape sheet between portrait ones (the shape of 2612.40554v1's
+ * page 13), and every other way a page's box differs from page 1's. Each page a rule round its box, its number at its top.
+ * `turns`: each page's /Rotate; what each page's box is, as a reader sees it, is PDF.js's to say
+ */
+const BOXES = {
+  path: '/api/v2/o/arxiv/2600_00092v1.pdf',
+  turns: [],
+  // (page 1's links to a page as a whole: on a page turned on its side, or on its head, no point of the file is its top)
+  whole: [
+    [5, '/Fit'],
+    [6, '/FitB'],
+    [6, '/XYZ null null null'],
+  ],
+}
+{
+  const letter = [0, 0, 612, 792]
+  const sheets = [
+    { box: letter },
+    { box: letter, rotate: 90 },
+    { box: [0, 0, 612, 1292] },
+    { box: [0, 0, 1224, 792] },
+    { box: letter, rotate: 270 },
+    { box: letter, rotate: 180 },
+    { box: letter, crop: [90, 60, 540, 700] },
+    { box: letter },
+    { box: letter, rotate: 90 },
+    { box: letter, unit: 1.5 },
+    { box: [0, 0, 595.276, 841.89] },
+    { box: letter },
+  ]
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${sheets.length} /Kids [${sheets.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  const links = BOXES.whole.map(
+    ([n, dest], i) =>
+      `<< /Type /Annot /Subtype /Link /Rect [100 ${600 - 60 * i} 260 ${630 - 60 * i}] /Dest [${2 + 2 * n} 0 R ${dest}] >>`,
+  )
+  for (const [i, { box, crop, rotate, unit }] of sheets.entries()) {
+    const [x0, y0, x1, y1] = crop ?? box
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [${box.join(' ')}] ${crop ? `/CropBox [${crop.join(' ')}] ` : ''}${
+        rotate ? `/Rotate ${rotate} ` : ''
+      }${unit ? `/UserUnit ${unit} ` : ''}${i ? '' : `/Annots [${links.join(' ')}] `}/Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`,
+      {
+        dict: '',
+        data: `4 w ${x0 + 12} ${y0 + 12} ${x1 - x0 - 24} ${y1 - y0 - 24} re S BT /F1 36 Tf ${x0 + 40} ${y1 - 70} Td (page ${i + 1}) Tj ET`,
+      },
+    )
+  }
+  Object.assign(BOXES, { bytes: Buffer.from(pdf(objects)), turns: sheets.map((s) => s.rotate ?? 0) })
+}
+const boxesRoute = {
+  prefix: BOXES.path,
+  handle(req, res) {
+    answerBytes(req, res, BOXES.bytes, { type: 'application/pdf' })
+    return true
+  },
+}
 /** PDF.js's worker script as a check asks it served (`workerFault`): answered 503, its connection cut, or served whole with a
  *  throw of its own a moment after it has started (each build's; none: as built). Asked with `fault=503`, answered 503
  *  whatever the check (a worker the page made to fail: failOriginals) */
@@ -1194,6 +1255,7 @@ const server = await startServer({
     longCopyRoute,
     lateRoute,
     lateFaceRoute,
+    boxesRoute,
     fixtureRoute,
     v2Route,
     standInRoute,
@@ -1472,6 +1534,13 @@ const sameBoxes = (boxes) =>
   )
 
 // ---------------------------------------------------------------- deliverable 3: the page stack under the right pane
+/** every page of the original read and set up on the left's page views (each page's own box known) */
+const boxesRead = (page) =>
+  waitFor(page, () => {
+    const { panes } = window.__h
+    const n = panes?.probe().pages ?? 0
+    return n > 0 && Array.from({ length: n }, (_, i) => panes.leftViewer.getPageView(i)).every((v) => v?.pdfPage)
+  })
 for (const [id, label] of [['2600.00001v1', 'sample-1'], ...(process.env.AXT_PAPER ? [['lab', 'lab']] : [])]) {
   const url = `/api/v2/o/arxiv/${id.replace('.', '_')}.pdf`
   await check(`stack: the original at once (${label})`, async () => {
@@ -1492,9 +1561,7 @@ for (const [id, label] of [['2600.00001v1', 'sample-1'], ...(process.env.AXT_PAP
   await check(`stack: every slot is the left's page box, at every scale (${label})`, async () => {
     const { page, context, errors } = await newPage()
     await page.evaluate((u) => window.__h.open(u), url)
-    await waitFor(page, () => window.__h.probe()['right.sized'] === window.__h.probe().pages)
-    // (the left's eager sizes: its pagesloaded told again; both are set within a frame of each other)
-    await page.waitForTimeout(300)
+    await boxesRead(page)
     const at1 = await page.evaluate(() => window.__h.boxes())
     assert(sameBoxes(at1), `at the first scale: ${JSON.stringify(at1.find((b) => !sameBoxes([b])))}`)
     const scales = []
@@ -1749,6 +1816,582 @@ for (const name of checkedNames) {
   })
 }
 
+// A page's own box (its size, its turn, its unit) is known once its page is read, a moment after the paper opens or, over a slow
+// link, seconds: until then it stands at page 1's. The left's page view is the one place it is known, and the right's slot asks it
+// (panes.ts setUp), so that the two panes hold the same boxes at every moment, whichever way a page came to be read: PDF.js's own
+// reading of the page it draws (a jump), or ours of every other. What a reader sees stays where it is as boxes come: the page they
+// read, by its top, on each pane (docs/PDF-READER.md §11.7)
+/** from now on, every frame until `stop`: whether every page's box is one on both panes, and how far page n's top has moved from
+ *  where it stands now on each pane shown (px); the worst of each */
+const watchBoxes = (page, n) =>
+  page.evaluate((n) => {
+    const h = window.__h
+    const at = (side) => {
+      const c = h.panes.containerOf(side)
+      return c.clientWidth
+        ? h.panes.pageElement(side, n).getBoundingClientRect().top - c.getBoundingClientRect().top
+        : null
+    }
+    const from = { left: at('left'), right: at('right') }
+    const w = { frames: 0, apart: null, out: null, moved: 0, on: true }
+    const look = () => {
+      w.frames++
+      w.out ??= h.outOfBox()
+      for (const b of h.boxes())
+        if (w.apart === null && b.left?.[0] && b.right?.[0] && b.left.some((x, i) => Math.abs(x - b.right[i]) > 1))
+          w.apart = { frame: w.frames, ...b }
+      for (const side of ['left', 'right'])
+        if (from[side] !== null) w.moved = Math.max(w.moved, Math.abs(at(side) - from[side]))
+    }
+    const step = () => {
+      if (!w.on) return
+      look()
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+    window.__boxes = {
+      stop() {
+        w.on = false
+        return w
+      },
+    }
+    return from
+  }, n)
+const watched = async (page, what) => {
+  await page.waitForTimeout(250)
+  const w = await page.evaluate(() => window.__boxes.stop())
+  assert(w.frames > 2, `${what}: ${w.frames} frames watched`)
+  assert(!w.apart, `${what}: page ${w.apart?.n} apart: ${JSON.stringify(w.apart)}`)
+  assert(!w.out, `${what}: a picture of another size than its page's box: ${JSON.stringify(w.out)}`)
+  assert(w.moved <= 1, `${what}: the page read moved ${w.moved} px`)
+  return { frames: w.frames, moved: Math.round(w.moved * 100) / 100 }
+}
+await check(
+  'boxes: pages of other sizes, turns, units and crops stand level on both panes at every frame, reached before their boxes are read, zoomed, on one side alone, on a phone, and what is read stays where it is as they come (a document of our own)',
+  async () => {
+    const { page, context, errors } = await newPage()
+    await page.evaluate((u) => window.__h.open(u, { borrow: true, late: true }), BOXES.path)
+    await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 1))
+    const out = {}
+    // (a jump over pages whose boxes are not read: the page gone to read first, as PDF.js draws it, then every other)
+    await page.evaluate(() => window.__h.panes.goToPage('left', 9))
+    await page.evaluate(() => window.__h.panes.goToPage('right', 9))
+    await page.waitForTimeout(400)
+    const from = await watchBoxes(page, 9)
+    assert(
+      Math.abs(from.left) <= 12 && Math.abs(from.right - from.left) <= 1,
+      `page 9 gone to: ${JSON.stringify(from)}`,
+    )
+    await page.evaluate(() => window.__h.letPage(9))
+    await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 9))
+    out.drawn = await watched(page, 'the page gone to drawn')
+    await watchBoxes(page, 9)
+    await page.evaluate(() => window.__h.letPage())
+    await boxesRead(page)
+    out.read = await watched(page, 'the other pages read')
+    const turned = await page.evaluate(() =>
+      window.__h.boxes().map((b) => [b.n, b.left[0] > b.left[1], window.__h.panes.frameOf('right', b.n).turn]),
+    )
+    assert(
+      turned.every(([n, , turn]) => turn === BOXES.turns[n - 1]) &&
+        turned
+          .filter(([, wide]) => wide)
+          .map(([n]) => n)
+          .join() === '2,4,5,9',
+      `each page as it is turned: ${JSON.stringify(turned)}`,
+    )
+    // (then every way the panes are laid again)
+    const level = async (what) => {
+      const b = await page.evaluate(() => window.__h.boxes())
+      assert(sameBoxes(b), `${what}: ${JSON.stringify(b.find((x) => !sameBoxes([x])))}`)
+    }
+    await level('read')
+    for (const z of [1.3, 0.5, 'page-fit', 'page-width']) {
+      await page.evaluate((z) => window.__h.panes.zoomTo(z), z)
+      await page.waitForTimeout(500)
+      await level(`at ${z}`)
+    }
+    for (const n of [4, 12, 5, 1]) {
+      await page.evaluate((n) => window.__h.panes.goToPage('right', n), n)
+      await page.waitForTimeout(600)
+      await level(`at page ${n}`)
+      const tops = await page.evaluate(
+        (n) =>
+          ['left', 'right'].map(
+            (s) =>
+              window.__h.panes.pageElement(s, n).getBoundingClientRect().top -
+              window.__h.panes.containerOf(s).getBoundingClientRect().top,
+          ),
+        n,
+      )
+      assert(Math.abs(tops[0] - tops[1]) <= 1, `page ${n} gone to: its tops ${tops}`)
+    }
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return out
+  },
+)
+await check(
+  'boxes: the translation alone, on a phone too: the pages read though the left never draws, what is read stays, and both sides level once they are shown (a document of our own)',
+  async () => {
+    const out = {}
+    for (const [name, o] of [
+      ['desktop', {}],
+      ['phone', { viewport: { width: 390, height: 844 }, touch: true, dpr: 3 }],
+    ]) {
+      const { page, context, errors } = await newPage(o)
+      await page.evaluate((u) => window.__h.open(u, { borrow: true, late: true, display: 'translation' }), BOXES.path)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      const width = await page.evaluate(() => window.__h.panes.containerOf('right').clientWidth)
+      assert(width === (o.viewport?.width ?? 1400), `${name}: the pane is ${width} px wide`)
+      await page.evaluate(() => window.__h.panes.goToPage('right', 9))
+      await page.waitForTimeout(400)
+      const from = await watchBoxes(page, 9)
+      assert(Math.abs(from.right) <= 12, `${name}: page 9 gone to: ${JSON.stringify(from)}`)
+      await page.evaluate(() => window.__h.letPage())
+      await boxesRead(page)
+      out[name] = await watched(page, name)
+      const wide = await page.evaluate(() => {
+        const r = window.__h.panes.pageElement('right', 9).getBoundingClientRect()
+        return r.width > r.height
+      })
+      assert(wide, `${name}: page 9 stands upright`)
+      await page.evaluate(() => window.__h.panes.setNarrow(false, { display: 'bilingual' }))
+      await page.waitForTimeout(700)
+      const b = await page.evaluate(() => window.__h.boxes())
+      assert(sameBoxes(b), `${name}, both sides shown: ${JSON.stringify(b.find((x) => !sameBoxes([x])))}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+
+/** the panes over BOXES in `display`, its pages after the first read as the check lets them; `read`: every one read */
+const openBoxes = async (display, { read = false, byScript = false } = {}) => {
+  const p = await newPage()
+  // (the panes brought level by script, as where the browser has no ScrollTimeline)
+  if (byScript) await p.page.evaluate(() => delete window.ScrollTimeline)
+  await p.page.evaluate(({ u, display }) => window.__h.open(u, { borrow: true, late: true, display }), {
+    u: BOXES.path,
+    display,
+  })
+  await waitFor(p.page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.page === 1))
+  if (read) {
+    await p.page.evaluate(() => window.__h.letPage())
+    await boxesRead(p.page)
+  }
+  return p
+}
+/** pages 2 to 11 read, the last held: one page of a paper that is slow to come keeps no other back */
+const letAllButLast = (page) =>
+  page.evaluate(() => {
+    for (let n = 2; n < 12; n++) window.__h.letPage(n)
+  })
+await check(
+  'boxes: a page read has its own box at once, whatever other page is still to come: its picture in its box, the next page below it, on one side and on both (a document of our own, one page of it held back)',
+  async () => {
+    const out = {}
+    for (const display of ['translation', 'original', 'bilingual']) {
+      const { page, context, errors } = await openBoxes(display)
+      const side = display === 'original' ? 'left' : 'right'
+      await page.evaluate((side) => window.__h.panes.goToPage(side, 3), side)
+      await letAllButLast(page)
+      await waitFor(
+        page,
+        (side) => window.__h.marks.some((m) => m.what === 'drawn' && m.side === side && m.page === 3),
+        side,
+      )
+      await watchBoxes(page, 3)
+      await page.waitForTimeout(300)
+      // (to its foot: the next page begins where its picture ends)
+      const at = await page.evaluate((side) => {
+        const { panes } = window.__h
+        const el = (n) => panes.pageElement(side, n).getBoundingClientRect()
+        const canvas = panes.pageElement(side, 3).querySelector('canvas').getBoundingClientRect()
+        return { tall: canvas.height / canvas.width, foot: canvas.bottom, next: el(4).top }
+      }, side)
+      assert(Math.abs(at.tall - 1292 / 612) < 0.01, `${display}: page 3's picture: ${JSON.stringify(at)}`)
+      assert(at.next >= at.foot - 1, `${display}: page 4 lies over page 3: ${JSON.stringify(at)}`)
+      out[display] = await watched(page, display)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+/** a jump of each kind to a place inside page `n` of BOXES, made on `side`; `tops`, where the page's top and its left stand then */
+const jumpInto = (page, side, kind, n = 3) =>
+  page.evaluate(
+    ({ side, kind, n }) => {
+      const { panes } = window.__h
+      if (kind === 'point') panes.goTo({ page: n, dest: [n - 1, { name: 'XYZ' }, 155, 590, null] }, { side, room: 72 })
+      if (kind === 'box') panes.goToRect([n, 155, 560, 175, 590])
+      if (kind === 'place') panes.goToPlace({ side, page: n, at: 0.64 })
+      if (kind === 'back') panes.putAt({ page: n, at: 0.64 })
+    },
+    { side, kind, n },
+  )
+const placeOf = async (page, side, n = 3) => {
+  await page.waitForTimeout(350)
+  return page.evaluate(
+    ({ side, n }) => {
+      const { panes } = window.__h
+      const a = panes.pageElement(side, n).getBoundingClientRect(),
+        b = panes.containerOf(side).getBoundingClientRect()
+      return [a.top - b.top, a.left - b.left]
+    },
+    { side, n },
+  )
+}
+const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1)
+await check(
+  'boxes: a place inside a page is gone to by its own box: a link, a rectangle and a place land where they do with every page read, on one side and on both, the page read already or read for the jump; a wheel, another jump or another paper meanwhile calls it off (a document of our own, one page of it held back)',
+  async () => {
+    const out = {}
+    for (const display of ['translation', 'original', 'bilingual']) {
+      const side = display === 'original' ? 'left' : 'right'
+      const all = await openBoxes(display, { read: true })
+      const late = await openBoxes(display)
+      await letAllButLast(late.page)
+      await late.page.waitForTimeout(300)
+      for (const kind of ['point', 'box', 'place'])
+        for (const n of [3, 9]) {
+          await jumpInto(all.page, side, kind, n)
+          await jumpInto(late.page, side, kind, n)
+          const [want, got] = [await placeOf(all.page, side, n), await placeOf(late.page, side, n)]
+          assert(near(want, got), `${display}, ${kind} on page ${n}: ${got} for ${want}`)
+          out[`${display} ${kind} ${n}`] = got.map(Math.round)
+        }
+      // (page 12 is held: a jump into it waits for it, and moves nothing until then)
+      const before = await placeOf(late.page, side)
+      await jumpInto(late.page, side, 'point', 12)
+      assert(near(await placeOf(late.page, side), before), `${display}: moved before the page is read`)
+      await jumpInto(all.page, side, 'point', 12)
+      await late.page.evaluate(() => window.__h.letPage())
+      await boxesRead(late.page)
+      const [want, got] = [await placeOf(all.page, side, 12), await placeOf(late.page, side, 12)]
+      assert(near(want, got), `${display}, a link to the page held: ${got} for ${want}`)
+      for (const p of [all, late]) {
+        await p.context.close()
+        assert(!p.errors.length, p.errors.join('; '))
+      }
+      // (called off: by a wheel, by another jump, by the paper let go)
+      const { page, context, errors } = await openBoxes(display)
+      await jumpInto(page, side, 'point', 5)
+      await page.mouse.move(side === 'left' ? 300 : 1100, 500)
+      await page.mouse.wheel(0, 60)
+      await page.waitForTimeout(300)
+      const wheeled = await placeOf(page, side, 1)
+      await page.evaluate(() => window.__h.letPage(5))
+      assert(near(await placeOf(page, side, 1), wheeled), `${display}: gone to though the reader had scrolled on`)
+      await jumpInto(page, side, 'point', 9)
+      await page.evaluate((side) => window.__h.panes.goToPage(side, 6), side)
+      const typed = await placeOf(page, side, 6)
+      await page.evaluate(() => window.__h.letPage(9))
+      assert(near(await placeOf(page, side, 6), typed), `${display}: gone to though the reader had gone elsewhere`)
+      // (the reader put back at a place, as another language does: at once, and by the page's own box once it is read)
+      await jumpInto(page, side, 'back', 3)
+      await page.evaluate(() => window.__h.letPage(3))
+      const put = await placeOf(page, side, 3)
+      await jumpInto(page, side, 'back', 3)
+      const again = await placeOf(page, side, 3)
+      assert(near(again, put), `${display}: put back at ${put} for ${again}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+await check(
+  "boxes: on a page turned in its file a link's point stands at the view's top and left on both sides, both its numbers read together (a document of our own)",
+  async () => {
+    const out = {}
+    for (const n of [2, 5, 6, 9]) {
+      const { page, context, errors } = await openBoxes('bilingual', { read: true })
+      for (const side of ['left', 'right']) {
+        await page.evaluate(
+          ({ side, n }) =>
+            window.__h.panes.goTo({ page: n, dest: [n - 1, { name: 'XYZ' }, 155, 590, 2] }, { side, room: 20 }),
+          { side, n },
+        )
+        await page.waitForTimeout(500)
+        const at = await page.evaluate(
+          ({ side, n }) => {
+            const { panes } = window.__h
+            const c = panes.containerOf(side).getBoundingClientRect(),
+              r = panes.pageElement(side, n).getBoundingClientRect(),
+              p = panes.boxOf(side, n, [155, 590, 155, 590])
+            return [r.left + p.left - c.left, r.top + p.top - c.top]
+          },
+          { side, n },
+        )
+        assert(Math.abs(at[0]) <= 12 && Math.abs(at[1] - 20) <= 12, `page ${n}, ${side}: its point at ${at}`)
+        out[`${n} ${side}`] = at.map(Math.round)
+      }
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+await check(
+  'boxes: a page of a paper let go, read and drawn late, is told as no page of the paper that took its place, and holds none of it (two documents of our own)',
+  async () => {
+    const { page, context, errors } = await openBoxes('bilingual')
+    await page.evaluate(() => window.__h.panes.goToPage('left', 9))
+    await page.waitForTimeout(400)
+    await page.evaluate(async (u) => {
+      const h = window.__h
+      const doc = await h.kit.lib.getDocument({
+        ...h.kit.options('original'),
+        url: new URL(u, location.href).href,
+        verbosity: 0,
+      }).promise
+      const get = doc.getPage.bind(doc)
+      doc.getPage = (n) => (n === 1 ? get(1) : new Promise(() => {}))
+      window.__old = new WeakRef(h.panes.leftViewer.getPageView(8))
+      await h.panes.open(doc)
+      h.marks.length = 0
+      h.letPage(9)
+    }, BOXES.path)
+    await page.waitForTimeout(600)
+    const told = await page.evaluate(() =>
+      window.__h.marks.filter((m) => m.what === 'drawn').map((m) => [m.side, m.page]),
+    )
+    assert(!told.some(([, n]) => n === 9), `told drawn: ${JSON.stringify(told)}`)
+    const turn = await page.evaluate(() => window.__h.panes.frameOf('left', 9).turn)
+    assert(turn === 0, `the page not read stands turned by ${turn}`)
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return { told }
+  },
+)
+
+/** the pane not read on its way to the other's place, which is told: on the compositor a glide; by script a spring, where the
+ *  browser has no ScrollTimeline (Firefox). `n`: that page read in the same task */
+async function onItsWay(page, n) {
+  const on = await page.evaluate(async (n) => {
+    const h = window.__h
+    const end = performance.now() + 5000
+    const now = () => h.panes.follower.motion()
+    while (now() !== 'glide' && now() !== 'spring') {
+      if (performance.now() > end) return `none in 5 s, the motion ${now()}`
+      await new Promise((f) => requestAnimationFrame(f))
+    }
+    const seen = now()
+    if (n) h.letPage(n)
+    return seen
+  }, n)
+  assert(on === 'glide' || on === 'spring', `waited for the left to glide to the right's place: ${on}`)
+  return on
+}
+await check(
+  'boxes: a page that comes while one side glides to where the other is, on the compositor or by script, leaves both at one place; with the sides scrolled apart each stays at its own (a document of our own)',
+  async () => {
+    const out = []
+    for (const byScript of [false, true]) {
+      const { page, context, errors } = await openBoxes('bilingual', { byScript })
+      const places = () =>
+        page.evaluate(() => {
+          const { panes } = window.__h
+          return ['left', 'right'].map((side) => {
+            const n = panes.reading(side).page
+            const top = panes.pageElement(side, n).getBoundingClientRect().top
+            return [n, Math.round(top - panes.containerOf(side).getBoundingClientRect().top)]
+          })
+        })
+      const same = (a, b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= 1
+      await page.evaluate(() => {
+        const { panes } = window.__h
+        panes.setSync(false)
+        panes.goToPage('left', 4)
+        panes.goToPage('right', 11)
+      })
+      await page.waitForTimeout(300)
+      const apart = await places()
+      await page.evaluate(() => window.__h.letPage(3))
+      await page.waitForTimeout(300)
+      const still = await places()
+      assert(
+        apart[0][0] !== apart[1][0] && apart.every((x, i) => same(x, still[i])),
+        `apart: ${JSON.stringify(still)} for ${JSON.stringify(apart)}`,
+      )
+      // (together again: the left comes to the right's place once the wheel rests, and page 2 comes on its way)
+      await page.evaluate(() => window.__h.panes.setSync(true))
+      await page.mouse.move(1100, 500)
+      await page.mouse.wheel(0, 40)
+      const on = await onItsWay(page, 2)
+      await waitFor(page, () => !!window.__h.panes.leftViewer.getPageView(1).pdfPage)
+      await page.waitForTimeout(900)
+      const met = await places()
+      assert(same(met[0], met[1]) && met[1][0] === apart[1][0], `met: ${JSON.stringify(met)}`)
+      await page.evaluate(() => window.__h.letPage())
+      await boxesRead(page)
+      await page.waitForTimeout(900)
+      const read = await places()
+      assert(same(read[0], read[1]) && same(read[1], met[1]), `every page read: ${JSON.stringify(read)}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+      out.push({ on, apart, met })
+    }
+    return out
+  },
+)
+await check(
+  'boxes: a link to a page as a whole, pressed, shows that page from its top, a page turned on its side or on its head too (a document of our own)',
+  async () => {
+    const out = {}
+    for (const display of ['translation', 'original']) {
+      const side = display === 'original' ? 'left' : 'right'
+      const { page, context, errors } = await openBoxes(display, { read: true })
+      const topOf = (n) =>
+        page.evaluate(
+          ({ side, n }) => {
+            const { panes } = window.__h
+            return (
+              panes.pageElement(side, n).getBoundingClientRect().top -
+              panes.containerOf(side).getBoundingClientRect().top
+            )
+          },
+          { side, n },
+        )
+      for (const [i, [n, dest]] of BOXES.whole.entries()) {
+        await page.evaluate((side) => window.__h.panes.goToPage(side, 1), side)
+        // (a press on the left goes by the reader's one jump, which these panes alone have not: gone to as it does)
+        if (side === 'right') await page.locator('.axt-pane.right .annotationLayer a').nth(i).click()
+        else
+          await page.evaluate(
+            ({ n, name }) =>
+              window.__h.panes.goTo(
+                { page: n, dest: [n - 1, { name }, ...(name === 'XYZ' ? [null, null, null] : [])] },
+                { side: 'left', room: 72 },
+              ),
+            { n, name: /^\/(\w+)/.exec(dest)[1] },
+          )
+        await page.waitForTimeout(500)
+        const top = await topOf(n)
+        assert(Math.abs(top) <= 12, `${display}, page ${n} ${dest}: its top at ${top}`)
+        out[`${side} ${n} ${dest}`] = Math.round(top)
+      }
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+await check(
+  "boxes: a point that leaves one of its numbers out lands at one place on both sides, in view, whichever way its page is turned; on a page not turned, at PDF.js's own (a document of our own)",
+  async () => {
+    const { page, context, errors } = await openBoxes('bilingual', { read: true })
+    const rows = await page.evaluate(() => {
+      const { panes } = window.__h
+      const rows = {}
+      panes.setSync(false)
+      for (const [n, turn] of [
+        [8, 0],
+        [9, 90],
+        [6, 180],
+        [5, 270],
+      ])
+        for (const at of [
+          ['FitH', 590],
+          ['FitV', 155],
+          ['XYZ', 155, null, null],
+          ['XYZ', null, 590, null],
+        ]) {
+          const dest = [n - 1, { name: at[0] }, ...at.slice(1)]
+          const landed = (side, go) => {
+            const c = panes.containerOf(side)
+            panes.goToPage(side, 1)
+            c.scrollLeft = 172
+            go()
+            const p = panes.pageElement(side, n).getBoundingClientRect(),
+              v = c.getBoundingClientRect()
+            return [p.left - v.left, p.top - v.top, Math.min(p.bottom, v.bottom) - Math.max(p.top, v.top)].map(
+              Math.round,
+            )
+          }
+          panes.zoomTo(2.5)
+          const row = ['left', 'right'].map((side) =>
+            landed(side, () => panes.goTo({ page: n, dest }, { side, keyboard: false, room: 0 })),
+          )
+          // (at the zoom the jumps have taken)
+          if (!turn)
+            row.push(
+              landed('left', () =>
+                panes.leftViewer.scrollPageIntoView({ pageNumber: n, destArray: dest, ignoreDestinationZoom: true }),
+              ),
+            )
+          rows[`${turn} ${at.join(' ')}`] = row
+        }
+      return rows
+    })
+    const wrong = Object.entries(rows).filter(
+      ([, [one, ...others]]) => one[2] < 100 || others.some((o) => o.some((v, i) => Math.abs(v - one[i]) > 1)),
+    )
+    assert(
+      !wrong.length,
+      `${wrong.length} of ${Object.keys(rows).length}: ${JSON.stringify(Object.fromEntries(wrong))}`,
+    )
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return Object.fromEntries(Object.entries(rows).map(([k, [one]]) => [k, one]))
+  },
+)
+await check(
+  'boxes: laid again, for a page that comes at rest or a window made lower while one side is on its way to the other, the panes take the next step together, on the compositor or by script (a document of our own)',
+  async () => {
+    const out = {}
+    for (const byScript of [false, true])
+      for (const act of ['page', 'height']) {
+        const { page, context, errors } = await openBoxes('bilingual', { byScript })
+        await page.evaluate(
+          (from) => {
+            const { panes, letPage } = window.__h
+            for (let n = 3; n <= 12; n++) letPage(n)
+            panes.setSync(false)
+            panes.goToPage('left', from)
+            panes.goToPage('right', 8)
+          },
+          act === 'page' ? 8 : 4,
+        )
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__h.panes.setSync(true))
+        await page.mouse.move(1100, 500)
+        await page.mouse.wheel(0, 40)
+        if (act === 'height') {
+          await onItsWay(page)
+          await page.setViewportSize({ width: 1400, height: 888 })
+        } else {
+          await page.waitForTimeout(700)
+          await page.evaluate(() => window.__h.letPage(2))
+        }
+        await page.waitForTimeout(700)
+        // (how far the left stands from level two frames after the step, 150 ms before the pair is levelled by itself)
+        const step = page.evaluate(async () => {
+          const { panes } = window.__h
+          const c = panes.containerOf('right')
+          const frame = () => new Promise((f) => requestAnimationFrame(f))
+          const [from, end] = [c.scrollTop, performance.now() + 5000]
+          const before = panes.probe().levelError
+          while (c.scrollTop - from < 125 && performance.now() < end) await frame()
+          await frame()
+          await frame()
+          return { before, by: c.scrollTop - from, after: panes.probe().levelError }
+        })
+        await page.mouse.wheel(0, 126)
+        const { before, by, after } = await step
+        const key = `${byScript ? 'script' : 'compositor'} ${act}`
+        out[key] = [before, by, after].map(Math.round)
+        assert(by >= 125 && Math.abs(before) <= 1 && Math.abs(after) <= 2, `${key}: ${JSON.stringify(out)}`)
+        await context.close()
+        assert(!errors.length, errors.join('; '))
+      }
+    return out
+  },
+)
+
 // A laid page gone far is kept off the view within the budget (stack.ts goFar, docs/PDF-READER.md §11.8 "No flash coming back"):
 // its drawing held out of the layout tree while it is kept (`data-axt-kept`), so that no relayout of the document walks it (a
 // face added to the document re-lays every text node laid out: verification/reader-perf.md §1), its slot keeping its box; and
@@ -1764,7 +2407,7 @@ await check(
     await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
     await page.evaluate(() => window.__h.layer('s1-columns'))
     await laidShown(page, 1)
-    await waitFor(page, () => window.__h.probe()['right.sized'] === window.__h.probe().pages)
+    await boxesRead(page)
     const slot = '.axt-pane.right .axt-slot[data-page-number="1"]'
     const state = () =>
       page.evaluate((sel) => {

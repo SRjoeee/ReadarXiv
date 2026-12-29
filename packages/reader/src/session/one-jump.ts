@@ -28,6 +28,9 @@ export interface Origin {
 export interface JumpPanes {
   /** a destination inside the paper (a name, or an explicit one) resolved on the original: its page and its explicit form */
   resolve(dest: string | unknown[]): Promise<{ page: number; dest: unknown[] } | null>
+  /** `go`, a move into page `n`, read where it lands and lit there: at once where the page's own box is known, else once it is, and
+   *  not at all where the reader has moved, or opened another paper, by then */
+  ready(n: number, go: () => void): void
   /** the pane jumped from to the destination (the other following where the sync is on), `room` CSS px above its point */
   goTo(t: { page: number; dest: unknown[] }, o: { side: PlaceSide; keyboard: boolean; room: number }): void
   goToPage(side: PlaceSide, n: number): void
@@ -58,7 +61,7 @@ export interface OneJump {
   /** the place a contents entry is gone from, read at its press (before its page's part is read) */
   begin(): Place | null
   /** a contents entry gone to: its heading's first rectangle, else its page; `ord`, the heading's member where the head locates
-   *  it (lit whole on both panes; else its rectangle on A) */
+   *  it (lit whole on both panes; else its rectangle on A). Called in `JumpPanes.ready` where it goes to a rectangle */
   heading(
     from: Place | null,
     r: [number, number, number, number, number] | null,
@@ -103,9 +106,11 @@ export function createOneJump(d: {
   }
   const off = jumps.on((e) => {
     if (e.silent) return
-    d.lights()?.quiet?.()
-    d.panes()?.goToPlace(e.go)
-    if (e.light) d.lights()?.land(e.light)
+    d.panes()?.ready(e.go.page, () => {
+      d.lights()?.quiet?.()
+      d.panes()?.goToPlace(e.go)
+      if (e.light) d.lights()?.land(e.light)
+    })
   })
   return {
     get depth() {
@@ -119,16 +124,18 @@ export function createOneJump(d: {
       const q = d.panes()
       if (!q) return
       // (gone from: the place of the pane the jump moves, the other left as it stands where the panes go apart)
-      run({ place: q.reading(o.side), light: leftLight(o.origin) }, () => {
-        q.goTo(at, { side: o.side, keyboard: o.keyboard, room: d.narrow() ? ROOM_NARROW : ROOM_WIDE })
-        if (o.keyboard && o.side === 'right') q.focusPage('right', at.page)
-        // (the target the head states: the unit it names (a reference, a note, a heading), else its box; none stated, nothing)
-        const t = d.target?.(o.dest) ?? null
-        if (!t || t.page !== at.page) return null
-        return t.kind === 'reference' || t.kind === 'footnote' || t.kind === 'heading'
-          ? { lit: { id: t.ord, s: -1 } }
-          : { page: t.page, box: t.box }
-      })
+      q.ready(at.page, () =>
+        run({ place: q.reading(o.side), light: leftLight(o.origin) }, () => {
+          q.goTo(at, { side: o.side, keyboard: o.keyboard, room: d.narrow() ? ROOM_NARROW : ROOM_WIDE })
+          if (o.keyboard && o.side === 'right') q.focusPage('right', at.page)
+          // (the target the head states: the unit it names (a reference, a note, a heading), else its box; none stated, nothing)
+          const t = d.target?.(o.dest) ?? null
+          if (!t || t.page !== at.page) return null
+          return t.kind === 'reference' || t.kind === 'footnote' || t.kind === 'heading'
+            ? { lit: { id: t.ord, s: -1 } }
+            : { page: t.page, box: t.box }
+        }),
+      )
     },
     page(side, n) {
       const p = d.panes()

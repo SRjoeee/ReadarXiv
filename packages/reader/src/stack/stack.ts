@@ -4,9 +4,10 @@
 //
 // - **Slots.** A slot is the page's box, sized by PDF.js's own rule (setLayerDimensions: `round(down, var(--total-scale-factor)
 //   × the page's size, var(--scale-round-x))`) under the stack's `--scale-factor`, so that a slot of either pane and a page box of
-//   PDF.js's viewer of the same page at the same scale are the same box, with nothing measured. Every slot is page 1's size until
-//   its own page is read (a page's setup reads its page object, a range the store shares, never its content: the website's
-//   eager pages, whose job this is now): read in order once page 1 is drawn.
+//   PDF.js's viewer of the same page at the same scale are the same box, with nothing measured. The stack knows no page's box
+//   itself: it asks its owner at each need (`frame(n)`), who tells it where one is another than it was (`framed(n)`), and has it
+//   known before a picture of the page is drawn (`boxed(n)`). In the reader the one place it is known is the left's page view
+//   (panes/boxes.ts), so no page has two boxes, and no picture stands in a box that is not its own.
 // - **What a slot shows** is asked of the owner (`contentOf(n)`): a page view (a document, the optional content it is drawn
 //   with, whether PDF.js's own text and annotation layers are on it, and what is laid over it), the left's own drawing of the
 //   page (`left`: a copy of the left pane's canvas while the page waits for its layer, docs/PDF-READER.md §11.7, no second
@@ -43,7 +44,7 @@
 //   them. A page of a laid page's document is kept parsed for the last WARM_PAGES pages let go (WARM_PAGES), the
 //   oldest cleaned up past it; a page of the original's document is cleaned up only where the left does not hold it (`shared`:
 //   never a page the other pane still shows).
-import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import type { PDFPageView } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { onOf } from '../listeners.ts'
 import type { Kit } from '../pdfjs/kit.ts'
@@ -245,8 +246,6 @@ export interface StackEvents {
   /** what is in view of slot n, which has a cover, told anew as the stack reads it (a scroll, a zoom at rest, a drawing of it):
    *  its box in the page view's viewport. Nothing while a zoom goes on or the left's page is still to be drawn at its scale */
   area: { n: number; seen: readonly [number, number, number, number] }
-  /** every page's own size is known */
-  sized: { pages: number }
   /** a content swapped in, or what lies over it */
   shown: { n: number; key: string; swapMs: number; drawMs: number }
   /** a page view drawn whole, to be put in its place: from here it waits for its reader's hand alone (`put`) */
@@ -307,6 +306,10 @@ interface StackOptions {
   clock: Clock
   /** the page's accessible name in the interface's language */
   name(n: number): string
+  /** page n's box as it is known now, at any scale: its size, its turn, its unit; null: no document */
+  frame(n: number): PageViewport | null
+  /** page n's own box to be known by the owner (`frame`, `framed`) before a picture of the page is put in its slot; none: it is */
+  boxed?(n: number): true | Promise<boolean>
   /** PDF.js's link service for a page view's own annotation layer (its links), or null for none */
   links: unknown | null
   /** the boxes' rounding shared with the reader's other pane (default its own) */
@@ -386,9 +389,10 @@ export interface Stack {
   readonly element: HTMLElement
   readonly pages: number
   readonly scale: number
-  /** one slot a page of `doc`, sized as page 1 until each page's own size is read; resolves once page 1's size is known.
-   *  null: no slot */
-  layout(doc: PDFDocumentProxy | null, scale: number): Promise<void>
+  /** one slot a page of `doc`, sized by `frame`; null: no slot */
+  layout(doc: Pick<PDFDocumentProxy, 'numPages'> | null, scale: number): void
+  /** page n's box is another than it was: its slot sized by it */
+  framed(n: number): void
   /** the document let go, the slots kept at their sizes: every drawing let go, near slots asked again (the skeleton) */
   blank(): void
   /** the scale of every slot; `drawingDelay` ≥ 0: CSS at once, drawn again that long after (a zoom's step) */
@@ -535,13 +539,9 @@ export function createStack(o: StackOptions): Stack {
   const keepPixels = typeof o.keepPixels === 'number' ? Math.max(0, o.keepPixels) : deviceKeep()
   const round = o.rounding ?? roundingTable()
   let slots: Slot[] = []
-  let doc: PDFDocumentProxy | null = null
   let gen = 0
   let scale = 1
   let disposed = false
-  /** each page's viewport at scale 1, as read (page 1's for every page until its own) */
-  let base: PageViewport[] = []
-  let sized = 0
   const listeners = new Map<keyof StackEvents, Set<(e: unknown) => void>>()
   const tell = <K extends keyof StackEvents>(type: K, e: StackEvents[K]) => {
     for (const f of [...(listeners.get(type) ?? [])]) {
@@ -630,10 +630,7 @@ export function createStack(o: StackOptions): Stack {
   const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '-1px 0px' })
 
   // ---------------------------------------------------------------- sizes
-  const viewportAt = (n: number): PageViewport | null => {
-    const v = base[n - 1]
-    return v ? v.clone({ scale: scale * PDF_TO_CSS }) : null
-  }
+  const viewportAt = (n: number): PageViewport | null => o.frame(n)?.clone({ scale: scale * PDF_TO_CSS }) ?? null
   function size(s: Slot) {
     const vp = viewportAt(s.n)
     if (!vp) return
@@ -667,23 +664,6 @@ export function createStack(o: StackOptions): Stack {
     const s = slots[n - 1]
     if (s) size(s)
   })
-  /** every page's own viewport read, in order (a page object each, never its content), the slots sized as each comes */
-  async function readSizes(mine: number, d: PDFDocumentProxy) {
-    for (let n = 2; n <= d.numPages; n++) {
-      let page: PDFPageProxy
-      try {
-        page = await d.getPage(n)
-      } catch {
-        continue
-      }
-      if (mine !== gen) return
-      base[n - 1] = page.getViewport({ scale: 1 })
-      const s = slots[n - 1]
-      if (s) size(s)
-    }
-    sized = d.numPages
-    tell('sized', { pages: d.numPages })
-  }
 
   // ---------------------------------------------------------------- drawings
   const rankOf = (s: Slot) => (!s.near ? null : s.inView ? 0 : 1)
@@ -768,7 +748,12 @@ export function createStack(o: StackOptions): Stack {
       order: () => s.n,
       run: untilGone(d.ac.signal, async () => {
         if (mine !== gen || (s.next !== d && s.shown !== d)) return
-        if (!view.pdfPage) view.setPdfPage(await content.doc.getPage(s.n))
+        if (!view.pdfPage) {
+          // (the page's box known, and its slot sized by it, before a picture of that size is put in it)
+          const [page] = await Promise.all([content.doc.getPage(s.n), o.boxed?.(s.n)])
+          if (mine !== gen || (s.next !== d && s.shown !== d)) return
+          view.setPdfPage(page)
+        }
         if (view.renderingState !== INITIAL) return
         const at = view.scale
         const td = performance.now()
@@ -1175,10 +1160,6 @@ export function createStack(o: StackOptions): Stack {
       }
     }
     ahead?.(s.shown === d)
-    if (s.n === 1 && sized === 0 && doc) {
-      sized = -1
-      void readSizes(gen, doc)
-    }
     cover(s, true)
     areaSoon()
   }
@@ -1535,19 +1516,12 @@ export function createStack(o: StackOptions): Stack {
     set contentOf(f) {
       contentOf = f
     },
-    async layout(d, s) {
+    layout(d, s) {
       if (disposed) return
       gen++
-      const mine = gen
       clear()
-      doc = d
       scale = s
-      sized = 0
       if (!d) return
-      const first = await d.getPage(1)
-      if (mine !== gen) return
-      const vp1 = first.getViewport({ scale: 1 })
-      base = Array.from({ length: d.numPages }, () => vp1)
       element.style.setProperty('--scale-factor', String(scale * PDF_TO_CSS))
       slots = Array.from({ length: d.numPages }, (_, i) => {
         const div = document.createElement('div')
@@ -1589,16 +1563,14 @@ export function createStack(o: StackOptions): Stack {
         }
         for (const sl of seen) tell('view', { n: sl.n, on: true })
       }
-      // (a stack out of the display draws nothing, and its sizes are read at once)
-      if (!scroller.clientWidth) {
-        sized = -1
-        void readSizes(mine, d)
-      }
+    },
+    framed(n) {
+      const s = slots[n - 1]
+      if (s) size(s)
     },
     blank() {
       if (disposed) return
       gen++
-      doc = null
       letAllGo()
       for (const s of slots) {
         name(s)
@@ -1883,7 +1855,6 @@ export function createStack(o: StackOptions): Stack {
         copies: counts.copies,
         agains: counts.agains,
         cleaned: counts.cleaned,
-        sized,
       }
     },
     dispose() {

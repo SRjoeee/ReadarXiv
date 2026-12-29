@@ -4,6 +4,8 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, a paper whose pages are not all of one size, such as one with a table on a landscape page, has each page of the translation level with the original's, however you come to it. From the first page of another size on, the translation's pages had stood lower or higher than the original's until you went back to the first page, and the first quick translation of such a page could lie off its lines. The page you are reading stays where it is as the sizes of the others become known, and a link into a page of another size, or one turned on its sheet, lands on its target.
+- Fixed: in the PDF reader, side by side, the first scroll after the window is resized moves both sides at once. The other side had stood still for about half a second, then caught up.
 - Fixed: in the PDF reader, a paper that keeps a second reference list, such as an appendix's, opens in translation where arXiv's PDF prints the main list alone; the reader had said that it could not be translated. In such a paper the main list's entries are translated too.
 - Fixed: in the PDF reader, more papers open in translation: those whose LaTeX packages change the commands our copy of the paper is read by had an extra page or an error of ours, and the reader said that they could not be translated.
 - Fixed: in the PDF reader, a paper whose pages are drawn as one embedded piece each is translated in place; those pages had stayed in the original language.

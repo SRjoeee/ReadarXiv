@@ -33,6 +33,8 @@ vi.mock('../src/panes/panes.ts', async (real) => ({
           if (name === 'on') return () => () => {}
           if (name === 'right') return { on: () => () => {}, pages: 0 }
           if (name === 'reading') return () => readingAt
+          // (every page's own box known)
+          if (name === 'ready') return (_: number, go: () => void) => go()
           return (...args: unknown[]) => {
             asked.push({ name: String(name), args })
             return true

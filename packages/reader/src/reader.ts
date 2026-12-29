@@ -486,6 +486,7 @@ export function openReader(
   const jumps = createJumps(host.history ? { history: host.history } : {})
   const jumpPanes: JumpPanes = {
     resolve: (d) => panes?.resolve(d) ?? Promise.resolve(null),
+    ready: (n, go) => panes?.ready(n, go),
     goTo: (t, x) => panes?.goTo(t, x),
     goToPage: (side, n) => panes?.goToPage(side, n),
     goToRect: (r) => panes?.goToRect(r),
@@ -1007,9 +1008,13 @@ export function openReader(
     }
     if (closed || !panes) return
     // (the place read and its own pane, which the heading's rectangle, or its page, moves: Back gives that pane its place)
-    oneJump.heading(from, r, page, c.ordOf(id))
     const at = r?.[0] ?? page
-    if (focus && at && root.ownerDocument.activeElement === holder) panes.focusPage(sideRead(), at)
+    const go = () => {
+      oneJump.heading(from, r, page, c.ordOf(id))
+      if (focus && at && root.ownerDocument.activeElement === holder) panes?.focusPage(sideRead(), at)
+    }
+    if (r) panes.ready(r[0], go)
+    else go()
   }
   // ---- the rows made here under way, and the reading place they are asked by
   let making: { units: readonly Unit[]; signal: AbortSignal; asked: Set<string>; run(want: Unit[]): void } | null = null

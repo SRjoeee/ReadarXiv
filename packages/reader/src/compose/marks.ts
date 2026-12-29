@@ -100,7 +100,7 @@ export function createMarks(o: { root: HTMLElement; clock: Clock }): Marks {
       const [x0, y0, x1, y1] = view as [number, number, number, number]
       const w = x1 - x0,
         h = y1 - y0
-      if (!(w > 0) || !(h > 0) || ((rotation % 360) + 360) % 360 !== 0) return unmark(n)
+      if (!(w > 0) || !(h > 0) || rotation) return unmark(n)
       let el = marks.get(n)
       if (!el) {
         el = document.createElement('div')

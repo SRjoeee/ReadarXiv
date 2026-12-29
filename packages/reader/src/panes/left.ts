@@ -1,9 +1,9 @@
 // The left pane while it is PDF.js's viewer (the stack goes under the left only where it matches what PDFViewer draws;
 // where it does not, the left keeps PDFViewer). What the website measured PDFViewer needs, set up in the reader so that
 // both hosts run it: `quietRoot` (PDF.js's write of its container's height on the root
-// restyled every element of the page, 41 to 54 ms in one task), `eagerPages` (with autoFetch off PDF.js lays every undrawn page at
-// page 1's size: a landscape page in a letter box) and `aheadHeld`, whose hold is now the reader's own (it was a module
-// variable). Each patches a class or the document's root, idempotent, holding no reader's state.
+// restyled every element of the page, 41 to 54 ms in one task) and `aheadHeld`, whose hold is now the reader's own (it was a module
+// variable). Each patches a class or the document's root, idempotent, holding no reader's state. (Its pages' own boxes, which
+// PDF.js reads as it draws them where autoFetch is off: boxes.ts.)
 //
 // PDF.js private members the left still reads (the contract's list): `_getVisiblePages`, lent by the follower so that the
 // viewer draws the pages its compositor transform shows (panes.ts `lend`); nothing else.
@@ -21,25 +21,6 @@ export function quietRoot(style: Pick<CSSStyleDeclaration, 'setProperty'>): void
   }
 }
 
-/** PDF.js's own bounds on setting a document's pages up ahead (pdf_viewer.mjs PagesCountLimit) */
-const FORCE_LAZY_PAGE_INIT = 5000,
-  PAUSE_EAGER_PAGE_INIT = 250
-interface PageViewLike {
-  pdfPage?: unknown
-  setPdfPage(page: unknown): void
-}
-interface DocLike {
-  numPages: number
-  loadingParams?: { disableAutoFetch?: boolean }
-  getPage(n: number): Promise<unknown>
-}
-interface ViewerLike {
-  pdfDocument: unknown
-  readonly pagesPromise: Promise<unknown> | null
-  eventBus: { dispatch(name: string, data: unknown): void }
-  getPageView(index: number): PageViewLike | undefined
-  setDocument(doc: unknown): void
-}
 interface QueueLike {
   getHighestPriority(
     visible: { first?: { id: number }; last?: { id: number } },
@@ -48,44 +29,7 @@ interface QueueLike {
   renderHighestPriority?(): void
 }
 // biome-ignore lint/suspicious/noExplicitAny: a class's constructor, whatever it takes (PDF.js's viewer's options)
-type ViewerClass = abstract new (...a: any[]) => ViewerLike
-
-/**
- * PDF.js's viewer with every page set up at its own size once the first has been drawn, as PDF.js does for a document whose
- * autoFetch is on; once every page is set up, `pagesloaded` is told again (as the website's set-up did)
- */
-export function eagerPages<T extends ViewerClass>(Base: T): T {
-  abstract class Eager extends Base {
-    override setDocument(pdfDocument: unknown): void {
-      super.setDocument(pdfDocument)
-      const doc = pdfDocument as DocLike | null
-      if (!doc?.loadingParams?.disableAutoFetch || !(doc.numPages > 1) || doc.numPages > FORCE_LAZY_PAGE_INIT) return
-      void this.pagesPromise?.then(
-        async () => {
-          const set: Promise<unknown>[] = []
-          for (let n = 2; n <= doc.numPages; n++) {
-            if (this.pdfDocument !== doc) return
-            const one = doc.getPage(n).then(
-              (page) => {
-                if (this.pdfDocument !== doc) return
-                const view = this.getPageView(n - 1)
-                if (view && !view.pdfPage) view.setPdfPage(page)
-              },
-              () => {},
-            )
-            set.push(one)
-            if (n % PAUSE_EAGER_PAGE_INIT === 0) await one
-          }
-          await Promise.all(set)
-          if (this.pdfDocument === doc)
-            this.eventBus.dispatch('pagesloaded', { source: this, pagesCount: doc.numPages })
-        },
-        () => {},
-      )
-    }
-  }
-  return Eager as unknown as T
-}
+type ViewerClass = abstract new (...a: any[]) => object
 
 /** a hold of the pages PDF.js draws ahead of the view (its rendering queue's pre-render), one a reader */
 export interface AheadHold {

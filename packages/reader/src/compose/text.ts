@@ -743,7 +743,7 @@ export async function textLayerOf(
   // (no Tab stop of its own, as PDF.js gives a page's layer: the right pane's Tab order stays the links')
   div.removeAttribute('tabindex')
   // (an upright page in the overlay's frame: never the slot's box, which PDF.js floors to whole CSS px)
-  if (!((vp.rotation ?? 0) % 180)) div.setAttribute('data-axt-frame', '')
+  if (!(vp.rotation % 180)) div.setAttribute('data-axt-frame', '')
   const spans = divs as HTMLElement[] | null
   if (lang && spans) for (const i of translated) if (spans[i]) spans[i].lang = lang
   // (PDF.js's text layer lays a span out at its --scale-x, pdf_viewer.css)

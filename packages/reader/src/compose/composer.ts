@@ -104,7 +104,7 @@ function regionOf(
   scale: number,
 ): { el: HTMLElement; px: number; size: [number, number]; cap: number } | null {
   const vp = stack.viewport(n)
-  if (!vp || (((vp.rotation ?? 0) % 360) + 360) % 360) return null
+  if (!vp || vp.rotation) return null
   const canvas = d.view.div.querySelector<HTMLCanvasElement>('.canvasWrapper canvas')
   if (!canvas?.width) return null
   const [vx0 = 0, , vx1 = 0, vy1 = 0] = vp.viewBox
