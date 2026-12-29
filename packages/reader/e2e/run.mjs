@@ -5147,30 +5147,31 @@ await check(
   },
 )
 await check(
-  "chrome: a refusal for now by the website's rules: the original alone, the translated displays greyed with swap and sync, the capsule's clock, its words with the time; the extension's keeps side by side, the switch whole; neither offers a retry, the session asking again by itself at our server's time (L11 second round, gaps 1, 2, 8; PDF-READER §8.1, flow-fixes F2)",
+  "chrome: a refusal for now, by the website's words: the display chosen stands and the switch is whole; a page with nothing to read is told the time, by the clock, nothing to press; the extension's its own words, with no retry either, the session asking again by itself at our server's time (PDF-READER §6.6, §8.1)",
   async () => {
     const seg = indexOf['s1-columns'].seg
     modes[seg] = { kind: 'refused' }
-    const look = async (site) => {
+    const look = async (x) => {
       const { page, context, errors } = await newPage({ path: 'chrome.html' })
-      await page.evaluate((x) => window.__c.open('s1-columns', x), site ? { site: true } : { words: true })
+      await page.evaluate((o) => window.__c.open('s1-columns', o), x)
       await waitFor(page, () => window.__c.reader?.state().layer.s === 'refused', null, 20_000)
-      await waitFor(page, () => !!document.querySelector('.capsule[data-kind="notNow"]:not([data-out])'), null, 10_000)
+      const kind = x.site ? 'hint' : 'notNow'
+      await waitFor(page, (k) => !!document.querySelector(`.capsule[data-kind="${k}"]:not([data-out])`), kind, 10_000)
       await page.waitForTimeout(400)
       const seen = await page.evaluate(() => {
         const w = window.__c.words('en')
         const radio = (n) => document.querySelector(`.seg.display [role="radio"][aria-label="${n}"]`)
         const button = (n) => document.querySelector(`button[aria-label="${n}"]`)
-        const capsule = document.querySelector('.capsule[data-kind="notNow"]:not([data-out])')
+        const capsule = document.querySelector('.capsule:not([data-out])')
         const st = window.__c.reader.state()
         return {
           shown: st.view.display,
-          stored: st.prefs.display,
-          translated: [radio(w.bilingual), radio(w.translation)].map((r) => r?.getAttribute('aria-disabled') ?? null),
-          sideBySide: [button(w.swap), button(w.sync)].map((b) => b?.getAttribute('aria-disabled') ?? null),
+          greyed: [radio(w.bilingual), radio(w.translation), button(w.swap), button(w.sync)].map(
+            (r) => r?.getAttribute('aria-disabled') ?? null,
+          ),
           sign: window.__c.signOf(capsule),
-          retry: !!capsule?.querySelector('button[data-action]'),
-          said: capsule?.querySelector('.sr-only')?.textContent ?? null,
+          press: capsule.querySelectorAll('button, a').length,
+          said: capsule.querySelector('.sr-only')?.textContent ?? null,
           due: st.layer.retryAt !== null && st.layer.retryAt > Date.now(),
         }
       })
@@ -5178,28 +5179,18 @@ await check(
       return { seen, errors: errors.filter((e) => !/status of (404|429)/.test(e)) }
     }
     try {
-      const site = await look(true)
-      const own = await look(false)
+      const [site, own] = [await look({ site: true }), await look({ words: true })]
       assert(!site.errors.length && !own.errors.length, [...site.errors, ...own.errors].join('; '))
+      for (const { seen } of [site, own])
+        assert(
+          seen.due && seen.shown === 'bilingual' && seen.greyed.every((x) => x === null) && !seen.press,
+          JSON.stringify({ site: site.seen, own: own.seen }),
+        )
       assert(
-        site.seen.due &&
-          site.seen.shown === 'original' &&
-          site.seen.stored === 'bilingual' &&
-          JSON.stringify(site.seen.translated) === '["true","true"]' &&
-          JSON.stringify(site.seen.sideBySide) === '["true","true"]' &&
-          site.seen.sign === 'clock' &&
-          !site.seen.retry &&
-          site.seen.said === 'Limit until later',
+        site.seen.sign === 'clock' && site.seen.said === 'Later, to come',
         `the website's: ${JSON.stringify(site.seen)}`,
       )
-      assert(
-        own.seen.shown === 'bilingual' &&
-          JSON.stringify(own.seen.translated) === '[null,null]' &&
-          JSON.stringify(own.seen.sideBySide) === '[null,null]' &&
-          own.seen.sign === 'info' &&
-          !own.seen.retry,
-        `the extension's: ${JSON.stringify(own.seen)}`,
-      )
+      assert(own.seen.sign === 'info', `the extension's: ${JSON.stringify(own.seen)}`)
       return { site: site.seen, own: own.seen }
     } finally {
       delete modes[seg]
@@ -5257,32 +5248,31 @@ await check(
   },
 )
 await check(
-  "chrome: the original lost, where the host words its way to arXiv's PDF: the original's pane's card, the file sign, arXiv's PDF of the version its link, the translation's pane uncovered; the extension's the translation's pane's card, with no retry while the session opens the original again by itself (L11 second round, gap 3; PDF-READER §8.1, flow-fixes F2)",
+  "chrome: the original lost, by the website's words: the capsule says so, with the alert and arXiv's PDF of the version its link, no pane with a card; the extension's the translation's pane's card, with no retry while the session opens the original again by itself (PDF-READER §6.6, §8.1)",
   async () => {
     const paper = indexOf['s1-columns'].paper
     const look = async (x) => {
       const { page, context, errors } = await newPage({ path: 'chrome.html' })
       await page.evaluate((o) => window.__c.open('s1-columns', o), x)
-      await waitFor(page, () => window.__c.reader?.state().original.s === 'failed', null, 20_000)
-      await waitFor(page, () => !!document.querySelector('.pane .card'), null, 10_000)
+      const at = x.site ? '.capsule[data-kind="hint"]' : '.pane .card'
+      await waitFor(page, (sel) => !!document.querySelector(sel), at, 20_000)
+      // (asked for again meanwhile, and lost all the same: the same words, whichever it is now)
+      await page.waitForTimeout(1500)
       const seen = await page.evaluate(() => {
-        const pane = (side) => document.querySelector(`.pane[data-side="${side}"]`)
-        const card = (side) => pane(side).querySelector('.card')
-        const left = card('left')
+        const capsule = document.querySelector('.capsule:not([data-out])')
+        const cards = [...document.querySelectorAll('.pane .card')]
         return {
-          left: left && {
-            sign: window.__c.signOf(left),
-            tone: left.getAttribute('data-tone'),
-            words: left.querySelector('p')?.textContent,
-            href: left.querySelector('a')?.getAttribute('href'),
-            label: left.querySelector('a')?.textContent,
-            covers: pane('left').hasAttribute('data-card'),
+          capsule: capsule && {
+            sign: window.__c.signOf(capsule),
+            said: capsule.querySelector('.sr-only')?.textContent ?? null,
+            link: [...capsule.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent]).flat(),
+            buttons: capsule.querySelectorAll('button').length,
           },
-          right: card('right') && {
-            words: card('right').querySelector('p')?.textContent,
-            retry: !!card('right').querySelector('button'),
-          },
-          rightCovered: pane('right').hasAttribute('data-card'),
+          cards: cards.map((k) => ({
+            side: k.closest('.pane').dataset.side,
+            words: k.querySelector('p')?.textContent,
+            retry: !!k.querySelector('button'),
+          })),
         }
       })
       await context.close()
@@ -5292,25 +5282,28 @@ await check(
     const own = await look({ words: true, original: 'broken' })
     assert(!site.errors.length && !own.errors.length, [...site.errors, ...own.errors].join('; '))
     assert(
-      site.seen.left?.sign === 'file' &&
-        site.seen.left.tone === 'wait' &&
-        site.seen.left.words === 'The original cannot be shown here' &&
-        site.seen.left.href === `https://arxiv.org/pdf/${paper}` &&
-        site.seen.left.label === 'Open the PDF on arXiv' &&
-        site.seen.left.covers &&
-        site.seen.right === null &&
-        !site.seen.rightCovered,
+      JSON.stringify(site.seen) ===
+        JSON.stringify({
+          capsule: {
+            sign: 'alert',
+            said: 'The original did not load',
+            link: [`https://arxiv.org/pdf/${paper}`, 'Open on arXiv'],
+            buttons: 0,
+          },
+          cards: [],
+        }),
       `the website's: ${JSON.stringify(site.seen)}`,
     )
     assert(
-      own.seen.left === null && own.seen.right?.words === 'The original could not be read' && !own.seen.right.retry,
+      JSON.stringify(own.seen.cards) ===
+        JSON.stringify([{ side: 'right', words: 'The original could not be read', retry: false }]),
       `the extension's: ${JSON.stringify(own.seen)}`,
     )
     return { site: site.seen, own: own.seen }
   },
 )
 await check(
-  "chrome: the original lost and the translation not to be had now, by the website's rules: its page's bare bar (its way home and the reading options alone), the capsule telling the refusal beside the original's own card; the extension's whole bar, its card with no retry (the session opens the original again by itself), no capsule (L11 third round, gaps 4 and 5; flow-fixes F2)",
+  "chrome: the original lost and the translation not to be had now, by the website's words and rules: its page's bare bar (its way home and the reading options alone), the capsule telling the original's loss alone, no card; the extension's whole bar, its card with no retry (the session opens the original again by itself), no capsule (PDF-READER §6.6, §8.1)",
   async () => {
     const seg = indexOf['s1-columns'].seg
     modes[seg] = { kind: 'refused' }
@@ -5321,12 +5314,12 @@ await check(
         page,
         () => {
           const s = window.__c.reader?.state()
-          return s?.original.s === 'failed' && s.layer.s === 'refused'
+          return !!s?.original.lost && s.layer.s === 'refused'
         },
         null,
         20_000,
       )
-      await page.waitForTimeout(600)
+      await page.waitForTimeout(900)
       const seen = await page.evaluate(() => {
         const zones = Object.fromEntries(
           [...document.querySelectorAll('header.bar > [data-zone]')].map((z) => [
@@ -5344,7 +5337,6 @@ await check(
             kind: capsule.getAttribute('data-kind'),
             said: capsule.querySelector('.sr-only')?.textContent ?? capsule.textContent,
           },
-          left: !!document.querySelector('.pane[data-side="left"] .card a'),
           right: document.querySelector('.pane[data-side="right"] .card') && {
             words: document.querySelector('.pane[data-side="right"] .card p')?.textContent ?? null,
             retry: !!document.querySelector('.pane[data-side="right"] .card button'),
@@ -5362,9 +5354,9 @@ await check(
       assert(
         JSON.stringify(site.seen.zones) === JSON.stringify({ lead: ['home'], centre: [], trail: [en.options] }) &&
           !site.seen.line &&
-          site.seen.left &&
-          site.seen.capsule?.kind === 'notNow' &&
-          /^Limit/.test(site.seen.capsule.said),
+          site.seen.right === null &&
+          site.seen.capsule?.kind === 'hint' &&
+          site.seen.capsule.said === 'The original did not load',
         `the website's: ${JSON.stringify(site.seen)}`,
       )
       assert(
@@ -5384,7 +5376,7 @@ await check(
   },
 )
 await check(
-  "chrome: our server at capacity, the open refused busy twice: the website's capsule waits in line (its words, the spinner, no retry), the display chosen standing, and goes on by itself into the first making's words; the extension's says the refusal, with no retry, and goes on by itself too (the coordinator's decision 5, 2026-11-11; PDF-READER §8.1, flow-fixes F2)",
+  "chrome: our server at capacity, the open refused busy twice: the website's capsule says the wait and nothing of it (the spinner, nothing to press, one capsule all through), the display chosen standing, and goes on by itself; the extension's says the refusal, with no retry, and goes on by itself too (the coordinator's decision 5, 2026-11-11; PDF-READER §8.1, flow-fixes F2)",
   async () => {
     const seg = indexOf['s2-splits'].seg
     const look = async (x) => {
@@ -5432,15 +5424,10 @@ await check(
     const own = await look({})
     assert(!site.errors.length && !own.errors.length, [...site.errors, ...own.errors].join('; '))
     const capsules = (x) => x.seen.map((s) => s.capsule).filter(Boolean)
-    const queue = capsules(site).find((c) => c.said === 'Waiting in line')
     assert(
-      queue?.kind === 'progress' &&
-        queue.spinner &&
-        !queue.retry &&
-        capsules(site).some((c) => c.said === 'Translating, the first time') &&
-        !capsules(site).some((c) => c.kind === 'notNow') &&
-        // (waiting in line is a wait, not a refusal: the display chosen stands throughout, nothing jumps when the open is taken;
-        // flow-fixes F5)
+      capsules(site).length > 0 &&
+        capsules(site).every((c) => c.kind === 'progress' && c.spinner && !c.retry && /^(first|rest)/.test(c.said)) &&
+        // (a wait, not a refusal: the display chosen stands throughout, nothing jumps when the open is taken; flow-fixes F5)
         site.seen.every((x) => x.display !== 'original') &&
         site.layer === 'ready',
       `the website's: ${JSON.stringify(site.seen)}`,
@@ -5488,7 +5475,7 @@ await check(
           }
           look()
         })
-        await page.evaluate((x) => window.__c.open('s5-links', x), { wait: true, site: true, narrow: 'shown', ...o })
+        await page.evaluate((x) => window.__c.open('s5-links', x), { site: true, narrow: 'shown', ...o })
         // (a link of the page under the capsule, whose words are what a press there falls on)
         if (o.late) {
           await page.waitForSelector('.capsule')
@@ -5554,7 +5541,7 @@ await check(
   },
 )
 await check(
-  "chrome: a narrow window while the paper is made, by the website's rule: the original held, the switch at the original, the chip that shows the translation once some is there, pressed the translation shown; the extension's shows the translation alone from the first (L11 second round, gaps 7 and 4)",
+  "chrome: a narrow window while the paper is made, by the website's rule: the original held, the switch at the original, and the translation chosen there shown, which is written; the extension's shows the translation alone from the first (L11 second round, gap 7; PDF-READER §6.6)",
   async () => {
     const seg = indexOf['s2-splits'].seg
     const look = async (x) => {
@@ -5578,21 +5565,12 @@ await check(
           shown: await page.evaluate(() => window.__c.reader.state().view.display),
           radios: await radios(),
         }
-        const chip = '.capsule[data-kind="progress"] button[data-action]'
         let pressed = null
         if (x.site) {
-          await waitFor(page, (sel) => !!document.querySelector(sel), chip, 20_000).catch(async (e) => {
-            const at = await page.evaluate(() => ({
-              state: window.__c.reader?.state(),
-              chrome: window.__c.controller.getState(),
-              capsule: document.querySelector('.capsule')?.outerHTML ?? null,
-            }))
-            throw new Error(
-              `${e.message}: ${JSON.stringify({ rows: at.state?.rows, layer: at.state?.layer, phase: at.chrome.phase, translated: at.chrome.translated, display: at.chrome.display, capsule: at.capsule?.slice(0, 300) })}`,
-            )
-          })
+          await waitFor(page, () => window.__c.reader?.state().layer.s === 'ready', null, 20_000)
           const before = await page.evaluate(() => window.__c.reader.state().view.display)
-          await page.locator(chip).click()
+          const name = await page.evaluate(() => window.__c.words('en').translation)
+          await page.locator(`.seg.display [role="radio"][aria-label="${name}"]`).click()
           await waitFor(page, () => window.__c.controller.getState().display === 'translation', null, 10_000)
           await waitFor(page, () => (window.__c.reader?.probe().laidPages ?? 0) > 0, null, 20_000)
           pressed = {
@@ -5629,7 +5607,7 @@ await check(
   },
 )
 await check(
-  "reader: our server's word on arXiv's HTML version taken before any ask of arXiv's; the website's link in its own words (L11 second round, gap 5)",
+  "reader: our server's word on arXiv's HTML version taken before any ask of arXiv's; a host's link in its own words (L11 second round, gap 5)",
   async () => {
     const seg = indexOf['s1-columns'].seg
     const paper = indexOf['s1-columns'].paper
@@ -5642,7 +5620,7 @@ await check(
         page.on('request', (r) => {
           if (/^https:\/\/arxiv\.org\/html\//.test(r.url())) asked.push(r.url())
         })
-        await page.evaluate(() => window.__c.open('s1-columns', { site: true }))
+        await page.evaluate(() => window.__c.open('s1-columns', { words: true }))
         await waitFor(page, () => window.__c.reader?.state().layer.s === 'refused', null, 20_000)
         await page.waitForTimeout(600)
         const seen = await page.evaluate(() => {
@@ -19218,6 +19196,82 @@ for (const [where, before] of [
     },
   )
 
+await check(
+  "glance: a paper with no final version to come, our server past the visitor's limit or unable to make it: each page is read in its glance, asked once, on a desktop window beside arXiv's page and on an upright phone's with no press; nothing is greyed for it, and nothing said, with a page's top edge at the window's foot too (s7-long, our own stand-in faces, the host's translations its own)",
+  async () => {
+    const seg = indexOf['s7-long'].seg
+    const visit = async (page0) => {
+      const { page, context, errors } = await newPage({ ...page0, path: 'chrome.html' })
+      const { seen, shows, turnTo } = glanceHands(page)
+      await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+      await page.evaluate(glanceWatch)
+      await shows(1, 'G')
+      await turnTo(2)
+      await shows(2, 'G')
+      await page.waitForTimeout(800)
+      const { asks } = await seen()
+      const now = await page.evaluate(() => {
+        const w = window.__c.words('en')
+        const radio = (n) => document.querySelector(`.seg.display [role="radio"][aria-label="${n}"]`)
+        return {
+          said: document.querySelector('.capsule:not([data-out])')?.textContent ?? null,
+          chosen: [w.original, w.bilingual, w.translation].map((n) => radio(n)?.getAttribute('aria-checked')).join(),
+          greyed: radio(w.translation)?.getAttribute('aria-disabled') ?? null,
+        }
+      })
+      await context.close()
+      // (page 3's head may be in view as page 2 is read)
+      const again = asks.filter((n, i) => asks.indexOf(n) !== i)
+      return {
+        asks: asks.slice(0, 2).join(),
+        again,
+        ...now,
+        errors: errors.filter((e) => !/status of (404|429)/.test(e)),
+      }
+    }
+    /** page 1 read in a window whose foot is where page 2 begins (`height`; none given: where it does, told): nothing of it shows */
+    const atFoot = async (height) => {
+      const { page, context } = await newPage({ viewport: { width: 1280, height: height ?? 900 }, path: 'chrome.html' })
+      await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+      await page.evaluate(glanceWatch)
+      await glanceHands(page).shows(1, 'G')
+      await page.waitForTimeout(800)
+      const now = await page.evaluate(() => ({
+        next: document.querySelector('#right [data-page-number="2"]').getBoundingClientRect().top,
+        said: document.querySelector('.capsule:not([data-out])')?.textContent ?? null,
+      }))
+      await context.close()
+      return now
+    }
+    standIn = { plan: () => 'file', log: [] }
+    const out = {}
+    try {
+      modes[seg] = { kind: 'cannot', html: false }
+      const { next } = await atFoot()
+      const foot = await atFoot(next)
+      assert(foot.next === next && foot.said === null, `page 2 at the foot (${next}): ${JSON.stringify(foot)}`)
+      for (const kind of ['refused', 'cannot']) {
+        modes[seg] = { kind, html: false }
+        out[kind] = await Promise.all([visit({ viewport: { width: 1280, height: 900 } }), visit(PHONE)])
+      }
+    } finally {
+      delete modes[seg]
+      standIn = null
+    }
+    const read = { asks: '1,2', again: [], said: null, greyed: null, errors: [] }
+    const want = [
+      { ...read, chosen: 'false,true,false' },
+      { ...read, chosen: 'false,false,true' },
+    ]
+    for (const got of Object.values(out))
+      assert(
+        want.every((x, i) => Object.entries(x).every(([k, v]) => JSON.stringify(got[i][k]) === JSON.stringify(v))),
+        JSON.stringify(out),
+      )
+    return out
+  },
+)
+
 /** a letter page of text on colours that end inside it: five lines in white, dark blue under their left half and dark red under
  *  the right, and five in black on two light colours; each half ends at 300 points across */
 const twoGrounds = () => {
@@ -19321,7 +19375,7 @@ await check(
 
 /** a letter page of what a glance has read wrong: two rows' names drawn before their numbers, a rule between them; a row's name
  *  beside an upright line, the place past it empty; a paragraph whose last line has the next one's first beside it; a formula that
- *  ends with a sign before two words, and one whose bracket is shut in no block of the page */
+ *  ends with a sign before two words, and one whose bracket is shut in no block of the page; and a link in a green box */
 const tight = () => {
   const text = (x, y, s, face = 'F') => `BT /${face} 10 Tf ${x} ${y} Td (${s.replace(/[()]/g, '\\$&')}) Tj ET`
   const rule = (y) => `72 ${y} 300 .5 re f`
@@ -19329,7 +19383,7 @@ const tight = () => {
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F 5 0 R /M 6 0 R >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Annots [7 0 R] /Resources << /Font << /F 5 0 R /M 6 0 R >> >> >>',
     {
       dict: '',
       data: [
@@ -19350,10 +19404,11 @@ const tight = () => {
     },
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /CMMI10 >>',
+    '<< /Type /Annot /Subtype /Link /Rect [90 570 140 582] /Border [0 0 1] /C [0 1 0] /A << /S /URI /URI (https://arxiv.org/abs/2600.00003) >> >>',
   ])
 }
 await check(
-  "glance: a page of tight places, our own: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, and a formula takes no word past its sign and is never cut in half",
+  "glance: a page of tight places, our own: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, a formula takes no word past its sign and is never cut in half, and the box arXiv's page draws round a link is not drawn over the translation, the link itself still there",
   async () => {
     const { seg } = indexOf['s7-long']
     const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
@@ -19389,6 +19444,23 @@ await check(
         })
       })
       await context.close()
+      // (the original's box round its link, and the same page's with the translation alone, where it is drawn with links of its own)
+      const boxOf = async (display, side) => {
+        const { page, context } = await newPage({ viewport: { width: 1500, height: 1000 }, path: 'chrome.html' })
+        await page.evaluate((o) => window.__c.open('s7-long', { site: true, narrow: 'shown', ...o }), {
+          display,
+          glance,
+        })
+        await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 5)
+        await waitFor(page, (side) => !!document.querySelector(`#${side} .linkAnnotation a[href]`), side)
+        const box = await page.evaluate(
+          (side) => getComputedStyle(document.querySelector(`#${side} .linkAnnotation`)).borderTopColor,
+          side,
+        )
+        await context.close()
+        return box
+      }
+      const boxes = await Promise.all([boxOf('bilingual', 'left'), boxOf('translation', 'right')])
       const detail = JSON.stringify(seen)
       const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
       const said = (y) =>
@@ -19409,6 +19481,7 @@ await check(
       )
       assert(/one half of what/.test(said(480)), `a word cut from its sentence: ${detail}`)
       assert(!said(440), `half a formula translated: ${detail}`)
+      assert(boxes.join() === 'rgb(0, 255, 0),rgba(0, 0, 0, 0)', `a link's box: ${boxes.join()}`)
       assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
       return seen.length
     } finally {

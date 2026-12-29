@@ -3,7 +3,6 @@
 // session's events drive the store, and nothing reads the viewers back. Either session feeds it: the extension's run of a
 // paper on its layer (its own events) or the reader's (openReader's state, told as these events); the chrome is the same.
 import { type ProviderErrorKind, R } from '@readarxiv/ui'
-import { GLANCE } from '../glance/built.ts'
 import type { Prefs, PrefsPatch } from '../prefs.ts'
 import type { Work } from './progress.ts'
 import { GOES_ON as GOES_ON_STOPS, LASTING as PAPERS } from '../session/machine.ts'
@@ -108,8 +107,8 @@ export type SessionEvent =
   | { type: 'preparing'; progress: number | null }
   /** the layer is coming: a catalog, or a prepare's first objects */
   | { type: 'coming' }
-  /** the layer's catalog: the paper's prepare, where there was one, is over */
-  | { type: 'prepared' }
+  /** the layer's catalog: the paper's prepare, where there was one, is over (`made` false: with no layer of it) */
+  | { type: 'prepared'; made?: false }
   /** the layer's side: opening, open, or refused (no layer for the visit), its pages laid, and (none where absent) the pages
    *  asked near the view it shows as arXiv's by the rule, never laid */
   | { type: 'layer'; state: 'opening' | 'open' | 'refused'; laid: number; total: number; original?: number }
@@ -138,15 +137,19 @@ export type SessionEvent =
   | { type: 'faces' }
   /** a jump to go back from, or none any more (the back capsule, UI.md S-R-29, stands while there is) */
   | { type: 'back'; on: boolean }
-  /** the visit's glance has drawn a page: a translation to read stands on the right, before any page of the layer */
-  | { type: 'glance'; on: boolean }
-  /** what the reader waits for now, told whole each time any of it changes */
-  | { type: 'wait'; now: Waiting | null }
-/** what the reader waits for (events.ts waitOf): its stage, the language and what the work for it is at (null: at no step of it now);
- *  or why it goes no further for now */
+  /** what the reader is told of the wait now, whole each time any of it changes; `read`: a page in view has a translation on it;
+   *  `whole`: every one of them its final page */
+  | { type: 'wait'; now: Waiting | null; read: boolean; whole: boolean }
+/** what the reader is told of the wait (events.ts waitOf): its stage, the language and what the work for it is at (null: at no step of
+ *  it now); or why it goes no further for now */
 export type Waiting = { stage: 'first' | 'rest'; target: string; work: Work | null } | Stopped
-/** a wait that goes no further: the network lost, after which it goes on, or a failure with its cause */
-export type Stopped = { stage: 'offline' } | { stage: 'failed'; why: 'original' | Unavailable | ProviderErrorKind }
+/** a wait that goes no further: the network lost, after which it goes on; asked for again at a time (`until`); a scan, which has no text
+ *  to translate; or what is `lost` until the reader does something for it */
+export type Stopped =
+  | { stage: 'offline' }
+  | { stage: 'until'; at: number }
+  | { stage: 'scan' }
+  | { stage: 'lost'; what: 'original' | 'translation' }
 /** what a session is given: the panes it draws into, and where it tells its events */
 export interface SessionHost {
   left: HTMLElement
@@ -184,9 +187,6 @@ export interface ReaderState {
   unavailable: { why: Unavailable; retryAt: number | null; self?: true } | null
   /** 0–1, the share of the paper's paragraphs translated */
   progress: number
-  /** a run's rows coming in: from its first batch to its end (or a refusal), whatever the phase, which the original's failure
-   *  holds meanwhile (the capsule beside the original's own card tells the run: status.ts stageOf) */
-  rowsComing: boolean
   /** the paragraphs translated of the paper's, as the run last told them (a host's words count them) */
   translated: { got: number; total: number }
   /** our server's document followed, its stream lost and asked again: the run under way not heard for now */
@@ -251,8 +251,10 @@ export interface ReaderState {
   /** the reader chose a display this visit (the switch, a chip that shows the translation): a host's hold for the narrow
    *  window is theirs to end (parts.tsx `narrow`) */
   chose: boolean
-  /** what the reader waits for now (the session's `wait`); null: nothing. The open's, until a session tells */
+  /** what the reader is told of the wait now (the session's `wait`); null: nothing. The open's, until a session tells */
   wait: Waiting | null
+  /** every page in view is its final page: a wait's end is its work's */
+  whole: boolean
   /** a page of the translation has been before the reader this visit, where one is shown: a narrow window's display is settled by it
    *  for a host that words the wait (status.ts displayShown), and another language does not bring the original back */
   landed: boolean
@@ -265,8 +267,6 @@ export interface ReaderState {
   exportFailed: ExportForm | null
   /** a jump inside the paper to go back from: the back capsule stands (BackCapsule.tsx, UI.md S-R-29) */
   back: boolean
-  /** the visit's glance has drawn a page (the session's `glance`) */
-  glance?: boolean
 }
 /** the files the reader makes (UI.md S-R-09): the translation's, the side-by-side's */
 export type ExportForm = 'translation' | 'side-by-side'
@@ -282,7 +282,6 @@ export const INITIAL: ReaderState = {
   layer: { laid: 0, total: 0 },
   unavailable: null,
   progress: 0,
-  rowsComing: false,
   translated: { got: 0, total: 0 },
   reconnecting: false,
   network: false,
@@ -310,6 +309,7 @@ export const INITIAL: ReaderState = {
   toast: null,
   chose: false,
   wait: null,
+  whole: false,
   landed: false,
   made: false,
   exporting: null,
@@ -345,9 +345,9 @@ export interface Session {
   setNarrow(on: boolean): void
   /** a step of a wheel's pinch over a side (§6.8), about `origin` */
   pinch(which: Side, factor: number, origin: [number, number]): void
-  /** the original held on screen for now, whatever display is chosen, or let go (a host's rule, parts.tsx `narrow` and
-   *  `refusal`): never written; the reader's own choice of a display ends it. A session that has none holds nothing (the
-   *  extension's, whose rules ask for none) */
+  /** the original held on screen for now, whatever display is chosen, or let go (a host's rule, parts.tsx `narrow`):
+   *  never written; the reader's own choice of a display ends it. A session that has none holds nothing (the extension's, whose rules
+   *  ask for none) */
   hold?(on: boolean): void
 }
 
@@ -365,9 +365,8 @@ const ERROR_KINDS: readonly ProviderErrorKind[] = [
 ]
 const kindOf = (kind: string | undefined): ProviderErrorKind =>
   (ERROR_KINDS as readonly string[]).includes(kind ?? '') ? (kind as ProviderErrorKind) : 'unknown'
-/** a translation is on screen to read (a page of the layer laid, or the glance's pages before it): a failure then leaves it
- *  readable, its card not over it */
-const drawn = (state: ReaderState) => (GLANCE && !!state.glance) || state.layer.laid > 0
+/** a translation is on screen to read (a page of the layer laid): a failure then leaves it readable, its card not over it */
+const drawn = (state: ReaderState) => state.layer.laid > 0
 /** a page of the layer settled where the translation shows: laid, or shown as arXiv's by the rule (the side's `original`), where
  *  nothing is to be laid: the end held for a page (laying) waits for neither. Not `drawn`: no translation is on such a page, so a
  *  run stopped short over it still shows its card */
@@ -393,15 +392,11 @@ const withFailures = (state: ReaderState, failures: ReaderState['failures']): Re
  * reading, the failure kept; one with nothing laid is the card's
  */
 export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
-  if (GLANCE && event.type === 'glance') return !!state.glance === event.on ? state : { ...state, glance: event.on }
   switch (event.type) {
     case 'back':
       return state.back === event.on ? state : { ...state, back: event.on }
-    case 'wait': {
-      const { now } = event
-      const landed = state.landed || (state.display !== 'original' && (!now || now.stage === 'rest'))
-      return { ...state, wait: now, landed }
-    }
+    case 'wait':
+      return { ...state, wait: event.now, whole: event.whole, landed: state.landed || event.read }
     case 'display':
       // an address with no paper has no translated display to be had: the original stays selected, whatever the saved
       // settings ask for (the radio of a display out of reach was left selected, and its pane hidden)
@@ -484,7 +479,8 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       const failed: ReaderState = {
         ...withFailures(state, failures),
         phase: drawn(state) ? 'ready' : 'failed',
-        wait: { stage: 'failed', why: pdf ? 'original' : kind },
+        // (the original's is told by the session, which may be asking for it again)
+        ...(pdf ? {} : { wait: { stage: 'lost', what: 'translation' }, whole: false }),
       }
       // (the end: nothing is asked again whatever was promised before it, so the retry is offered, its card shown over pages
       // laid before it too, none of which is left to read. A crash ended no asking: the session lives, and what it said it
@@ -501,9 +497,14 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       return { ...state, preparing, unavailable: null, phase, made: true }
     }
     case 'prepared':
-      return state.preparing === null && state.phase !== 'preparing'
+      return state.preparing === null && state.phase !== 'preparing' && (event.made ?? state.made) === state.made
         ? state
-        : { ...state, preparing: null, phase: state.phase === 'preparing' ? 'ready' : state.phase }
+        : {
+            ...state,
+            preparing: null,
+            phase: state.phase === 'preparing' ? 'ready' : state.phase,
+            made: event.made ?? state.made,
+          }
     case 'coming':
       return state.unavailable === null && state.available
         ? state
@@ -575,7 +576,6 @@ function reduceRunFree(
         begun: true,
         laying: false,
         progress,
-        rowsComing: true,
         translated: countOf(state, event),
         failedUnits: event.lost,
         failureAt: null,
@@ -587,7 +587,6 @@ function reduceRunFree(
       const progress = event.total ? Math.min(1, event.got / event.total) : 1
       const counted = {
         ...state,
-        rowsComing: false,
         translated: countOf(state, event),
         failureAt: event.stopped ? (event.retryAt ?? null) : null,
         selfAsks: { ...state.selfAsks, service: !!event.stopped && !!event.self },
@@ -628,13 +627,12 @@ function reduceRunFree(
     case 'unavailable': {
       const lasting = LASTING.has(event.why)
       // (a wait the session goes on from by itself, as it says (`self`): the run it pauses stays the phase, its prepare's place
-      // and its rows' coming with it, so that its line goes on and nothing reads as done between the session's own asks: one
+      // with it, so that its line goes on and nothing reads as done between the session's own asks: one
       // wait, PDF-READER §8.1)
       const paused = GOES_ON.has(event.why) && !!event.self
       return {
         ...state,
         preparing: paused ? state.preparing : null,
-        rowsComing: paused ? state.rowsComing : false,
         unavailable: { why: event.why, retryAt: event.retryAt, ...(event.self ? { self: true as const } : {}) },
         // the paper's own: its translated displays greyed; a language the layer does not set: the language's notice
         available: lasting && event.why !== 'target' ? false : state.available,

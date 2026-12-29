@@ -14,7 +14,6 @@ import {
   linkSaid,
   PREPARE_DEADLINE_MS,
   type Prefs,
-  REFUSED_ASKS,
   type Ref,
   resources,
   type State,
@@ -479,50 +478,6 @@ describe('the session: engaged, the link, the layer', () => {
     expect(m.has('open')).toBe(false)
     expect(holdOf(m.s)).toBe('paper')
   })
-  it('a hold takes the translated display away, but not from under a glance: its pane stays until the glance goes', () => {
-    const m = machine()
-    m.feed({ i: 'original.opened', t: m.live('original'), pages: 3, bytes: 1 })
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-    m.feed({ i: 'open.answered', t: m.live('open'), doc: null })
-    m.feed({ i: 'panes.glanced', on: true })
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-    expect(holdOf(m.s)).toBe('paper')
-    expect(displayOf(m.s)).toBe('bilingual')
-    m.feed({ i: 'panes.glanced', on: false })
-    expect(displayOf(m.s)).toBe('original')
-  })
-  it('a glance is of the original its pages are drawn over: its word of a translation to read ends with that original (its file proved another and opened again, or not to be had), is not taken while no original is open, and comes back only once a page of the one open now is told', () => {
-    const m = machine()
-    const glanced = () => [m.s.original.s, !!m.s.panes.glanced]
-    m.feed({ i: 'original.opened', t: m.live('original'), pages: 3, bytes: 1 })
-    m.feed({ i: 'panes.glanced', on: true })
-    expect(glanced()).toEqual(['open', true])
-    // (the tab's file is not the layer's: opened again, our copy)
-    m.feed({ i: 'original.mismatch', t: m.live('original') })
-    expect(glanced()).toEqual(['opening', false])
-    // (a page of the opening before told late: none of its pages stands)
-    m.feed({ i: 'panes.glanced', on: true })
-    expect(glanced()).toEqual(['opening', false])
-    m.feed({ i: 'original.opened', t: m.live('original'), pages: 3, bytes: 1 })
-    expect(glanced()).toEqual(['open', false])
-    m.feed({ i: 'panes.glanced', on: true })
-    expect(glanced()).toEqual(['open', true])
-    m.feed({ i: 'original.failed', t: m.live('original'), why: 'not-found' })
-    expect(glanced()).toEqual(['failed', false])
-    m.feed({ i: 'panes.glanced', on: true })
-    expect(glanced()).toEqual(['failed', false])
-  })
-  it('a hold shows the original once the original a glance stood over is gone: the pane is kept under a glance that stands, never under the word of one whose pages are gone', () => {
-    const m = machine()
-    m.feed({ i: 'original.opened', t: m.live('original'), pages: 3, bytes: 1 })
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-    m.feed({ i: 'open.answered', t: m.live('open'), doc: null })
-    m.feed({ i: 'panes.glanced', on: true })
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-    expect([holdOf(m.s), displayOf(m.s)]).toEqual(['paper', 'bilingual'])
-    m.feed({ i: 'original.failed', t: m.live('original'), why: 'not-found' })
-    expect([holdOf(m.s), displayOf(m.s)]).toEqual(['paper', 'original'])
-  })
   it('a lasting refusal keeps the original, lets the link go and asks nothing more', () => {
     const m = machine()
     m.feed({
@@ -549,7 +504,7 @@ describe('the session: engaged, the link, the layer', () => {
     const open = refused.live('open')
     refused.feed({ i: 'open.answered', t: open, doc: null, refused: { why: 'other', afterMs: 5000, at: 5000 } })
     expect(refused.s.layer).toMatchObject({ s: 'refused', why: 'unreachable', retryAt: 5000 })
-    expect([refused.s.pacing, refused.s.refusals]).toEqual([null, 0])
+    expect([refused.s.pacing, refused.s.paced]).toEqual([null, 0])
   })
   it('a deployment newer than the tab: outdated, told once, whether the follow, the open or the layer says it', () => {
     const byLayer = machine()
@@ -814,7 +769,7 @@ describe('the session: the open, wherever the document lacks what the visit need
     w.feed({ i: 'paper', t: w.live('link'), doc: { ...NEWER, rev: 4 } })
     expect(w.s.rows.s).toBe('complete')
   })
-  it('a refused open backs off as now: given back, asked again once the 429’s wait is over, three in a row at most whatever the follow hears meanwhile (no answer of a paper still lacking moves it on); a retry asks at once', () => {
+  it('a refused open backs off as now: given back, asked again once the 429’s wait is over, however often, the follow meanwhile moving nothing on (no answer of a paper still lacking does); a retry within the wait asks nothing', () => {
     const m = machine()
     m.feed({ i: 'paper', t: m.live('link'), doc: stale(1) })
     /** the open refused for capacity, our server's document beside it (its wait stored as the prepare's retryAt) */
@@ -834,35 +789,30 @@ describe('the session: the open, wherever the document lacks what the visit need
     m.feed({ i: 'time', t: m.timerAt(30_000), now: 30_000 })
     expect(opens(m)).toEqual([{ slot: 'open', target: ZH }])
     expect(m.has('link')).toBe(true)
-    for (let n = 2; n <= REFUSED_ASKS; n++) {
-      refuse('quota', 1000)
+    for (let n = 2; n <= 6; n++) {
+      refuse('quota', 60_000)
+      const due = m.s.now + 60_000
+      expect(m.s.link, `refusal ${n}`).toMatchObject({ s: 'stopped', why: 'limit', retryAt: due, wake: due })
+      expect(opens(m)).toEqual([])
       // (the follow meanwhile: the paper still lacks what was asked, so the run of 429s goes on)
-      m.feed({ i: 'time', t: (m.s.link as { timer: Ticket }).timer, now: m.s.now + 1000 })
+      m.feed({ i: 'time', t: (m.s.link as { timer: Ticket }).timer, now: due })
       m.feed({
         i: 'paper',
         t: m.live('link'),
         doc: stale(m.s.doc?.rev ?? 0, { prepare: prep('done', { retryAt: m.s.now }) }),
       })
+      expect(m.s.paced).toBe(n)
       expect(opens(m)).toEqual([{ slot: 'open', target: ZH }])
     }
-    refuse('quota', 1000)
-    const due = m.s.now + 1000
-    expect(m.s.link).toMatchObject({ s: 'stopped', why: 'limit', retryAt: due, wake: null })
-    expect(opens(m)).toEqual([])
-    // (a retry before our server's time asks nothing; at it, at once)
-    m.feed({ i: 'cmd.retry' })
-    expect(opens(m)).toEqual([])
-    m.at(due).feed({ i: 'cmd.retry' })
-    expect(opens(m)).toEqual([{ slot: 'open', target: ZH }])
   })
 })
 
 describe("the session: our server's pacing (today's run)", () => {
-  it('a 429 waits its time and asks again, three times in a row at most; the next stops the look until a retry', () => {
+  it('a 429 waits its time and asks again, however many in a row; a retry within the wait waits it out', () => {
     const m = machine()
-    for (let n = 1; n <= REFUSED_ASKS; n++) {
+    for (let n = 1; n <= 8; n++) {
       m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 60_000 })
-      expect(m.s.link).toMatchObject({ s: 'stopped', why: 'limit', retryAt: (n - 1) * 60_000 + 60_000 })
+      expect(m.s.link).toMatchObject({ s: 'stopped', why: 'limit', retryAt: n * 60_000, wake: n * 60_000 })
       expect(m.has('link')).toBe(false)
       // (a retry within the wait waits it out)
       m.feed({ i: 'cmd.retry' })
@@ -870,44 +820,18 @@ describe("the session: our server's pacing (today's run)", () => {
       m.feed({ i: 'time', t: m.timerAt(n * 60_000), now: n * 60_000 })
       expect(m.has('link')).toBe(true)
     }
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 60_000 })
-    // (the fourth: our server's time kept, said and the retry's, but not asked again by the session itself)
-    const due = m.s.now + 60_000
-    expect(m.s.link).toMatchObject({ s: 'stopped', why: 'limit', retryAt: due, wake: null, timer: null })
-    m.feed({ i: 'cmd.retry' })
-    expect(m.has('link')).toBe(false)
-    // a retry at our server's time asks at once, for three more
-    m.at(due).feed({ i: 'cmd.retry' })
-    expect(m.has('link')).toBe(true)
-    expect(m.s.refusals).toBe(0)
-    for (let n = 1; n <= REFUSED_ASKS; n++) {
-      m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 1000 })
-      m.feed({ i: 'time', t: (m.s.link as { timer: Ticket }).timer, now: m.s.now + 1000 })
-    }
-    m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 1000 })
-    expect(m.s.link).toMatchObject({ s: 'stopped', retryAt: m.s.now + 1000, wake: null })
   })
-  it("our server at capacity (busy) is a line the paper waits in: asked again by itself at our server's time however many times, never counted with the limit's 429s (the coordinator's decision 5, 2026-11-11)", () => {
+  it("our server at capacity (busy) is a line the paper waits in: asked again by itself at our server's time however many times (the coordinator's decision 5, 2026-11-11)", () => {
     const m = machine()
     m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-    for (let n = 1; n <= REFUSED_ASKS + 3; n++) {
+    for (let n = 1; n <= 6; n++) {
       m.feed({ i: 'open.answered', t: m.live('open'), doc: null, refused: { why: 'busy', afterMs: 30_000 } })
       const due = m.s.now + 30_000
       expect(m.s.link, `refusal ${n}`).toMatchObject({ s: 'stopped', why: 'busy', retryAt: due, wake: due })
-      expect(m.s.refusals).toBe(0)
       m.feed({ i: 'time', t: m.timerAt(due), now: due })
       m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
       expect(m.has('open'), `asked again after refusal ${n}`).toBe(true)
     }
-    // (the visitor's new papers spent beside it still stop the look past their three)
-    for (let n = 1; n <= REFUSED_ASKS + 1; n++) {
-      m.feed({ i: 'open.answered', t: m.live('open'), doc: null, refused: { why: 'quota', afterMs: 1000 } })
-      if (n <= REFUSED_ASKS) {
-        m.feed({ i: 'time', t: m.timerAt(m.s.now + 1000), now: m.s.now + 1000 })
-        m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
-      }
-    }
-    expect(m.s.link).toMatchObject({ s: 'stopped', why: 'limit', wake: null })
   })
   it("a 429's wait is our server's as it names it, however long: the time said, the retry's and the session's own next ask; one with no time named waits a second", () => {
     const m = machine()
@@ -948,25 +872,26 @@ describe("the session: our server's pacing (today's run)", () => {
     here.feed({ i: 'env.online', on: false })
     expect(linkSaid(here.s, true)).toEqual({ reconnecting: false, network: false })
   })
-  it('an answer that moves the paper on ends a run of 429s', () => {
+  it('an answer that moves the paper on ends a run of 429s: the next waits as the first did', () => {
     const m = machine()
-    for (let n = 1; n <= REFUSED_ASKS; n++) {
+    for (let n = 1; n <= 3; n++) {
       m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 1000 })
-      m.feed({ i: 'time', t: (m.s.link as { timer: Ticket }).timer, now: n * 1000 })
+      const { timer, wake } = m.s.link as { timer: Ticket; wake: number }
+      expect(wake - m.s.now).toBe(1000 * 2 ** (n - 1))
+      m.feed({ i: 'time', t: timer, now: wake })
     }
     m.feed({ i: 'paper', t: m.live('link'), doc: preparing(1, UNITS) })
-    expect(m.s.refusals).toBe(0)
+    expect(m.s.paced).toBe(0)
     m.feed({ i: 'follow.lost', t: m.live('link'), why: 'limit', afterMs: 1000 })
-    expect(m.s.link).toMatchObject({ s: 'stopped', retryAt: m.s.now + 1000 })
+    expect(m.s.link).toMatchObject({ s: 'stopped', retryAt: m.s.now + 1000, wake: m.s.now + 1000 })
   })
-  it('an open refused for capacity is given back and asked again after its wait; not counted with the limit’s 429s', () => {
+  it('an open refused for capacity is given back and asked again after its wait', () => {
     const m = machine()
     m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
     m.feed({ i: 'open.answered', t: m.live('open'), doc: null, refused: { why: 'busy', afterMs: 30_000 } })
     expect(m.s.layer).toEqual({ s: 'none' })
     expect(m.s.open).toMatchObject({ t: null, asked: [], missing: false })
     expect(m.s.link).toMatchObject({ s: 'stopped', why: 'busy', retryAt: 30_000 })
-    expect(m.s.refusals).toBe(0)
     m.feed({ i: 'cmd.retry' })
     expect(m.s.link.s).toBe('stopped')
     m.feed({ i: 'time', t: m.timerAt(30_000), now: 30_000 })
@@ -1001,29 +926,32 @@ describe("the session: our server's pacing (today's run)", () => {
     expect(here.has('link')).toBe(false)
     expect(here.s.rows.target).toBe('ja')
   })
-  it("the visitor's rate of asks (a 429 our server words `rate-limited`): its own cause, waited out and asked again by itself, never counted as a limit", () => {
+  it("the visitor's rate of asks (a 429 our server words `rate-limited`): its own cause, waited out and asked again by itself", () => {
     const m = machine()
-    for (let n = 1; n <= REFUSED_ASKS + 2; n++) {
+    for (let n = 1; n <= 5; n++) {
       m.feed({ i: 'follow.lost', t: m.live('link'), why: 'rate', afterMs: 60_000 })
       expect(m.s.link).toMatchObject({ s: 'stopped', why: 'rate', retryAt: m.s.now + 60_000, wake: m.s.now + 60_000 })
       m.feed({ i: 'time', t: m.timerAt(m.s.now + 60_000), now: m.s.now + 60_000 })
       expect(m.has('link')).toBe(true)
     }
-    expect(m.s.refusals).toBe(0)
     // (the open refused for the rate: the same)
     m.feed({ i: 'follow.lost', t: m.live('link'), why: 'not-opened' })
     m.feed({ i: 'open.answered', t: m.live('open'), doc: null, refused: { why: 'rate', afterMs: 60_000 } })
     expect(m.s.link).toMatchObject({ s: 'stopped', why: 'rate', wake: m.s.now + 60_000 })
   })
   it("a 429 that names no wait (0 s) is asked again no sooner than a second on, and the same refusal again backs off, doubled to thirty seconds or our server's time at most; the time said stays our server's", () => {
-    // (the visitor's rate, and our server at capacity, the queue's, which neither counts toward REFUSED_ASKS)
-    for (const why of ['rate', 'busy'] as const) {
+    for (const why of ['rate', 'busy', 'limit'] as const) {
       const q = machine()
       const asks: number[] = []
       for (let n = 1; n <= 10; n++) {
         q.feed({ i: 'follow.lost', t: q.live('link'), why: 'not-opened' })
         asks.push(q.s.now)
-        q.feed({ i: 'open.answered', t: q.live('open'), doc: null, refused: { why, afterMs: 0 } })
+        q.feed({
+          i: 'open.answered',
+          t: q.live('open'),
+          doc: null,
+          refused: { why: why === 'limit' ? 'quota' : why, afterMs: 0 },
+        })
         // (said as our server named it: due now; the session's own next ask its own)
         expect(q.s.link).toMatchObject({ s: 'stopped', why, retryAt: q.s.now })
         const wake = (q.s.link as { wake: number }).wake
@@ -1121,7 +1049,7 @@ describe("the session: our server's pacing (today's run)", () => {
     m.feed({ i: 'paper', t: m.live('link'), doc: preparing(1, UNITS) })
     expect(m.s.prepare.since).toBe(0)
     m.at(200_000).feed({ i: 'env.visible', on: false })
-    expect(m.s.prepare).toEqual({ spent: 200_000, since: null, timer: null })
+    expect(m.s.prepare).toEqual({ of: 1, spent: 200_000, since: null, timer: null })
     // (an hour hidden)
     m.at(3_800_000).feed({ i: 'env.visible', on: true })
     m.feed({ i: 'paper', t: m.live('link'), doc: preparing(2, UNITS) })

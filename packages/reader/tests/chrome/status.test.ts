@@ -69,7 +69,7 @@ describe("the states (the reader's design, §8)", () => {
     expect(lineOf(at({ phase: 'failed' })).on).toBe(false)
   })
   it("the line by the prepare's stage, its places in turn on the prepare's stretch; the translation after a prepare from where the prepare left it, without one from the download (the coordinator's decision 4, 2026-11-11)", () => {
-    const v = (over: Partial<ReaderState>, prepared = false) => lineOf(at(over), false, prepared).value
+    const v = (over: Partial<ReaderState>, prepared = false) => lineOf(at(over), prepared).value
     const PREPARED = 0.15 + 0.85 * 0.5
     const places = [0, 0.02, 0.12, 0.52, 0.68, 0.97].map((progress) =>
       v({ phase: 'preparing', made: true, preparing: { progress } }),
@@ -89,16 +89,6 @@ describe("the states (the reader's design, §8)", () => {
     ).toEqual([PREPARED, PREPARED + (1 - PREPARED) * 0.5, 1])
     expect([0, 0.5, 1].map((progress) => v({ phase: 'translating', progress }))).toEqual([0.15, 0.15 + 0.85 * 0.5, 1])
   })
-  it("the line while the original is held on screen as the paper is made (a host's rule): the original's load, whole once read, as the website's page draws it (L11 third round, gap 3)", () => {
-    const held = (over: Partial<ReaderState>) => lineOf(at({ display: 'original', loaded: 1, ...over }), true)
-    expect(held({ phase: 'preparing', preparing: { progress: 0.2 } })).toEqual({ on: true, value: 1 })
-    expect(held({ phase: 'translating', progress: 0.3, made: true })).toEqual({ on: true, value: 1 })
-    expect(held({ phase: 'preparing', loaded: 0.6 })).toEqual({ on: true, value: 0.6 })
-    // (nothing under way: no line, held or not; and not held, the prepare's share as before)
-    expect(held({ phase: 'ready' }).on).toBe(false)
-    expect(lineOf(at({ display: 'original', loaded: 1, phase: 'preparing' })).value).toBeCloseTo(0.15)
-  })
-
   it('counts the paragraphs that failed, with 重试, until closed — the retry where the run stopped for the service', () => {
     expect(capsuleOf(at({ phase: 'ready', failedUnits: 3, failure: 'network' }), none, LANGUAGES)).toEqual({
       kind: 'notice',
@@ -554,94 +544,20 @@ describe("a host's words for the states (parts.tsx StateWords: the website's own
   })
 })
 
-describe("the capsule beside the lost original's own card (StateWords openOriginal: the website's; L11 third round, gap 5)", () => {
-  const WORDS: StateWords = {
-    queued: 'queued',
-    translating: (got, total, _chip, first) => (first ? 'translating, first' : `translating ${got} / ${total}`),
-    notNow: () => 'unavailable for now',
-    noPdf: 'no pdf',
-    originalLost: 'no original',
-    openOriginal: 'Open the PDF on arXiv',
-  }
-  /** the original could not be read: its failure the phase */
-  const lost = (over: Partial<ReaderState>) =>
-    at({ phase: 'failed', failures: { pdf: 'network', service: null }, failure: 'network', ...over })
-  const said = (s: ReaderState, words: StateWords = WORDS) => {
-    const c = capsuleOf(s, none, LANGUAGES, words)
-    return c && { kind: c.kind, text: textOf(c.words), ...('href' in c && c.href ? { href: c.href } : {}) }
-  }
-  it("tells the translation's state beside it, as the website's page does: a refusal for now with its retry, a run's stage, the paper's own refusal", () => {
-    expect(said(lost({ unavailable: { why: 'unreachable', retryAt: null } }))).toEqual({
-      kind: 'notNow',
-      text: 'unavailable for now',
-    })
-    expect(said(lost({ preparing: { progress: 0.3 } }))).toEqual({
-      kind: 'progress',
-      text: 'translating, first',
-    })
-    expect(said(lost({ unavailable: { why: 'busy', retryAt: 5 } }))).toEqual({ kind: 'progress', text: 'queued' })
-    expect(said(lost({ rowsComing: true, translated: { got: 3, total: 10 } }))).toEqual({
-      kind: 'progress',
-      text: 'translating 3 / 10',
-    })
-    expect(said(lost({ available: false, unavailable: { why: 'no-source', retryAt: null } }))).toEqual({
-      kind: 'unavailable',
-      text: 'no pdf',
-    })
-    // (nothing under way, nothing refused: nothing to tell)
-    expect(said(lost({}))).toBeNull()
+describe("the original held by the host's rule for a narrow window (status.ts heldOf)", () => {
+  const making = { narrow: true, made: true, phase: 'preparing' as const, preparing: { progress: null } }
+  it("no such rule given (the extension's): never", () => {
+    expect(heldOf(at(making), {})).toBe(false)
   })
-  it("tells nothing where the card is the pane's whole answer: the extension's (no card of the original's own), a service's failure too, a load", () => {
-    const states = [
-      lost({ unavailable: { why: 'unreachable', retryAt: null } }),
-      lost({ preparing: { progress: 0.3 } }),
-      lost({ rowsComing: true, translated: { got: 3, total: 10 } }),
-    ]
-    const { openOriginal: _, ...extension } = WORDS
-    for (const s of states) {
-      expect(said(s, extension)).toBeNull()
-      expect(said({ ...s, failures: { pdf: 'network', service: 'no-key' } })).toBeNull()
-    }
-    expect(said(at({ phase: 'loading', preparing: { progress: 0.3 } }))).toBeNull()
-  })
-})
-
-describe("the original held by the host's rules (status.ts heldOf; L11's second round, gaps 7 and 8)", () => {
-  const busy = { unavailable: { why: 'busy' as const, retryAt: null } }
-  it("neither rule given (the extension's): never", () => {
-    for (const over of [busy, { narrow: true, phase: 'preparing' as const, preparing: { progress: null } }])
-      expect(heldOf(at({ phase: 'ready', ...over }), {})).toBe(false)
-  })
-  it("`refusal: 'original'`: a refusal for now with nothing laid, at any width; not one with pages laid, nor the paper's own, nor waiting in line", () => {
-    const rules = { refusal: 'original' as const }
-    // (our server at capacity: the paper waits its turn, a wait as the first-time wait is, the display chosen kept)
-    expect(heldOf(at({ phase: 'ready', ...busy }), rules)).toBe(false)
-    expect(heldOf(at({ phase: 'ready', unavailable: { why: 'refused', retryAt: null } }), rules)).toBe(true)
-    expect(heldOf(at({ phase: 'ready', unavailable: { why: 'unreachable', retryAt: null } }), rules)).toBe(true)
-    expect(heldOf(at({ phase: 'ready', ...busy, layer: { laid: 2, total: 4 } }), rules)).toBe(false)
-    expect(
-      heldOf(at({ phase: 'ready', available: false, unavailable: { why: 'no-source', retryAt: null } }), rules),
-    ).toBe(false)
-    expect(heldOf(at({ phase: 'ready' }), rules)).toBe(false)
-  })
-  it("`narrow: 'shown'`: in a narrow window while the paper is made or refused for now, until the reader chooses; a paper served, never", () => {
+  it('while the paper is made in this visit, until the reader chooses or a page of the translation is before them', () => {
     const rules = { narrow: 'shown' as const }
-    const narrow = { narrow: true }
-    expect(heldOf(at({ ...narrow, phase: 'preparing', preparing: { progress: null } }), rules)).toBe(true)
-    // (made again with its translation on screen: that stays)
-    expect(
-      heldOf(at({ ...narrow, phase: 'preparing', preparing: { progress: null }, layer: { laid: 2, total: 4 } }), rules),
-    ).toBe(false)
-    // (and its new run, all of its pages laid or some)
-    expect(heldOf(at({ ...narrow, phase: 'translating', made: true, layer: { laid: 2, total: 4 } }), rules)).toBe(false)
-    // (the original still loading: a prepare told meanwhile)
-    expect(heldOf(at({ ...narrow, phase: 'loading', preparing: { progress: 0.2 } }), rules)).toBe(true)
-    expect(heldOf(at({ ...narrow, phase: 'translating', made: true }), rules)).toBe(true)
-    expect(heldOf(at({ ...narrow, phase: 'ready', ...busy }), rules)).toBe(true)
-    // (a paper served, its rows read: not made this visit; the run ended; a wide window; the reader's own choice)
-    expect(heldOf(at({ ...narrow, phase: 'translating' }), rules)).toBe(false)
-    expect(heldOf(at({ ...narrow, phase: 'ready', made: true }), rules)).toBe(false)
-    expect(heldOf(at({ phase: 'preparing', preparing: { progress: null } }), rules)).toBe(false)
-    expect(heldOf(at({ ...narrow, phase: 'translating', made: true, chose: true }), rules)).toBe(false)
+    expect(heldOf(at(making), rules)).toBe(true)
+    // (the original still loading, a prepare told meanwhile; the run that follows; its end)
+    for (const phase of ['loading', 'translating', 'ready'] as const)
+      expect(heldOf(at({ ...making, phase }), rules)).toBe(true)
+    // (a wide window; the reader's own choice; a page of it before them; a paper made before the visit, or refused for now)
+    for (const over of [{ narrow: false }, { chose: true }, { landed: true }, { made: false }, { noPaper: true }])
+      expect(heldOf(at({ ...making, ...over }), rules)).toBe(false)
+    expect(heldOf(at({ narrow: true, unavailable: { why: 'refused', retryAt: null } }), rules)).toBe(false)
   })
 })

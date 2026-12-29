@@ -10,25 +10,17 @@ import { textOf } from '../../src/chrome/capsule-words.ts'
 import { eventsOf } from '../../src/chrome/events.ts'
 import { INITIAL, reduce, type ReaderState as ChromeState } from '../../src/chrome/model.ts'
 import type { StateWords } from '../../src/chrome/parts.tsx'
-import {
-  type Capsule,
-  type Card,
-  capsuleOf,
-  cardOf,
-  heldOf,
-  refusedNow,
-  retryOffered,
-} from '../../src/chrome/status.ts'
+import { type Capsule, type Card, capsuleOf, cardOf, heldOf, retryOffered } from '../../src/chrome/status.ts'
 import { DEFAULTS, type Prefs } from '../../src/prefs.ts'
 import type { ReaderState } from '../../src/reader.ts'
 import {
   againOf,
+  comes,
   linkSaid,
   type Doc,
   displayOf,
   type Input,
   init,
-  REFUSED_ASKS,
   type Ref,
   resources,
   type State,
@@ -163,7 +155,9 @@ function visit(store: Store, beats: Beat[], refusals: Refusal[] = [], hold = fal
             ? { s: 'refused', why: s.layer.why, retryAt: s.layer.retryAt, ...(again.layer ? { self: true } : {}) }
             : l.s === 'stopped'
               ? { s: 'refused', why: l.why, retryAt: l.retryAt, ...(again.layer ? { self: true } : {}) }
-              : { s: 'none' },
+              : s.layer.s === 'preparing'
+                ? { s: 'preparing', stage: s.layer.stage }
+                : { s: 'none' },
       rows:
         r.s === 'none'
           ? { ...base, s: 'none' }
@@ -187,7 +181,9 @@ function visit(store: Store, beats: Beat[], refusals: Refusal[] = [], hold = fal
         narrow: false,
         sides: { left: { page: 1, pages: 4 }, right: { page: 1, pages: 4 } },
         outline: [],
+        pages: [s.panes.laid > 0 ? 'final' : 'none'],
       },
+      comes: comes(s),
       ...linkSaid(s, (r.s === 'arriving' || run.asking) && view.waits),
       faces: null,
       crashed: false,
@@ -439,47 +435,20 @@ describe('an action is offered only where the session will not take it by itself
     expect([...resources(before.s).values()]).toContainEqual({ slot: 'timer', at: END })
     for (const t of [END, END + 420]) expect(words(before.capsuleAt(t)), `at ${t}`).toBe(`limit until ${END}`)
   })
-  it("a time the session does not ask at by itself drops from its sentence once it has come (the chrome's to decide, the host's words saying the time they are given)", () => {
-    const store: Store = { units: new Map(), rows: new Map() }
-    const v = visit(store, [
-      { at: 100, opened: true },
-      { at: T, lost: 'server' },
-    ])
-    expect(v.chrome.unavailable).toMatchObject({ why: 'unreachable' })
-    const beats: Beat[] = [{ at: 100, opened: true }]
-    let t = T
-    for (let n = 1; n <= REFUSED_ASKS + 1; n++) {
-      beats.push(ask(t))
-      if (n <= REFUSED_ASKS) beats.push({ at: t + 1000, timers: true })
-      t += 1000
-    }
-    const past = visit(
-      store,
-      beats,
-      Array.from({ length: REFUSED_ASKS + 1 }, () => ({ why: 'quota', afterMs: 1000, at: null })),
-    )
-    const due = (past.s.link as { retryAt: number }).retryAt
-    expect(words(past.capsuleAt(due - 1))).toBe(`limit until ${due}`)
-    expect(words(past.capsuleAt(due))).toBe('limit')
-  })
-  it("past the refusals the session waits out by itself, the limit is the reader's to retry: offered at its time", () => {
+  it("the limit is asked at its time by the session itself, however often it is answered: said until then, never the reader's to retry", () => {
     const store: Store = { units: new Map(), rows: new Map() }
     const beats: Beat[] = [{ at: 100, opened: true }]
-    let t = T
-    for (let n = 1; n <= REFUSED_ASKS + 1; n++) {
-      beats.push(ask(t))
-      if (n <= REFUSED_ASKS) beats.push({ at: t + 1000, timers: true })
-      t += 1000
-    }
+    const n = 6
+    for (let k = 0; k < n; k++) beats.push({ at: T + k * 60_000, timers: true }, ask(T + k * 60_000))
     const v = visit(
       store,
       beats,
-      Array.from({ length: REFUSED_ASKS + 1 }, () => ({ why: 'quota', afterMs: 1000, at: null })),
+      Array.from({ length: n }, () => ({ why: 'quota', afterMs: 60_000, at: null })),
     )
-    expect(v.s.link).toMatchObject({ s: 'stopped', why: 'limit', wake: null })
-    const due = (v.s.link as { retryAt: number }).retryAt
-    expect(retryOffered(v.capsuleAt(due - 1) as Capsule)).toBe(false)
-    expect(retryOffered(v.capsuleAt(due) as Capsule)).toBe(true)
+    const { retryAt, wake } = v.s.link as { retryAt: number; wake: number }
+    expect([v.s.paced, wake]).toEqual([n, retryAt])
+    expect(words(v.capsuleAt(retryAt - 1))).toBe(`limit until ${retryAt}`)
+    for (const t of [retryAt - 1, retryAt]) expect(retryOffered(v.capsuleAt(t) as Capsule), String(t)).toBe(false)
   })
   it("the visitor's rate of asks and the network itself, which the session waits out by itself: never a retry", () => {
     const store: Store = { units: new Map(), rows: new Map() }
@@ -671,7 +640,7 @@ describe('failed passages are told only where the session is not already asking 
 describe('waiting in line is a wait, not a refusal (the coordinator, 2026-11-12; the flow-demo of 2026-11-11, F5)', () => {
   // (the recording: our server at capacity, the open refused busy at 0 s, asked again at 4.2 s and 12.4 s, then taken: the website
   // showed the original alone, zoomed to fit, and jumped to side by side once the open was taken)
-  it("while queued the page stands as in the first-time wait: the display chosen kept, the translated displays not greyed; the narrow window's hold kept", () => {
+  it("while queued the page stands as in the first-time wait: the display chosen kept; a narrow window's original held once the paper is made", () => {
     const store: Store = { units: new Map(), rows: new Map() }
     const busy: Refusal = { why: 'busy', afterMs: 4200, at: null }
     const v = visit(
@@ -688,37 +657,21 @@ describe('waiting in line is a wait, not a refusal (the coordinator, 2026-11-12;
       [busy, busy],
       true,
     )
-    const site = { refusal: 'original' as const, narrow: 'shown' as const }
+    const site = { narrow: 'shown' as const }
     const queued = v.seen.filter((x) => x.chrome?.unavailable?.why === 'busy')
     expect(queued.length).toBeGreaterThan(1)
-    for (const x of v.seen.filter((y) => y.chrome)) {
-      const c = x.chrome as ChromeState
-      // (the site's rules: the original held, the translated displays greyed, only for a true refusal for now)
-      expect(heldOf(c, site), `held at ${x.at}`).toBe(false)
-      expect(refusedNow(c), `greyed at ${x.at}`).toBe(false)
-    }
-    // (a narrow window holds the original while the paper waits its turn, as it does while the paper is made)
+    for (const x of v.seen) if (x.chrome) expect(heldOf(x.chrome, site), `held at ${x.at}`).toBe(false)
+    // (nothing is made while the paper waits its turn: what is there to read is shown in a narrow window too)
     for (const x of queued)
-      expect(heldOf({ ...(x.chrome as ChromeState), narrow: true }, site), `narrow at ${x.at}`).toBe(true)
+      expect(heldOf({ ...(x.chrome as ChromeState), narrow: true }, site), `narrow at ${x.at}`).toBe(false)
     expect(heldOf({ ...v.chrome, narrow: true }, site)).toBe(true)
-    // (a true refusal for now keeps today's hold)
-    const quota = visit(
-      store,
-      [
-        { at: 100, opened: true },
-        { at: 200, lost: 'not-opened' },
-      ],
-      [{ why: 'quota', afterMs: 60_000, at: null }],
-    )
-    expect(heldOf(quota.chrome, site)).toBe(true)
-    expect(refusedNow(quota.chrome)).toBe(true)
   })
 })
 
 describe("the display the reader chose is kept while the session goes on by itself, with no period to end and nothing of the reader's (the coordinator, 2026-11-12; the flow-demo, (b))", () => {
-  const site = { refusal: 'original' as const, narrow: 'shown' as const }
+  const site = { narrow: 'shown' as const }
   const steps = (v: ReturnType<typeof visit>) => v.seen.filter((x) => x.chrome) as { at: number; chrome: ChromeState }[]
-  it("the visitor's rate of asks: neither held nor greyed at any step; a narrow window's hold as before", () => {
+  it("the visitor's rate of asks: held at no step, in a narrow window neither", () => {
     const store: Store = { units: new Map(), rows: new Map() }
     const v = visit(
       store,
@@ -734,13 +687,10 @@ describe("the display the reader chose is kept while the session goes on by itse
     )
     const rated = steps(v).filter((x) => x.chrome.unavailable?.why === 'rate')
     expect(rated.length).toBeGreaterThan(0)
-    for (const x of steps(v)) {
-      expect(heldOf(x.chrome, site), `held at ${x.at}`).toBe(false)
-      expect(refusedNow(x.chrome), `greyed at ${x.at}`).toBe(false)
-    }
-    for (const x of rated) expect(heldOf({ ...x.chrome, narrow: true }, site), `narrow at ${x.at}`).toBe(true)
+    for (const x of steps(v)) expect(heldOf(x.chrome, site), `held at ${x.at}`).toBe(false)
+    for (const x of rated) expect(heldOf({ ...x.chrome, narrow: true }, site), `narrow at ${x.at}`).toBe(false)
   })
-  it("the network down during a first making: neither held nor greyed at any step, back to the making once online; a narrow window's hold as before", () => {
+  it("the network down during a first making: held at no step, back to the making once online; a narrow window's hold stands through it", () => {
     const store: Store = { units: new Map(), rows: new Map() }
     const v = visit(store, [
       { at: 100, opened: true },
@@ -751,13 +701,10 @@ describe("the display the reader chose is kept while the session goes on by itse
     ])
     const down = steps(v).filter((x) => x.chrome.unavailable?.why === 'network')
     expect(down.length).toBeGreaterThan(0)
-    for (const x of steps(v)) {
-      expect(heldOf(x.chrome, site), `held at ${x.at}`).toBe(false)
-      expect(refusedNow(x.chrome), `greyed at ${x.at}`).toBe(false)
-    }
+    for (const x of steps(v)) expect(heldOf(x.chrome, site), `held at ${x.at}`).toBe(false)
     for (const x of down) expect(heldOf({ ...x.chrome, narrow: true }, site), `narrow at ${x.at}`).toBe(true)
   })
-  it("where the translation cannot come before a period ends (the limit) or for our server's fault with its time: held and greyed, as today's site", () => {
+  it("the limit and our server's fault, whose time is to come, hold nothing either: there is a quick translation to read", () => {
     const store: Store = { units: new Map(), rows: new Map() }
     const quota = visit(
       store,
@@ -767,12 +714,12 @@ describe("the display the reader chose is kept while the session goes on by itse
       ],
       [{ why: 'quota', afterMs: 60_000, at: null }],
     )
-    expect([heldOf(quota.chrome, site), refusedNow(quota.chrome)]).toEqual([true, true])
+    expect([quota.chrome, { ...quota.chrome, narrow: true }].map((c) => heldOf(c, site))).toEqual([false, false])
     const server = visit(store, [
       { at: 100, opened: true },
       { at: 200, lost: 'server' },
     ])
-    expect([heldOf(server.chrome, site), refusedNow(server.chrome)]).toEqual([true, true])
+    expect([server.chrome, { ...server.chrome, narrow: true }].map((c) => heldOf(c, site))).toEqual([false, false])
   })
 })
 

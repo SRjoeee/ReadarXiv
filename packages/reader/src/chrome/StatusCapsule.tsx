@@ -10,12 +10,11 @@
 // for a reason a retry mends
 // (status.ts capsuleOf); the sentence for a write storage refused (S-R-22) is one of them, an error that stays until it
 // is closed or a later write lands. The narrow window's words leave by themselves after 5 s of being read, waiting while
-// the pointer is over them or they hold the focus (S-R-14), and so, after 6 s, does a host's word that a paper has its quick
-// translation alone, held by the focus: a press or a pointer there is the page's (reader.css). Settings that cannot be read are said
+// the pointer is over them or they hold the focus (S-R-14). Settings that cannot be read are said
 // for as long as it is so, with the way to the settings page and no close (S-R-21). A paper that cannot be had as a bilingual PDF has no close: its HTML version is a link, opened where
 // the settings say — a new tab, or this one, the reader's own or the PDF page it lies over (`_top`; a click lets a frame
 // navigate its page). A failure never takes the focus; the card's reason is said in this region
-import { Check, CircleAlert, Clock, Info, type IconNode, X } from 'lucide'
+import { Check, CircleAlert, Clock, File, Info, type IconNode, WifiOff, X } from 'lucide'
 import { type FocusEvent, type HTMLAttributes, useEffect, useId, useRef, useState } from 'react'
 import { R, S, Icon } from '@readarxiv/ui'
 import type { ReaderController } from './model.ts'
@@ -25,26 +24,18 @@ import { linkable } from './links.ts'
 import { useParts } from './parts.tsx'
 import { TippedButton } from './TippedButton.tsx'
 import { textOf } from './capsule-words.ts'
-import {
-  type Capsule,
-  capsuleLook,
-  capsuleOf,
-  cardOf,
-  dueAt,
-  originalCardOf,
-  retryOffered,
-  type Sign,
-  spokenOf,
-} from './status.ts'
+import { type Capsule, capsuleLook, capsuleOf, cardOf, dueAt, retryOffered, type Sign, spokenOf } from './status.ts'
 import { useReader } from './use-reader.ts'
 import { useWait } from './Wait.tsx'
 
 /** a capsule's signs by name (status.ts Look); the spinner is the capsule's own */
-const SIGNS: Readonly<Record<Exclude<Sign, 'spinner' | 'file'>, IconNode>> = {
+const SIGNS: Readonly<Record<Exclude<Sign, 'spinner'>, IconNode>> = {
   info: Info,
   check: Check,
   clock: Clock,
   alert: CircleAlert,
+  file: File,
+  offline: WifiOff,
 }
 
 export function StatusCapsule({
@@ -57,7 +48,6 @@ export function StatusCapsule({
   // the notice of failed passages closed, at its count (status.ts Seen)
   const [noticeClosed, setNoticeClosed] = useState(0)
   const [narrowShown, setNarrowShown] = useState(false)
-  const [quickRead, setQuickRead] = useState(false)
   // the refused writes closed: a new refusal is told again
   const [refusalsSeen, setRefusalsSeen] = useState(0)
   const parts = useParts()
@@ -75,13 +65,12 @@ export function StatusCapsule({
   const clock = useClock(useReader(controller, (s) => dueAt(s, Date.now())))
   const wait = useWait()
   const wanted = useReader(controller, (s) =>
-    capsuleOf(
-      s,
-      { noticeClosed, narrowShown: narrowShown || !owed, quickRead, refusalsSeen },
-      parts.languages,
-      parts.words,
-      { retry: parts.retry, now: clock, wait, ...(parts.linkOrigins ? { origins: parts.linkOrigins } : {}) },
-    ),
+    capsuleOf(s, { noticeClosed, narrowShown: narrowShown || !owed, refusalsSeen }, parts.languages, parts.words, {
+      retry: parts.retry,
+      now: clock,
+      wait,
+      ...(parts.linkOrigins ? { origins: parts.linkOrigins } : {}),
+    }),
   )
   // a capsule that goes is kept 160 ms, leaving (reader.css .capsule[data-out]); one that comes replaces it at once
   const [leaving, setLeaving] = useState<Capsule | null>(null)
@@ -93,7 +82,6 @@ export function StatusCapsule({
   const now = useWaitShown(wanted, one || last.current !== null || leaving !== null)
   // the card fills the translation's pane and takes no focus: its reason is said here, where it is announced
   const card = useReader(controller, (s) => cardOf(s, parts.reason, parts.words))
-  const originalCard = useReader(controller, (s) => originalCardOf(s, parts.reason, parts.words))
   // a load or a translation under way: said here, shown by the progress line alone; the capsule's to say where the host words the wait
   const spoken = useReader(controller, one ? () => '' : spokenOf)
   const sameTab = useReader(controller, (s) => s.prefs?.links === 'same-tab')
@@ -108,11 +96,8 @@ export function StatusCapsule({
     last.current = now
     setLeaving(null)
   }, [now?.kind, now?.words])
-  const quick = now?.kind === 'unavailable' && !!now.passing
-  const passing = quick || now?.kind === 'narrow'
-  const linger = useTimedLeave(passing, quick ? QUICK_MS : NARROW_MS, () =>
-    quick ? setQuickRead(true) : setNarrowShown(true),
-  )
+  const passing = now?.kind === 'narrow'
+  const linger = useTimedLeave(passing, NARROW_MS, () => setNarrowShown(true))
   // (the last until it is kept: never a frame without it, nor another element in its place)
   const capsule = now ?? leaving ?? last.current
   // a run's capsule (a host's words) says its stage once, with the count it starts at: the count that moves is not said again
@@ -122,29 +107,29 @@ export function StatusCapsule({
     // (its words once a stage; a share of the work is no word)
     stageSaid.current = { stage: now.stage, words: one ? now.words.prefix.trim() : textOf(now.words) }
   if (now?.kind !== 'progress') stageSaid.current = null
-  // a refusal's retry, offered unless the session asks again by itself or the host's rule withholds it until its time
-  // (status.ts retryOffered)
-  const retryNow = capsule?.kind === 'notNow' && retryOffered(capsule)
+  // a retry, offered unless the session asks again by itself or the host's rule withholds it until its time (status.ts retryOffered)
+  const retryNow = !!capsule && retryOffered(capsule)
   // words alone, no chip at the end: padded there as at the start (reader.css)
   const alone =
     capsule?.kind === 'narrow' ||
     capsule?.kind === 'toast' ||
     (capsule?.kind === 'progress' && !capsule.show) ||
     (capsule?.kind === 'unavailable' && !capsule.href) ||
-    (capsule?.kind === 'notNow' && !retryNow && !capsule.href)
+    ((capsule?.kind === 'notNow' || capsule?.kind === 'hint') && !retryNow && !capsule.href)
   // the capsule that leaves by itself holds nothing a keyboard can reach, so it is a stop of its own while it is shown: a
   // group its words name, whose focus holds it as the pointer does. The others are reached by
   // their actions
   const words = useId()
   const timed = passing ? { tabIndex: 0, role: 'group', 'aria-labelledby': words } : {}
-  const link = capsule && (capsule.kind === 'unavailable' || capsule.kind === 'notNow') && capsule.href
+  const linked =
+    capsule?.kind === 'unavailable' || capsule?.kind === 'notNow' || capsule?.kind === 'hint' ? capsule : null
+  const link = linked?.href
   // the host's settings page, as every link the chrome draws from a host (chrome/links.ts)
   const settings = linkable(parts.settingsHref, parts.linkOrigins)
   // its sign by the host's rule (parts.tsx `signs`), at the time drawn
   const look = useReader(controller, (s) => (capsule ? capsuleLook(capsule, s, parts.signs, clock) : null))
   return (
     <div role="status" className="capsule-slot">
-      {originalCard && <span className="sr-only">{originalCard.reason}</span>}
       {card && <span className="sr-only">{card.reason}</span>}
       {/* (a run's capsule says it, once it enters, and so does the capsule of its pause, the session going on by itself (`self`):
           the wait's own words; while its wait is too short to be seen, nothing says it) */}
@@ -156,7 +141,7 @@ export function StatusCapsule({
           key={one ? 'one' : capsule.kind}
           one={one}
           kind={capsule.kind}
-          icon={look.sign === 'spinner' ? 'spinner' : SIGNS[look.sign === 'file' ? 'info' : look.sign]}
+          icon={look.sign === 'spinner' ? 'spinner' : SIGNS[look.sign]}
           data-tone={look.tone}
           words={capsule.words}
           {...(capsule.kind === 'progress' ? { spoken: now === null ? '' : (stageSaid.current?.words ?? '') } : {})}
@@ -168,7 +153,7 @@ export function StatusCapsule({
           {...timed}
           {...linger}
           // what follows the words, named by what it holds: another brings it in with the motion
-          afterKey={`${link ? 'link' : ''}|${capsule.kind === 'notice' ? capsule.action : capsule.kind === 'unreadable' ? 'settings' : retryNow ? 'retry' : capsule.kind === 'progress' ? 'show' : capsule.kind === 'export' || capsule.kind === 'exportFailed' ? capsule.kind : ''}`}
+          afterKey={`${link ? 'link' : ''}|${retryNow ? 'retry' : capsule.kind === 'unreadable' ? 'settings' : capsule.kind === 'progress' ? 'show' : capsule.kind === 'export' || capsule.kind === 'exportFailed' ? capsule.kind : ''}`}
           after={
             alone ? null : (
               <>
@@ -188,16 +173,14 @@ export function StatusCapsule({
                     {parts.words?.showTranslation}
                   </button>
                 )}
-                {((capsule.kind === 'notice' && capsule.action === 'retry') || retryNow) && (
+                {retryNow && (
                   <button type="button" data-action className="chip" onClick={controller.retry}>
                     {S.failed.retry}
                   </button>
                 )}
                 {link && (
                   <a data-action className="chip" href={link} target={sameTab ? '_top' : '_blank'} rel="noopener">
-                    {(capsule.kind === 'unavailable' || capsule.kind === 'notNow') && capsule.label
-                      ? capsule.label
-                      : R.status.useHtml}
+                    {linked.label ?? R.status.useHtml}
                   </a>
                 )}
                 {capsule.kind === 'unsupported' && (
@@ -250,8 +233,6 @@ export function StatusCapsule({
 
 /** how long the narrow window's words are read before they leave, ms: a ruling (UI.md S-R-14), unmeasured */
 const NARROW_MS = 5000
-/** how long the word that a paper has its quick translation alone is read, ms: a notice, not the state of a wait; a ruling, unmeasured */
-const QUICK_MS = 6000
 /** how long a run's wait lasts before its capsule enters, ms (PDF-READER §6.6): a wait the reader cannot perceive is not
  *  announced. Of the family of the page's mark, which PDF.js shows after 400 ms (`--loading-icon-delay`), and of the
  *  translating marks' 0.3 s delay (styles.ts `--axt-tr-delay`); a ruling, unmeasured */

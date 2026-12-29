@@ -14,7 +14,7 @@ import { PaperTitle } from './PaperTitle.tsx'
 import { useParts } from './parts.tsx'
 import { ProgressLine } from './ProgressLine.tsx'
 import { ReadingOptions } from './ReadingOptions.tsx'
-import { displayShown, nothingShown, readable, refusedNow } from './status.ts'
+import { displayShown, nothingShown } from './status.ts'
 import { useSettingsLock } from './settings-lock.ts'
 import { ToolbarButton } from './ToolbarButton.tsx'
 import { useReader } from './use-reader.ts'
@@ -55,20 +55,18 @@ function BareBar({ controller }: { controller: ReaderController }) {
 
 function PaperBar({ controller, contents, onContents }: BarProps) {
   const parts = useParts()
-  const { slots, words, narrow: narrowRule, sync: syncRule, refusal } = parts
+  const { slots, words, narrow: narrowRule, sync: syncRule } = parts
   const state = useReader(controller, (s) => ({
     swapped: s.prefs?.swapped ?? false,
     display: s.display,
     shown: displayShown(s, parts),
     narrow: s.narrow,
     paper: s.paper,
-    available: readable(s, words),
+    available: s.available,
     languageSupported: s.languageSupported,
     sync: s.sync,
     // (the host's rule: greyed until the sides can scroll together, the website's; else wherever both are shown)
     syncLocated: syncRule !== 'located' || s.syncAvailable,
-    // (a refusal for now with nothing laid, where the host's rule shows the original alone: the translated displays greyed)
-    refused: refusal === 'original' && refusedNow(s),
   }))
   const sideBySide = state.display === 'bilingual' && !state.narrow
   const lock = useSettingsLock(controller)
@@ -90,7 +88,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
             (the extension's) */}
         <DisplaySwitch
           value={state.shown}
-          translatable={state.available && state.languageSupported && !state.refused}
+          translatable={state.available && state.languageSupported}
           {...(narrowRule === 'shown' && state.narrow ? { off: ['bilingual'] as const } : {})}
           onChange={controller.setDisplay}
         />
