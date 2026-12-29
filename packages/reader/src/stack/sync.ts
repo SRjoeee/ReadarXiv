@@ -22,6 +22,7 @@ export interface Follower<P extends FollowPane = FollowPane> {
   take(side: P): void
   put(container: HTMLElement, top: number): void
   bake(): void
+  rebase(): void
   invalidate(): void
   reset(): void
   shift(pane: P): number
@@ -543,6 +544,7 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
     },
     put,
     bake,
+    rebase,
     /** a layout changed: what moves ends where it stands, and the driver's position is read afresh */
     invalidate() {
       bake()

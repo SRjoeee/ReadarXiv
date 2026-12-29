@@ -134,7 +134,7 @@ appear in tooltips, menus and to screen readers; the toolbar shows icons (§6.2)
   `zoom=62.01,x,y`) and the event's `presetValue`: read by nothing of the reader's (no `updateviewarea` listener, no
   `setHash`); (5) a link's destination on the left was scrolled by PDF.js with its zoom, so that Fit, FitH and FitV became
   its preset's names, fitted to the page jumped from (the scale is set before the scroll): the left takes a destination's
-  zoom as the right always has, and PDF.js scrolls alone (`ignoreDestinationZoom`); a FitH that names no top keeps the
+  zoom as the right always has, and stands at the point the right does (`namedOn`, §11.7); a FitH that names no top keeps the
   point PDF.js holds as its location, read before the zoom as PDF.js read it, since the zoom moves the location wherever its
   fit takes the scroll back (the review of #736: s7-long at twice the size, at the paper's end, its location's top 258.0
   pt; a FitH to page 1 landed with 21.6 at the view's top where PDF.js had kept 258.0; now 258.0); (6) the toolbar's value is the reader's
@@ -2689,14 +2689,16 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   and the other is put level with it; scrolled apart each keeps its own (`placesNow`, a zoom's as well). For a few hours each kept
   its own here even together: a page that came while one side glided to where the other was held it where it had got to, 60 pages off
   in a document of 602. What moves ends where it stands first, by one call (`bake`), on the compositor or by script: where the browser
-  has no ScrollTimeline (Firefox) the script's way went on to the level reckoned before the page came, 194 px off it.
+  has no ScrollTimeline (Firefox) the script's way went on to the level reckoned before the page came, 194 px off it. The panes put,
+  the follower counts from where they stand in the same task (`putAll`, `rebase`): left to be read at the next step, the place read
+  was that step's end, and after a window resized or a page's box come the other pane stood still for the step, half a second long.
   *The box comes first, then what is done with it* (`known`): no picture of a page is put in the right's slot, and no place inside
   a page is gone to, recorded or lit, before that page's own box is known; where it is not, the page is read for it. A jump that
   waits so is called off by the reader's next input on a pane, their next jump or another paper (`ready`); one to a page's top waits for
-  nothing. What a destination leaves out is the page's left, or its top, *as it is shown* (`namedOn`): a link to a page as a whole
-  (`/Fit`, `/FitB`, an `/XYZ` that names no number) shows it from its top, however its file turns it, and on a page on its side the
-  x alone says how far down. (The file's own top left corner, taken for it, is the foot of a page on its head: the page after was
-  shown.) Until the evening of the same day the pages of a batch were set up when its slowest had come: a tall page the right had
+  nothing. Where a destination lands is reckoned in one place for both panes (`namedOn`), and what it leaves out is the page's left,
+  or its top, *as it is shown*: a link to a page as a whole (`/Fit`, `/FitB`, an `/XYZ` that names no number) shows it from its top,
+  however its file turns it, and on a page on its side the x alone says how far down. That is PDF.js's own way on a page not turned;
+  on a turned one it takes the file's top left corner, the foot of a page on its head, and the page after was shown. Until the evening of the same day the pages of a batch were set up when its slowest had come: a tall page the right had
   drawn meanwhile stood in page 1's box, 852 px of it under the next page, and a link into a page read already landed 866 px off
   its point and stayed there, over a document of our own with one page held back.
   The right kept a table of its own before, filled once it had

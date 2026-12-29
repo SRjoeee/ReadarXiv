@@ -2168,6 +2168,24 @@ await check(
   },
 )
 
+/** the pane not read on its way to the other's place, which is told: on the compositor a glide; by script a spring, where the
+ *  browser has no ScrollTimeline (Firefox). `n`: that page read in the same task */
+async function onItsWay(page, n) {
+  const on = await page.evaluate(async (n) => {
+    const h = window.__h
+    const end = performance.now() + 5000
+    const now = () => h.panes.follower.motion()
+    while (now() !== 'glide' && now() !== 'spring') {
+      if (performance.now() > end) return `none in 5 s, the motion ${now()}`
+      await new Promise((f) => requestAnimationFrame(f))
+    }
+    const seen = now()
+    if (n) h.letPage(n)
+    return seen
+  }, n)
+  assert(on === 'glide' || on === 'spring', `waited for the left to glide to the right's place: ${on}`)
+  return on
+}
 await check(
   'boxes: a page that comes while one side glides to where the other is, on the compositor or by script, leaves both at one place; with the sides scrolled apart each stays at its own (a document of our own)',
   async () => {
@@ -2203,20 +2221,7 @@ await check(
       await page.evaluate(() => window.__h.panes.setSync(true))
       await page.mouse.move(1100, 500)
       await page.mouse.wheel(0, 40)
-      // (on the compositor a glide; by script a spring, where the browser has no ScrollTimeline: Firefox)
-      const on = await page.evaluate(async () => {
-        const h = window.__h
-        const end = performance.now() + 5000
-        const now = () => h.panes.follower.motion()
-        while (now() !== 'glide' && now() !== 'spring') {
-          if (performance.now() > end) return `none in 5 s, the motion ${now()}`
-          await new Promise((f) => requestAnimationFrame(f))
-        }
-        const seen = now()
-        h.letPage(2)
-        return seen
-      })
-      assert(on === 'glide' || on === 'spring', `waited for the left to glide to the right's place: ${on}`)
+      const on = await onItsWay(page, 2)
       await waitFor(page, () => !!window.__h.panes.leftViewer.getPageView(1).pdfPage)
       await page.waitForTimeout(900)
       const met = await places()
@@ -2234,7 +2239,7 @@ await check(
   },
 )
 await check(
-  "boxes: a link to a page as a whole, pressed, shows that page from its top, a page turned on its side or on its head too; a link that names a page's place across alone goes down to it where the page is on its side (a document of our own)",
+  'boxes: a link to a page as a whole, pressed, shows that page from its top, a page turned on its side or on its head too (a document of our own)',
   async () => {
     const out = {}
     for (const display of ['translation', 'original']) {
@@ -2269,22 +2274,120 @@ await check(
         assert(Math.abs(top) <= 12, `${display}, page ${n} ${dest}: its top at ${top}`)
         out[`${side} ${n} ${dest}`] = Math.round(top)
       }
-      for (const n of [2, 5]) {
-        const down = await page.evaluate(
-          ({ side, n }) => {
-            const { panes } = window.__h
-            panes.goTo({ page: n, dest: [n - 1, { name: 'XYZ' }, 155, null, null] }, { side, room: 20 })
-            return panes.boxOf(side, n, [155, 0, 155, 0]).top
-          },
-          { side, n },
-        )
-        await page.waitForTimeout(300)
-        const at = (await topOf(n)) + down
-        assert(Math.abs(at - 20) <= 12, `${display}, page ${n}: its place across at ${at}`)
-      }
       await context.close()
       assert(!errors.length, errors.join('; '))
     }
+    return out
+  },
+)
+await check(
+  "boxes: a point that leaves one of its numbers out lands at one place on both sides, in view, whichever way its page is turned; on a page not turned, at PDF.js's own (a document of our own)",
+  async () => {
+    const { page, context, errors } = await openBoxes('bilingual', { read: true })
+    const rows = await page.evaluate(() => {
+      const { panes } = window.__h
+      const rows = {}
+      panes.setSync(false)
+      for (const [n, turn] of [
+        [8, 0],
+        [9, 90],
+        [6, 180],
+        [5, 270],
+      ])
+        for (const at of [
+          ['FitH', 590],
+          ['FitV', 155],
+          ['XYZ', 155, null, null],
+          ['XYZ', null, 590, null],
+        ]) {
+          const dest = [n - 1, { name: at[0] }, ...at.slice(1)]
+          const landed = (side, go) => {
+            const c = panes.containerOf(side)
+            panes.goToPage(side, 1)
+            c.scrollLeft = 172
+            go()
+            const p = panes.pageElement(side, n).getBoundingClientRect(),
+              v = c.getBoundingClientRect()
+            return [p.left - v.left, p.top - v.top, Math.min(p.bottom, v.bottom) - Math.max(p.top, v.top)].map(
+              Math.round,
+            )
+          }
+          panes.zoomTo(2.5)
+          const row = ['left', 'right'].map((side) =>
+            landed(side, () => panes.goTo({ page: n, dest }, { side, keyboard: false, room: 0 })),
+          )
+          // (at the zoom the jumps have taken)
+          if (!turn)
+            row.push(
+              landed('left', () =>
+                panes.leftViewer.scrollPageIntoView({ pageNumber: n, destArray: dest, ignoreDestinationZoom: true }),
+              ),
+            )
+          rows[`${turn} ${at.join(' ')}`] = row
+        }
+      return rows
+    })
+    const wrong = Object.entries(rows).filter(
+      ([, [one, ...others]]) => one[2] < 100 || others.some((o) => o.some((v, i) => Math.abs(v - one[i]) > 1)),
+    )
+    assert(
+      !wrong.length,
+      `${wrong.length} of ${Object.keys(rows).length}: ${JSON.stringify(Object.fromEntries(wrong))}`,
+    )
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return Object.fromEntries(Object.entries(rows).map(([k, [one]]) => [k, one]))
+  },
+)
+await check(
+  'boxes: laid again, for a page that comes at rest or a window made lower while one side is on its way to the other, the panes take the next step together, on the compositor or by script (a document of our own)',
+  async () => {
+    const out = {}
+    for (const byScript of [false, true])
+      for (const act of ['page', 'height']) {
+        const { page, context, errors } = await openBoxes('bilingual', { byScript })
+        await page.evaluate(
+          (from) => {
+            const { panes, letPage } = window.__h
+            for (let n = 3; n <= 12; n++) letPage(n)
+            panes.setSync(false)
+            panes.goToPage('left', from)
+            panes.goToPage('right', 8)
+          },
+          act === 'page' ? 8 : 4,
+        )
+        await page.waitForTimeout(300)
+        await page.evaluate(() => window.__h.panes.setSync(true))
+        await page.mouse.move(1100, 500)
+        await page.mouse.wheel(0, 40)
+        if (act === 'height') {
+          await onItsWay(page)
+          await page.setViewportSize({ width: 1400, height: 888 })
+        } else {
+          await page.waitForTimeout(700)
+          await page.evaluate(() => window.__h.letPage(2))
+        }
+        await page.waitForTimeout(700)
+        // (how far the left stands from level two frames after the step, 150 ms before the pair is levelled by itself)
+        const step = page.evaluate(async () => {
+          const { panes } = window.__h
+          const c = panes.containerOf('right')
+          const frame = () => new Promise((f) => requestAnimationFrame(f))
+          const [from, end] = [c.scrollTop, performance.now() + 5000]
+          const before = panes.probe().levelError
+          while (c.scrollTop - from < 125 && performance.now() < end) await frame()
+          await frame()
+          await frame()
+          return { before, by: c.scrollTop - from, after: panes.probe().levelError }
+        })
+        await page.mouse.wheel(0, 126)
+        const { before, by, after } = await step
+        const key = `${byScript ? 'script' : 'compositor'} ${act}`
+        out[key] = [before, by, after].map(Math.round)
+        assert(by >= 125 && Math.abs(before) <= 1 && Math.abs(after) <= 2, `${key}: ${JSON.stringify(out)}`)
+        await context.close()
+        assert(!errors.length, errors.join('; '))
+      }
     return out
   },
 )
