@@ -1739,10 +1739,6 @@ The front matter, the names and addresses from the title
 to the abstract, stays the original's, whatever comes. The title is the largest text of the page's upper half, one no larger than the body
 where it is bold and stands over an abstract or prose (amsart, AASTeX), with all under it that is as large and as heavy, whatever it is cut in:
 the second line of six titles had stayed English. A subtitle set smaller is read as front matter still (2 of the 94).
-It ends where the text begins: at the abstract or the introduction by name, at the heading of the first section, or at a paragraph of
-prose (four lines or more), whichever stands highest. That heading is one told by its size or weight (`read.ts` `opensText`), its number a 1 as large
-as its words, with no 2 on its line or right under it: a number and a capital alone are an initial's, a street's, an affiliation's or a figure's
-too, over the text on 30 of 624 first pages. A section's heading set as light as the text, or numbered in Roman, ends it only as the introduction's.
 
 On the first pages of 94 papers, of the 271,420 letters the final page translates: while it may come, 5,506 stay English, and 40 in one paper (a
 project's address by the names) go back to English as it comes, where 4,248 in 25 did with the small print asked for from the

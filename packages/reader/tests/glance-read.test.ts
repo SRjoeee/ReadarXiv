@@ -1538,56 +1538,6 @@ describe('a block’s class', () => {
     ])
   })
 
-  it('leaves the names under it the original’s to where the text begins, which the heading of a first section is, however short what stands under that; a name or an address with a number before it is no such heading', async () => {
-    const under = (size: number, ...items: Item[]) =>
-      blocksOfPage(
-        page(
-          [
-            ['Reading a Paper in a Language', 150, 700, size, 'CMBX10'],
-            ['Ada Reader and Ben Writer', 170, 680, 10],
-            ...items,
-            ...para(PROSE, 580),
-          ],
-          1,
-        ),
-        OPS,
-        ALL,
-      ).blocks.map((b) =>
-        (b.lines[0]?.runs ?? [])
-          .map((r) => r.s)
-          .join('')
-          .slice(0, 14),
-      )
-    const short: Item[] = [
-      ['The words of a page are read as they stand on it, from the first of them', 72, 620, 10],
-      ['to the last, and none is read twice.', 72, 608, 10],
-    ]
-    // (the title of the body's own size, told by its weight, and one larger)
-    for (const size of [10, 17])
-      expect(under(size, ['1 Methods and Materials', 72, 640, 10, 'CMBX10'], ...short), `${size}`).toEqual([
-        'Reading a Pape',
-        'Methods and Ma',
-        'The words of a',
-        'We study the p',
-      ])
-    const names: Record<string, Item[]> = {
-      'as light as the text': [['1 University of Paper and of the Press', 150, 660, 10]],
-      'its number raised': [
-        ['1', 140, 664, 7, 'CMR7'],
-        ['University of Paper and of the Press', 150, 660, 12, 'CMR12'],
-      ],
-      'the first of two': [
-        ['1 University of Paper and of the Press', 150, 660, 10, 'CMBX10'],
-        ['2 Institute of Those Who Read', 150, 640, 10, 'CMBX10'],
-      ],
-      'two on a line': [['1 Ada Reader 2 Ben Writer', 170, 660, 12, 'CMR12']],
-      'an initial': [['A. Reader and B. Writer', 170, 660, 12, 'CMR12']],
-      'a house’s number': [['15 Paper Street, City of Those Who Read', 150, 660, 12, 'CMR12']],
-    }
-    for (const [which, items] of Object.entries(names))
-      expect(under(17, ...items), which).toEqual(['Reading a Pape', 'We study the p'])
-  })
-
   it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {
     const { blocks, members } = await read(
       [
