@@ -1218,7 +1218,7 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('stays the original’s where one of its words is not read on each of its grounds, or is lost on its own: the words move, and the grounds stay', async () => {
+  it('stays the original’s where a word read on its own ground is not on another of its block, or one is lost on its own: the words move, and the grounds stay', async () => {
     const spans = async (fill: string, bar?: Box, ground = '#101010', rest = '#000000') => {
       const items = [
         coloured('We take the value', 72, 600, rest),
@@ -1239,11 +1239,12 @@ describe('a block on a colour', () => {
     // (no reader sees it: white on the page's own white; the others' ground in its own colour)
     expect(await spans('#ffffff')).toBeUndefined()
     expect(await spans('#000000', all, '#000000', '#ffffff')).toBeUndefined()
+    // (nor sees it any more on the paper beside its tile)
+    expect(await spans('#ffffff', tile, '#ebebeb')).toBeUndefined()
     // (one ground under them all, the page's own among them, pale as the word may be on it)
     expect(await spans('#f27100', all, '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
-    // (white on two dark grounds, black on two light ones, a highlight with a word read on it: wherever they go they are read. A pale
-    // word on a pale tile may go where it is not, and on one pale ground under them all it goes nowhere)
+    // (white on two dark grounds, black on two light ones, a highlight with a word read on it: wherever they go they are read)
     const both = Array.from({ length: 4 }, (_, i) => coloured(PROSE, 72, 600 - 12 * i, '#ffffff'))
     const halves: Box[] = [
       [60, 530, 240, 612],
@@ -1251,9 +1252,22 @@ describe('a block on a colour', () => {
     ]
     expect(blocksOfPage(page(both, 1, halves, '#001a66', '#66001a'), OPS, ALL).blocks.length).toBe(1)
     expect(await spans('#0055aa', tile, '#dcecff')).toEqual([['1', { style, colour: 0x0055aa }]])
-    for (const pale of ['#c0c0c0', '#ffe099', '#ffffff'])
-      expect([pale, await spans(pale, tile, '#dcecff')]).toEqual([pale, undefined])
-    expect(await spans('#c0c0c0', all, '#dcecff')).toEqual([['1', { style, colour: 0xc0c0c0 }]])
+    // (a pale word is as hard to read where it stood: on a pale tile, on one ground with them all, or on paper, a citation in green or a
+    // number in pale green, where others of its block have a tile)
+    for (const pale of ['#c0c0c0', '#ffe099', '#fefefe'])
+      for (const bar of [tile, all])
+        expect([pale, await spans(pale, bar, '#dcecff')]).toEqual([
+          pale,
+          [['1', { style, colour: Number.parseInt(pale.slice(1), 16) }]],
+        ])
+    for (const [pale, light] of [
+      ['#00ff00', '#ffff99'],
+      ['#8fce8f', '#dcecff'],
+    ] as const)
+      expect([pale, await spans(pale, [71, 596, 158, 610], light)]).toEqual([
+        pale,
+        [['1', { style, colour: Number.parseInt(pale.slice(1), 16) }]],
+      ])
     // (a rule under a word is no ground of it)
     expect(await spans('#c80000', [161, 598, 179, 598.4])).toEqual([['1', { style, colour: 0xc80000 }]])
   })

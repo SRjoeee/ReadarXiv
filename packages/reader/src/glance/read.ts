@@ -875,12 +875,12 @@ export function blocksOfPage(
         i = last
       }
     }
-    // (its words move, and the grounds under them stay: over more than one, each word is to be read on every one of them. Two
-    // questions, not one: at 3 to 1 (`legible`) a word is still read where it is moved to; one of its ground's own colour is seen by
-    // nobody where it stands (`===`), and a green citation at 1.4 is seen)
+    // (its words move, the grounds stay: none read where it stands is to be lost on another; not told of a picture or a colour let
+    // through. Two questions: at 3 to 1 (`legible`) a word is read, and one paler, a green citation, is as hard to read as it was;
+    // one of a ground's own colour is seen by nobody on it (`includes`))
     const seen = all.filter(inked).map((r) => ({ fill: r.fill, on: groundOf(r) }))
     const grounds = [...new Set(seen.map((r) => r.on))]
-    const reads = (fill: string) => grounds.every((on) => /^#\w{6}$/.test(on) && legible(rgb(fill), rgb(on)))
+    const reads = (fill: string, on: string) => (/^#\w{6}$/.test(on) ? legible(rgb(fill), rgb(on)) : undefined)
     if (
       !whole ||
       letters(words) < fewest(b, heading, c) ||
@@ -888,8 +888,8 @@ export function blocksOfPage(
       own.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (a white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (base.fill === '#ffffff' && els.length > 0) ||
-      new Set(seen.map((r) => r.fill === r.on)).size > 1 ||
-      (grounds.length > 1 && !seen.every((r) => reads(r.fill)))
+      new Set(seen.map((r) => grounds.includes(r.fill))).size > 1 ||
+      seen.some(({ fill, on }) => reads(fill, on) !== false && grounds.some((to) => to !== on && !reads(fill, to)))
     )
       return undefined
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
