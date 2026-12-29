@@ -1110,12 +1110,12 @@ function eatenOf(log: string | null | undefined): Set<number> {
  *  paragraph's line: read in an ask's vertical box alone (the probe's boxes are horizontal, and their reading as it was) */
 const LOCAL_PAR_NODE = /^\.+\\(?:localpar|local(?:interline|broken)penalty=-?\d+|local(?:left|right)box=null)$/
 /** the marks' own nodes, as TeX lists them in an ask's box in the loop's first pass (the marked files: a paragraph's point the
- *  POINTS' para/begin hook puts in its indent box, a forced break's, a unit's destination): a point, pdfTeX's and LuaTeX's
- *  literal and XeTeX's special (marks.ts \\axt@point), and a destination, XeTeX's and dvipdfmx's special (latex-front.ts
+ *  POINTS' para/begin hook puts in its indent box, a forced break's, a unit's destination): a point, a special in
+ *  each engine (marks.ts \\axt@point), and a destination, XeTeX's and dvipdfmx's special (latex-front.ts
  *  \\axt@dest; pdfTeX's \\pdfdest is NO_INK_NODE's). Read as no ink in an ask's box alone (useAnswersOf): the probe's document
  *  holds no mark */
 const OWN_NODE =
-  /^\.+\\(?:pdfliteral direct\{\/axt-[^\s{}]+ ri\}|special\{pdf:(?:code \/axt-[^\s{}]+ ri|dest \(axt-[^\s()]+\) \[@thispage \/XYZ @xpos @ypos null\])\})$/
+  /^\.+\\special\{pdf:(?:(?:code |direct:)\/axt-[^\s{}]+ ri|dest \(axt-[^\s()]+\) \[@thispage \/XYZ @xpos @ypos null\])\}$/
 /**
  * The sources TeX set no ink for, from the probe's log (inkSection, ASK_TEX): each sample whose box TeX listed in full, of nodes
  * that set nothing — no character, no rule both wide and high (TeX ships no rule of no width or height: a strut), no

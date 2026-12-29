@@ -132,8 +132,8 @@ export function pageBoxes(log) {
   return pages
 }
 const DEST = /^\\pdfdest name\{axt-([^}]+)\}/
-/** a point of the layout marks (LAYOUT_TEX's POINTS_TEX): pdfTeX's and LuaTeX's literal, xdvipdfmx's special */
-const POINT = /^\\(?:pdfliteral direct\{|special\{pdf:code )\/axt-([A-Za-z0-9.-]+) ri\}$/
+/** a point of the layout marks (LAYOUT_TEX's POINTS_TEX): a special in each engine */
+const POINT = /^\\special\{pdf:(?:code |direct:)\/axt-([A-Za-z0-9.-]+) ri\}$/
 const BOX = /^\\[hv]box\(/
 /** the box without the marks' own nodes, each node keeping its own (`src`): a mark's destination and its point, the
  *  points around a column's body and a float's box, the empty \vadjust
