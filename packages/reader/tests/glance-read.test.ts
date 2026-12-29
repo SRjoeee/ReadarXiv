@@ -1089,6 +1089,12 @@ describe('a paragraph among columns and pictures', () => {
       ['47', 280, 20, 10],
     ]
     expect((await said([...left, ...beside, ...right(222, ON, AFTER)]))[0]).toEqual([...TOP, ON, AFTER])
+    // (over a word of a table, set in from the text's edge, and a caption in the text's own face)
+    const table: Item[] = [
+      ['Input', 330, 290, 10],
+      ...right(260, 'Table 1: The layers of the whole network, one by', 'one, and how wide each of them is.'),
+    ]
+    expect((await said([...left, ...table, ...right(222, ON, AFTER)]))[0]).toEqual([...TOP, ON, AFTER])
   })
 
   it('does not go on into a note in the margin, an item with a dash, a text back over it in its own column, nor past a picture across both columns', async () => {
@@ -1124,7 +1130,7 @@ describe('a paragraph among columns and pictures', () => {
     ]
     for (const name of ['Table 1.', 'Algorithm 2.', 'Tabelle 3.'])
       expect(await next(shown, ...named(name)), name).toEqual({ lines: 4, label: false })
-    for (const name of ['Table 1:', 'Figure 4:', 'Listing 2:'])
+    for (const name of ['Table 1:', 'Figure 4:', 'Listing 2:', 'Table 5 |'])
       expect(await next(shown, ...named(name)), name).toEqual({ lines: 2, label: true })
     expect(await next(shown, ...named('Table 1.', 'CMBX10'))).toEqual({ lines: 2, label: true })
     // (the stop set as the text is: 2610.20967, page 3)

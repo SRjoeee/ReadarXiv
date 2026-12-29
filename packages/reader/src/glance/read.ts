@@ -583,7 +583,7 @@ const goesOn = (a: string, b: string) => {
  *  - a title set in its paragraph's first line, in a face of its own, after which a sentence opens, is a heading of its own;
  *  - a paragraph goes on past what stands between its lines, a display or a column's end (`turns`): its next lines are those
  *    next set as it is, where its sentence goes on into them and the page draws nothing else between.
- *  What the page sets apart, by a face, a blank or a colon of its own, begins something whatever stands before it; a name and a
+ *  What the page sets apart, by a face, a blank, a colon or a bar of its own, begins something whatever stands before it; a name and a
  *  number set as the text is, with a stop, are a label only where no sentence goes on into them ("shown in | Table 1. The ...") */
 function passagesOf(
   blocks: L[][],
@@ -648,7 +648,7 @@ function passagesOf(
         : ITEM.test(mark) && item()
       let k = number ? blank : 0
       if (named) for (let n = 0; n < named[0].length; k++) n += (head.runs[k] as Run).s.length
-      apart = number || (k > 0 && (faced(k, lettered) || named?.[4]?.trim() === ':'))
+      apart = number || (k > 0 && (faced(k, lettered) || /[:|]/.test(named?.[4] ?? '')))
       const [at, rest] = k && (apart || named?.[4] === '.') ? cutAt(head, k) : []
       if (at && rest) {
         own.label = { line: at, is: labelOf(page, at, heading, named) }
