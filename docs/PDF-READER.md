@@ -1595,7 +1595,9 @@ translation went on over the table's upright line.
 the final page knows them by their kinds. A block that may be a table's, a figure's, a page's head or an entry (`Block.of`) is told to
 the typesetter as an ink unit no source names (`inkorphan`), and so has no say: with every cell a paragraph, a page's prose was drawn
 to the pitch of its table's cells (1.38 to 1.05 of its size). It is not told as a `cell`, which is a statement about a table's rules
-as well: a cell's size is held between them, and 504 cells of 47 papers were set smaller by it.
+as well: a cell's size is held between them, and 504 cells of 47 papers were set smaller by it. A caption is told as one: 543 of the
+47 papers' had a say, and without it the mean distance of a body paragraph's leading from the final page's goes from 0.097 of its
+size to 0.079 on the first 24 papers, and from 0.098 to 0.082 on the other 23.
 
 **What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a

@@ -1254,14 +1254,15 @@ describe('a block’s class', () => {
         ['the first stage of the whole model', 300, 540, 7],
         ['reads its words and then the rest', 300, 532, 7],
         ...para(PROSE, 500),
+        ['Figure 1: the page as it is read', 72, 420, 10],
         ['Reading a Paper in a Language', 200, 40, 10],
       ],
       2,
     )
-    expect(blocks.map((b) => b.of)).toEqual([[], [], ['cell', 'figure'], [], ['inkheads', 'cell', 'figure']])
-    expect(members.map((m) => m.kind)).toEqual(['para', 'heading', 'inkorphan', 'para', 'inkorphan'])
+    expect(blocks.map((b) => b.of)).toEqual([[], [], ['cell', 'figure'], [], [], ['inkheads', 'cell', 'figure']])
+    expect(members.map((m) => m.kind)).toEqual(['para', 'heading', 'inkorphan', 'para', 'caption', 'inkorphan'])
     // (asked for as before: a unit's kind is its id's)
-    expect(blocks.map((b) => 'unit' in b && b.unit.kind)).toEqual(['para', 'heading', 'para', 'para', 'para'])
+    expect(blocks.map((b) => 'unit' in b && b.unit.kind)).toEqual(['para', 'heading', 'para', 'para', 'para', 'para'])
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {

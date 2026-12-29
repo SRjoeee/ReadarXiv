@@ -663,7 +663,14 @@ export function partOf(page: number, blocks: Block[], all: L[]): Part {
             }
           : {
               // (the page's rhythm is its body text's: what may be none has no say in it)
-              kind: b.of.length && b.unit.kind === 'para' ? 'inkorphan' : b.unit.kind,
+              kind:
+                b.unit.kind !== 'para'
+                  ? b.unit.kind
+                  : b.of.length
+                    ? 'inkorphan'
+                    : CAPTION.test(plain)
+                      ? 'caption'
+                      : 'para',
               text: b.unit.id,
               align:
                 cell?.align ??
