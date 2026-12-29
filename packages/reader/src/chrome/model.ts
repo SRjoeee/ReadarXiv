@@ -453,13 +453,7 @@ export function reduce(state: ReaderState, event: SessionEvent): ReaderState {
       if (event.prefs === state.prefs) return state
       if (event.prefs.target === state.prefs?.target) return { ...state, prefs: event.prefs }
       // (another language asked for: what is translated of the paper, and what failed, is counted anew, of the same passages)
-      return {
-        ...state,
-        prefs: event.prefs,
-        progress: 0,
-        translated: { got: 0, total: state.translated.total },
-        failedUnits: 0,
-      }
+      return { ...state, prefs: event.prefs, progress: 0, failedUnits: 0, translated: { ...state.translated, got: 0 } }
     // a write of this page that went through: storage takes a write, so a refusal before it is told no more. Only that
     // proves it: the settings shown again (a language pack that came, a read, another tab's change) prove nothing
     case 'saved':

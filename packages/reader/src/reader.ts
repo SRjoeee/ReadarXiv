@@ -373,20 +373,13 @@ function originalSourceOf(
 }
 
 /** the view's `reads` of the translation in `to`: each page in view by its slot's picture, whose key says where it comes from and its
- *  language; `stays`: nothing more comes for page n, of which no translation is shown (`bare`) or one is */
-function readsOf(right: Panes['right'], to: string, stays: (n: number, bare: boolean) => boolean) {
-  let seen = false,
-    some = false,
-    all = true
-  for (let n = 1; n <= right.pages; n++) {
-    if (!right.inView(n)) continue
-    const key = right.covering(n) ?? right.showing(n) ?? ''
-    const laid = key.startsWith(`laid:${to}:`)
-    seen = true
-    some ||= laid || key.startsWith(`glance:${to}:`)
-    all &&= laid || stays(n, !/^(laid|glance):/.test(key))
-  }
-  return seen && all ? 'all' : some ? 'some' : 'none'
+ *  language; `stays`: nothing more comes for page n, whose slot has the picture `key` */
+function readsOf(right: Panes['right'], to: string, stays: (n: number, key: string) => boolean) {
+  const seen = Array.from({ length: right.pages }, (_, i) => i + 1).filter((n) => right.inView(n))
+  const key = (n: number) => right.covering(n) ?? right.showing(n) ?? ''
+  const laid = (n: number) => key(n).startsWith(`laid:${to}:`)
+  if (seen.length && seen.every((n) => laid(n) || stays(n, key(n)))) return 'all'
+  return seen.some((n) => laid(n) || key(n).startsWith(`glance:${to}:`)) ? 'some' : 'none'
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -1871,10 +1864,11 @@ export function openReader(
     })
     const p = panes as Panes | null
     const to = targetOf(s)
-    // (nothing more comes for a page the layer has no part for, one that came to nothing, or one that waits for its own turn alone)
-    const over = rowsTarget === to && !!composer?.over()
-    const stays = (n: number, bare: boolean) =>
-      layerHead()?.parts[n - 1] === null || !!composer?.settled(n) || (over && bare)
+    // (a page the layer has no part for, one that came to nothing, or one with no translation yet that waits for its own turn alone)
+    const stays = (n: number, key: string) =>
+      layerHead()?.parts[n - 1] === null ||
+      !!composer?.settled(n) ||
+      (rowsTarget === to && !!composer?.over() && !/^(glance|laid):/.test(key))
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})

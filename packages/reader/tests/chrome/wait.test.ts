@@ -284,8 +284,17 @@ describe('the number', () => {
     const late = [30, 60, 120, 600].map((s) => after({ prepare: 'compiling' }, s))
     expect(late).toEqual([...late].sort((a, b) => a - b))
     expect(late.at(-1)).toBe(90)
-    // (the rows by their count, of a paper made before: 6.1 s in all)
+    // (the rows by their count, of a paper made before: 6.1 s in all, 3.7 of them until the first)
+    expect(after({ got: 0, total: 20 }, 0)).toBe(0)
+    expect(after({ got: 10, total: 20 }, 0)).toBeCloseTo(75.4, 1)
     expect(after({ got: 10, total: 20 }, 0)).toBeLessThan(after({ got: 20, total: 20 }, 0))
+  })
+
+  it('waits for the first row to come after the prepare, not for one made from its first units, which were there as it ended', () => {
+    const made = [{ prepare: 'bundle' }, { got: 4, total: 20 }].reduce((m, w) => moved(m, w, 9), START)
+    const alone = [{ prepare: 'bundle' }, { got: 0, total: 20 }].reduce((m, w) => moved(m, w, 9), START)
+    expect(made.shown).toBe(alone.shown)
+    expect(moved(made, { got: 5, total: 20 }, 9).shown).toBeGreaterThan(90)
   })
 })
 
@@ -415,7 +424,7 @@ describe('in the bar', () => {
     await act(async () => m.set(is('rest', 'zh', { prepare: 'laying-out' })))
     expect(m.line()).not.toBe(first)
     const second = m.line()
-    await act(async () => m.set(is('rest', 'ja', { got: 1, total: 20 })))
+    await act(async () => m.set(is('rest', 'ja', { got: 0, total: 20 })))
     expect(m.line()).not.toBe(second)
     expect(Number(m.line().style.getPropertyValue('--p'))).toBeLessThan(0.6)
     await act(async () => m.set({ wait: { stage: 'failed', why: 'cannot-prepare' } }))
