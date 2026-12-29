@@ -41,8 +41,8 @@ export function measured(): (state: Pick<ReaderState, 'wait'>, now: number) => W
 
 /**
  * The wait as it is told, and in how many ms to look again though nothing of it changes (null: never). At the open, and where it goes no
- * further, at once. What follows, once the words told have stood for STANDS; after a number, or nothing, once it has been so for as
- * long itself. Another language, once it has not come in LASTS, so that one that does changes no words. A language's number only grows
+ * further, at once. What follows, once the words told have stood for STANDS; what comes after a number or nothing, or is only to be
+ * drawn, once it has been so for as long itself. Another language, once it has not come in LASTS, so that one that does changes no words. A language's number only grows
  * while its sentence stands: to the whole once the pages in view have been final for LASTS, and no further where one is not again
  * meanwhile. The whole stands for WHOLE and goes, whatever comes. `still`: a number is not counted up to, but told
  */
@@ -70,11 +70,11 @@ export function waiting(
       if (progress === 100) at = now + WHOLE - STANDS
       return [told, progress === 100 ? WHOLE : progress < goal ? TICK_MS : more ? LASTS : from + LASTS - now]
     }
-    // (a wait of its own, told after the one before it: more to come under the whole, and a page still to be drawn of a paper whose
-    // passages are all translated)
-    const drawn = !!work && 'got' in work && work.total > 0 && work.got === work.total
-    const next = told && more && (sum || drawn) ? null : is
-    let due = (told && !sum ? at : Math.max(at, from)) + STANDS
+    // (more to come under the whole is a wait of its own, told after it)
+    const next = sum && more ? null : is
+    // (of a paper whose passages are all translated a page is only to be drawn, and most often comes in a moment)
+    const drawn = told?.stage === 'first' && !!work && 'got' in work && work.total > 0 && work.got === work.total
+    let due = (next && (!told || sum || drawn) ? Math.max(at, from) : at) + STANDS
     if (told === undefined || next?.stage === told?.stage || (is && !('progress' in is))) due = now
     else if (is?.stage === 'first' && to !== of) due = from + LASTS
     if (due > now) return [told ?? null, due - now]

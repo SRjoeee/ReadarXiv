@@ -861,8 +861,8 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
       0.6 s at the least, so that none only flashes, the network's once it is back too; and what is so of a page scrolled to,
       nothing or not all of it, is told once it has been so for 0.6 s, and so is that of a page still to be drawn when every
-      passage is translated: a paper translated before, whose second page in view comes a moment after its first, says no more
-      than that it loads.
+      passage is translated, the words before it standing till then: a paper translated before, whose second page in view comes a
+      moment after its first, says no more than that it loads, and says it until both are there.
     - A number with further to go is counted up to in some 0.4 s, and while its sentence stands it never goes back in one language.
       The pages in view final for 0.25 s, it counts up to 100, is read there for half a second and goes; the pages wait for none of
       it. One of them not final again before that (a page scrolled to), it goes no further than it had come; after it, the whole

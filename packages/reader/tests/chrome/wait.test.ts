@@ -419,15 +419,16 @@ describe('when it is told', () => {
     grows(half.runs[0] ?? [])
     expect(half.runs[0]?.at(-1)).toBeLessThan(100)
     // (the whole told: it stands and goes, and more to come is said after it, by its own number)
-    const whole = told([
+    const ended = told([
       [PART, 2],
       [null, 1],
       [PART, 3],
     ])
-    expect(whole.stages.map(([s]) => s)).toEqual(['rest', null, 'rest'])
-    expect(whole.stages[1]?.[1]).toBe(600)
-    expect(whole.runs.map((r) => r.at(-1) === 100)).toEqual([true, false])
-    for (const r of whole.runs) grows(r)
+    expect(ended.stages.map(([s]) => s)).toEqual(['rest', null, 'rest'])
+    whole(ended.numbers.find(([n]) => n === 100))
+    expect(ended.stages[1]?.[1]).toBe(600)
+    expect(ended.runs.map((r) => r.at(-1) === 100)).toEqual([true, false])
+    for (const r of ended.runs) grows(r)
   })
 
   it('another language that comes in 0.25 s changes no words, however often one is asked for', () => {
@@ -545,7 +546,7 @@ describe('when it is told', () => {
     ])
   })
 
-  it('every passage translated, a page in view still to be drawn is told as one scrolled to: nothing more is said where it comes in 0.6 s', () => {
+  it('every passage translated, a page in view still to be drawn is told as one scrolled to: the words before it stand till it comes, or for 0.6 s', () => {
     const DRAWN = { ...REST, work: { got: 20, total: 20 } } as const
     const opened = (seconds: number, rest: ReaderState['wait'] = DRAWN) =>
       told([
@@ -554,10 +555,11 @@ describe('when it is told', () => {
         [null, 3],
       ]).stages
     expect(opened(0.5)).toEqual([
-      ['first', 800],
-      [null, 3500],
+      ['first', 1300],
+      [null, 3000],
     ])
-    expect(opened(1).map(([s]) => s)).toEqual(['first', null, 'rest', null])
+    expect(opened(1).map(([s]) => s)).toEqual(['first', 'rest', null])
+    expect(opened(1)[0]).toEqual(['first', 1400])
     // (passages still to come: said as its first page does)
     expect(opened(0.5, REST).map(([s]) => s)).toEqual(['first', 'rest', null])
   })
