@@ -575,9 +575,9 @@ export function createPanes(o: PanesOptions): Panes {
     if (!div) return null
     return div.offsetTop + div.clientTop + (div.offsetParent === s.stack ? s.stack.offsetTop + s.stack.clientTop : 0)
   }
-  /** where what a destination names on page n stands in the page's box (CSS px: a point, or a rectangle's top left as shown), read
-   *  by both its numbers together, which a turned page trades, and whether it names a place across and down; what it leaves out
-   *  is the page's left, or its top, as PDF.js has it. null: no such page */
+  /** where what a destination names on page n stands in the page's box (CSS px: a point, or a rectangle's top left as shown), and
+   *  whether it names a place across and down as the page is shown: on a page on its side its x says how far down, its y how far
+   *  across. What it leaves out is the left, or the top, of the page as shown. null: no such page */
   function namedOn(n: number, dest: readonly unknown[]) {
     const [a, b, c, d] = dest.slice(2).map((v) => (typeof v === 'number' ? v : undefined))
     const flat = [undefined, a !== undefined && a >= 0 ? a : undefined]
@@ -590,11 +590,11 @@ export function createPanes(o: PanesOptions): Panes {
       FitR: [a, d, c, b],
     }
     const [x, y, x1 = x, y1 = y] = by[(dest[1] as { name?: string } | undefined)?.name ?? ''] ?? []
-    const [l = 0, , , t = 0] = viewportOf(n)?.viewBox ?? []
-    const at = panes.boxOf('right', n, [x ?? l, y1 ?? t, x1 ?? l, y ?? t])
-    return (
-      at && { left: Math.max(0, at.left), top: Math.max(0, at.top), across: x !== undefined, down: y !== undefined }
-    )
+    const at = panes.boxOf('right', n, [x ?? 0, y1 ?? 0, x1 ?? 0, y ?? 0])
+    if (!at) return null
+    const named = [x !== undefined, y !== undefined]
+    const [across, down] = (viewportOf(n)?.rotation ?? 0) % 180 ? named.reverse() : named
+    return { left: across ? Math.max(0, at.left) : 0, top: down ? Math.max(0, at.top) : 0, across, down }
   }
   const pageHeight = (s: PaneSide, n: number) => pageDiv(s, n)?.offsetHeight ?? 0
   function pageAt(s: PaneSide, y: number): number {
@@ -1315,10 +1315,12 @@ export function createPanes(o: PanesOptions): Panes {
     // (the pane as it now is: a place put where it was read, at the line of the height before, stands at no resize under way)
     placedAt.set(s, { height: c.clientHeight, top: c.scrollTop })
   }
-  function placesNow(together = active()) {
+  /** where the panes are read: scrolled together they have one place, the one's the reader moves, which the other is brought to;
+   *  apart, each its own */
+  function placesNow() {
     if (!laid) return null
     const own = new Map<PaneSide, ReturnType<typeof readingPlace>>()
-    if (!together) for (const s of sides) if (shown(s)) own.set(s, readingPlace(s))
+    if (!active()) for (const s of sides) if (shown(s)) own.set(s, readingPlace(s))
     return { read: own.get(readSide()) ?? readingPlace(readSide()), own }
   }
   function putAll(at: ReturnType<typeof placesNow>) {
@@ -1326,17 +1328,16 @@ export function createPanes(o: PanesOptions): Panes {
     follower.invalidate()
     for (const s of sides) if (shown(s)) putAtPlace(s, at.own.get(s) ?? at.read)
   }
-  function scaled(change: () => void, together?: boolean) {
-    const at = placesNow(together)
+  function scaled(change: () => void) {
+    const at = placesNow()
     change()
     putAll(at)
   }
-  /** `set`, which gives pages their own boxes, on both panes in this one task: what the reader sees stays where it is on each
-   *  pane, the page at the reading line as far below its top */
+  /** `set`, which gives pages their own boxes, on both panes in this one task: what the reader sees stays where it is, the page
+   *  at the reading line as far below its top */
   function still(set: () => void) {
     settle()
-    follower.bake()
-    scaled(set, false)
+    scaled(set)
     replace()
     tellRightPage(true)
   }
@@ -1843,15 +1844,17 @@ export function createPanes(o: PanesOptions): Panes {
       tellScale(viewer.currentScale)
       follower.zoomed()
     }
+    const top = pageTop(s, n),
+      at = namedOn(n, destArray ?? [])
+    if (top == null || !at) return
     if (s === L) {
-      // (held: the same point at the view's top-left as PDF.js's FitH puts it, pdf_viewer.mjs scrollPageIntoView)
-      const dest = held && destArray ? [destArray[0], { name: 'XYZ' }, held[0], held[1], null] : destArray
+      // (held: the same point at the view's top-left as PDF.js's FitH puts it, pdf_viewer.mjs scrollPageIntoView; nothing named:
+      // the page from its top, which PDF.js would take for the top of the file's page)
+      const named = at.across || at.down ? destArray : null
+      const dest = held && destArray ? [destArray[0], { name: 'XYZ' }, held[0], held[1], null] : named
       viewer.scrollPageIntoView({ pageNumber: n, destArray: dest as never, ignoreDestinationZoom: true })
       return
     }
-    const top = pageTop(R, n),
-      at = namedOn(n, destArray ?? [])
-    if (top == null || !at) return
     if (at.across) {
       const div = pageDiv(R, n)
       c.scrollLeft = (div?.offsetLeft ?? 0) + (div?.clientLeft ?? 0) + at.left
