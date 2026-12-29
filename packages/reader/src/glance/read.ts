@@ -378,9 +378,10 @@ const levels = (l: L, m: L) => {
  *  letter, what a limit goes to, a sum drawn after its bounds) */
 const lost = (l: L, m: L) =>
   m.runs.some((r) => {
+    if (!r.math) return false
     const up = ((r.ink[1] + r.ink[3]) / 2 - l.base) / l.size
     const at = (q: Run) => inked(q) && (q.math || NAME.test(q.s)) && between(q.ink, r.ink)[0] < 0.15 * l.size
-    return r.math && up > -0.45 && up < 0.95 && l.runs.some(at)
+    return up > -0.45 && up < 0.95 && l.runs.some(at)
   })
 
 type Ctx = { body: number; page: number; frontTop: number; frontBottom: number }
@@ -512,11 +513,12 @@ function thingsOf(
   // (a line alone tells none)
   const held = texts.flatMap((p) => p.lines.flatMap((l) => within(placed(l))))
   columns = columns.filter((_, i) => held.indexOf(i) < held.lastIndexOf(i)).sort((a, b) => a[0] - b[0])
-  const things: Thing[] = [
-    ...all.flatMap((of) => of.lines.map((line) => ({ box: placed(line), columns: within(placed(line)), line, of }))),
-    ...[...shapes].map(([step, { box, pale }]) => ({ box, columns: within(box), step, pale })),
+  const things: Omit<Thing, 'columns'>[] = [
+    ...all.flatMap((of) => of.lines.map((line) => ({ box: placed(line), line, of }))),
+    ...[...shapes].map(([step, { box, pale }]) => ({ box, step, pale })),
   ]
-  return { things: things.sort((a, b) => b.box[1] - a.box[1]), columns }
+  things.sort((a, b) => b.box[1] - a.box[1])
+  return { things: things.map((t) => ({ ...t, columns: within(t.box) })), columns }
 }
 /** a line of some of l's runs, the blanks at its ends aside */
 function lineWith(l: L, runs: Run[]): L | undefined {
@@ -629,7 +631,8 @@ function passagesOf(
       FROM_RIGHT.test(text) ||
       count(all.filter((r) => r.math)) > 0.45 * text.length
     const display = !heading && !cell && (!b.some(worded) || (all.some((r) => r.math) && letters(wordsBeside(b)) < 12))
-    return { lines: b, heading, still, display, alone: !heading && (!!cell || letters(text) < 12), key: keyOf(b) }
+    const alone = !heading && (!!cell || letters(text) < 12)
+    return { lines: b, heading, still, display, alone, key: cell ? '' : keyOf(b) }
   }
   /** what passage p begins with cut from it, its label and its title; `apart`: the page sets it apart */
   const opened = (p: Passage): { ps: Passage[]; apart: boolean } => {
@@ -893,11 +896,11 @@ export function blocksOfPage(
     let whole = true
     // (what is held parts the lines before it from those after)
     const stretches = cut(b, ([l], m) => !l?.held && !m.held)
-    const texts = [before?.lines, ...stretches, after?.lines].map((ls) => ls && lone(textOf(ls)))
+    const beside = [before?.lines, ...stretches, after?.lines]
     /** whether a bracket a formula leaves open is shut in what comes after its stretch, or was opened in what stands before it; where
      *  there is none, in the page's next or its last */
     const halved = (open: string, k: number) => {
-      const [over, under] = [texts[k], texts[k + 2]]
+      const [over, under] = [beside[k], beside[k + 2]].map((ls) => ls && lone(textOf(ls)))
       return (
         (/[)\]}]/.test(open) && (over === undefined || lone(over + open).length < over.length + open.length)) ||
         (/[([{]/.test(open) && (under === undefined || lone(open + under).length < open.length + under.length))
@@ -950,7 +953,8 @@ export function blocksOfPage(
         const ink = parts.flatMap((p) => (p.ink ? [p.ink] : []))
         // (a formula whose bracket is shut past what it stands in is half a formula; a bracket with no other of its pair is none: an
         // item's number, i), a fraction's stroke that an old face has at the brace's code)
-        whole &&= ink.length === parts.length && !halved(lone(src), k)
+        const open = lone(src)
+        whole &&= ink.length === parts.length && !(open && halved(open, k))
         // (its bars go with it)
         for (const [k, b] of drawn.bars ?? [])
           if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
@@ -1014,8 +1018,6 @@ function spanned(
   last: number,
 ): { content: Piece[]; spans: Block['spans'] } {
   const spans: Block['spans'] = []
-  const first = new Map<string | undefined, Run>()
-  for (const r of runs) if (!first.has(lookOf(r))) first.set(lookOf(r), r)
   const near = (i: number, by: 1 | -1) => {
     while (bits[i] && bits[i]?.look === undefined) i += by
     return bits[i]?.look
@@ -1031,8 +1033,9 @@ function spanned(
     }, [])
   const content = cut(set, (b, x) => b[0]?.look === x.look).flatMap((stretch): Piece[] => {
     const ps = joined(stretch.map((x) => x.p))
-    const r = first.get(stretch[0]?.look)
-    if (!r || lookOf(r) === look || !ps.some((p) => p.t === 'text' && isLetterOrDigit(p.s))) return ps
+    const own = stretch[0]?.look
+    const r = own === look ? undefined : runs.find((r) => lookOf(r) === own)
+    if (!r || !ps.some((p) => p.t === 'text' && isLetterOrDigit(p.s))) return ps
     const turned = r.fam !== base.fam || r.bold !== base.bold || r.italic !== base.italic
     const { design: _, fill = 0, ...style } = styleOf(r, base.size)
     const colour = r.fill !== base.fill ? { colour: fill } : {}

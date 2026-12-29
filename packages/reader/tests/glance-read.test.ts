@@ -1634,7 +1634,7 @@ describe('a table between its rules', () => {
     ])
   })
 
-  it('leaves the original’s a line of a cell drawn out to both its edges, a word a cell, and with it the cell it is of; not the heads of columns as far apart, a number among them, nor where no other line has its edges', async () => {
+  it('leaves the original’s a line of a cell drawn out to both its edges, a word a cell, and with it the cell it is of; not columns as far apart, a text over one of them, nor where no other line has its edges', async () => {
     const drawn: Item[] = [
       ['Over-optimism', 80, 540, 10],
       ['about', 165, 540, 10],
@@ -1648,10 +1648,8 @@ describe('a table between its rules', () => {
         .slice(1)
         .flatMap((b) => ('unit' in b && b.unit ? [b.lines.map(lineText).join('/')] : []))
     expect(await said(drawn)).toEqual(['Developers forecast', 'Developers slowed'])
-    const numbered = drawn.map(
-      (i): Item => (i[0] === 'about' ? ['2024.', ...(i.slice(1) as [number, number, number])] : i),
-    )
-    expect(await said(numbered)).toContain('Over-optimism')
+    const columns: Item[] = [...drawn, ['of tools', 210, 526, 10]]
+    expect(await said(columns)).toContain('Over-optimism')
     const alone = drawn.map((i): Item => (i[1] === 80 && i[2] === 526 ? [i[0], 80, 526, 10, 'CMR10', 150] : i))
     expect(await said(alone)).toContain('Over-optimism')
   })

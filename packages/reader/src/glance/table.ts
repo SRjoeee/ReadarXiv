@@ -23,7 +23,7 @@ export const cut = <T>(all: readonly T[], goesOn: (group: T[], x: T, i: number) 
     return groups
   }, [])
 /** where the first of these is that `is`, all after it being so too */
-function firstOf<T>(all: readonly T[], is: (x: T) => boolean): number {
+function firstOf<T>(all: ArrayLike<T>, is: (x: T) => boolean): number {
   let [from, to] = [0, all.length]
   while (from < to) {
     const at = (from + to) >> 1
@@ -158,7 +158,12 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
   }
   const edges = (l: Place) => [l.x0, middle(l), l.x1]
   for (const c of all.map(columnOf)) if (c) c.of++
-  const sorted = [0, 1, 2].map((i) => all.map((l) => edges(l)[i] as number).sort((a, b) => a - b))
+  const sorted = [0, 1, 2].map((i) => Float64Array.from(all, (l) => edges(l)[i] as number).sort())
+  /** how many texts have their left edge, their middle or their right one (0, 1, 2) at x */
+  const standing = (x: number, i: number, by: number) => {
+    const e = sorted[i] as Float64Array
+    return firstOf(e, (v) => v > x + by) - firstOf(e, (v) => v >= x - by)
+  }
   for (const texts of rows) {
     const near = heightsOf(texts, inkOf)
     const beside = (l: L) => near(...inkOf(l)).filter((t) => !over(t, l))
@@ -187,10 +192,7 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
       const { size } = lines[0] as L
       const c = columnOf(lines[0] as L)
       const own = { x0: Math.min(...lines.map((l) => l.x0)), x1: Math.max(...lines.map((l) => l.x1)) }
-      const shared = edges(own).map((v, i) => {
-        const e = sorted[i] as number[]
-        return firstOf(e, (x) => x > v + 0.1 * size) - firstOf(e, (x) => x >= v - 0.1 * size)
-      })
+      const shared = edges(own).map((x, i) => standing(x, i, 0.1 * size))
       // (a text over two columns stands in the middle of them, unless others of the table say where: one line drawn out to both
       // margins has parted a column that the others hold whole)
       const most = Math.max(...shared)
@@ -206,20 +208,18 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
     const rooms = placed.map(({ lines, cell, told, gap }): Place => {
       if (!told) return cell
       const [, low, , high] = round(lines.map((l) => l.ink))
+      const [others, upright] = [near(low, high).filter((t) => !lines.includes(t)), wallsAt(low, high)]
       const [from, to] = ([-1, 1] as const).map((by) => {
         const edge = (p: Place) => by * (by < 0 ? p.x0 : p.x1)
         const past = (p: Place) => by * (middle(p) - middle(cell)) > 0
         const facing = (p: Place) => by * (by < 0 ? p.x1 : p.x0)
         const stops = [
           edge(table),
-          ...near(low, high).flatMap((t) => {
-            if (lines.includes(t) || !past(t)) return []
-            const still = isNumber(t) || t.cell?.align === (by < 0 ? 'r' : 'l')
-            return [still ? facing(t) - gap : (facing(t) + edge(cell) - gap) / 2]
+          ...others.filter(past).map((t) => {
+            const still = t.cell?.align === (by < 0 ? 'r' : 'l') || isNumber(t)
+            return still ? facing(t) - gap : (facing(t) + edge(cell) - gap) / 2
           }),
-          ...wallsAt(low, high)
-            .filter(past)
-            .map((w) => facing(w) - gap / 2),
+          ...upright.filter(past).map((w) => facing(w) - gap / 2),
         ]
         return by * Math.max(edge(cell), Math.min(...stops))
       }) as [number, number]
@@ -230,17 +230,16 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
     })
     for (const [i, { cell }] of placed.entries()) Object.assign(cell, rooms[i])
     // (TeX draws a line out by all its blanks alike: texts a like blank apart, two such blanks or more, from an edge others of the
-    // table have to another, none of them a number, are the words of one)
+    // table have to another, and no other over an edge or a middle between, are the words of one)
     const gaps = texts.map((l, i) => (texts[i - 1]?.base === l.base ? l.x0 - (texts[i - 1] as L).x1 : 0))
     for (const at of cut([...texts.keys()], ([i], k) =>
       like(gaps[i as number] as number, gaps[k] as number, texts[k]),
     )) {
       const [from, blank] = [at[0] as number, gaps[at[0] as number] as number]
       const of = texts.slice(Math.max(0, from - 1), from + at.length)
-      const [first, last, apart] = [of[0] as L, of.at(-1) as L, of.flatMap(blanks)]
-      const others = (x: number, i: number) => all.filter((l) => Math.abs((edges(l)[i] as number) - x) < 0.2).length > 1
-      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, first))) continue
-      if (!of.some(isNumber) && others(first.x0, 0) && others(last.x1, 2))
+      const [apart, stands] = [of.flatMap(blanks), of.flatMap(edges)]
+      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, of[0]))) continue
+      if (stands.every((x, i) => standing(x, i % 3, 0.2) > 1 === (i === 0 || i === stands.length - 1)))
         for (const l of of) (l.cell as Cell).drawnOut = true
     }
   }
