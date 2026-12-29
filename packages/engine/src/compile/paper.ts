@@ -1280,18 +1280,23 @@ const bibInput = (files: ReadonlyMap<string, Uint8Array>): string =>
  */
 const bibStepOf = (files: ReadonlyMap<string, Uint8Array>, main: string): 'aux-jobs' | 'main' | 'none' | null => {
   const job = jobName(main),
-    text = (p: string) => latin1(files.get(p) ?? new Uint8Array()),
-    named = (command: string) =>
-      [...text(`${job}.aux`).matchAll(new RegExp(`^\\\\${command}\\{(.*)\\}\\s*$`, 'gm'))].at(-1)?.[1]?.trim()
-  const jobs = [...files.keys()].filter((p) => p.endsWith('.aux') && /^\\bibdata\{/m.test(text(p))),
-    others = jobs.some((p) => p !== `${job}.aux`)
-  if (!jobs.length) return null
-  if (/<external\b[^>]*\bpackage="biblatex"/.test(text(`${job}.run.xml`))) return others ? 'aux-jobs' : null
-  const data = named('bibdata'),
-    notes = text(`${job}Notes.bib`).trimEnd()
-  if (!named('bibstyle') || !data || (data === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes))) return 'none'
+    text = (p: string) => latin1(files.get(p) ?? new Uint8Array())
+  // (the last \bibstyle and \bibdata of the main job's aux, as arXiv's reads them)
+  const own: Record<string, string> = {}
+  for (const [, command, named] of text(`${job}.aux`).matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
+    own[command!] = named!.trim()
+  const others = [...files].some(
+    ([p, b]) => p.endsWith('.aux') && p !== `${job}.aux` && /^\\bibdata\{/m.test(latin1(b)),
+  )
+  if (own.bibdata === undefined && !others) return null
+  if (BIBLATEX_REQUEST.test(text(`${job}.run.xml`).replace(/<!--[\s\S]*?-->/g, ''))) return others ? 'aux-jobs' : null
+  const notes = text(`${job}Notes.bib`).trimEnd()
+  if (!own.bibstyle || !own.bibdata || (own.bibdata === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes)))
+    return 'none'
   return others ? 'main' : null
 }
+/** a request of biblatex's in `<job>.run.xml`: an <external> whose `package` attribute is biblatex, in either of XML's quotes */
+const BIBLATEX_REQUEST = /<external(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*?\s+package\s*=\s*(["'])biblatex\1/
 /** whether a bibliography the pass names has no .bib file in the project nor among the files the pass wrote (a \bibdata name in
  *  the job's aux, a datasource of a .bcf): the bibliography step's tool would run, but latexmk -norc (bibtex_use 1) skips BibTeX
  *  and biber when any .bib is missing, and BibTeX writes an empty thebibliography none of L's passes has. A .bib the pass writes itself is
@@ -1493,9 +1498,13 @@ async function convergeThenMark(
   // (beside another aux's job, the .bbl is BibTeX's of the main one, as arXiv's is: latexmk would run the other too)
   if (!shipped && step !== 'main' && bibMissing(first.files, main, paper.fsys)) return fallback('bib-missing')
   if (step) {
-    const isBbl = ([p]: [string, Uint8Array]) => p === `${jobName(main)}.bbl`
-    bib.bbl = new Map(step === 'main' ? [...first.files].filter(isBbl) : [])
-    if (step === 'none') first = { ...first, files: new Map([...first.files].filter((f) => !isBbl(f))) }
+    const path = `${jobName(main)}.bbl`,
+      made = first.files.get(path)
+    bib.bbl = new Map(step === 'main' && made ? [[path, made]] : [])
+    if (step === 'none') {
+      first = { ...first, files: new Map(first.files) }
+      first.files!.delete(path)
+    }
   }
   if (!fits(first, fullNow()!)) return fallback('files-bound')
   take(first, !shipped)

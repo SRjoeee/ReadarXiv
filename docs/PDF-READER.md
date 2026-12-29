@@ -17225,8 +17225,23 @@ lines) follows it, the original's with it off, translated with it on (the author
   the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request, the
   guard's attempts and the unmarked original's among them, and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
   host runs it within the pass's request, before the engine has seen an aux; what arXiv does not make is dropped after it.
-  Several jobs of biblatex's stay latexmk's, which runs each. Where the two rules do the same the requests are as they were; one
-  difference is left there, BibTeX run again where a later pass cites otherwise than the first, which arXiv does not.
+  Several jobs of biblatex's (more than one aux, `<external package="biblatex">` in `<job>.run.xml`, in either of XML's quotes)
+  stay latexmk's, which runs each.
+
+  **Once** holds for those papers alone: one whose other aux names a `\bibdata` too, its main aux a style and a `.bib` (the main
+  job's `.bbl` of pass 1 is the paper's), and one for which arXiv makes none. Elsewhere the requests are as they were, and four
+  roads still lead back to latexmk's rule, by design:
+  - the main job's `\bibdata` alone, or none anywhere: the loop asks BibTeX again where a later pass cites otherwise than the
+    one before (`bibInput`), which arXiv does not;
+  - a first pass that did not run through, or one that gave no files back (`draft-failed`, `no-files`): nothing is known of the
+    step, and the `rerun` request is latexmk's whole;
+  - a `.bib` the main job names and the project lacks (`bib-missing`): latexmk then runs no BibTeX. Not where the main job's own
+    BibTeX is kept beside another's: the loop goes on with pass 1's `.bbl`, while the bibliography made ahead
+    (`madeBibliography`) is given up there all the same, its entries then no units;
+  - biblatex's several jobs (`aux-jobs`).
+
+  The step is read once for the bibliography made ahead, off the unmarked draft, and, where that made none, once more off the
+  marked one; every request after it, the guard's attempts and the unmarked original among them, follows the second reading.
 - **A `\bibliography` inside a group is read where TeX reads it** (`source/latex-front.mjs` `bibliographiesIn`). The walk reads
   every group next to a command the role table does not know as that command's arguments, kept whole as one placeholder (some
   prose stays untranslated, nothing breaks), and never met a `\bibliography` inside one: 2608.06007v1's

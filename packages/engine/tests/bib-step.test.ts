@@ -142,21 +142,53 @@ describe("biblatex's jobs: today's step, unchanged", () => {
     expect(bblOf(after[0])).toBe('% $ biblatex auxiliary file $\n')
   })
   // (one section after another, and the second on a page of its own: the same auxes)
-  it('several refsections under BibTeX: latexmk, a BibTeX an aux', async () => {
-    const sec = (n: string) => `\\relax \n\\citation{a}\n\\bibstyle{biblatex}\n\\bibdata{main${n}-blx,refs}\n`
-    const wrote = {
-      'main.aux': `\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n`,
-      'main1-blx.aux': sec('1'),
-      'main2-blx.aux': sec('2'),
-      'main.run.xml': runXml('bibtex', ['main', 'main1-blx', 'main2-blx']),
-      'main.bbl': '% $ biblatex auxiliary file $\n',
+  const sec = (n: string) => `\\relax \n\\citation{a}\n\\bibstyle{biblatex}\n\\bibdata{main${n}-blx,refs}\n`
+  const SECTIONS = {
+    'main.aux': `\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n`,
+    'main1-blx.aux': sec('1'),
+    'main2-blx.aux': sec('2'),
+    'main.bbl': '% $ biblatex auxiliary file $\n',
+  }
+  const REQUESTS = runXml('bibtex', ['main', 'main1-blx', 'main2-blx'])
+  /** every request of a paper whose first pass wrote `run.xml` so, a page more than arXiv's each time (the loop's, the guard's
+   *  attempts, the unmarked original), each as the host is handed it */
+  const requestsOf = async (xml: string) => {
+    const { after, made } = await loop({ ...SECTIONS, 'main.run.xml': xml }, 2, { pages: 1 })
+    return {
+      fallback: made.cm?.fallback,
+      asked: after.map((q) => ({ ...q, overrides: [...q.overrides].map(([p, b]) => [p, dec(b)]) })),
     }
-    const { after, made } = await loop(wrote)
-    expect(made).toMatchObject({ cm: { fallback: 'aux-jobs' } })
-    expect([after[0]!.rerun, after[0]!.bibtex, bblOf(after[0])]).toEqual([true, null, null])
+  }
+  it.each([
+    ['as logreq writes them', REQUESTS],
+    ['in single quotes', REQUESTS.replaceAll('package="biblatex"', "package='biblatex'")],
+    ['with white space round the equals sign', REQUESTS.replaceAll('package="biblatex"', 'package\n = "biblatex"')],
+    [
+      'after another attribute, a > in it',
+      REQUESTS.replaceAll('package="biblatex" priority="5"', `priority='>5' package = 'biblatex'`),
+    ],
+  ])('several refsections under BibTeX, their requests %s: latexmk, a BibTeX an aux', async (_, xml) => {
+    const { fallback, asked } = await requestsOf(xml)
+    expect(fallback).toBe('aux-jobs')
+    expect(asked.length).toBeGreaterThan(1)
+    for (const q of asked) {
+      expect([q.rerun, q.bibtex]).toEqual([true, null])
+      expect(q.overrides.map(([p]) => p)).toEqual(['main.tex'])
+    }
+    expect(asked).toEqual((await requestsOf(REQUESTS)).asked)
     const { kept } = (await madeBibliography(paperOf(), {
-      compile: async () => ({ ok: true, log: log(), files: mapOf(wrote) }),
+      compile: async () => ({ ok: true, log: log(), files: mapOf({ ...SECTIONS, 'main.run.xml': xml }) }),
     })) as { kept: string }
     expect(kept).toBe('aux-jobs')
+  })
+  it.each([
+    ['in a comment', `<requests>\n<!-- <external package="biblatex"> -->\n</requests>\n`],
+    ['by an attribute of another name', `<requests>\n<external data-package="biblatex">\n</external>\n</requests>\n`],
+    ["inside another attribute's value", `<requests>\n<external note=' package="biblatex"'/>\n</requests>\n`],
+    ["of another package's", REQUESTS.replaceAll('"biblatex"', '"other"')],
+  ])('biblatex named %s is no request: the main job once', async (_, xml) => {
+    const { fallback, asked } = await requestsOf(xml)
+    expect(fallback).toBeUndefined()
+    for (const q of asked) expect(q.bibtex).toBe(false)
   })
 })
