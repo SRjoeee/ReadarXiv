@@ -1553,7 +1553,10 @@ A translation takes its original's colour, the one most of its words have. The w
 asked: **is a word that is read where it stands still read on every other ground of its block** (`groundOf`; read is 3 to 1, `legible`;
 2026-12-29). If not, the block stays arXiv's: a white word on a dark patch beside words on paper. A word paler than that where it stands is
 not asked about, as hard to read after as before: a green citation (#00ff00, 1.37 to 1 on paper), a pale number in a formula. What a picture
-or a colour let through is under a word cannot be told: one on such a ground is taken to be read there, and one is not taken to be read on it.
+or a colour let through is under a word cannot be told: a word on such a ground is taken to be read there, and a word read where it stands is
+not let onto one. Known: a word paler than 3 to 1 where it stands is not held back from one either, so it may be moved to where the picture or
+the ground has nearly its own colour, and be seen by nobody (on made-up pages alone: a pale word on a ground that can be told, the block's
+others all on one that cannot).
 White laid over another ground is a ground as any other (`glyphs.ts` `Shape`): it is no ink only to what looks for an obstacle. A second
 question is apart: a block stays too where one of its words, not all, has the very colour of one of its grounds, seen by nobody on it.
 So does a white block that holds a formula, a citation or an icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
