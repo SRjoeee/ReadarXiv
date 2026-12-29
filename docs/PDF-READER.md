@@ -855,6 +855,9 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       visit alone), and the switch's displays are not greyed there; it is a word about the paper and no wait, so it is said once a
       visit and leaves by itself after 6 s of being read (the keyboard's focus holds it, as the narrow window's words, S-R-14), and
       no other language or page brings it back. Else the host's words for that failure say it, as above.
+    - What the session goes on from by itself (our server at capacity, the visitor's rate of asks, the network) is said by this wait
+      alone, at its time, and by none of the capsule's other sentences: until then nothing is said of it, and the limit's words are
+      said of the limit only (`status.ts` `capsuleOf`). For a host that gives no words for the wait, each is said as above.
     - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
       where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
       to load (`first`) once it has not come in 0.25 s, counted from the first press of several in a row, the language before

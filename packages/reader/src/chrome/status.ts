@@ -5,14 +5,7 @@
 // one (parts.tsx StateWords: the website's own)
 import { O, type ProviderErrorKind, R, S } from '@readarxiv/ui'
 import { GLANCE } from '../glance/built.ts'
-import {
-  type Display,
-  type ExportForm,
-  GOES_ON as GOES_ON_WHY,
-  LASTING,
-  type ReaderState,
-  type Unavailable,
-} from './model.ts'
+import { type Display, type ExportForm, GOES_ON, LASTING, type ReaderState } from './model.ts'
 import { type CapsuleWords, plain, withCount, withPart } from './capsule-words.ts'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
 import type { Languages, Parts, StateWords, Wait } from './parts.tsx'
@@ -62,11 +55,7 @@ export type Cause = 'quota' | 'busy' | 'rate' | 'network' | 'server'
 export function causeOf(state: ReaderState): Cause | null {
   // (the network down while a run is waited for, whatever is on screen: the run's own word for it)
   if (state.network) return 'network'
-  return causeFor(state.unavailable?.why)
-}
-/** a refusal for now's cause, by the chrome's word for it */
-function causeFor(why: Unavailable | undefined): Cause | null {
-  switch (why) {
+  switch (state.unavailable?.why) {
     case 'refused':
       return 'quota'
     case 'busy':
@@ -234,15 +223,18 @@ export function capsuleOf(
       action: 'language',
     }
   }
-  // a wait the session goes on from by itself, said over the run it pauses: the network down
+  // a wait the session goes on from by itself: where the host words the wait, that alone says it (above, once its time has come:
+  // Wait.tsx), and nothing here does
+  if (words.wait && goesOnNow(state)) return null
+  // else it is said over the run it pauses: the network down
   // while a run is waited for, over the count, which cannot move until it is back (the session asks again by itself then: no
   // retry), and the count again once it is (PDF-READER §8.1); the visitor's rate likewise; our server at capacity is the queue, a
   // run's stage where the host words it (stageOf)
-  const paused = running(state) && goesOnNow(state) && causeOf(state) !== 'busy'
-  if (!words.wait && (state.network || paused))
+  const cause = causeOf(state)
+  if (state.network || (running(state) && goesOnNow(state) && cause !== 'busy'))
     return {
       kind: 'notNow',
-      words: plain(causeOf(state) === 'rate' ? (words.rate ?? R.status.limited) : (words.network ?? R.status.notNow)),
+      words: plain(cause === 'rate' ? (words.rate ?? R.status.limited) : (words.network ?? R.status.notNow)),
       self: true,
     }
   // a run under way, where the host words it (the website's stage and count); else the progress line alone shows it
@@ -254,7 +246,6 @@ export function capsuleOf(
     return show ? { kind: 'progress', stage, words: said, show } : { kind: 'progress', stage, words: said }
   // the bilingual version not to be had now: the original stays readable, and a retry is offered with the HTML version
   // (the layer-only plan's "Offline, drafted"), each cause in its own words
-  const cause = causeOf(state)
   // (a 429 of the visitor's new papers is our server's limit, said as such with its time: past the run's few waits it asks no
   // more by itself, and the reader's retry is what asks again, #88 E5; busy, its capacity, the queue where the host words it
   // (stageOf), else said as the limit; the rate of asks and the network, which the reader waits out by itself, with no time)
@@ -349,16 +340,11 @@ export function lineOf(state: ReaderState, held = false, prepared = false): Line
   return { on: running(state), value: base + (1 - base) * state.progress }
 }
 
-/** the causes the session goes on from by itself with no period to end and nothing of the reader's: our server at capacity (the
- *  queue), the visitor's rate of asks (a minute at most), the network (asked again once it is back): the session's one table
- *  (session/machine.ts GOES_ON), as the chrome names its causes */
-const GOES_ON: ReadonlySet<Cause> = new Set<Cause>([...GOES_ON_WHY].map(causeFor).filter((c): c is Cause => c !== null))
-/** a wait the session goes on from by itself (GOES_ON): a wait, as the first-time wait is, never a refusal; the display the reader
- *  chose is kept through it (PDF-READER §8.1) */
-const goesOnNow = (state: ReaderState): boolean => {
-  const cause = causeOf(state)
-  return cause !== null && GOES_ON.has(cause)
-}
+/** a wait the session goes on from by itself (model.ts GOES_ON), with no period to end and nothing of the reader's: our server at
+ *  capacity (the queue), the visitor's rate of asks (a minute at most), the network (asked again once it is back). A wait, as the
+ *  first-time wait is, never a refusal; the display the reader chose is kept through it (PDF-READER §8.1) */
+const goesOnNow = (state: ReaderState): boolean =>
+  state.network || (state.unavailable !== null && GOES_ON.has(state.unavailable.why))
 /** a refusal for now with nothing of the translation laid: the bilingual version not to be had now, and none of it on screen.
  *  A wait the session goes on from by itself is none (goesOnNow): the reader asked for the translation and it comes with nothing
  *  of theirs to do; the limit of new papers (a period's end) and our server's fault with its time are */

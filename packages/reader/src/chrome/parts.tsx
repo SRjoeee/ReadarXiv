@@ -75,11 +75,11 @@ export interface LinkSurface {
  */
 export interface StateWords {
   /** what the reader waits for, in the host's words, its number drawn as a part of its own: the capsule says it from the open to the
-   *  final pages, one capsule whose words change in place, instead of the run's three stages below. Asked again each time it
-   *  changes; a failure is asked for only while there is a quick translation to read, else its own words below say it. Given, the
-   *  line at the bar's foot is drawn from the same number, and a narrow window whose rule is `shown` has the original chosen until a
-   *  page of the translation is before the reader: a paper made in this visit keeps it so until they choose. None: the stages, the
-   *  line's own length (status.ts lineOf) */
+   *  final pages, one capsule whose words change in place, instead of the run's three stages below, `rate` and `network`. Asked
+   *  again each time it changes; a failure is asked for only while there is a quick translation to read, else its own words below
+   *  say it. Given, the line at the bar's foot is drawn from the same number, and a narrow window whose rule is `shown` has the
+   *  original chosen until a page of the translation is before the reader: a paper made in this visit keeps it so until they
+   *  choose. None: the stages, the line's own length (status.ts lineOf) */
   wait?: (now: Wait) => string
   /** the paper waiting its turn: our server at capacity (a `busy` refusal of the open, status.ts `causeOf`), which the reader asks
    *  again by itself at our server's time for as long as it answers so (the website's "waiting in line"); none: the refusal's

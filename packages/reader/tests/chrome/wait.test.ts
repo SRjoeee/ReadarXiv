@@ -907,6 +907,47 @@ describe('in the bar', () => {
     await m.unmount()
   })
 
+  it('our server at capacity is a wait, and never said as the limit: neither once the limit’s hour has come nor for another language asked for', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'], shouldAdvanceTime: true })
+    const words = { wait: (now: Wait) => now.stage, limited: (at: number | null) => `limit ${at}` }
+    /** each state of the reader's for its ms: what the capsule says, one after another */
+    const said = async (steps: readonly (readonly [Now, number])[]) => {
+      const v = visit()
+      const m = await bar({ words }, v.state())
+      const seen: (string | null)[] = []
+      for (const [x, ms] of steps) {
+        v.is(x)
+        await act(async () => m.set(v.state()))
+        for (let t = 0; t < ms; t += 50) {
+          const is = m.container.querySelector('.capsule:not([data-out]) .sr-only')?.textContent ?? null
+          if (is !== seen.at(-1)) seen.push(is)
+          await act(async () => vi.advanceTimersByTime(50))
+        }
+      }
+      await m.unmount()
+      return seen
+    }
+    const refused = (why: 'limit' | 'busy', retryAt: number) => ({ why, retryAt, self: true }) as const
+    // (the limit until its hour, asked again at it, and the answer: at capacity)
+    expect(
+      await said([
+        [{ layer: { s: 'none' }, rows: 'none' }, 300],
+        [{ layer: { s: 'refused', ...refused('limit', 1650) }, rows: 'none' }, 1300],
+        [{ layer: { s: 'none' }, rows: 'none', display: 'original', reads: 'some' }, 150],
+        [{ layer: { s: 'refused', ...refused('busy', 31_800) }, rows: 'none' }, 2000],
+      ]),
+    ).toEqual(['first', 'limit 1650', null, 'first'])
+    // (a paper read in one language, another asked for, and the answer a moment after: at capacity)
+    const paper = { s: 'ready', laid: 2, total: 9, asOriginal: 0 } as const
+    expect(
+      await said([
+        [{ got: 20, rows: 'complete', laid: 2, reads: 'all' }, 1500],
+        [{ to: 'fr', rows: 'none', layer: paper }, 100],
+        [{ to: 'fr', rows: 'none', layer: { ...paper, stopped: refused('busy', 31_600) } }, 2000],
+      ]),
+    ).toEqual(['first', null, 'first'])
+  })
+
   it('stands on the original from the first frame of a narrow window, whose session is told of it as it opens', async () => {
     restore = stubPopovers()
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
