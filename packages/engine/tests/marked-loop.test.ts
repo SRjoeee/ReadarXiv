@@ -377,8 +377,10 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
       "a job of biblatex's beside the main one's (refsections under BibTeX)",
       [
         draftOf({
-          'main.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{refs}\n',
-          'main1-blx.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{refs}\n',
+          'main-blx.bib': '@Comment{$ biblatex control file $}\n@Control{biblatex-control,\n}\n',
+          'main.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n',
+          'main1-blx.aux':
+            '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n\\citation{a}\n',
         }),
       ],
       'aux-jobs',

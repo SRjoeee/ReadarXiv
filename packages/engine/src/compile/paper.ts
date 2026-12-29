@@ -1290,8 +1290,8 @@ const bibStepOf = (files: ReadonlyMap<string, Uint8Array>, main: string): 'aux-j
   const own: Record<string, string> = {}
   for (const [, command, named] of (auxes.get(`${job}.aux`) ?? '').matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
     own[command!] = named!.trim()
-  // (biblatex's two back ends: BibTeX's names its style in the main aux, biber's writes a .bcf)
-  if (own.bibstyle === 'biblatex' || files.has(`${job}.bcf`)) return others ? 'aux-jobs' : null
+  // (biblatex writes its back end a control file: BibTeX's <job>-blx.bib, biber's <job>.bcf)
+  if (files.has(`${job}-blx.bib`) || files.has(`${job}.bcf`)) return others ? 'aux-jobs' : null
   const notes = latin1(files.get(`${job}Notes.bib`) ?? new Uint8Array()).trimEnd()
   if (!own.bibstyle || !own.bibdata || (own.bibdata === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes)))
     return 'none'
