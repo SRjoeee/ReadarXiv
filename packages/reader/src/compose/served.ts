@@ -309,23 +309,39 @@ export function createServed(o: {
   const P = o.platform ?? browserPlatform()
   // (the reader closed: a table's ask let go, its pause before the next ask too)
   const closed = new AbortController()
-  const ask = { fetch: o.fetch, signal: closed.signal, timers: o.timers ?? realTimers }
+  const ask = { fetch: o.fetch, timers: o.timers ?? realTimers }
   let gone = false
-  /** a file of our site's within `cap` bytes, as the header says it is asked; an Answer thrown where the last answer is not it */
-  const fileOf = async (url: string, cap: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> => {
-    const got = await request(
-      signal && typeof AbortSignal.any === 'function' ? { ...ask, signal: AbortSignal.any([ask.signal, signal]) } : ask,
-      url,
-      {},
-      async (r) => {
-        if (r.ok) return bodyWithin(r, cap)
-        void r.body?.cancel().catch(() => {})
-        return r.status
-      },
-      againAfter,
-    )
-    if (typeof got === 'number') throw new Answer(got)
-    return got
+  /** a file of our site's within `cap` bytes, as the header says it is asked; an Answer thrown where the last answer is not it.
+   *  With the browser offline it is asked once it is back, whenever it went: no face is lost for that */
+  const fileOf = async (url: string, cap: number, own?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> => {
+    const signal = own && typeof AbortSignal.any === 'function' ? AbortSignal.any([closed.signal, own]) : closed.signal
+    const offline = () => globalThis.navigator?.onLine === false && !signal.aborted
+    for (;;) {
+      if (offline()) {
+        const over = new AbortController()
+        await new Promise<unknown>((back) => {
+          globalThis.addEventListener('online', back, { signal: over.signal })
+          signal.addEventListener('abort', back, { signal: over.signal })
+        })
+        over.abort()
+      }
+      const got = await request(
+        { ...ask, signal },
+        url,
+        {},
+        async (r) => {
+          if (r.ok) return bodyWithin(r, cap)
+          void r.body?.cancel().catch(() => {})
+          return r.status
+        },
+        againAfter,
+      ).catch((e) => {
+        if (offline()) return null
+        throw e
+      })
+      if (typeof got === 'number') throw new Answer(got)
+      if (got) return got
+    }
   }
   /** a table of our site's read by `shape`, or null where it cannot be had (warned): not there (a 404, a 410, a body past
    *  `cap`, not JSON, of another shape) at once, else once it fails again */

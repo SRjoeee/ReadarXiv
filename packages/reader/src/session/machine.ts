@@ -257,7 +257,7 @@ export interface State {
    *  translation), taken back
    *  by the reader where the glance ends (another target), and here, by `settle`, the moment that original is no longer open
    *  (opened again, not to be had: its pages' covers went with its slots' pages), none taken while none is open. No word of what is in view now: it stays true with the page drawn far and no cover standing (a cover goes with
-   *  its slot's drawing: stack.ts `coverOf`), and once the final pages have taken every cover's place. A live session's
+   *  its slot's drawing: stack.ts `cover`), and once the final pages have taken every cover's place. A live session's
    *  word alone: a closed session's last state is not kept true to it. While it is true no hold takes the pane away: a
    *  reader who has read a translation keeps the pane, whatever page is in view when the hold comes */
   panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }

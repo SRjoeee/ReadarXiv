@@ -1643,8 +1643,9 @@ for (const name of checkedNames) {
       await page.evaluate((n) => window.__h.panes.goToPage('right', n), n)
       await laidShown(page, n)
       await page.waitForTimeout(150)
+      // (the picture it took the place of may still be on its way out over it, inert: the shot ends that fade)
       const shot = await page
-        .locator(`.axt-pane.right .axt-slot[data-page-number="${n}"] > .axt-slot-view`)
+        .locator(`.axt-pane.right .axt-slot[data-page-number="${n}"] > .axt-slot-view:not([inert])`)
         .screenshot({
           animations: 'disabled',
           ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `${name}-p${n}.png`) } : {}),
@@ -6513,22 +6514,20 @@ await check(
         page,
         () =>
           window.__h.marks.some((m) => m.what === 'lay' && m.gen === 2) &&
-          window.__h.readers[0].reader.probe().laidPages > 0,
+          window.__h.readers[0].reader.probe().laidPages === 2,
         null,
         25_000,
       )
-      // (the first layout comes late; then every near page laid again, by what to translate changed)
+      // (the first layout comes late; then both pages laid again, in another language: a kind of text they have none of lays neither)
       const from = await page.evaluate(() => {
         window.__h.releaseLay()
         return window.__h.marks.length
       })
       await page.waitForTimeout(500)
       await page.evaluate(() => {
-        const r = window.__h.readers[0].reader
-        const c = r.state().prefs.classes
-        r.do({ do: 'set', prefs: { classes: { ...c, heads: !c.heads } } })
+        window.__h.readers[0].reader.do({ do: 'set', prefs: { target: 'fr' } })
       })
-      await waitFor(page, (n) => window.__h.marks.slice(n).some((m) => m.what === 'lay'), from, 10_000)
+      await waitFor(page, (n) => window.__h.marks.slice(n).filter((m) => m.what === 'lay').length >= 2, from, 10_000)
       await page.waitForTimeout(500)
       const gens = await page.evaluate(
         (n) =>
@@ -6714,7 +6713,7 @@ await check(
 )
 
 await check(
-  'port: another target in place: the page laid kept until its commit, muted meanwhile, the left untouched; rows that will not come put it back to the original (B-313-B-316, B-320, B-295, A-286, A-287)',
+  'port: another target in place: the page laid kept until its commit, muted meanwhile, the left untouched; rows that will not come leave it as it is (B-313-B-316, B-320, B-295, A-286, A-287)',
   async () => {
     const { page, context, errors } = await newPage()
     await page.evaluate((u) => window.__h.open(u), S1)
@@ -6754,8 +6753,9 @@ await check(
     await page.evaluate(() => window.__h.retargetLater('yy', 's1-columns'))
     await page.waitForTimeout(200)
     await page.evaluate(() => window.__h.rows.end())
-    await waitFor(page, () => !String(window.__h.panes.right.showing(1)).startsWith('laid:'))
-    const back = await shownKey(page, 1)
+    // (past the time a page waits for its rows, 2 s, composer.ts HOLD_MS, and a fade)
+    await page.waitForTimeout(2500)
+    const stays = await shownKey(page, 1)
     const left1 = await page.evaluate(() => ({
       draws: window.__h.marks.filter((m) => m.what === 'drawn' && m.side === 'left').length,
       top: document.querySelector('.axt-pane.left').scrollTop,
@@ -6764,12 +6764,12 @@ await check(
     assert(!errors.length, errors.join('; '))
     assert(kept.key === key1 && kept.muted && kept.hit === null, `kept: ${JSON.stringify(kept)}`)
     assert(key2 !== key1 && !muted2, `the new target's commit: ${key2}, muted ${muted2}`)
-    assert(back === 'original', `rows that will not come: ${back}`)
+    assert(stays === key2, `rows that will not come: ${stays}, not ${key2}`)
     assert(
       left1.draws === left0.draws && left1.top === left0.top,
       `the left touched: ${JSON.stringify([left0, left1])}`,
     )
-    return { kept: kept.key, next: key2, back }
+    return { kept: kept.key, next: key2, stays }
   },
 )
 
@@ -18957,6 +18957,37 @@ const glanceWatch = () => {
   }
   tick()
 }
+/** what a check does with the pages watched so: what was seen and asked, a page waited for, a page turned to */
+const glanceHands = (page) => {
+  const seen = () =>
+    page.evaluate(() => ({
+      went: window.__glance.went,
+      asks: window.__c.asks,
+    }))
+  const shows = (n, x) =>
+    waitFor(page, ([p, want]) => window.__glance.went[p]?.at(-1) === want, [n, x]).catch(async () => {
+      throw new Error(`page ${n} not ${x}: ${JSON.stringify(await seen())}`)
+    })
+  /** the right pane turned by the wheel until page `n`'s top is at its own */
+  const turnTo = async (n) => {
+    const off = () =>
+      page.evaluate((k) => {
+        const pane = document.querySelector('#right')
+        const box = pane.getBoundingClientRect()
+        const { top } = pane.querySelector(`.axt-slot[data-page-number="${k}"]`).getBoundingClientRect()
+        return { by: top - box.top, x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      }, n)
+    const { by, x, y } = await off()
+    await page.mouse.move(x, y)
+    await page.mouse.wheel(0, by)
+    const until = Date.now() + 15_000
+    while (Math.abs((await off()).by) > 2) {
+      assert(Date.now() < until, `the wheel left page ${n} at ${(await off()).by}`)
+      await page.waitForTimeout(50)
+    }
+  }
+  return { seen, shows, turnTo }
+}
 for (const [where, page0, phone] of [
   ['a desktop window, side by side', { viewport: { width: 1280, height: 900 } }, false],
   ["an upright phone's, the original until its reader asks for the translation", PHONE, true],
@@ -18970,38 +19001,12 @@ for (const [where, page0, phone] of [
       standIn = { plan: () => 'file', log: [] }
       try {
         const { page, context, errors } = await newPage({ ...page0, path: 'chrome.html' })
-        const seen = () =>
-          page.evaluate(() => ({
-            went: window.__glance.went,
-            asks: window.__c.asks,
-          }))
+        const { seen, shows, turnTo } = glanceHands(page)
         const display = () => page.evaluate(() => window.__c.reader.state().view.display)
         const press = async (what) => {
           const name = await page.evaluate((k) => window.__c.words('en')[k], what)
           await page.locator(`.seg.display [role="radio"][aria-label="${name}"]`)[phone ? 'tap' : 'click']()
           await waitFor(page, (k) => window.__c.reader.state().view.display === k, what)
-        }
-        const shows = (n, x) =>
-          waitFor(page, ([p, want]) => window.__glance.went[p]?.at(-1) === want, [n, x]).catch(async () => {
-            throw new Error(`page ${n} not ${x}: ${JSON.stringify(await seen())}`)
-          })
-        /** the right pane turned by the wheel until page `n`'s top is at its own */
-        const turnTo = async (n) => {
-          const off = () =>
-            page.evaluate((k) => {
-              const pane = document.querySelector('#right')
-              const box = pane.getBoundingClientRect()
-              const { top } = pane.querySelector(`.axt-slot[data-page-number="${k}"]`).getBoundingClientRect()
-              return { by: top - box.top, x: box.left + box.width / 2, y: box.top + box.height / 2 }
-            }, n)
-          const { by, x, y } = await off()
-          await page.mouse.move(x, y)
-          await page.mouse.wheel(0, by)
-          const until = Date.now() + 15_000
-          while (Math.abs((await off()).by) > 2) {
-            assert(Date.now() < until, `the wheel left page ${n} at ${(await off()).by}`)
-            await page.waitForTimeout(50)
-          }
         }
         /** pages 1 and 2 asked once each, and no page twice */
         const once = (asks) => {
@@ -19061,6 +19066,54 @@ for (const [where, page0, phone] of [
         await context.close()
         assert(!other.length, other.join('; '))
         return { asks, went: first.went, back: went }
+      } finally {
+        delete modes[seg]
+        standIn = null
+      }
+    },
+  )
+
+for (const [where, before] of [
+  ['made in this visit', false],
+  ['made before it', true],
+])
+  await check(
+    `glance: a layer ${where}, its first pages' translations in and the rest still being made: page 5, turned to meanwhile, is read in its glance, which its final page takes the place of; a page with its translation in is asked nothing (s5-links, our own stand-in faces, the host's translations its own; order and content alone, no time)`,
+    async () => {
+      const seg = indexOf['s5-links'].seg
+      const never = Number.POSITIVE_INFINITY
+      const run = { kind: 'not-opened', prepareMs: before ? 0 : never, runningMs: never }
+      if (before) run.opened = performance.now()
+      modes[seg] = run
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 900 }, path: 'chrome.html' })
+        const { seen, shows, turnTo } = glanceHands(page)
+        await page.evaluate(() => window.__c.open('s5-links', { site: true, narrow: 'shown', glance: true }))
+        await page.evaluate(glanceWatch)
+        if (!before) {
+          await shows(1, 'G')
+          run.prepareMs = 0
+        }
+        await shows(1, 'F')
+        await turnTo(5)
+        await shows(5, 'G')
+        // (the light over a page that waits passes over no translation)
+        const lit = await page.evaluate(() => {
+          const marks = document.querySelector('#right .axt-slot[data-page-number="5"] .axt-translating')
+          return !!marks?.checkVisibility()
+        })
+        run.runningMs = 1
+        await shows(5, 'F')
+        const { went, asks } = await seen()
+        const other = errors.filter((e) => !/status of 404/.test(e))
+        await context.close()
+        assert(/^O?GF$/.test(went[5].join('')), `a step back: ${JSON.stringify(went)}`)
+        assert(/^O?G?F$/.test(went[1].join('')) && !lit, `page 1, or the light: ${JSON.stringify({ went, lit })}`)
+        assert(asks.filter((n) => n === 1).length === (before ? 0 : 1), `page 1 asked: ${asks}`)
+        assert(new Set(asks).size === asks.length && asks.includes(5), `not each page once: ${asks}`)
+        assert(!other.length, other.join('; '))
+        return { asks, went }
       } finally {
         delete modes[seg]
         standIn = null

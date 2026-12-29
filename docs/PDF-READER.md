@@ -1388,7 +1388,7 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   (every member without a translation: the original's by the rule), keeps every row its lay read and what it saw of it (a
   translation, a refusal, none in yet); a row that lands otherwise than it saw (one come, a refusal translated after all by
   another service or a retry, a row stated again otherwise) lays that page again, alone, its drawing kept and muted until the
-  new one commits (`packages/reader/src/compose/composer.ts` `moved`). One condition in place of three: a row stated again
+  new one is in place (`packages/reader/src/compose/composer.ts` `moved`). One condition in place of three: a row stated again
   otherwise laid every page again in a generation of its own; a row missing at the rows' end, come since, did too; a page laid
   with nothing kept only the units it read missing once the rows had ended. A page laid with nothing BEFORE the end, every
   unit refused while the run went on (a refusing service, the extension's `src/pdf-reader/host/translate.ts`), kept nothing,
@@ -1420,13 +1420,12 @@ the crops before, and a list of all that a glyph may be painted with, to be kept
 - **The box is the final page's** (`read.ts` `inkOf`): from where the formula's first glyph begins to where the one after its last
   would, never past half way to another's ink. It had been a tenth of the letters' size wider on every side, and a formula stood 1.6 pt from
   the words beside it where the final page's stands 0.7 to 0.8 pt (the medians of 326): the words moved as the final page came.
-- **One place cuts them, by what is to be against what stands** (`glance.ts` `fit`). What is to be is four things as last told: the
-  slot's canvas, its scale, the part in view, the blocks that are hung. Each event writes it and draws nothing; `fit` compares before a
-  drawing and after it, and lets one go that comes late. Three paths had each drawn for itself: a zoom on PDF.js's own capped canvas left
-  the formulas at the old scale, a text come late with no formula took the sharp ones away, and 25 moves drew 26 times to keep one
-  (two now). The part in view is held to the page as it is told, a cut that failed is no drawing (the next word cuts again), and
-  one failed while what is to be changed is run once more at once. A cover that fades out hears of nothing, a text that comes late
-  among them, and once the canvas it was cut from is let go its formulas stand as they are: cut
+- **One place cuts them, by what is to be against what stands** (`glance.ts` `fit`). What is to be is three things as last told: the
+  slot's canvas, its scale, the part in view. Each event writes it and draws nothing; `fit` compares before a
+  drawing and after it, and lets one go that comes late. Two paths had each drawn for itself: a zoom on PDF.js's own capped canvas left
+  the formulas at the old scale, and 25 moves drew 26 times to keep one (two now). The part in view is held to the page as it is told, a cut that failed is no drawing (the next word cuts again), and
+  one failed while what is to be changed is run once more at once. A glance that is to take another's place is told what is in view as
+  it is begun, and so is as sharp from its first frame. A cover that fades out hears of nothing, and once the canvas it was cut from is let go its formulas stand as they are: cut
   again from the final page's own canvas, which hides them, they went out within the fade's first 33 ms.
 - **No letter that is no formula's is cut along with one** (`layPage`, the page's `inks`): any line's, not the words on its own line
   alone, and never a figure or a bold letter of the formula itself, set in the text's face. Of 55,420 formulas on 3,349 pages at 96 dpi,
@@ -1454,8 +1453,9 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
   of 26 glances, 32 at the most. Of the 40 heaviest pages of 1,541, 27 ms at the median and within 100 ms on 33; two, their
   own drawing seconds long, had it after 2.1 and 5.2 s. Where it cannot be painted the covers stay white.
 - **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
-  a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
-  there, and comes on it in the glance's own fade; without a ground it stays arXiv's. The reader is told of a translation as a line of one
+  a white patch, and stayed one where the page could not be painted. A page over which nothing stands yet has its other blocks first, the
+  original of such a one uncovered, and is then drawn whole on its ground, as any picture takes another's place; without a ground
+  what stands stays, and such a block is arXiv's. The reader is told of a translation as a line of one
   hangs on the page, at once or on its ground: on a page all of light text whose ground failed, an empty layer was told as one, and a paper
   refused after it kept a right pane with no translation in it. One number says which: a contrast with white under 3 to 1, the least WCAG 2.2 has for
   any text (1.4.3). 124 of 22,696 blocks, on 55 of 1,609 pages.
@@ -1464,13 +1464,13 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
   and a page's list is the same each time it is made (1,609 pages, by either pane's flags).
 - **Nothing of it is read back**: no pixel of a page is read for the glance.
 - **It is the drawing's, not the page's.** What was laid is kept for the visit; the painting is begun by the drawing that needs it, and given
-  up with it by the one signal of its slot's cover (`stack.ts` `uncover`): the page far, its final page in, another language, the reader closed. Its canvas (7.8 MB)
+  up with it by the one signal of its slot's cover (`stack.ts` `release`): the page far, another picture in its place, the reader closed. Its canvas (7.8 MB)
   is emptied as soon as the covers have it, or as it is given up. The page back, it is painted again from what was laid.
-  What was laid holds no node and no canvas, only whether it has been drawn: held with it, the drawings of 28 pages scrolled past
+  What was laid holds no node and no canvas, only whether its reader has had it: held with it, the drawings of 28 pages scrolled past
   kept 28 canvases (201 MiB), and where a device gives eight the ninth page's translation could not be drawn. None is held since, and a page
   come back to has its translation in 15 ms on the median (24 returns, 34 at the most; 16 and 35 with the drawings held).
-- **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
-  formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
+- **A glance that fails is no cover** (`glance.ts` `cover`): a device with no canvas left for its formulas threw in the stack's own task,
+  the page's final layer never put in place. Whatever fails, there is no picture to put in place: the page keeps the one it has.
 
 A translation takes its original's colour, the one most of its words have. A block that mixes white letters with others stays
 arXiv's: the white ones stand on a dark mark of their own, a number's disc. So does a white block that holds a formula, a citation or an
@@ -1566,17 +1566,18 @@ places the citations' links go to: a quarter of 656 papers have none, asking PDF
 percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
 first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A listing in a typewriter face is
-never asked for. In doubt a block stays English, which nothing takes back. A setting changed
-while a glance stands makes its pages anew: each stays as it was until its new one is laid, which takes its place in one task with
-no fade; what is answered is not asked again, and an ask on its way writes no page of the settings before. Measured on the final pages of 524 papers (683 pages), by
+never asked for. In doubt a block stays English, which nothing takes back. A language or a setting changed
+while a glance stands makes its pages anew: each stays as it was until its new one is whole, which takes its place as any picture
+of a slot does (§11.8); what is answered is not asked again, and an ask on its way writes no page of what was asked for before. Measured on the final pages of 524 papers (683 pages), by
 their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
 a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
 0.03 %. Known: with
 the tables' or the figures' toggle off, half of their text is told (a table's long sentences read as prose); a listing set in the text's own face
 (an algorithm) is still asked for.
 
-A page's glance is its slot's cover (`stack.ts` `coverOf`): it fades in
-once, stands whatever draws arXiv's page under it, and fades out over the layer's page put in place under it alone. Its text is rendered as the final pages' is (§11.8's fixed probe): one
+A page's glance is a cover of the original in its slot (`stack.ts` `CoverContent`, named by the content of arXiv's page): it fades in
+once over arXiv's page, stands whatever draws that page under it, and gives way to the layer's page or to another glance of the page,
+in the one way a picture of a slot gives way (§11.8). Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -1595,27 +1596,46 @@ reader today: no host is built with it on.
   - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
     page of the glance is before the reader), and the view has no such key where it gives none: a host with no glance is told
     nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
-- **It begins once a visit**: the prepare runs with no layer yet, a translation is to be shown in a document in the
-  foreground, and the original's first page is drawn (nothing of the glance is asked before that page: the original comes
-  first).
-- **What shows is what the page has drawn; what is asked is what the layer in hand lacks** (2026-12-27). Within one language
-  and one choice of what to translate, a glance stands until the page's own final page is drawn and is taken off by that
-  alone, never by a word that arXiv's page is to stay. A page is asked only where no final page of it is to come: the
-  layer the session holds has no part for it (its head's `parts`, read again as each head is), or none is held and the
-  document names none. A layer named whose head is not read yet, or could not be, asks nothing; while a paper is prepared
+- **It begins once a visit**: the prepare runs with no layer yet, or a page of the layer waits for rows still to be made, a
+  translation is to be shown in a document in the foreground, and the original's first page is drawn (nothing of the glance is
+  asked before that page: the original comes first). It is judged by what is so at each word of the session, never by the one
+  event: a page that came to wait while the browser was offline has its glance as it is back, its reader staying there.
+- **What shows is what the page has drawn; what is asked is what that page's final one still lacks** (2026-12-27; by the page and
+  not by the paper since 2026-12-29). A glance stands until
+  the page's own final page is drawn, or another glance of the page, and is taken off by that
+  alone, never by a word that arXiv's page is to stay. Its final page on screen, the glance has no more of that page: its picture
+  and what was to come of one are let go, and the answers alone kept, by their language. (Kept, the picture came back where the
+  final page had only a figure's words and the reader put figures back to the original: a text gone from the screen, in the
+  language before.) A page is asked only where its final page is not there and not on its
+  way: the layer the session holds has no part for it (its head's `parts`, read again as each head is), or the page is laid and
+  lacks rows of its own that are not in at that moment (`composer.ts` `waits`), every file of them read that our server's document
+  names at that moment (`reader.ts` `lags`: a row on its way to the
+  reader is no row to be made; judged as an ask goes, by the document and the rows of then, never by those there were as the page
+  was laid), or no layer is held and the document names none. A page whose rows are in and that is still to be
+  drawn asks nothing, nor does one that keeps another language's final page. A layer named whose head is not read yet, or could
+  not be, asks nothing; while a paper is prepared
   again in the background the layer held says it, whatever the document says meanwhile.
+  - *Until 2026-12-29 the first layer ended every page's asks*: a page turned to while its translations were still being made
+    was arXiv's until they were in, however long that took.
   - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
-  - *What to translate changed*: a glance laid by the choice before is never drawn again. The page is laid anew from the
-    answers held, with no ask where a final page is to come; until then what stands stays where it stands. What it was laid
-    without is asked once the page may be (the layer read since has no part for it).
-- **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground and the right pane
+  - *Another language, or another choice of what to translate* (one rule since 2026-12-29): the page is laid anew from the
+    answers held in the language asked for, with no ask where a final page is to come; until then what stands stays where it
+    stands. A page changes whole and is in one language: answered, it takes the place of the one that stands; with nothing for the page,
+    an ask failed, or an answer still lacking, the one that stands stays. A block that language is refused for is the original's on
+    the new page, as on any. (Kept by block for a day: a page was in two languages, and twice the state said which block was whose.)
+    A lay nobody has seen yet is let go as another is asked for, and never comes. Only a kind of text the reader has put back to
+    the original goes, with no answer waited for. What a page was laid
+    without is asked once it may be (the layer read since has no part for it, or its rows are still to be made). A lay that comes out the same as the one that
+    stands is that one: nothing is drawn.
+- **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground, the browser online and the right pane
   shows the translation, a layer in or not: a glance whose settings changed is laid anew with no page left to ask of.
   `reader.ts` `glanceMay` is the one word of it the glance is told (`run`), and says of a page whether it may be asked
-  (`may`, above). Stopped, no page is begun, asked or asked again, none counts as read, and no timer waits; an
+  (`may`, above). Stopped, no page is asked or asked again, none counts as read, and no timer waits; an
   ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
-  server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
+  server's gate held); what is drawn stands, for its final page to take its place. What is answered needs no ask: a page with a
+  glance whose every block is held in the language chosen is laid in it at once, offline or with the visitor's allowance spent. Going on again, it starts from the page
   the reader is at then.
   - *A time is a moment, not a timer*: when a page has stayed long enough, when a page refused may be asked again, when any
     page may be. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
@@ -1631,8 +1651,9 @@ reader today: no host is built with it on.
   event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
   it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
   task ended, and is begun again once it has stayed in view again.
-- **One ask of the host is on its way at a time.** Of the pages read and waiting in view, the one the reader is at goes
-  first, then the others in their order; an ask on its way is never given up for it. As it would be asked, a page is
+- **One ask of the host is on its way at a time in a language.** Of the pages read and waiting in view, the one the reader is at goes
+  first, then the others in their order; an ask on its way is never given up for it, nor for another language: it ends by itself, and its answer is kept under the
+  language it was sent in, for a reader who comes back to that one. As it would be asked, a page is
   looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the
   pane is back on screen at another place, and a page of the place left is passed over until that word ends its wait. Nor is a page that is ready held
   back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
@@ -1647,13 +1668,15 @@ reader today: no host is built with it on.
   waits out of the one place, which the ask of a page not asked yet takes meanwhile. A page asked before waits behind
   the reader's own while that one waits for its time: what refuses the two is mostly one engine's state, so the page
   being read is the first asked when it ends (two pages told the same moment were asked in the order their clocks
-  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page is asked six times a visit at most, whatever the opening of the
+  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page is asked six times a visit in a language at most, whatever the opening of the
   original and however often the reader comes back to it: the longest wait the website's server makes of itself is a
   slot of its engines' gate that no request gives back, 15 s, and it says when to come by doubling (0, 1, 2, 4, 8,
-  15 s). A page refused for good keeps arXiv's page. A refusal of every page (the visitor's allowance of the hour spent,
-  every glance's of the day, no leave to ask) lets go the pages that wait and begins none until its time, never where it
-  names none; the pages drawn stand. An ask that failed with nothing said (the network, no answer in 20 s) is the
-  page's, asked again a second later. The
+  15 s). A page refused for good is asked no more in that language, whatever is chosen meanwhile. A refusal of every page (the visitor's allowance of the hour spent,
+  every glance's of the day, no leave to ask) lets go the pages that wait and begins none until its time, the latest said (a short one
+  that came after a long one had opened it early), never where it names none; the pages drawn stand. An ask with no answer in 20 s is the page's, asked again a second later. One the network failed, nothing
+  said at all, was sent, and counts: every page waits, a second after the page's first, twice as long after each of its next
+  (16 s at most), until one is answered or the glance goes on again. A browser that says it is offline stops the glance and
+  spends none: until 2026-12-29 a minute without a network spent a page's six asks, and the page had no glance for the visit. The
   count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
   held once the glance goes on.
 - **A page is laid again where its lay lacked an answer** (2026-12-28), said by the lay itself (`lacks`, "none" being an
@@ -1668,7 +1691,7 @@ reader today: no host is built with it on.
   reader is at alone, drawn, while the glance goes on: the word lifts a hold (below), and a page nobody read (one drawn in a
   tab left, one whose blank foot alone shows) would so move a narrow window to the translation with no act of its reader's.
   A page drawn elsewhere is told as the reader comes to it. It is taken back in the step the
-  original is no longer open (opened again, or not to be had) and where the glance ends (below), and is not true again
+  original is no longer open (opened again, or not to be had), and is not true again
   before a page over the original open then is before the reader. It is no word of the page in view, nor of how
   much is translated: with the first page's glance drawn and a page far from it in view no cover stands, and it is true;
   it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
@@ -1685,8 +1708,9 @@ reader today: no host is built with it on.
   every page, the answers by their content. Known: an ask of the opening before, on its way at that moment, keeps
   the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
   it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
-- **It ends in two cases alone: the reader asks another language, or closes.** Every cover goes at once, the ask on its
-  way is given up, no timer of it is left, and none is begun again in that visit. Whatever else puts the translation's pane
+- **It ends as the reader closes, and in no other case.** Every cover goes at once, the asks on their
+  way are given up, and no timer of it is left. Another language ended it too until 2026-12-29: every page went back to arXiv's as
+  the language was chosen, and none had a glance in the new one. Whatever else puts the translation's pane
   out of sight only stops it (above), whoever did it: the reader looks at the original (§5), a hold shows it (the paper
   cannot be had, the target is not one the reader sets, the host's own for now: §8), the window grows narrow. In sight again,
   the readers have what they left, or the final page that came meanwhile, never arXiv's page where they had read a
@@ -1714,21 +1738,21 @@ reader today: no host is built with it on.
   Decided and left so (2026-12-26): while the paper is refused the switch offers no translation (§8), so a reader at the
   original as the refusal comes has no way back to the glance, nor has one who was at the translation then and goes to the
   original after.
-- **Held in a browser** by three checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
+- **Held in a browser** by five checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
   a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
   where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
-  in their place with no step back, none again over a page read, nothing asked on the phone before the tap. They hold order and
+  in their place with no step back, none again over a page read, nothing asked on the phone before the tap. Two ("glance: a layer made …") are of
+  a page turned to with the layer in and its rows still being made. They hold order and
   content, no time, with stand-in faces: the site's own, and how soon a page has its glance, are measured apart.
-- **What the stack is asked.** The glance asks the stack for its covers alone (`covers`), never for a slot's content
-  (`refresh`): a `refresh` of a near slot chooses its content anew, and gives up a drawing on its way where the content
-  named now is another than that drawing's. So it did where the left's drawing of a page had failed, the page's own view
-  was on its way and the left's copy was named again: the slot stayed empty until something else asked (seen in a
-  browser with the left's drawing made to fail, and gone with `covers`). Where the same content is named the drawing
-  goes on. That is the stack's rule for every caller, before the glance too; the glance is no longer one of them.
+- **What the stack is asked.** What a slot is to show has one source, its content (`contentOf`): arXiv's page names the glance that is
+  to lie over it (`ViewContent.cover`), and the glance says that it may be another by the word there is for any content
+  (`refresh`). A page's own view on its way where the left's drawing of the page failed is drawn on through that word: it had been
+  given up once, and the slot stayed empty until something else asked.
 - **The record of a visit's glance** (in a build with the glance alone; a build that says `false` has none of it).
   What became of each page is kept in memory as moments of the reader's probe, on the clock of its other moments (ms
   from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
-  `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that the layer has no part for is begun),
+  `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that the layer has no part for, or no
+  rows yet, is begun),
   `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, the translation or the document out of
   sight the second, said once the original's first
   page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
@@ -1738,7 +1762,7 @@ reader today: no host is built with it on.
   gone); `ans<i>.ok<rows>of<units>` (answered, the rows that are translations);
   `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again), with `.all`
   where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
-  `ask.away` / `ask.stopped` / `ask.paused` (let go unasked: out of view, every page refused, the glance stopped); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
+  `ask.away` / `ask.stopped` / `ask.paused` / `ask.asked` (let go unasked: out of view, every page refused, the glance stopped, another language or choice asked for); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
   stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
@@ -2398,7 +2422,8 @@ the composer gives with the lay, `lostIn`); a page away from the view, or of a g
 comes near again asks it again. When it comes it is added to the document alone (one change of its fonts), and every page
 whose lay met it is laid again in place as a page is when a row it read lands otherwise (`composer.ts` `layAgain`: its
 drawing kept and muted until the new one commits), translated, with no reload and nothing told again; a page that did not
-need it is not laid again. With no failure none of this runs: the asks of the faces, their order, the changes of the
+need it is not laid again. A browser that says it is offline fails nothing (2026-12-29): a file wanted then, or whose ask the network left
+half way, is asked once it is back online (`fileOf`), and no face is lost for it. With no failure none of this runs: the asks of the faces, their order, the changes of the
 document's fonts and the drawings are those of before (the reader's harness, `reader: no failure`, base and head alike).
 
 ### 11.6 Words
@@ -2694,7 +2719,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
 - **A translation painted stays until another one is drawn** (2026-12-27). A paper prepared again is another layer: the composed
   document goes, and with it every commit, and until the new one's page was drawn the slot showed arXiv's page (0.4 to 1.1 s, as
   long as the new head took; a layer that then failed left it there). The rule is the page stack's (`packages/reader` stack.ts
-  `stays`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
+  `want`) and knows nothing of a layer: a slot whose drawing is a translation (it has an overlay) gives it up to another
   translation's drawing alone, in the one task of every swap, never to a page with none. So a new layer, one that cannot be had,
   a page the new one lays with nothing, a drawing that failed or stalled are one case. Once its page's content is no longer the
   one it was drawn as, the drawing is a picture (`picture`, asked of what stands, never marked): what it was drawn from is gone
@@ -2702,10 +2727,19 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   held for the focus or kept off the view: no zoom, detail or crop of a picture is drawn again (PDF.js empties the canvas of a
   page view updated after its document went), the sheet scales it, and one kept off the view comes back with its crops on the
   grid they left. A page whose redraw the document's end cuts short keeps the canvas it had (§11.7). What
-  the reader asks ends it (`Stack.asked`): another target, or other things translated; the original alone hides the pane, and
-  closing takes all. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
+  the reader has put back to the original ends it, on the pages that have any of it, and those alone (`Stack.back`, below); the original alone
+  hides the pane, and closing takes all. Another target does not (2026-12-29): the page read stays, near or far, until the page in the
+  new language is drawn, and stays where that one has nothing for it. The composer counts such a page as laid (the display stays, no "could not be translated", and in a narrow
   window no original held while the paper is made again, or translated again: `heldOf` asks first whether anything is laid) and
-  as muted until the next one is in place (the highlight and the sync's anchors leave it). What a picture stands on beside its
+  as muted until the next one is in place (the highlight and the sync's anchors leave it: what a slot shows is asked of the slot).
+  *What a page is stays with it until the slot has taken the next* (2026-12-29; composer.ts `Commit`): its lay, its part, its language, the
+  rows it read. The canvases go by the budget, far pages'; the record stays, and a page let go comes back drawn from it, in the
+  language it was in, where the next one has nothing (of the last 600 pages laid, `PAGES_KEPT`: past them the one longest unseen is
+  let go, and is arXiv's until it is laid again). Another choice of what to translate had marked every page as past and thrown the
+  records away: a page scrolled out of the budget and back was English, though what was turned off was none of its text. Now a
+  page with nothing of the kinds turned is the one it was, not laid or drawn again; of one that has some, those of the kind turned off
+  are the original's in its record at once (`without`), and it is drawn so; one turned on waits for its page as any. Another
+  document, or a layer of other parts, ends the records: their places are no longer the page's. What a picture stands on beside its
   canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
   ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
   their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
@@ -2729,7 +2763,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   it is laid again from the door's kept markup as before. A drawing kept across a zoom comes back as it was and is drawn again
   at the new k. A later attempt, a fork or another target lets every kept drawing go (they are the door before's), as do
   `dropOthers()`, a refusal and the dispose; a page near the view then lets it go as it goes far, once its own waits for its
-  turn alone. A host may give its own budget (`keepPixels`; 0 keeps none). The reader package's
+  turn alone. (In the reader package none of these lets one go: it is a translation painted, and stays as the rule above says.) A host may give its own budget (`keepPixels`; 0 keeps none). The reader package's
   page stack keeps the drawing in its own slot instead of detached, and out of the layout tree as today's is out of the
   document: the slot marked `data-axt-kept` while its drawing is kept, its holder `display: none` (`packages/reader` stack.ts
   `keep`, styles.ts). Kept in layout, every laid page of a paper was laid out again at each face added to the document (a face
@@ -2787,22 +2821,35 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   *Not taken*: a wait for a translation being drawn alone (the original first on about a third of the jumps still: the page
   under the one jumped to is laid after it), and a quarter of a second for every page of a translated paper (on 4G the right
   was empty 0.12 s longer, and a page with no translation came a quarter of a second later).
-- **The original goes out over its translation** (the owner, 2026-12-27: as the glance does; `packages/reader` stack.ts
-  `leave`). A page that a reader saw in the original first, on the right or in the one pane a phone shows, changes to its
-  translation by a fade; until then it changed in one frame. The translation is not held up by it: it is put in its slot whole in
-  the task it is drawn, selectable, its links live, and the original's canvas alone, taken from the drawing that goes, lies in
-  the slot over it (over its links' borders, under a highlight), `inert`, and fades by the one fade the reader has (`fadeOut`,
-  the glance's cover's too). It begins a little under whole and is counted from the frame the task is in, so that the first
-  frame drawn shows the translation already.
-  *Only an original that may have been seen*: its pixels in the slot since an earlier frame (`Drawing.since`, by the document's
+- **One picture of a page gives way to the next in one way** (2026-12-29; `packages/reader` stack.ts `put`, `leave`). The rule of
+  2026-12-27 was the original's alone (the owner: as the glance does): a page read in the original changed to its translation by a
+  fade, and a translation to another in one frame. It is the slot's now, whatever goes and whatever comes: the original, a glance, a
+  laid page, in the language before or in this one. A slot holds three things and no more: the picture its reader sees (`shown`: a page,
+  and a glance that lies over it), the one that comes next (`next`: a page, or a glance alone, over the page as it is), and the one on its way out
+  (`going`). What is to come has one source (`contentOf`), asked each time; nothing beside the slot says what is shown. The next is
+  made out of sight, and what stands stays as it is until that is whole: a laid page drawn, a glance with a line to read, or, where
+  another glance stands, with all of it (its ground and its formulas in). It is then put in its slot whole, in one task, the reader's
+  from the first frame: its words selectable, its links live. The picture before lies over it (over its links' borders, under a highlight), `inert`, and fades in
+  240 ms. It begins a little under whole and is counted from the frame the task is in, so that the first frame drawn shows the new one
+  already.
+  *One goes at a time.* What is ready while one goes waits in its place for the end of the fade, the latest asked alone: a language chosen
+  three times in a second is drawn once. What is given up before it was put in place (another asked, its page far, the reader closed) is let go
+  there, and what stands never knew of it: drawn is not seen, and what nobody has seen never comes. Whether a slot is to be drawn anew is
+  what it is to show against what it shows, each time it is asked (a drawing's `key`); nothing is told once and forgotten.
+  *Never under the reader's hand.* While the page is pressed, or words of it are selected, nothing takes its place; the next comes as the
+  press ends or the selection goes, with no scroll. It is drawn all the same (`ready`), and the wait is its reader's: the composer's 30 s for a
+  drawing end there. The original alone, shown by the left's copy, changes under a selection as before: it has no words of its own to select.
+  *Only a picture that may have been seen fades*: in the slot since an earlier frame (`Drawing.since`, by the document's
   time), its page in view, the pane visible (`checkVisibility`: the website's hidden pane stays in the layout under
-  `visibility: hidden`, and its pages count as in view) and the document in the foreground. A page under a glance has the
-  glance's fade instead.
-  *From the swap on it is nobody's to manage*: it fades, is emptied and leaves by itself. It is as wide and as high as its slot, so
-  a zoom or a turned phone keeps it on the translation. The compositor runs the fade: with the main thread held for 600 ms in the
+  `visibility: hidden`, and its pages count as in view) and the document in the foreground. Else it goes in the task. So does everything
+  that goes as the original comes back, for a kind of text the reader has put back to it: nothing goes out over the original.
+  *One end* (`Slot.going`), which may be called again and does nothing then: the fade over, its page out of view, the slot let go, another
+  scale (the picture before is at the old one). Its canvases are emptied there, so a page out of view holds one picture.
+  *Nor is it the reader's in any other way*: the focus goes to the link of the same rank in the new picture, or to the page itself, never to one
+  that fades; and one picture is printed, the new one whole (`styles.ts`, `@media print`).
+  The compositor runs the fade: with the main thread held for 600 ms in the
   middle of it, the original left the screen on time all the same (a recording of Chromium and of WebKit, 2026-12-28), its element
-  a little after. The one thing that ends it sooner is its page leaving the view: thirty pages turned, each in the frame its
-  swap began, had two such canvases alive with one page in view. Its opacity is no movement: it is the same under reduced motion.
+  a little after. Its opacity is no movement: it is the same under reduced motion.
 - **Crops past the canvas cap.** PDF.js draws a page view in one canvas up to a cap (PDF.js 6.3: `maxCanvasPixels`, 2^25,
   and three screens' pixels, `capCanvasAreaFactor`; a side at most 32,767): past it the page view's canvas is drawn at the
   cap and its resolution halved again, and the area in view is drawn at the device's ratio in a detail canvas of its own,
