@@ -218,6 +218,8 @@ export interface ComposerEvents {
   /** page n settled as the original's (a failure, a stall, the rule: no part, nothing of its own hidden), told no `laid` where
    *  nothing of it was committed: what the reader counts as held reads the page then (page(n)) */
   settled: { n: number }
+  /** page n laid over the rows in, some of its own not among them */
+  waits: { n: number }
 }
 
 export interface Composer {
@@ -257,6 +259,8 @@ export interface Composer {
   ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
+  /** whether page n has no page of the layer yet for want of rows: laid over those in, some of its own not among them */
+  waits(n: number): boolean
   /** every member of the layer laid so far, by ord (the parts' Placed) */
   member(ord: number): Placed | null
   /** every page of the layer laid, for the PDF download (export/): a page's commit of this generation where it has one, else its
@@ -809,6 +813,7 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     pages.set(n, page)
     healFor(n, lost)
+    if (page.wait.rows.length) tell('waits', { n })
     if (page.wait.faces.length) {
       wave.set(n, page.wait.faces)
       // (the page in the middle of the view asks its faces now, first in any wave's order, and no other page is laid while they
@@ -1452,6 +1457,7 @@ export function createComposer(o: ComposerOptions): Composer {
       return (!!c && c.gen !== gen) || (!!key?.startsWith('laid:') && key !== (c && keyOf(c)))
     },
     settled: (n) => settledOriginal(n),
+    waits: (n) => !commits.has(n) && !!pages.get(n)?.wait.rows.length,
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,
     async layAll({ signal, gen: asked, progress }) {

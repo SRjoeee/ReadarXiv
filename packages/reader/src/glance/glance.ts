@@ -9,7 +9,7 @@
 //
 // The glance goes on or is stopped, and nothing else. It goes on while the document is in the foreground, the browser online and
 // the right pane shows the translation (reader.ts `glanceMay`, the one word this module is told: `run`), and asks only of a page
-// with no final page to come (`may`). What was drawn is no matter of either: it stands until its final page does. Stopped, no page
+// whose final page is not on its way (`may`). What was drawn is no matter of either: it stands until its final page does. Stopped, no page
 // is asked or asked again, none is told as read and no timer waits; an ask on its way ends by itself, its answer kept (it
 // is charged already), and what is drawn stands. Going on again, it starts from the page the reader is at then: that page at once,
 // any other in view once it has stayed there its time anew. It ends with the reader (`dispose`).
@@ -140,7 +140,7 @@ export interface GlanceDeps {
   lang(): string
   /** the reader's settings of what is shown translated */
   classes(): Parameters<typeof kindShown>[1]
-  /** whether page n may be asked of the host: no final page of it is to come, as the reader knows */
+  /** whether page n may be asked of the host: no final page of it is there or on its way, as the reader knows */
   may(n: number): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
