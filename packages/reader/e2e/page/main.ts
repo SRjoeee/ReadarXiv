@@ -22,7 +22,7 @@ import type { OptionalContentConfig } from '../../src/stack/stack.ts'
 import { fixtureLay, inked, membersOf, pagesOf, type ReaderDump } from './convert.ts'
 import { createPanes, type Panes } from '../../src/panes/panes.ts'
 import { createStack, type Stack } from '../../src/stack/stack.ts'
-import { eagerPages, quietRoot } from '../../src/panes/left.ts'
+import { quietRoot } from '../../src/panes/left.ts'
 import { loadKit } from '../../src/pdfjs/kit.ts'
 import { ownedClock } from '../../src/stack/clock.ts'
 import { createScheduler } from '../../src/stack/scheduler.ts'
@@ -275,12 +275,18 @@ const h = {
       text: m.lines.map((l) => l[3].map((i) => i.s).join('')).join('|'),
     }))
   },
+  /** page n (every page, without n) of a document opened `late` read from now on */
+  letPage: (_n?: number): void => {},
   t0: 0,
   marks: [] as { what: string; at: number; [k: string]: unknown }[],
   /** the panes over the original at `url` (a path of our server's, else arXiv's absolute URL). `borrow`: the right's pages as
    *  the panes give them (the left's drawing while a page waits, the skeleton with no original), else every page its own page
-   *  view; `keepPixels`, `scrollEnd` the panes' */
-  async open(url: string, o: { borrow?: boolean; keepPixels?: number; scrollEnd?: 'timer' | 'native' } = {}) {
+   *  view; `keepPixels`, `scrollEnd` the panes'; `late`: every page after the first is read only once the check lets it
+   *  (`letPage`), as over a slow link */
+  async open(
+    url: string,
+    o: { borrow?: boolean; keepPixels?: number; scrollEnd?: 'timer' | 'native'; late?: boolean } = {},
+  ) {
     h.t0 = performance.now()
     const kit = await loadKit()
     h.kit = kit
@@ -328,6 +334,22 @@ const h = {
     h.task = task
     const doc = await task.promise
     h.doc = doc
+    if (o.late) {
+      const get = doc.getPage.bind(doc)
+      const waits: { n: number; go(): void }[] = []
+      const allowed = new Set<number>()
+      let all = false
+      h.letPage = (n) => {
+        if (n === undefined) all = true
+        else allowed.add(n)
+        for (const w of waits.splice(0)) {
+          if (all || allowed.has(w.n)) w.go()
+          else waits.push(w)
+        }
+      }
+      doc.getPage = (n) =>
+        n === 1 || all || allowed.has(n) ? get(n) : new Promise((done) => waits.push({ n, go: () => done(get(n)) }))
+    }
     if (!o.borrow) panes.right.contentOf = () => ({ key: 'original', doc, config: null, own: true, over: null })
     const r = await panes.open(doc)
     h.marks.push({ what: 'opened', at: performance.now() - h.t0, r })
@@ -1696,7 +1718,7 @@ const h = {
     t0: number
   } | null,
   /**
-   * One pane over the original, full width: PDF.js's viewer as the left is today (`viewer`: eagerPages, quietRoot, its text and
+   * One pane over the original, full width: PDF.js's viewer as the left is today (`viewer`: quietRoot, its text and
    * annotation layers) or the page stack (`stack`: PDF.js's page views in slots, their own text and annotation layers, the
    * reader's scheduler). For deliverable 7's measurement: first paint, a scroll trace, memory, and the behaviours
    */
@@ -1724,8 +1746,7 @@ const h = {
       const inner = document.createElement('div')
       inner.className = 'pdfViewer'
       pane.append(inner)
-      const Viewer = eagerPages(V.PDFViewer as never) as unknown as typeof V.PDFViewer
-      const viewer = new Viewer({
+      const viewer = new V.PDFViewer({
         container: pane as HTMLDivElement,
         viewer: inner as HTMLDivElement,
         eventBus: bus,
@@ -1744,6 +1765,7 @@ const h = {
       links.setDocument(doc)
       out.viewer = viewer
     } else {
+      const p1 = (await doc.getPage(1)).getViewport({ scale: 1 })
       const clock = ownedClock()
       const stack = createStack({
         scroller: pane,
@@ -1751,6 +1773,8 @@ const h = {
         scheduler: createScheduler(),
         clock,
         name: (n) => `page ${n}`,
+        // (every page at page 1's size, as the viewer beside it lays them)
+        frame: () => p1,
         links,
       })
       links.setViewer({ scrollPageIntoView: () => {}, pagesCount: doc.numPages, currentPageNumber: 1 } as never)
@@ -1759,8 +1783,7 @@ const h = {
       stack.on('drawn', (e) => {
         if (!e.detail) drawn.push({ n: e.n, at: performance.now() - t0 })
       })
-      const p1 = (await doc.getPage(1)).getViewport({ scale: 1 })
-      await stack.layout(doc, (pane.clientWidth - 40) / (p1.width * (96 / 72)))
+      stack.layout(doc, (pane.clientWidth - 40) / (p1.width * (96 / 72)))
       out.stack = stack
     }
     h.one = out

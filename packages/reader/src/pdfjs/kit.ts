@@ -9,8 +9,8 @@
 // served from `<base>` = `/pdfjs/<version>/` by default, which the reader's build plugin (`@readarxiv/reader/vite`) fills.
 //
 // The fix the page views need: `forgetCancelledText` (a TextLayerBuilder cancelled keeps no hold on its spans: 6,729 detached
-// spans on the thesis, measured on the website), a per-document class patch, idempotent. `quietRoot`, `eagerPages` and `aheadHeld`
-// were PDFViewer's and go with it: the page stack sizes its own slots and has one scheduler. `globalThis.pdfjsLib` is set, since
+// spans on the thesis, measured on the website), a per-document class patch, idempotent. What PDFViewer itself needs is the left
+// pane's (panes/left.ts). `globalThis.pdfjsLib` is set, since
 // PDF.js's viewer module reads it as it is evaluated.
 import type * as Lib from 'pdfjs-dist'
 import type * as Viewer from 'pdfjs-dist/web/pdf_viewer.mjs'

@@ -1160,6 +1160,54 @@ const longCopyRoute = {
     return true
   },
 }
+/**
+ * A document of our own whose pages are not of one box: a landscape sheet between portrait ones (the shape of 2612.40554v1's
+ * page 13), and every other way a page's box differs from page 1's. Each page a rule round its box, its number at its top.
+ * `turns`: each page's /Rotate; what each page's box is, as a reader sees it, is PDF.js's to say
+ */
+const BOXES = { path: '/api/v2/o/arxiv/2600_00092v1.pdf', turns: [] }
+{
+  const letter = [0, 0, 612, 792]
+  const sheets = [
+    { box: letter },
+    { box: letter, rotate: 90 },
+    { box: letter },
+    { box: [0, 0, 1224, 792] },
+    { box: letter, rotate: 270 },
+    { box: letter, rotate: 180 },
+    { box: letter, crop: [90, 60, 540, 700] },
+    { box: letter },
+    { box: letter, rotate: 90 },
+    { box: letter, unit: 1.5 },
+    { box: [0, 0, 595.276, 841.89] },
+    { box: letter },
+  ]
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Count ${sheets.length} /Kids [${sheets.map((_, i) => `${4 + 2 * i} 0 R`).join(' ')}] >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  for (const [i, { box, crop, rotate, unit }] of sheets.entries()) {
+    const [x0, y0, x1, y1] = crop ?? box
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [${box.join(' ')}] ${crop ? `/CropBox [${crop.join(' ')}] ` : ''}${
+        rotate ? `/Rotate ${rotate} ` : ''
+      }${unit ? `/UserUnit ${unit} ` : ''}/Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`,
+      {
+        dict: '',
+        data: `4 w ${x0 + 12} ${y0 + 12} ${x1 - x0 - 24} ${y1 - y0 - 24} re S BT /F1 36 Tf ${x0 + 40} ${y1 - 70} Td (page ${i + 1}) Tj ET`,
+      },
+    )
+  }
+  Object.assign(BOXES, { bytes: Buffer.from(pdf(objects)), turns: sheets.map((s) => s.rotate ?? 0) })
+}
+const boxesRoute = {
+  prefix: BOXES.path,
+  handle(req, res) {
+    answerBytes(req, res, BOXES.bytes, { type: 'application/pdf' })
+    return true
+  },
+}
 /** PDF.js's worker script as a check asks it served (`workerFault`): answered 503, its connection cut, or served whole with a
  *  throw of its own a moment after it has started (each build's; none: as built). Asked with `fault=503`, answered 503
  *  whatever the check (a worker the page made to fail: failOriginals) */
@@ -1194,6 +1242,7 @@ const server = await startServer({
     longCopyRoute,
     lateRoute,
     lateFaceRoute,
+    boxesRoute,
     fixtureRoute,
     v2Route,
     standInRoute,
@@ -1472,6 +1521,13 @@ const sameBoxes = (boxes) =>
   )
 
 // ---------------------------------------------------------------- deliverable 3: the page stack under the right pane
+/** every page of the original read and set up on the left's page views (each page's own box known) */
+const boxesRead = (page) =>
+  waitFor(page, () => {
+    const { panes } = window.__h
+    const n = panes?.probe().pages ?? 0
+    return n > 0 && Array.from({ length: n }, (_, i) => panes.leftViewer.getPageView(i)).every((v) => v?.pdfPage)
+  })
 for (const [id, label] of [['2600.00001v1', 'sample-1'], ...(process.env.AXT_PAPER ? [['lab', 'lab']] : [])]) {
   const url = `/api/v2/o/arxiv/${id.replace('.', '_')}.pdf`
   await check(`stack: the original at once (${label})`, async () => {
@@ -1492,9 +1548,7 @@ for (const [id, label] of [['2600.00001v1', 'sample-1'], ...(process.env.AXT_PAP
   await check(`stack: every slot is the left's page box, at every scale (${label})`, async () => {
     const { page, context, errors } = await newPage()
     await page.evaluate((u) => window.__h.open(u), url)
-    await waitFor(page, () => window.__h.probe()['right.sized'] === window.__h.probe().pages)
-    // (the left's eager sizes: its pagesloaded told again; both are set within a frame of each other)
-    await page.waitForTimeout(300)
+    await boxesRead(page)
     const at1 = await page.evaluate(() => window.__h.boxes())
     assert(sameBoxes(at1), `at the first scale: ${JSON.stringify(at1.find((b) => !sameBoxes([b])))}`)
     const scales = []
@@ -1749,6 +1803,158 @@ for (const name of checkedNames) {
   })
 }
 
+// A page's own box (its size, its turn, its unit) is known once its page is read, a moment after the paper opens or, over a slow
+// link, seconds: until then it stands at page 1's. The left's page view is the one place it is known, and the right's slot asks it
+// (panes.ts setUp), so that the two panes hold the same boxes at every moment, whichever way a page came to be read: PDF.js's own
+// reading of the page it draws (a jump), or ours of every other. What a reader sees stays where it is as boxes come: the page they
+// read, by its top, on each pane (docs/PDF-READER.md §11.7)
+/** from now on, every frame until `stop`: whether every page's box is one on both panes, and how far page n's top has moved from
+ *  where it stands now on each pane shown (px); the worst of each */
+const watchBoxes = (page, n) =>
+  page.evaluate((n) => {
+    const h = window.__h
+    const at = (side) => {
+      const c = h.panes.containerOf(side)
+      return c.clientWidth
+        ? h.panes.pageElement(side, n).getBoundingClientRect().top - c.getBoundingClientRect().top
+        : null
+    }
+    const from = { left: at('left'), right: at('right') }
+    const w = { frames: 0, apart: null, moved: 0, on: true }
+    const look = () => {
+      w.frames++
+      for (const b of h.boxes())
+        if (w.apart === null && b.left && b.right && b.left.some((x, i) => Math.abs(x - b.right[i]) > 1))
+          w.apart = { frame: w.frames, ...b }
+      for (const side of ['left', 'right'])
+        if (from[side] !== null) w.moved = Math.max(w.moved, Math.abs(at(side) - from[side]))
+    }
+    const step = () => {
+      if (!w.on) return
+      look()
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+    window.__boxes = {
+      stop() {
+        w.on = false
+        return w
+      },
+    }
+    return from
+  }, n)
+const watched = async (page, what) => {
+  await page.waitForTimeout(250)
+  const w = await page.evaluate(() => window.__boxes.stop())
+  assert(w.frames > 2, `${what}: ${w.frames} frames watched`)
+  assert(!w.apart, `${what}: page ${w.apart?.n} apart: ${JSON.stringify(w.apart)}`)
+  assert(w.moved <= 1, `${what}: the page read moved ${w.moved} px`)
+  return { frames: w.frames, moved: Math.round(w.moved * 100) / 100 }
+}
+await check(
+  'boxes: pages of other sizes, turns, units and crops stand level on both panes at every frame, reached before their boxes are read, zoomed, on one side alone, on a phone, and what is read stays where it is as they come (a document of our own)',
+  async () => {
+    const { page, context, errors } = await newPage()
+    await page.evaluate((u) => window.__h.open(u, { borrow: true, late: true }), BOXES.path)
+    await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 1))
+    const out = {}
+    // (a jump over pages whose boxes are not read: the page gone to read first, as PDF.js draws it, then every other)
+    await page.evaluate(() => window.__h.panes.goToPage('left', 9))
+    await page.evaluate(() => window.__h.panes.goToPage('right', 9))
+    await page.waitForTimeout(400)
+    const from = await watchBoxes(page, 9)
+    assert(
+      Math.abs(from.left) <= 12 && Math.abs(from.right - from.left) <= 1,
+      `page 9 gone to: ${JSON.stringify(from)}`,
+    )
+    await page.evaluate(() => window.__h.letPage(9))
+    await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'left' && m.page === 9))
+    out.drawn = await watched(page, 'the page gone to drawn')
+    await watchBoxes(page, 9)
+    await page.evaluate(() => window.__h.letPage())
+    await boxesRead(page)
+    out.read = await watched(page, 'the other pages read')
+    const turned = await page.evaluate(() =>
+      window.__h.boxes().map((b) => [b.n, b.left[0] > b.left[1], window.__h.panes.frameOf('right', b.n).turn]),
+    )
+    assert(
+      turned.every(([n, , turn]) => turn === BOXES.turns[n - 1]) &&
+        turned
+          .filter(([, wide]) => wide)
+          .map(([n]) => n)
+          .join() === '2,4,5,9',
+      `each page as it is turned: ${JSON.stringify(turned)}`,
+    )
+    // (then every way the panes are laid again)
+    const level = async (what) => {
+      const b = await page.evaluate(() => window.__h.boxes())
+      assert(sameBoxes(b), `${what}: ${JSON.stringify(b.find((x) => !sameBoxes([x])))}`)
+    }
+    await level('read')
+    for (const z of [1.3, 0.5, 'page-fit', 'page-width']) {
+      await page.evaluate((z) => window.__h.panes.zoomTo(z), z)
+      await page.waitForTimeout(500)
+      await level(`at ${z}`)
+    }
+    for (const n of [4, 12, 5, 1]) {
+      await page.evaluate((n) => window.__h.panes.goToPage('right', n), n)
+      await page.waitForTimeout(600)
+      await level(`at page ${n}`)
+      const tops = await page.evaluate(
+        (n) =>
+          ['left', 'right'].map(
+            (s) =>
+              window.__h.panes.pageElement(s, n).getBoundingClientRect().top -
+              window.__h.panes.containerOf(s).getBoundingClientRect().top,
+          ),
+        n,
+      )
+      assert(Math.abs(tops[0] - tops[1]) <= 1, `page ${n} gone to: its tops ${tops}`)
+    }
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return out
+  },
+)
+await check(
+  'boxes: the translation alone, on a phone too: the pages read though the left never draws, what is read stays, and both sides level once they are shown (a document of our own)',
+  async () => {
+    const out = {}
+    for (const [name, o] of [
+      ['desktop', {}],
+      ['phone', { viewport: { width: 390, height: 844 }, touch: true, dpr: 3 }],
+    ]) {
+      const { page, context, errors } = await newPage(o)
+      await page.evaluate(async (u) => {
+        const opened = window.__h.open(u, { borrow: true, late: true })
+        while (!window.__h.panes) await new Promise((f) => setTimeout(f, 1))
+        window.__h.panes.setNarrow(innerWidth < 600, { display: 'translation' })
+        await opened
+      }, BOXES.path)
+      await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      await page.evaluate(() => window.__h.panes.goToPage('right', 9))
+      await page.waitForTimeout(400)
+      const from = await watchBoxes(page, 9)
+      assert(Math.abs(from.right) <= 12, `${name}: page 9 gone to: ${JSON.stringify(from)}`)
+      await page.evaluate(() => window.__h.letPage())
+      await boxesRead(page)
+      out[name] = await watched(page, name)
+      const wide = await page.evaluate(() => {
+        const r = window.__h.panes.pageElement('right', 9).getBoundingClientRect()
+        return r.width > r.height
+      })
+      assert(wide, `${name}: page 9 stands upright`)
+      await page.evaluate(() => window.__h.panes.setNarrow(false, { display: 'bilingual' }))
+      await page.waitForTimeout(700)
+      const b = await page.evaluate(() => window.__h.boxes())
+      assert(sameBoxes(b), `${name}, both sides shown: ${JSON.stringify(b.find((x) => !sameBoxes([x])))}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+
 // A laid page gone far is kept off the view within the budget (stack.ts goFar, docs/PDF-READER.md §11.8 "No flash coming back"):
 // its drawing held out of the layout tree while it is kept (`data-axt-kept`), so that no relayout of the document walks it (a
 // face added to the document re-lays every text node laid out: verification/reader-perf.md §1), its slot keeping its box; and
@@ -1764,7 +1970,7 @@ await check(
     await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
     await page.evaluate(() => window.__h.layer('s1-columns'))
     await laidShown(page, 1)
-    await waitFor(page, () => window.__h.probe()['right.sized'] === window.__h.probe().pages)
+    await boxesRead(page)
     const slot = '.axt-pane.right .axt-slot[data-page-number="1"]'
     const state = () =>
       page.evaluate((sel) => {

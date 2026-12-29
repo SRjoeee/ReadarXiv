@@ -30,16 +30,13 @@ function frameOf(vp: PageViewport): [number, number, number, number] {
   return vp.viewBox as [number, number, number, number]
 }
 
-/** how far the page is turned (its /Rotate, as its viewport shows it): 0, 90, 180 or 270 */
-const turnOf = (vp: PageViewport): number => (((vp.rotation ?? 0) % 360) + 360) % 360
 /** the page's viewport as it would be unturned, at the same scale: what the overlay's drawing (its SVG, its crops, its links) is
  *  made in, turned then with the page as PDF.js turns its layers (the sheet's `[data-axt-turn]`: a
  *  page turned a quarter has its translation drawn turned with it, as the original's content is) */
-export const uprightOf = (vp: PageViewport): PageViewport => (turnOf(vp) ? vp.clone({ rotation: 0 }) : vp)
+export const uprightOf = (vp: PageViewport): PageViewport => (vp.rotation ? vp.clone({ rotation: 0 }) : vp)
 /** an element of the overlay drawn in the page's own frame, marked to be turned with the page (none where it is not turned) */
 export function turned<E extends Element>(el: E, vp: PageViewport): E {
-  const t = turnOf(vp)
-  if (t) el.setAttribute('data-axt-turn', String(t))
+  if (vp.rotation) el.setAttribute('data-axt-turn', String(vp.rotation))
   return el
 }
 
@@ -442,7 +439,7 @@ export async function cropsFor(
 ): Promise<HTMLCanvasElement | null> {
   // (a device pixel of the crop render, PDF units across and up: the page view's scale at its output scale, a quarter turn's
   // across its height)
-  const quarter = turnOf(vp) % 180 !== 0
+  const quarter = vp.rotation % 180 !== 0
   const px = {
     x: 1 / (vp.scale * (quarter ? scale.sy : scale.sx)),
     y: 1 / (vp.scale * (quarter ? scale.sx : scale.sy)),
@@ -491,7 +488,7 @@ export async function cropsFor(
   )
   for (const from of new Set(list.map((c) => c.from))) {
     const pdfPage = await pageOf(from)
-    const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: turnOf(vp) })
+    const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: vp.rotation })
     const px = from === page.page ? ([w, h] as [number, number]) : cropGrid(v, scale, round).px
     const source = signal?.aborted ? null : (drawn ?? (await cropRender(pdfPage, v, crops, scale, px, signal)))
     if (!source) {
@@ -545,7 +542,7 @@ export async function detailCropsFor(
   const sx = area.px[0] / area.width,
     sy = area.px[1] / area.height
   if (!Number.isFinite(sx) || !Number.isFinite(sy) || sx <= 0 || sy <= 0) return null
-  const quarter = turnOf(vp) % 180 !== 0
+  const quarter = vp.rotation % 180 !== 0
   const px = {
     x: 1 / (vp.scale * (quarter ? sy : sx)),
     y: 1 / (vp.scale * (quarter ? sx : sy)),
@@ -591,7 +588,7 @@ export async function detailCropsFor(
   ctx.globalCompositeOperation = 'darken'
   for (const from of new Set(list.map((c) => c.from))) {
     const pdfPage = await pageOf(from)
-    const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: turnOf(vp) })
+    const v = from === page.page ? vp : pdfPage.getViewport({ scale: vp.scale, rotation: vp.rotation })
     const src = devOf(v)
     const mine = list.filter((c) => c.from === from)
     const W = Math.round(v.width * sx),

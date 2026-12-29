@@ -671,7 +671,7 @@ async function draw(
 ): Promise<HTMLElement | null> {
   const n = l.page.page
   const vp = d.stack.viewport(n)
-  if (!vp || vp.rotation % 360 || !d.stack.pixels(n)?.width) {
+  if (!vp || vp.rotation || !d.stack.pixels(n)?.width) {
     note('draw.turned')
     return null
   }
@@ -823,8 +823,11 @@ function underOf(covers: Box[], vp: PageViewport): HTMLCanvasElement {
   under.height = own.height
   under.className = 'axt-crops'
   under.style.mixBlendMode = 'normal'
-  under.style.setProperty('--axt-crops-w', `calc(var(--total-scale-factor) * ${under.width / BARE_SCALE}px)`)
-  under.style.setProperty('--axt-crops-h', `calc(var(--total-scale-factor) * ${under.height / BARE_SCALE}px)`)
+  // (its size in the page's units, which are not points on every page: /UserUnit, in the page's own scale already)
+  const [x0, y0, x1, y1] = vp.viewBox as Box
+  const [w, h] = [(under.width * (x1 - x0)) / own.width, (under.height * (y1 - y0)) / own.height]
+  under.style.setProperty('--axt-crops-w', `calc(var(--total-scale-factor) * ${w}px)`)
+  under.style.setProperty('--axt-crops-h', `calc(var(--total-scale-factor) * ${h}px)`)
   const ctx = under.getContext('2d') as CanvasRenderingContext2D
   ctx.fillStyle = '#fff'
   // (one path: no edge between two boxes that meet)
