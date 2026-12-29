@@ -1468,35 +1468,77 @@ describe('a block’s class', () => {
     expect(heads).toContainEqual(['INTRODUC', []])
   })
 
-  it('is nobody’s name in the small print a first page ends with: a note, a notice of where it is published, a long one of who did what are asked for by the reader’s defaults', async () => {
-    const got = await classes(
-      [
-        ...para(PROSE, 640),
-        ...para(PROSE, 570),
-        ...[200, 191, 182, 173, 164].map(
-          (base): Item => [
-            'All of them wrote the half of it, in the order they came in,',
-            ...([72, base, 8, 'CMR8', 400] as const),
-          ],
-        ),
-        ['Mail to reader@press.org as a rule', 72, 140, 8, 'CMR8'],
-        ['A meeting of the readers of papers, 2026', 72, 60, 8, 'CMR8'],
-      ],
-      1,
-    )
-    expect(got.map(([s]) => s)).toEqual(['We study', 'We study', 'All of t', 'Mail to ', 'A meetin'])
-    expect(got.flatMap(([, of]) => of.filter((k) => !kindShown(k, null)))).toEqual([])
+  it('is an author’s, as the reader’s defaults leave it the original’s, for the small print a first page’s column ends with, however high it begins and to the page’s foot: with a caption or a line of the body under it, it is a figure’s; and on another page nobody’s', async () => {
+    const small = (s: string, x: number, base: number): Item => [s, x, base, 8, 'CMR8', s.length * 4]
+    const left = (top: number): Item[] => para(PROSE, top).map(([t, x, y]) => [t, x, y, 10, 'CMR10', 210])
+    const right = (top: number): Item[] => left(top).map(([t, , ...of]) => [t, 320, ...of])
+    const items = [
+      ...left(640),
+      ...left(570),
+      ...[480, 471, 462, 453].map((base) => small('All of them wrote the half of it, in the order', 72, base)),
+      small('Mail to reader@press.org as a rule', 72, 140),
+      small('12', 180, 50),
+      ...right(640),
+      small('The words read of it', 340, 200),
+      ['Figure 1: the words read', 320, 170, 10] as Item,
+      small('A model of the paper', 340, 150),
+      ...right(130),
+      small('A meeting of the readers of papers, 2026', 320, 60),
+    ]
+    const of = async (n: number) =>
+      (await classes(items, n)).filter(([s]) => s !== 'We study').map(([s, k]) => [s, k.includes('author')])
+    expect(await of(1)).toEqual([
+      ['All of t', true],
+      ['Mail to ', true],
+      ['The word', false],
+      ['Figure 1', false],
+      ['A model ', false],
+      ['A meetin', true],
+    ])
+    expect((await of(2)).filter(([, is]) => is)).toEqual([])
   })
 
-  it('is a title’s for all that is set as large as it under it, whatever it is cut in; the names under that stay the original’s', async () => {
-    const got = await read([
+  it('is a title’s for all that is set as large as it and as heavy under it, whatever it is cut in; the names under that stay the original’s', async () => {
+    const kinds = ({ blocks }: { blocks: Awaited<ReturnType<typeof read>>['blocks'] }) =>
+      blocks.map((b) => ('name' in b ? b.name : b.unit.kind))
+    const place = 'The University of Paper and of the Press'
+    const abstract: Item[] = [['Abstract', 240, 600, 12, 'CMBX12'], ...para(PROSE, 580)]
+    const two = await read([
       ['and of Those of Others, Read by All of Them', 90, 664, 17, 'CMBX12'],
       ['Ada Reader and Ben Writer', 230, 640, 12],
       ['The University of Paper, reader@press.org', 200, 626, 10],
-      ['Abstract', 240, 600, 12, 'CMBX12'],
-      ...para(PROSE, 580),
+      ...abstract,
     ])
-    expect(got.blocks.map((b) => ('name' in b ? b.name : b.unit.kind))).toEqual(['heading', 'abstract', 'para'])
+    expect(kinds(two)).toEqual(['heading', 'abstract', 'para'])
+    // (names as large as it and lighter; their places in TeX's 8 points under a body of its 10, a line each)
+    const alone = (...items: Item[]) => kinds(blocksOfPage(page(items, 1), OPS, ALL))
+    const lighter = alone(
+      ['Reading a Paper in a Language', 150, 700, 12, 'CMBX12'],
+      ['Ada Reader and Ben Writer', 230, 670, 12],
+      ...[640, 628, 616].map((y): Item => [place, 200, y, 7.97, 'CMR8']),
+      ...abstract,
+    )
+    expect(lighter).toEqual(['heading', 'abstract', 'para'])
+    // (a title of the body's own size is told by its weight, the abstract's name in its first line; a line no heavier is none)
+    const same = (face: string) =>
+      alone(
+        ['READING A PAPER IN A LANGUAGE', 150, 700, 10, face],
+        ['ADA READER AND BEN WRITER', 170, 670, 10],
+        [`Abstract. ${PROSE}`, 72, 640, 10],
+        ...para(PROSE, 628),
+      )
+    expect([same('CMBX10'), same('CMR10')]).toEqual([
+      ['heading', 'para'],
+      ['para', 'para', 'para'],
+    ])
+    // (and where no abstract and no prose stands under it, it is a heading like any other)
+    const lines = [670, 640, 610].map((y): Item => ['Some of the words that are read here', 72, y, 10])
+    expect(alone(['1 Methods and Materials', 72, 700, 10, 'CMBX10'], ...lines)).toEqual([
+      'heading',
+      'para',
+      'para',
+      'para',
+    ])
   })
 
   it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {

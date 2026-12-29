@@ -245,6 +245,7 @@ async function visit(o: Partial<GlanceDeps> = {}) {
     lang: () => v.lang,
     classes: () => v.classes as never,
     may: () => v.may,
+    final: () => true,
     stayMs: 0,
     told: () => v.told.push(v.lang),
     ...o,

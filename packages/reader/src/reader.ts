@@ -636,9 +636,8 @@ export function openReader(
         mark('glance.code')
         const sv = servedOf(S)
         const p = panes
-        const lang = () => targetOf(rt.state)
         const classes = () => rt.state.prefs.value.classes
-        T.warmTypeset(sv, lang())
+        T.warmTypeset(sv, targetOf(rt.state))
         glance = G.glance({
           root,
           stack: p.right,
@@ -646,9 +645,10 @@ export function openReader(
           ops: k.lib.OPS,
           served: sv,
           lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
-          lang,
+          lang: () => targetOf(rt.state),
           classes,
           may: glanceMay,
+          final: () => comes(rt.state) !== null,
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, target, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => mark(`glance${n}`),

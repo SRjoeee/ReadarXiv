@@ -52,7 +52,8 @@
 //
 // A reader has one ask of its glance on its way at a time in a language: of the pages in view with units to ask, the one the
 // reader is at first, then the others in their order (no ask on its way is given up for another page). A unit another page was answered
-// for is not asked again, and a page that lacks nothing asks nothing. What an ask comes to is a row, a time, or neither, unit by unit: one
+// for is not asked again; one another page was told to wait for is, once, as a host may hold it for this one; and a page that lacks
+// nothing asks nothing. What an ask comes to is a row, a time, or neither, unit by unit: one
 // it says nothing of gets no translation, is not asked again in the visit, and its block stays arXiv's. An ask holds as much as the
 // host takes, and what it took none of is left with no time to wait for: so a page is asked until each of its units is told something, and
 // what is held of its last is had whatever its first are told (a day's limit reached).
@@ -146,6 +147,9 @@ export interface GlanceDeps {
   classes(): Parameters<typeof kindShown>[1]
   /** whether page n may be asked of the host: no final page of it is there or on its way, as the reader knows */
   may(n: number): boolean
+  /** whether a final version may come yet, as the reader knows: of the first page's small print it leaves in English what is its
+   *  authors', which no page tells, and what is read in translation is not to go back to English */
+  final(): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -174,9 +178,6 @@ const laidOf = (l: Omit<Laid1, 'key'>): Laid1 => ({ ...l, key: `glance:${l.lang}
 /** a time waited for: `until`, no sooner than the host `said`, both the clock's; `at`, `until` on the wall's; `idle`, how many tries in a
  *  row have brought nothing */
 type Wait = { until: number; said: number; at: number; idle: number }
-/** what the visit knows of a unit in a language: the host's row for it, that there is none to come (null), or when it may be asked again.
- *  Of one never asked, nothing */
-type Known = Row | null | Wait
 /** a page of an opening, as it is asked for now: whether it is being read or laid (`busy`); what is read of it; how many of its units had
  *  an answer as it was last laid (`of`; Infinity: it cannot be read or laid); the lay its slot has taken (`laid`, drawn again from where
  *  the page comes back) and the one that is to take its place (`next`, seen by nobody); `late`: a face of it did not come, when it is laid
@@ -190,8 +191,9 @@ type At = {
   late?: Wait | undefined
   failed?: boolean
 }
-/** whether the reader's settings leave no kind of `b` the original's */
-const shown = (b: Block, d: GlanceDeps) => b.of.every((kind) => kindShown(kind, d.classes()))
+/** whether the reader's settings leave no kind of `b` the original's (an author's words only while a final version may come) */
+const shown = (b: Block, d: GlanceDeps) =>
+  b.of.every((kind) => kindShown(kind, d.classes()) || (kind === 'author' && !d.final()))
 /** a lay let go undone, the glance stopped or its page another's by then: no failure of it, the page to be laid again */
 const LET_GO = Symbol('let go')
 /** a page whose faces did not all come: laid again as a unit whose ask brought nothing is asked again */
@@ -228,16 +230,18 @@ export function glance(d: GlanceDeps): Glance {
   /** what the pages are asked for in */
   let lang = d.lang()
   let by = d.classes()
-  /** what the visit holds in a language: what is known of each unit, by its id; the ask on its way, given up with the glance or where no
-   *  answer has come in ASK_MS; and its typesetter */
+  /** what the visit holds in a language: of each unit, by its id, the host's row or that there is none to come (null), on whatever page
+   *  it was asked; else, by the page that asked and its id, when that page may ask again (the host's word on one page is none on another);
+   *  the ask on its way, given up with the glance or where no answer has come in ASK_MS; and its typesetter */
   type Lang = {
-    units: Map<string, Known>
+    units: Map<string, Row | null>
+    waits: Map<string, Wait>
     asking: AbortController | null
     lay: Promise<Lay>
   }
   const langs = new Map<string, Lang>()
   const held = (to: string): Lang => {
-    const has = langs.get(to) ?? { units: new Map(), asking: null, lay: d.lay(to) }
+    const has = langs.get(to) ?? { units: new Map(), waits: new Map(), asking: null, lay: d.lay(to) }
     langs.set(to, has)
     return has
   }
@@ -251,18 +255,21 @@ export function glance(d: GlanceDeps): Glance {
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
   /** the asks sent of each page in the visit, counted (the record's) */
   const sent = new Map<number, number>()
-  /** the units of a page read, in the language now: those `answered`, each with its row or none (null), and those that `lack` an
-   *  answer, each with its wait where it was told one */
-  const known = (read: Read1) => {
+  /** the units of page n as it is read, in the language now: those `answered`, each with its row or none (null); those that `lack` an
+   *  answer, each with its wait where the page was told one; and whether the `most` of them is translated, by their words: a line it
+   *  shares with another page is not a page's translation */
+  const known = (n: number, read: Read1) => {
     const answered = new Map<string, Row | null>()
-    const lack: { unit: Unit; wait?: Wait }[] = []
+    const lack: { unit: Unit; wait: Wait | undefined }[] = []
+    const { units, waits } = held(lang)
+    let rest = 0
     for (const unit of unitsOf(read, d)) {
-      const is = held(lang).units.get(unit.id)
-      if (is === undefined) lack.push({ unit })
-      else if (is && 'until' in is) lack.push({ unit, wait: is })
-      else answered.set(unit.id, is)
+      const row = units.get(unit.id)
+      rest += (row?.ok ? -1 : 1) * JSON.stringify(unit.content).length
+      if (row === undefined) lack.push({ unit, wait: waits.get(`${n}.${unit.id}`) })
+      else answered.set(unit.id, row)
     }
-    return { answered, lack }
+    return { answered, lack, most: rest <= 0 }
   }
   /** whether page n may be asked of the host now: it has stayed in view, and its final page is not on its way */
   const askable = (n: number) => running && d.may(n) && (stay.get(n) ?? Infinity) <= clock.now()
@@ -275,7 +282,7 @@ export function glance(d: GlanceDeps): Glance {
     const at = pages.get(n)
     if (at?.busy || at?.of === Infinity) return false
     if (!at?.read) return askable(n)
-    const { answered, lack } = known(at.read)
+    const { answered, lack } = known(n, at.read)
     return (
       answered.size > (at.of ?? -1) &&
       (!lack.length || [...answered.values()].some((x) => x?.ok)) &&
@@ -303,24 +310,16 @@ export function glance(d: GlanceDeps): Glance {
     const { read, laid, next } = at ?? {}
     const mine = laid?.lang === lang ? laid : null
     const drawn = !!mine && !!d.stack.covering(n)?.startsWith(mine.key)
-    if (drawn && most(mine.read)) return 'quick'
+    const { lack, most } = read ? known(n, read) : { lack: [], most: false }
+    if (drawn && most) return 'quick'
     // (nothing of it to translate: a page with no line is one of a scan where none read so far has any)
     if (read && !read.blocks.some((b) => shown(b, d)))
       return read.lines.length || [...pages.values()].some((x) => x.read?.lines.length) ? 'kept' : 'scan'
-    const { lack } = read ? known(read) : { lack: [] }
     const waits = lack.map((x) => x.wait).sort((a, b) => (a?.until ?? 0) - (b?.until ?? 0))
     if (waits[0] && waits[0].until - clock.now() > SAID_MS) return waits[0].at
     // (not begun, or to be asked or drawn; one that could not be read is no page begun: it is as it is next drawn)
     const comes = at?.busy || at?.late || next || (mine && !drawn) || (d.may(n) && (lack.length || !at))
     return comes && !at?.failed && at?.of !== Infinity ? 'soon' : 'none'
-  }
-  /** whether the most of what a page read has to translate is translated, by its words: a line it shares with another page is not its
-   *  translation */
-  const most = (read: Read1) => {
-    const { answered } = known(read)
-    const size = (all: Unit[]) => all.reduce((k, u) => k + JSON.stringify(u.content).length, 0)
-    const units = unitsOf(read, d)
-    return 2 * size(units.filter((u) => answered.get(u.id)?.ok)) >= size(units)
   }
   /** what the pages in view have, as last told */
   let said = ''
@@ -353,7 +352,7 @@ export function glance(d: GlanceDeps): Glance {
     /** what each page in view that can be laid lacks */
     const lacks = [...stay.keys()].flatMap((n) => {
       const at = pages.get(n)
-      return at?.read && at.of !== Infinity ? [{ n, at, read: at.read, lack: known(at.read).lack }] : []
+      return at?.read && at.of !== Infinity ? [{ n, at, read: at.read, lack: known(n, at.read).lack }] : []
     })
     const [next] = lacks
       .map(({ lack, ...x }) => ({ ...x, units: lack.flatMap((l) => ((l.wait?.until ?? 0) <= now ? [l.unit] : [])) }))
@@ -423,9 +422,9 @@ export function glance(d: GlanceDeps): Glance {
      *  only taken no more than the others (`some`: it said more of those) */
     const later = (asked: { unit: Unit; when: GlanceWhen }[], some = false) => {
       const waits = asked.map(({ unit, when }) => {
-        const was = its.units.get(unit.id)
-        const wait = waitOf(when, some && !when.afterMs ? 0 : 1 + (was && 'until' in was ? was.idle : 0))
-        its.units.set(unit.id, wait)
+        const key = `${n}.${unit.id}`
+        const wait = waitOf(when, some && !when.afterMs ? 0 : 1 + (its.waits.get(key)?.idle ?? 0))
+        its.waits.set(key, wait)
         return wait.until
       })
       return `after${Math.round(Math.min(...waits) - clock.now())}`
@@ -468,7 +467,7 @@ export function glance(d: GlanceDeps): Glance {
       if (read) at.read = read
     }
     const laying = async (read: Read1) => {
-      const rows = known(read).answered
+      const rows = known(n, read).answered
       const [to, lay] = [lang, held(lang).lay]
       // (its names alone are no translation of a page that has more)
       const some = !rows.size || [...rows.values()].some((x) => x?.ok)
@@ -552,8 +551,8 @@ export function glance(d: GlanceDeps): Glance {
       const now = clock.now()
       for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) stay.set(n, now + d.stayMs)
       if (d.stack.main()) stay.set(d.stack.main(), now)
-      const units = [...langs.values()].flatMap((x) => [...x.units.values()])
-      for (const x of [...units, ...[...pages.values()].map((at) => at.late)]) if (x && 'until' in x) x.until = x.said
+      const waits = [...langs.values()].flatMap((x) => [...x.waits.values()])
+      for (const x of [...waits, ...[...pages.values()].map((at) => at.late)]) if (x) x.until = x.said
     }
     running = on
     step()
