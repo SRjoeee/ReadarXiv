@@ -1605,7 +1605,7 @@ translation went on over the table's upright line.
 - **Lines drawn one after the other in one column are one cell's**, but where a rule of the table is between them, or a line alone in its
   row stands over one with others beside it: a group's name, or a cell's last line, over the next row's. Without that a row's name was asked with the
   group's and its numbers stood with none (59 of 720 cells of several lines on 2,151 pages, 6 of 656 with it; 2512.01274v1, page 7).
-  A rule of any length, a number of each beside them and the room for a word were asked too, and told no more.
+  A rule of any length, a number of each beside them and the room for a word were asked too, and told three more.
 - **A cell stands as the most lines of its column do with it**, by their left edges, their middles or their right ones. A text over
   two columns stands in their middle, unless other lines of the table stand at an edge of its own: one row of a justified column,
   drawn out to both margins, parts it in two for itself alone, and the rows that hold it whole are its lines still.
