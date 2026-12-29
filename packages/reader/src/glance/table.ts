@@ -230,16 +230,17 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
     })
     for (const [i, { cell }] of placed.entries()) Object.assign(cell, rooms[i])
     // (TeX draws a line out by all its blanks alike: texts a like blank apart, two such blanks or more, from an edge others of the
-    // table have to another, and no other over an edge or a middle between, are the words of one)
+    // table have to another, are the words of one, but where each of them between stands with another row's, a column's)
     const gaps = texts.map((l, i) => (texts[i - 1]?.base === l.base ? l.x0 - (texts[i - 1] as L).x1 : 0))
     for (const at of cut([...texts.keys()], ([i], k) =>
       like(gaps[i as number] as number, gaps[k] as number, texts[k]),
     )) {
       const [from, blank] = [at[0] as number, gaps[at[0] as number] as number]
       const of = texts.slice(Math.max(0, from - 1), from + at.length)
-      const [apart, stands] = [of.flatMap(blanks), of.flatMap(edges)]
-      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, of[0]))) continue
-      if (stands.every((x, i) => standing(x, i % 3, 0.2) > 1 === (i === 0 || i === stands.length - 1)))
+      const [first, last, apart] = [of[0] as L, of.at(-1) as L, of.flatMap(blanks)]
+      const stands = (l: L, ...by: number[]) => by.some((i) => standing(edges(l)[i] as number, i, 0.2) > 1)
+      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, first))) continue
+      if (stands(first, 0) && stands(last, 2) && !of.slice(1, -1).every((l) => stands(l, 0, 1, 2)))
         for (const l of of) (l.cell as Cell).drawnOut = true
     }
   }
