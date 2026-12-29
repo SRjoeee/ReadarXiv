@@ -6,7 +6,8 @@ import type { ReaderController, ReaderState } from './model.ts'
 import type { Wait } from './parts.tsx'
 import { counted, type Meter, moved, START } from './progress.ts'
 
-/** how often the number is read anew while something is waited for, ms: a jump of it is counted up to in some eight steps */
+/** how often the number is read anew while something is waited for, ms: from 10 to 22 % it is told in six steps, 0.3 s (measured,
+ *  frame by frame) */
 const TICK_MS = 50
 /** words stand this long before others take their place, and a wait begun while reading lasts this long before it is told, s */
 const STANDS = 0.6
