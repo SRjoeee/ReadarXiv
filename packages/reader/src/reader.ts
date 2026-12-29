@@ -1861,12 +1861,10 @@ export function openReader(
   }
   /** a part of the reader a glance is made with could not be had in this visit: its code, or a face */
   const unmended = () => GLANCE && !!host.glance && (codeless >= GLANCE_TRIES || facesLost)
-  /** whether page n in view shows its final page, by the key of the picture its slot shows (a translation's says where it comes from,
-   *  then its language), or what stays in its place where one was to be */
-  const final = (n: number) => {
-    const [from, lang] = (panes?.right.covering(n) ?? panes?.right.showing(n) ?? '').split(':')
-    return (from === 'laid' && lang === targetOf(rt.state)) || (!without(n) && !!composer?.settled(n))
-  }
+  /** the language of the final page the slot of page n shows, by its picture's key (where it comes from, then its language) */
+  const finalIn = (n: number) => /^laid:([^:]+)/.exec(panes?.right.covering(n) ?? panes?.right.showing(n) ?? '')?.[1]
+  /** whether page n in view shows its final page, or what stays in its place where one was to be */
+  const final = (n: number) => finalIn(n) === targetOf(rt.state) || (!without(n) && !!composer?.settled(n))
   /** `comes` (session/machine.ts), to the pages in view: null where each shows its final page or is to have none, as in a paper with no
    *  layer */
   const comesHere = () => {
@@ -1896,8 +1894,10 @@ export function openReader(
       laid: s.panes.laid > 0,
     })
     const p = panes as Panes | null
-    // (its code under way, a page's glance is to come as one begun)
-    const quick = (n: number): PageHas => glance?.has(n) ?? (glancing && glanceMay(n) ? 'soon' : 'none')
+    // (its code under way, a page's glance is to come as one begun; none where the slot keeps the final page of another language,
+    // since a glance is made of the original's pixels there)
+    const quick = (n: number): PageHas =>
+      finalIn(n) ? 'none' : (glance?.has(n) ?? (glancing && glanceMay(n) ? 'soon' : 'none'))
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})

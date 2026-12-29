@@ -965,6 +965,23 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect([r.state().view.pages, may(), seen.glances[0]?.deps.lang()]).toEqual([['soon'], [[true, true, false]], 'fr'])
   })
 
+  it('promises none where the slot keeps the final page of the language before, of whose picture no glance can be made: no word of one to come, until arXiv’s page is in the slot', async () => {
+    const r = await made(true, true)
+    await laid(1, 'laid')
+    expect(await stands(r, 1, 'laid:de:4')).toEqual(['final'])
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    seen.has.set(1, 'soon')
+    await laid(1, 'unfit')
+    expect([r.state().view.pages, r.state().comes]).toEqual([['none'], null])
+    expect(await stands(r, 1)).toEqual(['soon'])
+  })
+
+  it('is begun for a page of which the paper keeps its number alone, no choice of its reader’s in it', async () => {
+    await made(true, true)
+    await laid(1, 'kept')
+    expect(may()).toEqual([[true, true, false]])
+  })
+
   it('lets its page go where another layer has a final version of it', async () => {
     const r = await made(true, true)
     await laid(1, 'unfit')

@@ -1804,7 +1804,8 @@ reader today: no host is built with it on.
   names at that moment (`reader.ts` `lags`: a row on its way to the
   reader is no row to be made; judged as an ask goes, by the document and the rows of then, never by those there were as the page
   was laid), or no layer is held and our server names none (its document, or a look stopped before one came). A page whose rows are in and that is still to be
-  drawn asks nothing, nor does one that keeps another language's final page. A layer named whose head is not read yet, or could
+  drawn asks nothing, nor does one that keeps another language's final page (known limits, below): its slot has none of the original's
+  pixels, which a glance is made of, so none is said to be on its way either (`reader.ts` `quick`). A layer named whose head is not read yet, or could
   not be, asks nothing; while a paper is prepared
   again in the background the layer held says it, whatever the document says meanwhile.
   - *Until 2026-12-29 the first layer ended every page's asks*: a page turned to while its translations were still being made
@@ -1814,9 +1815,11 @@ reader today: no host is built with it on.
     drawn and told of the page (`view.pages`, `comes`), and another language, all go by that word, so such a page goes the way of a paper
     with no layer: what the glance drew stands, a paper prepared before the visit has it as its reader comes to the page, and in another
     language it is asked for anew. The word is of the layer held now: one made again that has something for the page gives it its final
-    page. A page all of which is to stay the original's, by the reader's settings or as the paper's own (`left`, `kept`), has its final
-    version, and that is it: 42 pages in 30 of 569 papers, lists of references and of names, which would else begin a glance in a paper
-    that lacks nothing. A paper whose pages in view lack nothing begins none and asks nothing.
+    page. A page all of which is to stay the original's by the reader's settings (`left`), beside what is the paper's own (`kept`: a page's
+    number, a name), has its final version, and that is it: 679 pages in 298 of 569 papers, lists of references nearly all, which would
+    else begin a glance in a paper that lacks nothing. One of kept members alone has none: they are no word that the rest of the page is
+    to stay (2509.01799v2, page 71: six cells and the page's number, and six captions of which the part has nothing). A paper whose pages
+    in view lack nothing begins none and asks nothing.
     Of 797 papers prepared, 70 have pages with no part, 426 in all: the most are a supplement the authors put in as a PDF, which no
     source sets; then a page turned in its file, and one that could not be matched to the compile. All of these are prose or tables
     nobody else translates. The others are blank, or formulas, code or a list of references alone, and there the glance asks for what it
@@ -1948,8 +1951,11 @@ reader today: no host is built with it on.
 - **Known limits.** A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
-  no word of the headings' list, stays arXiv's until its final page. A page that had a final version and has none in a layer made
-  again while the reader is open keeps the one it had, in its language, until the paper is opened again. A glance translates the page's own text as PDF.js
+  no word of the headings' list, stays arXiv's until its final page. A page that shows its final version keeps it, in its language, where
+  there is none to take its place: another language is chosen of which every row of that page is refused or none can be laid, with the layer as it
+  was, or a layer made again has nothing for the page. No glance comes over it and none is told of; the paper opened again in that
+  language has one. To take the old page off first would show arXiv's in between. On 297 of 12,842
+  pages one row lost is enough: they hold one text to translate. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
 - **Held in a browser** by the checks of the reader's harness named "glance: …" (`packages/reader/e2e/run.mjs`). Two are of its picture ("glance: its picture is …"), of the same page set level in its file
   and turned there: a page of

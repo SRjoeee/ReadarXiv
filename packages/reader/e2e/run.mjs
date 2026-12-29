@@ -19909,6 +19909,86 @@ for (const [what, hole, empty] of [
     },
   )
 
+for (const [what, told] of [
+  ['refused', () => ({ ok: false, why: { kind: 'refused' } })],
+  [
+    'too long for its place',
+    (row) => ({ ...row, content: [{ t: 'text', s: 'Un mot de plus encore ici et pour finir. '.repeat(35) }] }),
+  ],
+])
+  await check(
+    `glance: another language chosen in which every row of the page read is ${what}: the page keeps the final version it has, and within 2 s nothing says that one is on its way, nor as its reader looks at the original and returns, or turns to the next page and back; nothing is asked (s7-long, our own stand-in faces)`,
+    async () => {
+      const { seg } = indexOf['s7-long']
+      const d = docs[seg]
+      const { targets } = d
+      const part = JSON.parse(readFileSync(join(bundleOf[seg], `${partsOfHead[seg][0]}.part`), 'utf8'))
+      const ids = new Set(part.flows.flat().map((m) => m.text))
+      const all = JSON.parse(rowsObjects.get(`/api/v2/o/${targets.de.rows[0].path}`))
+      const rows = all.rows.map((r) => (ids.has(r.id) ? { id: r.id, ...told(r) } : r))
+      const bytes = Buffer.from(JSON.stringify({ ...all, rows }))
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      const path = `r/${seg}/fr/fx/${sha256}`
+      rowsObjects.set(`/api/v2/o/${path}`, bytes)
+      docs[seg] = {
+        ...d,
+        targets: { ...targets, fr: { ...targets.de, rows: [{ path, sha256, bytes: bytes.length }] } },
+      }
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 600 }, path: 'chrome.html' })
+        const { seen, shows, turnTo } = glanceHands(page)
+        await page.evaluate(() =>
+          window.__c.open('s7-long', { site: true, narrow: 'shown', target: 'de', glance: true, typeset: true }),
+        )
+        await page.evaluate(glanceWatch)
+        await shows(1, 'F')
+        await page.evaluate(() => window.__c.reader.do({ do: 'set', prefs: { target: 'fr' } }))
+        await page.waitForTimeout(2000)
+        // (from here on, each word said in any frame)
+        await page.evaluate(() => {
+          window.__said = []
+          const tick = () => {
+            const said = document.querySelector('.capsule:not([data-out])')?.textContent
+            if (said && window.__said.at(-1) !== said) window.__said.push(said)
+            requestAnimationFrame(tick)
+          }
+          tick()
+        })
+        await page.waitForTimeout(300)
+        for (const display of ['original', 'bilingual']) {
+          await page.evaluate((k) => window.__c.controller.setDisplay(k), display)
+          await page.waitForTimeout(600)
+        }
+        for (const n of [2, 1]) {
+          await turnTo(n)
+          await page.waitForTimeout(600)
+        }
+        const { said, state } = await page.evaluate(() => {
+          const { rows, comes, view } = window.__c.reader.state()
+          return {
+            said: window.__said,
+            state: { target: rows.target, rows: rows.s, original: rows.original, comes, pages: view.pages },
+          }
+        })
+        const { went, asks } = await seen()
+        await context.close()
+        assert(state.target === 'fr' && state.rows === 'complete', `not French's rows: ${JSON.stringify(state)}`)
+        assert(!said.length, `told of one to come: ${JSON.stringify({ said, state })}`)
+        assert(
+          went[1].at(-1) === 'F' && !went[1].includes('G') && !asks.length,
+          `page 1: ${JSON.stringify({ went, asks })}`,
+        )
+        assert(!errors.length, errors.join('; '))
+        return { state, went }
+      } finally {
+        docs[seg] = d
+        rowsObjects.delete(`/api/v2/o/${path}`)
+        standIn = null
+      }
+    },
+  )
+
 await check(
   "glance: a paper with no final version to come, our server past the visitor's limit or unable to make it: each page is read in its glance, asked once, on a desktop window beside arXiv's page and on an upright phone's with no press; nothing is greyed for it, and nothing said, with a page's top edge at the window's foot too (s7-long, our own stand-in faces, the host's translations its own)",
   async () => {

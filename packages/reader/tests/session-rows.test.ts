@@ -118,6 +118,8 @@ describe('the rows made here', () => {
     expect(bare(part, page(['none', 'unfit']))).toBe(true)
     expect(bare(part, page(['kept', 'unlocated']))).toBe(true)
     expect(bare(part, page(['left', 'kept', 'left']))).toBe(false)
+    // (a page's number kept and no choice of the reader's: what else the page holds, prose of which the part has no member, is not said)
+    expect(bare(part, page(['kept']))).toBe(true)
     expect(bare(part, page(['laid', 'unfit']))).toBe(false)
     // (not laid yet, or a row of it still to come; a paper whose head is not read has no word of any)
     expect(bare(part, null)).toBe(false)

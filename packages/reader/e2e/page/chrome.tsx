@@ -66,6 +66,8 @@ interface Options {
   /** a host's reader of a cited arXiv paper (`Host.paperAddress`), the website's way: `/abs/<id>` on its own origin (none: no
    *  reader, a cited paper's title goes to arXiv's abstract page) */
   paperAddress?: boolean
+  /** the pages laid by the reader's own typesetter (none: the stand-in's, which lays each as the fixture has it, whatever its rows say) */
+  typeset?: boolean
   /** a host that gives the glance (`Host.glance`), and says each unit back as its translation, a text the test has a word for in
    *  that word; the pages it is asked for: `asks` */
   glance?: boolean | Record<string, string>
@@ -269,7 +271,7 @@ const c = {
           host,
           paper: fx.paper,
           visit: { target },
-          engine,
+          ...(o.typeset ? {} : { engine }),
           panes: { left: chrome.left, right: chrome.right },
         })
         c.reader = reader

@@ -93,12 +93,12 @@ export function stopOf(units: readonly { id: string }[], held: ReadonlyMap<strin
 export function shownAsOriginal(part: string | null | undefined, page: Page | null): boolean {
   return part === null || (!!page && committed(page) && !hides(page))
 }
-/** the one word of whether a page has no final version: it is shown as arXiv's by that rule, and not because all of it is to stay so,
- *  by the reader's choice (`left`) or the paper's own (`kept`), which is its final version. Its glance stands for it, as in a paper
- *  with no layer */
+/** the one word of whether a page has no final version: it is shown as arXiv's by that rule, and not because all of it is to stay so
+ *  by the reader's choice (`left`), beside what the paper keeps (`kept`), which is its final version. Its glance stands for it, as in
+ *  a paper with no layer */
 export function bare(part: string | null | undefined, page: Page | null): boolean {
-  const all = (part && page?.members) || []
-  return shownAsOriginal(part, page) && !(all.length && all.every((m) => m.state === 'left' || m.state === 'kept'))
+  const of = ((part && page?.members) || []).map((m) => m.state)
+  return shownAsOriginal(part, page) && !(of.includes('left') && of.every((s) => s === 'left' || s === 'kept'))
 }
 /** a member's state that is no translation held drawn as the original: laid; the reader's toggle (`left`); the paper's own keep
  *  (`kept`); a page still waiting; `none`, no row, or a member another page lays (a paragraph's lines past its page's end) */
