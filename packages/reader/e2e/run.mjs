@@ -19479,8 +19479,9 @@ await check(
 )
 
 /** a letter page of text on colours that end inside it: five lines in white, dark blue under their left half and dark red under
- *  the right, and five in black on two light colours; each half ends at 300 points across */
-const twoGrounds = () => {
+ *  the right, and five in black on two light colours; each half ends at 300 points across. `box`, `turn` and `back`: how the file sets
+ *  the page, and what is on it so that its reader sees the same */
+const twoGrounds = ({ box, turn, back }) => {
   const words = 'plain words of a page set to be read on the colours that it stands over'
   const lines = (ink, y) =>
     `${ink} rg BT /F 11 Tf 13 TL 90 ${y} Td ${Array.from({ length: 5 }, () => `(${words}) Tj T* `).join('')}ET`
@@ -19488,10 +19489,11 @@ const twoGrounds = () => {
   return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [${box}] /Rotate ${turn} /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>`,
     {
       dict: '',
       data: [
+        `${back} cm`,
         halves('0 .1 .4', '.4 0 .1', 600),
         lines('1 1 1', 668),
         halves('.7 .9 1', '1 .9 .6', 400),
@@ -19501,83 +19503,87 @@ const twoGrounds = () => {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ])
 }
-await check(
-  "glance: its picture is arXiv's page's, on a page of our own: a text in white and one in black, each over two colours that end inside it. Said back in its own words, each stands in its own ink, on colours that end where the page's do, to the pixel",
-  async () => {
-    const { seg } = indexOf['s7-long']
-    const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
-    modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
-    standIn = { plan: () => 'file', log: [] }
-    // (what the paper's address gives meanwhile)
-    const file = join(mkdtempSync(join(tmpdir(), 'axt-grounds-')), 'page.pdf')
-    writeFileSync(file, twoGrounds())
-    objects.set(at, file)
-    try {
-      const { page, context, errors } = await newPage({
-        viewport: { width: 1500, height: 1000 },
-        dpr: 2,
-        path: 'chrome.html',
-      })
-      await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
-      await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 10)
-      await page.waitForTimeout(1000)
-      const seen = {}
-      for (const [side, slot] of [
-        ['left', '#left [data-page-number="1"]'],
-        ['right', '#right .axt-slot[data-page-number="1"]'],
-      ]) {
-        const buf = await page.locator(slot).screenshot({
-          animations: 'disabled',
-          ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `glance-grounds-${side}.png`) } : {}),
+for (const [set, way] of [
+  ['', { box: '0 0 612 792', turn: 0, back: '1 0 0 1 0 0' }],
+  [' turned in its file, its box elsewhere on its sheet', { box: '30 20 822 632', turn: 90, back: '0 1 -1 0 822 20' }],
+])
+  await check(
+    `glance: its picture is arXiv's page's, on a page of our own${set}: a text in white and one in black, each over two colours that end inside it. Said back in its own words, each stands in its own ink, on colours that end where the page's do, to the pixel`,
+    async () => {
+      const { seg } = indexOf['s7-long']
+      const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
+      modes[seg] = { kind: 'not-opened', prepareMs: Number.POSITIVE_INFINITY }
+      standIn = { plan: () => 'file', log: [] }
+      // (what the paper's address gives meanwhile)
+      const file = join(mkdtempSync(join(tmpdir(), 'axt-grounds-')), 'page.pdf')
+      writeFileSync(file, twoGrounds(way))
+      objects.set(at, file)
+      try {
+        const { page, context, errors } = await newPage({
+          viewport: { width: 1500, height: 1000 },
+          dpr: 2,
+          path: 'chrome.html',
         })
-        seen[side] = await page.evaluate(async (b64) => {
-          const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-          const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-          const c = new OffscreenCanvas(bmp.width, bmp.height)
-          const cx = c.getContext('2d')
-          cx.drawImage(bmp, 0, 0)
-          const k = bmp.width / 612
-          const luma = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
-          return [600, 400].map((y) => {
-            const [x0, w] = [Math.round(80 * k), Math.round(440 * k)]
-            const { data } = cx.getImageData(x0, Math.round((792 - y - 85) * k), w, Math.round(80 * k))
-            // (each row's place of the change from the one colour to the other, where no letter stands on it; the median)
-            const [a, b] = [0, w - 1].map((x) => [...data.slice(4 * x, 4 * x + 3)])
-            const near = (i, to) => to.every((v, j) => Math.abs(v - data[i + j]) < 12)
-            const ends = []
-            let ink = 0
-            const dark = luma(a, 0) < 128
-            for (let row = 0; row < data.length; row += 4 * w) {
-              let x = 0
-              while (x < w && !near(row + 4 * x, b)) x++
-              if (x > 2 && x < w && near(row + 4 * (x - 3), a)) ends.push((x0 + x) / k)
-              // (what is lighter than the darker ground's middle grey, or darker than the lighter's: the letters)
-              for (let i = row; i < row + 4 * w; i += 4) if (dark ? luma(data, i) > 128 : luma(data, i) < 128) ink++
-            }
-            ends.sort((p, q) => p - q)
-            return { rows: ends.length, end: ends[ends.length >> 1], ink: ink / k / k, a, b }
+        await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+        await waitFor(page, () => document.querySelectorAll('#right [data-axt-glance] svg text').length >= 10)
+        await page.waitForTimeout(1000)
+        const seen = {}
+        for (const [side, slot] of [
+          ['left', '#left [data-page-number="1"]'],
+          ['right', '#right .axt-slot[data-page-number="1"]'],
+        ]) {
+          const buf = await page.locator(slot).screenshot({
+            animations: 'disabled',
+            ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `glance-grounds-${side}.png`) } : {}),
           })
-        }, buf.toString('base64'))
+          seen[side] = await page.evaluate(async (b64) => {
+            const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+            const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+            const c = new OffscreenCanvas(bmp.width, bmp.height)
+            const cx = c.getContext('2d')
+            cx.drawImage(bmp, 0, 0)
+            const k = bmp.width / 612
+            const luma = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+            return [600, 400].map((y) => {
+              const [x0, w] = [Math.round(80 * k), Math.round(440 * k)]
+              const { data } = cx.getImageData(x0, Math.round((792 - y - 85) * k), w, Math.round(80 * k))
+              // (each row's place of the change from the one colour to the other, where no letter stands on it; the median)
+              const [a, b] = [0, w - 1].map((x) => [...data.slice(4 * x, 4 * x + 3)])
+              const near = (i, to) => to.every((v, j) => Math.abs(v - data[i + j]) < 12)
+              const ends = []
+              let ink = 0
+              const dark = luma(a, 0) < 128
+              for (let row = 0; row < data.length; row += 4 * w) {
+                let x = 0
+                while (x < w && !near(row + 4 * x, b)) x++
+                if (x > 2 && x < w && near(row + 4 * (x - 3), a)) ends.push((x0 + x) / k)
+                // (what is lighter than the darker ground's middle grey, or darker than the lighter's: the letters)
+                for (let i = row; i < row + 4 * w; i += 4) if (dark ? luma(data, i) > 128 : luma(data, i) < 128) ink++
+              }
+              ends.sort((p, q) => p - q)
+              return { rows: ends.length, end: ends[ends.length >> 1], ink: ink / k / k, a, b }
+            })
+          }, buf.toString('base64'))
+        }
+        await context.close()
+        const detail = JSON.stringify(seen)
+        if (process.env.AXT_SHOTS) console.log(detail)
+        for (const i of [0, 1]) {
+          const [l, r] = [seen.left[i], seen.right[i]]
+          assert(JSON.stringify([l.a, l.b]) === JSON.stringify([r.a, r.b]), `other colours: ${detail}`)
+          assert(r.rows > 20 && Math.abs(r.end - l.end) < 0.5, `its colours end elsewhere: ${detail}`)
+          assert(r.ink > 0.5 * l.ink && r.ink < 2 * l.ink, `its letters in another ink: ${detail}`)
+        }
+        assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
+        return seen
+      } finally {
+        delete modes[seg]
+        standIn = null
+        objects.set(at, own)
+        rmSync(dirname(file), { recursive: true })
       }
-      await context.close()
-      const detail = JSON.stringify(seen)
-      if (process.env.AXT_SHOTS) console.log(detail)
-      for (const i of [0, 1]) {
-        const [l, r] = [seen.left[i], seen.right[i]]
-        assert(JSON.stringify([l.a, l.b]) === JSON.stringify([r.a, r.b]), `other colours: ${detail}`)
-        assert(r.rows > 20 && Math.abs(r.end - l.end) < 0.5, `its colours end elsewhere: ${detail}`)
-        assert(r.ink > 0.5 * l.ink && r.ink < 2 * l.ink, `its letters in another ink: ${detail}`)
-      }
-      assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
-      return seen
-    } finally {
-      delete modes[seg]
-      standIn = null
-      objects.set(at, own)
-      rmSync(dirname(file), { recursive: true })
-    }
-  },
-)
+    },
+  )
 
 /** a letter page of what a glance has read wrong: two rows' names drawn before their numbers, a rule between them; a row's name
  *  beside an upright line, the place past it empty; a paragraph whose last line has the next one's first beside it; a formula that

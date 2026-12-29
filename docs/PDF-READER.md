@@ -1926,7 +1926,8 @@ reader today: no host is built with it on.
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
   no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
-- **Held in a browser** by five checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
+- **Held in a browser** by six checks of the reader's harness (`packages/reader/e2e/run.mjs`). Two are of its picture ("glance: its picture is …"), of the same page set level in its file
+  and turned there: a page of
   a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
   where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
   in their place with no step back, none again over a page read, nothing asked on the phone before the tap. Two ("glance: a layer made …") are of
