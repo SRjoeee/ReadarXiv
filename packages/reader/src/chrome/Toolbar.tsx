@@ -18,7 +18,7 @@ import { displayShown, nothingShown, refusedNow } from './status.ts'
 import { useSettingsLock } from './settings-lock.ts'
 import { ToolbarButton } from './ToolbarButton.tsx'
 import { useReader } from './use-reader.ts'
-import { WaitSlot } from './Wait.tsx'
+import { WaitLine, WaitOf, WaitWords } from './Wait.tsx'
 
 /** ⌘ on a Mac, Ctrl elsewhere, as the zoom's shortcuts show them, and as assistive technology names the key */
 const MAC = /Mac/.test(navigator.platform)
@@ -71,7 +71,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
   }))
   const sideBySide = state.display === 'bilingual' && !state.narrow
   const lock = useSettingsLock(controller)
-  return (
+  const bar = (
     <header className="chrome bar">
       <div data-zone="lead" className="flex min-w-0 items-center gap-1">
         {/* the host's own first (the website's way home), and after the title (its short link to arXiv, where the lead cannot
@@ -93,7 +93,7 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
           {...(narrowRule === 'shown' && state.narrow ? { off: ['bilingual'] as const } : {})}
           onChange={controller.setDisplay}
         />
-        {slots.wait && <WaitSlot controller={controller} draw={slots.wait} />}
+        {slots.wait && <WaitWords draw={slots.wait} />}
       </div>
       <div data-zone="trail" className="flex items-center gap-1 justify-self-end">
         <ToolbarButton
@@ -146,7 +146,8 @@ function PaperBar({ controller, contents, onContents }: BarProps) {
         <ReadingOptions controller={controller} />
         {slots.afterOptions?.('bar')}
       </div>
-      {!slots.wait && <ProgressLine controller={controller} />}
+      {slots.wait ? <WaitLine /> : <ProgressLine controller={controller} />}
     </header>
   )
+  return slots.wait ? <WaitOf controller={controller}>{bar}</WaitOf> : bar
 }

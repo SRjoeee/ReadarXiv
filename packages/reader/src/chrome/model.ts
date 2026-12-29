@@ -797,6 +797,8 @@ export function createController({
       session ??= open({ ...panes, emit }).then(
         (s) => {
           exportable = !!s.exportPdf
+          // (known before there was a session to tell: mount.tsx)
+          if (state.narrow) s.setNarrow(true)
           set({ download: gated(told) })
           return s
         },

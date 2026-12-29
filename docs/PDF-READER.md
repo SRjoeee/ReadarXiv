@@ -342,7 +342,8 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx `narrowAt`: the
   document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading `coarsePointer`); a
   pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's change (the
-  kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the switch shows,
+  kit's `onPointerChange`), at the width last laid out; the reader's own width tells it before anything is drawn (`mount.tsx`),
+  so the switch stands from its first frame where it is to stay; whatever follows the narrow window (the displays the switch shows,
   a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid again)
   follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
   iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the
@@ -823,11 +824,13 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     many passages). Two facts and a place for them: a function of the host's, drawn right after the display switch and
     asked again as they change (`Wait.tsx`). None given (the extension's, and the website's until it takes it up), everything
     is as above.
-    - `stage`, by the one thing the reader sees (`status.ts` `waitOf`): `first` while nothing of the display and the language
-      they chose can be read; `rest` once it can, until the final page is there. The original can be read as soon as it is
-      drawn, a translation once a page of that language is in place near the reader (`view.reads`, §8.2), its glance's or its
-      layer's. So another language is `first` again over the pages of the one before it. Within
-      one wait it never goes back: a language or a display chosen before the wait is over goes on with it.
+    - `stage`, by one thing (`status.ts` `waitOf`): `first` while nothing of the display and the language the reader is to have
+      can be read; `rest` once it can, until the final page is there. The original can be read as soon as it is drawn (it is
+      the display where they chose it, or where it is held while a paper is made), a translation once a page of that language
+      is in place near the reader (`view.reads`, §8.2), its glance's or its layer's. So another language is `first` again over
+      the pages of the one before it, and so is a paper translated before, on a phone, until its translation is there: the
+      switch stands on the original for it, which is not what is awaited. Within one wait it never goes back: a language or a
+      display chosen before the wait is over goes on with it.
     - `progress`, how far the whole of the work is, 1 to 99 (`progress.ts`): what the steps done take, and the part had of the
       one under way, over what all of them take, each step its median of 153 first prepares recorded on staging from 2026-11-09
       to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever

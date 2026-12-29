@@ -140,13 +140,13 @@ export const firstOf = (state: ReaderState): boolean =>
 export const underWay = (state: ReaderState): boolean =>
   running(state) || state.rowsComing || state.preparing !== null || (state.made && !state.begun)
 /**
- * What the reader waits for, for a host that draws it (parts.tsx Slots `wait`), by the one thing they see: whether the display
- * the switch shows chosen (`display`: displayShown) has something of the language chosen to read. The original's has once it is
- * drawn, a translation's once a page of that language is in place, never one of the language before it. `first`, nothing yet;
+ * What the reader waits for, for a host that draws it (parts.tsx Slots `wait`), by one thing: whether the display they are to have
+ * has something of the language chosen to read. The original's has once it is open (chosen, or held while a paper is made), a
+ * translation's once a page of that language is in place, never one of the language before it. `first`, nothing yet;
  * `rest`, it has and more comes; `lost`, the network awaited, the wait going on after it; null, no wait: all of it there, or an end
  * told elsewhere (a failure, a refusal), which no row that comes late takes back
  */
-export function waitOf(state: ReaderState, display: Display): 'first' | 'rest' | 'lost' | null {
+export function waitOf(state: ReaderState): 'first' | 'rest' | 'lost' | null {
   if (state.noPaper || state.phase === 'failed') return null
   if (causeOf(state) === 'network') return 'lost'
   if (state.phase === 'loading') return 'first'
@@ -158,7 +158,7 @@ export function waitOf(state: ReaderState, display: Display): 'first' | 'rest' |
   const none = state.translated.got ? (state.layer.original ?? 0) > 0 : state.failedUnits > 0
   const comes = state.display !== 'original' && !there && !none
   if (!underWay(state) && !goesOn && !comes) return null
-  return there || display === 'original' ? 'rest' : 'first'
+  return there || state.display === 'original' ? 'rest' : 'first'
 }
 /** a run's stage in the host's words, or null where it gives none; `chip`: the chip that shows the translation beside them */
 function stageWords(stage: Stage, state: ReaderState, words: StateWords, chip: boolean): CapsuleWords | null {

@@ -1,9 +1,10 @@
 // What the reader waits for, as a host draws it beside the display switch (parts.tsx Slots `wait`): its stage by what they can read,
 // one number for the whole of the work, and the screen that starts a visit
-import { act, createElement } from 'react'
+import { act, createElement, useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/chrome/App.tsx'
 import { createController, INITIAL, type ReaderState, reduce, type SessionEvent } from '../../src/chrome/model.ts'
+import { mountChrome } from '../../src/chrome/mount.tsx'
 import type { Parts, Wait } from '../../src/chrome/parts.tsx'
 import { meter, type Work } from '../../src/chrome/progress.ts'
 import { displayShown, heldOf } from '../../src/chrome/status.ts'
@@ -37,7 +38,7 @@ function visit(o: Partial<ReaderState> = {}) {
   const tell = waiting()
   const said: (Wait | null)[] = []
   const look = () => {
-    const w = tell(s, displayShown(s, { narrow: 'shown', wait: true }), now)
+    const w = tell(s, now)
     said.push(w)
     return w
   }
@@ -261,17 +262,19 @@ describe('a narrow window, whose rule is `shown`', () => {
       seen.push(shown())
     }
     expect(seen).toEqual(['original', 'original', 'original', 'translation'])
-    expect(v.said.every((w) => w === null || w.stage === 'first' || v.state().phase !== 'loading')).toBe(true)
+    // (one stage all the while: the original stands there for the translation awaited)
+    expect([...new Set(v.said.map((w) => w?.stage))]).toEqual(['first', undefined])
     expect(heldOf(v.state(), rules)).toBe(false)
   })
 
   it('keeps it through a first making and after it, until the reader chooses; the original there to read, it is the second stage', () => {
     const v = visit(narrow)
-    expect(v.tell([opened])).toBe('rest')
+    // (its translation asked for, and nothing known yet of where it is: the original stands for it)
+    expect([v.tell([opened]), displayShown(v.state(), rules)]).toEqual(['first', 'original'])
     v.tell([stage(0)])
     expect(heldOf(v.state(), rules)).toBe(true)
     // (the session holds it: the original is its display)
-    v.tell([display('original')])
+    expect(v.tell([display('original')])).toBe('rest')
     for (const e of [...making.slice(3), [ended(20)]]) v.tell(e)
     expect([heldOf(v.state(), rules), displayShown(v.state(), rules), v.stage()]).toEqual([true, 'original', null])
     expect(heldOf({ ...v.state(), chose: true }, rules)).toBe(false)
@@ -314,6 +317,8 @@ describe('in the bar', () => {
     expect(m.container.querySelector('.seg.display')?.nextElementSibling?.id).toBe('w')
     expect([said(), m.line().hasAttribute('data-on')]).toEqual(['first 1', false])
     expect(m.container.querySelectorAll('.progress-line').length).toBe(1)
+    // (the bar's own, whatever the host makes of the place its words are in)
+    expect(m.line().parentElement?.tagName).toBe('HEADER')
     expect(m.container.querySelector('[role=status]')?.textContent).toBe('')
     await act(async () => m.set({ phase: 'preparing', made: true, preparing: { progress: 0.68 }, reads: PREFS.target }))
     expect([said(), m.line().hasAttribute('data-on')]).toEqual(['rest 60', true])
@@ -333,6 +338,37 @@ describe('in the bar', () => {
     await m.unmount()
   })
 
+  it('stands on the original from the first frame of a narrow window, whose session is told of it as it opens', async () => {
+    restore = stubPopovers()
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
+    const setNarrow = vi.fn()
+    const controller = createController({
+      open: async () => ({ setNarrow }) as never,
+      paper: '2600.00001v1',
+      defaults: PREFS,
+      first: { prefs: { ...PREFS, display: 'bilingual' }, unreadable: false },
+    })
+    const root = document.body.appendChild(document.createElement('div'))
+    const drawn: (string | null)[][] = []
+    /** each drawing of the switch, read before the browser has painted it */
+    const Look = () => {
+      useLayoutEffect(() => {
+        drawn.push([...root.querySelectorAll('.seg.display [role="radio"]')].map((x) => x.getAttribute('aria-checked')))
+      })
+      return null
+    }
+    let leave = () => {}
+    await act(async () => {
+      const slots = { lead: createElement(Look), wait: () => createElement(Look) }
+      leave = mountChrome(root, { controller, parts: { ...TEST_PARTS, narrow: 'shown', slots } })
+    })
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(new Set(drawn.map(String))).toEqual(new Set(['true,false,false']))
+    expect(setNarrow.mock.calls).toEqual([[true]])
+    await act(async () => leave())
+    width.mockRestore()
+  })
+
   it('is read anew while it lasts, with nothing told, and no clock is left once it is over, nor after the bar', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     restore = stubPopovers()
@@ -345,8 +381,14 @@ describe('in the bar', () => {
     const { createRoot } = await import('react-dom/client')
     const root = createRoot(document.body.appendChild(document.createElement('div')))
     const { withParts } = await import('./parts.ts')
-    const { WaitSlot } = await import('../../src/chrome/Wait.tsx')
-    await act(async () => root.render(withParts(createElement(WaitSlot, { controller: fake.controller, draw: wait }))))
+    const { WaitOf, WaitWords } = await import('../../src/chrome/Wait.tsx')
+    await act(async () =>
+      root.render(
+        withParts(
+          createElement(WaitOf, { controller: fake.controller } as never, createElement(WaitWords, { draw: wait })),
+        ),
+      ),
+    )
     await act(async () => vi.advanceTimersByTime(3000))
     expect(seen.at(-1)).toBeGreaterThan(seen[0] as number)
     await act(async () => fake.set({ phase: 'ready', preparing: null, begun: true }))

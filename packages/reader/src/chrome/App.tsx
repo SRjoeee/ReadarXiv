@@ -1,6 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { coarsePointer, localeInUse, onLocale, onPointerChange, reveal } from '@readarxiv/ui'
-import { GLANCE } from '../glance/built.ts'
 import type { ReaderController, Side } from './model.ts'
 import { type Appearance, applyAppearance, dimmed, themeOf, withoutTransitions } from './appearance.ts'
 import { FailureCard, OriginalCard } from './FailureCard.tsx'
@@ -41,7 +40,7 @@ const subscribeLocale = (told: () => void) => onLocale(() => told())
  * a narrow pane readable (§6.8). A reader that reads no finger (the controller's `fingers`: the way back) has neither: its
  * rule is a mouse's at every pointer, as the released extension's
  */
-const narrowAt = (width: number, fingers: boolean): boolean => width < (fingers && coarsePointer() ? 720 : 840)
+export const narrowAt = (width: number, fingers: boolean): boolean => width < (fingers && coarsePointer() ? 720 : 840)
 
 function Page({ controller }: { controller: ReaderController }) {
   const { reason, probe, words } = useParts()
@@ -92,9 +91,6 @@ function Page({ controller }: { controller: ReaderController }) {
       (session) => probe?.(controller, session),
       () => {},
     )
-    // (the width the observer above will tell, known before the session's first state: a glance is begun by the display shown)
-    const width = GLANCE && doc.current?.getBoundingClientRect().width
-    if (width) controller.setNarrow(narrowAt(width, controller.fingers !== false))
   }, [controller, probe])
   useAppearance(state.appearance, state.dimPages)
   useHold(controller)
