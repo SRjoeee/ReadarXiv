@@ -548,8 +548,8 @@ export function openReader(
     documentReads += d
     if (documentReads === 0) waves?.widen?.()
   })
-  /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet), a
-   *  translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
+  /** the glance, begun once a visit: where the host gives one, the document says the paper's prepare runs (no layer yet) or a page
+   *  of the layer waits for rows our server has yet to make (`lags`), a translation is to be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
    *  comes first). Its chunk, the served faces (the visit's, the composer's own: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
    *  final page never queues behind them) and the typesetter. It ends where the reader closes, and nowhere else: whatever else
@@ -557,20 +557,23 @@ export function openReader(
   let glancing = false
   let glance: Glance | null = null
   let glanceRuns = false
+  /** whether page n of the layer waits for rows our server has yet to make: laid without them, every row it had being in */
+  const lags = (n: number) => rowsHeard && !!composer?.waits(n)
   /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of page n, whether
-   *  it may be asked: no final page of it to come, the layer the session holds having no part for it (its head's word, whatever
-   *  the document says meanwhile of a layer to come), or none held and none named by the document */
+   *  it may be asked, by that page alone: no final page of it to come, the layer the session holds having no part for it (its head's
+   *  word, whatever the document says meanwhile of a layer to come), or one that `lags`; none held and none named by the document */
   const glanceMay = (n?: number) => {
     const s = rt.state
     const parts = layerHead()?.parts
-    return s.visible && s.online && translationShown(s) && (!n || (parts ? parts[n - 1] === null : !s.doc?.layer))
+    const may = (k: number) => (parts ? parts[k - 1] === null || lags(k) : !s.doc?.layer)
+    return s.visible && s.online && translationShown(s) && (!n || may(n))
   }
   const glanceGoes = (on: boolean) => {
     // (kept for the glance's coming where its code is not in yet)
     glanceRuns = on
     glance?.run(on)
   }
-  function glanceSoon(s: State) {
+  function glanceSoon(s: State, late = false) {
     // (GLANCE once more, as the build gives it: the bundler takes in a file's imports before it knows another file's constant,
     // and the glance's chunk, asked below, is to be no part of a build without it)
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
@@ -579,8 +582,9 @@ export function openReader(
     // document is in and the original's first page drawn)
     if (ask && s.doc?.layer) mark('glance.layer')
     const k = kit
-    if (glancing || !ask || !panes || !k || !s.doc || s.doc.layer || !s.panes.drawn) return
-    const why = s.doc.prepare.state !== 'running' ? `prepare-${s.doc.prepare.state}` : glanceMay() ? '' : 'hidden'
+    if (glancing || !ask || !panes || !k || !s.doc || (s.doc.layer && !late) || !s.panes.drawn) return
+    const prepare = s.doc.prepare.state
+    const why = !late && prepare !== 'running' ? `prepare-${prepare}` : glanceMay() ? '' : 'hidden'
     if (why) return mark(`glance.none.${why}`)
     glancing = true
     mark('glance.begun')
@@ -698,6 +702,8 @@ export function openReader(
   let rows = new Map<string, Row>()
   let rowsTarget = ''
   let rowsDone = false
+  /** every row our server had of the target as the reader took it up is in: what a page lacks from then on is still to be made */
+  let rowsHeard = false
   /** the translation the rows held are of, as our server's document names it ('': none yet, or rows made here) */
   let rowsBy = ''
   /** our server's rows asked again (PDF-READER §8.1, "Our server's rows, read"): for the run (`run`: the target and the objects
@@ -733,6 +739,7 @@ export function openReader(
     rowsTarget = target
     rowsBy = by
     rowsDone = by !== ''
+    rowsHeard = false
     asOriginal.clear()
     if (contents?.clearTexts()) outlineSoon()
     composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
@@ -1294,6 +1301,13 @@ export function openReader(
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
+          // (a page its rows are not made for yet: its glance meanwhile)
+          if (GLANCE)
+            composer.on('waits', ({ n }) => {
+              if (!lags(n)) return
+              glanceSoon(rt.state, true)
+              glance?.run(glanceRuns)
+            })
           composer.on('laid', tellLaid)
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
@@ -1545,6 +1559,7 @@ export function openReader(
               )
               return
             }
+            rowsHeard ||= !unread
             await new Promise<void>((resolve, reject) => {
               const off = rt.subscribe(() => {
                 off()

@@ -7,7 +7,7 @@ import { createComposer } from '../src/compose/composer.ts'
 import type { Lay } from '../src/compose/page.ts'
 import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
-import { createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { type CoverContent, createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
 import { drawing } from './drawing.ts'
 import { handClock, kit, Observer, PageView, viewportAt } from './helpers/page-view.ts'
 
@@ -205,7 +205,7 @@ afterEach(() => {
 })
 
 /** a visit's glance over page 1: each ask the host was sent, answered by the test; the language and the settings the reader chose */
-type Ask = { ids: string[]; lang: string; ok(...ids: string[]): void; no(e?: unknown): void }
+type Ask = { ids: string[]; page: number; lang: string; ok(...ids: string[]): void; no(e?: unknown): void }
 async function visit(o: Partial<GlanceDeps> = {}) {
   const v = {
     lang: 'zh',
@@ -230,10 +230,11 @@ async function visit(o: Partial<GlanceDeps> = {}) {
     ops: {} as never,
     served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
     lay: async (lang) => layOf(lang),
-    ask: (units, _page, lang) =>
+    ask: (units, page, lang) =>
       new Promise((ok, no) => {
         v.asks.push({
           ids: units.map((u) => u.id),
+          page,
           lang,
           ok: (...ids) => ok(ids.map((id) => ({ id, ok: true, content: [], by: 'mt' }) as never)),
           no: (e = new TypeError('Failed to fetch')) => no(e),
@@ -743,16 +744,27 @@ describe('the composer over the real stack', () => {
       flows: units.map((u) => [{ ...u, lines: [[page, 0, 50, 300, 700, 708, 698, 50, 300, 0]] }]),
     } as never
   }
-  /** a target's rows: each page's, given and ended by the test */
-  const rowsOf = (target: string, ok: boolean) => {
+  /** a target's rows: every page's, none, or those of the units named, given and ended by the test; `as`: a row stated anew, by its unit */
+  const rowsOf = (target: string, ok: boolean | string[]) => {
     const on = new Set<() => void>()
+    const as: Record<string, string> = {}
+    const has = Array.isArray(ok) ? ok : null
     const r = {
       target,
-      done: ok,
-      get: (id: string) => (ok ? ({ id, ok: true, content: [], by: 't' } as never) : undefined),
+      done: ok === true,
+      get: (id: string) =>
+        (has ? has.includes(id) : ok) ? ({ id, ok: true, content: [], by: 't', as: as[id] ?? '' } as never) : undefined,
       on: (f: () => void) => {
         on.add(f)
         return () => on.delete(f)
+      },
+      come(...ids: string[]) {
+        has?.push(...ids)
+        for (const f of [...on]) f()
+      },
+      again(id: string, words: string) {
+        as[id] = words
+        for (const f of [...on]) f()
       },
       end() {
         r.done = true
@@ -761,8 +773,9 @@ describe('the composer over the real stack', () => {
     }
     return r
   }
-  /** a paper of two pages read in German, page 1 in view: the target and the rows its reader goes on with */
-  async function read1() {
+  /** a paper of two pages, page 1 in view: the target and the rows its reader goes on with; `cover`, what lies over a page's
+   *  original */
+  async function paperOf(cover: (n: number) => CoverContent | null = () => null) {
     let target = 'de'
     const lay: Lay = (p, rows) => {
       const units = (p as unknown as { flows: { ord: number; text: string }[][] }).flows.flat()
@@ -772,7 +785,8 @@ describe('the composer over the real stack', () => {
         wait: { rows: lacks, faces: [] },
         members: units.map(({ ord, text }) => {
           const ok = rows.get(text)?.ok
-          const line = [700, 50, 300, [{ s: `${target}:${text};`, x: 50, face: 'sans', size: 10 }]]
+          const as = (rows.get(text) as { as?: string } | undefined)?.as ?? ''
+          const line = [700, 50, 300, [{ s: `${target}:${text}${as};`, x: 50, face: 'sans', size: 10 }]]
           return {
             ord,
             page: p.page,
@@ -801,7 +815,7 @@ describe('the composer over the real stack', () => {
       lang: () => target,
       links: { open: () => {}, follow: () => {}, unnamed: () => 'Link' },
       clock,
-      original: () => own,
+      original: (n: number) => ({ ...own, cover: cover(n) }),
     } as never)
     disposers.unshift(() => composer.dispose())
     const groups = {
@@ -820,7 +834,7 @@ describe('the composer over the real stack', () => {
     near(1)
     view(1)
     const layer = { pages: 2, part: async (n: number) => part(n) }
-    const to = async (lang: string, ok: boolean) => {
+    const to = async (lang: string, ok: boolean | string[]) => {
       target = lang
       const rows = rowsOf(lang, ok)
       composer.setLayer(layer, rows as never)
@@ -828,10 +842,15 @@ describe('the composer over the real stack', () => {
       await settle()
       return rows
     }
-    await to('de', true)
+    return { composer, to }
+  }
+  /** the same, read in German */
+  async function read1() {
+    const paper = await paperOf()
+    const rows = await paper.to('de', true)
     await fadesEnd()
     expect(seen()).toBe('de:f1 de:u1')
-    return { composer, to }
+    return { ...paper, rows }
   }
   const FIGURES_OFF = { figures: false, tables: true, heads: true, references: false, names: false }
   const TABLES_OFF = { ...FIGURES_OFF, figures: true, tables: false }
@@ -883,6 +902,75 @@ describe('the composer over the real stack', () => {
     expect(seen()).toBe('de:u1')
     await fadesEnd()
     expect([seen(), composer.muted(1)]).toEqual(['de:u1', false])
+  })
+
+  it('a page whose rows are not in is given its glance though the paper’s layer is, and gives way to its final one in place; one whose rows are in is asked nothing', async () => {
+    let waits = (_n: number) => true
+    const v = await visit({ may: (n) => waits(n) })
+    v.last.ok('one')
+    await settle()
+    await fadesEnd()
+    const { composer, to } = await paperOf((n) => v.g.cover(n))
+    waits = composer.waits
+    composer.on('waits', () => v.g.run(true))
+    const rows = await to('zh', ['u1', 'f1'])
+    await fadesEnd()
+    expect([seen(1), v.asks.map((a) => a.page)]).toEqual(['zh:f1 zh:u1', [1]])
+    // (turned to page 2, its row not in: its glance, over arXiv's page)
+    read.blocks = [{ id: 'two', base: 600 }]
+    view(2)
+    near(1, 2)
+    now += 16
+    await settle()
+    expect([seen(2), v.asks.map((a) => a.page)]).toEqual(['original', [1, 2]])
+    v.last.ok('two')
+    await settle()
+    await fadesEnd()
+    expect(seen(2)).toBe('zh:two')
+    // (its row in: the final page over it, in one fade)
+    now += 16
+    rows.come('u2')
+    await settle()
+    expect([seen(2), going(2).map(words)]).toEqual(['zh:u2', ['zh:two']])
+    await fadesEnd()
+    expect([seen(1), seen(2), v.asks.length]).toEqual(['zh:f1 zh:u1', 'zh:u2', 2])
+  })
+
+  it('a page whose rows are in as it is turned to is asked nothing while it is drawn, nor one that keeps another language’s final page', async () => {
+    let waits = (_n: number) => false
+    const v = await visit({ may: (n) => waits(n) })
+    const { composer, to } = await paperOf((n) => v.g.cover(n))
+    waits = composer.waits
+    composer.on('waits', () => v.g.run(true))
+    await to('zh', true)
+    await fadesEnd()
+    holdDraws = true
+    view(2)
+    near(1, 2)
+    await settle()
+    expect([seen(2), composer.waits(2), v.asks]).toEqual(['original', false, []])
+    holdDraws = false
+    view(1)
+    await settle()
+    await to('ja', [])
+    expect([seen(1), composer.waits(1), v.asks]).toEqual(['zh:f1 zh:u1', false, []])
+  })
+
+  it('a paragraph’s row stated anew, of the language and the translator read: the page alone is laid again, over the one read in one fade, never by way of the original', async () => {
+    const { rows } = await read1()
+    const saw: string[] = []
+    const off = stack.on('shown', ({ key }) => saw.push(key.split(':')[0] as string))
+    now += 16
+    holdDraws = true
+    rows.again('u1', 'x')
+    await settle()
+    expect([seen(), going()]).toEqual(['de:f1 de:u1', []])
+    holdDraws = false
+    await settle()
+    expect([seen(), going().map(words)]).toEqual(['de:f1 de:u1x', ['de:f1 de:u1']])
+    await fadesEnd()
+    expect([seen(), going(), saw]).toEqual(['de:f1 de:u1x', [], ['laid']])
+    off()
   })
 
   it('a page drawn waits for its reader’s hand as long as that takes, and is there as they let go, with no scroll', async () => {

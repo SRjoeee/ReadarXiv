@@ -1,7 +1,7 @@
 // The visit's glance as the reader wires it (reader.ts `glanceSoon`; the glance itself: glance.test.ts, its slot's cover:
 // stack.test.ts): begun once the pane has drawn a page of a paper still being prepared, told to the host as one fact (the
-// view's `glance`: a translation to read stands on the right before any page of the layer), told of another language and other
-// settings, and taken off as the reader closes alone; out of sight whatever puts it there (the reader looks at the original, a rule
+// view's `glance`: a translation to read stands on the right before any page of the layer), or a page of the layer waits for rows
+// still to be made, told of another language and other settings, and taken off as the reader closes alone; out of sight whatever puts it there (the reader looks at the original, a rule
 // holds it, before a page of the glance is drawn or after), it asks nothing, and it goes on as it is seen again. PDF.js, the panes, the original's source, the
 // glance's module and what it is given stood in for.
 import { createHash } from 'node:crypto'
@@ -15,7 +15,7 @@ import { heldOf } from '../src/chrome/status.ts'
 import { ATTRIBUTE, decidedFor, renderingOf } from '../src/compose/text-rendering.ts'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { Reader } from '../src/reader.ts'
-import { layerOf, paperDoc, prepareOf } from './helpers/doc.ts'
+import { layerOf, paperDoc, prepareOf, runOf } from './helpers/doc.ts'
 import { pass } from './helpers/pass.ts'
 
 /** each glance the reader made (what it was given, its disposes), and the panes' listeners; each source of the original's
@@ -48,6 +48,9 @@ const { seen } = vi.hoisted(() => ({
     /** how often the stack was told that something is put back to the original */
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
     order: [] as string[],
+    /** the pages of the layer that wait for rows, as the composer says it, and who it tells so */
+    waits: new Set<number>(),
+    waiting: [] as ((e: { n: number }) => void)[],
   },
 }))
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
@@ -156,10 +159,26 @@ vi.mock('../src/compose/served.ts', () => ({
 vi.mock('../src/compose/typeset.ts', () => ({ warmTypeset: () => [], typesetLay: () => new Promise(() => {}) }))
 // (the stand-in's composed document has no groups: a layer is held and open, nothing of it laid)
 vi.mock('../src/compose/groups.ts', () => ({ groupsOf: () => ({ ready: Promise.resolve() }) }))
+vi.mock('../src/compose/composer.ts', async (real) => {
+  const C = await real<typeof import('../src/compose/composer.ts')>()
+  return {
+    ...C,
+    createComposer: (o: Parameters<typeof C.createComposer>[0]) => {
+      const c = C.createComposer(o)
+      const on = ((k: string, f: never) => {
+        if (k === 'waits') seen.waiting.push(f)
+        return c.on(k as never, f)
+      }) as typeof c.on
+      return { ...c, on, waits: (n: number) => seen.waits.has(n) }
+    },
+  }
+})
 const { openReader } = await import('../src/reader.ts')
 
 /** the heads the server has, by their path: each a sample's over other parts */
 const heads = new Map<string, Uint8Array>()
+/** what an object's read waits for, by its path (none: read at once) */
+const slow = new Map<string, Promise<void>>()
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../e2e/fixtures/s1-columns/bundle/')
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 /** the document of a paper whose layer is in, its head's parts these (null: none for the page) */
@@ -183,7 +202,9 @@ function server() {
             headers: { 'content-type': 'text/event-stream' },
           })
         : heads.has(url.split('?')[0] as string)
-          ? new Response(heads.get(url.split('?')[0] as string)?.slice())
+          ? (slow.get(url) ?? Promise.resolve()).then(
+              () => new Response(heads.get(url.split('?')[0] as string)?.slice()),
+            )
           : new Promise(() => {}),
     tell: (d: Doc) => streams.at(-1)?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(d)}\n\n`)),
   }
@@ -197,6 +218,9 @@ let told: ReturnType<typeof server> | null = null
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null
+  seen.waits.clear()
+  seen.waiting.length = 0
+  slow.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
 afterEach(async () => {
@@ -724,6 +748,35 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     r.do({ do: 'set', prefs: { display: 'original' } })
     await pass()
     expect([may(), g?.on]).toEqual([[false, false], false])
+  })
+
+  it('may ask of a page of the layer that waits for rows our server has yet to make, of that page alone, and is begun for one where the layer was made before the visit; not while a row our server has is still to be read, nor once the page waits for none', async () => {
+    const bytes = new TextEncoder().encode('{"rows":[]}')
+    const row = { path: `p/2600_00001v1/rows/${sha(bytes)}`, sha256: sha(bytes), bytes: bytes.length }
+    heads.set(`/api/v2/o/${row.path}`, bytes)
+    let read = () => {}
+    slow.set(`/api/v2/o/${row.path}`, new Promise((f) => (read = f)))
+    const doc = readyDoc(2, true, true)
+    const units = [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }]
+    if (doc.layer) doc.layer = { ...doc.layer, units }
+    await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [row] }) } })
+    drawn()
+    await pass()
+    const waits = async (...ns: number[]) => {
+      seen.waits = new Set(ns)
+      for (const n of ns) for (const f of seen.waiting) f({ n })
+      await pass()
+    }
+    expect(seen.waiting.length).toBe(1)
+    await waits(2)
+    expect(seen.glances).toHaveLength(0)
+    read()
+    const end = Number(process.hrtime.bigint() / 1_000_000n) + 3_000
+    while (!seen.glances.length && Number(process.hrtime.bigint() / 1_000_000n) < end) await waits(2)
+    const g = seen.glances[0]
+    expect([seen.glances.length, g?.on, g?.deps.may(1), g?.deps.may(2)]).toEqual([1, true, false, true])
+    await waits()
+    expect([g?.on, g?.deps.may(2)]).toEqual([true, false])
   })
 
   it('is stopped while the document is in the background or the browser offline and goes on once it is back; one whose first page is drawn there is begun as it comes to the foreground', async () => {
