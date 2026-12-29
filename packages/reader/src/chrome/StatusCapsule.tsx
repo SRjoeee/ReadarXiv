@@ -36,6 +36,7 @@ import {
   spokenOf,
 } from './status.ts'
 import { useReader } from './use-reader.ts'
+import { useWait } from './Wait.tsx'
 
 /** a capsule's signs by name (status.ts Look); the spinner is the capsule's own */
 const SIGNS: Readonly<Record<Exclude<Sign, 'spinner' | 'file'>, IconNode>> = {
@@ -70,24 +71,28 @@ export function StatusCapsule({
   const owed = parts.narrow !== 'shown' || watch.current.narrowed
   // drawn again once a retry's time has come: its clock gives way, the host's words for it drop the time
   const clock = useClock(useReader(controller, (s) => dueAt(s, Date.now())))
+  const wait = useWait()
   const wanted = useReader(controller, (s) =>
     capsuleOf(s, { noticeClosed, narrowShown: narrowShown || !owed, refusalsSeen }, parts.languages, parts.words, {
       retry: parts.retry,
       now: clock,
+      wait,
       ...(parts.linkOrigins ? { origins: parts.linkOrigins } : {}),
     }),
   )
   // a capsule that goes is kept 160 ms, leaving (reader.css .capsule[data-out]); one that comes replaces it at once
   const [leaving, setLeaving] = useState<Capsule | null>(null)
+  // a host that words the wait has one capsule for all it says, its words changing in place, and when is Wait.tsx's to say
+  const one = !!parts.words?.wait
   // (a run's capsule once its wait has lasted WAIT_SHOWN_MS, where it begins with nothing on screen; at once where a capsule is,
   // the one leaving too: R4. Every other at once)
   const last = useRef<Capsule | null>(null)
-  const now = useWaitShown(wanted, last.current !== null || leaving !== null)
+  const now = useWaitShown(wanted, one || last.current !== null || leaving !== null)
   // the card fills the translation's pane and takes no focus: its reason is said here, where it is announced
   const card = useReader(controller, (s) => cardOf(s, parts.reason, parts.words))
   const originalCard = useReader(controller, (s) => originalCardOf(s, parts.reason, parts.words))
-  // a load or a translation under way: said here, shown by the progress line alone; a host that draws the wait says it itself
-  const spoken = useReader(controller, parts.slots.wait ? () => '' : spokenOf)
+  // a load or a translation under way: said here, shown by the progress line alone; the capsule's to say where the host words the wait
+  const spoken = useReader(controller, one ? () => '' : spokenOf)
   const sameTab = useReader(controller, (s) => s.prefs?.links === 'same-tab')
   // biome-ignore lint/correctness/useExhaustiveDependencies: run as the capsule's words change (equal words are one object), not on every render (capsuleOf makes a new capsule each time)
   useEffect(() => {
@@ -101,12 +106,14 @@ export function StatusCapsule({
     setLeaving(null)
   }, [now?.kind, now?.words])
   const linger = useTimedLeave(now?.kind === 'narrow', NARROW_MS, () => setNarrowShown(true))
-  const capsule = now ?? leaving
+  // (the last until it is kept: never a frame without it, nor another element in its place)
+  const capsule = now ?? leaving ?? last.current
   // a run's capsule (a host's words) says its stage once, with the count it starts at: the count that moves is not said again
   // (the website's), and the status line of the run is its own then, so that nothing is read twice
   const stageSaid = useRef<{ stage: string; words: string } | null>(null)
   if (now?.kind === 'progress' && stageSaid.current?.stage !== now.stage)
-    stageSaid.current = { stage: now.stage, words: textOf(now.words) }
+    // (its words once a stage; a share of the work is no word)
+    stageSaid.current = { stage: now.stage, words: one ? now.words.prefix.trim() : textOf(now.words) }
   if (now?.kind !== 'progress') stageSaid.current = null
   // a refusal's retry, offered unless the session asks again by itself or the host's rule withholds it until its time
   // (status.ts retryOffered)
@@ -140,7 +147,8 @@ export function StatusCapsule({
       )}
       {capsule && look && (
         <Drawn
-          key={capsule.kind}
+          key={one ? 'one' : capsule.kind}
+          counting={one}
           kind={capsule.kind}
           icon={look.sign === 'spinner' ? 'spinner' : SIGNS[look.sign === 'file' ? 'info' : look.sign]}
           data-tone={look.tone}

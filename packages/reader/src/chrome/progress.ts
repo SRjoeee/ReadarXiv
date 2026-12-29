@@ -30,8 +30,9 @@ const stepOf = (stage: string | null) =>
   )
 /** a prepare's stage as the share of the prepare's stretch that line stands at. No time-based creeping: it moves as the stage does */
 export const prepareShare = (stage: string | null): number => STEPS[stepOf(stage)]?.[2] ?? 0
-/** what the number eases to is reached over this many seconds */
-const EASE = 1.6
+/** a number counts up to another: what is left of the way falls to a third in this many seconds, so that it is there in some 0.4 */
+const EASE = 0.1
+export const counted = (from: number, to: number, dt: number): number => from + (to - from) * (1 - Math.exp(-dt / EASE))
 /** a step past its median goes on by this much a second, to LATE at most */
 const SLOW = 1 / 3,
   LATE = 90
@@ -51,7 +52,7 @@ export interface Meter {
 export const START: Meter = { shown: -1, step: -1, past: 0, made: false, from: 0 }
 /** the number `dt` seconds of waiting later, the work at `w`. Within a step it goes slower and slower, never to the step's end, and by
  *  their count over the rows. It only grows, over whatever the work goes back to (a paper prepared again), and never says the end */
-export function moved(m: Meter, w: Work, dt: number): Meter {
+export function moved(m: Meter, w: Work, dt: number, still = false): Meter {
   const rows = 'got' in w ? w : null
   const from = rows && m.step >= 0 && m.step < FIRST ? rows.got : m.from
   const step = 'prepare' in w ? stepOf(w.prepare) : FIRST + (w.got > from ? (w.got < w.total ? 1 : 2) : 0)
@@ -61,7 +62,7 @@ export function moved(m: Meter, w: Work, dt: number): Meter {
   const takes = STEPS[step]?.[1] ?? 0
   const had = rows && step === ROWS ? rows.got / rows.total : 1 - Math.exp(-past / takes)
   const want = (100 * (sum(start, step) + takes * had)) / sum(start, STEPS.length)
-  const eased = m.shown < 0 ? want : m.shown + (want - m.shown) * (1 - Math.exp(-dt / EASE))
+  const eased = m.shown < 0 || still ? want : counted(m.shown, want, dt)
   const late = past > takes ? Math.min(LATE, m.shown + dt * SLOW) : 0
   return { shown: Math.min(99, Math.max(m.shown, eased, late)), step, past, made, from }
 }

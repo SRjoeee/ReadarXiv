@@ -87,6 +87,8 @@ const HOST_LANGUAGES: Parts['languages'] = {
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
  *  extension is not on the page, its card's lines */
+const waitWords: StateWords['wait'] = (now) => (c.waits = Object.values(now).join(' '))
+
 const SITE_WORDS: StateWords = {
   translating: (got, total, chip, first) =>
     first ? 'Translating, the first time' : chip ? 'Translating' : `Translating ${got} / ${total}`,
@@ -151,6 +153,8 @@ const c = {
   lays: {} as Record<number, number>,
   /** what the host's own controls were pressed for, and the preferences' writes the reader asked of the host */
   clicked: [] as string[],
+  /** the wait as the capsule was last asked to say it */
+  waits: '',
   writes: [] as Partial<Prefs>[],
   /** the pages the host's glance was asked for, in order */
   asks: [] as number[],
@@ -330,15 +334,10 @@ const c = {
     trackModality()
     const parts: Parts = {
       ...PARTS,
-      ...(o.slots || o.wait
-        ? {
-            slots: {
-              ...(o.slots ? hostSlots(controller) : {}),
-              ...(o.wait ? { wait: (w) => <span id="wait">{w && Object.values(w).join(' ')}</span> } : {}),
-            },
-          }
+      ...(o.slots ? { slots: hostSlots(controller) } : {}),
+      ...(o.words || o.site
+        ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}), ...(o.wait ? { wait: waitWords } : {}) } }
         : {}),
-      ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
       ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site

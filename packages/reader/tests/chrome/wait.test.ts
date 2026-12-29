@@ -1,5 +1,5 @@
-// What the reader waits for, as a host draws it beside the display switch (parts.tsx Slots `wait`): its stage by what the pages in
-// view show, one number for the whole of the work in each language, and the screen that starts a visit
+// What the reader waits for, as the capsule says it in a host's words (parts.tsx StateWords `wait`): its stage by what the pages in
+// view show, one number for the whole of the work in each language, when each is told, and the screen that starts a visit
 import { act, createElement, useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../src/chrome/App.tsx'
@@ -9,7 +9,7 @@ import { mountChrome } from '../../src/chrome/mount.tsx'
 import type { Parts, Wait } from '../../src/chrome/parts.tsx'
 import { moved, START, type Work } from '../../src/chrome/progress.ts'
 import { displayShown, heldOf } from '../../src/chrome/status.ts'
-import { waiting } from '../../src/chrome/Wait.tsx'
+import { measured, waiting } from '../../src/chrome/Wait.tsx'
 import type { ReaderState as Session } from '../../src/reader.ts'
 import { stubPopovers } from '../popover-stub.ts'
 import { mountElement } from '../render-hook.ts'
@@ -75,7 +75,7 @@ const at = (o: Now): Session => {
 }
 
 /** a visit, each state of the reader's told event by event, as a host's page tells it, and looked at after each and every tenth of a
- *  second: what is said of the wait */
+ *  second: what is so of the wait */
 function visit(o: Partial<ReaderState> = {}) {
   let s: ReaderState = {
     ...INITIAL,
@@ -86,7 +86,7 @@ function visit(o: Partial<ReaderState> = {}) {
   }
   let before: Session | null = null,
     now = 0
-  const tell = waiting()
+  const tell = measured()
   const said: { to: string; w: Wait | null }[] = []
   const look = () => void said.push({ to: s.wait && 'target' in s.wait ? s.wait.target : '', w: tell(s, now) })
   look()
@@ -298,6 +298,177 @@ describe('the number', () => {
   })
 })
 
+describe('when it is told', () => {
+  const DE = { stage: 'first', target: 'de', work: { got: 0, total: 20 } } as const
+  const REST = { ...DE, stage: 'rest' } as const
+  const FR = { ...DE, target: 'fr' } as const
+  /** each wait for its seconds, looked at every 50 ms: what is told, each once, with the ms it stood */
+  const told = (waits: readonly (readonly [ReaderState['wait'], number])[], still = false) => {
+    const tell = waiting(() => still)
+    const seen: { w: Wait | null; ms: number }[] = []
+    let ms = 0
+    for (const [wait, seconds] of waits)
+      for (const end = ms + seconds * 1000; ms < end; ms += 50) {
+        const w = tell({ wait }, ms / 1000)
+        const last = seen.at(-1)
+        if (last && JSON.stringify(last.w) === JSON.stringify(w)) last.ms += 50
+        else seen.push({ w, ms: 50 })
+      }
+    const stages: [string | null, number][] = []
+    for (const { w, ms } of seen) {
+      const last = stages.at(-1)
+      if (last && last[0] === (w?.stage ?? null)) last[1] += ms
+      else stages.push([w?.stage ?? null, ms])
+    }
+    return { stages, numbers: seen.flatMap(({ w, ms }) => (w && 'progress' in w ? [[w.progress, ms] as const] : [])) }
+  }
+
+  /** the whole, told for 0.7 s, to the look after it */
+  const whole = (last?: readonly [number, number]) => {
+    expect(last?.[0]).toBe(100)
+    expect([700, 750]).toContain(last?.[1])
+  }
+
+  it('at the open at once, and the next words once the ones told have stood 0.6 s', () => {
+    expect(
+      told([
+        [DE, 0.2],
+        [REST, 2],
+      ]).stages,
+    ).toEqual([
+      ['first', 600],
+      ['rest', 1600],
+    ])
+    expect(
+      told([
+        [DE, 3],
+        [REST, 2],
+      ]).stages,
+    ).toEqual([
+      ['first', 3000],
+      ['rest', 2000],
+    ])
+    // (a translation there at once leaves as it comes: no time is added)
+    expect(
+      told([
+        [DE, 0.3],
+        [null, 1],
+      ]).stages,
+    ).toEqual([
+      ['first', 300],
+      [null, 1000],
+    ])
+  })
+
+  it('the final pages in place, the number counts up to 100 in some 0.4 s, stands for 0.7 s and goes', () => {
+    const { stages, numbers } = told([
+      [DE, 1],
+      [REST, 2],
+      [null, 2],
+    ])
+    expect(stages.map(([s]) => s)).toEqual(['first', 'rest', null])
+    whole(numbers.at(-1))
+    const up = numbers.map(([n]) => n)
+    expect(up).toEqual([...up].sort((a, b) => a - b))
+    const steps = up.slice(up.findIndex((n, i) => n - (up[i - 1] ?? n) > 5))
+    expect(steps.length).toBeGreaterThan(5)
+    expect(steps.length).toBeLessThan(11)
+  })
+
+  it('another language that comes soon changes no words, however often one is asked for; one that does not is said', () => {
+    const quick = told([
+      [REST, 2],
+      [FR, 0.4],
+      [{ ...FR, stage: 'rest' }, 2],
+    ])
+    expect(quick.stages).toEqual([['rest', 4400]])
+    const thrice = told([
+      [REST, 2],
+      [FR, 0.3],
+      [{ ...FR, target: 'ja' }, 0.3],
+      [DE, 0.1],
+      [REST, 1],
+    ])
+    expect(thrice.stages).toEqual([['rest', 3700]])
+    expect(
+      told([
+        [REST, 2],
+        [FR, 2],
+      ]).stages,
+    ).toEqual([
+      ['rest', 2600],
+      ['first', 1400],
+    ])
+    // (over pages that were all final: nothing is told of a wait too short to read)
+    expect(
+      told([
+        [null, 2],
+        [FR, 0.4],
+        [null, 2],
+      ]).stages,
+    ).toEqual([[null, 4400]])
+    expect(
+      told([
+        [null, 2],
+        [FR, 2],
+      ]).stages,
+    ).toEqual([
+      [null, 2600],
+      ['first', 1400],
+    ])
+  })
+
+  it('what stops it at once, and the number it had again once it goes on', () => {
+    const { stages, numbers } = told([
+      [REST, 2],
+      [{ stage: 'offline' }, 0.2],
+      [REST, 2],
+    ])
+    expect(stages).toEqual([
+      ['rest', 2000],
+      ['offline', 600],
+      ['rest', 1600],
+    ])
+    const up = numbers.map(([n]) => n)
+    expect(up).toEqual([...up].sort((a, b) => a - b))
+    expect(
+      told([
+        [DE, 0.1],
+        [{ stage: 'failed', why: 'refused' }, 1],
+      ]).stages,
+    ).toEqual([
+      ['first', 100],
+      ['failed', 1000],
+    ])
+  })
+
+  it('a page scrolled to under the whole, not final yet, is said after it, by its own number', () => {
+    const { stages, numbers } = told([
+      [REST, 2],
+      [null, 0.6],
+      [REST, 2],
+    ])
+    expect(stages).toEqual([['rest', 4600]])
+    whole(numbers.find(([n]) => n === 100))
+    expect(numbers.at(-1)?.[0]).toBeLessThan(100)
+  })
+
+  it('motion reduced, a number is told and not counted up to', () => {
+    const { numbers } = told(
+      [
+        [REST, 1],
+        [{ ...REST, work: { got: 10, total: 20 } }, 1],
+        [null, 1],
+      ],
+      true,
+    )
+    const up = numbers.map(([n]) => n)
+    const jumps = up.slice(1).map((n, i) => n - (up[i] ?? 0))
+    expect(jumps.filter((d) => d > 5).length).toBe(2)
+    whole(numbers.at(-1))
+  })
+})
+
 describe('the state the shell starts from', () => {
   const make = (paper: string, display: ReaderState['display']) =>
     createController({
@@ -328,7 +499,7 @@ describe('the state the shell starts from', () => {
 })
 
 describe('a narrow window, whose rule is `shown`', () => {
-  const rules = { narrow: 'shown', wait: true } as const
+  const rules = { narrow: 'shown', words: { wait: () => '' } } as const
   const narrow = { narrow: true, display: 'bilingual' as const }
 
   it('starts on the original, which is what is on screen, and moves once a page of a translation made before is before the reader', () => {
@@ -397,38 +568,63 @@ describe('in the bar', () => {
     return { ...fake, ...m, line }
   }
 
-  it('the host draws it right after the switch, and the line at the bar’s foot is the same number, there with the second stage', async () => {
-    const wait = vi.fn((now: Wait | null) => createElement('i', { id: 'w' }, now ? Object.values(now).join(' ') : ''))
+  it('the capsule says it in the host’s words, one from the open to the end, and the line at the bar’s foot is the same number', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'], shouldAdvanceTime: true })
+    const wait = (now: Wait) => Object.values(now).join(' ')
     const is = (stage: 'first' | 'rest', target: string, work: Work | null) => ({ wait: { stage, target, work } })
-    const m = await bar({ slots: { wait } }, { phase: 'loading', begun: false, ...is('first', 'zh', null) })
-    const said = () => m.container.querySelector('#w')?.textContent
-    expect(m.container.querySelector('.seg.display')?.nextElementSibling?.id).toBe('w')
-    expect([said(), m.line().hasAttribute('data-on')]).toEqual(['first 1', false])
+    const m = await bar({ words: { wait } }, { phase: 'loading', begun: false, ...is('first', 'zh', null) })
+    const capsule = () => m.container.querySelector<HTMLElement>('.capsule')
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
+    /** the words drawn, those on their way out left out; what a screen reader is told */
+    const drawn = () => {
+      const words = capsule()?.querySelector('.words')?.cloneNode(true) as HTMLElement
+      for (const gone of words.querySelectorAll('.line[data-state=out], .gh, .d[data-out]')) gone.remove()
+      return words.textContent
+    }
+    const spoken = () => capsule()?.querySelector('.sr-only')?.textContent
+    const one = capsule()
+    expect([drawn(), spoken(), m.line().hasAttribute('data-on')]).toEqual(['first 1', 'first', false])
     expect(m.container.querySelectorAll('.progress-line').length).toBe(1)
-    // (the bar's own, whatever the host makes of the place its words are in)
-    expect(m.line().parentElement?.tagName).toBe('HEADER')
-    expect(m.container.querySelector('[role=status]')?.textContent).toBe('')
+    await pass(700)
     await act(async () => m.set(is('rest', 'zh', { prepare: 'laying-out' })))
-    expect([said(), m.line().hasAttribute('data-on')]).toEqual(['rest 60', true])
-    expect(m.line().style.getPropertyValue('--p')).toBe('0.6')
+    await pass(100)
+    expect(m.line().hasAttribute('data-on')).toBe(true)
+    expect([drawn(), spoken()]).toEqual([`rest ${Number(m.line().style.getPropertyValue('--p')) * 100}`, 'rest'])
     const first = m.line()
-    // (its end: the line leaves at the length it had)
+    // (its end: the whole, then the line and the capsule leave as they are)
     await act(async () => m.set({ wait: null }))
-    expect([said(), m.line().hasAttribute('data-on'), m.line().style.getPropertyValue('--p')]).toEqual([
-      '',
-      false,
-      '0.6',
-    ])
-    expect(m.line()).toBe(first)
-    // (the next wait's is a line of its own, and so is another language's, whose number is its own; a failure has none)
+    await pass(600)
+    expect([drawn(), spoken(), m.line().style.getPropertyValue('--p')]).toEqual(['rest 100', 'rest', '1'])
+    await pass(600)
+    expect([capsule()?.hasAttribute('data-out'), m.line().hasAttribute('data-on')]).toEqual([true, false])
+    expect([m.line(), capsule()]).toEqual([first, one])
+    await pass(200)
+    expect(capsule()).toBeNull()
+    // (the next wait's line is one of its own, and so is another language's, whose number is its own; what stops it has none)
     await act(async () => m.set(is('rest', 'zh', { prepare: 'laying-out' })))
+    await pass(700)
     expect(m.line()).not.toBe(first)
-    const second = m.line()
+    const second = m.line(),
+      next = capsule()
     await act(async () => m.set(is('rest', 'ja', { got: 0, total: 20 })))
     expect(m.line()).not.toBe(second)
-    expect(Number(m.line().style.getPropertyValue('--p'))).toBeLessThan(0.6)
-    await act(async () => m.set({ wait: { stage: 'failed', why: 'cannot-prepare' } }))
-    expect([said(), m.line().hasAttribute('data-on')]).toEqual(['failed cannot-prepare', false])
+    await act(async () => m.set({ wait: { stage: 'offline' } }))
+    expect([drawn(), spoken(), m.line().hasAttribute('data-on')]).toEqual(['offline', 'offline', false])
+    expect(capsule()).toBe(next)
+    await m.unmount()
+  })
+
+  it('a paper that cannot be prepared: with its quick translation to read, the host’s one sentence and a switch that works; else as before', async () => {
+    const wait = vi.fn((now: Wait) => now.stage)
+    const gone = { available: false, unavailable: { why: 'cannot-prepare', retryAt: null }, phase: 'ready' } as const
+    const failed = { wait: { stage: 'failed', why: 'cannot-prepare' } } as const
+    const m = await bar({ words: { wait, noPdf: 'no pdf' } }, { ...gone, ...failed, made: true })
+    const says = () => m.container.querySelector('.capsule .sr-only')?.textContent
+    const off = () => m.container.querySelectorAll('.seg.display [role=radio][aria-disabled=true]').length
+    expect([says(), off()]).toEqual(['failed', 0])
+    await act(async () => m.set({ made: false }))
+    expect(says()).toBe('no pdf')
+    expect(off()).toBeGreaterThan(0)
     await m.unmount()
   })
 
@@ -453,8 +649,11 @@ describe('in the bar', () => {
     }
     let leave = () => {}
     await act(async () => {
-      const slots = { lead: createElement(Look), wait: () => createElement(Look) }
-      leave = mountChrome(root, { controller, parts: { ...TEST_PARTS, narrow: 'shown', slots } })
+      const slots = { lead: createElement(Look) }
+      leave = mountChrome(root, {
+        controller,
+        parts: { ...TEST_PARTS, narrow: 'shown', slots, words: { wait: () => '' } },
+      })
     })
     expect(drawn.length).toBeGreaterThan(0)
     expect(new Set(drawn.map(String))).toEqual(new Set(['true,false,false']))
@@ -469,25 +668,22 @@ describe('in the bar', () => {
     const under = { stage: 'rest', target: 'zh', work: { prepare: 'compiling' } } as const
     const fake = fakeController({ wait: under })
     const seen: number[] = []
-    const wait = (now: Wait | null) => {
+    const { createRoot } = await import('react-dom/client')
+    const root = createRoot(document.body.appendChild(document.createElement('div')))
+    const { useWait, WaitOf } = await import('../../src/chrome/Wait.tsx')
+    const Look = () => {
+      const now = useWait()
       if (now && 'progress' in now) seen.push(now.progress)
       return null
     }
-    const { createRoot } = await import('react-dom/client')
-    const root = createRoot(document.body.appendChild(document.createElement('div')))
-    const { withParts } = await import('./parts.ts')
-    const { WaitOf, WaitWords } = await import('../../src/chrome/Wait.tsx')
     await act(async () =>
-      root.render(
-        withParts(
-          createElement(WaitOf, { controller: fake.controller } as never, createElement(WaitWords, { draw: wait })),
-        ),
-      ),
+      root.render(createElement(WaitOf, { controller: fake.controller } as never, createElement(Look))),
     )
     await act(async () => vi.advanceTimersByTime(3000))
     expect(seen.at(-1)).toBeGreaterThan(seen[0] as number)
     for (const wait of [null, { stage: 'offline' }] as const) {
       await act(async () => fake.set({ wait }))
+      await act(async () => vi.advanceTimersByTime(1500))
       expect(vi.getTimerCount()).toBe(0)
     }
     await act(async () => fake.set({ wait: under }))

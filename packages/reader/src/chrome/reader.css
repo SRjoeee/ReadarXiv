@@ -259,6 +259,8 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
      quieter line, chosen over a graphic's 3:1 with both seen (§6.6) */
   .progress-line { position: absolute; inset: auto 0 0 0; height: 2px; background: color-mix(in oklab, var(--ink-3) 80%, transparent); transform-origin: 0 50%; scale: var(--p, 0) 1; opacity: 0; pointer-events: none; transition: scale 400ms var(--ease), opacity 240ms ease-out; }
   .progress-line[data-on] { opacity: 1; }
+  /* the wait's (Wait.tsx) is given its number step by step, as the capsule says it: no slower than the steps */
+  .progress-line[data-told] { transition-duration: 100ms, 240ms; }
   @media (prefers-reduced-motion: reduce) { .progress-line { transition: opacity 240ms ease-out; } }
   /* the status capsule (§6.6): fixed over the document area, above the pills, moved with it by the contents. The slot is the
      room the capsule is given, of no height, the capsule standing on its foot: its motion observes the slot for that room
@@ -303,7 +305,9 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   .capsule::after { content: ""; position: absolute; z-index: 1; inset-block: 0; inset-inline-end: 0; width: 16px; pointer-events: none; background: linear-gradient(to right, transparent, var(--float-bg) 80%); opacity: 0; transition: opacity 150ms var(--ease-out); }
   .capsule:dir(rtl)::after { background: linear-gradient(to left, transparent, var(--float-bg) 80%); }
   .capsule[data-resizing]::after { opacity: 1; }
-  .capsule > svg, .capsule .chip, .capsule .close { flex: none; }
+  .capsule .sign, .capsule .chip, .capsule .close { flex: none; }
+  .capsule > .sign { display: inline-flex; }
+  .capsule > .sign[data-state="out"] { position: absolute; inset-inline-start: 12px; }
   .capsule .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; color: inherit; text-decoration: none; border-radius: 999px; background: var(--fill); font-size: 12px; font-weight: 500; transition: scale 150ms; }
   .capsule .chip:active { scale: 0.96; }
   .capsule .close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; color: var(--ink-3); }
@@ -316,7 +320,7 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
   /* the signs by state, a host's rule (parts.tsx `signs`: the website's, §6.6): a card that
      waits in quiet ink; a capsule's failure in the danger's red, its words in ink */
   .card[data-tone="wait"] > svg { color: var(--ink-2); }
-  .capsule[data-tone="alert"] > svg { color: var(--danger); }
+  .capsule[data-tone="alert"] .sign svg { color: var(--danger); }
   .card p { margin: 0; font-size: 13px; font-weight: 500; text-wrap: balance; }
   .card button, .card a { display: inline-flex; align-items: center; height: 30px; padding: 0 16px; border-radius: 8px; background: var(--ink); color: var(--chrome); font-weight: 500; text-decoration: none; transition: scale 150ms ease-out; }
   .card button:active { scale: 0.96; }

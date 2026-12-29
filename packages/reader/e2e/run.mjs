@@ -5457,25 +5457,28 @@ await check(
   },
 )
 await check(
-  'chrome: the wait a host draws, every frame of a paper made for the first time: nothing to read, then the rest with a number that only grows, from the frame its first page is there to its last, the line at the bar’s foot the same; a narrow window on the original from its first frame until the reader chooses, and one that opens a paper made before on the translation as its page is there (PDF-READER §5, §6.6)',
+  'chrome: the wait in a host’s words, every frame of a paper made for the first time: one capsule from the open to the end, nothing to read, then the rest with a number that only grows, from the frame its first page is there to its last and then to 100, the line at the bar’s foot the same; a narrow window on the original from its first frame until the reader chooses, and one that opens a paper made before on the translation as its page is there (PDF-READER §5, §6.6)',
   async () => {
     const seg = indexOf['s5-links'].seg
     const watch = async (o, viewport, made) => {
       if (!made) modes[seg] = { kind: 'not-opened', prepareMs: 1500, runningMs: 3000 }
       try {
         const { page, context, errors } = await newPage({ path: 'chrome.html', viewport })
-        // (a row each frame that differs, read once it is painted, the document area measured in it by then: the wait, the line,
-        // the display chosen, whether a page of the translation is there)
+        // (a row each frame that differs, read once it is painted, the document area measured in it by then: what the capsule
+        // says, the line, the display chosen, whether a page of the translation is there; and every capsule there was)
         await page.evaluate(() => {
           const rows = []
           window.__rows = rows
+          window.__capsules = new Set()
           const painted = new MessageChannel()
           const look = () => requestAnimationFrame(() => painted.port2.postMessage(0))
           painted.port1.onmessage = () => {
             const line = document.querySelector('.progress-line')
             const at = [...document.querySelectorAll('.seg.display [role="radio"]')]
+            const capsule = document.querySelector('.capsule')
+            if (capsule) window.__capsules.add(capsule)
             const row = [
-              document.querySelector('#wait')?.textContent ?? null,
+              capsule && !capsule.hasAttribute('data-out') ? window.__c.waits : null,
               line?.hasAttribute('data-on') ? Math.round(100 * Number(line.style.getPropertyValue('--p'))) : null,
               ['original', 'bilingual', 'translation'][at.findIndex((x) => x.getAttribute('aria-checked') === 'true')],
               !!document.querySelector('.pane[data-side="right"] .axt-over'),
@@ -5492,12 +5495,14 @@ await check(
         })
         await page.waitForTimeout(800)
         const rows = await page.evaluate(() => window.__rows)
+        const capsules = await page.evaluate(() => window.__capsules.size)
         await context.close()
+        assert(capsules === 1, `${capsules} capsules`)
         const said = rows.filter(([w]) => w).map(([w, line, , there]) => ({ w: w.split(' '), line, there }))
         const ns = said.map(({ w }) => Number(w[1]))
         assert(!errors.filter((e) => !/status of 404/.test(e)).length, errors.join('; '))
         assert(
-          ns.every((n, i) => n >= 1 && n <= 99 && (!i || n >= ns[i - 1])),
+          ns.every((n, i) => n >= 1 && (!i || n >= ns[i - 1])),
           `the number: ${ns}`,
         )
         assert(
@@ -5517,6 +5522,7 @@ await check(
     const before = ({ rows }) => rows.filter(([w, , , there]) => w?.startsWith('rest') && !there)
     const late = wide.rows.filter(([w, , , there]) => w?.startsWith('first') && there)
     assert(!before(wide).length && late.length <= 2, `the stage and the page: ${JSON.stringify(wide.rows)}`)
+    assert(wide.last === 100, `ends at ${wide.last}`)
     const phone = await watch({}, { width: 390, height: 844 })
     assert(phone.stages === 'first rest -' && phone.shown === 'original', JSON.stringify(phone.rows))
     const again = await watch({}, { width: 390, height: 844 }, true)

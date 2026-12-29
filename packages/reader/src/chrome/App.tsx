@@ -14,6 +14,7 @@ import { StatusCapsule } from './StatusCapsule.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { type Parts, PartsProvider, useParts } from './parts.tsx'
 import { useReader } from './use-reader.ts'
+import { WaitOf } from './Wait.tsx'
 
 /**
  * The reader's page (the reader's design, §5): the toolbar, the contents, the document area with its two panes (the
@@ -155,7 +156,7 @@ function Page({ controller }: { controller: ReaderController }) {
   useEffect(() => {
     if (state.title) document.title = state.title
   }, [state.title])
-  return (
+  const page = (
     <>
       <Toolbar controller={controller} contents={contents} onContents={() => setContents((open) => !open)} />
       <Outline
@@ -182,6 +183,7 @@ function Page({ controller }: { controller: ReaderController }) {
       <StatusCapsule controller={controller} onChooseLanguage={chooseLanguage} />
     </>
   )
+  return words?.wait ? <WaitOf controller={controller}>{page}</WaitOf> : page
 }
 
 /** the capsule's choose-language action: the language menu itself, the toolbar's, or below 900 px the one the reading
@@ -244,8 +246,8 @@ function Pane({
 
 /** the original held on screen by the host's rules (status.ts heldOf), told to the session as it changes: none at first */
 function useHold(controller: ReaderController) {
-  const { narrow, refusal, slots } = useParts()
-  const want = useReader(controller, (s) => heldOf(s, { narrow, refusal, wait: !!slots.wait }))
+  const parts = useParts()
+  const want = useReader(controller, (s) => heldOf(s, parts))
   const told = useRef(false)
   useEffect(() => {
     if (told.current === want) return

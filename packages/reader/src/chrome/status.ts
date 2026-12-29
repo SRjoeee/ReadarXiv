@@ -14,7 +14,7 @@ import {
 } from './model.ts'
 import { type CapsuleWords, plain, withCount, withPart } from './capsule-words.ts'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
-import type { Languages, Parts, StateWords } from './parts.tsx'
+import type { Languages, Parts, StateWords, Wait } from './parts.tsx'
 
 export type Capsule =
   /** the paper cannot be had as a bilingual PDF: said, with its HTML version (`href`) offered where there is one; not
@@ -50,7 +50,7 @@ export type Capsule =
   | { kind: 'exportFailed'; words: CapsuleWords }
 /** what the reader waits for while a run is under way, as a host's words say it: its turn at our server, the translation (the
  *  paper's first making included: what the reader waits for is its translation, never the making), our server heard again */
-type Stage = 'queued' | 'translating' | 'reconnecting'
+type Stage = 'queued' | 'translating' | 'reconnecting' | 'first' | 'rest'
 /** why the bilingual version is not to be had now, the causes told apart (PDF-READER §8): the visitor's new papers spent
  *  (`quota`), our server at capacity (`busy`), the visitor's rate of asks (`rate`), the network itself (`network`), our server
  *  out of reach or at fault (`server`) */
@@ -131,6 +131,10 @@ export const translationThere = (state: ReaderState): boolean =>
  *  reader/Toolbar.tsx), whose bar is then its page's for a paper arXiv does not have (parts.tsx `bar`) */
 export const nothingShown = (state: ReaderState): boolean =>
   state.failures.pdf !== null && !translationThere(state) && (!state.available || state.unavailable !== null)
+/** the translated displays are to be had: the bilingual version, or, for a host that words the wait, the quick translation of a paper
+ *  whose making failed in this visit, or of one it was read on */
+export const readable = (state: ReaderState, words?: StateWords): boolean =>
+  state.available || (!!words?.wait && (state.made || !!state.glance))
 /** the paper's first making: its layer being made (no layer to show yet, the first time anyone opens it), or made this visit and
  *  the count of its translation not known yet (the layer's units not read): one wait, the translation's, from the open until the
  *  count shows (PDF-READER §6.6, "One word for the wait") */
@@ -188,9 +192,22 @@ export function capsuleOf(
     if (state.refusals > Math.max(seen.refusalsSeen, state.mended))
       return { kind: 'saveFailed', words: plain(words.saveFailed ?? O.saveFailed) }
   }
+  // what the reader waits for, in the words of a host that gives them; what goes no further with its own sign
+  const { wait } = rules
+  if (wait && words.wait && (wait.stage !== 'failed' || (!state.available && readable(state, words)))) {
+    const text = words.wait(wait)
+    if ('progress' in wait) return { kind: 'progress', stage: wait.stage, words: withCount(text, wait.progress) }
+    return wait.stage === 'offline'
+      ? { kind: 'notNow', words: plain(text), self: true }
+      : { kind: 'unavailable', words: plain(text) }
+  }
   // no paper: its card says that much, and nothing about a paper is true of it. A failure's card is the pane's whole answer, but
   // the original's own card standing apart: the translation's state is told beside it (PDF-READER §6.6)
-  if (state.noPaper || (state.phase === 'failed' && !originalApart(state, words)) || state.phase === 'loading')
+  if (
+    state.noPaper ||
+    (state.phase === 'failed' && !originalApart(state, words)) ||
+    (state.phase === 'loading' && !words.wait)
+  )
     return null
   // before anything else: it says why the translated displays are greyed (S-R-17)
   if (!state.available) {
@@ -216,7 +233,7 @@ export function capsuleOf(
   // retry), and the count again once it is (PDF-READER §8.1); the visitor's rate likewise; our server at capacity is the queue, a
   // run's stage where the host words it (stageOf)
   const paused = running(state) && goesOnNow(state) && causeOf(state) !== 'busy'
-  if (state.network || paused)
+  if (!words.wait && (state.network || paused))
     return {
       kind: 'notNow',
       words: plain(causeOf(state) === 'rate' ? (words.rate ?? R.status.limited) : (words.network ?? R.status.notNow)),
@@ -349,14 +366,14 @@ const notNowBare = (state: ReaderState): boolean =>
  * by itself (the queue, the rate, the network: the display the reader chose stands, as in the first-time wait). In a narrow
  * window where `narrow` is `shown`, until the reader chooses a display, while the paper is made (prepared, or translated after a
  * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor); for a host that
- * draws the wait (`wait`: parts.tsx Slots), a paper made in this visit until they choose, however far it has come, and none once a
+ * words the wait (`wait`: parts.tsx StateWords), a paper made in this visit until they choose, however far it has come, and none once a
  * page of the translation has been before them there. Neither rule given (the extension's): never
  */
-export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal'> & { wait?: boolean }): boolean {
+export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal' | 'words'>): boolean {
   if (state.noPaper) return false
   if (rules.refusal === 'original' && refusedNow(state)) return true
-  if (rules.narrow !== 'shown' || !state.narrow || state.chose || (rules.wait && state.landed)) return false
-  if (rules.wait && state.made) return true
+  if (rules.narrow !== 'shown' || !state.narrow || state.chose || (rules.words?.wait && state.landed)) return false
+  if (rules.words?.wait && state.made) return true
   if (state.layer.laid > 0) return false
   return (
     state.preparing !== null ||
@@ -367,11 +384,11 @@ export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusa
 }
 
 /** the display the switch shows chosen, by the host's rule for a narrow window (parts.tsx `narrow`): side by side shown there as the
- *  translation it is, where the rule is `shown`; and for a host that draws the wait (`wait`), the original, which is what is on
+ *  translation it is, where the rule is `shown`; and for a host that words the wait (`wait`), the original, which is what is on
  *  screen, until a page of the translation is before them or they choose */
-export function displayShown(state: ReaderState, rules: Pick<Parts, 'narrow'> & { wait?: boolean }): Display {
+export function displayShown(state: ReaderState, rules: Pick<Parts, 'narrow' | 'words'>): Display {
   if (rules.narrow !== 'shown' || !state.narrow) return state.display
-  if (rules.wait && !state.chose && !state.landed && state.phase !== 'failed') return 'original'
+  if (rules.words?.wait && !state.chose && !state.landed && state.phase !== 'failed') return 'original'
   return state.display === 'bilingual' ? 'translation' : state.display
 }
 
@@ -437,6 +454,8 @@ interface Rules {
   now?: number
   /** the origins the host's links may lead to besides arXiv's and the page's own (parts.tsx `linkOrigins`) */
   origins?: Parts['linkOrigins']
+  /** what the reader waits for now, with its number (Wait.tsx) */
+  wait?: Wait | null
 }
 /** a retry withheld for now: the host's rule offers it at its time (`when-due`), and that time is still to come */
 const withheld = (state: ReaderState, rules: Rules) =>
