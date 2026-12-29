@@ -15,7 +15,7 @@ import {
 } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf, legible, type Shape } from './glyphs.ts'
-import { type Cell, cellsIn, heightsOf, round } from './table.ts'
+import { type Cell, cellsIn, cut, heightsOf, round } from './table.ts'
 
 /** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
  *  blank's none). A script, set smaller than its line, is of mathematics too */
@@ -86,15 +86,6 @@ const median = (v: number[], d: number) =>
   v.length ? (v.sort((a, b) => a - b)[Math.floor(v.length / 2)] as number) : d
 const join = (rs: Run[]) => rs.map((r) => r.s).join('')
 const textOf = (b: L[]) => b.map((l) => join(l.runs)).join(' ')
-
-/** things in groups: a thing begins one, or goes on with the group before it */
-const cut = <T>(all: T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
-  all.reduce<T[][]>((groups, x, i) => {
-    const b = groups[groups.length - 1]
-    if (b && goesOn(b, x, i)) b.push(x)
-    else groups.push([x])
-    return groups
-  }, [])
 
 /** a line of these runs: its size and baseline those most of its text is set at, its words, numbers and signs apart, a blank
  *  where the page sets one or two stand a tenth of their size apart (TeX sets no glyph for one). A script has no say in the
@@ -178,7 +169,23 @@ function linesOf(glyphs: Glyph[], bars: Box[], walls: Box[]): L[] {
     const at = `${(rs[0] as Run).x0.toFixed(1)} ${(rs[0] as Run).base.toFixed(1)} ${rs.map((r) => r.s).join(' ')}`
     return !seen.has(at) && seen.add(at)
   })
-  return cellsIn(once, bars, walls, lineOf)
+  // (a line of prose is drawn out to both its edges, those of the whole line over it or under it, and a blank in it may be as wide as a
+  // column's, past a stop first: one line, and as whole for the next)
+  const [left, end] = [(rs: Run[]) => (rs[0] as Run).x0, (rs: Run[]) => (rs.at(-1) as Run).x1]
+  const rows = cut(once, (row, rs) => {
+    const [first, last, { base, size }] = [row[0]?.[0] as Run, row.at(-1) as Run[], rs[0] as Run]
+    return Math.abs(first.base - base) < 0.05 * size && left(rs) > end(last) && left(rs) - end(last) < 3 * size
+  })
+  const whole = rows.map((row) => row.length < 2)
+  for (const i of [...rows.keys(), ...[...rows.keys()].reverse()]) {
+    const [runs, { size }] = [rows[i]?.flat() as Run[], rows[i]?.[0]?.[0] as Run]
+    whole[i] ||= [i - 1, i + 1].some((k) => {
+      const at = (edge: typeof left) => Math.abs(edge(rows[k]?.flat() as Run[]) - edge(runs)) < 0.1 * size
+      return whole[k] && at(left) && at(end) && end(runs) - left(runs) >= 20 * size
+    })
+  }
+  const drawn = rows.flatMap((row, i) => (whole[i] ? [row.flat()] : row))
+  return cellsIn(drawn, bars, walls, lineOf)
 }
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
@@ -617,6 +624,7 @@ function passagesOf(
       kept(b[0] as L, text, c) ||
       // (a listing, set in a typewriter face: the final page's stays the original's)
       count(all.filter((r) => r.fam === 'mono')) > 0.5 * count(all) ||
+      b.some((l) => l.cell?.drawnOut) ||
       letters(text) < fewest(b, heading, c) ||
       FROM_RIGHT.test(text) ||
       count(all.filter((r) => r.math)) > 0.45 * text.length
@@ -950,7 +958,6 @@ export function blocksOfPage(
         i = last
       }
     }
-    const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
     // (among words of another colour one that white does not show, at anything the page draws that is not as pale)
     const grounded = (r: Run) =>
       inked(r) &&
@@ -962,9 +969,8 @@ export function blocksOfPage(
       letters(words) < (label?.is.name ? 3 : fewest(b, heading, c)) ||
       ((cell || (!heading && !label?.is.name && letters(words) < 12)) && !saysWord(words)) ||
       own.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
-      // (letters among others on a ground of their own, a number's disc, a word marked: the translation has no place on it; and a
-      // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
-      (white.length > 0 && (white.length < all.filter(inked).length || els.length > 0)) ||
+      // (a white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
+      (base.fill === '#ffffff' && els.length > 0) ||
       all.some(grounded)
     )
       return undefined

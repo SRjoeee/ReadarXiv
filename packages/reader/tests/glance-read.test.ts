@@ -322,6 +322,19 @@ describe('a paragraph', () => {
     expect(await parts([A, 72, 300, 600], [B, 72, 270, 588], [A, 72, 300, 576])).toEqual([[A, B, A]])
   })
 
+  it('keeps a line whole that is drawn out to both its edges, a blank in it as wide as a column’s: by the whole line under it, and by one so joined', async () => {
+    const drawn = (top: number): Item[] => [
+      ['acid as said.', 72, top, 10],
+      ['Then it goes on at length, a word at a time', 157, top, 10],
+    ]
+    const whole: Item = [PROSE.slice(0, 60), 72, 576, 10]
+    const { blocks } = await read([...drawn(600), ...drawn(588), whole], 2)
+    expect(blocks.map((b) => b.lines.length)).toEqual([3])
+    // (no whole line has its two edges: cut at its blank)
+    const apart = await read([...drawn(600), ...drawn(588), [PROSE.slice(0, 50), 72, 576, 10]], 2)
+    expect(apart.blocks.length).toBeGreaterThan(1)
+  })
+
   it('is each item of a list, and each entry of a bibliography, whose lines hang from its first', async () => {
     const item = (base: number, end: number): Line[] => [
       [`• ${A}`, 82, 300, base],
@@ -1234,9 +1247,14 @@ describe('a block on a colour', () => {
   })
 
   it('stays the original’s where white letters stand among others: a number’s disc, dark under its digit alone', async () => {
-    const disc = (fill: string) => [coloured('2', 62, 600, fill), ...para(PROSE, 600)]
-    expect((await read(disc('#000000'))).blocks).toHaveLength(1)
-    expect((await read(disc('#ffffff'))).blocks).toEqual([])
+    const disc = (fill: string) =>
+      blocksOfPage(
+        page([coloured('2', 62, 600, fill), ...para(PROSE, 600)], 2, [[60, 597, 69, 609]], '#101010'),
+        OPS,
+        ALL,
+      ).blocks
+    expect(disc('#101010')).toHaveLength(1)
+    expect(disc('#ffffff')).toEqual([])
   })
 
   it('stays the original’s where it is white and holds a formula, as on the final page: cut from the page, a white one shows on no ground; a white text with none is translated, and one of any other colour with one', async () => {
@@ -1614,6 +1632,28 @@ describe('a table between its rules', () => {
       ['para', 1],
       ['para', 2],
     ])
+  })
+
+  it('leaves the original’s a line of a cell drawn out to both its edges, a word a cell, and with it the cell it is of; not the heads of columns as far apart, a number among them, nor where no other line has its edges', async () => {
+    const drawn: Item[] = [
+      ['Over-optimism', 80, 540, 10],
+      ['about', 165, 540, 10],
+      ['usefulness', 210, 540, 10],
+      ['Developers forecast', 300, 540, 10],
+      ['familiarity with reposito-', 80, 526, 10, 'CMR10', 180],
+      ['Developers slowed', 300, 526, 10],
+    ]
+    const said = async (items: Item[]) =>
+      (await read([...above, ...items], 2, [rule(552), rule(520)])).blocks
+        .slice(1)
+        .flatMap((b) => ('unit' in b && b.unit ? [b.lines.map(lineText).join('/')] : []))
+    expect(await said(drawn)).toEqual(['Developers forecast', 'Developers slowed'])
+    const numbered = drawn.map(
+      (i): Item => (i[0] === 'about' ? ['2024.', ...(i.slice(1) as [number, number, number])] : i),
+    )
+    expect(await said(numbered)).toContain('Over-optimism')
+    const alone = drawn.map((i): Item => (i[1] === 80 && i[2] === 526 ? [i[0], 80, 526, 10, 'CMR10', 150] : i))
+    expect(await said(alone)).toContain('Over-optimism')
   })
 
   it('is not a paragraph between two rules, nor two columns of text between the rules at a page’s head and foot', async () => {

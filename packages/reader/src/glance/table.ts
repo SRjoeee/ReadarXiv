@@ -4,8 +4,9 @@ import type { Box } from './glyphs.ts'
 import type { L, Run } from './read.ts'
 
 type Place = { x0: number; x1: number }
-/** a cell: how far along its row it may be set, and what the lines of its column share: a left edge, a middle or a right one */
-export type Cell = Place & { align: 'l' | 'c' | 'r' }
+/** a cell: how far along its row it may be set, and what the lines of its column share: a left edge, a middle or a right one;
+ *  `drawnOut`: it is of a line drawn out to both its edges, a word or a few of it, and stays the original's */
+export type Cell = Place & { align: 'l' | 'c' | 'r'; drawnOut?: true }
 
 /** the one box round these */
 export const round = (all: readonly Box[]) =>
@@ -13,6 +14,14 @@ export const round = (all: readonly Box[]) =>
     (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
     [Infinity, Infinity, -Infinity, -Infinity],
   )
+/** things in groups: a thing begins one, or goes on with the group before it */
+export const cut = <T>(all: readonly T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
+  all.reduce<T[][]>((groups, x, i) => {
+    const b = groups[groups.length - 1]
+    if (b && goesOn(b, x, i)) b.push(x)
+    else groups.push([x])
+    return groups
+  }, [])
 /** where the first of these is that `is`, all after it being so too */
 function firstOf<T>(all: readonly T[], is: (x: T) => boolean): number {
   let [from, to] = [0, all.length]
@@ -41,6 +50,10 @@ const middle = ({ x0, x1 }: Place) => (x0 + x1) / 2
 /** whether two stand one over the other, across the page */
 const over = (a: Place, b: Place) => a.x0 < b.x1 && a.x1 > b.x0
 const textOf = (l: L) => l.runs.map((r) => r.s).join('')
+/** the blanks between a line's words */
+const blanks = ({ runs }: L) =>
+  runs.flatMap((r, i) => (r.s === ' ' ? [(runs[i + 1]?.x0 ?? r.x1) - (runs[i - 1]?.x1 ?? r.x0)] : []))
+const like = (a: number, b: number, at?: L) => Math.abs(a - b) < 0.03 * (at?.size ?? 0)
 const isNumber = (l: L) => /^\P{L}*\d\P{L}*$/u.test(textOf(l))
 
 /** the blank between the runs of one text, at most, in their size: a word's space stretched to a line's end stays under it, and a
@@ -95,12 +108,12 @@ export function cellsIn(all: Run[][], bars: Box[], upright: Box[], lineOf: (rs: 
     )
   })
   const full = [...widths].sort((p, q) => q[1] - p[1])[0]?.[0] ?? 0
-  const cut = new Map<number, L[]>()
+  const parted = new Map<number, L[]>()
   for (const rules of ruled) {
     const [left, , right] = rules[0] as Box
     const held = rules.map((): number[] => [])
     boxes.forEach(([x0, y0, x1, y1], i) => {
-      if (!cut.has(i) && x0 + x1 > 2 * left && x0 + x1 < 2 * right)
+      if (!parted.has(i) && x0 + x1 > 2 * left && x0 + x1 < 2 * right)
         held[firstOf(rules, (r) => r[1] + r[3] < y0 + y1)]?.push(i)
     })
     // (what is between one rule and the next, where it is a table's: with the one before it, or the first of another)
@@ -120,12 +133,12 @@ export function cellsIn(all: Run[][], bars: Box[], upright: Box[], lineOf: (rs: 
         tables.push([])
         continue
       }
-      for (const [j, i] of of.entries()) cut.set(i, lines[j] as L[])
+      for (const [j, i] of of.entries()) parted.set(i, lines[j] as L[])
       tables.at(-1)?.push(texts)
     }
     for (const rows of tables) celled({ x0: left, x1: right }, rows, barsAt, wallsAt)
   }
-  return all.flatMap((rs, i) => cut.get(i) ?? [lineOf(rs)])
+  return all.flatMap((rs, i) => parted.get(i) ?? [lineOf(rs)])
 }
 
 type At<T> = (low: number, high: number) => T[]
@@ -216,5 +229,19 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
       return align === 'l' ? { x0: cell.x0, x1: to } : { x0: from, x1: cell.x1 }
     })
     for (const [i, { cell }] of placed.entries()) Object.assign(cell, rooms[i])
+    // (TeX draws a line out by all its blanks alike: texts a like blank apart, two such blanks or more, from an edge others of the
+    // table have to another, none of them a number, are the words of one)
+    const gaps = texts.map((l, i) => (texts[i - 1]?.base === l.base ? l.x0 - (texts[i - 1] as L).x1 : 0))
+    for (const at of cut([...texts.keys()], ([i], k) =>
+      like(gaps[i as number] as number, gaps[k] as number, texts[k]),
+    )) {
+      const [from, blank] = [at[0] as number, gaps[at[0] as number] as number]
+      const of = texts.slice(Math.max(0, from - 1), from + at.length)
+      const [first, last, apart] = [of[0] as L, of.at(-1) as L, of.flatMap(blanks)]
+      const others = (x: number, i: number) => all.filter((l) => Math.abs((edges(l)[i] as number) - x) < 0.2).length > 1
+      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, first))) continue
+      if (!of.some(isNumber) && others(first.x0, 0) && others(last.x1, 2))
+        for (const l of of) (l.cell as Cell).drawnOut = true
+    }
   }
 }

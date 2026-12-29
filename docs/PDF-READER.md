@@ -1454,7 +1454,7 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
   and the translation by 71. On a 4G link it comes in the first frames of the glance's 240 ms fade: 20 ms after its start at the median
   of 26 glances, 32 at the most. Of the 40 heaviest pages of 1,541, 27 ms at the median and within 100 ms on 33; two, their
   own drawing seconds long, had it after 2.1 and 5.2 s. Where it cannot be painted the covers stay white.
-- **But a text white does not show waits for it** (`read.ts` `legible`): white letters on a dark legend, over a cover still white, were
+- **But a text white does not show waits for it** (`glyphs.ts` `legible`): white letters on a dark legend, over a cover still white, were
   a white patch, and stayed one where the page could not be painted. Such a block keeps its original, uncovered, until its ground is
   there, and comes on it in the glance's own fade; without a ground it stays arXiv's. The reader is told of a translation as a line of one
   hangs on the page, at once or on its ground: on a page all of light text whose ground failed, an empty layer was told as one, and a paper
@@ -1473,8 +1473,8 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
   formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
 
-A translation takes its original's colour, the one most of its words have. A block that mixes white letters with others stays
-arXiv's: the white ones stand on a dark mark of their own, a number's disc. So does a white block that holds a formula, a citation or an
+A translation takes its original's colour, the one most of its words have. A block stays arXiv's where a
+word of another colour, one white does not show, stands on what the page draws there and is not as pale: a number's disc. So does a white block that holds a formula, a citation or an
 icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
 or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an
@@ -1578,6 +1578,12 @@ where a paragraph's bound is 1.4: a row was one line, asked as one sentence, its
 heading, no reference and no name, and has no least length: what is asked is told by R1 (§18.72), the final page's own test of
 whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
 that stand closer than 0.6 with no line between them are one text still; a table without rules, or with one, is read as before.
+
+**A line drawn out to both its edges is told by them** (2026-12-29). TeX draws a line out by all its blanks alike, and one of few words has
+blanks as wide as a column's. In a paragraph such a line, cut at its blanks, is one again where a whole line over it or under it has its
+two edges. In a table it is not joined: of the rows of like blanks between two edges the table has, 28 were a line of a cell and more
+than 40 were columns (2,315 pages). Its cell stays the original's, where each of its words was asked by itself; a row with a
+number in it is columns. Known: seven rows of true columns on those pages stay the original's by it.
 
 Its rows and its columns are worked out once a table, and each cell takes its place from them (`celled`). Each cell had guessed its
 own edges: two rows' names were asked as one and drawn on the first row, the second's numbers left with no name; a longer
