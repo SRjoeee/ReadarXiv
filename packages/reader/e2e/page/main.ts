@@ -282,10 +282,16 @@ const h = {
   /** the panes over the original at `url` (a path of our server's, else arXiv's absolute URL). `borrow`: the right's pages as
    *  the panes give them (the left's drawing while a page waits, the skeleton with no original), else every page its own page
    *  view; `keepPixels`, `scrollEnd` the panes'; `late`: every page after the first is read only once the check lets it
-   *  (`letPage`), as over a slow link */
+   *  (`letPage`), as over a slow link; `display`: what is shown from the first moment */
   async open(
     url: string,
-    o: { borrow?: boolean; keepPixels?: number; scrollEnd?: 'timer' | 'native'; late?: boolean } = {},
+    o: {
+      borrow?: boolean
+      keepPixels?: number
+      scrollEnd?: 'timer' | 'native'
+      late?: boolean
+      display?: 'bilingual' | 'original' | 'translation'
+    } = {},
   ) {
     h.t0 = performance.now()
     const kit = await loadKit()
@@ -314,6 +320,7 @@ const h = {
       ...(o.scrollEnd ? { scrollEnd: o.scrollEnd } : {}),
     })
     h.panes = panes
+    if (o.display) panes.setNarrow(innerWidth < 600, { display: o.display })
     panes.on('drawn', (e) =>
       h.marks.push({
         what: 'drawn',

@@ -1940,12 +1940,7 @@ await check(
       ['phone', { viewport: { width: 390, height: 844 }, touch: true, dpr: 3 }],
     ]) {
       const { page, context, errors } = await newPage(o)
-      await page.evaluate(async (u) => {
-        const opened = window.__h.open(u, { borrow: true, late: true })
-        while (!window.__h.panes) await new Promise((f) => setTimeout(f, 1))
-        window.__h.panes.setNarrow(innerWidth < 600, { display: 'translation' })
-        await opened
-      }, BOXES.path)
+      await page.evaluate((u) => window.__h.open(u, { borrow: true, late: true, display: 'translation' }), BOXES.path)
       await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
       const width = await page.evaluate(() => window.__h.panes.containerOf('right').clientWidth)
       assert(width === (o.viewport?.width ?? 1400), `${name}: the pane is ${width} px wide`)
@@ -1973,17 +1968,14 @@ await check(
 )
 
 /** the panes over BOXES in `display`, its pages after the first read as the check lets them; `read`: every one read */
-const openBoxes = async (display, { read = false } = {}) => {
+const openBoxes = async (display, { read = false, byScript = false } = {}) => {
   const p = await newPage()
-  await p.page.evaluate(
-    async ({ u, display }) => {
-      const opened = window.__h.open(u, { borrow: true, late: true })
-      while (!window.__h.panes) await new Promise((f) => setTimeout(f, 1))
-      window.__h.panes.setNarrow(false, { display })
-      await opened
-    },
-    { u: BOXES.path, display },
-  )
+  // (the panes brought level by script, as where the browser has no ScrollTimeline)
+  if (byScript) await p.page.evaluate(() => delete window.ScrollTimeline)
+  await p.page.evaluate(({ u, display }) => window.__h.open(u, { borrow: true, late: true, display }), {
+    u: BOXES.path,
+    display,
+  })
   await waitFor(p.page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.page === 1))
   if (read) {
     await p.page.evaluate(() => window.__h.letPage())
@@ -2177,56 +2169,68 @@ await check(
 )
 
 await check(
-  'boxes: a page that comes while one side glides to where the other is leaves both at one place; with the sides scrolled apart each stays at its own (a document of our own)',
+  'boxes: a page that comes while one side glides to where the other is, on the compositor or by script, leaves both at one place; with the sides scrolled apart each stays at its own (a document of our own)',
   async () => {
-    const { page, context, errors } = await openBoxes('bilingual')
-    const places = () =>
-      page.evaluate(() => {
-        const { panes } = window.__h
-        return ['left', 'right'].map((side) => {
-          const n = panes.reading(side).page
-          const top = panes.pageElement(side, n).getBoundingClientRect().top
-          return [n, Math.round(top - panes.containerOf(side).getBoundingClientRect().top)]
+    const out = []
+    for (const byScript of [false, true]) {
+      const { page, context, errors } = await openBoxes('bilingual', { byScript })
+      const places = () =>
+        page.evaluate(() => {
+          const { panes } = window.__h
+          return ['left', 'right'].map((side) => {
+            const n = panes.reading(side).page
+            const top = panes.pageElement(side, n).getBoundingClientRect().top
+            return [n, Math.round(top - panes.containerOf(side).getBoundingClientRect().top)]
+          })
         })
+      const same = (a, b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= 1
+      await page.evaluate(() => {
+        const { panes } = window.__h
+        panes.setSync(false)
+        panes.goToPage('left', 4)
+        panes.goToPage('right', 11)
       })
-    const same = (a, b) => a[0] === b[0] && Math.abs(a[1] - b[1]) <= 1
-    await page.evaluate(() => {
-      const { panes } = window.__h
-      panes.setSync(false)
-      panes.goToPage('left', 4)
-      panes.goToPage('right', 11)
-    })
-    await page.waitForTimeout(300)
-    const apart = await places()
-    await page.evaluate(() => window.__h.letPage(3))
-    await page.waitForTimeout(300)
-    const still = await places()
-    assert(
-      apart[0][0] !== apart[1][0] && apart.every((x, i) => same(x, still[i])),
-      `apart: ${JSON.stringify(still)} for ${JSON.stringify(apart)}`,
-    )
-    // (together again: the left comes to the right's place once the wheel rests, and page 2 comes on its way)
-    await page.evaluate(() => window.__h.panes.setSync(true))
-    await page.mouse.move(1100, 500)
-    await page.mouse.wheel(0, 40)
-    await page.evaluate(async () => {
-      const h = window.__h
-      while (h.panes.follower.motion() !== 'glide') await new Promise((f) => requestAnimationFrame(f))
-      h.letPage(2)
-    })
-    await waitFor(page, () => !!window.__h.panes.leftViewer.getPageView(1).pdfPage)
-    const on = await page.evaluate(() => window.__h.panes.follower.motion())
-    await page.waitForTimeout(900)
-    const met = await places()
-    assert(same(met[0], met[1]) && met[1][0] === apart[1][0], `met: ${JSON.stringify(met)}`)
-    await page.evaluate(() => window.__h.letPage())
-    await boxesRead(page)
-    await page.waitForTimeout(900)
-    const read = await places()
-    assert(same(read[0], read[1]) && same(read[1], met[1]), `every page read: ${JSON.stringify(read)}`)
-    await context.close()
-    assert(!errors.length, errors.join('; '))
-    return { apart, on, met }
+      await page.waitForTimeout(300)
+      const apart = await places()
+      await page.evaluate(() => window.__h.letPage(3))
+      await page.waitForTimeout(300)
+      const still = await places()
+      assert(
+        apart[0][0] !== apart[1][0] && apart.every((x, i) => same(x, still[i])),
+        `apart: ${JSON.stringify(still)} for ${JSON.stringify(apart)}`,
+      )
+      // (together again: the left comes to the right's place once the wheel rests, and page 2 comes on its way)
+      await page.evaluate(() => window.__h.panes.setSync(true))
+      await page.mouse.move(1100, 500)
+      await page.mouse.wheel(0, 40)
+      // (on the compositor a glide; by script a spring, where the browser has no ScrollTimeline: Firefox)
+      const on = await page.evaluate(async () => {
+        const h = window.__h
+        const end = performance.now() + 5000
+        const now = () => h.panes.follower.motion()
+        while (now() !== 'glide' && now() !== 'spring') {
+          if (performance.now() > end) return `none in 5 s, the motion ${now()}`
+          await new Promise((f) => requestAnimationFrame(f))
+        }
+        const seen = now()
+        h.letPage(2)
+        return seen
+      })
+      assert(on === 'glide' || on === 'spring', `waited for the left to glide to the right's place: ${on}`)
+      await waitFor(page, () => !!window.__h.panes.leftViewer.getPageView(1).pdfPage)
+      await page.waitForTimeout(900)
+      const met = await places()
+      assert(same(met[0], met[1]) && met[1][0] === apart[1][0], `met: ${JSON.stringify(met)}`)
+      await page.evaluate(() => window.__h.letPage())
+      await boxesRead(page)
+      await page.waitForTimeout(900)
+      const read = await places()
+      assert(same(read[0], read[1]) && same(read[1], met[1]), `every page read: ${JSON.stringify(read)}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+      out.push({ on, apart, met })
+    }
+    return out
   },
 )
 await check(

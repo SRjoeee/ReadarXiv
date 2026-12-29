@@ -2659,7 +2659,8 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   the page read kept as far below its top as it was. *Scrolled together the panes have one place*, that of the pane the reader moves,
   and the other is put level with it; scrolled apart each keeps its own (`placesNow`, a zoom's as well). For a few hours each kept
   its own here even together: a page that came while one side glided to where the other was held it where it had got to, 60 pages off
-  in a document of 602.
+  in a document of 602. What moves ends where it stands first, by one call (`bake`), on the compositor or by script: where the browser
+  has no ScrollTimeline (Firefox) the script's way went on to the level reckoned before the page came, 194 px off it.
   *The box comes first, then what is done with it* (`known`): no picture of a page is put in the right's slot, and no place inside
   a page is gone to, recorded or lit, before that page's own box is known; where it is not, the page is read for it. A jump that
   waits so is called off by the reader's next input on a pane, their next jump or another paper (`ready`); one to a page's top waits for
