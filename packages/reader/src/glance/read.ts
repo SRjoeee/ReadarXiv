@@ -367,15 +367,7 @@ const lost = (l: L, m: L) =>
     return up > -0.45 && up < 0.95 && l.runs.some(at)
   })
 
-type Ctx = {
-  body: number
-  page: number
-  top: number
-  foot: number
-  title: number
-  frontTop: number
-  frontBottom: number
-}
+type Ctx = Record<'body' | 'page' | 'top' | 'foot' | 'title' | 'frontTop' | 'frontBottom', number>
 /** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
  *  the three a class sets as a label or a paragraph's lead and never as a heading of its own (Figure, Table, Proof) */
 const NAMES = new Map(
@@ -460,7 +452,6 @@ function kept(at: L, t: string, c: Ctx): boolean {
   const s = t.trim()
   return (
     c.page === 1 &&
-    c.frontTop > 0 &&
     at.base < c.frontTop &&
     at.base > c.frontBottom &&
     at.size < 0.98 * c.title &&
@@ -755,9 +746,9 @@ function listed(blocks: Block[]): boolean[] {
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
- *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading, no line alone at the
- *  page's head or foot), a label that holds no word, a display, a block with a formula in no box of its own and the first page's front matter stay the original's. A heading
- *  that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
+ *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading, no line alone at
+ *  the page's head or foot), a label that holds no word, a display, a block with a formula in no box of its own and the first
+ *  page's front matter stay the original's. A heading that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
  *  the adjective, "not concrete", on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so
  *  does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of
  *  the page's list it is painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
