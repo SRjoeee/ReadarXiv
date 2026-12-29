@@ -55,7 +55,8 @@ export async function readPages(
   }
 }
 /** every page view of the viewer's document handed its page through `take` from now on, PDF.js's own reading of a page it is to
- *  draw with it; each view's own way to take it (PDF.js's setPdfPage), by page less one */
+ *  draw with it (a read that ends once another document is laid: the view's own, as before); each view's own way to take it
+ *  (PDF.js's setPdfPage), by page less one */
 export function takePages(
   viewer: PDFViewer,
   take: (n: number, page: PDFPageProxy) => void,
@@ -63,7 +64,7 @@ export function takePages(
   return Array.from({ length: viewer.pagesCount }, (_, i) => {
     const view = viewer.getPageView(i) as { setPdfPage(page: PDFPageProxy): void }
     const set = view.setPdfPage.bind(view)
-    view.setPdfPage = (page) => take(i + 1, page)
+    view.setPdfPage = (page) => (viewer.getPageView(i) === view ? take(i + 1, page) : set(page))
     return set
   })
 }

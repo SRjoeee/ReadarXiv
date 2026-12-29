@@ -1,8 +1,9 @@
 // The pages of the original read ahead of their drawing (panes/left.ts readPages): PDF.js's own bounds, and a page that cannot be
-// read holds no other back.
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+// read holds no other back. And PDF.js's own reading of a page handed to the panes (takePages).
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { describe, expect, it } from 'vitest'
-import { readPages } from '../src/panes/left.ts'
+import { readPages, takePages } from '../src/panes/left.ts'
 
 /** a document of `numPages` pages, each its number, and the pages asked of it */
 function docOf(numPages: number, bad: readonly number[] = []) {
@@ -67,5 +68,40 @@ describe('readPages', () => {
       () => expect.unreachable(),
     )
     expect(long.asked).toEqual([])
+  })
+})
+
+describe('takePages', () => {
+  /** a viewer of views that keep the page set on them, and the views of the document it shows now */
+  const viewOf = () => ({
+    pdfPage: undefined as unknown,
+    setPdfPage(page: unknown) {
+      this.pdfPage = page
+    },
+  })
+  const page = (name: string) => name as unknown as PDFPageProxy
+
+  it("hands on a page PDF.js reads, and gives each view's own way to take it", () => {
+    const views = [viewOf(), viewOf()]
+    const viewer = { pagesCount: 2, getPageView: (i: number) => views[i] } as unknown as PDFViewer
+    const taken: unknown[] = []
+    const sets = takePages(viewer, (n, p) => taken.push([n, p]))
+    views[1]?.setPdfPage(page('two'))
+    expect(taken).toEqual([[2, 'two']])
+    expect(views[1]?.pdfPage).toBeUndefined()
+    sets[1]?.(page('two'))
+    expect(views.map((v) => v.pdfPage)).toEqual([undefined, 'two'])
+  })
+
+  it('keeps a page read late of a document let go to its own view', () => {
+    let views = [viewOf()]
+    const viewer = { pagesCount: 1, getPageView: (i: number) => views[i] } as unknown as PDFViewer
+    const taken: unknown[] = []
+    takePages(viewer, (n, p) => taken.push([n, p]))
+    const old = views[0]
+    views = [viewOf()]
+    old?.setPdfPage(page('of the old document'))
+    expect(taken).toEqual([])
+    expect(old?.pdfPage).toBe('of the old document')
   })
 })
