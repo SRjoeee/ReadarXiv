@@ -4971,8 +4971,9 @@ const callsOf = (m: Meaning | undefined) => (typeof m === 'object' ? m.calls : [
 class Meanings extends Map<string, Meaning | undefined> {
   /** how many write \\begin or \\end themselves */
   writers = 0
-  /** the names answered (mayStand), and by name the answered ones whose bodies call it */
-  private stand = new Map<string, boolean>()
+  /** the names answered (mayStand; undefined where no longer known, the name left in: V8 looks a name up through every place it
+   *  was taken out of), and by name those answered through its answer */
+  private stand = new Map<string, boolean | undefined>()
   private callers = new Map<string, Set<string>>()
   /** a meaning put in force or taken back: the answers read through it, the name's and in turn its callers', are no longer known */
   override set(name: string, to: Meaning | undefined) {
@@ -4981,10 +4982,9 @@ class Meanings extends Map<string, Meaning | undefined> {
     // (a meaning not read and none at all read alike)
     const stale = new Set(typeof was === 'object' || typeof to === 'object' ? [name] : [])
     for (const n of stale) {
-      for (const c of callsOf(this.get(n))) this.callers.get(c)?.delete(n)
-      for (const c of this.callers.get(n) ?? []) stale.add(c)
-      this.callers.delete(n)
-      this.stand.delete(n)
+      if (this.stand.has(n)) this.stand.set(n, undefined)
+      for (const c of this.callers.get(n) ?? []) if (callsOf(this.get(c)).includes(n)) stale.add(c)
+      this.callers.get(n)?.clear()
     }
     return super.set(name, to)
   }
@@ -4999,7 +4999,7 @@ class Meanings extends Map<string, Meaning | undefined> {
       const m = this.get(n)
       for (const c of callsOf(m)) {
         if (!this.callers.get(c)?.add(n)) this.callers.set(c, new Set([n]))
-        if (!this.stand.has(c)) reached.add(c)
+        if (this.stand.get(c) === undefined) reached.add(c)
       }
       this.stand.set(n, writes(m) || callsOf(m).some((c) => this.stand.get(c)))
       if (this.stand.get(n)) may.push(n)
